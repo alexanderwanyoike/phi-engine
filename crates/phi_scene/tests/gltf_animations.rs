@@ -410,3 +410,133 @@ fn a_morph_weight_channel_does_not_supply_a_transform_track() {
     assert!(clip.tracks.contains_key(&tip_path()));
     assert_eq!(clip.length, 1.0);
 }
+
+#[test]
+fn a_clip_only_file_without_scenes_keeps_the_root_name_path() {
+    let (mut root, mut bin) = animation_fixture::clip_only();
+    root.as_object_mut().unwrap().remove("scene");
+    root.as_object_mut().unwrap().remove("scenes");
+    let animation = add_animation(&mut root, Some("Bend"));
+    add_track(
+        &mut root,
+        &mut bin,
+        animation,
+        translation_track(0, "LINEAR", &[0.0, 1.0], &[[0.0; 3], [1.0; 3]]),
+    );
+    let mut server = server_with(root, bin);
+    let model = server.load::<Model>(FILE).unwrap();
+    let handle = server.load::<AnimationClip>(CLIP).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let clips = server.assets::<AnimationClip>();
+    assert_eq!(
+        clips.get(handle).unwrap().tracks[&tip_path()].path,
+        "Armature/Root/Tip"
+    );
+    let models = server.assets::<Model>();
+    assert_eq!(models.get(model).unwrap().clips[0].1.to_string(), CLIP);
+}
+
+#[test]
+fn invalid_rotation_key_values_do_not_load() {
+    for invalid_rotation in [[0.0; 4], [0.0, 0.0, 0.0, 2.0]] {
+        let (mut root, mut bin) = animation_fixture::clip_only();
+        let animation = add_animation(&mut root, Some("Broken rotation"));
+        add_track(
+            &mut root,
+            &mut bin,
+            animation,
+            Track {
+                node: 0,
+                property: "rotation",
+                interpolation: "LINEAR",
+                times: &[0.0, 1.0],
+                values: &[[0.0, 0.0, 0.0, 1.0], invalid_rotation],
+            },
+        );
+        let mut server = server_with(root, bin);
+        let handle = server.load::<AnimationClip>(CLIP).unwrap();
+        server.poll();
+        assert!(
+            matches!(server.handle_state(handle),
+                Some(LoadState::Failed(AssetError::Parse { path, cause, .. }))
+                if path == CLIP && cause.contains("Broken rotation") && cause.contains("unit quaternion")
+            ),
+            "{:?}",
+            server.handle_state(handle)
+        );
+    }
+}
+
+#[test]
+fn normalized_integer_rotation_keys_keep_their_quantized_values() {
+    let (mut root, mut bin) = animation_fixture::clip_only();
+    let animation = add_animation(&mut root, Some("Turn"));
+    add_track(
+        &mut root,
+        &mut bin,
+        animation,
+        Track {
+            node: 0,
+            property: "rotation",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.0]],
+        },
+    );
+    let output = root["animations"][0]["samplers"][0]["output"]
+        .as_u64()
+        .unwrap() as usize;
+    let view = root["accessors"][output]["bufferView"].as_u64().unwrap() as usize;
+    let offset = root["bufferViews"][view]["byteOffset"].as_u64().unwrap() as usize;
+    root["accessors"][output]["componentType"] = json!(5120);
+    root["accessors"][output]["normalized"] = json!(true);
+    root["bufferViews"][view]["byteLength"] = json!(8);
+    bin[offset..offset + 8].copy_from_slice(&[0, 0, 0, 127, 0, 0, 90, 90]);
+    let mut server = server_with(root, bin);
+    let handle = server.load::<AnimationClip>(CLIP).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let clips = server.assets::<AnimationClip>();
+    let keys = clips.get(handle).unwrap().tracks[&tip_path()]
+        .rotation
+        .as_ref()
+        .unwrap();
+    assert_eq!(keys.values[0], Quat::IDENTITY);
+    assert!(keys.values[1].abs_diff_eq(
+        Quat::from_xyzw(0.0, 0.0, 90.0 / 127.0, 90.0 / 127.0),
+        0.00001
+    ));
+}
+
+#[test]
+fn a_channel_cannot_bind_an_ambiguous_name_path_in_its_scene() {
+    let (mut root, mut bin) = animation_fixture::clip_only();
+    root["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "Tip"}));
+    root["nodes"][2]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(3));
+    let animation = add_animation(&mut root, Some("Bend"));
+    add_track(
+        &mut root,
+        &mut bin,
+        animation,
+        translation_track(0, "LINEAR", &[0.0, 1.0], &[[0.0; 3], [1.0; 3]]),
+    );
+    let mut server = server_with(root, bin);
+    let handle = server.load::<AnimationClip>(CLIP).unwrap();
+    server.poll();
+    assert!(
+        matches!(
+            server.handle_state(handle),
+            Some(LoadState::Failed(AssetError::Parse { path, cause, .. }))
+                if path == CLIP && cause.contains("Bend") && cause.contains("ambiguous name path Armature/Root/Tip")
+        ),
+        "{:?}",
+        server.handle_state(handle)
+    );
+}
