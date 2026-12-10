@@ -283,7 +283,7 @@ fn rpc_play_then_capture_shows_the_exact_quarter_clip_pose_without_a_step() {
         )
         .unwrap();
     assert_eq!(state["time"], 0.25);
-    assert_eq!(state["speed"], 0);
+    assert_eq!(state["speed"].as_f64(), Some(0.0));
     assert_eq!(state["clip"], "Bend");
     assert_eq!(
         rpc.dispatch(&mut app, "animation.state", json!({"id": id}))
