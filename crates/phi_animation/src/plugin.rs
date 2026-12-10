@@ -49,7 +49,7 @@ fn advance_clips(world: &mut World) {
         }
         // The last expired layer still contributes to render interpolation for this step.
         animator.render_fading.clone_from(&animator.fading);
-        animator.fading.retain(|fade| fade.weight > 0.0);
+        animator.fading.retain(|fade| fade.weight() > 0.0);
     }
     if let Err(error) = write_poses(world) {
         tracing::warn!(%error, "animation simulation pose failed");

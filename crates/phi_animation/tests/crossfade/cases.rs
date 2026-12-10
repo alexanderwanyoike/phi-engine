@@ -82,7 +82,7 @@ fn the_outgoing_clip_keeps_its_own_speed_and_clock() {
     assert_eq!(fade.playing.speed, 2.0);
     assert!(fade.playing.looped);
     assert!((fade.playing.time - 0.35).abs() < 0.00001);
-    assert!((fade.weight - 0.75).abs() < 0.00001);
+    assert!((fade.weight() - 0.75).abs() < 0.00001);
     assert_eq!(fixture.state().time, 0.1);
     assert_position(fixture.pose().position, Vec3::new(0.525, 1.0, 0.0));
 }
@@ -169,8 +169,8 @@ fn interrupted_crossfades_assign_the_newest_outgoing_layer_first() {
     assert_eq!(fading.len(), 2);
     assert_eq!(fading[0].playing.name, "Move");
     assert_eq!(fading[1].playing.name, "Turn");
-    assert!((fading[0].weight - 0.5).abs() < 0.00001);
-    assert!((fading[1].weight - 0.5).abs() < 0.00001);
+    assert!((fading[0].weight() - 0.5).abs() < 0.00001);
+    assert!((fading[1].weight() - 0.5).abs() < 0.00001);
     write_poses(&mut fixture.app.world).unwrap();
     // Turn receives 1/2, Move receives 1/4 and Still receives 1/4.
     assert_position(fixture.pose().position, Vec3::new(0.5, 1.0, 0.0));
