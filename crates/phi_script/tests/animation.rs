@@ -495,3 +495,6 @@ fn scripts_see_the_finished_clip_restart_at_the_play_call() {
 
 #[path = "animation/reload.rs"]
 mod reload;
+
+#[path = "animation/no_clips.rs"]
+mod no_clips;

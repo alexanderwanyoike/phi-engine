@@ -240,4 +240,17 @@ class FailedSource extends Component {
   }
 }
 
-registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild, ReplayFinished, ReloadRun, FailedSource });
+class NoClips extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Expected an idle animator for a model with a skin.');
+    expectError(
+      () => animator.play('Run'),
+      Error,
+      `Animator.play found no clip Run in ${model}. The file has no clips. Load a clip file and use from, such as { from: 'assets/models/moves.glb' }.`,
+    );
+    this.transform3d.x = 11;
+  }
+}
+
+registerComponents({ NoClips, PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild, ReplayFinished, ReloadRun, FailedSource });
