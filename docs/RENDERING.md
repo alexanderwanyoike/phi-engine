@@ -354,11 +354,11 @@ Version 8 adds prefab placements. A prefab of version 7 or later can contain phy
 
 A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `Body`, `Collider2D`, `Collider3D` and `CharacterBody`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
 
-`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
+`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order, except that bone mounts go back beside their models.
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. `scene.export` writes version 16. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. `scene.export` writes version 17. A scene with a later version gives an error.
 
 #### Model nodes
 
@@ -374,6 +374,24 @@ A model path names a glTF file or one of its scenes with a label such as `#Scene
 ```
 
 A model node can give `name`, `tag`, `transform3d` and `hidden`. It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
+
+#### Bone attachments
+
+An entity can follow a node of a sibling model in a scene or prefab:
+
+```json
+{
+  "name": "mount",
+  "bone_attachment": { "model": "body", "bone": "Tip" },
+  "transform3d": {
+    "position": [0.25, 0, 0],
+    "rotation": [0, 0, 0, 1],
+    "scale": [1, 1, 1]
+  }
+}
+```
+
+Give the model node the name `body`. The first node named `Tip` in the model tree is the parent of the mount. The local transform of the mount is in bone space, so it follows the position, rotation and scale of the bone. A missing transform gives the identity offset. A mount with a body or character body is an error. The loader also reports a missing or ambiguous model name, a missing bone name and an unknown attachment field with its JSON path. The arrangement in the file can put the mount before or after the model.
 
 ## Interface Pass
 

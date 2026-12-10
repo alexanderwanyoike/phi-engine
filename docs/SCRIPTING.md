@@ -435,6 +435,21 @@ A clip can come from another model with matching bone name paths. Preload the cl
 animator.play('Wave', { from: 'assets/models/character-moves.glb', crossfade: 0.1 });
 ```
 
+### Attach an entity to a bone
+
+Bones are entities in the imported model tree. An entity can use its model's bone as a parent without a new animation API. For example, for a model with a bone named `Tip` below `Root`:
+
+```ts
+const body = this.entity.findChild('body');
+const tip = body?.findChild('Armature')?.findChild('Root')?.findChild('Tip');
+const marker = this.entity.findChild('marker');
+if (tip && marker) {
+  marker.setParent(tip, { keepWorldTransform: false });
+}
+```
+
+The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a body or character body.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
