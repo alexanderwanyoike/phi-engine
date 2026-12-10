@@ -63,38 +63,56 @@ fn resolve_clip(
     let server = world
         .get_resource_mut::<AssetServer>()
         .ok_or_else(|| AnimationError::SourceNotReady(file.to_string()))?;
-    if server.state(file.asset_path()) != Some(&LoadState::Ready) {
+    let load_state = server.state(file.asset_path()).cloned();
+    let Some(load_state) = load_state else {
         return Err(AnimationError::SourceNotReady(file.to_string()).into());
-    }
+    };
     let handle = server.load::<Model>(&file.to_string())?;
+    // The asset store keeps the last good data during a reload and after a failed reload.
     let models = server.assets::<Model>();
     let model = models
         .get(handle)
-        .ok_or_else(|| AnimationError::SourceNotReady(file.to_string()))?;
+        .ok_or_else(|| source_unavailable(file, &load_state))?;
     let (_, path) = model
         .clips
         .iter()
         .find(|(clip, _)| clip == name)
-        .ok_or_else(|| AnimationError::UnknownClip {
-            clip: name.to_owned(),
-            file: file.to_string(),
-            available: model
-                .clips
-                .iter()
-                .map(|(name, _)| name.as_str())
-                .collect::<Vec<_>>()
-                .join(", "),
+        .ok_or_else(|| {
+            if load_state != LoadState::Ready {
+                return source_unavailable(file, &load_state);
+            }
+            AnimationError::UnknownClip {
+                clip: name.to_owned(),
+                file: file.to_string(),
+                available: model
+                    .clips
+                    .iter()
+                    .map(|(name, _)| name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            }
         })?;
     let handle = server.load::<AnimationClip>(&path.to_string())?;
-    let clip = server
-        .assets::<AnimationClip>()
+    let clips = server.assets::<AnimationClip>();
+    let clip = clips
         .get(handle)
         .cloned()
         .ok_or_else(|| AnimationError::ClipNotReady(path.to_string()))?;
-    let version = server
-        .ready_version(path)
+    let version = clips
+        .version(handle)
         .ok_or_else(|| AnimationError::ClipNotReady(path.to_string()))?;
     Ok((handle, clip, version))
+}
+
+fn source_unavailable(file: &ModelPath, state: &LoadState) -> AnimationError {
+    match state {
+        LoadState::Loading => AnimationError::SourceLoading(file.to_string()),
+        LoadState::Failed(error) => AnimationError::SourceLoadFailed {
+            file: file.to_string(),
+            source: Box::new(error.clone()),
+        },
+        LoadState::Ready => AnimationError::SourceNotReady(file.to_string()),
+    }
 }
 
 struct Binding<'a> {

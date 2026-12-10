@@ -11,6 +11,19 @@ import { checkAnimationNumber, checkAnimationTime, checkBinding } from './valida
 
 type ClipFile = [ModelPath, null][number];
 
+function sourceError(file: string): Error | undefined {
+  const status = assetBridge.assetState(file);
+  if (status?.state === 'loading') {
+    return new Error(
+      `Animator.play cannot find a ready clip while ${file} loads. Wait for the load to finish.`,
+    );
+  }
+  if (status?.state === 'failed') {
+    return new Error(`Animator.play cannot use ${file}. ${status.error}`);
+  }
+  return undefined;
+}
+
 export class Animator<M extends ModelPath = ModelPath> {
   #state: AnimatorWire;
 
@@ -104,14 +117,20 @@ export class Animator<M extends ModelPath = ModelPath> {
     const file = from ?? this.#state.model;
     const source = assetBridge.animationModel(file);
     if (!source) {
-      throw new Error(
-        `Animator.play needs ${file} to be loaded first. Call Assets.preload(['${file}']).`,
+      throw (
+        sourceError(file) ??
+        new Error(
+          `Animator.play needs ${file} to be loaded first. Call Assets.preload(['${file}']).`,
+        )
       );
     }
     const selected = source.clips.find((entry) => entry.name === clip);
     if (!selected) {
       const available = source.clips.map((entry) => entry.name).join(', ');
-      throw new Error(`Animator.play found no clip ${clip} in ${file}. It has ${available}.`);
+      throw (
+        sourceError(file) ??
+        new Error(`Animator.play found no clip ${clip} in ${file}. It has ${available}.`)
+      );
     }
     if (options.time !== undefined) checkAnimationTime(options.time, selected.length, clip);
     checkBinding(this.#targets, selected.tracks, clip, file, this.#state.model);

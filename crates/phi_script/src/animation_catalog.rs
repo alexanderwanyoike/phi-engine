@@ -41,25 +41,25 @@ impl AnimationCatalog {
         };
         let models = server.assets::<Model>();
         let clips = server.assets::<AnimationClip>();
-        let ready_models: Vec<_> = models
+        let available_models: Vec<_> = models
             .iter()
             .filter_map(|(handle, version, model)| {
                 let path = server.path(handle)?;
-                (server.ready_version(path) == Some(version)).then_some((path, version, model))
+                Some((path, version, model))
             })
             .collect();
-        let ready_clips: BTreeMap<_, _> = clips
+        let available_clips: BTreeMap<_, _> = clips
             .iter()
             .filter_map(|(handle, version, clip)| {
                 let path = server.path(handle)?;
-                (server.ready_version(path) == Some(version)).then_some((path, (version, clip)))
+                Some((path, (version, clip)))
             })
             .collect();
-        let versions = ready_models
+        let versions = available_models
             .iter()
             .map(|(path, version, _)| (path.to_string(), *version))
             .chain(
-                ready_clips
+                available_clips
                     .iter()
                     .map(|(path, (version, _))| (path.to_string(), *version)),
             )
@@ -67,14 +67,14 @@ impl AnimationCatalog {
         let changed = self.pending || versions != self.accepted;
         self.pending |= changed;
         let models = changed.then(|| {
-            ready_models
+            available_models
                 .into_iter()
                 .map(|(path, _, model)| {
                     let clips = model
                         .clips
                         .iter()
                         .filter_map(|(name, label)| {
-                            let (_, clip) = ready_clips.get(label)?;
+                            let (_, clip) = available_clips.get(label)?;
                             Some(WireClip {
                                 name: name.clone(),
                                 label: label.to_string(),
