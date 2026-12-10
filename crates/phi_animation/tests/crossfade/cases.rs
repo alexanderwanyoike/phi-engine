@@ -282,3 +282,24 @@ fn invalid_crossfade_durations_do_not_change_the_playing_clip() {
         assert!(animator(&fixture).fading.is_empty());
     }
 }
+
+#[test]
+fn a_crossfade_of_exactly_one_fixed_step_expires_at_that_step() {
+    let mut fixture = Fixture::new();
+    hold_move(&mut fixture);
+    let step = 1.0 / 60.0;
+    fixture
+        .play(PlayAnimationArgs {
+            crossfade: step,
+            speed: 0.0,
+            ..fixture.args("Still")
+        })
+        .unwrap();
+    fixture.app.tick(step);
+    assert!(
+        animator(&fixture).fading.is_empty(),
+        "outgoing layer must expire"
+    );
+    assert_position(fixture.pose().position, Vec3::Y);
+    assert_position(shown_position(&fixture), Vec3::new(2.0, 1.0, 0.0));
+}
