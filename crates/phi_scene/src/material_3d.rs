@@ -1,6 +1,8 @@
 use phi_core::Color;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::{TextureLink, TexturePath};
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AlphaMode {
@@ -12,7 +14,11 @@ pub enum AlphaMode {
 
 /// PBR material of a 3D mesh.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Material3D<C = Color> {
+#[serde(bound(
+    serialize = "C: Serialize, T: Serialize",
+    deserialize = "C: Deserialize<'de>, T: Deserialize<'de>"
+))]
+pub struct Material<C, T> {
     pub albedo: C,
     pub metallic: f32,
     pub roughness: f32,
@@ -24,6 +30,10 @@ pub struct Material3D<C = Color> {
     pub alpha_cutoff: f32,
     #[serde(default)]
     pub double_sided: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_color_texture: Option<T>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_texture: Option<T>,
 }
 
 const fn default_cutoff() -> f32 {
@@ -46,9 +56,12 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
     check_cutoff(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
-impl<C> Material3D<C> {
-    pub fn map_color<T>(self, mut convert: impl FnMut(C) -> T) -> Material3D<T> {
-        Material3D {
+pub type Material3D<C = Color> = Material<C, TextureLink>;
+pub type MaterialFile = Material<Color, TexturePath>;
+
+impl<C, T> Material<C, T> {
+    pub fn map_color<U>(self, mut convert: impl FnMut(C) -> U) -> Material<U, T> {
+        Material {
             albedo: convert(self.albedo),
             metallic: self.metallic,
             roughness: self.roughness,
@@ -57,11 +70,46 @@ impl<C> Material3D<C> {
             alpha_mode: self.alpha_mode,
             alpha_cutoff: self.alpha_cutoff,
             double_sided: self.double_sided,
+            base_color_texture: self.base_color_texture,
+            emissive_texture: self.emissive_texture,
+        }
+    }
+
+    pub fn try_map_textures<U, E>(
+        self,
+        mut convert: impl FnMut(T) -> Result<U, E>,
+    ) -> Result<Material<C, U>, E> {
+        Ok(Material {
+            albedo: self.albedo,
+            metallic: self.metallic,
+            roughness: self.roughness,
+            emissive: self.emissive,
+            emissive_strength: self.emissive_strength,
+            alpha_mode: self.alpha_mode,
+            alpha_cutoff: self.alpha_cutoff,
+            double_sided: self.double_sided,
+            base_color_texture: self.base_color_texture.map(&mut convert).transpose()?,
+            emissive_texture: self.emissive_texture.map(convert).transpose()?,
+        })
+    }
+
+    pub fn without_textures<U>(self) -> Material<C, U> {
+        Material {
+            albedo: self.albedo,
+            metallic: self.metallic,
+            roughness: self.roughness,
+            emissive: self.emissive,
+            emissive_strength: self.emissive_strength,
+            alpha_mode: self.alpha_mode,
+            alpha_cutoff: self.alpha_cutoff,
+            double_sided: self.double_sided,
+            base_color_texture: None,
+            emissive_texture: None,
         }
     }
 }
 
-impl Default for Material3D {
+impl<T> Default for Material<Color, T> {
     fn default() -> Self {
         Self {
             albedo: Color::WHITE,
@@ -72,6 +120,8 @@ impl Default for Material3D {
             alpha_mode: AlphaMode::Opaque,
             alpha_cutoff: default_cutoff(),
             double_sided: false,
+            base_color_texture: None,
+            emissive_texture: None,
         }
     }
 }

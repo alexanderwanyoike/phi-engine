@@ -129,11 +129,17 @@ impl AoCompute {
         shaders: &[wgpu::ShaderModule; 2],
         scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         let prepass = [0, 1].map(|variant| {
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_ao_prepass"),
-                bind_group_layouts: &[Some(&scene_layouts[variant])],
+                bind_group_layouts: &[
+                    Some(&scene_layouts[variant]),
+                    None,
+                    None,
+                    Some(material_layout),
+                ],
                 immediate_size: 0,
             });
             let shader = &shaders[variant];
@@ -229,6 +235,7 @@ impl AoPass {
         shaders: &[wgpu::ShaderModule; 2],
         scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         let fallback = targets::texture(
             device,
@@ -238,8 +245,15 @@ impl AoPass {
             wgpu::TextureUsages::TEXTURE_BINDING,
         )
         .create_view(&Default::default());
-        let compute = available(RenderLevel::Full, &device.limits())
-            .then(|| AoCompute::new(device, shaders, scene_layouts, mesh_vertices));
+        let compute = available(RenderLevel::Full, &device.limits()).then(|| {
+            AoCompute::new(
+                device,
+                shaders,
+                scene_layouts,
+                mesh_vertices,
+                material_layout,
+            )
+        });
         Self {
             fallback,
             compute,

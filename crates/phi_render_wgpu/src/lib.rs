@@ -13,6 +13,7 @@ mod image_texture;
 mod joint_buffer;
 mod lighting_bindings;
 mod local_light_gpu;
+mod material_bindings;
 mod mesh_draw;
 mod mesh_store;
 mod pass_3d;

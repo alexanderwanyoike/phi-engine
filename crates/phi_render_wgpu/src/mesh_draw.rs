@@ -7,6 +7,7 @@ use phi_render::{FrameDesc, LightList, MeshInstanceDesc, SkinningError, MAX_MESH
 use phi_scene::{AlphaMode, MeshSource3D};
 
 use crate::joint_buffer::{append_palette, JointMatrix};
+use crate::material_bindings::MaterialMaps;
 use crate::mesh_store::MeshStore;
 
 pub(crate) const MAX_INSTANCES_3D: usize = 4096;
@@ -46,6 +47,7 @@ impl MeshCull {
 pub(crate) struct MeshPass {
     pub(crate) cull: MeshCull,
     pub(crate) transparent: bool,
+    pub(crate) maps: MaterialMaps,
 }
 
 pub(crate) struct MeshDrawRange {
@@ -135,6 +137,7 @@ impl MeshBatches {
             let mirrored = mesh.mirrored();
             let cull = MeshCull::for_instance(mesh, mirrored);
             let instance = MeshInstance3D::new(mesh, lights, mirrored);
+            let maps = MaterialMaps::from(mesh.material);
             if mesh.material.alpha_mode == AlphaMode::Blend {
                 let center = mesh
                     .bounds(&frame.assets)
@@ -142,14 +145,14 @@ impl MeshBatches {
                 let depth = view
                     .transform_point3(mesh.transform.transform_point3(center))
                     .z;
-                transparent.push((depth, mesh.mesh, cull, instance, joints));
+                transparent.push((depth, mesh.mesh, cull, maps, instance, joints));
             } else {
                 let casts = mesh.casts_shadow();
                 if let Some(joints) = joints {
-                    skinned.push((mesh.mesh, cull, instance, casts, joints));
+                    skinned.push((mesh.mesh, cull, maps, instance, casts, joints));
                 } else {
                     opaque
-                        .entry((mesh.mesh, cull))
+                        .entry((mesh.mesh, cull, maps))
                         .or_default()
                         .push((instance, casts));
                 }
@@ -161,22 +164,24 @@ impl MeshBatches {
             ranges: Vec::new(),
             joints: Vec::new(),
         };
-        for ((mesh, cull), instances) in opaque {
+        for ((mesh, cull, maps), instances) in opaque {
             batches.append(
                 mesh,
                 MeshPass {
                     cull,
+                    maps,
                     transparent: false,
                 },
                 instances,
                 None,
             );
         }
-        for (mesh, cull, instance, casts, joints) in skinned {
+        for (mesh, cull, maps, instance, casts, joints) in skinned {
             batches.append(
                 mesh,
                 MeshPass {
                     cull,
+                    maps,
                     transparent: false,
                 },
                 [(instance, casts)],
@@ -185,11 +190,12 @@ impl MeshBatches {
         }
         // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
         transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, mesh, cull, instance, joints) in transparent {
+        for (_, mesh, cull, maps, instance, joints) in transparent {
             batches.append(
                 mesh,
                 MeshPass {
                     cull,
+                    maps,
                     transparent: true,
                 },
                 [(instance, false)],

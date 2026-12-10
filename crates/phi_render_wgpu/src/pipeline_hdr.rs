@@ -302,6 +302,7 @@ impl HdrPipeline {
             (shaders.level == RenderLevel::Standard).then_some(&tonemap_bindings.layout);
         let pass_3d = Pass3D::new(
             device,
+            queue,
             &shaders,
             target_config.format,
             forward_bgl,
@@ -775,6 +776,7 @@ impl HdrPipeline {
                     queue,
                     frame,
                     (self.targets.width, self.targets.height),
+                    &mut self.textures,
                 )
             })
             .transpose()?;

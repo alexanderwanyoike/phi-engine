@@ -9,7 +9,7 @@ const FILE: &str = "assets/models/triangle.glb";
 const MESH: &str = "assets/models/triangle.glb#Mesh0/Primitive0";
 
 fn scene(source: Value) -> Value {
-    let mut mesh = json!({"material": Material3D::default(), "visible": true});
+    let mut mesh = json!({"material": phi_scene::MaterialFile::default(), "visible": true});
     mesh.as_object_mut()
         .unwrap()
         .extend(source.as_object().unwrap().clone());

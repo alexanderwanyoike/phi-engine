@@ -4,16 +4,19 @@ use crate::scene_mesh_bindings::SceneMeshBindings;
 use crate::skin_vertex::SkinVertex;
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
-use phi_render::{FrameDesc, RenderLevel, SkinningError, Vertex3D, MAX_FRAME_LIGHTS};
+use phi_render::{FrameDesc, RenderLevel, Vertex3D, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
 use crate::engine_shaders::EngineShaders;
 use crate::lighting_bindings::LightingBindings;
+use crate::material_bindings::MaterialBindings;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
+use crate::{ImageColorSpace, RenderError, TextureStore};
 use phi_render::Msaa;
+use phi_scene::TextureLink;
 
 use crate::local_light_gpu::LocalLightGpu;
 
@@ -58,6 +61,7 @@ pub struct Pass3D {
     pbr_pipelines: [[[SampledPipeline; 3]; 2]; 2],
     shadows: ShadowPass,
     lighting: LightingBindings,
+    materials: MaterialBindings,
     ao: Option<AoPass>,
     level: RenderLevel,
 
@@ -68,6 +72,7 @@ pub struct Pass3D {
 impl Pass3D {
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         shaders: &EngineShaders,
         scene_format: wgpu::TextureFormat,
         forward_bgl: Option<&wgpu::BindGroupLayout>,
@@ -218,12 +223,14 @@ impl Pass3D {
             &joints,
             shaders.level,
         );
+        let materials = MaterialBindings::new(device, queue);
         let ao = (shaders.level == RenderLevel::Full).then(|| {
             AoPass::new(
                 device,
                 &pbr_shaders,
                 &scene_bindings.layouts,
                 &mesh_vertices,
+                &materials.layout,
             )
         });
         let lighting = LightingBindings::new(device, &shadows, ao.as_ref());
@@ -233,6 +240,7 @@ impl Pass3D {
                 Some(&scene_bindings.layouts[variant]),
                 forward_bgl,
                 Some(&lighting.layout),
+                Some(&materials.layout),
             ];
             let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_pbr3d_layout"),
@@ -306,6 +314,7 @@ impl Pass3D {
             pbr_pipelines,
             shadows,
             lighting,
+            materials,
             ao,
             level: shaders.level,
             instance_buf,
@@ -319,7 +328,8 @@ impl Pass3D {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
-    ) -> Result<Vec<MeshDrawRange>, SkinningError> {
+        textures: &mut TextureStore,
+    ) -> Result<Vec<MeshDrawRange>, RenderError> {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
@@ -373,6 +383,26 @@ impl Pass3D {
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
         let batches = MeshBatches::prepare(frame, &self.meshes, view)?;
+        for range in &batches.ranges {
+            for link in [range.pass.maps.base, range.pass.maps.emissive]
+                .into_iter()
+                .flatten()
+            {
+                let TextureLink::Image(handle) = link;
+                textures.upload(
+                    device,
+                    queue,
+                    &frame.assets.images,
+                    handle,
+                    ImageColorSpace::Srgb,
+                )?;
+            }
+        }
+        self.materials.prepare(
+            device,
+            textures,
+            batches.ranges.iter().map(|draw| draw.pass.maps),
+        );
         if self.joints.upload(device, queue, &batches.joints) {
             self.scene_bindings.replace_skin_group(
                 device,
@@ -421,6 +451,7 @@ impl Pass3D {
                     .for_samples(samples),
             );
             self.scene_bindings.bind(rpass, draw.joint_offset);
+            self.materials.bind(rpass, draw.pass.maps);
             self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
         }
     }
@@ -456,6 +487,7 @@ impl Pass3D {
                     {
                         pass.set_pipeline(pipeline);
                         self.scene_bindings.bind(&mut pass, draw.joint_offset);
+                        self.materials.bind(&mut pass, draw.pass.maps);
                         self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
                     }
                 }

@@ -123,8 +123,9 @@ pub fn spawn_prefab(
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
     let mut prepared = prepare_prefab(library, instance, Some(layers))?;
-    let images = PreparedImages::new(world, prepared.sprite_files())?;
-    let meshes = PreparedMeshes::new(world, prepared.asset_paths())?;
+    let paths = prepared.asset_paths();
+    let images = PreparedImages::new(world, prepared.sprite_files(), &paths)?;
+    let meshes = PreparedMeshes::new(world, paths)?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.prepare_attachments(&models)?;
     Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])

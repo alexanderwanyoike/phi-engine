@@ -4,7 +4,7 @@ mod glb;
 mod material_maps;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_scene::{GltfLoader, Image, Material3D};
+use phi_scene::{GltfLoader, Image, MaterialFile};
 use serde_json::json;
 
 const FILE: &str = "assets/models/maps.glb";
@@ -17,7 +17,7 @@ fn the_gltf_material_keeps_both_texture_labels() {
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let material = server
-        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
         .unwrap();
     let base = server.load::<Image>(&format!("{FILE}#Texture0")).unwrap();
     let emissive = server.load::<Image>(&format!("{FILE}#Texture1")).unwrap();
@@ -29,7 +29,7 @@ fn the_gltf_material_keeps_both_texture_labels() {
     ] {
         assert_eq!(state, Some(LoadState::Ready));
     }
-    let materials = server.assets::<Material3D>();
+    let materials = server.assets::<MaterialFile>();
     let report = serde_json::to_value(&**materials.get(material).unwrap()).unwrap();
     assert_eq!(
         report["base_color_texture"],

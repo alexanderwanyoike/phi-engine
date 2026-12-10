@@ -223,8 +223,8 @@ impl SceneDocument {
                 SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
-        let images = PreparedImages::new(world, sprites)?;
         let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
+        let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         let models = PreparedModels::new(
             world,

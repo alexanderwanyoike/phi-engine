@@ -74,6 +74,7 @@ mod spot_light;
 mod spot_light_command;
 mod sprite;
 mod sprite_asset_error;
+mod texture_link;
 mod tonemap;
 mod transform_2d_override;
 mod transform_3d_override;
@@ -115,7 +116,7 @@ pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use interpolation::Interpolation;
 pub use keyframes::Keyframes;
-pub use material_3d::AlphaMode;
+pub use material_3d::{AlphaMode, Material, MaterialFile};
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
 pub use model::{Model, ModelNode, ModelPrimitive};
@@ -162,6 +163,7 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
 };
+pub use texture_link::{TextureLink, TexturePath};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
     render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,

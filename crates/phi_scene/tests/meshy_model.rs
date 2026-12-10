@@ -2,7 +2,7 @@ mod meshy_fixture;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::Vec3;
-use phi_scene::{GltfLoader, Image, Material3D, Mesh, Model};
+use phi_scene::{GltfLoader, Image, MaterialFile, Mesh, Model};
 
 const FILE: &str = "assets/models/meshy.glb";
 
@@ -84,9 +84,9 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_three_textures() {
         assert_eq!(mips[0].len(), 256 * 256 * 4);
     }
     let material = server
-        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
         .unwrap();
-    let materials = server.assets::<Material3D>();
+    let materials = server.assets::<MaterialFile>();
     let material = materials.get(material).unwrap();
     assert!(material.emissive.to_array()[0] > 0.0);
     let models = server.assets::<Model>();
