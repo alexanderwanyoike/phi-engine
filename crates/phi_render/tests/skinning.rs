@@ -16,7 +16,13 @@ fn local_lights_use_the_posed_world_box_not_the_rest_box() {
     world.insert_component(rest, Transform3D::from_xyz(0.25, 2.4, 0.0));
     world.insert_component(rest, PointLight::new(Color::WHITE, 1.0, 0.15));
     let frame = FrameDesc::extract(&world);
-    assert_eq!(LightList::for_frame(&frame)[0].indices(), [0]);
+    let lists = LightList::for_frame(&frame);
+    let indices = lists[0].indices();
+    assert_eq!(indices.len(), 1);
+    assert_eq!(
+        frame.local_light(usize::from(indices[0])).unwrap().position,
+        Vec3::new(-1.4, 1.0, 0.0),
+    );
 }
 
 #[test]
@@ -102,8 +108,11 @@ fn each_visible_skin_has_its_own_range() {
     assert_eq!(skins[1].first_joint, 2);
     assert_eq!(skins[0].joint_count, 2);
     assert_eq!(skins[1].joint_count, 2);
-    assert!(frame.joint_matrices[2]
+    let moved = skins.iter().find(|skin| skin.world_box.0.x > 4.0).unwrap();
+    let bent = skins.iter().find(|skin| skin.world_box.0.x < 0.0).unwrap();
+    assert!(frame.joint_matrices[moved.first_joint as usize]
         .abs_diff_eq(Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0)), 0.00001));
+    assert!(frame.joint_matrices[bent.first_joint as usize].abs_diff_eq(Mat4::IDENTITY, 0.00001));
 }
 
 #[test]
