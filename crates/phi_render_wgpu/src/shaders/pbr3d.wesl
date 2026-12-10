@@ -1,4 +1,5 @@
 import super::scene_color::scene_color;
+import super::mesh_vertex::{MeshVertexIn, mesh_world, skin_in};
 import super::ibl_sampling::ibl_light;
 import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 
@@ -31,11 +32,6 @@ var<uniform> lights: array<LocalLightGpu, 256>;
 @group(3) @binding(0)
 var ao_visibility: texture_2d<f32>;
 
-struct VertexIn {
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-};
-
 struct InstanceIn {
     @location(2) model_0: vec4<f32>,
     @location(3) model_1: vec4<f32>,
@@ -63,51 +59,16 @@ struct VertexOut {
     @location(7) @interpolate(flat, either) alpha_flags: vec2<u32>,
 };
 
-fn max_component(v: vec3<f32>) -> f32 {
-    return max(v.x, max(v.y, v.z));
-}
-
-fn world_normal(normal: vec3<f32>, basis: mat3x3<f32>) -> vec3<f32> {
-    // A common positive scale preserves the normal direction and bounds the cross products.
-    let basis_scale = max_component(max(abs(basis[0]), max(abs(basis[1]), abs(basis[2]))));
-    if basis_scale > 0.0 {
-        let x = basis[0] / basis_scale;
-        let y = basis[1] / basis_scale;
-        let z = basis[2] / basis_scale;
-        let cofactors = mat3x3<f32>(cross(y, z), cross(z, x), cross(x, y));
-        let determinant = dot(x, cofactors[0]);
-        let direction = cofactors * normal;
-        let normal_scale = max_component(abs(direction));
-        if determinant != 0.0 && normal_scale > 0.0 {
-            // Rescaling before normalization prevents a tiny squared length after a shear.
-            return normalize((direction / normal_scale) * sign(determinant));
-        }
-    }
-
-    // A singular basis has no inverse. Keep the existing normal rule for that case.
-    let inv_scale = vec3<f32>(
-        1.0 / max(length(basis[0]), 0.0001),
-        1.0 / max(length(basis[1]), 0.0001),
-        1.0 / max(length(basis[2]), 0.0001),
-    );
-    let normal_basis = mat3x3<f32>(
-        basis[0] * inv_scale.x * inv_scale.x,
-        basis[1] * inv_scale.y * inv_scale.y,
-        basis[2] * inv_scale.z * inv_scale.z,
-    );
-    return normalize(normal_basis * normal);
-}
 
 @vertex
-fn vs_main(v: VertexIn, inst: InstanceIn) -> VertexOut {
+fn vs_main(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     let model = mat4x4<f32>(inst.model_0, inst.model_1, inst.model_2, inst.model_3);
-    let world_pos = (model * vec4<f32>(v.position, 1.0)).xyz;
-    let basis = mat3x3<f32>(inst.model_0.xyz, inst.model_1.xyz, inst.model_2.xyz);
+    let world = mesh_world(v.position, v.normal, model, skin_in(v));
 
     var out: VertexOut;
-    out.clip_pos = scene.view_proj * vec4<f32>(world_pos, 1.0);
-    out.world_pos = world_pos;
-    out.world_normal = world_normal(v.normal, basis);
+    out.clip_pos = scene.view_proj * vec4<f32>(world.position, 1.0);
+    out.world_pos = world.position;
+    out.world_normal = world.normal;
     out.albedo = inst.albedo;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
     out.pbr = inst.pbr_params;

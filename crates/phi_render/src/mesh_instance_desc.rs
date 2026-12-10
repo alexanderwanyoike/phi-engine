@@ -16,6 +16,12 @@ pub struct MeshInstanceDesc {
 }
 
 impl MeshInstanceDesc {
+    /// The winding of a rigid mesh or of the whole skinned model.
+    pub fn mirrored(&self) -> bool {
+        self.skin
+            .map_or_else(|| self.transform.determinant() < 0.0, |skin| skin.mirrored)
+    }
+
     /// Only opaque material coverage can cast a shadow.
     pub fn casts_shadow(&self) -> bool {
         !self.not_shadow_caster

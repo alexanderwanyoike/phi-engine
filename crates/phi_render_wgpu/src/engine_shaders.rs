@@ -8,8 +8,8 @@ pub(crate) struct EngineShaders {
     pub(crate) debug_lines: &'static str,
     pub(crate) fxaa: &'static str,
     pub(crate) background2d: Option<&'static str>,
-    pub(crate) shadow_depth: &'static str,
-    pub(crate) pbr3d: &'static str,
+    pub(crate) shadow_depth: [&'static str; 2],
+    pub(crate) pbr3d: [&'static str; 2],
     pub(crate) postprocess: &'static str,
     pub(crate) sky_cube_filter: &'static str,
     pub(crate) sky3d: &'static str,
@@ -25,8 +25,14 @@ impl EngineShaders {
         debug_lines: include_str!(concat!(env!("OUT_DIR"), "/debug_lines-full.wgsl")),
         fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-full.wgsl")),
         background2d: None,
-        pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
-        shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full.wgsl")),
+        pbr3d: [
+            include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
+            include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full-skinned.wgsl")),
+        ],
+        shadow_depth: [
+            include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full.wgsl")),
+            include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full-skinned.wgsl")),
+        ],
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-full.wgsl")),
         sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-full.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-full.wgsl")),
@@ -43,8 +49,17 @@ impl EngineShaders {
             env!("OUT_DIR"),
             "/background2d-standard.wgsl"
         ))),
-        pbr3d: include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")),
-        shadow_depth: include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-standard.wgsl")),
+        pbr3d: [
+            include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl")),
+            include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard-skinned.wgsl")),
+        ],
+        shadow_depth: [
+            include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-standard.wgsl")),
+            include_str!(concat!(
+                env!("OUT_DIR"),
+                "/shadow_depth-standard-skinned.wgsl"
+            )),
+        ],
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")),
         sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-standard.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")),
@@ -72,11 +87,11 @@ mod tests {
         assert_eq!(full.level, RenderLevel::Full);
         assert_eq!(standard.level, RenderLevel::Standard);
         assert_eq!(
-            full.pbr3d,
+            full.pbr3d[0],
             include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl"))
         );
         assert_eq!(
-            standard.pbr3d,
+            standard.pbr3d[0],
             include_str!(concat!(env!("OUT_DIR"), "/pbr3d-standard.wgsl"))
         );
         assert!(EngineShaders::for_level(RenderLevel::Basic).is_err());

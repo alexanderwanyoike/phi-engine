@@ -1,11 +1,14 @@
 use phi_asset::Assets;
 use phi_core::{Entity, Mat4, World};
-use phi_scene::{GlobalTransform3D, Mesh, Skin, SkinnedMesh3D, MAX_JOINTS};
+use phi_scene::{
+    ancestors, GlobalTransform3D, Mesh, ModelInstance, Skin, SkinnedMesh3D, MAX_JOINTS,
+};
 
 use crate::{mesh_instance_desc::transform_box, SkinDesc};
 
 pub(crate) fn append_skin(
     world: &World,
+    entity: Entity,
     component: &SkinnedMesh3D,
     mesh: &Mesh,
     skins: &Assets<Skin>,
@@ -48,10 +51,15 @@ pub(crate) fn append_skin(
     }
     let first_joint = u32::try_from(matrices.len()).ok()?;
     let joint_count = u32::try_from(count).ok()?;
+    let mirrored = ancestors(world, entity)
+        .find(|&ancestor| world.get_component::<ModelInstance>(ancestor).is_some())
+        .and_then(|root| transform(world, root))
+        .is_some_and(|GlobalTransform3D(affine)| affine.matrix3.determinant() < 0.0);
     matrices.extend(posed);
     Some(SkinDesc {
         first_joint,
         joint_count,
         world_box: (min, max),
+        mirrored,
     })
 }

@@ -26,24 +26,31 @@ fn main() -> Result<(), Box<dyn Error>> {
         .chain(full.then_some("ao_visibility"))
         .chain(full.then_some("ao_denoise"))
         {
-            let source = shaders.join(format!("{shader}.wesl"));
-            let name = format!("{shader}-{level}.wgsl");
-            let mut compiler = wesl::Compiler::default();
-            compiler.options.features.set("full_level", full);
-            let wgsl = compiler
-                .compile(&source)
-                .map_err(|error| format!("{name}: {error}"))?
-                .to_string();
-            let module = naga::front::wgsl::parse_str(&wgsl)
+            for skinned in [false]
+                .into_iter()
+                .chain(matches!(shader, "pbr3d" | "shadow_depth").then_some(true))
+            {
+                let source = shaders.join(format!("{shader}.wesl"));
+                let suffix = if skinned { "-skinned" } else { "" };
+                let name = format!("{shader}-{level}{suffix}.wgsl");
+                let mut compiler = wesl::Compiler::default();
+                compiler.options.features.set("full_level", full);
+                compiler.options.features.set("skinned", skinned);
+                let wgsl = compiler
+                    .compile(&source)
+                    .map_err(|error| format!("{name}: {error}"))?
+                    .to_string();
+                let module = naga::front::wgsl::parse_str(&wgsl)
+                    .map_err(|error| error.emit_to_string_with_path(&wgsl, &name))?;
+                naga::valid::Validator::new(
+                    naga::valid::ValidationFlags::all(),
+                    naga::valid::Capabilities::empty(),
+                )
+                .validate(&module)
                 .map_err(|error| error.emit_to_string_with_path(&wgsl, &name))?;
-            naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::empty(),
-            )
-            .validate(&module)
-            .map_err(|error| error.emit_to_string_with_path(&wgsl, &name))?;
-            let path = Path::new(&output).join(name);
-            fs::write(&path, wgsl).map_err(|error| format!("{}: {error}", path.display()))?;
+                let path = Path::new(&output).join(name);
+                fs::write(&path, wgsl).map_err(|error| format!("{}: {error}", path.display()))?;
+            }
         }
     }
     Ok(())

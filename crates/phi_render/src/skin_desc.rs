@@ -8,6 +8,8 @@ pub struct SkinDesc {
     pub first_joint: u32,
     pub joint_count: u32,
     pub world_box: (Vec3, Vec3),
+    /// True when the transform of the model root reverses winding.
+    pub mirrored: bool,
 }
 
 impl SkinDesc {

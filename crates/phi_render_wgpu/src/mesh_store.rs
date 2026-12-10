@@ -5,8 +5,11 @@ use phi_render::{generate_primitive, FrameDesc, Vertex3D};
 use phi_scene::{Mesh, MeshShape3D, MeshSource3D};
 use wgpu::util::DeviceExt;
 
+use crate::skin_vertex::SkinVertex;
+
 pub(crate) struct GpuMesh {
     pub vb: wgpu::Buffer,
+    pub skin_vb: Option<wgpu::Buffer>,
     pub ib: wgpu::Buffer,
     pub index_count: u32,
     pub index_format: wgpu::IndexFormat,
@@ -31,8 +34,19 @@ impl GpuMesh {
             contents: bytemuck::cast_slice(indices),
             usage: wgpu::BufferUsages::INDEX,
         });
+        let skin_vb = asset
+            .as_ref()
+            .and_then(|(mesh, _)| SkinVertex::from_mesh(mesh))
+            .map(|vertices| {
+                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("phi_skin_vb"),
+                    contents: bytemuck::cast_slice(&vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                })
+            });
         Self {
             vb,
+            skin_vb,
             ib,
             index_count: indices.len() as u32,
             index_format,
