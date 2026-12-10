@@ -46,6 +46,8 @@ mod scene_source;
 mod scene_upgrade;
 mod script_props;
 mod shadow_markers;
+mod skin;
+mod skinned_mesh;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
@@ -113,6 +115,8 @@ pub use scene_node::SceneNode;
 pub use scene_revision::SceneRevision;
 pub use scene_source::SceneSourcePath;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
+pub use skin::{Skin, MAX_JOINTS};
+pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{snapshot_entities, EntitySnapshot};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,

@@ -7,6 +7,11 @@ pub(super) fn validate(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> 
         let (dimensions, valid_types): (_, &[_]) = match semantic {
             Semantic::Positions | Semantic::Normals => (Dimensions::Vec3, &[DataType::F32]),
             Semantic::Tangents => (Dimensions::Vec4, &[DataType::F32]),
+            Semantic::Joints(0) => (Dimensions::Vec4, &[DataType::U8, DataType::U16]),
+            Semantic::Weights(0) => (
+                Dimensions::Vec4,
+                &[DataType::F32, DataType::U8, DataType::U16],
+            ),
             Semantic::TexCoords(0 | 1) => (
                 Dimensions::Vec2,
                 &[DataType::F32, DataType::U8, DataType::U16],
@@ -14,6 +19,17 @@ pub(super) fn validate(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> 
             _ => continue,
         };
         check_format(&accessor, dimensions, valid_types)?;
+        match semantic {
+            Semantic::Joints(0) if accessor.normalized() => {
+                return Err("JOINTS_0 must not be normalized".into());
+            }
+            Semantic::Weights(0)
+                if accessor.normalized() != (accessor.data_type() != DataType::F32) =>
+            {
+                return Err("Integer WEIGHTS_0 must be normalized; float weights must not".into());
+            }
+            _ => {}
+        }
         check_storage(&accessor, buffers)?;
     }
     if let Some(accessor) = primitive.indices() {
@@ -27,7 +43,7 @@ pub(super) fn validate(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> 
     Ok(())
 }
 
-fn check_format(
+pub(super) fn check_format(
     accessor: &gltf::Accessor<'_>,
     dimensions: Dimensions,
     types: &[DataType],
@@ -44,7 +60,10 @@ fn check_format(
     Ok(())
 }
 
-fn check_storage(accessor: &gltf::Accessor<'_>, buffers: &[Vec<u8>]) -> Result<(), String> {
+pub(super) fn check_storage(
+    accessor: &gltf::Accessor<'_>,
+    buffers: &[Vec<u8>],
+) -> Result<(), String> {
     if let Some(view) = accessor.view() {
         check_range(
             &view,

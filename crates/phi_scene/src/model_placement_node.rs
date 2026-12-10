@@ -1,6 +1,7 @@
+use phi_asset::Handle;
 use phi_core::Transform3D;
 
-use crate::{prepared_models::PreparedModel, Mesh3D, ModelInstanceNode};
+use crate::{prepared_models::PreparedModel, Mesh3D, ModelInstanceNode, Skin};
 
 pub(crate) struct ModelPlacementNode {
     pub parent_index: Option<usize>,
@@ -8,6 +9,12 @@ pub(crate) struct ModelPlacementNode {
     pub tag: Option<String>,
     pub transform: Transform3D,
     pub mesh: Option<Mesh3D>,
+    pub skin: Option<ModelPlacementSkin>,
+}
+
+pub(crate) struct ModelPlacementSkin {
+    pub handle: Handle<Skin>,
+    pub joint_indices: Vec<usize>,
 }
 
 pub(crate) fn model_placement_nodes(
@@ -24,8 +31,10 @@ pub(crate) fn model_placement_nodes(
         tag: instance.tag.clone(),
         transform,
         mesh: None,
+        skin: None,
     }];
     let mut indices = Vec::new();
+    let mut skin_bindings = Vec::new();
     let visible_mesh = |mut mesh: Mesh3D| {
         mesh.visible = !instance.hidden;
         mesh
@@ -43,18 +52,33 @@ pub(crate) fn model_placement_nodes(
                 [mesh] => Some(visible_mesh(*mesh)),
                 _ => None,
             },
+            skin: None,
         });
+        if let Some(skin) = node.skin.filter(|_| primitives.len() == 1) {
+            skin_bindings.push((index, skin));
+        }
         if primitives.len() > 1 {
             for (primitive, &mesh) in primitives.iter().enumerate() {
+                if let Some(skin) = node.skin {
+                    skin_bindings.push((expanded.len(), skin));
+                }
                 expanded.push(ModelPlacementNode {
                     parent_index: Some(index),
                     name: Some(format!("{}.primitive{primitive}", node.name)),
                     tag: None,
                     transform: Transform3D::default(),
                     mesh: Some(visible_mesh(mesh)),
+                    skin: None,
                 });
             }
         }
+    }
+    for (placement_index, skin_index) in skin_bindings {
+        let (handle, joints) = prepared.skin(skin_index);
+        expanded[placement_index].skin = Some(ModelPlacementSkin {
+            handle,
+            joint_indices: joints.iter().map(|&index| indices[index]).collect(),
+        });
     }
     expanded
 }

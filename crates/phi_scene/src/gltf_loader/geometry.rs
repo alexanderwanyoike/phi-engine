@@ -3,7 +3,10 @@ use gltf::mesh::{Mode, Semantic};
 
 use crate::Mesh;
 
-pub(super) fn read(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> Result<Mesh, String> {
+pub(super) fn read(
+    primitive: &gltf::Primitive<'_>,
+    buffers: &[Vec<u8>],
+) -> Result<(Mesh, usize), String> {
     if primitive.mode() != Mode::Triangles {
         return Err("Only triangle lists are supported".into());
     }
@@ -49,6 +52,7 @@ pub(super) fn read(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> Resu
         reader.read_tangents(),
         positions.len(),
     )?;
+    let skin = super::skinning::read(primitive, buffers, positions.len())?;
     let mut mesh = Mesh {
         positions,
         normals: normals.unwrap_or_default(),
@@ -56,6 +60,9 @@ pub(super) fn read(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> Resu
         uv1,
         tangents,
         indices,
+        joints: skin.joints,
+        weights: skin.weights,
+        joint_boxes: Vec::new(),
         bounds: (Vec3::ZERO, Vec3::ZERO),
     };
     if mesh.normals.is_empty() {
@@ -71,7 +78,8 @@ pub(super) fn read(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> Resu
         |(min, max), point| (min.min(point), max.max(point)),
     );
     mesh.bounds = (min, max);
-    Ok(mesh)
+    mesh.joint_boxes = super::skinning::joint_boxes(&mesh);
+    Ok((mesh, skin.changed_vertices))
 }
 
 fn optional<const N: usize>(
@@ -99,6 +107,14 @@ fn flat_normals(mesh: &mut Mesh) -> Result<(), String> {
     mesh.positions = expand(&mesh.positions, &mesh.indices);
     mesh.uv0 = mesh.uv0.take().map(|values| expand(&values, &mesh.indices));
     mesh.uv1 = mesh.uv1.take().map(|values| expand(&values, &mesh.indices));
+    mesh.joints = mesh
+        .joints
+        .take()
+        .map(|values| expand(&values, &mesh.indices));
+    mesh.weights = mesh
+        .weights
+        .take()
+        .map(|values| expand(&values, &mesh.indices));
     // glTF defines new normals independently of any supplied tangent basis.
     mesh.tangents = None;
     mesh.normals = mesh

@@ -92,13 +92,15 @@ A model contains a list of nodes in depth-first order with local transforms and 
 The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`.
 The loader reads external buffers and images as dependencies. It decodes buffer and image data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent. MikkTSpace makes tangents when a normal texture needs them.
-Only triangle lists load. Skins, animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
+Only triangle lists load. Animations, morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
 The loader keeps the glTF axes (+Y up, +Z front). Turn a model 180 degrees about Y to face -Z, the forward direction of `Quaternion.lookRotation()`.
+The glTF loader reads skin joint indices, weights and inverse bind matrices. Each skin has at most 256 joints and each vertex has at most four weights. Weights that do not sum to one are normalized. The warning gives the changed vertex count.
+A skin is a labelled asset: `#Skin0` for the default scene, or `#Scene1/Skin0` for an alternate scene. Its joint indices name nodes in that scene's depth-first model list. The mesh stores a local box for each joint that moves its vertices.
 
 Scripts send a `preload` command for an asset or prefab path. The script layer expands prefab paths with `PrefabDocument::asset_paths()`, then holds the combined paths in the asset server. It updates the loading pause before the next fixed step. Each script session sends changed asset and prefab states at the start of a step. Only a successful step accepts that snapshot.
 
 
-A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. `ScenePrepareError::Assets` wraps `SceneError` from scene preparation or loading a prepared scene. Each instance root keeps a `ModelInstance` path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. The export keeps the root overrides and omits the imported entities.
+A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. `ScenePrepareError::Assets` wraps `SceneError` from scene preparation or loading a prepared scene. Each instance root keeps a `ModelInstance` path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. Bones are ordinary node entities. Each skinned primitive has a separate `SkinnedMesh3D` component with its skin handle and the joint entities of that instance. The export keeps the root overrides and omits the imported entities.
 
 ## Scene Commands (`phi_scene`)
 

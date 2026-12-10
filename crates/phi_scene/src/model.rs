@@ -5,6 +5,7 @@ use phi_core::Transform3D;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Model {
     pub(crate) nodes: Vec<ModelNode>,
+    pub skins: Vec<AssetPath>,
 }
 
 impl Model {
@@ -20,6 +21,7 @@ pub struct ModelNode {
     pub name: String,
     pub transform: Transform3D,
     pub parent: Option<usize>,
+    pub skin: Option<usize>,
     pub primitives: Vec<ModelPrimitive>,
 }
 

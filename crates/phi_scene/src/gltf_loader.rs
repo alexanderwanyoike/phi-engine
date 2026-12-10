@@ -3,6 +3,8 @@ mod buffers;
 mod geometry;
 mod material;
 mod node_transform;
+mod skinning;
+mod skins;
 mod tangents;
 mod texture;
 mod tree;
@@ -35,6 +37,8 @@ impl AssetLoader for GltfLoader {
         let file = parse(bytes, &path)?;
         let data = buffers::read(&file, dependencies, &path)?;
         warn_unsupported(&file, context);
+        let source_skins = skins::read(&file, &data, &path)?;
+        let mesh_joint_limits = skins::mesh_joint_limits(&file, &source_skins);
         for (index, material) in file.materials().enumerate() {
             let label = format!("Material{index}");
             let labelled = path
@@ -55,18 +59,29 @@ impl AssetLoader for GltfLoader {
                 .add_label(&label, image)
                 .map_err(|error| invalid(&path, error))?;
         }
+        let mut changed_vertices = 0;
         for mesh in file.meshes() {
             for primitive in mesh.primitives() {
                 let label = mesh_label(mesh.index(), primitive.index());
                 let labelled = path
                     .with_label(&label)
                     .map_err(|error| invalid(&path, error))?;
-                let mesh =
+                let (geometry, changed) =
                     geometry::read(&primitive, &data).map_err(|error| invalid(&labelled, error))?;
+                if let Some(&joint_count) = mesh_joint_limits.get(&mesh.index()) {
+                    skinning::validate_skin(&geometry, joint_count)
+                        .map_err(|error| invalid(&labelled, error))?;
+                }
+                changed_vertices += changed;
                 context
-                    .add_label(&label, mesh)
+                    .add_label(&label, geometry)
                     .map_err(|error| invalid(&path, error))?;
             }
+        }
+        if changed_vertices > 0 {
+            context.warn(format!(
+                "Scaled bone weights to a sum of 1. Vertex count: {changed_vertices}."
+            ));
         }
         let default_scene = file
             .default_scene()
@@ -75,8 +90,17 @@ impl AssetLoader for GltfLoader {
         let mut model = Model::default();
         for scene in file.scenes() {
             let label = format!("Scene{}", scene.index());
-            let nodes = tree::read(scene.clone(), &path)?;
-            if default_scene == Some(scene.index()) {
+            let (mut nodes, node_indices) = tree::read(scene.clone(), &path)?;
+            let is_default = default_scene == Some(scene.index());
+            skins::bind_scene(
+                &mut nodes,
+                scene.index(),
+                is_default,
+                &source_skins,
+                &node_indices,
+                context,
+            )?;
+            if is_default {
                 model = nodes.clone();
             }
             context
@@ -109,9 +133,6 @@ fn supported(extension: &str) -> bool {
 }
 
 fn warn_unsupported(file: &gltf::Gltf, context: &mut LoadContext) {
-    if file.skins().next().is_some() {
-        context.warn("glTF skins are not supported.");
-    }
     if file.animations().next().is_some() {
         context.warn("glTF animations are not supported.");
     }

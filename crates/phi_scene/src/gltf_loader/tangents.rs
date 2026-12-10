@@ -86,6 +86,12 @@ pub(super) fn generate(mesh: &mut Mesh, coord: u32) -> Result<(), String> {
                         if let Some(uv) = &mut mesh.uv1 {
                             uv.push(uv[i]);
                         }
+                        if let Some(joints) = &mut mesh.joints {
+                            joints.push(joints[i]);
+                        }
+                        if let Some(weights) = &mut mesh.weights {
+                            weights.push(weights[i]);
+                        }
                         tangents.push(Some(tangent));
                         splits.insert(key, new);
                         new
