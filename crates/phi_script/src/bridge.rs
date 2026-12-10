@@ -358,7 +358,7 @@ pub fn serialize_world_entities<'a>(
             model: world
                 .get_component::<ModelInstance>(entity)
                 .map(|model| &model.path),
-            animator: WireAnimatorData::read(world, entity)?,
+            animator: WireAnimatorData::read_new(world, entity)?,
             transform2d,
             sprite2d,
             transform3d,

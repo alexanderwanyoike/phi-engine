@@ -25,6 +25,7 @@ use crate::script_phase::ScriptPhase;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
+use crate::wire_animation::AnimatorTargets;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_physics_event::read_physics_events;
@@ -50,6 +51,7 @@ pub struct ScriptSession {
     rejected_spawns: Vec<i64>,
     asset_states: AssetStates,
     animation_catalog: AnimationCatalog,
+    accepted_animation_targets: AnimatorTargets,
 }
 
 impl ScriptSession {
@@ -71,6 +73,7 @@ impl ScriptSession {
             rejected_spawns: Vec::new(),
             asset_states: AssetStates::default(),
             animation_catalog: AnimationCatalog::default(),
+            accepted_animation_targets: AnimatorTargets::new(),
         }
     }
 
@@ -125,6 +128,7 @@ impl ScriptSession {
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();
+        self.accepted_animation_targets.clear();
         self.rejected_spawns.clear();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
@@ -169,8 +173,12 @@ impl ScriptSession {
         };
         let asset_snapshot = self.asset_states.snapshot(world);
         let animation_snapshot = self.animation_catalog.prepare(world);
-        let animator_updates =
-            crate::wire_animation::read_animator_updates(world, &self.world_to_js)?;
+        let animator_snapshot = crate::wire_animation::read_animator_updates(
+            world,
+            &self.world_to_js,
+            &self.accepted_animation_targets,
+            self.last_step_failed,
+        )?;
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
@@ -246,7 +254,7 @@ impl ScriptSession {
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
                 asset_states: &asset_snapshot.changes,
                 animation_models: animation_snapshot.models.as_ref(),
-                animator_updates,
+                animator_updates: animator_snapshot.updates,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 stale_tree: transforms.stale_tree,
@@ -292,6 +300,7 @@ impl ScriptSession {
         };
         self.asset_states.accept(asset_snapshot);
         self.animation_catalog.accept(animation_snapshot);
+        self.accepted_animation_targets = animator_snapshot.targets;
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;

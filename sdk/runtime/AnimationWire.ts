@@ -8,6 +8,7 @@ export interface AnimatorWire {
   loop: boolean;
   finished: boolean;
   clip_label?: string | null;
+  targets?: readonly string[];
 }
 
 export interface AnimatorUpdateWire {
@@ -23,7 +24,6 @@ export interface AnimationClipWire {
 }
 
 export interface AnimationModelWire {
-  targets: readonly string[];
   clips: readonly AnimationClipWire[];
 }
 

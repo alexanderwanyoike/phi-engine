@@ -15,7 +15,6 @@ struct WireClip {
 
 #[derive(Debug, Serialize)]
 pub(crate) struct WireAnimationModel {
-    targets: Vec<String>,
     clips: Vec<WireClip>,
 }
 
@@ -71,11 +70,6 @@ impl AnimationCatalog {
             ready_models
                 .into_iter()
                 .map(|(path, _, model)| {
-                    let targets = model
-                        .nodes()
-                        .iter()
-                        .map(|node| node.bone_path.to_string())
-                        .collect();
                     let clips = model
                         .clips
                         .iter()
@@ -93,7 +87,7 @@ impl AnimationCatalog {
                             })
                         })
                         .collect();
-                    (path.to_string(), WireAnimationModel { targets, clips })
+                    (path.to_string(), WireAnimationModel { clips })
                 })
                 .collect()
         });

@@ -13,7 +13,7 @@ type ClipFile = [ModelPath, null][number];
 export class Animator<M extends ModelPath = ModelPath> {
   #state: AnimatorWire;
 
-  #targets: readonly string[] | undefined;
+  #targets: readonly string[];
 
   private constructor(
     private readonly owner: Entity,
@@ -21,7 +21,7 @@ export class Animator<M extends ModelPath = ModelPath> {
     private readonly bus: Pick<EngineOutputBus, 'playAnimation'>,
   ) {
     this.#state = state;
-    this.#targets = assetBridge.animationModel(state.model)?.targets;
+    this.#targets = state.targets ?? [];
   }
 
   static of<M extends ModelPath>(model: M): AnimatorKey<M> {
@@ -40,7 +40,7 @@ export class Animator<M extends ModelPath = ModelPath> {
   /** @hidden */
   [updateAnimator](state: AnimatorWire): void {
     this.#state = state;
-    this.#targets ??= assetBridge.animationModel(state.model)?.targets;
+    if (state.targets) this.#targets = state.targets;
   }
 
   get model(): M {
@@ -96,7 +96,7 @@ export class Animator<M extends ModelPath = ModelPath> {
       throw new Error(`Animator.play found no clip ${clip} in ${file}. It has ${available}.`);
     }
     if (options.time !== undefined) checkAnimationTime(options.time, selected.length, clip);
-    if (this.#targets) checkBinding(this.#targets, selected.tracks, clip, file, this.#state.model);
+    checkBinding(this.#targets, selected.tracks, clip, file, this.#state.model);
     const repeated = this.#state.clip === clip && this.#state.clip_label === selected.label;
     const time = Math.min(options.time ?? (repeated ? this.time : 0), selected.length);
     this.bus.playAnimation({
