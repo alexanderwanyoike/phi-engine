@@ -392,6 +392,47 @@ The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeE
 
 Models placed in a scene or prefab file give the scripts the expanded entity tree. The model root has the optional name and tag from the file.
 
+### Play animations
+
+A placed glTF model with a skin or a clip has an Animator on its model root. Get it with `Animator.of(model)`. Use the exact typed model path. A root without an Animator gives `null`; a different model path gives an error. Do not use `get(Animator)`.
+
+```ts
+import { Animator } from 'phi-engine/animation';
+import { Component } from 'phi-engine/scene';
+
+const model = 'assets/models/character.glb';
+
+export class WalkAnimation extends Component {
+  override onFixedUpdate(): void {
+    this.entity.findChild('body')?.get(Animator.of(model))?.play('Walk', {
+      loop: true,
+      crossfade: 0.1,
+      speed: 1.2,
+    });
+  }
+}
+```
+
+`play(clip, options)` accepts these options:
+
+| Option | Default | Description |
+| :--- | :--- | :--- |
+| `from` | The model's own file | A second, ready glTF file with matching bone name paths |
+| `crossfade` | 0 | Fade duration in seconds; zero changes the clip immediately |
+| `speed` | 1 | The playback speed; zero holds the pose |
+| `loop` | false | Wrap at the end of the clip |
+| `time` | Unset | Start at a time in seconds, from zero to the clip length |
+
+Repeated play of the same clip keeps its time unless the call gives a time. It can update the speed and loop flag each fixed step. A nonlooping clip holds its end pose and reports `finished`. Negative speeds and fade durations, nonfinite values, times outside the clip, unknown clip names and a file that is not ready give errors at the call.
+
+Read the current state with `model`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished`. The getters read the data from the start of the current script phase. A successful `play()` updates the same local object at once. Rust advances the clock in the fixed simulation step.
+
+A clip can come from another model with matching bone name paths. Preload the clip file in the scene or with `Assets.preload(['assets/models/character-moves.glb'])` before play:
+
+```ts
+animator.play('Wave', { from: 'assets/models/character-moves.glb', crossfade: 0.1 });
+```
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
@@ -445,6 +486,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
@@ -909,6 +951,10 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
 
 9. Rust sends the flat library of ready prefab nodes in `prefabs` after a scene load, script reload or change in model readiness, model version or image load completion. A new instance uses the current model data. Existing instances keep their copied material values and node transforms. A model node expands to its root, imported nodes and primitive children. The runtime receives the replacement library until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
+
+### Animation data
+
+Protocol 30 sends the model path and the animator state on each new model root. Rust also sends the current animator state each phase, and the ready model clip names, lengths and target path IDs when asset versions change. The scripts use the catalog to check `play()` before queuing the `play_animation` command. Rust validates it again in the scene command bus. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
 ### Script Protocol Version
 
