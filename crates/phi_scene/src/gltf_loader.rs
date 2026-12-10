@@ -66,12 +66,9 @@ impl AssetLoader for GltfLoader {
                 let labelled = path
                     .with_label(&label)
                     .map_err(|error| invalid(&path, error))?;
-                let (geometry, changed) =
-                    geometry::read(&primitive, &data).map_err(|error| invalid(&labelled, error))?;
-                if let Some(&joint_count) = mesh_joint_limits.get(&mesh.index()) {
-                    skinning::validate_skin(&geometry, joint_count)
-                        .map_err(|error| invalid(&labelled, error))?;
-                }
+                let joint_count = mesh_joint_limits.get(&mesh.index()).copied();
+                let (geometry, changed) = geometry::read(&primitive, &data, joint_count)
+                    .map_err(|error| invalid(&labelled, error))?;
                 changed_vertices += changed;
                 context
                     .add_label(&label, geometry)

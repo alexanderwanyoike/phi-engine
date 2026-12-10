@@ -6,6 +6,7 @@ use crate::Mesh;
 pub(super) fn read(
     primitive: &gltf::Primitive<'_>,
     buffers: &[Vec<u8>],
+    joint_count: Option<usize>,
 ) -> Result<(Mesh, usize), String> {
     if primitive.mode() != Mode::Triangles {
         return Err("Only triangle lists are supported".into());
@@ -65,6 +66,9 @@ pub(super) fn read(
         joint_boxes: Vec::new(),
         bounds: (Vec3::ZERO, Vec3::ZERO),
     };
+    if let Some(joint_count) = joint_count {
+        super::skinning::validate_skin(&mesh, joint_count)?;
+    }
     if mesh.normals.is_empty() {
         flat_normals(&mut mesh)?;
     }
