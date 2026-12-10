@@ -306,3 +306,38 @@ fn the_running_game_updates_names_after_asset_changes() {
     assert!(paths.contains("assets/again.wav"));
     assert!(!paths.contains("assets/sounds/first.ogg"));
 }
+
+#[path = "../../phi_scene/tests/gltf_fixture/clip_name_model.rs"]
+mod clip_name_model;
+#[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
+mod glb;
+
+fn model_bytes(name: &str) -> Vec<u8> {
+    let (root, bytes) = clip_name_model::model_with_clip_names(&[Some(name)]);
+    glb::glb(root, bytes)
+}
+
+#[test]
+fn changing_an_existing_model_updates_its_clip_names() {
+    let project = project("clip_names");
+    fs::create_dir_all(project.join("assets/models")).unwrap();
+    let file = project.join("assets/models/actor.glb");
+    fs::write(&file, model_bytes("Idle")).unwrap();
+    let mut app = start(&project);
+    assert!(names(&project).contains(r#""assets/models/actor.glb": "Idle";"#));
+    fs::write(&file, model_bytes("Walk")).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.step_frames(1, FRAME);
+        let text = names(&project);
+        if text.contains(r#""assets/models/actor.glb": "Walk";"#) {
+            assert!(!text.contains(r#""Idle""#), "{text}");
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "changed clip name missing from {text}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
