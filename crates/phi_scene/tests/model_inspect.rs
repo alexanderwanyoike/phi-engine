@@ -184,7 +184,9 @@ fn inspection_reports_the_same_unsupported_skin_attribute_error() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("Mesh0/Primitive0") && error.contains("at most 4"),
+        error.contains("Mesh0/Primitive0")
+            && error.contains("at most 4")
+            && error.contains("8 bone weights for each vertex"),
         "{error}"
     );
 }
