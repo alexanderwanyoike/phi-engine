@@ -70,13 +70,18 @@ fn script_path() -> PathBuf {
 }
 
 fn start_app(component: Option<&str>, script: PathBuf) -> (App, Entity) {
+    let (app, actor, _) = start_app_with_reader(component, script);
+    (app, actor)
+}
+
+fn start_app_with_reader(component: Option<&str>, script: PathBuf) -> (App, Entity, MemoryReader) {
     let reader = MemoryReader::default();
     reader.insert(MODEL, model_glb()).unwrap();
     reader.insert(MOVES, moves_glb(true)).unwrap();
     reader.insert(BAD, moves_glb(false)).unwrap();
     reader.insert(UNREADY, moves_glb(true)).unwrap();
     let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
+    app.insert_resource(AssetServer::new(reader.clone()))
         .add_plugin(AssetPlugin)
         .add_plugin(ScenePlugin)
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)))
@@ -107,7 +112,7 @@ fn start_app(component: Option<&str>, script: PathBuf) -> (App, Entity) {
             }]),
         );
     }
-    (app, actor)
+    (app, actor, reader)
 }
 
 fn place_model(app: &mut App, actor: Entity) -> Entity {
@@ -318,7 +323,7 @@ globalThis.__phiStep = (json) => {
   started = true;
   const payload = JSON.parse(json);
   const entity = payload.new_entities.find(e => e.name === 'body');
-  if (!entity || entity.model !== 'assets/models/strip.glb' || entity.animator?.clip !== null) {
+  if (!entity || entity.animator?.model !== 'assets/models/strip.glb' || entity.animator?.clip !== null) {
     throw new Error('the model/animator wire state is missing');
   }
   const play = { op: 'play_animation', id: entity.id, clip: 'Run', from: null, crossfade: 0, speed: 1, loop: true, time: null };
@@ -469,3 +474,27 @@ fn rust_refuses_a_repeated_play_when_its_last_bound_target_was_removed() {
     assert!(error.contains("no track"), "{error}");
     assert_eq!(animator_state(&app.world, root.to_u64()).unwrap(), before);
 }
+
+#[test]
+fn scripts_see_the_finished_clip_restart_at_the_play_call() {
+    let (mut app, actor, root) = start("ReplayFinished");
+    app.tick(0.0);
+    no_errors(&app);
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(actor)
+            .unwrap()
+            .position
+            .x,
+        10.0
+    );
+    let state = animator_state(&app.world, root.to_u64()).unwrap();
+    assert_eq!(state.time, 0.0);
+    assert!(!state.finished);
+}
+
+#[path = "animation/reload.rs"]
+mod reload;
+
+#[path = "animation/no_clips.rs"]
+mod no_clips;

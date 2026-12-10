@@ -1,4 +1,4 @@
-use phi_core::World;
+use phi_core::{Entity, World};
 use phi_scene::{
     animator_state, apply_scene_command, propagate_transforms, AnimationError, PlayAnimationArgs,
     SceneCommand, SceneCommandResult, SceneError,
@@ -18,7 +18,6 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
         serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(source) = &args.from {
-        use phi_core::Entity;
         use phi_scene::Animator;
         let entity = Entity::from_u64(args.id);
         if !world.is_alive(entity) {
@@ -34,15 +33,16 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
         crate::scene_assets::wait_for_animation_source(world, source)
             .map_err(RpcErrorObject::server_error)?;
     }
-    let exact_pose = args.time.is_some();
+    let exact_pose = args.time.map(|_| Entity::from_u64(args.id));
     let SceneCommandResult::Animation(state) =
         apply_scene_command(world, SceneCommand::PlayAnimation(args)).map_err(command_error)?
     else {
         unreachable!("PlayAnimation returns the animator state");
     };
-    if exact_pose {
-        phi_animation::write_poses(world).map_err(RpcErrorObject::server_error)?;
+    if let Some(animator) = exact_pose {
+        let result = phi_animation::write_pose_for(world, animator);
         propagate_transforms(world);
+        result.map_err(RpcErrorObject::server_error)?;
     }
     serde_json::to_value(state).map_err(RpcErrorObject::server_error)
 }

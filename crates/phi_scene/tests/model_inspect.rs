@@ -108,7 +108,54 @@ fn sparse_step_keys_do_not_give_a_dense_key_warning() {
         report.clips[0].interpolation,
         [ModelInterpolationReport::Step]
     );
-    assert!(report.warnings.is_empty());
+    assert!(!report
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("STEP keys")));
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("root bone Tip moves 1.00 m")));
+    assert_eq!(report.clips[0].root_motion[0].joint, "Tip");
+}
+
+#[test]
+fn a_clip_only_model_reports_root_motion_and_parent_scale() {
+    let (mut root, mut bin) = clip_only::clip_only();
+    root["nodes"][1]["scale"] = json!([0.01, 0.01, 0.01]);
+    let clip = animation::add_animation(&mut root, Some("Travel"));
+    for (node, values) in [
+        (2, [[0.0, 0.0, 0.0], [280.0, 0.0, 0.0]]),
+        (0, [[0.0, 1.0, 0.0], [500.0, 1.0, 0.0]]),
+    ] {
+        animation::add_track(
+            &mut root,
+            &mut bin,
+            clip,
+            animation::Track {
+                node,
+                property: "translation",
+                interpolation: "LINEAR",
+                times: &[0.0, 1.0],
+                values: &values,
+            },
+        );
+    }
+    let report = inspect_gltf(&glb::glb(root, bin), FILE).unwrap();
+    assert!(report.skins.is_empty());
+    let motion = &report.clips[0].root_motion;
+    assert_eq!(motion.len(), 1);
+    assert_eq!(motion[0].joint, "Root");
+    assert!((motion[0].distance - 2.8).abs() < 1e-5);
+    let warnings = report.warnings.join("\n");
+    assert!(
+        warnings.contains("root bone Root moves 2.80 m"),
+        "{warnings}"
+    );
+    assert!(
+        warnings.contains("Armature has a scale of 0.01"),
+        "{warnings}"
+    );
 }
 
 #[test]
@@ -137,7 +184,9 @@ fn inspection_reports_the_same_unsupported_skin_attribute_error() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("Mesh0/Primitive0") && error.contains("at most 4"),
+        error.contains("Mesh0/Primitive0")
+            && error.contains("at most 4")
+            && error.contains("8 bone weights for each vertex"),
         "{error}"
     );
 }

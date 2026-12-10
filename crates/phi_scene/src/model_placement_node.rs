@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use phi_asset::Handle;
 use phi_core::Transform3D;
 
@@ -17,6 +19,7 @@ pub(crate) struct ModelPlacementNode {
 pub(crate) struct ModelPlacementSkin {
     pub handle: Handle<Skin>,
     pub joint_indices: Vec<usize>,
+    pub binding: Arc<Skin>,
 }
 
 pub(crate) fn model_placement_nodes(
@@ -82,10 +85,11 @@ pub(crate) fn model_placement_nodes(
         }
     }
     for (placement_index, skin_index) in skin_bindings {
-        let (handle, joints) = prepared.skin(skin_index);
+        let (handle, binding) = prepared.skin(skin_index);
         expanded[placement_index].skin = Some(ModelPlacementSkin {
             handle,
-            joint_indices: joints.iter().map(|&index| indices[index]).collect(),
+            joint_indices: binding.joints.iter().map(|&index| indices[index]).collect(),
+            binding: binding.clone(),
         });
     }
     expanded

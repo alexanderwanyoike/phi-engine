@@ -34,19 +34,18 @@ fn skin_with_a_second_joint_or_weight_set_is_refused() {
     for (attribute, accessor) in [("JOINTS_1", 3), ("WEIGHTS_1", 4)] {
         let (mut root, bin) = fixture::skinned_mesh();
         root["meshes"][0]["primitives"][0]["attributes"][attribute] = json!(accessor);
-        expect_load_error(root, bin, MESH, "4 bone");
+        expect_load_error(root, bin, MESH, "8 bone weights for each vertex");
     }
 }
 
-#[test]
-fn skin_with_more_than_256_joints_is_refused() {
+fn skin_with_joint_count(count: usize) -> (Value, Vec<u8>) {
     let (mut root, bin) = fixture::skinned_mesh();
     root["skins"][0]
         .as_object_mut()
         .unwrap()
         .remove("inverseBindMatrices");
     let mut joints = vec![json!(3), json!(1)];
-    for index in 4..259 {
+    for index in 4..(count + 2) {
         root["nodes"].as_array_mut().unwrap().push(json!({}));
         root["nodes"][2]["children"]
             .as_array_mut()
@@ -55,7 +54,26 @@ fn skin_with_more_than_256_joints_is_refused() {
         joints.push(json!(index));
     }
     root["skins"][0]["joints"] = json!(joints);
+    (root, bin)
+}
+
+#[test]
+fn skin_with_more_than_256_joints_is_refused() {
+    let (root, bin) = skin_with_joint_count(257);
     expect_load_error(root, bin, &format!("{FILE}#Skin0"), "256");
+}
+
+#[test]
+fn skin_with_exactly_256_joints_loads() {
+    use phi_scene::Skin;
+    let (root, bin) = skin_with_joint_count(256);
+    let mut server = load_fixture(root, bin);
+    let skin = server.load::<Skin>(&format!("{FILE}#Skin0")).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(skin), Some(LoadState::Ready));
+    let skins = server.assets::<Skin>();
+    assert_eq!(skins.get(skin).unwrap().joints.len(), 256);
+    assert_eq!(skins.get(skin).unwrap().inverse_binds.len(), 256);
 }
 
 #[test]

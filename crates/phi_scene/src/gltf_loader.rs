@@ -14,7 +14,7 @@ mod tree;
 
 use phi_asset::{AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext};
 
-use crate::Model;
+use crate::{gltf_clip_names::duplicate_name_warnings, Model};
 
 /// Loads glTF without the filesystem import feature of the gltf crate.
 #[derive(Debug, Default)]
@@ -39,7 +39,10 @@ impl AssetLoader for GltfLoader {
         let path = context.path().clone();
         let file = parse(bytes, &path)?;
         let data = buffers::read(&file, dependencies, &path)?;
-        for warning in unsupported_warnings(&file) {
+        for warning in unsupported_warnings(&file)
+            .into_iter()
+            .chain(duplicate_name_warnings(&file))
+        {
             context.warn(warning);
         }
         let source_skins = skins::read(&file, &data, &path)?;

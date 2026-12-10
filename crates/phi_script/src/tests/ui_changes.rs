@@ -94,7 +94,6 @@ fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEnt
         parent: None,
         name: None,
         tag: None,
-        model: None,
         animator: None,
         transform2d: None,
         sprite2d: None,

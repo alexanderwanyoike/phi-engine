@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, Quat, Vec2, Vec3, World};
 use phi_scene::{
-    descendants, spawn_prefab, ExpandedPrefabNode, ModelPath, PrefabInstanceNode, PrefabLibrary,
+    descendants, spawn_prefab, ExpandedPrefabNode, PrefabInstanceNode, PrefabLibrary,
     Transform2DOverride, Transform3DOverride,
 };
 use serde::{Deserialize, Serialize};
@@ -23,8 +23,6 @@ pub(crate) struct WirePrefabNode<'a> {
     parent_index: Option<usize>,
     name: Option<&'a str>,
     tag: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    model: Option<&'a ModelPath>,
     #[serde(skip_serializing_if = "Option::is_none")]
     animator: Option<WireAnimatorData>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -52,7 +50,6 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),
             tag: entity.tag.as_deref(),
-            model: node.model.as_ref(),
             animator: node
                 .animator
                 .as_ref()

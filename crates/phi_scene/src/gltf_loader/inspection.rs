@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 
 use phi_asset::{AssetError, AssetKind, AssetPath, DependencyBytes};
 
-use crate::{ModelMeshReport, ModelReport, ModelSceneReport};
+use crate::{
+    gltf_clip_names::duplicate_name_warnings, ModelMeshReport, ModelReport, ModelSceneReport,
+};
 
 use super::skins as load_skins;
 use super::{
@@ -63,6 +65,7 @@ pub fn inspect_gltf_with_reader(
     let data = buffers::read(&file, &dependencies, path)?;
     let source_skins = load_skins::read(&file, &data, path)?;
     let mut warnings = unsupported_warnings(&file);
+    warnings.extend(duplicate_name_warnings(&file));
     let source_nodes = nodes::SourceNodes::read(&file, path)?;
     let skins = skins::read(&file, &source_nodes, path, &mut warnings)?;
     let meshes = read_meshes(&file, &data, path, &source_skins, &mut warnings)?;

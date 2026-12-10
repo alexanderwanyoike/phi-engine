@@ -23,7 +23,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/render`    | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `RenderTextureName`, `ViewLayerName`                                                                                                                                                                                                                                            |
 | `phi-engine/ui`        | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings`                                                                                                                                                                                                                                 |
 
-A model root with a skin or clips has an Animator. Use `entity.get(Animator.of(modelPath))` to read it and `play('Walk', { loop: true })` to play a clip. The optional `from` file must be ready and have matching bone paths.
+A model root with a skin or clips has an Animator. Use `entity.get(Animator.of(modelPath))` to read it and `play('Walk', { loop: true })` to play a clip. Load the optional `from` file before play. Its bone paths must match.
 
 A scene mesh from a model file has a null `Mesh3D.shape`. Its material can change from a script. Set a built-in shape to replace its geometry.
 

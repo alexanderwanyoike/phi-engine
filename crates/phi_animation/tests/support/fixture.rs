@@ -1,11 +1,11 @@
 #[path = "../../../phi_scene/tests/gltf_fixture/animation.rs"]
-mod animation;
+pub(super) mod animation;
 #[path = "../../../phi_scene/tests/gltf_fixture/clip_only.rs"]
 mod clip_only;
 #[path = "../../../phi_scene/tests/gltf_fixture/glb.rs"]
-mod glb;
+pub(super) mod glb;
 #[path = "../../../phi_scene/tests/gltf_fixture/skinned_mesh.rs"]
-mod skin;
+pub(super) mod skin;
 
 use animation::{add_animation, add_track, Track};
 use phi_animation::AnimationPlugin;

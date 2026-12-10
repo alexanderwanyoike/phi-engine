@@ -41,6 +41,7 @@ impl PreparedModel {
                 .cloned()
                 .ok_or_else(|| SceneError::AssetNotReady(skin_path.to_string()))?;
             if data.joints.len() != data.inverse_binds.len()
+                || data.joints.len() != data.joint_paths.len()
                 || data
                     .joints
                     .iter()
@@ -129,9 +130,9 @@ impl PreparedModel {
         !self.model.skins.is_empty() || !self.model.clips.is_empty()
     }
 
-    pub(crate) fn skin(&self, index: usize) -> (Handle<Skin>, &[usize]) {
+    pub(crate) fn skin(&self, index: usize) -> (Handle<Skin>, &Arc<Skin>) {
         let skin = &self.skins[index];
-        (skin.handle, &skin.data.joints)
+        (skin.handle, &skin.data)
     }
 
     pub(crate) fn nodes(&self) -> impl Iterator<Item = (&crate::ModelNode, &[Mesh3D])> {

@@ -7,9 +7,9 @@ use phi_core::{
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
-    EnvironmentPatch, Mesh3D, ModelInstance, ModelPath, PhysicsFields, PointLight,
-    PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch,
-    SpotLight, Sprite2D, SpriteAssetError, Tonemap, WorldPosition,
+    EnvironmentPatch, Mesh3D, PhysicsFields, PointLight, PostProcessPatch, SceneCommand,
+    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, SpotLight, Sprite2D,
+    SpriteAssetError, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -77,8 +77,6 @@ pub struct WireEntity<'a> {
     pub(crate) world_transform3d: Option<WireTransform3D>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub model: Option<&'a ModelPath>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animator: Option<WireAnimatorData>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -355,9 +353,6 @@ pub fn serialize_world_entities<'a>(
             world_transform3d: None,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
-            model: world
-                .get_component::<ModelInstance>(entity)
-                .map(|model| &model.path),
             animator: WireAnimatorData::read_new(world, entity)?,
             transform2d,
             sprite2d,

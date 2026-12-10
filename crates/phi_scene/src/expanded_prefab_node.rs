@@ -4,15 +4,12 @@ use phi_core::World;
 use crate::model_placement_node::{model_placement_nodes, ModelPlacementNode};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
-use crate::{
-    AnimatorState, BonePathId, EntityNode, ModelPath, PrefabDocument, SceneError, SceneNode,
-};
+use crate::{AnimatorState, BonePathId, EntityNode, PrefabDocument, SceneError, SceneNode};
 
 /// One entity of the prefab, after all ready model nodes have been expanded.
 pub struct ExpandedPrefabNode {
     pub parent_index: Option<usize>,
     pub entity: EntityNode,
-    pub model: Option<ModelPath>,
     pub animator: Option<AnimatorState>,
     pub animator_targets: Vec<BonePathId>,
 }
@@ -56,7 +53,6 @@ impl PrefabDocument {
                     expanded.push(ExpandedPrefabNode {
                         parent_index,
                         entity: flat_entity(entity),
-                        model: None,
                         animator: None,
                         animator_targets: Vec::new(),
                     });
@@ -71,7 +67,6 @@ impl PrefabDocument {
                                 .map(|index| start + index)
                                 .or(parent_index),
                             entity: model_entity(node, world)?,
-                            model: root.then(|| instance.model.clone()),
                             animator: (root && prepared.animated())
                                 .then(|| AnimatorState::idle(&instance.model)),
                             animator_targets: if root && prepared.animated() {
