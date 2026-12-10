@@ -118,6 +118,10 @@ impl PreparedModel {
         Ok(())
     }
 
+    pub(crate) fn animated(&self) -> bool {
+        !self.model.skins.is_empty() || !self.model.clips.is_empty()
+    }
+
     pub(crate) fn skin(&self, index: usize) -> (Handle<Skin>, &[usize]) {
         let skin = &self.skins[index];
         (skin.handle, &skin.data.joints)

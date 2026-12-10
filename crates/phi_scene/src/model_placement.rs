@@ -4,8 +4,8 @@ use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
-    propagate_transforms, set_parent, HierarchyError, KeepTransform, ModelInstance,
-    ModelInstanceNode, SceneError, SkinnedMesh3D,
+    propagate_transforms, set_parent, AnimationTarget, Animator, HierarchyError, KeepTransform,
+    ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D,
 };
 
 /// Places a ready model from the world asset store under an optional live parent. Gives its root.
@@ -44,6 +44,16 @@ pub(crate) fn spawn_prepared_model(
             world.insert_component(entity, Tag(tag));
         }
         world.insert_component(entity, node.transform);
+        if let Some(path) = node.animation_path {
+            world.insert_component(
+                entity,
+                AnimationTarget {
+                    animator: spawned[0],
+                    path,
+                    rest: node.transform,
+                },
+            );
+        }
         if let Some(mesh) = node.mesh {
             world.insert_component(entity, mesh);
         }
@@ -68,6 +78,14 @@ pub(crate) fn spawn_prepared_model(
                 skin: skin.handle,
                 model_root: spawned[0],
                 joints,
+            },
+        );
+    }
+    if prepared.animated() {
+        world.insert_component(
+            spawned[0],
+            Animator {
+                model: instance.model.clone(),
             },
         );
     }

@@ -1,5 +1,10 @@
 //! Text-first 2D & 3D scene schema, lighting/post-processing components, and unified command bus.
 
+mod animation_clip;
+mod animation_target;
+mod animator;
+mod bone_path_id;
+mod bone_track;
 mod collider_command;
 mod command;
 mod components;
@@ -16,6 +21,8 @@ mod image_loader;
 mod image_mips;
 mod image_path;
 mod image_sampler;
+mod interpolation;
+mod keyframes;
 mod material_3d;
 mod mesh;
 mod mesh_component;
@@ -58,6 +65,11 @@ mod transform_2d_override;
 mod transform_3d_override;
 mod world_transform;
 
+pub use animation_clip::AnimationClip;
+pub use animation_target::AnimationTarget;
+pub use animator::Animator;
+pub use bone_path_id::BonePathId;
+pub use bone_track::BoneTrack;
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
@@ -81,6 +93,8 @@ pub use image_asset::Image;
 pub use image_loader::ImageLoader;
 pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
+pub use interpolation::Interpolation;
+pub use keyframes::Keyframes;
 pub use material_3d::AlphaMode;
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};

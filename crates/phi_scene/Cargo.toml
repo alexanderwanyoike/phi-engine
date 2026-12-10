@@ -19,6 +19,7 @@ thiserror.workspace = true
 
 image = { workspace = true, features = ["png", "jpeg"] }
 bevy_mikktspace = "=1.0.0"
+blake3 = { version = "1.8.9", features = ["pure"] }
 
 [dev-dependencies]
 tracing.workspace = true

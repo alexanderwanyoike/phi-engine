@@ -1,4 +1,5 @@
 mod accessors;
+mod animations;
 mod buffers;
 mod geometry;
 mod material;
@@ -85,6 +86,8 @@ impl AssetLoader for GltfLoader {
             .or_else(|| file.scenes().next())
             .map(|scene| scene.index());
         let mut model = Model::default();
+        let mut scenes = Vec::new();
+        let mut target_paths = animations::TargetPaths::new();
         for scene in file.scenes() {
             let label = format!("Scene{}", scene.index());
             let (mut nodes, node_indices) = tree::read(scene.clone(), &path)?;
@@ -97,6 +100,12 @@ impl AssetLoader for GltfLoader {
                 &node_indices,
                 context,
             )?;
+            animations::collect_paths(&nodes, &node_indices, &mut target_paths);
+            scenes.push((label, nodes, is_default));
+        }
+        let clips = animations::read(&file, &data, &target_paths, context)?;
+        for (label, mut nodes, is_default) in scenes {
+            nodes.clips = clips.clone();
             if is_default {
                 model = nodes.clone();
             }
@@ -104,6 +113,7 @@ impl AssetLoader for GltfLoader {
                 .add_label(&label, nodes)
                 .map_err(|error| invalid(&path, error))?;
         }
+        model.clips = clips;
         context.set_asset(model);
         Ok(())
     }
@@ -130,15 +140,16 @@ fn supported(extension: &str) -> bool {
 }
 
 fn warn_unsupported(file: &gltf::Gltf, context: &mut LoadContext) {
-    if file.animations().next().is_some() {
-        context.warn("glTF animations are not supported.");
-    }
     if file.cameras().next().is_some() {
         context.warn("glTF cameras are not supported.");
     }
     if file.meshes().any(|mesh| {
         mesh.primitives()
             .any(|primitive| primitive.morph_targets().next().is_some())
+    }) || file.animations().any(|animation| {
+        animation.channels().any(|channel| {
+            channel.target().property() == gltf::animation::Property::MorphTargetWeights
+        })
     }) {
         context.warn("glTF morph targets are not supported.");
     }
