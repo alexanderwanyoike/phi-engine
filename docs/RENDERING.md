@@ -391,7 +391,7 @@ An entity can follow a node of a sibling model in a scene or prefab:
 }
 ```
 
-Give the model node the name `body`. The first node named `Tip` in the model tree is the parent of the mount. The local transform of the mount is in bone space, so it follows the position, rotation and scale of the bone. A missing transform gives the identity offset. A mount with a body or character body is an error. The loader also reports a missing or ambiguous model name, a missing bone name and an unknown attachment field with its JSON path. The arrangement in the file can put the mount before or after the model.
+Give the model node the name `body`. The first node named `Tip` in the model tree is the parent of the mount. The local transform of the mount is in bone space, so it follows the position, rotation and scale of the bone. A missing transform gives the identity offset. A mount with a body or character body is an error. The loader also reports a missing or ambiguous model name, a missing bone name and an unknown attachment field with its JSON path. The arrangement in the file can put the mount before or after the model. A live mount created by a script must also have a 3D transform to export. Export refuses a mount under a bone detached from its model, under a generated primitive, or under a later node with a duplicate bone name.
 
 ## Interface Pass
 
