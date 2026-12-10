@@ -127,9 +127,12 @@ export class Animator<M extends ModelPath = ModelPath> {
     const selected = source.clips.find((entry) => entry.name === clip);
     if (!selected) {
       const available = source.clips.map((entry) => entry.name).join(', ');
+      const hint =
+        source.clips.length === 0
+          ? "The file has no clips. Load a clip file and use from, such as { from: 'assets/models/moves.glb' }."
+          : `It has ${available}.`;
       throw (
-        sourceError(file) ??
-        new Error(`Animator.play found no clip ${clip} in ${file}. It has ${available}.`)
+        sourceError(file) ?? new Error(`Animator.play found no clip ${clip} in ${file}. ${hint}`)
       );
     }
     if (options.time !== undefined) checkAnimationTime(options.time, selected.length, clip);

@@ -16,6 +16,8 @@ pub enum AnimationError {
         #[source]
         source: Box<phi_asset::AssetError>,
     },
+    #[error("Animator.play found no clip {clip} in {file}. The file has no clips. Load a clip file and use from, such as {{ from: 'assets/models/moves.glb' }}.")]
+    NoClips { clip: String, file: String },
     #[error("Animator.play found no clip {clip} in {file}. It has {available}.")]
     UnknownClip {
         clip: String,

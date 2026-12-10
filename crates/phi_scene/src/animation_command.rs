@@ -81,6 +81,12 @@ fn resolve_clip(
             if load_state != LoadState::Ready {
                 return source_unavailable(file, &load_state);
             }
+            if model.clips.is_empty() {
+                return AnimationError::NoClips {
+                    clip: name.to_owned(),
+                    file: file.to_string(),
+                };
+            }
             AnimationError::UnknownClip {
                 clip: name.to_owned(),
                 file: file.to_string(),
