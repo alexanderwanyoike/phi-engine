@@ -6,9 +6,9 @@ import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { Quaternion } from '../math/Quaternion';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { physicsRotation, setEntityWorldTransforms } from './internal';
+import { setEntityWorldTransforms, setRawTransform2d, setRawTransform3d } from './internal';
 
-interface WireTransform2D {
+export interface WireTransform2D {
   x: number;
   y: number;
   rotation: number;
@@ -17,7 +17,7 @@ interface WireTransform2D {
   z: number;
 }
 
-interface WireTransform3D {
+export interface WireTransform3D {
   x: number;
   y: number;
   z: number;
@@ -42,23 +42,26 @@ export function setLocalTransforms(
   { transform2d, transform3d }: WireTransforms,
 ): void {
   if (transform2d) {
-    const local = entity.transform2d;
-    local.x = transform2d.x;
-    local.y = transform2d.y;
-    local.rotation = transform2d.rotation;
-    local.scaleX = transform2d.scale_x;
-    local.scaleY = transform2d.scale_y;
-    local.z = transform2d.z;
+    entity.transform2d[setRawTransform2d](
+      transform2d.x,
+      transform2d.y,
+      transform2d.rotation,
+      transform2d.scale_x,
+      transform2d.scale_y,
+      transform2d.z,
+    );
   }
   if (transform3d) {
-    const local = entity.transform3d;
-    local.x = transform3d.x;
-    local.y = transform3d.y;
-    local.z = transform3d.z;
-    local[physicsRotation](new Quaternion(...transform3d.rotation));
-    local.scaleX = transform3d.scale_x;
-    local.scaleY = transform3d.scale_y;
-    local.scaleZ = transform3d.scale_z;
+    const r = transform3d.rotation;
+    entity.transform3d[setRawTransform3d](
+      transform3d.x,
+      transform3d.y,
+      transform3d.z,
+      new Quaternion(r[0], r[1], r[2], r[3]),
+      transform3d.scale_x,
+      transform3d.scale_y,
+      transform3d.scale_z,
+    );
   }
 }
 
@@ -102,20 +105,36 @@ export function worldFromLocal3d(t: Transform3D): WorldTransform3D {
   return worldSnapshot3d(t.x, t.y, t.z, t.rotation, t.scaleX, t.scaleY, t.scaleZ);
 }
 
-function readWorld2d(t: WireTransform2D): WorldTransform2D {
+export function readWorld2d(t: WireTransform2D): WorldTransform2D {
   return worldSnapshot2d(t.x, t.y, t.rotation, t.scale_x, t.scale_y, t.z);
 }
 
-function readWorld3d(t: WireTransform3D): WorldTransform3D {
+export function readWorld3d(t: WireTransform3D): WorldTransform3D {
+  const r = t.rotation;
   return worldSnapshot3d(
     t.x,
     t.y,
     t.z,
-    new Quaternion(...t.rotation),
+    new Quaternion(r[0], r[1], r[2], r[3]),
     t.scale_x,
     t.scale_y,
     t.scale_z,
   );
+}
+
+export function readWorld3dFlat(
+  x: number,
+  y: number,
+  z: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  rw: number,
+  sx: number,
+  sy: number,
+  sz: number,
+): WorldTransform3D {
+  return worldSnapshot3d(x, y, z, new Quaternion(rx, ry, rz, rw), sx, sy, sz);
 }
 
 export function setWorldTransforms(
@@ -123,9 +142,5 @@ export function setWorldTransforms(
   world: WireTransforms,
   usesSnapshot: boolean,
 ): void {
-  entity[setEntityWorldTransforms](
-    usesSnapshot,
-    world.transform2d && readWorld2d(world.transform2d),
-    world.transform3d && readWorld3d(world.transform3d),
-  );
+  entity[setEntityWorldTransforms](usesSnapshot, world.transform2d, world.transform3d);
 }

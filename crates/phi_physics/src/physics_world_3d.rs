@@ -1,9 +1,10 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
-use phi_core::{Entity, Time, World};
+use phi_core::{Entity, Time, Transform3D, World};
 use phi_scene::{
-    ancestors, has_interpolated_body_3d, BodyImpulses3D, BodyPoses3D, CollisionLayerNames,
-    InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D, SceneRevision,
+    ancestors, has_interpolated_body_3d, Body, BodyImpulses3D, BodyPoses3D, CharacterBody, ChildOf,
+    Collider2D, Collider3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents,
+    PhysicsTeleport3D, SceneRevision,
 };
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
@@ -13,6 +14,36 @@ use crate::body_3d::{Body3D, BodyInput, KinematicSync};
 use crate::trigger_collector_3d::TriggerCollector3D;
 use crate::{compound_colliders_3d::collect_parts, rapier_math, PhysicsSettings};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct SyncFingerprint {
+    t3d_tick: u64,
+    child_of_tick: u64,
+    body_tick: u64,
+    collider3d_tick: u64,
+    collider2d_tick: u64,
+    character_tick: u64,
+    teleport_tick: u64,
+    scene_revision: SceneRevision,
+}
+
+impl SyncFingerprint {
+    fn read(world: &World) -> Self {
+        Self {
+            t3d_tick: world.component_change_tick::<Transform3D>(),
+            child_of_tick: world.component_change_tick::<ChildOf>(),
+            body_tick: world.component_change_tick::<Body>(),
+            collider3d_tick: world.component_change_tick::<Collider3D>(),
+            collider2d_tick: world.component_change_tick::<Collider2D>(),
+            character_tick: world.component_change_tick::<CharacterBody>(),
+            teleport_tick: world.component_change_tick::<PhysicsTeleport3D>(),
+            scene_revision: world
+                .get_resource::<SceneRevision>()
+                .copied()
+                .unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct PhysicsWorld3D {
     rapier: PhysicsWorld,
@@ -21,32 +52,67 @@ pub struct PhysicsWorld3D {
     triggers: TriggerCollector3D,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
+    last_sync: Option<SyncFingerprint>,
 }
 
 impl PhysicsWorld3D {
     pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
-        self.query_bvh = None;
         self.reset_on_scene_load(world);
-        self.query_layers = world
-            .get_resource::<CollisionLayerNames>()
-            .cloned()
-            .unwrap_or_default();
+
+        // Fast exit when there are no 3D physics entities at all.
+        if self.bodies.is_empty()
+            && world.component_len::<Collider3D>() == 0
+            && world.component_len::<Body>() == 0
+            && world.component_len::<CharacterBody>() == 0
+        {
+            return;
+        }
+
+        let fp = SyncFingerprint::read(world);
+        let layers_same = match world.get_resource::<CollisionLayerNames>() {
+            Some(l) => *l == self.query_layers,
+            None => self.query_layers == CollisionLayerNames::default(),
+        };
+        if motion == KinematicSync::Teleport && layers_same && self.last_sync == Some(fp) {
+            return;
+        }
+
+        self.query_bvh = None;
+        if !layers_same {
+            self.query_layers = world
+                .get_resource::<CollisionLayerNames>()
+                .cloned()
+                .unwrap_or_default();
+        }
         let layers = &self.query_layers;
-        let mut inputs: BTreeMap<_, _> = world
-            .entities()
-            .into_iter()
-            .filter_map(|entity| match BodyInput::read(world, entity) {
-                Ok(input) => input.map(|input| (entity.index, (entity, input))),
+        let mut inputs: BTreeMap<u32, (Entity, BodyInput<'_>)> = BTreeMap::new();
+        let mut read_candidate = |entity: Entity| {
+            if inputs.contains_key(&entity.index) {
+                return;
+            }
+            match BodyInput::read(world, entity) {
+                Ok(Some(input)) => {
+                    inputs.insert(entity.index, (entity, input));
+                }
+                Ok(None) => {}
                 Err(error) => {
                     tracing::warn!(
                         ?entity,
                         %error,
                         "Physics body disabled by a singular parent transform"
                     );
-                    None
                 }
-            })
-            .collect();
+            }
+        };
+        for (entity, _) in world.iter_component::<Collider3D>() {
+            read_candidate(entity);
+        }
+        for (entity, _) in world.iter_component::<Body>() {
+            read_candidate(entity);
+        }
+        for (entity, _) in world.iter_component::<CharacterBody>() {
+            read_candidate(entity);
+        }
         let mut parts = collect_parts(world, &mut inputs);
         self.bodies.retain(|index, body| {
             if inputs
@@ -80,6 +146,7 @@ impl PhysicsWorld3D {
                 }
             }
         }
+        self.last_sync = Some(fp);
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
@@ -179,6 +246,10 @@ impl PhysicsWorld3D {
         }
         world.insert_resource(poses);
         world.insert_resource(PhysicsEvents(events));
+        // Record post-step world ticks so `prepare_queries` right after `step` does not re-sync
+        // when no external edits occurred. Invalidate query_bvh because dynamic bodies moved.
+        self.query_bvh = None;
+        self.last_sync = Some(SyncFingerprint::read(world));
     }
 
     pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
@@ -200,6 +271,7 @@ impl PhysicsWorld3D {
             self.bodies.clear();
             self.triggers = TriggerCollector3D::default();
             self.query_bvh = None;
+            self.last_sync = None;
         }
     }
 }

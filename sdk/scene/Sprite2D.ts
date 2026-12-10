@@ -1,9 +1,21 @@
 import type { ImagePath } from '../assets/ImagePath';
 import { Color } from '../math/Color';
 import { imageSize } from '../runtime/ImageSizes';
-import { fromSpriteSnapshot } from '../runtime/internal';
+import {
+  bindDataOwner,
+  DATA_SPRITE,
+  fromSpriteSnapshot,
+  markDataDirty,
+  rawColor,
+  watchEntityData,
+} from '../runtime/internal';
 import type { ImageFilter } from './ImageFilter';
 import type { ImageRegion } from './ImageRegion';
+
+interface DataOwner {
+  [markDataDirty](mask: number): void;
+  [watchEntityData](): void;
+}
 
 type SpriteImage = [ImagePath, null][number];
 
@@ -66,11 +78,13 @@ function checkRegion(region: ImageRegion, image: string | null, requireReady = t
 export class Sprite2D {
   declare private readonly engineDataBrand: void;
 
-  public color: Color;
+  #owner: DataOwner | null = null;
 
-  public emissive: number;
+  #color: Color;
 
-  public visible: boolean;
+  #emissive: number;
+
+  #visible: boolean;
 
   private currentShape: Shape2D = 'quad';
 
@@ -81,13 +95,63 @@ export class Sprite2D {
   private currentFilter: ImageFilter = 'smooth';
 
   constructor(init?: Sprite2DOptions) {
-    this.color = init?.color ? init.color.clone() : Color.White.clone();
-    this.emissive = init?.emissive ?? 1.0;
-    this.visible = init?.visible ?? true;
+    this.#color = init?.color ? init.color.clone() : Color.White.clone();
+    this.#emissive = init?.emissive ?? 1.0;
+    this.#visible = init?.visible ?? true;
     this.shape = init?.shape ?? 'quad';
     this.image = init?.image ?? null;
     this.region = init?.region ?? null;
     this.filter = init?.filter ?? 'smooth';
+  }
+
+  [bindDataOwner](owner: DataOwner | null): void {
+    this.#owner = owner;
+  }
+
+  get [rawColor](): Color {
+    return this.#color;
+  }
+
+  get color(): Color {
+    this.#owner?.[watchEntityData]();
+    return this.#color;
+  }
+
+  set color(value: Color) {
+    const prev = this.#color;
+    this.#color = value;
+    if (
+      !value ||
+      !prev ||
+      value.r !== prev.r ||
+      value.g !== prev.g ||
+      value.b !== prev.b ||
+      value.a !== prev.a
+    ) {
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
+  }
+
+  get emissive(): number {
+    return this.#emissive;
+  }
+
+  set emissive(value: number) {
+    if (value !== this.#emissive) {
+      this.#emissive = value;
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
+  }
+
+  get visible(): boolean {
+    return this.#visible;
+  }
+
+  set visible(value: boolean) {
+    if (value !== this.#visible) {
+      this.#visible = value;
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
   }
 
   static [fromSpriteSnapshot](init: Sprite2DOptions): Sprite2D {
@@ -106,7 +170,10 @@ export class Sprite2D {
     if (this.currentImage !== null && shape !== 'quad') {
       throw new Error(`Sprite2D.shape needs quad for an image sprite. It got ${shape}.`);
     }
-    this.currentShape = shape;
+    if (shape !== this.currentShape) {
+      this.currentShape = shape;
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
   }
 
   get image(): SpriteImage {
@@ -121,7 +188,10 @@ export class Sprite2D {
     if (this.currentRegion !== null && checked !== this.currentImage) {
       checkRegion(this.currentRegion, checked);
     }
-    this.currentImage = checked;
+    if (checked !== this.currentImage) {
+      this.currentImage = checked;
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
   }
 
   get region(): ImageRegion | null {
@@ -129,7 +199,22 @@ export class Sprite2D {
   }
 
   set region(region: ImageRegion | null) {
-    this.currentRegion = region === null ? null : checkRegion(region, this.currentImage);
+    const next = region === null ? null : checkRegion(region, this.currentImage);
+    const prev = this.currentRegion;
+    if (
+      prev !== next &&
+      !(
+        prev !== null &&
+        next !== null &&
+        prev.x === next.x &&
+        prev.y === next.y &&
+        prev.width === next.width &&
+        prev.height === next.height
+      )
+    ) {
+      this.currentRegion = next;
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
   }
 
   get filter(): ImageFilter {
@@ -140,6 +225,9 @@ export class Sprite2D {
     if (filter !== 'smooth' && filter !== 'pixelated') {
       throw new Error(`Sprite2D.filter needs smooth or pixelated. It got ${String(filter)}.`);
     }
-    this.currentFilter = filter;
+    if (filter !== this.currentFilter) {
+      this.currentFilter = filter;
+      this.#owner?.[markDataDirty](DATA_SPRITE);
+    }
   }
 }

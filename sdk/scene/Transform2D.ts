@@ -1,10 +1,21 @@
 import { Vector2 } from '../math/Vector2';
-import { readTransformOptions } from '../runtime/internal';
+import {
+  bindTransformOwner,
+  clearTransformDirty,
+  markTransform2dDirty,
+  packTransform2d,
+  readTransformOptions,
+  setRawTransform2d,
+} from '../runtime/internal';
 import {
   checkTransformNumber,
   checkTransformOptions,
   transformCoordinates,
 } from '../runtime/transformCoordinates';
+
+interface Transform2DOwner {
+  [markTransform2dDirty](): boolean;
+}
 
 type Position2D =
   | { position: Readonly<Vector2>; x?: never; y?: never }
@@ -66,33 +77,191 @@ export class Transform2D {
     return { x, y, scaleX, scaleY, rotation, z };
   }
 
-  public x = 0;
+  #x = 0;
 
-  public y = 0;
+  #y = 0;
 
-  public rotation = 0;
+  #rotation = 0;
 
-  public scaleX = 1;
+  #scaleX = 1;
 
-  public scaleY = 1;
+  #scaleY = 1;
 
-  public z = 0;
+  #z = 0;
+
+  #owner: Transform2DOwner | null = null;
+
+  #dirty = false;
 
   constructor(init?: Transform2DOptions) {
-    applyTransform2DValues(this, Transform2D[readTransformOptions](init, 'new Transform2D'));
+    if (init !== undefined) {
+      applyTransform2DValues(this, Transform2D[readTransformOptions](init, 'new Transform2D'));
+    }
+  }
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    if (value !== this.#x) {
+      this.#x = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    if (value !== this.#y) {
+      this.#y = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
+  }
+
+  get rotation(): number {
+    return this.#rotation;
+  }
+
+  set rotation(value: number) {
+    if (value !== this.#rotation) {
+      this.#rotation = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
+  }
+
+  get scaleX(): number {
+    return this.#scaleX;
+  }
+
+  set scaleX(value: number) {
+    if (value !== this.#scaleX) {
+      this.#scaleX = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
+  }
+
+  get scaleY(): number {
+    return this.#scaleY;
+  }
+
+  set scaleY(value: number) {
+    if (value !== this.#scaleY) {
+      this.#scaleY = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
+  }
+
+  get z(): number {
+    return this.#z;
+  }
+
+  set z(value: number) {
+    if (value !== this.#z) {
+      this.#z = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
+  }
+
+  [bindTransformOwner](owner: Transform2DOwner | null): void {
+    this.#owner = owner;
+    this.#dirty = false;
+  }
+
+  [clearTransformDirty](): void {
+    this.#dirty = false;
+  }
+
+  [packTransform2d](
+    idsBuf: Float64Array,
+    dataBuf: Float32Array,
+    count: number,
+    id: number,
+  ): boolean {
+    this.#dirty = false;
+    const x = this.#x;
+    const y = this.#y;
+    const rot = this.#rotation;
+    const sx = this.#scaleX;
+    const sy = this.#scaleY;
+    const z = this.#z;
+    if (
+      typeof x === 'number' &&
+      x - x === 0 &&
+      typeof y === 'number' &&
+      y - y === 0 &&
+      typeof rot === 'number' &&
+      rot - rot === 0 &&
+      typeof sx === 'number' &&
+      sx - sx === 0 &&
+      typeof sy === 'number' &&
+      sy - sy === 0 &&
+      typeof z === 'number' &&
+      z - z === 0
+    ) {
+      const ids = idsBuf;
+      const data = dataBuf;
+      ids[count] = id;
+      const base = count * 6;
+      data[base] = x;
+      data[base + 1] = y;
+      data[base + 2] = rot;
+      data[base + 3] = sx;
+      data[base + 4] = sy;
+      data[base + 5] = z;
+      return true;
+    }
+    return false;
+  }
+
+  [setRawTransform2d](
+    x: number,
+    y: number,
+    rotation: number,
+    scaleX: number,
+    scaleY: number,
+    z: number,
+  ): void {
+    this.#x = x;
+    this.#y = y;
+    this.#rotation = rotation;
+    this.#scaleX = scaleX;
+    this.#scaleY = scaleY;
+    this.#z = z;
   }
 
   get position(): Vector2 {
-    return new Vector2(this.x, this.y);
+    return new Vector2(this.#x, this.#y);
   }
 
   set position(v: Vector2) {
-    this.x = v.x;
-    this.y = v.y;
+    const vx = v.x;
+    const vy = v.y;
+    if (vx !== this.#x || vy !== this.#y) {
+      this.#x = vx;
+      this.#y = vy;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
   }
 
   get scale(): Vector2 {
-    return new Vector2(this.scaleX, this.scaleY);
+    return new Vector2(this.#scaleX, this.#scaleY);
   }
 
   set scale(value: Vector2) {
@@ -100,18 +269,36 @@ export class Transform2D {
     const y = value?.y;
     checkTransformNumber('Transform2D.scale', 'x', x, true);
     checkTransformNumber('Transform2D.scale', 'y', y, true);
-    this.scaleX = x;
-    this.scaleY = y;
+    if (x !== this.#scaleX || y !== this.#scaleY) {
+      this.#scaleX = x;
+      this.#scaleY = y;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
   }
 
   translate(dx: number, dy: number): void {
-    this.x += dx;
-    this.y += dy;
+    const nx = this.#x + dx;
+    const ny = this.#y + dy;
+    if (nx !== this.#x || ny !== this.#y) {
+      this.#x = nx;
+      this.#y = ny;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
   }
 
   setScale(sx: number, sy?: number): void {
-    this.scaleX = sx;
-    this.scaleY = sy ?? sx;
+    const y = sy ?? sx;
+    if (sx !== this.#scaleX || y !== this.#scaleY) {
+      this.#scaleX = sx;
+      this.#scaleY = y;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform2dDirty]();
+      }
+    }
   }
 }
 

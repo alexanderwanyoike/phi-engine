@@ -1,5 +1,17 @@
 import type { Color } from '../math/Color';
+import {
+  bindDataOwner,
+  DATA_SPOT,
+  markDataDirty,
+  rawColor,
+  watchEntityData,
+} from '../runtime/internal';
 import { checkShadowBias } from './checkShadowBias';
+
+interface DataOwner {
+  [markDataDirty](mask: number): void;
+  [watchEntityData](): void;
+}
 
 export type SpotLightOptions = Pick<
   SpotLight,
@@ -20,26 +32,28 @@ function checkAngle(call: string, value: number, min: number, max: number): void
 export class SpotLight {
   declare private readonly engineDataBrand: void;
 
-  public color: Color;
+  #owner: DataOwner | null = null;
 
-  public intensity: number;
+  #color: Color;
 
-  public range: number;
+  #intensity: number;
+
+  #range: number;
 
   private inner: number;
 
   private outer: number;
 
-  public shadows: boolean;
+  #shadows: boolean;
 
   private depthBias = 0.02;
 
   private normalBias = 1.8;
 
   constructor(options: SpotLightOptions) {
-    this.color = options.color.clone();
-    this.intensity = options.intensity;
-    this.range = options.range;
+    this.#color = options.color.clone();
+    this.#intensity = options.intensity;
+    this.#range = options.range;
     checkAngle('SpotLight constructor innerAngle', options.innerAngle, 0, Math.PI / 2);
     checkAngle('SpotLight constructor outerAngle', options.outerAngle, 0, Math.PI / 2);
     if (options.innerAngle > options.outerAngle) {
@@ -49,9 +63,70 @@ export class SpotLight {
     }
     this.inner = options.innerAngle;
     this.outer = options.outerAngle;
-    this.shadows = options.shadows ?? false;
+    this.#shadows = options.shadows ?? false;
     this.shadowDepthBias = options.shadowDepthBias ?? this.depthBias;
     this.shadowNormalBias = options.shadowNormalBias ?? this.normalBias;
+  }
+
+  [bindDataOwner](owner: DataOwner | null): void {
+    this.#owner = owner;
+  }
+
+  get [rawColor](): Color {
+    return this.#color;
+  }
+
+  get color(): Color {
+    this.#owner?.[watchEntityData]();
+    return this.#color;
+  }
+
+  set color(value: Color) {
+    const prev = this.#color;
+    this.#color = value;
+    if (
+      !value ||
+      !prev ||
+      value.r !== prev.r ||
+      value.g !== prev.g ||
+      value.b !== prev.b ||
+      value.a !== prev.a
+    ) {
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
+  }
+
+  get intensity(): number {
+    return this.#intensity;
+  }
+
+  set intensity(value: number) {
+    if (value !== this.#intensity) {
+      this.#intensity = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
+  }
+
+  get range(): number {
+    return this.#range;
+  }
+
+  set range(value: number) {
+    if (value !== this.#range) {
+      this.#range = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
+  }
+
+  get shadows(): boolean {
+    return this.#shadows;
+  }
+
+  set shadows(value: boolean) {
+    if (value !== this.#shadows) {
+      this.#shadows = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
   }
 
   get innerAngle(): number {
@@ -60,7 +135,10 @@ export class SpotLight {
 
   set innerAngle(value: number) {
     checkAngle('SpotLight.innerAngle', value, 0, this.outer);
-    this.inner = value;
+    if (value !== this.inner) {
+      this.inner = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
   }
 
   get outerAngle(): number {
@@ -69,7 +147,10 @@ export class SpotLight {
 
   set outerAngle(value: number) {
     checkAngle('SpotLight.outerAngle', value, this.inner, Math.PI / 2);
-    this.outer = value;
+    if (value !== this.outer) {
+      this.outer = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
   }
 
   get shadowDepthBias(): number {
@@ -78,7 +159,10 @@ export class SpotLight {
 
   set shadowDepthBias(value: number) {
     checkShadowBias('SpotLight.shadowDepthBias', value, 0.02);
-    this.depthBias = value;
+    if (value !== this.depthBias) {
+      this.depthBias = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
   }
 
   get shadowNormalBias(): number {
@@ -87,6 +171,9 @@ export class SpotLight {
 
   set shadowNormalBias(value: number) {
     checkShadowBias('SpotLight.shadowNormalBias', value, 1.8);
-    this.normalBias = value;
+    if (value !== this.normalBias) {
+      this.normalBias = value;
+      this.#owner?.[markDataDirty](DATA_SPOT);
+    }
   }
 }

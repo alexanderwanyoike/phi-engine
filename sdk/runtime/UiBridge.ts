@@ -75,8 +75,8 @@ export class UiBridge {
       });
     }
     // A script error can end this step before the flush, so forget the last flush here.
-    this.lastFlush = new Map();
-    this.lastRemovedIds = [];
+    if (this.lastFlush.size > 0) this.lastFlush.clear();
+    if (this.lastRemovedIds.length > 0) this.lastRemovedIds = [];
   }
 
   newOwnerId(): number {
@@ -127,9 +127,23 @@ export class UiBridge {
 
   /** Gives the commands for the changes since the last call. Removes come first, so an ID can come back. */
   flush(): UiCommand[] {
-    const commands: UiCommand[] = this.removedIds.map((id) => ({ op: 'ui_remove', id }));
-    this.created.forEach((element) => this.create(element, commands));
-    this.changedElements.forEach((element) => this.update(element, commands));
+    if (
+      this.removedIds.length === 0 &&
+      this.created.length === 0 &&
+      this.changedElements.size === 0
+    ) {
+      return [];
+    }
+    const commands: UiCommand[] = [];
+    for (let i = 0; i < this.removedIds.length; i += 1) {
+      commands.push({ op: 'ui_remove', id: this.removedIds[i] });
+    }
+    for (let i = 0; i < this.created.length; i += 1) {
+      this.create(this.created[i], commands);
+    }
+    for (const element of this.changedElements) {
+      this.update(element, commands);
+    }
     this.lastRemovedIds = this.removedIds;
     this.created = [];
     this.changedElements.clear();
@@ -161,10 +175,18 @@ export class UiBridge {
     // Rust does not have the element yet, so its create command has the new values.
     if (!last) return;
     const props = element.wireProps();
-    const changes = Object.fromEntries(
-      Object.entries(props).filter(([key, value]) => !sameValue(value, last[key])),
-    );
-    if (Object.keys(changes).length === 0) return;
+    const changes: Record<string, WireValue> = {};
+    let hasChange = false;
+    const keys = Object.keys(props);
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      const value = props[key];
+      if (!sameValue(value, last[key])) {
+        changes[key] = value;
+        hasChange = true;
+      }
+    }
+    if (!hasChange) return;
     commands.push({ op: 'ui_update', id: element.id, props: changes });
     this.lastFlush.set(element, last);
     this.sent.set(element, props);

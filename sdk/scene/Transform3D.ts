@@ -1,13 +1,25 @@
 import { Euler } from '../math/Euler';
 import { normalizedQuaternionValues, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
-import { physicsRotation, readTransformOptions } from '../runtime/internal';
+import {
+  bindTransformOwner,
+  clearTransformDirty,
+  markTransform3dDirty,
+  packTransform3d,
+  physicsRotation,
+  readTransformOptions,
+  setRawTransform3d,
+} from '../runtime/internal';
 import {
   checkTransformNumber,
   checkTransformOptions,
   describeTransformValue,
   transformCoordinates,
 } from '../runtime/transformCoordinates';
+
+interface Transform3DOwner {
+  [markTransform3dDirty](): boolean;
+}
 
 type Position3D =
   | { position: Readonly<Vector3>; x?: never; y?: never; z?: never }
@@ -91,23 +103,106 @@ export class Transform3D {
     return { x, y, z, scaleX, scaleY, scaleZ, rotation };
   }
 
-  public x = 0;
+  #x = 0;
 
-  public y = 0;
+  #y = 0;
 
-  public z = 0;
+  #z = 0;
 
-  public scaleX = 1;
+  #scaleX = 1;
 
-  public scaleY = 1;
+  #scaleY = 1;
 
-  public scaleZ = 1;
+  #scaleZ = 1;
 
   #rotation = Quaternion.Identity;
 
+  #owner: Transform3DOwner | null = null;
+
+  #dirty = false;
+
   constructor(init?: Transform3DOptions) {
-    this.rotation = Quaternion.Identity;
-    applyTransform3DValues(this, Transform3D[readTransformOptions](init, 'new Transform3D'));
+    if (init !== undefined) {
+      applyTransform3DValues(this, Transform3D[readTransformOptions](init, 'new Transform3D'));
+    }
+  }
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    if (value !== this.#x) {
+      this.#x = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    if (value !== this.#y) {
+      this.#y = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
+  }
+
+  get z(): number {
+    return this.#z;
+  }
+
+  set z(value: number) {
+    if (value !== this.#z) {
+      this.#z = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
+  }
+
+  get scaleX(): number {
+    return this.#scaleX;
+  }
+
+  set scaleX(value: number) {
+    if (value !== this.#scaleX) {
+      this.#scaleX = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
+  }
+
+  get scaleY(): number {
+    return this.#scaleY;
+  }
+
+  set scaleY(value: number) {
+    if (value !== this.#scaleY) {
+      this.#scaleY = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
+  }
+
+  get scaleZ(): number {
+    return this.#scaleZ;
+  }
+
+  set scaleZ(value: number) {
+    if (value !== this.#scaleZ) {
+      this.#scaleZ = value;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
   }
 
   /** The rotation of the entity, with a length of 1. Set a new quaternion to turn it. */
@@ -117,9 +212,35 @@ export class Transform3D {
 
   /** Keeps the normalized rotation, which is the rotation that Rust gets. */
   set rotation(rotation: Quaternion) {
-    this.#rotation = new Quaternion(
-      ...normalizedQuaternionValues(rotation, 'Transform3D.rotation'),
-    );
+    const rx = rotation.x;
+    const ry = rotation.y;
+    const rz = rotation.z;
+    const rw = rotation.w;
+    const largest = Math.max(Math.abs(rx), Math.abs(ry), Math.abs(rz), Math.abs(rw));
+    if (!Number.isFinite(largest) || largest === 0) {
+      const required = largest === 0 ? 'a quaternion with a length' : 'a finite quaternion';
+      throw new RangeError(
+        `Transform3D.rotation needs ${required}, such as Quaternion.Identity. It got (${rx}, ${ry}, ${rz}, ${rw}).`,
+      );
+    }
+    const sx = rx / largest;
+    const sy = ry / largest;
+    const sz = rz / largest;
+    const sw = rw / largest;
+    const length = Math.sqrt(sx * sx + sy * sy + sz * sz + sw * sw);
+    const x = sx / length;
+    const y = sy / length;
+    const z = sz / length;
+    const w = sw / length;
+    const prev = this.#rotation;
+    if (prev.x === x && prev.y === y && prev.z === z && prev.w === w) return;
+    this.#rotation =
+      rotation instanceof Quaternion && rx === x && ry === y && rz === z && rw === w
+        ? rotation
+        : new Quaternion(x, y, z, w);
+    if (!this.#dirty && this.#owner !== null) {
+      this.#dirty = this.#owner[markTransform3dDirty]();
+    }
   }
 
   /** The physics engine already normalized this f32 quaternion. Keep its exact values. */
@@ -127,18 +248,105 @@ export class Transform3D {
     this.#rotation = rotation;
   }
 
+  [bindTransformOwner](owner: Transform3DOwner | null): void {
+    this.#owner = owner;
+    this.#dirty = false;
+  }
+
+  [clearTransformDirty](): void {
+    this.#dirty = false;
+  }
+
+  [packTransform3d](
+    idsBuf: Float64Array,
+    dataBuf: Float32Array,
+    count: number,
+    id: number,
+    syncTarget: { syncedX: number; syncedY: number; syncedZ: number },
+  ): boolean {
+    this.#dirty = false;
+    const x = this.#x;
+    const y = this.#y;
+    const z = this.#z;
+    const sx = this.#scaleX;
+    const sy = this.#scaleY;
+    const sz = this.#scaleZ;
+    if (
+      typeof x === 'number' &&
+      x - x === 0 &&
+      typeof y === 'number' &&
+      y - y === 0 &&
+      typeof z === 'number' &&
+      z - z === 0 &&
+      typeof sx === 'number' &&
+      sx - sx === 0 &&
+      typeof sy === 'number' &&
+      sy - sy === 0 &&
+      typeof sz === 'number' &&
+      sz - sz === 0
+    ) {
+      const r = this.#rotation;
+      const ids = idsBuf;
+      const data = dataBuf;
+      const target = syncTarget;
+      ids[count] = id;
+      const base = count * 10;
+      data[base] = x;
+      data[base + 1] = y;
+      data[base + 2] = z;
+      data[base + 3] = r.x;
+      data[base + 4] = r.y;
+      data[base + 5] = r.z;
+      data[base + 6] = r.w;
+      data[base + 7] = sx;
+      data[base + 8] = sy;
+      data[base + 9] = sz;
+      target.syncedX = x;
+      target.syncedY = y;
+      target.syncedZ = z;
+      return true;
+    }
+    return false;
+  }
+
+  [setRawTransform3d](
+    x: number,
+    y: number,
+    z: number,
+    rotation: Quaternion,
+    scaleX?: number,
+    scaleY?: number,
+    scaleZ?: number,
+  ): void {
+    this.#x = x;
+    this.#y = y;
+    this.#z = z;
+    this.#rotation = rotation;
+    if (scaleX !== undefined) this.#scaleX = scaleX;
+    if (scaleY !== undefined) this.#scaleY = scaleY;
+    if (scaleZ !== undefined) this.#scaleZ = scaleZ;
+  }
+
   get position(): Vector3 {
-    return new Vector3(this.x, this.y, this.z);
+    return new Vector3(this.#x, this.#y, this.#z);
   }
 
   set position(v: Vector3) {
-    this.x = v.x;
-    this.y = v.y;
-    this.z = v.z;
+    const vx = v.x;
+    const vy = v.y;
+    const vz = v.z;
+    if (vx !== this.#x || vy !== this.#y || vz !== this.#z) {
+      this.#x = vx;
+      this.#y = vy;
+      this.#z = vz;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
   }
 
   get scale(): Vector3 {
-    return new Vector3(this.scaleX, this.scaleY, this.scaleZ);
+    return new Vector3(this.#scaleX, this.#scaleY, this.#scaleZ);
   }
 
   set scale(value: Vector3) {
@@ -148,20 +356,33 @@ export class Transform3D {
     checkTransformNumber('Transform3D.scale', 'x', x, true);
     checkTransformNumber('Transform3D.scale', 'y', y, true);
     checkTransformNumber('Transform3D.scale', 'z', z, true);
-    this.scaleX = x;
-    this.scaleY = y;
-    this.scaleZ = z;
+    if (x !== this.#scaleX || y !== this.#scaleY || z !== this.#scaleZ) {
+      this.#scaleX = x;
+      this.#scaleY = y;
+      this.#scaleZ = z;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
   }
 
   translate(dx: number, dy: number, dz: number): void {
-    this.x += dx;
-    this.y += dy;
-    this.z += dz;
+    const nx = this.#x + dx;
+    const ny = this.#y + dy;
+    const nz = this.#z + dz;
+    if (nx !== this.#x || ny !== this.#y || nz !== this.#z) {
+      this.#x = nx;
+      this.#y = ny;
+      this.#z = nz;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
   }
 
   /** The angles of the rotation in the default order of `Euler` (yaw, then pitch, then roll). */
   euler(): Euler {
-    return Euler.fromQuaternion(this.rotation);
+    return Euler.fromQuaternion(this.#rotation);
   }
 
   setEuler(euler: Euler): void {
@@ -175,7 +396,7 @@ export class Transform3D {
         `Transform3D.rotateY needs a finite angle in radians, such as Math.PI / 2. It got ${angle}.`,
       );
     }
-    this.rotation = Quaternion.fromAxisAngle(Vector3.Up, angle).multiply(this.rotation);
+    this.rotation = Quaternion.fromAxisAngle(Vector3.Up, angle).multiply(this.#rotation);
   }
 
   /** Turns -Z to `target`, with the top of the entity to `up`. See `Quaternion.lookRotation()`. */
@@ -187,9 +408,16 @@ export class Transform3D {
   }
 
   setScale(sx: number, sy?: number, sz?: number): void {
-    this.scaleX = sx;
-    this.scaleY = sy ?? sx;
-    this.scaleZ = sz ?? sx;
+    const y = sy ?? sx;
+    const z = sz ?? sx;
+    if (sx !== this.#scaleX || y !== this.#scaleY || z !== this.#scaleZ) {
+      this.#scaleX = sx;
+      this.#scaleY = y;
+      this.#scaleZ = z;
+      if (!this.#dirty && this.#owner !== null) {
+        this.#dirty = this.#owner[markTransform3dDirty]();
+      }
+    }
   }
 }
 

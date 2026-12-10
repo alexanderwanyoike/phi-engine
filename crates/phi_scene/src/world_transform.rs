@@ -18,7 +18,23 @@ pub use world_position::{set_world_position_2d, set_world_position_3d, WorldPosi
 use local_transform::LocalTransform;
 use phi_core::{Entity, Time, Transform2D, Transform3D, World};
 
-use crate::hierarchy::{ancestors, live_children, live_parent, HierarchyError};
+use crate::hierarchy::{ancestors, live_children, live_parent, ChildOf, HierarchyError};
+use crate::physics::{InterpolatedPose2D, InterpolatedPose3D, PhysicsInterpolationEnabled};
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+struct PropagationFingerprint {
+    local_tick: u64,
+    child_of_tick: u64,
+    interp_tick: u64,
+    interp_enabled: bool,
+    fraction_bits: u32,
+}
+
+#[derive(Default)]
+struct TransformPropagationCache {
+    last_3d: Option<PropagationFingerprint>,
+    last_2d: Option<PropagationFingerprint>,
+}
 
 /// Writes the `GlobalTransform3D` of each entity with a `Transform3D` and the
 /// `GlobalTransform2D` of each entity with a `Transform2D`. The cached transforms use the
@@ -27,8 +43,51 @@ use crate::hierarchy::{ancestors, live_children, live_parent, HierarchyError};
 /// the first ancestor without a transform of the same kind, or that is not alive.
 pub fn propagate_transforms(world: &mut World) {
     let fraction = render_fraction(world);
-    propagate::<Transform3D>(world, fraction);
-    propagate::<Transform2D>(world, fraction);
+    let interp_enabled = world
+        .get_resource::<PhysicsInterpolationEnabled>()
+        .copied()
+        .unwrap_or_default()
+        .0;
+    let child_of_tick = world.component_change_tick::<ChildOf>();
+    let fp_3d = PropagationFingerprint {
+        local_tick: world.component_change_tick::<Transform3D>(),
+        child_of_tick,
+        interp_tick: world.component_change_tick::<InterpolatedPose3D>(),
+        interp_enabled,
+        fraction_bits: if interp_enabled && world.component_len::<InterpolatedPose3D>() > 0 {
+            fraction.to_bits()
+        } else {
+            0
+        },
+    };
+    let fp_2d = PropagationFingerprint {
+        local_tick: world.component_change_tick::<Transform2D>(),
+        child_of_tick,
+        interp_tick: world.component_change_tick::<InterpolatedPose2D>(),
+        interp_enabled,
+        fraction_bits: if interp_enabled && world.component_len::<InterpolatedPose2D>() > 0 {
+            fraction.to_bits()
+        } else {
+            0
+        },
+    };
+
+    let (need_3d, need_2d) = match world.get_resource::<TransformPropagationCache>() {
+        Some(cache) => (cache.last_3d != Some(fp_3d), cache.last_2d != Some(fp_2d)),
+        None => (true, true),
+    };
+
+    if need_3d {
+        propagate::<Transform3D>(world, fraction);
+    }
+    if need_2d {
+        propagate::<Transform2D>(world, fraction);
+    }
+    if need_3d || need_2d {
+        let cache = world.resource_or_default::<TransformPropagationCache>();
+        cache.last_3d = Some(fp_3d);
+        cache.last_2d = Some(fp_2d);
+    }
 }
 
 /// The authoritative world transform of `entity` now, from its local transform and those of
@@ -141,20 +200,43 @@ fn local_keeping_world<L: LocalTransform>(
 }
 
 fn propagate<L: LocalTransform>(world: &mut World, fraction: f32) {
-    let stale: Vec<_> = world
-        .query::<L::Global>()
-        .into_iter()
-        .filter_map(|(entity, _)| world.get_component::<L>(entity).is_none().then_some(entity))
-        .collect();
-    for entity in stale {
-        world.remove_component::<L::Global>(entity);
+    if world.component_len::<L::Global>() > 0 {
+        let mut stale = Vec::new();
+        for (entity, _) in world.iter_component::<L::Global>() {
+            if world.get_component::<L>(entity).is_none() {
+                stale.push(entity);
+            }
+        }
+        for entity in stale {
+            world.remove_component::<L::Global>(entity);
+        }
+    }
+
+    if world.component_len::<L>() == 0 {
+        return;
+    }
+
+    // Fast path when there is no hierarchy at all: every transform is a root.
+    if world.component_len::<ChildOf>() == 0 {
+        let globals: Vec<(Entity, L::Global)> = world
+            .iter_component::<L>()
+            .map(|(entity, &local)| {
+                (
+                    entity,
+                    L::Global::from(local.for_render(world, entity, fraction)),
+                )
+            })
+            .collect();
+        for (entity, global) in globals {
+            world.insert_component(entity, global);
+        }
+        return;
     }
 
     // The query has no fixed order. The result does not change with it, because each entity has
     // one path from its root, and one root walk calculates it.
     let roots: Vec<(Entity, L)> = world
-        .query::<L>()
-        .into_iter()
+        .iter_component::<L>()
         .filter(|&(entity, _)| parent_local::<L>(world, entity).is_none())
         .map(|(entity, &local)| (entity, local.for_render(world, entity, fraction)))
         .collect();

@@ -213,6 +213,56 @@ impl PhysicsCallSlot {
         (result, context)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn intersect_ray_native(
+        &self,
+        from: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        include_sensors: bool,
+    ) -> Result<Option<[f64; 8]>, String> {
+        let mut slot = self.0.borrow_mut();
+        let context = slot
+            .as_mut()
+            .ok_or_else(|| PhysicsCallError::OutsidePhase.to_string())?;
+        let physics = context
+            .physics
+            .as_mut()
+            .ok_or_else(|| PhysicsCallError::NoWorld.to_string())?;
+        let hit = physics
+            .intersect_ray(&RayQuery3D {
+                from,
+                direction,
+                max_distance,
+                options: QueryOptions3D {
+                    mask: None,
+                    exclude: Vec::new(),
+                    include_sensors,
+                },
+            })
+            .map_err(|e| e.to_string())?;
+        match hit {
+            None => Ok(None),
+            Some(hit) => {
+                let entity = context
+                    .world_to_js
+                    .get(&hit.entity)
+                    .copied()
+                    .ok_or_else(|| PhysicsCallError::UnknownEntity(hit.entity).to_string())?;
+                Ok(Some([
+                    entity as f64,
+                    hit.point.x as f64,
+                    hit.point.y as f64,
+                    hit.point.z as f64,
+                    hit.normal.x as f64,
+                    hit.normal.y as f64,
+                    hit.normal.z as f64,
+                    hit.distance as f64,
+                ]))
+            }
+        }
+    }
+
     pub(crate) fn call(&self, input: &str) -> String {
         let response = self.dispatch(input).map_err(|error| error.to_string());
         serde_json::to_string(&response).expect("physics responses contain only JSON values")

@@ -31,15 +31,15 @@ fn step<'a>(
         viewport: WireViewport::from(&UiViewport::default()),
         ui_events: Vec::new(),
         can_quit: false,
-        collision_layers: vec!["default".to_owned()].into(),
-        image_sizes: Default::default(),
+        collision_layers: Some(vec!["default".to_owned()].into()),
+        image_sizes: None,
         prefabs: None,
         world_transforms: &[],
         local_transforms: &[],
         stale_tree: false,
         removed_ids: &[],
         parent_updates: &[],
-        live_ids: vec![1],
+        dead_ids: Vec::new(),
         sound_paths: None,
         asset_states: &[],
         new_entities,
@@ -158,14 +158,17 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
     };
     let commands = step(&host, 1, vec![entity], Vec::new());
     let [RuntimeCommand::SyncEntity {
-        transform3d: Some(transform),
+        transform3d,
+        mesh3d: Some(_),
         ..
     }] = commands.as_slice()
     else {
         panic!("the script sends its colour change: {commands:?}");
     };
-    assert_eq!(
-        transform.rotation, rotation,
-        "a visual edit cannot normalize an accepted quaternion again"
-    );
+    if let Some(transform) = transform3d {
+        assert_eq!(
+            transform.rotation, rotation,
+            "a visual edit cannot normalize an accepted quaternion again"
+        );
+    }
 }
