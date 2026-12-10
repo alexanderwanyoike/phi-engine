@@ -6,6 +6,7 @@ use crate::model_placement_node::model_placement_nodes;
 use crate::prepared_models::PreparedModels;
 use crate::{descendants, set_parent, ChildOf, KeepTransform, SceneNode};
 
+/// An attachment reference that cannot resolve in its scene or prefab.
 #[derive(Debug, Error)]
 pub enum BoneAttachmentError {
     #[error("{path}.model: no sibling model named {model}")]

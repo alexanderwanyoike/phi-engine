@@ -31,7 +31,8 @@ impl PrefabDocument {
 
     /// Lists the expanded entities in the order that prefab placement uses.
     /// # Errors
-    /// Returns an error if a model or one of its primitives is not ready.
+    /// Returns an error if a model or one of its primitives is not ready, or an attachment
+    /// reference is invalid.
     pub fn expanded_nodes(&self, world: &mut World) -> Result<Vec<ExpandedPrefabNode>, SceneError> {
         let instances = self.model_instances();
         let server = world.get_resource::<AssetServer>();

@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
-use crate::export_siblings::export_siblings;
+use crate::export_siblings::{export_siblings, validate_export_attachments};
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
@@ -102,6 +102,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
 /// Returns an error if a mesh handle does not name a primitive, or if a live bone attachment
 /// cannot be represented by the scene file.
 pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
+    validate_export_attachments(world)?;
     Ok(SceneDocument {
         version: SCENE_VERSION,
         camera2d: world

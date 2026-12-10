@@ -4,9 +4,36 @@ use crate::attachment_origin::AttachmentOrigin;
 use crate::imported_model_node::ImportedModelNode;
 use crate::physics::{validate_attachment_body, validate_physics_entity};
 use crate::{
-    descendants, Body, BoneAttachment, CharacterBody, Children, EntityNode, ModelInstance,
-    SceneError, SceneNode,
+    ancestors, descendants, Body, BoneAttachment, CharacterBody, ChildOf, Children, EntityNode,
+    ModelInstance, SceneError, SceneNode,
 };
+
+pub(crate) fn validate_export_attachments(world: &World) -> Result<(), SceneError> {
+    for (entity, child) in world.query::<ChildOf>() {
+        if world.get_component::<ImportedModelNode>(entity).is_some() {
+            continue;
+        }
+        let parent = child.parent();
+        let Some(imported) = world.get_component::<ImportedModelNode>(parent) else {
+            continue;
+        };
+        if imported.bone_name.is_none()
+            || world
+                .get_component::<ModelInstance>(imported.model_root)
+                .is_none()
+            || !ancestors(world, parent).any(|ancestor| ancestor == imported.model_root)
+        {
+            return Err(SceneError::UnrepresentableAttachmentParent {
+                entity: entity.to_u64(),
+                parent: parent.to_u64(),
+            });
+        }
+        if world.get_component::<Transform3D>(entity).is_none() {
+            return Err(SceneError::AttachmentWithoutTransform(entity.to_u64()));
+        }
+    }
+    Ok(())
+}
 
 pub(crate) fn export_siblings(
     world: &World,

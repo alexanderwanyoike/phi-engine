@@ -248,6 +248,10 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error(transparent)]
     BoneAttachment(#[from] crate::BoneAttachmentError),
+    #[error("entity {entity} is under imported node {parent}, which is not a bone of its live model tree")]
+    UnrepresentableAttachmentParent { entity: u64, parent: u64 },
+    #[error("entity {0} needs a 3D transform to export its bone attachment")]
+    AttachmentWithoutTransform(u64),
     #[error("model root {0} needs a name to export its bone attachments")]
     UnnamedAttachmentModel(u64),
     #[error("more than one sibling model is named {0}; cannot export its bone attachments")]
