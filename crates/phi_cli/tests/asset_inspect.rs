@@ -158,3 +158,20 @@ fn the_text_summary_uses_singular_names_for_one_item() {
     let text = String::from_utf8_lossy(&result.stdout);
     assert!(text.contains("Scene0: 1 mesh, 1 skin, 1 clip"), "{text}");
 }
+
+#[test]
+fn asset_inspect_accepts_the_model_extension_in_uppercase() {
+    let project = folder("uppercase");
+    let file = "assets/models/strip.GLB";
+    let (root, bin) = model();
+    fs::write(project.join(file), glb::glb(root, bin)).unwrap();
+    let result = inspect(&project, file, &["--json"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["path"], file);
+    assert_eq!(report["clips"][0]["name"], "Move");
+}

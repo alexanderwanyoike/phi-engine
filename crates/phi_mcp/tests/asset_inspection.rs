@@ -18,12 +18,12 @@ use serde_json::{json, Value};
 
 const FILE: &str = "assets/models/actor.gltf";
 
-fn project() -> PathBuf {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("inspect_model");
+fn project(name: &str, file: &str) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     fs::create_dir_all(folder.join("assets/models")).unwrap();
     let (mut root, bin) = warning_fixture::model_with_inspect_warnings();
     root["buffers"][0]["uri"] = json!("actor.bin");
-    fs::write(folder.join(FILE), serde_json::to_vec(&root).unwrap()).unwrap();
+    fs::write(folder.join(file), serde_json::to_vec(&root).unwrap()).unwrap();
     fs::write(folder.join("assets/models/actor.bin"), bin).unwrap();
     folder
 }
@@ -44,7 +44,7 @@ fn call(server: &mut McpServer, app: &mut App, arguments: Value) -> Value {
 
 #[test]
 fn rpc_and_mcp_return_the_same_model_report() {
-    let project = project();
+    let project = project("inspect_model", FILE);
     let mut app = App::new();
     let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(&project));
     let mut mcp = McpServer::new(64, 64, ProjectFolder::new(&project));
@@ -96,7 +96,26 @@ fn the_inspect_tool_schema_names_the_local_model_file_argument() {
     assert_eq!(tool["inputSchema"]["required"], json!(["path"]));
     assert_eq!(
         tool["inputSchema"]["properties"]["path"]["pattern"],
-        "^assets/.+\\.(glb|gltf)$"
+        "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$"
     );
     assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+}
+
+#[test]
+fn rpc_and_mcp_accept_the_same_model_extensions_as_the_loader() {
+    let file = "assets/models/actor.GlTF";
+    let project = project("inspect_mixed_case", file);
+    let mut app = App::new();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(&project));
+    let mut mcp = McpServer::new(64, 64, ProjectFolder::new(&project));
+    let args = json!({"path":file});
+    let report = rpc
+        .dispatch(&mut app, "assets.inspect", args.clone())
+        .unwrap();
+    let response = call(&mut mcp, &mut app, args);
+    let mcp_report: Value =
+        serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(report, mcp_report);
+    assert_eq!(report["path"], file);
+    assert_eq!(report["clips"][0]["name"], "Animation0");
 }
