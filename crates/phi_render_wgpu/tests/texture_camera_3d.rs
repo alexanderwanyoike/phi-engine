@@ -18,7 +18,7 @@ fn cube_view() -> (World, RenderTextureId) {
         "version": 18,
         "entities": [{
             "name": "Texture camera",
-            "transform3d": {"position": [0.0, 0.0, 4.0]},
+            "transform3d": {"position": [0.0, 0.0, 4.0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
             "texture_camera3d": {"target": "view", "clear": {"color": Color::BLACK}}
         }]
     }))
