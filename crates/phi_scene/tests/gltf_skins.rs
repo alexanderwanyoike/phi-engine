@@ -376,3 +376,16 @@ fn split_tangent_vertices_keep_the_same_skin_data() {
         assert_eq!(weights[vertex], weights[original]);
     }
 }
+
+#[test]
+fn a_joint_index_on_an_unused_source_vertex_is_checked_before_flat_normals() {
+    let (mut root, mut bin) = fixture::skinned_mesh();
+    root["accessors"][2]["count"] = json!(24);
+    root["meshes"][0]["primitives"][0]["attributes"]
+        .as_object_mut()
+        .unwrap()
+        .remove("NORMAL");
+    let offset = root["bufferViews"][3]["byteOffset"].as_u64().unwrap() as usize + 11 * 8;
+    bin[offset..offset + 2].copy_from_slice(&2_u16.to_le_bytes());
+    expect_load_error(root, bin, MESH, "joint index 2");
+}
