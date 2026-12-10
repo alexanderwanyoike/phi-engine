@@ -268,7 +268,9 @@ fn rigid_quarter_pose() -> phi_core::World {
 #[test]
 fn rpc_play_then_capture_shows_the_exact_quarter_clip_pose_without_a_step() {
     let mut app = animated_strip();
-    let id = app.world.query::<Animator>()[0].0.to_u64();
+    let id = start(&mut app, 1.0, None);
+    app.step_frames(6, 1.0 / 60.0);
+    assert!(!app.world.query::<phi_scene::RenderPose3D>().is_empty());
     let folder = tempfile::tempdir().unwrap();
     let mut rpc = RpcDispatcher::new(640, 400, ProjectFolder::new(folder.path()));
     app.world.insert_resource(phi_render::RenderSettings {
@@ -285,6 +287,23 @@ fn rpc_play_then_capture_shows_the_exact_quarter_clip_pose_without_a_step() {
     assert_eq!(state["time"], 0.25);
     assert_eq!(state["speed"].as_f64(), Some(0.0));
     assert_eq!(state["clip"], "Bend");
+    assert!(app.world.query::<phi_scene::RenderPose3D>().is_empty());
+    let tip = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Tip")
+        .unwrap()
+        .0;
+    let expected_rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_8);
+    let global = app
+        .world
+        .get_component::<phi_scene::GlobalTransform3D>(tip)
+        .unwrap();
+    assert!(global
+        .0
+        .transform_vector3(phi_core::Vec3::Y)
+        .abs_diff_eq(expected_rotation * phi_core::Vec3::Y, 0.00001));
     assert_eq!(
         rpc.dispatch(&mut app, "animation.state", json!({"id": id}))
             .unwrap(),
