@@ -87,27 +87,22 @@ impl Scene3d {
                     let Some(asset) = frame.assets.meshes.get(handle) else {
                         continue;
                     };
-                    let (vertices, mirrored) = if let Some(skin) = mesh.skin {
+                    let vertices = if let Some(skin) = mesh.skin {
                         let joints = skin.matrices(&frame.joint_matrices)?;
                         let posed = skin_vertices(asset, joints)?;
-                        let vertices = posed
+                        posed
                             .positions
                             .into_iter()
                             .zip(posed.normals)
                             .map(|(position, normal)| world_clip(position, normal))
-                            .collect::<Vec<_>>();
-                        let mirrored = joints
-                            .first()
-                            .is_some_and(|joint| joint.determinant() < 0.0);
-                        (vertices, mirrored)
+                            .collect::<Vec<_>>()
                     } else {
-                        let vertices = asset
+                        asset
                             .positions
                             .iter()
                             .zip(&asset.normals)
                             .map(|(&position, &normal)| clip(position, normal))
-                            .collect::<Vec<_>>();
-                        (vertices, mirrored)
+                            .collect::<Vec<_>>()
                     };
                     for &triangle in asset.indices.as_chunks::<3>().0 {
                         draw_mesh_triangle(
