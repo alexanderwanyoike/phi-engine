@@ -291,3 +291,88 @@ fn integer_weights_must_use_normalized_values() {
     root["accessors"][4]["normalized"] = json!(false);
     expect_load_error(root, bin, MESH, "normalized");
 }
+
+#[test]
+fn inverse_bind_accessor_can_contain_more_matrices_than_joints() {
+    use phi_scene::Skin;
+    let (mut root, mut bin) = fixture::skinned_mesh();
+    bin.extend(
+        glam::Mat4::IDENTITY
+            .to_cols_array()
+            .into_iter()
+            .flat_map(f32::to_le_bytes),
+    );
+    root["buffers"][0]["byteLength"] = json!(bin.len());
+    root["bufferViews"][5]["byteLength"] = json!(192);
+    root["accessors"][5]["count"] = json!(3);
+    let mut server = load_fixture(root, bin);
+    let skin = server.load::<Skin>(&format!("{FILE}#Skin0")).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(skin), Some(LoadState::Ready));
+    assert_eq!(
+        server
+            .assets::<Skin>()
+            .get(skin)
+            .unwrap()
+            .inverse_binds
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn split_tangent_vertices_keep_the_same_skin_data() {
+    use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
+
+    let (mut root, mut bin) = fixture::skinned_mesh();
+    let uv_offset = bin.len();
+    let uv = (0..6).flat_map(|row| {
+        let v = if row <= 2 {
+            row as f32 * 0.5
+        } else {
+            (4 - row) as f32 * 0.5
+        };
+        [0.0_f32, v, 1.0, v]
+    });
+    bin.extend(uv.flat_map(f32::to_le_bytes));
+    let image_offset = bin.len();
+    let mut pixels = Vec::new();
+    PngEncoder::new(&mut pixels)
+        .write_image(&[128, 128, 255, 255], 1, 1, ExtendedColorType::Rgba8)
+        .unwrap();
+    bin.extend(&pixels);
+    root["bufferViews"].as_array_mut().unwrap().extend([
+        json!({"buffer": 0, "byteOffset": uv_offset, "byteLength": 96}),
+        json!({"buffer": 0, "byteOffset": image_offset, "byteLength": pixels.len()}),
+    ]);
+    root["accessors"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"bufferView": 6, "componentType": 5126, "count": 12, "type": "VEC2"}));
+    root["buffers"][0]["byteLength"] = json!(bin.len());
+    root["images"] = json!([{"bufferView": 7, "mimeType": "image/png"}]);
+    root["textures"] = json!([{"source": 0}]);
+    root["materials"] = json!([{"normalTexture": {"index": 0}}]);
+    root["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"] = json!(6);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+
+    let mut server = load_fixture(root, bin);
+    let mesh = server.load::<Mesh>(MESH).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(mesh), Some(LoadState::Ready));
+    let meshes = server.assets::<Mesh>();
+    let mesh = meshes.get(mesh).unwrap();
+    assert!(mesh.positions.len() > 12);
+    let joints = mesh.joints.as_ref().unwrap();
+    let weights = mesh.weights.as_ref().unwrap();
+    assert_eq!(joints.len(), mesh.positions.len());
+    assert_eq!(weights.len(), mesh.positions.len());
+    for (vertex, position) in mesh.positions.iter().enumerate().skip(12) {
+        let original = mesh.positions[..12]
+            .iter()
+            .position(|point| point == position)
+            .unwrap();
+        assert_eq!(joints[vertex], joints[original]);
+        assert_eq!(weights[vertex], weights[original]);
+    }
+}
