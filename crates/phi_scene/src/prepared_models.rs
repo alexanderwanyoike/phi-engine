@@ -5,13 +5,19 @@ use phi_asset::{Asset, AssetPath, AssetServer, Handle, LoadState};
 use phi_core::World;
 
 use crate::{
-    Material3D, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode, ModelPath, SceneError,
+    Material3D, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode, ModelPath, SceneError, Skin,
 };
 
 pub(crate) struct PreparedModel {
     model: Arc<Model>,
     handle: Handle<Model>,
     meshes: Vec<Vec<Mesh3D>>,
+    skins: Vec<PreparedSkin>,
+}
+
+struct PreparedSkin {
+    handle: Handle<Skin>,
+    data: Arc<Skin>,
 }
 
 impl PreparedModel {
@@ -25,9 +31,30 @@ impl PreparedModel {
             .get(handle)
             .cloned()
             .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
+        let mut skins = Vec::with_capacity(model.skins.len());
+        for skin_path in &model.skins {
+            let handle = ready_handle::<Skin>(server, skin_path)?;
+            let data = server
+                .assets::<Skin>()
+                .get(handle)
+                .cloned()
+                .ok_or_else(|| SceneError::AssetNotReady(skin_path.to_string()))?;
+            if data.joints.len() != data.inverse_binds.len()
+                || data
+                    .joints
+                    .iter()
+                    .any(|&index| index >= model.nodes().len())
+            {
+                return Err(SceneError::PreparedModelMismatch(path.to_string()));
+            }
+            skins.push(PreparedSkin { handle, data });
+        }
         let materials = server.assets::<Material3D>();
         let mut meshes = Vec::with_capacity(model.nodes().len());
         for node in model.nodes() {
+            if node.skin.is_some_and(|index| index >= skins.len()) {
+                return Err(SceneError::PreparedModelMismatch(path.to_string()));
+            }
             let mut primitives = Vec::with_capacity(node.primitives.len());
             for primitive in &node.primitives {
                 let mesh = ready_handle::<Mesh>(server, &primitive.mesh)?;
@@ -52,6 +79,7 @@ impl PreparedModel {
             model,
             handle,
             meshes,
+            skins,
         })
     }
 
@@ -77,7 +105,22 @@ impl PreparedModel {
                 }
             }
         }
+        for (path, prepared_skin) in self.model.skins.iter().zip(&self.skins) {
+            if server.path(prepared_skin.handle) != Some(path)
+                || !server
+                    .assets::<Skin>()
+                    .get(prepared_skin.handle)
+                    .is_some_and(|skin| Arc::ptr_eq(skin, &prepared_skin.data))
+            {
+                return Err(SceneError::PreparedModelMismatch(path.to_string()));
+            }
+        }
         Ok(())
+    }
+
+    pub(crate) fn skin(&self, index: usize) -> (Handle<Skin>, &[usize]) {
+        let skin = &self.skins[index];
+        (skin.handle, &skin.data.joints)
     }
 
     pub(crate) fn nodes(&self) -> impl Iterator<Item = (&crate::ModelNode, &[Mesh3D])> {

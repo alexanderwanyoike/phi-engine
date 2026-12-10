@@ -5,7 +5,7 @@ use crate::model_placement_node::model_placement_nodes;
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
     propagate_transforms, set_parent, HierarchyError, KeepTransform, ModelInstance,
-    ModelInstanceNode, SceneError,
+    ModelInstanceNode, SceneError, SkinnedMesh3D,
 };
 
 /// Places a ready model from the world asset store under an optional live parent. Gives its root.
@@ -33,6 +33,7 @@ pub(crate) fn spawn_prepared_model(
 ) -> Vec<Entity> {
     let nodes = model_placement_nodes(prepared, instance);
     let mut spawned = Vec::with_capacity(nodes.len());
+    let mut skins = Vec::new();
     for node in nodes {
         let parent = node.parent_index.map(|index| spawned[index]).or(parent);
         let entity = world.spawn();
@@ -46,11 +47,28 @@ pub(crate) fn spawn_prepared_model(
         if let Some(mesh) = node.mesh {
             world.insert_component(entity, mesh);
         }
+        if let Some(skin) = node.skin {
+            skins.push((entity, skin));
+        }
         if let Some(parent) = parent {
             set_parent(world, entity, Some(parent), KeepTransform::Local)
                 .expect("a new entity under a live parent cannot fail");
         }
         spawned.push(entity);
+    }
+    for (entity, skin) in skins {
+        let joints = skin
+            .joint_indices
+            .iter()
+            .map(|&index| spawned[index])
+            .collect();
+        world.insert_component(
+            entity,
+            SkinnedMesh3D {
+                skin: skin.handle,
+                joints,
+            },
+        );
     }
     world.insert_component(
         spawned[0],

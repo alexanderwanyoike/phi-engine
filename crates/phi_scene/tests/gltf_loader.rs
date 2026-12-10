@@ -259,7 +259,6 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
     });
     let logs = String::from_utf8(log.lock().unwrap().clone()).unwrap();
     for warning in [
-        "skins",
         "animations",
         "cameras",
         "morph targets",
@@ -268,6 +267,7 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
         assert_eq!(logs.matches(warning).count(), 1, "{logs}");
     }
     assert!(logs.contains(FILE));
+    assert!(!logs.contains("glTF skins are not supported"), "{logs}");
 }
 
 #[test]

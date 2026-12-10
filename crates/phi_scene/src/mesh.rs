@@ -9,5 +9,8 @@ pub struct Mesh {
     pub uv1: Option<Vec<[f32; 2]>>,
     pub tangents: Option<Vec<[f32; 4]>>,
     pub indices: Vec<u32>,
+    pub joints: Option<Vec<[u16; 4]>>,
+    pub weights: Option<Vec<[f32; 4]>>,
+    pub joint_boxes: Vec<(u16, (Vec3, Vec3))>,
     pub bounds: (Vec3, Vec3),
 }
