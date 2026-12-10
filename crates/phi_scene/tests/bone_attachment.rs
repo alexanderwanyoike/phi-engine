@@ -155,9 +155,16 @@ fn a_scene_root_mount_exports_beside_the_model() {
             .parent(),
         named(&world, "Tip")
     );
+    let expected = serde_json::to_value(&scene).unwrap();
+    let exported = export_scene(&world).unwrap();
+    assert_eq!(
+        serde_json::to_value(&exported).unwrap()["entities"],
+        expected["entities"]
+    );
+    load_scene_into_world(&mut world, &exported).unwrap();
     assert_eq!(
         serde_json::to_value(export_scene(&world).unwrap()).unwrap()["entities"],
-        serde_json::to_value(&scene).unwrap()["entities"]
+        expected["entities"]
     );
 }
 
@@ -291,4 +298,66 @@ fn expanded_prefab_order_matches_the_live_reparented_tree() {
         );
         assert!(node.parent_index.is_none_or(|parent| parent < index));
     }
+}
+
+#[test]
+fn an_attachment_without_an_offset_has_an_identity_transform() {
+    use phi_scene::{export_scene, load_scene_into_world, world_transform_3d};
+    let scene = scene_with_children(json!([
+        {"name":"Mount", "bone_attachment":{"model":"Body", "bone":"Tip"}},
+        model_node("Body")
+    ]));
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let mount = named(&world, "Mount");
+    let tip = named(&world, "Tip");
+    assert_eq!(
+        world.get_component::<Transform3D>(mount),
+        Some(&Transform3D::default())
+    );
+    assert_eq!(
+        world_transform_3d(&world, mount),
+        world_transform_3d(&world, tip)
+    );
+    assert_eq!(
+        serde_json::to_value(export_scene(&world).unwrap()).unwrap()["entities"],
+        serde_json::to_value(&scene).unwrap()["entities"]
+    );
+}
+
+#[test]
+fn a_script_can_attach_a_model_and_export_it_in_a_mount() {
+    use phi_scene::{
+        export_scene, load_scene_into_world, set_parent, world_transform_3d, KeepTransform,
+    };
+    let scene = scene_with_children(json!([model_node("Body"), model_node("Accessory")]));
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let body = named(&world, "Body");
+    let tip = phi_scene::descendants(&world, body)
+        .into_iter()
+        .find(|&entity| {
+            world
+                .get_component::<Name>(entity)
+                .is_some_and(|name| name.0 == "Tip")
+        })
+        .unwrap();
+    let accessory = named(&world, "Accessory");
+    set_parent(&mut world, accessory, Some(tip), KeepTransform::Local).unwrap();
+    let before = world_transform_3d(&world, accessory);
+    let exported = export_scene(&world).unwrap();
+    let json = serde_json::to_value(&exported).unwrap();
+    let children = json["entities"][0]["children"].as_array().unwrap();
+    assert_eq!(children.len(), 2);
+    assert_eq!(
+        children[1]["bone_attachment"],
+        json!({"model":"Body","bone":"Tip"})
+    );
+    assert_eq!(children[1]["children"][0]["model"], MODEL);
+    load_scene_into_world(&mut world, &exported).unwrap();
+    let attachment = named(&world, "Accessory");
+    assert_eq!(world_transform_3d(&world, attachment), before);
+    let mount = world.get_component::<ChildOf>(attachment).unwrap().parent();
+    let bone = world.get_component::<ChildOf>(mount).unwrap().parent();
+    assert_eq!(world.get_component::<Name>(bone).unwrap().0, "Tip");
 }
