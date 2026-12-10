@@ -12,7 +12,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | :--- | :--- |
 | `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components and `animator` on model roots. |
-| `scene_get_tree` | Lists the same entities (RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
+| `scene_get_tree` | New with skeletal animation. Lists the same entities (new RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
 | `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default) and `time` in seconds. Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
 | `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
@@ -81,9 +81,13 @@ Start a headless game with `phi run <project> --mcp`. It steps only on request.
 
 The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If `from` gives a file that is not ready, the call waits for the load for up to 30 seconds without a game step. A missing file or unknown clip gives an error. Invalid speed, crossfade or time gives `-32602`. Time must be from zero to the clip length.
 
-With a nonzero crossfade, the capture has the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` steps itself, so pause the game before a pose check.
+With a nonzero crossfade, the capture has the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` runs its own frames. Speed 0 holds the clip clock, but a script can play a clip between calls. Pause the game before a pose check. If a modal menu controls the input, close it first.
 
-The CLI equivalents need a separate game started with `phi run <project> --rpc`. Pause that game before a pose check:
+1. Call `playtest_inject_input` with `{"actions":{"pause":true}}`.
+2. Run one frame with `playtest_step_frames` and `{"count":1}`.
+3. Call `playtest_inject_input` with `{"clear":true}`.
+
+For the CLI commands below, start a separate game with `phi run <project> --rpc`. Press Escape in the game window to pause it.
 
 ```text
 phi rpc play-clip 7 Bend --time 0.25 --speed 0
