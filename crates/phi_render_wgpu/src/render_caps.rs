@@ -1,5 +1,6 @@
 use phi_render::{choose_level, FrameStats, Platform, Probe, RenderInfo, RenderLevel};
 
+use crate::joint_buffer::BLOCK_BYTES;
 use crate::pass_3d::DEPTH_FORMAT;
 use crate::pipeline_hdr::SceneTargetConfig;
 
@@ -63,7 +64,8 @@ impl RenderCaps {
                 | wgpu::Backend::Dx12
                 | wgpu::Backend::Metal
                 | wgpu::Backend::BrowserWebGpu
-        ) && standard;
+        ) && standard
+            && supports_full_skinning(&limits, adapter.get_downlevel_capabilities().flags);
         let level = choose_level(&Probe {
             platform: if cfg!(target_arch = "wasm32") {
                 Platform::Browser
@@ -83,6 +85,13 @@ impl RenderCaps {
             msaa4_available: false,
         })
     }
+}
+
+fn supports_full_skinning(limits: &wgpu::Limits, flags: wgpu::DownlevelFlags) -> bool {
+    flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE)
+        && limits.max_dynamic_storage_buffers_per_pipeline_layout > 0
+        && limits.max_storage_buffers_per_shader_stage > 0
+        && u64::from(limits.max_storage_buffer_binding_size) >= BLOCK_BYTES
 }
 
 pub(crate) fn supports_msaa4(
