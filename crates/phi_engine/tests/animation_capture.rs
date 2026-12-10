@@ -19,7 +19,7 @@ mod animation;
 mod posed_strip;
 use posed_strip::{glb, mesh as skin};
 
-fn animated_strip() -> App {
+fn animated_glb() -> Vec<u8> {
     let (mut root, mut bin) = skin::skinned_mesh();
     let bend = animation::add_animation(&mut root, Some("Bend"));
     animation::add_track(
@@ -50,9 +50,13 @@ fn animated_strip() -> App {
             values: &[Quat::IDENTITY.to_array(); 2],
         },
     );
+    glb::glb(root, bin)
+}
+
+fn animated_strip() -> App {
     let mut app = App::new();
     app.add_plugin(ScenePlugin).add_plugin(AnimationPlugin);
-    app.world = posed_strip::strip_world_from_glb(glb::glb(root, bin));
+    app.world = posed_strip::strip_world_from_glb(animated_glb());
     app
 }
 
@@ -331,4 +335,111 @@ fn rpc_play_then_capture_shows_the_exact_quarter_clip_pose_without_a_step() {
             image::save_buffer(dir.join(name), &pixels, 640, 400, image::ColorType::Rgba8).unwrap();
         }
     }
+}
+
+#[test]
+fn mcp_plays_an_unloaded_external_clip_and_lists_the_animator() {
+    use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
+    use phi_mcp::McpServer;
+    let reader = MemoryReader::default();
+    let external = "assets/models/external.GlB";
+    reader
+        .insert(posed_strip::STRIP_PATH, animated_glb())
+        .unwrap();
+    reader.insert(external, animated_glb()).unwrap();
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin).add_plugin(AnimationPlugin);
+    app.world = posed_strip::strip_world_from_reader(reader);
+    let path = AssetPath::new(external).unwrap();
+    assert_eq!(
+        app.world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .state(&path),
+        None
+    );
+    let entity = app.world.query::<Animator>()[0].0;
+    let id = entity.to_u64();
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = RpcDispatcher::new(640, 400, ProjectFolder::new(folder.path()));
+    let mut mcp = McpServer::new(640, 400, ProjectFolder::new(folder.path()));
+    let idle = rpc
+        .dispatch(&mut app, "animation.state", json!({"id":id}))
+        .unwrap();
+    assert_eq!(idle["clip"], serde_json::Value::Null);
+    let response = mcp
+        .handle_message(
+            &mut app,
+            json!({
+                "jsonrpc":"2.0", "id":1, "method":"tools/call",
+                "params":{"name":"animation_play_clip","arguments":{
+                    "id":id,"clip":"Bend","from":external,"time":0.25,"speed":0,"loop":true
+                }}
+            }),
+        )
+        .unwrap();
+    assert_ne!(response["result"]["isError"], true, "{response}");
+    let state: serde_json::Value =
+        serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(state["from"], external);
+    assert_eq!(state["time"], 0.25);
+    assert_eq!(state["loop"], true);
+    assert_eq!(
+        app.world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .state(&path),
+        Some(&LoadState::Ready)
+    );
+    let response = mcp
+        .handle_message(
+            &mut app,
+            json!({
+                "jsonrpc":"2.0", "id":2, "method":"tools/call",
+                "params":{"name":"animation_get_state","arguments":{"id":id}}
+            }),
+        )
+        .unwrap();
+    let actual: serde_json::Value =
+        serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(actual, state);
+    for method in ["scene.list", "scene.tree"] {
+        let listing = rpc.dispatch(&mut app, method, json!({})).unwrap();
+        let entities = listing["entities"].as_array().unwrap();
+        let root = entities.iter().find(|e| e["id"] == id).unwrap();
+        assert_eq!(root["animator"], state);
+        assert_eq!(
+            entities
+                .iter()
+                .filter(|e| e.get("animator").is_some())
+                .count(),
+            1
+        );
+        if method == "scene.tree" {
+            assert!(listing["roots"].as_array().unwrap().contains(&json!(id)));
+            let children = root["children"].as_array().unwrap();
+            assert!(!children.is_empty());
+            for child in children {
+                assert_eq!(
+                    entities.iter().find(|e| &e["id"] == child).unwrap()["parent"],
+                    id
+                );
+            }
+        }
+    }
+    let failed = rpc
+        .dispatch(
+            &mut app,
+            "animation.play",
+            json!({
+                "id":id,"clip":"Bend","from":"assets/models/absent.glb"
+            }),
+        )
+        .unwrap_err();
+    assert!(failed.contains("absent.glb"), "{failed}");
+    assert_eq!(
+        rpc.dispatch(&mut app, "animation.state", json!({"id":id}))
+            .unwrap(),
+        state
+    );
 }
