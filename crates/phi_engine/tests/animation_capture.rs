@@ -37,6 +37,19 @@ fn animated_strip() -> App {
             ],
         },
     );
+    let idle = animation::add_animation(&mut root, Some("Idle"));
+    animation::add_track(
+        &mut root,
+        &mut bin,
+        idle,
+        animation::Track {
+            node: 1,
+            property: "rotation",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[Quat::IDENTITY.to_array(); 2],
+        },
+    );
     let mut app = App::new();
     app.add_plugin(ScenePlugin).add_plugin(AnimationPlugin);
     app.world = posed_strip::strip_world_from_glb(glb::glb(root, bin));
@@ -129,4 +142,88 @@ fn stepping_the_same_number_of_frames_through_rpc_repeats_the_pose() {
         ));
     }
     assert_eq!(observations[0], observations[1]);
+}
+
+#[test]
+fn a_full_capture_in_the_middle_of_a_crossfade_matches_the_hand_pose() {
+    let mut app = animated_strip();
+    let id = app.world.query::<Animator>()[0].0.to_u64();
+    let mut renderer = HeadlessRenderer::new_with_level(640, 400, Some(RenderLevel::Full)).unwrap();
+    assert_eq!(renderer.caps().level, RenderLevel::Full);
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::PlayAnimation(PlayAnimationArgs {
+            id,
+            clip: "Idle".to_owned(),
+            from: None,
+            crossfade: 0.0,
+            speed: 0.0,
+            looped: false,
+            time: Some(0.0),
+        }),
+    )
+    .unwrap();
+    write_poses(&mut app.world).unwrap();
+    let start = renderer
+        .render_to_rgba8(&FrameDesc::extract(&app.world), None)
+        .unwrap();
+
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::PlayAnimation(PlayAnimationArgs {
+            id,
+            clip: "Bend".to_owned(),
+            from: None,
+            crossfade: 0.2,
+            speed: 0.0,
+            looped: false,
+            time: Some(1.0),
+        }),
+    )
+    .unwrap();
+    app.step_frames(6, 1.0 / 60.0);
+    write_poses(&mut app.world).unwrap();
+    let middle = renderer
+        .render_to_rgba8(&FrameDesc::extract(&app.world), None)
+        .unwrap();
+
+    let mut reference_world = posed_strip::strip_world(false);
+    let tip = reference_world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Tip")
+        .unwrap()
+        .0;
+    reference_world
+        .get_component_mut::<Transform3D>(tip)
+        .unwrap()
+        .rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_4);
+    let reference = renderer
+        .render_to_rgba8(&FrameDesc::extract(&reference_world), None)
+        .unwrap();
+    let different = reference
+        .chunks_exact(4)
+        .zip(middle.chunks_exact(4))
+        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(&a, &b)| a.abs_diff(b) > 6))
+        .count();
+    assert!(different <= 32, "middle pose differs at {different} pixels");
+
+    app.step_frames(6, 1.0 / 60.0);
+    write_poses(&mut app.world).unwrap();
+    let end = renderer
+        .render_to_rgba8(&FrameDesc::extract(&app.world), None)
+        .unwrap();
+    assert_ne!(start, middle);
+    assert_ne!(middle, end);
+    if let Some(dir) = std::env::var_os("PHI_ANIMATION_CAPTURE_DIR") {
+        let dir = Path::new(&dir);
+        for (name, pixels) in [
+            ("fade-start.png", start),
+            ("fade-middle.png", middle),
+            ("fade-reference.png", reference),
+            ("fade-end.png", end),
+        ] {
+            image::save_buffer(dir.join(name), &pixels, 640, 400, image::ColorType::Rgba8).unwrap();
+        }
+    }
 }
