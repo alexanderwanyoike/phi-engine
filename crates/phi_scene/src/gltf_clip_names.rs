@@ -44,3 +44,20 @@ pub(crate) fn animation_name(index: usize, name: Option<&str>) -> String {
     name.map(str::to_owned)
         .unwrap_or_else(|| format!("Animation{index}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn incomplete_glb_headers_give_an_error() {
+        let short = b"glTF";
+        let zero_length = b"glTF\x02\x00\x00\x00\x00\x00\x00\x00";
+        for bytes in [short.as_slice(), zero_length.as_slice()] {
+            assert!(matches!(
+                gltf_clip_names(bytes),
+                Err(GltfClipNamesError::HeaderLength)
+            ));
+        }
+    }
+}
