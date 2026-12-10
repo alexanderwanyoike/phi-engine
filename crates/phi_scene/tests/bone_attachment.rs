@@ -39,7 +39,7 @@ fn a_prefab_entity_attaches_to_its_sibling_models_bone() {
                 {
                     "name": "Mount",
                     "bone_attachment": {"model": "Body", "bone": "Tip"},
-                    "transform3d": {"position": [0.25, 0, 0]}
+                    "transform3d": {"position": [0.25, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}
                 },
                 {"model": MODEL, "name": "Body"}
             ]
