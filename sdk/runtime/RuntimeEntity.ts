@@ -2,7 +2,15 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
-import { worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
+import {
+  readWorld2d,
+  readWorld3d,
+  readWorld3dFlat,
+  worldFromLocal2d,
+  worldFromLocal3d,
+  type WireTransform2D,
+  type WireTransform3D,
+} from './WireTransforms';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
@@ -36,17 +44,31 @@ function isEngineCoordinate(value: number): boolean {
 export class RuntimeEntity implements Entity {
   public readonly id: number;
 
-  public name: string;
+  private entityName: string;
 
-  public tag: string;
+  private entityTag: string;
 
-  public transform2d: Transform2D;
+  private t2d: Transform2D;
 
   public hasTransform2d: boolean;
 
-  public transform3d: Transform3D;
+  private t3d: Transform3D;
 
   public hasTransform3d: boolean;
+
+  public dirtyT2d = false;
+
+  public dirtyT3d = false;
+
+  public dirtyDataMask = 0;
+
+  public dataWatched = false;
+
+  public syncedX = 0;
+
+  public syncedY = 0;
+
+  public syncedZ = 0;
 
   public readonly [internal.engineData]: {
     sprite2d: Sprite2D | null;
@@ -82,6 +104,32 @@ export class RuntimeEntity implements Entity {
 
   private usesWorldSnapshot = false;
 
+  private rawWorld2d: WireTransform2D | undefined;
+
+  private rawWorld3d: WireTransform3D | undefined;
+
+  private hasFlatWorld3d = false;
+
+  private w3x = 0;
+
+  private w3y = 0;
+
+  private w3z = 0;
+
+  private w3rx = 0;
+
+  private w3ry = 0;
+
+  private w3rz = 0;
+
+  private w3rw = 1;
+
+  private w3sx = 1;
+
+  private w3sy = 1;
+
+  private w3sz = 1;
+
   private phaseWorld2d: WorldTransform2D | undefined;
 
   private phaseWorld3d: WorldTransform3D | undefined;
@@ -90,13 +138,103 @@ export class RuntimeEntity implements Entity {
 
   constructor(id: number, name: string, tag: string, world: EntityWorld) {
     this.id = id;
-    this.name = name;
-    this.tag = tag;
-    this.transform2d = new Transform2D();
+    this.entityName = name;
+    this.entityTag = tag;
+    this.t2d = new Transform2D();
+    this.t2d[internal.bindTransformOwner](this);
     this.hasTransform2d = false;
-    this.transform3d = new Transform3D();
+    this.t3d = new Transform3D();
+    this.t3d[internal.bindTransformOwner](this);
     this.hasTransform3d = false;
     this.world = world;
+  }
+
+  get name(): string {
+    return this.entityName;
+  }
+
+  set name(value: string) {
+    if (value !== this.entityName) {
+      const prev = this.entityName;
+      this.entityName = value;
+      this.world[internal.updateEntityName](this, prev, value);
+    }
+  }
+
+  get tag(): string {
+    return this.entityTag;
+  }
+
+  set tag(value: string) {
+    if (value !== this.entityTag) {
+      const prev = this.entityTag;
+      this.entityTag = value;
+      this.world[internal.updateEntityTag](this, prev, value);
+    }
+  }
+
+  get transform2d(): Transform2D {
+    return this.t2d;
+  }
+
+  set transform2d(value: Transform2D) {
+    if (value !== this.t2d) {
+      this.t2d[internal.bindTransformOwner](null);
+      this.t2d = value;
+      this.t2d[internal.bindTransformOwner](this);
+      this[internal.markTransform2dDirty]();
+    }
+  }
+
+  get transform3d(): Transform3D {
+    return this.t3d;
+  }
+
+  set transform3d(value: Transform3D) {
+    if (value !== this.t3d) {
+      this.t3d[internal.bindTransformOwner](null);
+      this.t3d = value;
+      this.t3d[internal.bindTransformOwner](this);
+      this[internal.markTransform3dDirty]();
+    }
+  }
+
+  [internal.markTransform2dDirty](): boolean {
+    if (this.hasTransform2d && this.alive) {
+      if (!this.dirtyT2d) {
+        this.dirtyT2d = true;
+        this.world[internal.markTransform2dDirty](this);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  [internal.markTransform3dDirty](): boolean {
+    if (this.hasTransform3d && this.alive) {
+      if (!this.dirtyT3d) {
+        this.dirtyT3d = true;
+        this.world[internal.markTransform3dDirty](this);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  [internal.markDataDirty](mask: number): void {
+    if (this.alive) {
+      const wasZero = this.dirtyDataMask === 0;
+      // eslint-disable-next-line no-bitwise
+      this.dirtyDataMask |= mask;
+      if (wasZero) this.world[internal.markDataDirty](this);
+    }
+  }
+
+  [internal.watchEntityData](): void {
+    if (!this.dataWatched) {
+      this.dataWatched = true;
+      this.world[internal.watchEntityData](this);
+    }
   }
 
   get isAlive(): boolean {
@@ -114,21 +252,45 @@ export class RuntimeEntity implements Entity {
 
   /** The 2D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform2d(): WorldTransform2D {
-    if (this.usesWorldSnapshot && this.phaseWorld2d) return this.phaseWorld2d;
-    if (!this.usesWorldSnapshot && this.hasTransform2d) return worldFromLocal2d(this.transform2d);
-    throw new Error(`Entity "${this.name}" has no 2D world transform.`);
+    if (this.usesWorldSnapshot && (this.phaseWorld2d || this.rawWorld2d)) {
+      this.phaseWorld2d ??= readWorld2d(this.rawWorld2d!);
+      return this.phaseWorld2d;
+    }
+    if (!this.usesWorldSnapshot && this.hasTransform2d) return worldFromLocal2d(this.t2d);
+    throw new Error(`Entity "${this.entityName}" has no 2D world transform.`);
   }
 
   /** The 3D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform3d(): WorldTransform3D {
-    if (this.usesWorldSnapshot && this.phaseWorld3d) return this.phaseWorld3d;
-    if (!this.usesWorldSnapshot && this.hasTransform3d) return worldFromLocal3d(this.transform3d);
-    throw new Error(`Entity "${this.name}" has no 3D world transform.`);
+    if (this.usesWorldSnapshot) {
+      if (this.phaseWorld3d) return this.phaseWorld3d;
+      if (this.hasFlatWorld3d) {
+        this.phaseWorld3d = readWorld3dFlat(
+          this.w3x,
+          this.w3y,
+          this.w3z,
+          this.w3rx,
+          this.w3ry,
+          this.w3rz,
+          this.w3rw,
+          this.w3sx,
+          this.w3sy,
+          this.w3sz,
+        );
+        return this.phaseWorld3d;
+      }
+      if (this.rawWorld3d) {
+        this.phaseWorld3d = readWorld3d(this.rawWorld3d);
+        return this.phaseWorld3d;
+      }
+    }
+    if (!this.usesWorldSnapshot && this.hasTransform3d) return worldFromLocal3d(this.t3d);
+    throw new Error(`Entity "${this.entityName}" has no 3D world transform.`);
   }
 
   /** Moves the entity after the phase. The local transform changes in the next phase. */
   setWorldPosition2d(position: Vector2): void {
-    if (!this.hasTransform2d) throw new Error(`Entity "${this.name}" has no 2D transform.`);
+    if (!this.hasTransform2d) throw new Error(`Entity "${this.entityName}" has no 2D transform.`);
     const x = position?.x;
     const y = position?.y;
     if (!isEngineCoordinate(x) || !isEngineCoordinate(y)) {
@@ -141,11 +303,11 @@ export class RuntimeEntity implements Entity {
 
   /** Moves the entity after the phase. The local transform changes in the next phase. */
   setWorldPosition3d(position: Vector3): void {
-    if (!this.hasTransform3d) throw new Error(`Entity "${this.name}" has no 3D transform.`);
+    if (!this.hasTransform3d) throw new Error(`Entity "${this.entityName}" has no 3D transform.`);
     const x = position?.x;
     const y = position?.y;
     const z = position?.z;
-    if (![x, y, z].every(isEngineCoordinate)) {
+    if (!isEngineCoordinate(x) || !isEngineCoordinate(y) || !isEngineCoordinate(z)) {
       throw new RangeError(
         `setWorldPosition3d needs finite engine coordinates, such as new Vector3(1, 2, 3). It got (${x}, ${y}, ${z}).`,
       );
@@ -155,12 +317,46 @@ export class RuntimeEntity implements Entity {
 
   [internal.setEntityWorldTransforms](
     usesSnapshot: boolean,
-    twoD: WorldTransform2D | undefined,
-    threeD: WorldTransform3D | undefined,
+    twoD: WireTransform2D | undefined,
+    threeD: WireTransform3D | undefined,
   ): void {
     this.usesWorldSnapshot = usesSnapshot;
-    this.phaseWorld2d = twoD;
-    this.phaseWorld3d = threeD;
+    this.rawWorld2d = twoD;
+    this.rawWorld3d = threeD;
+    this.hasFlatWorld3d = false;
+    this.phaseWorld2d = undefined;
+    this.phaseWorld3d = undefined;
+  }
+
+  [internal.setEntityWorld3dFlat](
+    usesSnapshot: boolean,
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    rw: number,
+    sx: number,
+    sy: number,
+    sz: number,
+  ): void {
+    this.usesWorldSnapshot = usesSnapshot;
+    this.rawWorld2d = undefined;
+    this.rawWorld3d = undefined;
+    this.hasFlatWorld3d = true;
+    this.w3x = x;
+    this.w3y = y;
+    this.w3z = z;
+    this.w3rx = rx;
+    this.w3ry = ry;
+    this.w3rz = rz;
+    this.w3rw = rw;
+    this.w3sx = sx;
+    this.w3sy = sy;
+    this.w3sz = sz;
+    this.phaseWorld2d = undefined;
+    this.phaseWorld3d = undefined;
   }
 
   /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */
@@ -234,17 +430,33 @@ export class RuntimeEntity implements Entity {
   }
 
   get<T extends EngineData>(type: EngineDataClass<T>): T | null {
-    const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
-      this[internal.engineData];
-    if (sprite2d instanceof type) return sprite2d;
-    if (mesh3d instanceof type) return mesh3d;
-    if (pointLight instanceof type) return pointLight;
-    if (spotLight instanceof type) return spotLight;
-    if (body instanceof type) return body;
-    if (collider2d instanceof type) return collider2d;
-    if (collider3d instanceof type) return collider3d;
-    if (characterBody instanceof type) return characterBody;
-    return null;
+    const d = this[internal.engineData];
+    if (d.mesh3d !== null && d.mesh3d instanceof type) {
+      d.mesh3d[internal.bindDataOwner](this);
+      return d.mesh3d;
+    }
+    if (d.pointLight !== null && d.pointLight instanceof type) {
+      d.pointLight[internal.bindDataOwner](this);
+      return d.pointLight;
+    }
+    if (d.sprite2d !== null && d.sprite2d instanceof type) {
+      d.sprite2d[internal.bindDataOwner](this);
+      return d.sprite2d;
+    }
+    if (d.spotLight !== null && d.spotLight instanceof type) {
+      d.spotLight[internal.bindDataOwner](this);
+      return d.spotLight;
+    }
+    let found: EngineData | null = null;
+    if (d.body !== null && d.body instanceof type) found = d.body;
+    else if (d.collider3d !== null && d.collider3d instanceof type) found = d.collider3d;
+    else if (d.collider2d !== null && d.collider2d instanceof type) found = d.collider2d;
+    else if (d.characterBody !== null && d.characterBody instanceof type) found = d.characterBody;
+    if (found !== null && !this.dataWatched) {
+      this.dataWatched = true;
+      this.world[internal.watchEntityData](this);
+    }
+    return found as T | null;
   }
 
   addComponent<T extends Component>(
@@ -277,6 +489,7 @@ export class RuntimeEntity implements Entity {
     }
     this.componentNames.set(instance, name);
     this.components.push(instance);
+    this.world[internal.onComponentAttached](this, instance);
     return instance;
   }
 

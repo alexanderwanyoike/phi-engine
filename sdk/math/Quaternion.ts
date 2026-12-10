@@ -54,7 +54,7 @@ export function normalizedQuaternionValues(
 
 export function requireFiniteVector(vector: Vector3, requirement: string, example: string): void {
   const { x, y, z } = vector;
-  if (![x, y, z].every(Number.isFinite)) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
     throw new RangeError(`${requirement}, such as ${example}. It got (${x}, ${y}, ${z}).`);
   }
 }
@@ -83,7 +83,7 @@ export class Quaternion {
 
   /** The default is the identity, which does not turn. */
   constructor(x = 0, y = 0, z = 0, w = 1) {
-    if (![x, y, z, w].every(Number.isFinite)) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(w)) {
       throw new RangeError(
         'new Quaternion needs finite numbers, such as new Quaternion(0, 0, 0, 1). ' +
           `It got (${x}, ${y}, ${z}, ${w}).`,

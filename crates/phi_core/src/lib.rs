@@ -5,6 +5,8 @@ mod entity;
 mod math;
 mod world;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use app::StageTimings;
 pub use app::{App, Plugin, Stage};
 pub use entity::Entity;
 pub use glam::{Mat4, Quat, Vec2, Vec3, Vec4};

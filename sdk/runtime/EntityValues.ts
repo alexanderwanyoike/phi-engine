@@ -10,9 +10,18 @@ import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
 import type { SpotLight } from '../scene/SpotLight';
 import type { Sprite2D } from '../scene/Sprite2D';
-import { engineData } from './internal';
+import {
+  DATA_MESH,
+  DATA_PHYSICS,
+  DATA_POINT,
+  DATA_SPOT,
+  DATA_SPRITE,
+  engineData,
+} from './internal';
 import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
+
+export { DATA_MESH, DATA_PHYSICS, DATA_POINT, DATA_SPOT, DATA_SPRITE };
 
 type Value = number | string | boolean | null;
 
@@ -33,6 +42,68 @@ function transform3DValues(t: Transform3D): Transform3DValues {
   };
 }
 
+interface SpriteSnap {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+  emissive: number;
+  shape: string;
+  visible: boolean;
+  image: string | null;
+  hasRegion: boolean;
+  rx: number;
+  ry: number;
+  rw: number;
+  rh: number;
+  filter: string;
+}
+
+interface MeshSnap {
+  source: string;
+  ar: number;
+  ag: number;
+  ab: number;
+  aa: number;
+  metallic: number;
+  roughness: number;
+  er: number;
+  eg: number;
+  eb: number;
+  ea: number;
+  emissiveStrength: number;
+  alphaMode: string;
+  alphaCutoff: number;
+  doubleSided: boolean;
+  visible: boolean;
+}
+
+interface PointSnap {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+  intensity: number;
+  radius: number;
+  shadows: boolean;
+  depthBias: number;
+  normalBias: number;
+}
+
+interface SpotSnap {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+  intensity: number;
+  range: number;
+  innerAngle: number;
+  outerAngle: number;
+  shadows: boolean;
+  depthBias: number;
+  normalBias: number;
+}
+
 /**
  * The last values of an entity that Rust and the scripts both had.
  *
@@ -44,9 +115,269 @@ export class EntityValues {
 
   private transform3d: Transform3DValues | null = null;
 
+  private spriteSnap: SpriteSnap | null = null;
+
+  private meshSnap: MeshSnap | null = null;
+
+  private pointSnap: PointSnap | null = null;
+
+  private spotSnap: SpotSnap | null = null;
+
   private index = 0;
 
   private hasChanged = false;
+
+  /**
+   * Stores the current non-transform engine data and returns a bitmask of which components
+   * changed since the last call (0 when unchanged).
+   */
+  /* eslint-disable no-bitwise */
+  updateDataMask(entity: RuntimeEntity, layers: readonly string[]): number {
+    const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
+      entity[engineData];
+    let mask = 0;
+
+    if (sprite2d !== null) {
+      const c = sprite2d.color;
+      const reg = sprite2d.region;
+      const hasReg = reg !== null;
+      const rx = hasReg ? reg.x : 0;
+      const ry = hasReg ? reg.y : 0;
+      const rw = hasReg ? reg.width : 0;
+      const rh = hasReg ? reg.height : 0;
+      const prev = this.spriteSnap;
+      if (
+        prev === null ||
+        prev.r !== c.r ||
+        prev.g !== c.g ||
+        prev.b !== c.b ||
+        prev.a !== c.a ||
+        prev.emissive !== sprite2d.emissive ||
+        prev.shape !== sprite2d.shape ||
+        prev.visible !== sprite2d.visible ||
+        prev.image !== sprite2d.image ||
+        prev.hasRegion !== hasReg ||
+        prev.rx !== rx ||
+        prev.ry !== ry ||
+        prev.rw !== rw ||
+        prev.rh !== rh ||
+        prev.filter !== sprite2d.filter
+      ) {
+        if (prev === null) {
+          this.spriteSnap = {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+            a: c.a,
+            emissive: sprite2d.emissive,
+            shape: sprite2d.shape,
+            visible: sprite2d.visible,
+            image: sprite2d.image,
+            hasRegion: hasReg,
+            rx,
+            ry,
+            rw,
+            rh,
+            filter: sprite2d.filter,
+          };
+        } else {
+          prev.r = c.r;
+          prev.g = c.g;
+          prev.b = c.b;
+          prev.a = c.a;
+          prev.emissive = sprite2d.emissive;
+          prev.shape = sprite2d.shape;
+          prev.visible = sprite2d.visible;
+          prev.image = sprite2d.image;
+          prev.hasRegion = hasReg;
+          prev.rx = rx;
+          prev.ry = ry;
+          prev.rw = rw;
+          prev.rh = rh;
+          prev.filter = sprite2d.filter;
+        }
+        mask |= DATA_SPRITE;
+      }
+    }
+
+    if (mesh3d !== null) {
+      const srcObj = mesh3d[MeshSource];
+      const source = 'shape' in srcObj ? srcObj.shape : srcObj.mesh;
+      const a = mesh3d.albedo;
+      const e = mesh3d.emissive;
+      const prev = this.meshSnap;
+      if (
+        prev === null ||
+        prev.source !== source ||
+        prev.ar !== a.r ||
+        prev.ag !== a.g ||
+        prev.ab !== a.b ||
+        prev.aa !== a.a ||
+        prev.metallic !== mesh3d.metallic ||
+        prev.roughness !== mesh3d.roughness ||
+        prev.er !== e.r ||
+        prev.eg !== e.g ||
+        prev.eb !== e.b ||
+        prev.ea !== e.a ||
+        prev.emissiveStrength !== mesh3d.emissiveStrength ||
+        prev.alphaMode !== mesh3d.alphaMode ||
+        prev.alphaCutoff !== mesh3d.alphaCutoff ||
+        prev.doubleSided !== mesh3d.doubleSided ||
+        prev.visible !== mesh3d.visible
+      ) {
+        if (prev === null) {
+          this.meshSnap = {
+            source,
+            ar: a.r,
+            ag: a.g,
+            ab: a.b,
+            aa: a.a,
+            metallic: mesh3d.metallic,
+            roughness: mesh3d.roughness,
+            er: e.r,
+            eg: e.g,
+            eb: e.b,
+            ea: e.a,
+            emissiveStrength: mesh3d.emissiveStrength,
+            alphaMode: mesh3d.alphaMode,
+            alphaCutoff: mesh3d.alphaCutoff,
+            doubleSided: mesh3d.doubleSided,
+            visible: mesh3d.visible,
+          };
+        } else {
+          prev.source = source;
+          prev.ar = a.r;
+          prev.ag = a.g;
+          prev.ab = a.b;
+          prev.aa = a.a;
+          prev.metallic = mesh3d.metallic;
+          prev.roughness = mesh3d.roughness;
+          prev.er = e.r;
+          prev.eg = e.g;
+          prev.eb = e.b;
+          prev.ea = e.a;
+          prev.emissiveStrength = mesh3d.emissiveStrength;
+          prev.alphaMode = mesh3d.alphaMode;
+          prev.alphaCutoff = mesh3d.alphaCutoff;
+          prev.doubleSided = mesh3d.doubleSided;
+          prev.visible = mesh3d.visible;
+        }
+        mask |= DATA_MESH;
+      }
+    }
+
+    if (pointLight !== null) {
+      const c = pointLight.color;
+      const prev = this.pointSnap;
+      if (
+        prev === null ||
+        prev.r !== c.r ||
+        prev.g !== c.g ||
+        prev.b !== c.b ||
+        prev.a !== c.a ||
+        prev.intensity !== pointLight.intensity ||
+        prev.radius !== pointLight.radius ||
+        prev.shadows !== pointLight.shadows ||
+        prev.depthBias !== pointLight.shadowDepthBias ||
+        prev.normalBias !== pointLight.shadowNormalBias
+      ) {
+        if (prev === null) {
+          this.pointSnap = {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+            a: c.a,
+            intensity: pointLight.intensity,
+            radius: pointLight.radius,
+            shadows: pointLight.shadows,
+            depthBias: pointLight.shadowDepthBias,
+            normalBias: pointLight.shadowNormalBias,
+          };
+        } else {
+          prev.r = c.r;
+          prev.g = c.g;
+          prev.b = c.b;
+          prev.a = c.a;
+          prev.intensity = pointLight.intensity;
+          prev.radius = pointLight.radius;
+          prev.shadows = pointLight.shadows;
+          prev.depthBias = pointLight.shadowDepthBias;
+          prev.normalBias = pointLight.shadowNormalBias;
+        }
+        mask |= DATA_POINT;
+      }
+    }
+
+    if (spotLight !== null) {
+      const c = spotLight.color;
+      const prev = this.spotSnap;
+      if (
+        prev === null ||
+        prev.r !== c.r ||
+        prev.g !== c.g ||
+        prev.b !== c.b ||
+        prev.a !== c.a ||
+        prev.intensity !== spotLight.intensity ||
+        prev.range !== spotLight.range ||
+        prev.innerAngle !== spotLight.innerAngle ||
+        prev.outerAngle !== spotLight.outerAngle ||
+        prev.shadows !== spotLight.shadows ||
+        prev.depthBias !== spotLight.shadowDepthBias ||
+        prev.normalBias !== spotLight.shadowNormalBias
+      ) {
+        if (prev === null) {
+          this.spotSnap = {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+            a: c.a,
+            intensity: spotLight.intensity,
+            range: spotLight.range,
+            innerAngle: spotLight.innerAngle,
+            outerAngle: spotLight.outerAngle,
+            shadows: spotLight.shadows,
+            depthBias: spotLight.shadowDepthBias,
+            normalBias: spotLight.shadowNormalBias,
+          };
+        } else {
+          prev.r = c.r;
+          prev.g = c.g;
+          prev.b = c.b;
+          prev.a = c.a;
+          prev.intensity = spotLight.intensity;
+          prev.range = spotLight.range;
+          prev.innerAngle = spotLight.innerAngle;
+          prev.outerAngle = spotLight.outerAngle;
+          prev.shadows = spotLight.shadows;
+          prev.depthBias = spotLight.shadowDepthBias;
+          prev.normalBias = spotLight.shadowNormalBias;
+        }
+        mask |= DATA_SPOT;
+      }
+    }
+
+    if (body !== null || collider2d !== null || collider3d !== null || characterBody !== null) {
+      if (collider2d) validateColliderLayers(collider2d, 'Collider2D', layers);
+      if (collider3d) validateColliderLayers(collider3d, 'Collider3D', layers);
+      this.index = 0;
+      this.readBody(body);
+      this.readCollider2D(collider2d);
+      this.readCollider3D(collider3d);
+      this.readCharacterBody(characterBody);
+      if (this.hasChanged) {
+        this.hasChanged = false;
+        mask |= DATA_PHYSICS;
+      }
+    }
+
+    return mask;
+  }
+  /* eslint-enable no-bitwise */
+
+  /** Stores the current non-transform engine data. Returns true if any field changed. */
+  updateData(entity: RuntimeEntity, layers: readonly string[]): boolean {
+    return this.updateDataMask(entity, layers) !== 0;
+  }
 
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: RuntimeEntity, layers: readonly string[]): boolean {

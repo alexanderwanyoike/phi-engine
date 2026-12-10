@@ -15,17 +15,42 @@ import type { InputDevice } from '../input/InputDevice';
 import type { KeyName } from '../input/KeyName';
 import type { PressQuestion } from '../input/PressQuestion';
 
+const sharedFacts: {
+  down: boolean;
+  pressed: boolean;
+  released: boolean;
+  pressedStep: number | null;
+  releasedStep: number | null;
+  step: number;
+  fixedDelta: number;
+} = {
+  down: false,
+  pressed: false,
+  released: false,
+  pressedStep: null,
+  releasedStep: null,
+  step: 0,
+  fixedDelta: 0,
+};
+
 /** Rust sends no record for a button that was never pressed, so it is up. */
 function facts(record: ButtonRecordWire | undefined, step: number): ButtonFacts {
-  return {
-    down: record?.down ?? false,
-    pressed: record?.pressed ?? false,
-    released: record?.released ?? false,
-    pressedStep: record?.pressed_step ?? null,
-    releasedStep: record?.released_step ?? null,
-    step,
-    fixedDelta: runtimeTime.fixedDelta,
-  };
+  if (record !== undefined) {
+    sharedFacts.down = record.down;
+    sharedFacts.pressed = record.pressed;
+    sharedFacts.released = record.released;
+    sharedFacts.pressedStep = record.pressed_step;
+    sharedFacts.releasedStep = record.released_step;
+  } else {
+    sharedFacts.down = false;
+    sharedFacts.pressed = false;
+    sharedFacts.released = false;
+    sharedFacts.pressedStep = null;
+    sharedFacts.releasedStep = null;
+  }
+  sharedFacts.step = step;
+  sharedFacts.fixedDelta = runtimeTime.fixedDelta;
+  return sharedFacts;
 }
 
 export class RuntimeInput implements InputService {

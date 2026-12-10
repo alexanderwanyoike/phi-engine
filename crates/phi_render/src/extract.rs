@@ -89,12 +89,10 @@ fn point_lights(
     world: &World,
     transform: TransformLookup<GlobalTransform3D>,
 ) -> Vec<PointLightDesc> {
-    world
-        .query::<PointLight>()
-        .into_iter()
-        .filter_map(|(entity, light)| {
-            let GlobalTransform3D(affine) = transform(world, entity)?;
-            Some(PointLightDesc {
+    let mut out = Vec::with_capacity(world.component_len::<PointLight>());
+    for (entity, light) in world.iter_component::<PointLight>() {
+        if let Some(GlobalTransform3D(affine)) = transform(world, entity) {
+            out.push(PointLightDesc {
                 position: affine.translation.into(),
                 color: light.color,
                 intensity: light.intensity,
@@ -102,79 +100,90 @@ fn point_lights(
                 shadows: light.shadows,
                 shadow_depth_bias: light.shadow_depth_bias,
                 shadow_normal_bias: light.shadow_normal_bias,
-            })
-        })
-        .collect()
+            });
+        }
+    }
+    out
 }
 
 fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<SpotLightDesc> {
-    world
-        .query::<SpotLight>()
-        .into_iter()
-        .filter_map(|(entity, light)| {
-            let GlobalTransform3D(affine) = transform(world, entity)?;
-            // The cone and its range are properties of the light, independent of its own scale.
-            let forward = render_local_transform_3d(world, entity)?.rotation * Vec3::NEG_Z;
-            let direction = ancestors(world, entity)
-                .next()
-                .and_then(|parent| transform(world, parent))
-                .map_or(forward, |GlobalTransform3D(parent)| {
-                    parent.transform_vector3(forward)
-                });
-            Some(SpotLightDesc {
-                position: affine.translation.into(),
-                direction: direction.normalize_or_zero(),
-                color: light.color,
-                intensity: light.intensity,
-                range: light.range.max(0.0),
-                cone: SpotCone::new(light.inner_angle, light.outer_angle),
-                shadows: light.shadows,
-                shadow_depth_bias: light.shadow_depth_bias,
-                shadow_normal_bias: light.shadow_normal_bias,
-            })
-        })
-        .collect()
+    let mut out = Vec::with_capacity(world.component_len::<SpotLight>());
+    for (entity, light) in world.iter_component::<SpotLight>() {
+        let Some(GlobalTransform3D(affine)) = transform(world, entity) else {
+            continue;
+        };
+        // The cone and its range are properties of the light, independent of its own scale.
+        let Some(local) = render_local_transform_3d(world, entity) else {
+            continue;
+        };
+        let forward = local.rotation * Vec3::NEG_Z;
+        let direction = ancestors(world, entity)
+            .next()
+            .and_then(|parent| transform(world, parent))
+            .map_or(forward, |GlobalTransform3D(parent)| {
+                parent.transform_vector3(forward)
+            });
+        out.push(SpotLightDesc {
+            position: affine.translation.into(),
+            direction: direction.normalize_or_zero(),
+            color: light.color,
+            intensity: light.intensity,
+            range: light.range.max(0.0),
+            cone: SpotCone::new(light.inner_angle, light.outer_angle),
+            shadows: light.shadows,
+            shadow_depth_bias: light.shadow_depth_bias,
+            shadow_normal_bias: light.shadow_normal_bias,
+        });
+    }
+    out
 }
 
 fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<MeshInstanceDesc> {
-    world
-        .query::<Mesh3D>()
-        .into_iter()
-        .filter(|(_, mesh)| mesh.visible)
-        .filter_map(|(entity, mesh)| {
-            let GlobalTransform3D(affine) = transform(world, entity)?;
-            Some(MeshInstanceDesc {
-                mesh: mesh.source,
-                transform: Mat4::from(affine),
-                material: mesh.material,
-                not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
-                not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
-            })
-        })
-        .collect()
+    let has_not_caster = world.component_len::<NotShadowCaster>() > 0;
+    let has_not_receiver = world.component_len::<NotShadowReceiver>() > 0;
+    let mut out = Vec::with_capacity(world.component_len::<Mesh3D>());
+    for (entity, mesh) in world.iter_component::<Mesh3D>() {
+        if !mesh.visible {
+            continue;
+        }
+        let Some(GlobalTransform3D(affine)) = transform(world, entity) else {
+            continue;
+        };
+        out.push(MeshInstanceDesc {
+            mesh: mesh.source,
+            transform: Mat4::from(affine),
+            material: mesh.material,
+            not_shadow_caster: has_not_caster
+                && world.get_component::<NotShadowCaster>(entity).is_some(),
+            not_shadow_receiver: has_not_receiver
+                && world.get_component::<NotShadowReceiver>(entity).is_some(),
+        });
+    }
+    out
 }
 
 fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {
-    let mut sprites: Vec<_> = world
-        .query::<Sprite2D>()
-        .into_iter()
-        .filter(|(_, sprite)| sprite.visible)
-        .filter_map(|(entity, sprite)| {
-            let global = transform(world, entity)?;
-            Some((
-                entity.to_u64(),
-                SpriteDesc {
-                    transform: sprite_transform(world, entity, global),
-                    shape: sprite.shape,
-                    color: sprite.color,
-                    emissive: sprite.emissive,
-                    image: sprite.image,
-                    region: sprite.region,
-                    filter: sprite.filter,
-                },
-            ))
-        })
-        .collect();
+    let mut sprites = Vec::with_capacity(world.component_len::<Sprite2D>());
+    for (entity, sprite) in world.iter_component::<Sprite2D>() {
+        if !sprite.visible {
+            continue;
+        }
+        let Some(global) = transform(world, entity) else {
+            continue;
+        };
+        sprites.push((
+            entity.to_u64(),
+            SpriteDesc {
+                transform: sprite_transform(world, entity, global),
+                shape: sprite.shape,
+                color: sprite.color,
+                emissive: sprite.emissive,
+                image: sprite.image,
+                region: sprite.region,
+                filter: sprite.filter,
+            },
+        ));
+    }
     sprites.sort_unstable_by(|(a_id, a), (b_id, b)| {
         let a_z = a.transform.z;
         let b_z = b.transform.z;

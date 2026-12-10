@@ -112,13 +112,15 @@ pub struct StepPayload<'a> {
     pub ui_events: Vec<UiEvent>,
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
-    pub collision_layers: Cow<'a, [String]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collision_layers: Option<Cow<'a, [String]>>,
     /// The current project sound paths until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound_paths: Option<&'a BTreeSet<String>>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
-    pub image_sizes: BTreeMap<String, [u32; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image_sizes: Option<BTreeMap<String, [u32; 2]>>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) world_transforms: &'a [TransformUpdate],
@@ -131,8 +133,8 @@ pub struct StepPayload<'a> {
     pub physics_events: Vec<WirePhysicsEvent>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
-    /// All the entities in the world, so that the scripts can find the removed ones.
-    pub live_ids: Vec<i64>,
+    /// Entity IDs previously known to scripts that are no longer alive in the world.
+    pub dead_ids: Vec<i64>,
     /// The last step failed, so the world may not have its changes.
     pub last_step_failed: bool,
 }
@@ -179,6 +181,14 @@ pub enum RuntimeCommand {
         spot_light: Option<WireSpotLight>,
         #[serde(flatten)]
         physics: PhysicsFields,
+    },
+    SyncT2dBatch {
+        ids: Vec<i64>,
+        data: Vec<f32>,
+    },
+    SyncT3dBatch {
+        ids: Vec<i64>,
+        data: Vec<f32>,
     },
     ResetInterpolation {
         id: i64,
@@ -362,12 +372,14 @@ pub fn serialize_world_entities<'a>(
     Ok(out)
 }
 
-pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
-    world
-        .entities()
-        .iter()
-        .filter_map(|entity| world_to_js.get(entity).copied())
-        .collect()
+pub fn dead_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
+    let mut dead = Vec::new();
+    for (&entity, &id) in world_to_js {
+        if !world.is_alive(entity) {
+            dead.push(id);
+        }
+    }
+    dead
 }
 
 pub(crate) fn script_parent(
@@ -532,6 +544,55 @@ pub fn apply_runtime_commands(
                                 );
                             }
                             Err(error) => errors.push(error.into()),
+                        }
+                    }
+                }
+            }
+            RuntimeCommand::SyncT2dBatch { ids, data } => {
+                for (i, id) in ids.into_iter().enumerate() {
+                    let base = i * 6;
+                    if base + 6 > data.len() {
+                        break;
+                    }
+                    if let Some(&entity) = js_to_world.get(&id) {
+                        if world.is_alive(entity) {
+                            world.insert_component(
+                                entity,
+                                Transform2D {
+                                    position: Vec2::new(data[base], data[base + 1]),
+                                    rotation: data[base + 2],
+                                    scale: Vec2::new(data[base + 3], data[base + 4]),
+                                    z: data[base + 5],
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+            RuntimeCommand::SyncT3dBatch { ids, data } => {
+                for (i, id) in ids.into_iter().enumerate() {
+                    let base = i * 10;
+                    if base + 10 > data.len() {
+                        break;
+                    }
+                    if let Some(&entity) = js_to_world.get(&id) {
+                        if world.is_alive(entity) {
+                            let t = WireTransform3D {
+                                x: data[base],
+                                y: data[base + 1],
+                                z: data[base + 2],
+                                rotation: [
+                                    data[base + 3],
+                                    data[base + 4],
+                                    data[base + 5],
+                                    data[base + 6],
+                                ],
+                                scale_x: data[base + 7],
+                                scale_y: data[base + 8],
+                                scale_z: data[base + 9],
+                            };
+                            let error = apply_transform3d(world, entity, id, t).err();
+                            errors.extend(error.map(CommandError::from));
                         }
                     }
                 }

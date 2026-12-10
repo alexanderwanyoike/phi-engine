@@ -8,15 +8,17 @@ export function validateNames(
   required = false,
 ): void {
   if (value === undefined && !required) return;
-  const example = JSON.stringify(allowed[0]);
   if (!Array.isArray(value)) {
+    const example = JSON.stringify(allowed[0]);
     throw new Error(
       `${field} must be a list of layer names, such as [${example}]. It got ${describeOption(value)}.`,
     );
   }
   const names: readonly unknown[] = value;
-  for (const [index, name] of names.entries()) {
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index];
     if (typeof name !== 'string' || !allowed.includes(name)) {
+      const example = JSON.stringify(allowed[0]);
       throw new Error(
         `${field}[${index}] must be a layer from phi.toml, such as ${example}. It got ${describeOption(name)}.`,
       );

@@ -1,19 +1,37 @@
-use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::{Duration, Instant};
 
 use crate::math::{PauseReason, Time};
 use crate::world::World;
 
+const STAGE_COUNT: usize = 7;
+
+/// Wall-clock durations spent in each stage during a single profiled frame.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StageTimings {
+    pub pre_update: Duration,
+    pub fixed_update: Duration,
+    pub fixed_post_update: Duration,
+    pub update: Duration,
+    pub post_update: Duration,
+    pub render: Duration,
+    pub clear_events: Duration,
+    pub total: Duration,
+}
+
 /// Deterministic execution stages for systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(usize)]
 pub enum Stage {
-    Startup,
-    PreUpdate,
-    FixedUpdate,
+    Startup = 0,
+    PreUpdate = 1,
+    FixedUpdate = 2,
     /// Runs after `FixedUpdate` in each fixed step.
-    FixedPostUpdate,
-    Update,
-    PostUpdate,
-    Render,
+    FixedPostUpdate = 3,
+    Update = 4,
+    PostUpdate = 5,
+    Render = 6,
 }
 
 type SystemFn = Box<dyn FnMut(&mut World)>;
@@ -32,7 +50,7 @@ pub trait Plugin {
 pub struct App {
     pub world: World,
     plugins: Vec<&'static str>,
-    stages: HashMap<Stage, Vec<SystemFn>>,
+    stages: [Vec<SystemFn>; STAGE_COUNT],
     started: bool,
 }
 
@@ -47,7 +65,7 @@ impl App {
         Self {
             world: World::new(),
             plugins: Vec::new(),
-            stages: HashMap::new(),
+            stages: std::array::from_fn(|_| Vec::new()),
             started: false,
         }
     }
@@ -75,7 +93,7 @@ impl App {
     where
         F: FnMut(&mut World) + 'static,
     {
-        self.stages.entry(stage).or_default().push(Box::new(system));
+        self.stages[stage as usize].push(Box::new(system));
         self
     }
 
@@ -150,12 +168,88 @@ impl App {
         }
     }
 
-    fn run_stage(&mut self, stage: Stage) {
-        if let Some(mut systems) = self.stages.remove(&stage) {
-            for sys in &mut systems {
-                sys(&mut self.world);
-            }
-            self.stages.insert(stage, systems);
+    /// Runs one frame identically to [`Self::tick`] while recording wall-clock time per stage.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn tick_profiled(&mut self, dt: f32) -> StageTimings {
+        let frame_start = Instant::now();
+        if !self.started {
+            self.startup();
         }
+
+        let clamped_dt = dt.clamp(0.0, 0.25);
+        let pause_at_start = {
+            let time = self.world.resource_or_default::<Time>();
+            time.delta = clamped_dt;
+            time.frame += 1;
+            time.paused
+        };
+
+        let mut timings = StageTimings::default();
+
+        let t = Instant::now();
+        self.run_stage(Stage::PreUpdate);
+        timings.pre_update = t.elapsed();
+
+        {
+            let time = self.world.resource_or_default::<Time>();
+            let advances = match (pause_at_start, time.paused) {
+                (_, Some(PauseReason::Loading)) => false,
+                (Some(PauseReason::Loading), None) | (None, _) => true,
+                _ => false,
+            };
+            if advances && !time.loading_held {
+                time.elapsed += clamped_dt as f64;
+                time.accumulator += clamped_dt;
+            }
+        }
+
+        const MAX_FIXED_STEPS: usize = 8;
+        let mut fixed_steps = 0;
+        for _ in 0..MAX_FIXED_STEPS {
+            let time = self.world.resource_or_default::<Time>();
+            if time.paused.is_some() || time.accumulator < time.fixed_dt {
+                break;
+            }
+            time.accumulator -= time.fixed_dt;
+            let t = Instant::now();
+            self.run_stage(Stage::FixedUpdate);
+            timings.fixed_update += t.elapsed();
+            let t = Instant::now();
+            self.run_stage(Stage::FixedPostUpdate);
+            timings.fixed_post_update += t.elapsed();
+            fixed_steps += 1;
+        }
+        if fixed_steps == MAX_FIXED_STEPS {
+            let time = self.world.resource_or_default::<Time>();
+            time.accumulator %= time.fixed_dt;
+        }
+
+        let t = Instant::now();
+        self.run_stage(Stage::Update);
+        timings.update = t.elapsed();
+
+        let t = Instant::now();
+        self.run_stage(Stage::PostUpdate);
+        timings.post_update = t.elapsed();
+
+        let t = Instant::now();
+        self.run_stage(Stage::Render);
+        timings.render = t.elapsed();
+
+        let t = Instant::now();
+        self.world.clear_events();
+        timings.clear_events = t.elapsed();
+
+        timings.total = frame_start.elapsed();
+        timings
+    }
+
+    fn run_stage(&mut self, stage: Stage) {
+        let idx = stage as usize;
+        let mut systems = std::mem::take(&mut self.stages[idx]);
+        for sys in &mut systems {
+            sys(&mut self.world);
+        }
+        self.stages[idx] = systems;
     }
 }

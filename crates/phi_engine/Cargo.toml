@@ -60,3 +60,7 @@ test_hooks = []
 [[bench]]
 name = "hud_frame_time"
 harness = false
+
+[[bench]]
+name = "cpu_frame_time"
+harness = false

@@ -98,6 +98,11 @@ impl TransformUpdate {
             use_local: Some(true),
         }
     }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn is_use_local(&self) -> bool {
+        self.use_local == Some(true)
+    }
 }
 
 fn read_world_2d(global: &GlobalTransform2D) -> Option<WireTransform2D> {

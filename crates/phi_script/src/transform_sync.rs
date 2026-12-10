@@ -48,10 +48,20 @@ impl TransformSync {
         js_to_world: &HashMap<i64, Entity>,
         last_accepted_id: i64,
     ) -> PhaseTransforms {
+        if world.component_len::<ChildOf>() == 0
+            && self.script_parents.is_empty()
+            && self.accepted_world.is_empty()
+            && self.unaccepted_world.is_empty()
+            && self.pending_local.is_empty()
+            && self.rejected_parents.is_empty()
+            && self.removed_ids.is_empty()
+        {
+            return PhaseTransforms::default();
+        }
         let mut world_values = HashMap::new();
         let mut new_parents = HashMap::new();
         let mut stale_tree = false;
-        for (entity, link) in world.query::<ChildOf>() {
+        for (entity, link) in world.iter_component::<ChildOf>() {
             let parent = link.parent();
             if !world.is_alive(parent) {
                 continue;

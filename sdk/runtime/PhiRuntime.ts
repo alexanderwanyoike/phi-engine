@@ -5,7 +5,7 @@ import { PointLight } from '../scene/PointLight';
 import { SpotLight } from '../scene/SpotLight';
 import { Sprite2D } from '../scene/Sprite2D';
 import { applyTransform2DValues } from '../scene/Transform2D';
-import { applyTransform3DValues, Transform3D } from '../scene/Transform3D';
+import { applyTransform3DValues } from '../scene/Transform3D';
 import { prepareBlueprintTransforms, type PreparedBlueprint } from './prepareBlueprintTransforms';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { validateCollisionLayers } from './validateCollisionLayers';
@@ -18,7 +18,14 @@ import { validatePrefabTransforms } from './validatePrefabTransforms';
 import type { Entity } from '../scene/Entity';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CheckedEntityBlueprint, EntityBlueprintInput } from '../scene/SceneAccessor';
-import { EntityValues } from './EntityValues';
+import {
+  DATA_MESH,
+  DATA_PHYSICS,
+  DATA_POINT,
+  DATA_SPOT,
+  DATA_SPRITE,
+  EntityValues,
+} from './EntityValues';
 import type { ComponentPropsCall } from './componentProps';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
@@ -37,20 +44,32 @@ import type { RayOptions } from '../physics/RayOptions';
 import { castShape, intersectRay, intersectShape } from './physicsQueries';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
-import { Body } from '../physics/Body';
 import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import {
   attachComponent,
+  clearTransformDirty,
   componentName,
+  markDataDirty,
   markEntityDestroyed,
+  markTransform2dDirty,
+  markTransform3dDirty,
+  onComponentAttached,
   engineData,
-  physicsRotation,
+  packTransform2d,
+  packTransform3d,
   physicsVelocity,
   queueEntityParent,
   queueEntityWorldPosition,
+  rawColor,
+  rawEmissive,
   setEntityParent,
+  setEntityWorld3dFlat,
+  setRawTransform3d,
+  updateEntityName,
+  updateEntityTag,
+  watchEntityData,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import type { AssetStateWire } from './AssetStateWire';
@@ -80,10 +99,10 @@ import { syncImageSizes, type ImageSizesWire } from './ImageSizes';
 function serializeMesh3D(mesh: Mesh3D) {
   return {
     ...mesh[MeshSource],
-    albedo: mesh.albedo.toArray(),
+    albedo: mesh[rawColor].toArray(),
     metallic: mesh.metallic,
     roughness: mesh.roughness,
-    emissive: mesh.emissive.toArray(),
+    emissive: mesh[rawEmissive].toArray(),
     emissive_strength: mesh.emissiveStrength,
     alpha_mode: mesh.alphaMode,
     alpha_cutoff: mesh.alphaCutoff,
@@ -110,7 +129,7 @@ function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
 
 function serializeSpotLight(light: SpotLight) {
   return {
-    color: light.color.toArray(),
+    color: light[rawColor].toArray(),
     intensity: light.intensity,
     range: light.range,
     inner_angle: light.innerAngle,
@@ -177,25 +196,36 @@ interface StepInputWire {
   /** The element events of this frame, in the update phase only. */
   ui_events: UiEventWire[];
   can_quit: boolean;
-  collision_layers: readonly string[];
+  collision_layers?: readonly string[];
   sound_paths?: string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
-  image_sizes: ImageSizesWire;
+  image_sizes?: ImageSizesWire;
   prefabs: Record<string, WirePrefabNode[]> | null;
   asset_states: AssetStateWire[];
   world_transforms: WireTransformUpdate[];
+  world_t3d_flat?: Float64Array;
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   body_poses: WireBodyPose3D[];
+  body_poses_flat?: Float64Array;
   physics_events?: WirePhysicsEvent[];
   interpolated_poses: WireInterpolatedPose3D[];
+  interpolated_poses_flat?: Float64Array;
   rejected_spawns: number[];
-  /** All the entities in the world. */
-  live_ids: number[];
+  /** Entities previously known to scripts that are no longer alive in the Rust world. */
+  dead_ids: number[];
   last_step_failed: boolean;
+}
+
+interface NativeStepOutput {
+  t3dIds: Float64Array | null;
+  t3dData: Float32Array | null;
+  t2dIds: Float64Array | null;
+  t2dData: Float32Array | null;
+  cmds: OutCommand[];
 }
 
 interface OutCommand {
@@ -245,7 +275,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
   if (mesh3d) data.mesh3d = serializeMesh3D(mesh3d);
   if (pointLight) {
     data.point_light = {
-      color: pointLight.color.toArray(),
+      color: pointLight[rawColor].toArray(),
       intensity: pointLight.intensity,
       radius: pointLight.radius,
       shadows: pointLight.shadows,
@@ -288,14 +318,58 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   private readonly entities = new Map<number, RuntimeEntity>();
 
+  private readonly byName = new Map<string, Set<RuntimeEntity>>();
+
+  private readonly byTag = new Map<string, Set<RuntimeEntity>>();
+
+  private readonly scriptedEntities = new Set<RuntimeEntity>();
+
   /** Rust sends entities again if a step fails. This prevents the scripts from adding one twice. */
   private lastAddedWorldId = 0;
 
   private readonly sharedValues = new Map<number, EntityValues>();
 
+  private readonly watchedData = new Set<RuntimeEntity>();
+
+  private dirtyT2d: RuntimeEntity[] = [];
+
+  private dirtyT3d: RuntimeEntity[] = [];
+
+  private pendingInitialSync: RuntimeEntity[] = [];
+
   private lastSentIds: number[] = [];
 
+  private lastSentInitialSync: RuntimeEntity[] = [];
+
+  private lastSentT2d: RuntimeEntity[] = [];
+
+  private lastSentT3d: RuntimeEntity[] = [];
+
+  private dirtyData: RuntimeEntity[] = [];
+
+  private lastSentData: [RuntimeEntity, number][] = [];
+
+  private hooksDirty = false;
+
+  private unstartedHooks: [RuntimeEntity, Component][] = [];
+
+  private fixedHooks: [RuntimeEntity, Component][] = [];
+
+  private updateHooks: [RuntimeEntity, Component][] = [];
+
   private pendingCommands: OutCommand[] = [];
+
+  private nativeT3dIds = new Float64Array(256);
+
+  private nativeT3dData = new Float32Array(256 * 10);
+
+  private nativeT2dIds = new Float64Array(256);
+
+  private nativeT2dData = new Float32Array(256 * 6);
+
+  private nativeT3dCount = 0;
+
+  private nativeT2dCount = 0;
 
   private collisionLayers: readonly string[] = ['default'];
 
@@ -357,6 +431,127 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  private indexEntity(entity: RuntimeEntity): void {
+    if (entity.name) {
+      let set = this.byName.get(entity.name);
+      if (!set) {
+        set = new Set();
+        this.byName.set(entity.name, set);
+      }
+      set.add(entity);
+    }
+    if (entity.tag) {
+      let set = this.byTag.get(entity.tag);
+      if (!set) {
+        set = new Set();
+        this.byTag.set(entity.tag, set);
+      }
+      set.add(entity);
+    }
+  }
+
+  private unindexEntity(entity: RuntimeEntity): void {
+    if (entity.name) {
+      const set = this.byName.get(entity.name);
+      if (set) {
+        set.delete(entity);
+        if (set.size === 0) this.byName.delete(entity.name);
+      }
+    }
+    if (entity.tag) {
+      const set = this.byTag.get(entity.tag);
+      if (set) {
+        set.delete(entity);
+        if (set.size === 0) this.byTag.delete(entity.tag);
+      }
+    }
+    if (this.scriptedEntities.delete(entity)) {
+      this.hooksDirty = true;
+    }
+    this.watchedData.delete(entity);
+  }
+
+  [updateEntityName](entity: RuntimeEntity, prev: string, next: string): void {
+    if (prev) {
+      const set = this.byName.get(prev);
+      if (set) {
+        set.delete(entity);
+        if (set.size === 0) this.byName.delete(prev);
+      }
+    }
+    if (next && this.entities.get(entity.id) === entity) {
+      let set = this.byName.get(next);
+      if (!set) {
+        set = new Set();
+        this.byName.set(next, set);
+      }
+      set.add(entity);
+    }
+  }
+
+  [updateEntityTag](entity: RuntimeEntity, prev: string, next: string): void {
+    if (prev) {
+      const set = this.byTag.get(prev);
+      if (set) {
+        set.delete(entity);
+        if (set.size === 0) this.byTag.delete(prev);
+      }
+    }
+    if (next && this.entities.get(entity.id) === entity) {
+      let set = this.byTag.get(next);
+      if (!set) {
+        set = new Set();
+        this.byTag.set(next, set);
+      }
+      set.add(entity);
+    }
+  }
+
+  [markTransform2dDirty](entity: RuntimeEntity): void {
+    this.dirtyT2d.push(entity);
+  }
+
+  [markTransform3dDirty](entity: RuntimeEntity): void {
+    this.dirtyT3d.push(entity);
+  }
+
+  [markDataDirty](entity: RuntimeEntity): void {
+    this.dirtyData.push(entity);
+  }
+
+  [watchEntityData](entity: RuntimeEntity): void {
+    this.watchedData.add(entity);
+    if (!this.sharedValues.has(entity.id)) {
+      const values = new EntityValues();
+      values.updateData(entity, this.collisionLayers);
+      this.sharedValues.set(entity.id, values);
+    }
+  }
+
+  [onComponentAttached](entity: RuntimeEntity, comp: Component): void {
+    this.scriptedEntities.add(entity);
+    this.hooksDirty = true;
+    if (!this.startedComponents.has(comp)) {
+      this.unstartedHooks.push([entity, comp]);
+    }
+  }
+
+  private rebuildHookLists(): void {
+    const fixed: [RuntimeEntity, Component][] = [];
+    const update: [RuntimeEntity, Component][] = [];
+    for (const entity of this.scriptedEntities) {
+      if (entity.isAlive) {
+        for (const comp of entity.components) {
+          if (comp.onFixedUpdate !== undefined) fixed.push([entity, comp]);
+          if (comp.onUpdate !== undefined) update.push([entity, comp]);
+        }
+      }
+    }
+    this.fixedHooks = fixed;
+    this.updateHooks = update;
+    this.hooksDirty = false;
+  }
+
   // --- SceneAccessor ---
 
   [componentName](type: ComponentConstructor): string {
@@ -410,6 +605,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         entity[setEntityParent](nodeParent);
         if (nodeParent) setWorldTransforms(entity, {}, true);
         this.sharedValues.delete(id);
+        this.pendingInitialSync.push(entity);
       }
       const [root] = entities;
       if (options.name !== undefined) root.name = options.name;
@@ -417,6 +613,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       applyPrefabTransforms(root, transforms);
       if (transforms.transform2d) root.hasTransform2d = true;
       if (transforms.transform3d) root.hasTransform3d = true;
+      root.dirtyT2d = false;
+      root.dirtyT3d = false;
+      if (root.hasTransform3d) {
+        root.syncedX = root.transform3d.x;
+        root.syncedY = root.transform3d.y;
+        root.syncedZ = root.transform3d.z;
+      }
       const data = serializeEntity(root, this.collisionLayers);
       this.pendingSpawns.push({
         op: 'spawn_prefab',
@@ -433,6 +636,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       for (const entity of entities.reverse()) {
         entity[setEntityParent](null);
         this.entities.delete(entity.id);
+        this.unindexEntity(entity);
         this.sharedValues.delete(entity.id);
       }
       throw error;
@@ -496,6 +700,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     ) {
       if (transform3d) applyTransform3DValues(entity.transform3d, transform3d);
       entity.hasTransform3d = true;
+      entity.syncedX = entity.transform3d.x;
+      entity.syncedY = entity.transform3d.y;
+      entity.syncedZ = entity.transform3d.z;
     }
     if (blueprint.mesh3d) {
       entity[engineData].mesh3d = new Mesh3D(blueprint.mesh3d);
@@ -532,8 +739,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
 
     this.entities.set(id, entity);
+    this.indexEntity(entity);
     entity[setEntityParent](parent);
     if (parent) setWorldTransforms(entity, {}, true);
+    entity.dirtyT2d = false;
+    entity.dirtyT3d = false;
     this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
     for (const child of prepared.children) {
       this.spawnOne(child, entity);
@@ -641,25 +851,48 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   findByName(name: string): Entity | null {
-    for (const e of this.entities.values()) {
-      if (e.isAlive && e.name === name) return e;
+    if (!name) {
+      for (const e of this.entities.values()) {
+        if (e.isAlive && e.name === '') return e;
+      }
+      return null;
+    }
+    const set = this.byName.get(name);
+    if (!set) return null;
+    for (const e of set) {
+      if (e.isAlive) return e;
     }
     return null;
   }
 
   findByTag(tag: string): Entity[] {
+    if (!tag) {
+      const out: Entity[] = [];
+      for (const e of this.entities.values()) {
+        if (e.isAlive && e.tag === '') out.push(e);
+      }
+      return out;
+    }
+    const set = this.byTag.get(tag);
+    if (!set) return [];
     const out: Entity[] = [];
-    for (const e of this.entities.values()) {
-      if (e.isAlive && e.tag === tag) out.push(e);
+    for (const e of set) {
+      if (e.isAlive) out.push(e);
     }
     return out;
   }
 
   findAllWith<T extends Component>(ctor: ComponentClass<T>): T[] {
     const out: T[] = [];
-    for (const e of this.entities.values()) {
-      const comp = e.isAlive ? e.getComponent(ctor) : null;
-      if (comp) out.push(comp);
+    for (const e of this.scriptedEntities) {
+      if (e.isAlive) {
+        for (const c of e.components) {
+          if (c instanceof ctor) {
+            out.push(c);
+            break;
+          }
+        }
+      }
     }
     return out;
   }
@@ -750,10 +983,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (!this.canInterpolate(entity)) return null;
     if (!this.interpolation.enabled) {
       // A script edit made in this phase takes precedence over the incoming world position.
-      if (this.sharedValues.get(id)?.hasPositionChange(entity) !== false) {
-        return entity.transform3d.position;
+      const t = entity.transform3d;
+      if (
+        !entity.hasTransform3d ||
+        t.x !== entity.syncedX ||
+        t.y !== entity.syncedY ||
+        t.z !== entity.syncedZ
+      ) {
+        return t.position;
       }
-      return this.interpolation.position(id, 1) ?? entity.transform3d.position;
+      return this.interpolation.position(id, 1) ?? t.position;
     }
     return (
       this.interpolation.position(id, runtimeTime.fixedFraction) ?? entity.transform3d.position
@@ -827,51 +1066,116 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  private applyBodyPosesFlat(flat: Float64Array): void {
+    for (let i = 0; i < flat.length; i += 14) {
+      const entity = this.entities.get(flat[i]);
+      if (entity) {
+        const px = flat[i + 1];
+        const py = flat[i + 2];
+        const pz = flat[i + 3];
+        entity.hasTransform3d = true;
+        entity.transform3d[setRawTransform3d](
+          px,
+          py,
+          pz,
+          new Quaternion(flat[i + 4], flat[i + 5], flat[i + 6], flat[i + 7]),
+        );
+        entity.syncedX = px;
+        entity.syncedY = py;
+        entity.syncedZ = pz;
+        const { body } = entity[engineData];
+        if (body) {
+          body[physicsVelocity](
+            new Vector3(flat[i + 8], flat[i + 9], flat[i + 10]),
+            new Vector3(flat[i + 11], flat[i + 12], flat[i + 13]),
+          );
+        }
+      }
+    }
+  }
+
   private applyBodyPoses(poses: WireBodyPose3D[]): void {
-    for (const pose of poses) {
+    for (let i = 0; i < poses.length; i += 1) {
+      const pose = poses[i];
       const entity = this.entities.get(pose.id);
       if (entity) {
-        const [x, y, z] = pose.position;
-        if (!entity.hasTransform3d) entity.transform3d = new Transform3D();
+        const [px, py, pz] = pose.position;
+        const rot = pose.rotation;
+        const lv = pose.linear_velocity;
+        const av = pose.angular_velocity;
         entity.hasTransform3d = true;
-        entity.transform3d.x = x;
-        entity.transform3d.y = y;
-        entity.transform3d.z = z;
-        entity.transform3d[physicsRotation](new Quaternion(...pose.rotation));
-        entity[engineData].body?.[physicsVelocity](
-          new Vector3(...pose.linear_velocity),
-          new Vector3(...pose.angular_velocity),
+        entity.transform3d[setRawTransform3d](
+          px,
+          py,
+          pz,
+          new Quaternion(rot[0], rot[1], rot[2], rot[3]),
         );
-        this.sharedValues.get(pose.id)?.acceptPhysicsPose(entity);
+        entity.syncedX = px;
+        entity.syncedY = py;
+        entity.syncedZ = pz;
+        entity[engineData].body?.[physicsVelocity](
+          new Vector3(lv[0], lv[1], lv[2]),
+          new Vector3(av[0], av[1], av[2]),
+        );
       }
     }
   }
 
   private syncPhaseTransforms(payload: StepInputWire): void {
-    const parentUpdates = payload.parent_updates.filter(
-      ({ id }) => !this.appliedParentUpdates.has(id),
-    );
-    for (const { id } of parentUpdates) this.entities.get(id)?.[setEntityParent](null);
-    for (const update of parentUpdates) {
-      const entity = this.entities.get(update.id);
-      if (entity) {
-        const parent = update.parent === null ? null : (this.entities.get(update.parent) ?? null);
-        entity[setEntityParent](parent, update.parent_index ?? undefined);
-        this.appliedParentUpdates.add(update.id);
+    if (payload.parent_updates.length > 0) {
+      const parentUpdates = payload.parent_updates.filter(
+        ({ id }) => !this.appliedParentUpdates.has(id),
+      );
+      for (const { id } of parentUpdates) this.entities.get(id)?.[setEntityParent](null);
+      for (const update of parentUpdates) {
+        const entity = this.entities.get(update.id);
+        if (entity) {
+          const parent = update.parent === null ? null : (this.entities.get(update.parent) ?? null);
+          entity[setEntityParent](parent, update.parent_index ?? undefined);
+          this.appliedParentUpdates.add(update.id);
+        }
       }
     }
-    for (const update of payload.world_transforms) {
+    const worldFlat = payload.world_t3d_flat;
+    if (worldFlat) {
+      for (let i = 0; i < worldFlat.length; i += 12) {
+        const entity = this.entities.get(worldFlat[i]);
+        if (entity) {
+          const useLocal = worldFlat[i + 1] !== 0;
+          entity[setEntityWorld3dFlat](
+            !useLocal || entity.parent !== null,
+            worldFlat[i + 2],
+            worldFlat[i + 3],
+            worldFlat[i + 4],
+            worldFlat[i + 5],
+            worldFlat[i + 6],
+            worldFlat[i + 7],
+            worldFlat[i + 8],
+            worldFlat[i + 9],
+            worldFlat[i + 10],
+            worldFlat[i + 11],
+          );
+        }
+      }
+    }
+    const worldUpdates = payload.world_transforms;
+    for (let i = 0; i < worldUpdates.length; i += 1) {
+      const update = worldUpdates[i];
       const entity = this.entities.get(update.id);
       if (entity) setWorldTransforms(entity, update, !update.use_local || entity.parent !== null);
     }
-    for (const update of payload.local_transforms) {
+    const localUpdates = payload.local_transforms;
+    for (let i = 0; i < localUpdates.length; i += 1) {
+      const update = localUpdates[i];
       const entity = this.entities.get(update.id);
       // Replaying an acknowledgment could erase a local edit made before a script threw.
       if (entity && !this.appliedLocalTransforms.has(update.id)) {
         setLocalTransforms(entity, update);
-        this.sharedValues
-          .get(entity.id)
-          ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+        if (update.transform3d) {
+          entity.syncedX = update.transform3d.x;
+          entity.syncedY = update.transform3d.y;
+          entity.syncedZ = update.transform3d.z;
+        }
         this.appliedLocalTransforms.add(update.id);
       }
     }
@@ -924,6 +1228,11 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
+    if (we.transform3d) {
+      entity.syncedX = we.transform3d.x;
+      entity.syncedY = we.transform3d.y;
+      entity.syncedZ = we.transform3d.z;
+    }
     if (we.sprite2d) entity[engineData].sprite2d = spriteFromWire(we.sprite2d);
     if (we.mesh3d) entity[engineData].mesh3d = deserializeMesh3D(we.mesh3d);
     if (we.point_light) {
@@ -961,9 +1270,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       });
     }
     hydratePhysicsData(entity, we);
-    // Store the values from Rust now, because component properties can change them.
-    const values = new EntityValues();
-    values.update(entity, this.collisionLayers);
+    this.entities.set(we.id, entity);
+    this.indexEntity(entity);
     if (attachScripts && we.scripts) {
       for (const s of we.scripts) {
         const ctor = this.registry.get(s.component);
@@ -974,8 +1282,6 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         }
       }
     }
-    this.entities.set(we.id, entity);
-    this.sharedValues.set(we.id, values);
     return entity;
   }
 
@@ -1013,6 +1319,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       } finally {
         this.destroyedDuringPhase.set(entity.id, entity);
         this.entities.delete(entity.id);
+        this.unindexEntity(entity);
         this.sharedValues.delete(entity.id);
         this.acceptedLocalIds.delete(entity.id);
         this.deferredDestructions.delete(entity);
@@ -1026,6 +1333,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     for (const id of ids) {
       const entity = this.entities.get(id);
       this.entities.delete(id);
+      if (entity) this.unindexEntity(entity);
       this.sharedValues.delete(id);
       if (entity?.isAlive) {
         for (const message of entity[markEntityDestroyed]()) {
@@ -1036,11 +1344,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   /** Removes the entities that another tool removed from the world. */
-  private removeMissingEntities(liveIds: Set<number>, removedIds: number[]): void {
+  private removeMissingEntities(deadIds: number[], removedIds: number[]): void {
+    if (deadIds.length === 0 && removedIds.length === 0) return;
+    const deadSet = new Set<number>(deadIds);
+    for (let i = 0; i < removedIds.length; i += 1) deadSet.add(removedIds[i]);
     const missing = new Set<RuntimeEntity>();
-    for (const entity of this.entities.values()) {
-      if ((entity.id > 0 || this.acceptedLocalIds.has(entity.id)) && !liveIds.has(entity.id))
+    for (const id of deadSet) {
+      const entity = this.entities.get(id);
+      if (entity && (entity.id > 0 || this.acceptedLocalIds.has(entity.id))) {
         missing.add(entity);
+      }
     }
     if (!missing.size) return;
     const pendingIds = new Set(this.pendingSpawns.flatMap(spawnIds));
@@ -1049,7 +1362,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const entity = pending.pop();
       if (entity) {
         for (const child of entity.children) {
-          if (!liveIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
+          const deadInRust =
+            deadSet.has(child.id) || (child.id < 0 && !this.acceptedLocalIds.has(child.id));
+          if (deadInRust && !pendingIds.has(child.id) && !missing.has(child)) {
             missing.add(child);
             pending.push(child);
           }
@@ -1088,6 +1403,22 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.destroyEntities(new Set(this.entities.values()));
     } finally {
       this.entities.clear();
+      this.byName.clear();
+      this.byTag.clear();
+      this.scriptedEntities.clear();
+      this.watchedData.clear();
+      this.dirtyT2d = [];
+      this.dirtyT3d = [];
+      this.dirtyData = [];
+      this.pendingInitialSync = [];
+      this.lastSentT2d = [];
+      this.lastSentT3d = [];
+      this.lastSentData = [];
+      this.lastSentInitialSync = [];
+      this.unstartedHooks = [];
+      this.fixedHooks = [];
+      this.updateHooks = [];
+      this.hooksDirty = false;
       this.sharedValues.clear();
       this.pendingSpawns = [];
       this.pendingTreeCommands = [];
@@ -1098,33 +1429,288 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  /* eslint-disable no-bitwise */
+  private serializeEntityMask(e: RuntimeEntity, mask: number): OutCommand {
+    const cmd: OutCommand = { op: 'sync_entity', id: e.id };
+    const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
+    if ((mask & DATA_SPRITE) !== 0 && sprite2d) cmd.sprite2d = spriteToWire(sprite2d);
+    if ((mask & DATA_MESH) !== 0 && mesh3d) cmd.mesh3d = serializeMesh3D(mesh3d);
+    if ((mask & DATA_POINT) !== 0 && pointLight) {
+      cmd.point_light = {
+        color: pointLight[rawColor].toArray(),
+        intensity: pointLight.intensity,
+        radius: pointLight.radius,
+        shadows: pointLight.shadows,
+        shadow_depth_bias: pointLight.shadowDepthBias,
+        shadow_normal_bias: pointLight.shadowNormalBias,
+      };
+    }
+    if ((mask & DATA_SPOT) !== 0 && spotLight) {
+      cmd.spot_light = serializeSpotLight(spotLight);
+    }
+    if ((mask & DATA_PHYSICS) !== 0) {
+      Object.assign(cmd, serializePhysicsData(e, this.collisionLayers));
+    }
+    return cmd;
+  }
+  /* eslint-enable no-bitwise */
+
   /** Sends each entity that a script changed. */
-  private flushEntityStateUpdates(): void {
-    for (const e of this.entities.values()) {
-      if (e.isAlive && this.hasChanged(e)) {
-        this.lastSentIds.push(e.id);
-        this.pendingCommands.push({
-          op: 'sync_entity',
-          id: e.id,
-          ...serializeEntity(e, this.collisionLayers),
-        });
+  private flushEntityStateUpdates(nativeMode: boolean): void {
+    this.nativeT3dCount = 0;
+    this.nativeT2dCount = 0;
+
+    // 0. One-shot full sync for newly spawned prefab trees on their spawn step.
+    if (this.pendingInitialSync.length > 0) {
+      const initial = this.pendingInitialSync;
+      this.pendingInitialSync = [];
+      for (let i = 0; i < initial.length; i += 1) {
+        const e = initial[i];
+        if (e.isAlive) {
+          e.dirtyT2d = false;
+          e.dirtyT3d = false;
+          e.dirtyDataMask = 0;
+          e.transform2d[clearTransformDirty]();
+          e.transform3d[clearTransformDirty]();
+          this.lastSentInitialSync.push(e);
+          this.pendingCommands.push({
+            op: 'sync_entity',
+            id: e.id,
+            ...serializeEntity(e, this.collisionLayers),
+          });
+        }
+      }
+    }
+
+    // 1. Batched 3D transforms (dirty-tracked)
+    if (this.dirtyT3d.length > 0) {
+      const queue = this.dirtyT3d;
+      this.dirtyT3d = [];
+      if (nativeMode) {
+        if (queue.length > this.nativeT3dIds.length) {
+          const cap = Math.max(queue.length, this.nativeT3dIds.length * 2);
+          this.nativeT3dIds = new Float64Array(cap);
+          this.nativeT3dData = new Float32Array(cap * 10);
+        }
+        const idsBuf = this.nativeT3dIds;
+        const dataBuf = this.nativeT3dData;
+        let count = 0;
+        for (let i = 0; i < queue.length; i += 1) {
+          const e = queue[i];
+          e.dirtyT3d = false;
+          if (!e.isAlive || !e.hasTransform3d) {
+            e.transform3d[clearTransformDirty]();
+          } else if (e.transform3d[packTransform3d](idsBuf, dataBuf, count, e.id, e)) {
+            count += 1;
+            this.lastSentT3d.push(e);
+          } else {
+            e.dirtyT3d = true;
+            this.dirtyT3d.push(e);
+            this.lastSentIds.push(e.id);
+            this.pendingCommands.push({
+              op: 'sync_entity',
+              id: e.id,
+              ...serializeEntity(e, this.collisionLayers),
+            });
+          }
+        }
+        this.nativeT3dCount = count;
+      } else {
+        const ids: number[] = [];
+        const data: number[] = [];
+        for (let i = 0; i < queue.length; i += 1) {
+          const e = queue[i];
+          e.dirtyT3d = false;
+          e.transform3d[clearTransformDirty]();
+          if (e.isAlive && e.hasTransform3d) {
+            const t = e.transform3d;
+            const r = t.rotation;
+            const { x, y, z, scaleX, scaleY, scaleZ } = t;
+            if (
+              Number.isFinite(x) &&
+              Number.isFinite(y) &&
+              Number.isFinite(z) &&
+              Number.isFinite(scaleX) &&
+              Number.isFinite(scaleY) &&
+              Number.isFinite(scaleZ)
+            ) {
+              ids.push(e.id);
+              data.push(x, y, z, r.x, r.y, r.z, r.w, scaleX, scaleY, scaleZ);
+              e.syncedX = x;
+              e.syncedY = y;
+              e.syncedZ = z;
+              this.lastSentT3d.push(e);
+            } else {
+              e.dirtyT3d = true;
+              this.dirtyT3d.push(e);
+              this.lastSentIds.push(e.id);
+              this.pendingCommands.push({
+                op: 'sync_entity',
+                id: e.id,
+                ...serializeEntity(e, this.collisionLayers),
+              });
+            }
+          }
+        }
+        if (ids.length > 0) {
+          this.pendingCommands.push({ op: 'sync_t3d_batch', ids, data });
+        }
+      }
+    }
+
+    // 2. Batched 2D transforms (dirty-tracked)
+    if (this.dirtyT2d.length > 0) {
+      const queue = this.dirtyT2d;
+      this.dirtyT2d = [];
+      if (nativeMode) {
+        if (queue.length > this.nativeT2dIds.length) {
+          const cap = Math.max(queue.length, this.nativeT2dIds.length * 2);
+          this.nativeT2dIds = new Float64Array(cap);
+          this.nativeT2dData = new Float32Array(cap * 6);
+        }
+        const idsBuf = this.nativeT2dIds;
+        const dataBuf = this.nativeT2dData;
+        let count = 0;
+        for (let i = 0; i < queue.length; i += 1) {
+          const e = queue[i];
+          e.dirtyT2d = false;
+          if (!e.isAlive || !e.hasTransform2d) {
+            e.transform2d[clearTransformDirty]();
+          } else if (e.transform2d[packTransform2d](idsBuf, dataBuf, count, e.id)) {
+            count += 1;
+            this.lastSentT2d.push(e);
+          } else {
+            e.dirtyT2d = true;
+            this.dirtyT2d.push(e);
+            this.lastSentIds.push(e.id);
+            this.pendingCommands.push({
+              op: 'sync_entity',
+              id: e.id,
+              ...serializeEntity(e, this.collisionLayers),
+            });
+          }
+        }
+        this.nativeT2dCount = count;
+      } else {
+        const ids: number[] = [];
+        const data: number[] = [];
+        for (let i = 0; i < queue.length; i += 1) {
+          const e = queue[i];
+          e.dirtyT2d = false;
+          e.transform2d[clearTransformDirty]();
+          if (e.isAlive && e.hasTransform2d) {
+            const t = e.transform2d;
+            const { x, y, rotation, scaleX, scaleY, z } = t;
+            if (
+              Number.isFinite(x) &&
+              Number.isFinite(y) &&
+              Number.isFinite(rotation) &&
+              Number.isFinite(scaleX) &&
+              Number.isFinite(scaleY) &&
+              Number.isFinite(z)
+            ) {
+              ids.push(e.id);
+              data.push(x, y, rotation, scaleX, scaleY, z);
+              this.lastSentT2d.push(e);
+            } else {
+              e.dirtyT2d = true;
+              this.dirtyT2d.push(e);
+              this.lastSentIds.push(e.id);
+              this.pendingCommands.push({
+                op: 'sync_entity',
+                id: e.id,
+                ...serializeEntity(e, this.collisionLayers),
+              });
+            }
+          }
+        }
+        if (ids.length > 0) {
+          this.pendingCommands.push({ op: 'sync_t2d_batch', ids, data });
+        }
+      }
+    }
+
+    // 3a. Dirty-tracked visual engine data (Sprite2D / Mesh3D / PointLight / SpotLight)
+    if (this.dirtyData.length > 0) {
+      const queue = this.dirtyData;
+      this.dirtyData = [];
+      for (let i = 0; i < queue.length; i += 1) {
+        const e = queue[i];
+        let mask = e.dirtyDataMask;
+        e.dirtyDataMask = 0;
+        if (e.isAlive && mask !== 0) {
+          if (e.dataWatched) {
+            let values = this.sharedValues.get(e.id);
+            if (!values) {
+              values = new EntityValues();
+              this.sharedValues.set(e.id, values);
+            }
+            // eslint-disable-next-line no-bitwise
+            mask |= values.updateDataMask(e, this.collisionLayers);
+            this.lastSentIds.push(e.id);
+          }
+          this.lastSentData.push([e, mask]);
+          this.pendingCommands.push(this.serializeEntityMask(e, mask));
+        }
+      }
+    }
+
+    // 3b. Watched engine data (only entities with in-place Color reads or physics data accessed)
+    if (this.watchedData.size > 0) {
+      for (const e of this.watchedData) {
+        if (e.isAlive) {
+          let values = this.sharedValues.get(e.id);
+          if (!values) {
+            values = new EntityValues();
+            this.sharedValues.set(e.id, values);
+          }
+          const mask = values.updateDataMask(e, this.collisionLayers);
+          if (mask !== 0) {
+            this.lastSentIds.push(e.id);
+            this.pendingCommands.push(this.serializeEntityMask(e, mask));
+          }
+        }
       }
     }
   }
 
   /** Makes the scripts send the changes from the last step again. */
   private forgetLastSentValues(): void {
-    this.lastSentIds.forEach((id) => this.sharedValues.delete(id));
+    for (let i = 0; i < this.lastSentIds.length; i += 1) {
+      this.sharedValues.delete(this.lastSentIds[i]);
+    }
+    for (let i = 0; i < this.lastSentData.length; i += 1) {
+      const [e, mask] = this.lastSentData[i];
+      if (e.isAlive) e[markDataDirty](mask);
+    }
+    for (let i = 0; i < this.lastSentInitialSync.length; i += 1) {
+      const e = this.lastSentInitialSync[i];
+      if (e.isAlive) this.pendingInitialSync.push(e);
+    }
+    for (let i = 0; i < this.lastSentT2d.length; i += 1) {
+      const e = this.lastSentT2d[i];
+      if (e.isAlive && e.hasTransform2d && !e.dirtyT2d) {
+        e.dirtyT2d = true;
+        this.dirtyT2d.push(e);
+      }
+    }
+    for (let i = 0; i < this.lastSentT3d.length; i += 1) {
+      const e = this.lastSentT3d[i];
+      if (e.isAlive && e.hasTransform3d && !e.dirtyT3d) {
+        e.dirtyT3d = true;
+        this.dirtyT3d.push(e);
+      }
+    }
   }
 
-  /** Finds out if an entity changed since the last call, and stores its current values. */
-  private hasChanged(e: RuntimeEntity): boolean {
+  /** Finds out if an entity's non-transform engine data changed since the last call. */
+  private hasDataChanged(e: RuntimeEntity): boolean {
     let values = this.sharedValues.get(e.id);
     if (!values) {
       values = new EntityValues();
       this.sharedValues.set(e.id, values);
     }
-    return values.update(e, this.collisionLayers);
+    return values.updateData(e, this.collisionLayers);
   }
 
   private dispatchPhysicsEvents(
@@ -1141,34 +1727,155 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  /** Called by phi_script in each active script phase. */
+  /** Called by phi_script in each active script phase (JSON wire path). */
   step(payloadJson: string): string {
     this.pendingCommands = [];
     try {
-      return this.runPhase(payloadJson);
+      return this.runPhaseJson(payloadJson);
     } catch (error) {
-      const reports = this.pendingCommands.flatMap((command) =>
-        command.op === 'lifecycle_error' && typeof command.message === 'string'
-          ? [command.message]
-          : [],
-      );
-      if (!reports.length) throw error;
-      throw withCleanupErrors(error, reports);
+      throw this.attachCleanupErrors(error);
     }
   }
 
-  private runPhase(payloadJson: string): string {
-    const payload = JSON.parse(payloadJson) as StepInputWire;
+  /** Called by QuickJsHost directly with a native JS payload (zero JSON). */
+  stepNative(payload: unknown): NativeStepOutput {
+    this.pendingCommands = [];
+    try {
+      return this.runPhaseNative(payload as StepInputWire);
+    } catch (error) {
+      throw this.attachCleanupErrors(error);
+    }
+  }
 
-    syncImageSizes(payload.image_sizes);
-    assetBridge.sync(payload.asset_states);
+  private attachCleanupErrors(error: unknown): unknown {
+    const reports = this.pendingCommands.flatMap((command) =>
+      command.op === 'lifecycle_error' && typeof command.message === 'string'
+        ? [command.message]
+        : [],
+    );
+    if (!reports.length) return error;
+    return withCleanupErrors(error, reports);
+  }
+
+  private runPhaseJson(payloadJson: string): string {
+    const g = globalThis as {
+      __phiProfile?: boolean;
+      __phiNowUs?: () => number;
+      __phiReportTimings?: (
+        p: number,
+        s: number,
+        a: number,
+        h: number,
+        f: number,
+        st: number,
+      ) => void;
+    };
+    const now = g.__phiProfile ? g.__phiNowUs : undefined;
+    const t0 = now ? now() : 0;
+    const payload = JSON.parse(payloadJson) as StepInputWire;
+    const t1 = now ? now() : 0;
+    const ended = this.executePhase(payload, false, now, t1);
+    if (ended) return JSON.stringify(this.pendingCommands);
+    const t5 = now ? now() : 0;
+    const out = JSON.stringify(this.pendingCommands);
+    if (now) {
+      const t6 = now();
+      g.__phiReportTimings?.(
+        t1 - t0,
+        this.lastSyncUs,
+        this.lastActiveUs,
+        this.lastHooksUs,
+        this.lastFlushUs,
+        t6 - t5,
+      );
+    }
+    return out;
+  }
+
+  private runPhaseNative(payload: StepInputWire): NativeStepOutput {
+    const g = globalThis as {
+      __phiProfile?: boolean;
+      __phiNowUs?: () => number;
+      __phiReportTimings?: (
+        p: number,
+        s: number,
+        a: number,
+        h: number,
+        f: number,
+        st: number,
+      ) => void;
+    };
+    const now = g.__phiProfile ? g.__phiNowUs : undefined;
+    const t1 = now ? now() : 0;
+    const ended = this.executePhase(payload, true, now, t1);
+    if (ended) {
+      return {
+        t3dIds: null,
+        t3dData: null,
+        t2dIds: null,
+        t2dData: null,
+        cmds: this.pendingCommands,
+      };
+    }
+    const t5 = now ? now() : 0;
+    const out: NativeStepOutput = {
+      t3dIds: this.nativeT3dCount > 0 ? this.nativeT3dIds.subarray(0, this.nativeT3dCount) : null,
+      t3dData:
+        this.nativeT3dCount > 0 ? this.nativeT3dData.subarray(0, this.nativeT3dCount * 10) : null,
+      t2dIds: this.nativeT2dCount > 0 ? this.nativeT2dIds.subarray(0, this.nativeT2dCount) : null,
+      t2dData:
+        this.nativeT2dCount > 0 ? this.nativeT2dData.subarray(0, this.nativeT2dCount * 6) : null,
+      cmds: this.pendingCommands,
+    };
+    if (now) {
+      const t6 = now();
+      g.__phiReportTimings?.(
+        0,
+        this.lastSyncUs,
+        this.lastActiveUs,
+        this.lastHooksUs,
+        this.lastFlushUs,
+        t6 - t5,
+      );
+    }
+    return out;
+  }
+
+  private lastSyncUs = 0;
+
+  private lastActiveUs = 0;
+
+  private lastHooksUs = 0;
+
+  private lastFlushUs = 0;
+
+  private executePhase(
+    payload: StepInputWire,
+    nativeMode: boolean,
+    now: (() => number) | undefined,
+    t1: number,
+  ): boolean {
+    if (payload.image_sizes !== undefined) syncImageSizes(payload.image_sizes);
+    if (payload.asset_states.length > 0) assetBridge.sync(payload.asset_states);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
-    this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
-    this.collisionLayers = payload.collision_layers;
-    for (const id of this.destroyedDuringPhase.keys()) {
-      if (!payload.live_ids.includes(id)) this.destroyedDuringPhase.delete(id);
+    if (payload.interpolated_poses_flat) {
+      this.interpolation.syncFlat(payload.interpolated_poses_flat, payload.interpolation_enabled);
+    } else {
+      this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
+    }
+    if (payload.collision_layers !== undefined) this.collisionLayers = payload.collision_layers;
+    if (this.destroyedDuringPhase.size > 0) {
+      if (!payload.last_step_failed) {
+        this.destroyedDuringPhase.clear();
+      } else {
+        for (const id of payload.dead_ids) this.destroyedDuringPhase.delete(id);
+        for (const id of payload.removed_ids) this.destroyedDuringPhase.delete(id);
+        for (const id of this.destroyedDuringPhase.keys()) {
+          if (id < 0 && !this.acceptedLocalIds.has(id)) this.destroyedDuringPhase.delete(id);
+        }
+      }
     }
     runtimeTime.sync(
       payload.elapsed,
@@ -1197,85 +1904,134 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     // A script error can end this step before the flush, so clear the list here.
     this.lastSentIds = [];
+    this.lastSentT2d = [];
+    this.lastSentT3d = [];
+    this.lastSentData = [];
+    this.lastSentInitialSync = [];
     if (payload.phase === 'end_scene') {
       // The last query snapshot can include new colliders. Give them identities, not scripts.
       this.addNewEntities(payload.new_entities, false);
       this.endScene();
       this.destroyedDuringPhase.clear();
-      return JSON.stringify(this.pendingCommands);
+      return true;
     }
     if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
     this.staleTree = payload.stale_tree;
-    this.removeRejectedSpawns(payload.rejected_spawns);
-    this.addNewEntities(payload.new_entities);
+    if (payload.rejected_spawns.length > 0) this.removeRejectedSpawns(payload.rejected_spawns);
+    if (payload.new_entities.length > 0) this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
-      this.removeMissingEntities(new Set(payload.live_ids), payload.removed_ids);
+      this.removeMissingEntities(payload.dead_ids, payload.removed_ids);
     } finally {
       // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
-      for (const update of payload.world_transforms) {
+      for (let i = 0; i < payload.world_transforms.length; i += 1) {
+        const update = payload.world_transforms[i];
         if (update.use_local) {
           const entity = this.entities.get(update.id);
           if (entity) setWorldTransforms(entity, {}, false);
         }
       }
-    }
-
-    this.applyBodyPoses(payload.body_poses);
-
-    // Both hook passes use one snapshot. A component attached during a hook waits for the
-    // next phase, regardless of the order of entities or components.
-    const active = new Map(
-      Array.from(this.entities.values(), (entity) => [entity, [...entity.components]]),
-    );
-    for (const [entity, components] of active) {
-      for (const comp of components) {
-        if (!entity.isAlive) break;
-        if (!this.startedComponents.has(comp)) {
-          this.startedComponents.add(comp);
-          comp.onStart?.();
-        }
-      }
-    }
-
-    // The callbacks of the interface run also while the game is paused, as a pause menu needs.
-    interfaceBridge.dispatch(payload.ui_events);
-
-    if (payload.phase === 'physics') {
-      this.dispatchPhysicsEvents(payload.physics_events ?? [], active);
-    } else {
-      for (const [entity, components] of active) {
-        for (const comp of components) {
-          if (!entity.isAlive) break;
-          if (payload.phase === 'fixed_update') {
-            this.inFixedUpdate = true;
-            try {
-              comp.onFixedUpdate?.(payload.fixed_dt);
-            } finally {
-              this.inFixedUpdate = false;
-            }
-          } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
-            comp.onUpdate?.(payload.dt);
+      if (payload.world_t3d_flat) {
+        const wf = payload.world_t3d_flat;
+        for (let i = 0; i < wf.length; i += 12) {
+          if (wf[i + 1] !== 0) {
+            const entity = this.entities.get(wf[i]);
+            if (entity) setWorldTransforms(entity, {}, false);
           }
         }
       }
     }
 
-    // 3. Emit synchronized entity component state back to Rust ECS World
-    this.pendingCommands.unshift(...this.pendingSpawns);
-    this.flushEntityStateUpdates();
-    // All local changes must reach Rust before tree and world position commands.
-    this.pendingCommands.push(...this.pendingTreeCommands);
-    for (const id of this.pendingInterpolationResets) {
-      if (this.canInterpolate(this.entities.get(id)))
-        this.pendingCommands.push({ op: 'reset_interpolation', id });
+    if (payload.body_poses_flat) this.applyBodyPosesFlat(payload.body_poses_flat);
+    else if (payload.body_poses.length > 0) this.applyBodyPoses(payload.body_poses);
+    const t2 = now ? now() : 0;
+
+    // Both hook passes use one snapshot. A component attached during a hook waits for the
+    // next phase, regardless of the order of entities or components.
+    if (this.hooksDirty) this.rebuildHookLists();
+    const fixedSnapshot = this.fixedHooks;
+    const updateSnapshot = this.updateHooks;
+    const physicsSnapshot =
+      payload.phase === 'physics' && payload.physics_events && payload.physics_events.length > 0
+        ? new Map(Array.from(this.scriptedEntities, (entity) => [entity, [...entity.components]]))
+        : null;
+
+    if (this.unstartedHooks.length > 0) {
+      const toStart = this.unstartedHooks;
+      this.unstartedHooks = [];
+      let i = 0;
+      try {
+        for (; i < toStart.length; i += 1) {
+          const [entity, comp] = toStart[i];
+          if (entity.isAlive && !this.startedComponents.has(comp)) {
+            this.startedComponents.add(comp);
+            comp.onStart?.();
+          }
+        }
+      } finally {
+        if (i + 1 < toStart.length) {
+          this.unstartedHooks = toStart.slice(i + 1).concat(this.unstartedHooks);
+        }
+      }
     }
-    const impulses = this.pendingImpulses.filter(({ id }) => {
-      const entity = this.entities.get(id);
-      return entity?.isAlive && entity.get(Body)?.kind === 'dynamic';
-    });
-    this.pendingCommands.push(...impulses, ...interfaceBridge.flush());
-    return JSON.stringify(this.pendingCommands);
+    const t3 = now ? now() : 0;
+
+    // The callbacks of the interface run also while the game is paused, as a pause menu needs.
+    if (payload.ui_events.length > 0) interfaceBridge.dispatch(payload.ui_events);
+
+    if (payload.phase === 'physics') {
+      if (physicsSnapshot)
+        this.dispatchPhysicsEvents(payload.physics_events ?? [], physicsSnapshot);
+    } else if (payload.phase === 'fixed_update') {
+      this.inFixedUpdate = true;
+      try {
+        for (let i = 0; i < fixedSnapshot.length; i += 1) {
+          const [entity, comp] = fixedSnapshot[i];
+          if (entity.isAlive) comp.onFixedUpdate!(payload.fixed_dt);
+        }
+      } finally {
+        this.inFixedUpdate = false;
+      }
+    } else {
+      const { paused } = runtimeGame;
+      for (let i = 0; i < updateSnapshot.length; i += 1) {
+        const [entity, comp] = updateSnapshot[i];
+        if (entity.isAlive && (!paused || (comp.constructor as typeof Component).runsWhenPaused)) {
+          comp.onUpdate!(payload.dt);
+        }
+      }
+    }
+
+    // 3. Emit synchronized entity component state back to Rust ECS World
+    const t4 = now ? now() : 0;
+    const useNativeBatch = nativeMode && this.pendingSpawns.length === 0;
+    if (this.pendingSpawns.length > 0) this.pendingCommands.unshift(...this.pendingSpawns);
+    this.flushEntityStateUpdates(useNativeBatch);
+    // All local changes must reach Rust before tree and world position commands.
+    if (this.pendingTreeCommands.length > 0) this.pendingCommands.push(...this.pendingTreeCommands);
+    if (this.pendingInterpolationResets.size > 0) {
+      for (const id of this.pendingInterpolationResets) {
+        if (this.canInterpolate(this.entities.get(id)))
+          this.pendingCommands.push({ op: 'reset_interpolation', id });
+      }
+    }
+    if (this.pendingImpulses.length > 0) {
+      for (let i = 0; i < this.pendingImpulses.length; i += 1) {
+        const imp = this.pendingImpulses[i];
+        const entity = this.entities.get(imp.id);
+        if (entity?.isAlive && entity[engineData].body?.kind === 'dynamic') {
+          this.pendingCommands.push(imp);
+        }
+      }
+    }
+    const uiCmds = interfaceBridge.flush();
+    if (uiCmds.length > 0) this.pendingCommands.push(...uiCmds);
+    const t5 = now ? now() : 0;
+    this.lastSyncUs = t2 - t1;
+    this.lastActiveUs = t3 - t2;
+    this.lastHooksUs = t4 - t3;
+    this.lastFlushUs = t5 - t4;
+    return false;
   }
 }

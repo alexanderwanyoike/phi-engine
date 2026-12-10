@@ -65,6 +65,17 @@ function castInput(
   };
 }
 
+type NativeRayFn = (
+  fx: number,
+  fy: number,
+  fz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  maxDistance: number,
+  includeSensors: number,
+) => number[] | null;
+
 export function intersectRay(
   from: Vector3,
   direction: Vector3,
@@ -73,6 +84,47 @@ export function intersectRay(
   findEntity: FindEntity,
 ): RayHit | null {
   const call = 'Physics.intersectRay';
+  const nativeRay = (globalThis as { __phiRayNative?: NativeRayFn }).__phiRayNative;
+  if (
+    nativeRay &&
+    options.mask === undefined &&
+    (!options.exclude || options.exclude.length === 0)
+  ) {
+    physicsVector3(from, `${call} from`, 'finite');
+    physicsVector3(direction, `${call} direction`, 'finite');
+    physicsNumber(maxDistance, `${call} maxDistance`);
+    if (
+      Math.fround(direction.x) === 0 &&
+      Math.fround(direction.y) === 0 &&
+      Math.fround(direction.z) === 0
+    ) {
+      throw new RangeError(
+        `${call} needs a nonzero direction, such as (1, 0, 0). It got (0, 0, 0).`,
+      );
+    }
+    let raw: number[] | null;
+    try {
+      raw = nativeRay(
+        from.x,
+        from.y,
+        from.z,
+        direction.x,
+        direction.y,
+        direction.z,
+        maxDistance,
+        options.includeSensors ? 1 : 0,
+      );
+    } catch (error) {
+      throw new Error(typeof error === 'string' ? error : String(error));
+    }
+    if (!raw) return null;
+    return {
+      entity: requireEntity(call, raw[0], findEntity),
+      point: new Vector3(raw[1], raw[2], raw[3]),
+      normal: new Vector3(raw[4], raw[5], raw[6]),
+      distance: raw[7],
+    };
+  }
   const hit = callPhysics<WireHit | null>(call, {
     op: 'intersect_ray',
     ...castInput(call, from, direction, maxDistance, options),

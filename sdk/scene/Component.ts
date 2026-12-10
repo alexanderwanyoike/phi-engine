@@ -69,16 +69,16 @@ export abstract class Component {
   }
 
   get transform2d(): Transform2D {
-    return this.entity.transform2d;
+    return this[internal.entity].transform2d;
   }
 
   get transform3d(): Transform3D {
-    return this.entity.transform3d;
+    return this[internal.entity].transform3d;
   }
 
   /** Gives the engine data of this type on the entity, or null. */
   get<T extends EngineData>(type: EngineDataClass<T>): T | null {
-    return this.entity.get(type);
+    return this[internal.entity].get(type);
   }
 
   /** @hidden */
@@ -87,7 +87,7 @@ export abstract class Component {
   }
 
   protected getComponent<T extends Component>(ctor: ComponentClass<T>): T | null {
-    return this.entity.getComponent(ctor);
+    return this[internal.entity].getComponent(ctor);
   }
 
   protected log(message: string): void {

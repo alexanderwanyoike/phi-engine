@@ -1,6 +1,6 @@
 import { Color } from '../math/Color';
 import { Sprite2D, type Sprite2DOptions } from '../scene/Sprite2D';
-import { fromSpriteSnapshot } from './internal';
+import { fromSpriteSnapshot, rawColor } from './internal';
 
 export type SpriteWire = Omit<Required<Sprite2DOptions>, 'color' | 'image'> & {
   color: [number, number, number, number];
@@ -9,7 +9,7 @@ export type SpriteWire = Omit<Required<Sprite2DOptions>, 'color' | 'image'> & {
 
 export function spriteToWire(sprite: Sprite2D): SpriteWire {
   return {
-    color: sprite.color.toArray(),
+    color: sprite[rawColor].toArray(),
     emissive: sprite.emissive,
     shape: sprite.shape,
     visible: sprite.visible,
