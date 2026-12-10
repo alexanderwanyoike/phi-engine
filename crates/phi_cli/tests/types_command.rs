@@ -248,3 +248,55 @@ fn phi_types_lists_usable_asset_files_by_kind() {
         "{names}"
     );
 }
+
+#[path = "../../phi_scene/tests/gltf_fixture/clip_only.rs"]
+mod clip_only;
+#[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
+mod glb;
+#[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
+mod tracks;
+
+fn animated_glb() -> Vec<u8> {
+    let (mut root, mut bytes) = clip_only::clip_only();
+    for name in [Some("Run"), Some("Idle"), None] {
+        let clip = tracks::add_animation(&mut root, name);
+        tracks::add_track(
+            &mut root,
+            &mut bytes,
+            clip,
+            tracks::Track {
+                node: 0,
+                property: "translation",
+                interpolation: "LINEAR",
+                times: &[0.0, 1.0],
+                values: &[[0.0, 1.0, 0.0], [1.0, 1.0, 0.0]],
+            },
+        );
+    }
+    glb::glb(root, bytes)
+}
+
+#[test]
+fn phi_types_lists_the_clip_names_of_each_model() {
+    let project = project("clip_names");
+    fs::create_dir_all(project.join("assets/models")).unwrap();
+    fs::write(project.join("assets/models/animated.glb"), animated_glb()).unwrap();
+    fs::write(
+        project.join("assets/models/still.gltf"),
+        br#"{"asset":{"version":"2.0"}}"#,
+    )
+    .unwrap();
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).unwrap();
+    assert!(names.contains("    clips: {"), "{names}");
+    assert!(names.contains("\"assets/models/animated.glb\":"), "{names}");
+    assert!(
+        names.contains("\"Animation2\"") && names.contains("\"Idle\"") && names.contains("\"Run\""),
+        "{names}"
+    );
+    assert!(
+        names.contains("\"assets/models/still.gltf\": never;"),
+        "{names}"
+    );
+}
