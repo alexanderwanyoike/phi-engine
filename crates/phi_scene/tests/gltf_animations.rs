@@ -332,3 +332,81 @@ fn names_are_hashed_with_unambiguous_boundaries() {
         BonePathId::from_names(["b", "a"])
     );
 }
+
+#[test]
+fn one_clip_binds_the_name_paths_of_each_explicit_scene() {
+    let (mut root, mut bin) = animation_fixture::clip_only();
+    root["scenes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"nodes": [2]}));
+    let animation = add_animation(&mut root, Some("Bend"));
+    add_track(
+        &mut root,
+        &mut bin,
+        animation,
+        translation_track(0, "LINEAR", &[0.0, 1.0], &[[0.0; 3], [1.0; 3]]),
+    );
+    let mut server = server_with(root, bin);
+    let alternate = format!("{FILE}#Scene1");
+    let model = server.load::<Model>(&alternate).unwrap();
+    let clip_handle = server.load::<AnimationClip>(CLIP).unwrap();
+    server.poll();
+    let models = server.assets::<Model>();
+    let alternate_model = models.get(model).unwrap();
+    assert_eq!(alternate_model.clips[0].1.to_string(), CLIP);
+    let clips = server.assets::<AnimationClip>();
+    let clip = clips.get(clip_handle).unwrap();
+    let other_path = BonePathId::from_names(["Root", "Tip"]);
+    assert_eq!(clip.tracks.len(), 2);
+    assert!(clip.tracks.contains_key(&tip_path()));
+    assert_eq!(clip.tracks[&other_path].path, "Root/Tip");
+    assert_eq!(
+        clip.tracks[&other_path].translation,
+        clip.tracks[&tip_path()].translation
+    );
+
+    let mut world = World::new();
+    world.insert_resource(server);
+    let instance: ModelInstanceNode = serde_json::from_value(json!({"model": alternate})).unwrap();
+    let animator = spawn_model(&mut world, &instance, None).unwrap();
+    assert!(world.get_component::<Animator>(animator).is_some());
+    let targets = world.query::<AnimationTarget>();
+    assert_eq!(targets.len(), 2);
+    assert!(targets
+        .iter()
+        .any(|(_, target)| target.path == other_path && target.animator == animator));
+}
+
+#[test]
+fn a_morph_weight_channel_does_not_supply_a_transform_track() {
+    let (mut root, mut bin) = skin_fixture::skinned_mesh();
+    root["meshes"][0]["primitives"][0]["targets"] = json!([{"POSITION": 0}]);
+    let animation = add_animation(&mut root, Some("Mixed"));
+    add_track(
+        &mut root,
+        &mut bin,
+        animation,
+        Track {
+            node: 0,
+            property: "weights",
+            interpolation: "LINEAR",
+            times: &[0.0, 2.0],
+            values: &[[0.0], [1.0]],
+        },
+    );
+    add_track(
+        &mut root,
+        &mut bin,
+        animation,
+        translation_track(1, "LINEAR", &[0.0, 1.0], &[[0.0; 3], [1.0; 3]]),
+    );
+    let mut server = server_with(root, bin);
+    let handle = server.load::<AnimationClip>(CLIP).unwrap();
+    server.poll();
+    let assets = server.assets::<AnimationClip>();
+    let clip = assets.get(handle).unwrap();
+    assert_eq!(clip.tracks.len(), 1);
+    assert!(clip.tracks.contains_key(&tip_path()));
+    assert_eq!(clip.length, 1.0);
+}

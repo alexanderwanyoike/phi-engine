@@ -236,7 +236,7 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
     root["nodes"] = json!([{"mesh": 0, "children": [1]}, {"camera": 0}]);
     root["skins"] = json!([{"joints": [1]}]);
     root["animations"] = json!([
-        {"channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}], "samplers": [{"input": 3, "output": 0}]}
+        {"channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}, {"sampler": 1, "target": {"node": 0, "path": "weights"}}], "samplers": [{"input": 3, "output": 0}, {"input": 3, "output": 3}]}
     ]);
     root["cameras"] = json!([{"type": "perspective", "perspective": {"yfov": 1.0, "znear": 0.1}}]);
     root["meshes"][0]["primitives"][0]["targets"] = json!([{"POSITION": 0}]);
