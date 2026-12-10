@@ -110,6 +110,10 @@ If the model has skins or clips, the model root gets an `Animator` and each impo
 
 `AnimationPlugin` advances active clips in `FixedPostUpdate` after scripts. A looped clip wraps; another clip holds its end pose. Speed zero holds the current time. Repeated play of the same clip updates the options without starting it again, unless the caller gives a new time. Hot reload keeps the clip handle. The next fixed step limits the clock to the new length. Missing channels use the target's rest transform.
 
+A play of another clip with a positive crossfade moves the old main clip to `Animator::fading`. Each outgoing clip keeps its own clock and speed. Its raw weight falls in fixed-step seconds. The latest outgoing clip takes its raw share of the remaining weight first, then the older layers do the same. The new main takes the remainder. A zero-duration transition removes all outgoing clips. Replaying the main clip changes options without restarting the transition.
+
+Each clip supplies its own pose, with rest transforms for missing tracks or channels. Translation and scale use the weighted sum. Rotations use a weighted quaternion sum with the signs matched to the first quaternion, then normalized. The render pose samples the same layers and interpolates their weights from the previous fixed step. A layer that reaches weight zero is removed from simulation but kept in the render history for that last step.
+
 In `Update`, the plugin samples the clip at the simulation time minus the unused fraction of the last fixed step. It writes `RenderPose3D`, not the local transform. The one physics interpolation switch also controls animation interpolation. A pause or loading hold stops the clock and holds the render fraction. `phi_animation::write_poses` writes the exact simulation pose and removes the render poses for an immediate capture. See [ADR 0016](adr/0016-fixed-step-animation.md).
 
 ## Scene Commands (`phi_scene`)

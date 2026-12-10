@@ -19,7 +19,7 @@ A bone attachment will use an ordinary entity parent that resolves to a bone by 
 
 The animation clock does not depend on frame rate and stops with the simulation. The interpolated view can lag by a fixed step. Each clip can bind to multiple model files with the same bone name paths. Prepared model assets must have unique matching target paths.
 
-The scene crate does not need the animation plugin to load, place or edit a model. Crossfades, script access and live animation RPC methods are separate work.
+The scene crate does not need the animation plugin to load, place or edit a model. Crossfades use the same fixed-step clock and render pose. Script access and live animation RPC methods are separate work.
 
 ## Sources
 
