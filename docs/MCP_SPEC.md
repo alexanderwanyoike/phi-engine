@@ -18,6 +18,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_update_entity` | Updates the transform, color, shape, or emissive intensity of an entity. Use `rotation3d: [x, y, z, w]` for a quaternion. The scalar `rotation` still sets the 2D angle or 3D yaw. |
 | `scene_set_shadow_markers` | Changes the mesh shadow markers on an entity (RPC method `scene.set_shadow_markers`). Give its `id` and a `patch` with `not_shadow_caster`, `not_shadow_receiver`, or both. `true` adds a marker and `false` removes it. An omitted key keeps its value. |
 | `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
+| `assets_inspect_file` | Gives the model report of a local glTF or GLB file (RPC method `assets.inspect`). Give `path` in `assets/`, with a `.glb` or `.gltf` extension. The report has the skins, source node tree, meshes, animation clips and preparation warnings. The call does not load an entity or advance the game. |
 | `scene_export_json` | Exports the entire active scene as a scene file of version 17. It keeps physics data. Image sprites and loaded meshes export their project paths, not handle IDs. Model placements keep their changed root values. Each root has its children nested in `children`, in their order. Bone mounts export beside their model with `bone_attachment`. |
 | `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. An invalid physics field gives its JSON path. An invalid prefab placement also gives an error, and the active scene stays as it was. The call waits for the scene assets without stepping the game. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, `contrast`, `tonemap` and `vignette` (RPC method `render.post_process`). Tone map choices: `aces`, `pbr_neutral`, `tony_mc_mapface`. Use a finite vignette strength of zero or more. A missing value keeps its setting, and an unknown name is an error. |
@@ -64,6 +65,15 @@ Each frame shows at most one change of an action. If the press and the release b
 The MCP tool list and the native RPC methods use the same input schemas. A game method must have a schema in the registry before the dispatcher can run it. Each tool sets `additionalProperties: false`. A call with an unlisted argument gives JSON-RPC error `-32602` with the argument and the accepted names. A value outside the schema's range gives the same error with the field and its allowed range. For example, `playtest_step_frames` accepts `count` from 1 to 3600; `frames` or `count: 12000` gives an error without advancing the game.
 
 Phi checks the schemas with the MIT-licensed [jsonschema](https://docs.rs/jsonschema/0.65.0/jsonschema/) crate without HTTP or file retrieval features.
+
+
+## Inspect a model file
+
+Use `phi asset inspect assets/models/character.glb` to read a model without a running game. Give `--json` for the full `ModelReport`. The tool `assets_inspect_file` takes `{"path":"assets/models/character.glb"}` and gives the same JSON as the CLI for the same path. It reads local model buffers but does not load images or make changes to the file.
+
+The report gives the glTF version and generator, default scene, skins and joints, source node names and parent indices, mesh primitives and vertex counts, skin labels, weight counts, and clips. Each clip has its length in seconds, the number of distinct key times, fps (the inverse of the median gap between those times), interpolation modes and horizontal root motion. For each root joint of each skin, root motion is the distance in the XZ plane from the first to the last clip time, in file world space.
+
+Warnings identify non-unit skeleton root scale, multiple skins, normalized weights, unnamed clips, root motion over 0.05 m, dense STEP samples and duplicate joint names. Dense STEP samples have at least three regularly spaced keys, a median rate of approximately 24 fps or more and gaps within 10% of the median. They are different from sparse held poses. Phi reports these conditions but plays the original clip. A file that violates the loader's supported mesh or animation formats gives the same labelled error.
 
 ## Error Codes of the TCP Port
 
