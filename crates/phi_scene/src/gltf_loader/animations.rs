@@ -8,8 +8,17 @@ use crate::{AnimationClip, BonePathId, BoneTrack, Model};
 use super::invalid;
 
 mod channel;
+mod source_hierarchy;
 
-pub(super) type TargetPaths = BTreeMap<usize, Vec<(BonePathId, String)>>;
+use source_hierarchy::SourceHierarchy;
+
+pub(super) struct TargetPath {
+    id: BonePathId,
+    name: String,
+    ambiguous: bool,
+}
+
+pub(super) type TargetPaths = BTreeMap<usize, Vec<TargetPath>>;
 
 /// One source node can have different name paths in the scenes of the same file.
 pub(super) fn collect_paths(
@@ -17,11 +26,25 @@ pub(super) fn collect_paths(
     node_indices: &BTreeMap<usize, usize>,
     paths: &mut TargetPaths,
 ) {
+    let mut counts = BTreeMap::new();
+    for node in model.nodes() {
+        *counts.entry(node.bone_path).or_insert(0_usize) += 1;
+    }
     for (&source, &index) in node_indices {
         let node = &model.nodes()[index];
         let targets = paths.entry(source).or_default();
-        if !targets.iter().any(|(id, _)| *id == node.bone_path) {
-            targets.push((node.bone_path, node.name_path.clone()));
+        let ambiguous = counts[&node.bone_path] > 1;
+        if let Some(target) = targets
+            .iter_mut()
+            .find(|target| target.id == node.bone_path)
+        {
+            target.ambiguous |= ambiguous;
+        } else {
+            targets.push(TargetPath {
+                id: node.bone_path,
+                name: node.name_path.clone(),
+                ambiguous,
+            });
         }
     }
 }
@@ -34,6 +57,10 @@ pub(super) fn read(
 ) -> Result<Vec<(String, AssetPath)>, AssetError> {
     let file_path = context.path().clone();
     let mut clips = Vec::new();
+    if file.animations().next().is_none() {
+        return Ok(clips);
+    }
+    let hierarchy = SourceHierarchy::new(file);
     for animation in file.animations() {
         let label = format!("Animation{}", animation.index());
         let name = animation
@@ -43,7 +70,7 @@ pub(super) fn read(
         let labelled = file_path
             .with_label(&label)
             .map_err(|error| invalid(&file_path, error))?;
-        let clip = read_clip(animation, buffers, paths, &name)
+        let clip = read_clip(animation, buffers, paths, &hierarchy, &name)
             .map_err(|error| invalid(&labelled, format!("{name}: {error}")))?;
         clips.push((name, labelled));
         context
@@ -57,6 +84,7 @@ fn read_clip(
     animation: gltf::Animation<'_>,
     buffers: &[Vec<u8>],
     paths: &TargetPaths,
+    hierarchy: &SourceHierarchy,
     name: &str,
 ) -> Result<AnimationClip, String> {
     let mut by_node = BTreeMap::<usize, BoneTrack>::new();
@@ -71,15 +99,26 @@ fn read_clip(
     }
     let mut tracks = BTreeMap::new();
     for (source, track) in by_node {
-        let targets = paths
-            .get(&source)
-            .ok_or_else(|| format!("Node{source} is not part of a scene"))?;
-        for (id, name_path) in targets {
-            let mut track = track.clone();
-            track.path = name_path.clone();
-            if tracks.insert(*id, track).is_some() {
+        let unplaced;
+        let targets = if let Some(paths) = paths.get(&source) {
+            paths.as_slice()
+        } else {
+            unplaced = [hierarchy.path(source)?];
+            &unplaced
+        };
+        for target in targets {
+            if target.ambiguous {
                 return Err(format!(
-                    "More than one animated node has the name path {name_path}"
+                    "An animated node has an ambiguous name path {}",
+                    target.name
+                ));
+            }
+            let mut track = track.clone();
+            track.path = target.name.clone();
+            if tracks.insert(target.id, track).is_some() {
+                return Err(format!(
+                    "More than one animated node has the name path {}",
+                    target.name
                 ));
             }
         }

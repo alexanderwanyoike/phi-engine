@@ -88,6 +88,7 @@ impl AssetLoader for GltfLoader {
         let mut model = Model::default();
         let mut scenes = Vec::new();
         let mut target_paths = animations::TargetPaths::new();
+        let has_animations = file.animations().next().is_some();
         for scene in file.scenes() {
             let label = format!("Scene{}", scene.index());
             let (mut nodes, node_indices) = tree::read(scene.clone(), &path)?;
@@ -100,7 +101,9 @@ impl AssetLoader for GltfLoader {
                 &node_indices,
                 context,
             )?;
-            animations::collect_paths(&nodes, &node_indices, &mut target_paths);
+            if has_animations {
+                animations::collect_paths(&nodes, &node_indices, &mut target_paths);
+            }
             scenes.push((label, nodes, is_default));
         }
         let clips = animations::read(&file, &data, &target_paths, context)?;

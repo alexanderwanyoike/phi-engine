@@ -45,10 +45,7 @@ pub(super) fn read(
         let mut children: Vec<_> = node.children().map(|child| (child, Some(index))).collect();
         children.reverse();
         pending.extend(children);
-        let name = node
-            .name()
-            .map(str::to_owned)
-            .unwrap_or_else(|| format!("Node{}", node.index()));
+        let name = node_name(&node);
         // As in Bevy collect_path, the hash includes all names from the glTF scene root.
         let mut names = vec![name.as_str()];
         let mut ancestor = parent;
@@ -76,4 +73,10 @@ pub(super) fn read(
         },
         node_indices,
     ))
+}
+
+pub(super) fn node_name(node: &gltf::Node<'_>) -> String {
+    node.name()
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("Node{}", node.index()))
 }
