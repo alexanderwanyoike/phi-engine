@@ -14,8 +14,11 @@ use phi_render::Msaa;
 use crate::local_light_gpu::LocalLightGpu;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-pub(crate) use crate::mesh_draw::MeshDrawRange;
-use crate::mesh_draw::{MeshBatches, MeshCull, MeshInstance3D, MAX_INSTANCES_3D};
+use crate::mesh_draw::{
+    MeshBatches, MeshCull, MeshDrawRange, MeshInstance3D, ShadowInstance3D, MAX_INSTANCES_3D,
+};
+
+const INITIAL_SHADOW_INSTANCES: usize = 1024;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -56,6 +59,9 @@ pub struct Pass3D {
     level: RenderLevel,
 
     instance_buf: wgpu::Buffer,
+    shadow_instance_buf: wgpu::Buffer,
+    shadow_instance_capacity: usize,
+    batches: MeshBatches,
     meshes: MeshStore,
 }
 
@@ -239,7 +245,20 @@ impl Pass3D {
                 ],
             }),
         ];
-        let shadows = ShadowPass::new(device, shaders.shadow_depth, &mesh_vertices);
+        let shadow_vertices = [
+            mesh_vertices[0].clone(),
+            Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<ShadowInstance3D>() as wgpu::BufferAddress,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &wgpu::vertex_attr_array![
+                    2 => Float32x4,
+                    3 => Float32x4,
+                    4 => Float32x4,
+                    5 => Float32x4,
+                ],
+            }),
+        ];
+        let shadows = ShadowPass::new(device, shaders.shadow_depth, &shadow_vertices);
         let ao = (shaders.level == RenderLevel::Full)
             .then(|| AoPass::new(device, &pbr_shader, &scene_bgl, &mesh_vertices));
         let mut shadowed_scene_layout =
@@ -304,6 +323,8 @@ impl Pass3D {
             mapped_at_creation: false,
         });
 
+        let shadow_instance_buf =
+            Self::create_shadow_instance_buf(device, INITIAL_SHADOW_INSTANCES);
         let meshes = MeshStore::new(device);
 
         Self {
@@ -319,8 +340,20 @@ impl Pass3D {
             ao,
             level: shaders.level,
             instance_buf,
+            shadow_instance_buf,
+            shadow_instance_capacity: INITIAL_SHADOW_INSTANCES,
+            batches: MeshBatches::default(),
             meshes,
         }
+    }
+
+    fn create_shadow_instance_buf(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("phi_shadow_instances_3d"),
+            size: (capacity * std::mem::size_of::<ShadowInstance3D>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
     }
 
     pub fn prepare(
@@ -329,7 +362,7 @@ impl Pass3D {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
-    ) -> Vec<MeshDrawRange> {
+    ) {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
@@ -380,21 +413,38 @@ impl Pass3D {
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
-        let batches = MeshBatches::prepare(frame, &self.meshes, view);
-        if !batches.instances.is_empty() {
+        self.batches.prepare(
+            frame,
+            &self.meshes,
+            view,
+            view_proj,
+            self.shadows.slot_frustums(),
+        );
+        if !self.batches.instances.is_empty() {
             queue.write_buffer(
                 &self.instance_buf,
                 0,
-                bytemuck::cast_slice(&batches.instances),
+                bytemuck::cast_slice(&self.batches.instances),
             );
         }
-        batches.ranges
+        if !self.batches.shadow_instances.is_empty() {
+            let needed = self.batches.shadow_instances.len();
+            if needed > self.shadow_instance_capacity {
+                let new_capacity = needed.next_power_of_two();
+                self.shadow_instance_buf = Self::create_shadow_instance_buf(device, new_capacity);
+                self.shadow_instance_capacity = new_capacity;
+            }
+            queue.write_buffer(
+                &self.shadow_instance_buf,
+                0,
+                bytemuck::cast_slice(&self.batches.shadow_instances),
+            );
+        }
     }
 
     pub fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        draw_ranges: &[MeshDrawRange],
         forward_bg: Option<&wgpu::BindGroup>,
         samples: Msaa,
     ) {
@@ -407,6 +457,9 @@ impl Pass3D {
         rpass.draw(0..3, 0..1);
 
         // Instanced PBR meshes
+        if self.batches.ranges.is_empty() {
+            return;
+        }
         rpass.set_bind_group(0, &self.scene_bg, &[]);
         if let Some(bg) = forward_bg {
             rpass.set_bind_group(1, bg, &[]);
@@ -416,26 +469,38 @@ impl Pass3D {
             rpass.set_bind_group(3, ao.sample_group(), &[]);
         }
         rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
-        for draw in draw_ranges {
-            rpass.set_pipeline(
-                self.pbr_pipelines[usize::from(draw.pass.transparent)][draw.pass.cull as usize]
-                    .for_samples(samples),
-            );
-            self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
+        let mut current_pass = None;
+        for draw in &self.batches.ranges {
+            if current_pass != Some(draw.pass) {
+                rpass.set_pipeline(
+                    self.pbr_pipelines[usize::from(draw.pass.transparent)][draw.pass.cull as usize]
+                        .for_samples(samples),
+                );
+                current_pass = Some(draw.pass);
+            }
+            self.draw_mesh(rpass, draw);
         }
     }
 
-    pub(crate) fn draw_shadow(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        draw_ranges: &[MeshDrawRange],
-    ) {
+    pub(crate) fn draw_shadow(&self, encoder: &mut wgpu::CommandEncoder) {
         if let Some(mut pass) = self.shadows.begin(encoder) {
-            for index in 0..self.shadows.slot_count() {
-                self.shadows.set_slot(&mut pass, index);
-                pass.set_vertex_buffer(1, self.instance_buf.slice(..));
-                for draw in draw_ranges {
-                    self.draw_mesh(&mut pass, draw, &draw.casters);
+            if !self.batches.shadow_instances.is_empty() {
+                pass.set_vertex_buffer(1, self.shadow_instance_buf.slice(..));
+                let slot_count = self.shadows.slot_count();
+                for (index, slot_draws) in
+                    self.batches.shadow_slots[..slot_count].iter().enumerate()
+                {
+                    if slot_draws.is_empty() {
+                        continue;
+                    }
+                    self.shadows.set_slot(&mut pass, index);
+                    for draw in slot_draws {
+                        if let Some(gpu_mesh) = self.meshes.get(draw.mesh) {
+                            pass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
+                            pass.set_index_buffer(gpu_mesh.ib.slice(..), gpu_mesh.index_format);
+                            pass.draw_indexed(0..gpu_mesh.index_count, 0, draw.instances.clone());
+                        }
+                    }
                 }
             }
         }
@@ -445,34 +510,38 @@ impl Pass3D {
         self.sky_light.update(encoder);
     }
 
-    pub(crate) fn draw_ao(&self, encoder: &mut wgpu::CommandEncoder, ranges: &[MeshDrawRange]) {
+    pub(crate) fn draw_ao(&self, encoder: &mut wgpu::CommandEncoder) {
         if let Some(ao) = &self.ao {
             if let Some(mut pass) = ao.begin(encoder) {
                 pass.set_bind_group(0, &self.scene_bg, &[]);
                 pass.set_vertex_buffer(1, self.instance_buf.slice(..));
-                for draw in ranges.iter().filter(|draw| !draw.pass.transparent) {
-                    if let Some(pipeline) = ao.prepass_pipeline(draw.pass.cull) {
-                        pass.set_pipeline(pipeline);
-                        self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
+                let mut current_cull = None;
+                for draw in self
+                    .batches
+                    .ranges
+                    .iter()
+                    .filter(|draw| !draw.pass.transparent)
+                {
+                    if current_cull != Some(draw.pass.cull) {
+                        if let Some(pipeline) = ao.prepass_pipeline(draw.pass.cull) {
+                            pass.set_pipeline(pipeline);
+                            current_cull = Some(draw.pass.cull);
+                        } else {
+                            continue;
+                        }
                     }
+                    self.draw_mesh(&mut pass, draw);
                 }
             }
             ao.compute(encoder);
         }
     }
 
-    fn draw_mesh(
-        &self,
-        rpass: &mut wgpu::RenderPass<'_>,
-        draw: &MeshDrawRange,
-        ranges: &[std::ops::Range<u32>],
-    ) {
+    fn draw_mesh(&self, rpass: &mut wgpu::RenderPass<'_>, draw: &MeshDrawRange) {
         if let Some(gpu_mesh) = self.meshes.get(draw.mesh) {
             rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
             rpass.set_index_buffer(gpu_mesh.ib.slice(..), gpu_mesh.index_format);
-            for range in ranges {
-                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());
-            }
+            rpass.draw_indexed(0..gpu_mesh.index_count, 0, draw.instances.clone());
         }
     }
 }

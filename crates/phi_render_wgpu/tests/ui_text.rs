@@ -311,3 +311,36 @@ fn text_keeps_the_same_pixels_with_fxaa_on_and_off() {
         assert_eq!(plain, smooth, "{level:?} text");
     }
 }
+
+#[test]
+fn cached_text_reuses_glyphs_across_unchanged_frames_and_updates_on_change() {
+    let mut app = text_app(320, 180, &[TextSize::Heading]);
+    let mut renderer = HeadlessRenderer::new(320, 180).expect("headless renderer");
+
+    let first = draw(&mut renderer, &mut app);
+    let second = draw(&mut renderer, &mut app);
+    assert_eq!(first, second, "unchanged text must match frame to frame");
+
+    let tree = app
+        .world
+        .get_resource_mut::<UiTree>()
+        .expect("the plugin adds the tree");
+    tree.remove(ElementId(2)).expect("remove old text");
+    tree.insert(
+        ElementId(2),
+        Element {
+            parent: Some(ElementId(1)),
+            owner: OwnerId(1),
+            props: ElementProps::Text(TextProps {
+                content: "OO".to_owned(),
+                size: TextSize::Heading,
+                color: UiColor::hex(CHALK),
+            }),
+        },
+    )
+    .expect("updated text is valid");
+    app.tick(1.0 / 60.0);
+
+    let updated = draw(&mut renderer, &mut app);
+    assert_ne!(second, updated, "changed text must invalidate the cache");
+}

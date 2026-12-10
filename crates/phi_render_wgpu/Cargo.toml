@@ -39,3 +39,7 @@ wgpu = { workspace = true, features = ["counters"] }
 [features]
 webgl = ["wgpu/webgl"]
 webgpu = ["wgpu/webgpu"]
+
+[[bench]]
+name = "render_frame"
+harness = false
