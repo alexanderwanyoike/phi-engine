@@ -17,10 +17,11 @@ pub enum SkinningError {
 }
 
 /// Records skin draw failures so they do not give a warning each frame.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct SkinningWarnings(HashSet<(MeshSource3D, SkinningError)>);
 
 impl SkinningWarnings {
+    /// Gives one warning for each mesh and error.
     pub fn warn_once(&mut self, mesh: MeshSource3D, error: SkinningError) {
         if self.0.insert((mesh, error)) {
             tracing::warn!(?mesh, %error, "Skip skin");
