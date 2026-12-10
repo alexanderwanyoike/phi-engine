@@ -338,6 +338,8 @@ fn changing_the_loop_flag_discards_the_previous_wrap_interpolation() {
     );
 }
 
+#[path = "playback/failed_pose.rs"]
+mod failed_pose;
 #[path = "playback/reload.rs"]
 mod reload;
 
