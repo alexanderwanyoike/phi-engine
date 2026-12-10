@@ -75,9 +75,9 @@ export class Animator<M extends ModelPath = ModelPath> {
 
   play(clip: string, options: PlayOptions = {}): void {
     if (!this.owner.isAlive) throw new Error('Animator.play needs a live model entity.');
-    const crossfade = options.crossfade ?? 0;
-    const speed = options.speed ?? 1;
-    const loop = options.loop ?? false;
+    const crossfade = options.crossfade === undefined ? 0 : options.crossfade;
+    const speed = options.speed === undefined ? 1 : options.speed;
+    const loop = options.loop === undefined ? false : options.loop;
     checkAnimationNumber(crossfade, 'crossfade');
     checkAnimationNumber(speed, 'speed');
     if (typeof loop !== 'boolean') throw new TypeError('Animator.play needs a boolean loop flag.');

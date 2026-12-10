@@ -249,6 +249,9 @@ export class RuntimeEntity implements Entity {
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   get(type: EngineDataClass<EngineData> | AnimatorKey<string>): unknown {
     if (typeof type !== 'function') {
+      if (!type || type[internal.animatorKey] !== true) {
+        throw new TypeError('get() needs a data class or Animator.of(model).');
+      }
       const animator = this.animator;
       if (!animator) return null;
       if (animator.model !== type.model) {
