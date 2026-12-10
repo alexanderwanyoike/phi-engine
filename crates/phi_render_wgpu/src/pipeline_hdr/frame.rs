@@ -119,6 +119,7 @@ impl HdrPipeline {
             self.output_size,
             self.target_config.level,
         )?;
+        self.pass_3d.retain_texture_views(&frame.views);
         let prepared = (!frame.meshes.is_empty() || !frame.views.is_empty())
             .then(|| {
                 self.pass_3d.prepare(

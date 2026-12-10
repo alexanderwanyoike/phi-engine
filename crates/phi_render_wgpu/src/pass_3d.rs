@@ -99,6 +99,11 @@ impl Pass3D {
         self.views.len()
     }
 
+    pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
+        self.views
+            .retain(|entity, _| views.iter().any(|view| view.entity == *entity));
+    }
+
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -173,8 +178,6 @@ impl Pass3D {
             self.shadows.replace_skin_groups(device, &self.main.joints);
         }
 
-        self.views
-            .retain(|entity, _| frame.views.iter().any(|view| view.entity == *entity));
         let mut prepared = PreparedViews {
             main: batches.ranges,
             textures: Vec::with_capacity(frame.views.len()),
