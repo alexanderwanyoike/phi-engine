@@ -127,9 +127,10 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
-        text.push_str("    clips: {");
-        if !self.clips.is_empty() {
-            text.push('\n');
+        if self.clips.is_empty() {
+            text.push_str("    clips: Record<never, never>;\n");
+        } else {
+            text.push_str("    clips: {\n");
             for (model, clips) in &self.clips {
                 text.push_str("      ");
                 text.push_str(&serde_json::Value::from(model.as_str()).to_string());
@@ -146,9 +147,8 @@ impl GameNames {
                 }
                 text.push_str(";\n");
             }
-            text.push_str("    ");
+            text.push_str("    };\n");
         }
-        text.push_str("};\n");
         text.push_str(FOOTER);
         text
     }
