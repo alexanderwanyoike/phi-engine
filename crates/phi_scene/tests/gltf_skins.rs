@@ -198,7 +198,7 @@ fn vertex_expansion_keeps_joint_indices_and_weights() {
         assert_eq!(joints[index], [0, 1, 0, 0]);
         let expected = match position[1] {
             y if y < 1.0 => [1., 0., 0., 0.],
-            y if y == 1.0 => [0.5, 0.5, 0., 0.],
+            1.0 => [0.5, 0.5, 0., 0.],
             _ => [0., 1., 0., 0.],
         };
         assert_eq!(weights[index], expected);
