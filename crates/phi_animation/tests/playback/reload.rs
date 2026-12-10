@@ -70,3 +70,84 @@ fn replay_validates_the_binding_after_the_clip_tracks_reload() {
     assert!(error.contains("no track"), "{error}");
     assert_eq!(fixture.state(), before);
 }
+
+#[test]
+fn repeated_play_uses_the_last_clip_while_the_file_reloads() {
+    let mut fixture = Fixture::new();
+    fixture
+        .play(PlayAnimationArgs {
+            time: Some(0.4),
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    let path = AssetPath::new(MODEL).unwrap();
+    fixture
+        .app
+        .world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .reload(path.file());
+    let state = fixture
+        .play(PlayAnimationArgs {
+            speed: 2.0,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    assert_eq!(state.time, 0.4);
+    assert_eq!(state.speed, 2.0);
+}
+
+#[test]
+fn a_failed_reload_keeps_the_previous_clip_and_reports_the_load_error_if_needed() {
+    let mut fixture = Fixture::new();
+    fixture.play(fixture.args("Move")).unwrap();
+    let path = AssetPath::new(MODEL).unwrap();
+    fixture
+        .reader
+        .insert(MODEL, b"invalid model".to_vec())
+        .unwrap();
+    let server = fixture.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(path.file());
+    server.poll();
+    assert!(matches!(
+        server.state(&path),
+        Some(phi_asset::LoadState::Failed(_))
+    ));
+    let state = fixture
+        .play(PlayAnimationArgs {
+            speed: 2.0,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    assert_eq!(state.speed, 2.0);
+    let error = fixture
+        .play(fixture.args("NewClip"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("not a valid Model") && !error.contains("preload"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_initial_load_failure_names_the_asset_error() {
+    let mut fixture = Fixture::new();
+    fixture
+        .reader
+        .insert(UNREADY, b"invalid model".to_vec())
+        .unwrap();
+    let server = fixture.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.load::<phi_scene::Model>(UNREADY).unwrap();
+    server.poll();
+    let error = fixture
+        .play(external_args(&fixture, UNREADY))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(UNREADY)
+            && error.contains("not a valid Model")
+            && !error.contains("preload"),
+        "{error}"
+    );
+}

@@ -174,6 +174,9 @@ mod tests {
         assert_eq!(prefab_state(Some(&server), &assets), State::Loading);
         server.hold([missing]);
         server.poll();
-        assert_eq!(prefab_state(Some(&server), &assets), State::Failed);
+        assert!(matches!(
+            prefab_state(Some(&server), &assets),
+            State::Failed(_)
+        ));
     }
 }

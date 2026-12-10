@@ -70,13 +70,18 @@ fn script_path() -> PathBuf {
 }
 
 fn start_app(component: Option<&str>, script: PathBuf) -> (App, Entity) {
+    let (app, actor, _) = start_app_with_reader(component, script);
+    (app, actor)
+}
+
+fn start_app_with_reader(component: Option<&str>, script: PathBuf) -> (App, Entity, MemoryReader) {
     let reader = MemoryReader::default();
     reader.insert(MODEL, model_glb()).unwrap();
     reader.insert(MOVES, moves_glb(true)).unwrap();
     reader.insert(BAD, moves_glb(false)).unwrap();
     reader.insert(UNREADY, moves_glb(true)).unwrap();
     let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
+    app.insert_resource(AssetServer::new(reader.clone()))
         .add_plugin(AssetPlugin)
         .add_plugin(ScenePlugin)
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)))
@@ -107,7 +112,7 @@ fn start_app(component: Option<&str>, script: PathBuf) -> (App, Entity) {
             }]),
         );
     }
-    (app, actor)
+    (app, actor, reader)
 }
 
 fn place_model(app: &mut App, actor: Entity) -> Entity {
@@ -487,3 +492,6 @@ fn scripts_see_the_finished_clip_restart_at_the_play_call() {
     assert_eq!(state.time, 0.0);
     assert!(!state.finished);
 }
+
+#[path = "animation/reload.rs"]
+mod reload;
