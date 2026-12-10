@@ -1,0 +1,1 @@
+//! Fixed-step skeletal animation.

@@ -1,0 +1,12 @@
+[package]
+name = "phi_animation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+phi_core.workspace = true
+phi_scene.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

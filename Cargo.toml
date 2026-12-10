@@ -4,6 +4,7 @@ members = [
     "crates/phi_core",
     "crates/phi_asset",
     "crates/phi_scene",
+    "crates/phi_animation",
     "crates/phi_input",
     "crates/phi_ui",
     "crates/phi_audio",
@@ -75,6 +76,7 @@ wesl = "0.6"
 phi_core = { path = "crates/phi_core" }
 phi_asset = { path = "crates/phi_asset" }
 phi_scene = { path = "crates/phi_scene" }
+phi_animation = { path = "crates/phi_animation" }
 phi_input = { path = "crates/phi_input" }
 phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
