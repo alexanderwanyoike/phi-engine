@@ -520,3 +520,6 @@ fn export_refuses_a_mount_when_its_bone_is_detached_from_the_model() {
         "{error}"
     );
 }
+
+#[path = "bone_attachment/mount_lifecycle.rs"]
+mod mount_lifecycle;
