@@ -175,4 +175,4 @@ class EndSceneAnimation extends Component {
   }
 }
 
-registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay });
+registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation });

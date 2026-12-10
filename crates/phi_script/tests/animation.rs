@@ -414,5 +414,12 @@ fn scene_end_callbacks_see_the_current_animation_snapshot() {
     .unwrap();
     app.tick(0.0);
     no_errors(&app);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
     named(&app, "next");
 }
