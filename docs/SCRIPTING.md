@@ -413,6 +413,8 @@ export class WalkAnimation extends Component {
 }
 ```
 
+TypeScript checks the clip name against the model given to `Animator.of()`. If `from` is set, it checks the clip name against that file instead. A variable of type `ModelPath` permits the names of all project models. `ClipName<M>` in `phi-engine/animation` gives the clip names of model path `M`. A model without clips has the type `never` for its own clips.
+
 `play(clip, options)` accepts these options:
 
 | Option | Default | Description |
@@ -486,7 +488,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/animation` | `Animator` and the types `AnimatorKey` and `PlayOptions` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `ClipName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
@@ -644,7 +646,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -682,6 +684,9 @@ declare module "phi-engine/game" {
       | "assets/images/hero.png";
     sounds:
       | "assets/sounds/step.wav";
+    clips: {
+      "assets/models/hero.glb": "Idle" | "Walk";
+    };
   }
 }
 ```
@@ -692,7 +697,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. A model file change updates the map. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
