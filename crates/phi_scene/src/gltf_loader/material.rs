@@ -4,7 +4,6 @@ use phi_core::Color;
 use crate::material_3d::{check_cutoff, InvalidAlphaCutoff};
 use crate::{AlphaMode, MaterialFile, TexturePath};
 
-// glTF material defaults differ from the defaults of a built-in shape.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum MaterialError {
     #[error(transparent)]
@@ -13,6 +12,7 @@ pub(super) enum MaterialError {
     TexturePath(#[from] AssetPathError),
 }
 
+// glTF material defaults differ from the defaults of a built-in shape.
 pub(super) fn read(
     material: &gltf::Material<'_>,
     path: &AssetPath,

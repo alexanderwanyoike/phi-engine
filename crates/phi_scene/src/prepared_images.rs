@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use phi_asset::{AssetPath, AssetServer, Assets, Handle, LoadState};
+use phi_asset::{AssetPath, AssetPathError, AssetServer, Assets, Handle, LoadState};
 use phi_core::World;
 
 use crate::{
@@ -34,34 +34,17 @@ impl PreparedImages {
             if handles.contains_key(path) {
                 continue;
             }
-            let server = world
-                .get_resource_mut::<AssetServer>()
+            let handle = load_ready_image(world, path)
+                .map_err(|error| at(error.into()))?
                 .ok_or_else(|| at(SpriteAssetError::NotReady(path.to_string())))?;
-            let handle = server
-                .load::<Image>(&path.to_string())
-                .map_err(|error| at(error.into()))?;
-            if !matches!(
-                server.handle_state(handle),
-                Some(LoadState::Ready | LoadState::Failed(_))
-            ) {
-                return Err(at(SpriteAssetError::NotReady(path.to_string())).into());
-            }
             handles.insert(path.clone(), handle);
         }
         for path in paths {
             if handles.contains_key(path) || TexturePath::new(&path.to_string()).is_err() {
                 continue;
             }
-            let server = world
-                .get_resource_mut::<AssetServer>()
+            let handle = load_ready_image(world, path)?
                 .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
-            let handle = server.load::<Image>(&path.to_string())?;
-            if !matches!(
-                server.handle_state(handle),
-                Some(LoadState::Ready | LoadState::Failed(_))
-            ) {
-                return Err(SceneError::AssetNotReady(path.to_string()));
-            }
             handles.insert(path.clone(), handle);
         }
         let assets = world
@@ -120,4 +103,19 @@ impl PreparedImages {
         file.clone()
             .map_image(|path| self.handles[path.asset_path()])
     }
+}
+
+fn load_ready_image(
+    world: &mut World,
+    path: &AssetPath,
+) -> Result<Option<Handle<Image>>, AssetPathError> {
+    let Some(server) = world.get_resource_mut::<AssetServer>() else {
+        return Ok(None);
+    };
+    let handle = server.load::<Image>(&path.to_string())?;
+    Ok(matches!(
+        server.handle_state(handle),
+        Some(LoadState::Ready | LoadState::Failed(_))
+    )
+    .then_some(handle))
 }
