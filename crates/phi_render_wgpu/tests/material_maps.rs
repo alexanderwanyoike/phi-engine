@@ -6,12 +6,13 @@ mod glb;
 mod material_maps;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_core::{Color, Vec3, World};
+use phi_core::{Color, Quat, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    spawn_model, Camera3D, DirectionalLight, Environment, GltfLoader, Model, ModelInstanceNode,
-    PostProcessSettings,
+    load_scene_into_world, spawn_model, Camera3D, DirectionalLight, Environment, GltfLoader, Image,
+    ImageLoader, MaterialFile, Model, ModelInstanceNode, PostProcessSettings, PrefabDocument,
+    PrefabLibrary, SceneDocument, TexturePath,
 };
 use serde_json::json;
 
@@ -42,6 +43,13 @@ fn world(map: Map) -> World {
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
     let mut world = World::new();
     world.insert_resource(server);
+    let node: ModelInstanceNode = serde_json::from_value(json!({ "model": FILE })).unwrap();
+    spawn_model(&mut world, &node, None).unwrap();
+    configure_view(&mut world);
+    world
+}
+
+fn configure_view(world: &mut World) {
     world.insert_resource(Camera3D {
         position: Vec3::new(0.0, 0.0, 4.0),
         target: Vec3::ZERO,
@@ -65,9 +73,6 @@ fn world(map: Map) -> World {
         bloom_enabled: false,
         ..Default::default()
     });
-    let node: ModelInstanceNode = serde_json::from_value(json!({ "model": FILE })).unwrap();
-    spawn_model(&mut world, &node, None).unwrap();
-    world
 }
 
 fn sample(pixels: &[u8], x: u32) -> [u8; 3] {
@@ -102,8 +107,12 @@ fn check(level: RenderLevel, map: Map) {
             .save(directory.join(format!("{level:?}-{map:?}.png")))
             .unwrap();
     }
-    let left = sample(&pixels, WIDTH / 2 - 30);
-    let right = sample(&pixels, WIDTH / 2 + 30);
+    assert_map_pixels(&pixels, map);
+}
+
+fn assert_map_pixels(pixels: &[u8], map: Map) {
+    let left = sample(pixels, WIDTH / 2 - 30);
+    let right = sample(pixels, WIDTH / 2 + 30);
     match map {
         Map::Base => {
             assert!(
@@ -186,5 +195,87 @@ fn opaque_instances_of_the_same_mesh_do_not_share_different_maps() {
             right[2].saturating_sub(right[0]) > 40,
             "{level:?} right: {right:?}"
         );
+    }
+}
+
+fn world_from_file(map: Map, prefab: bool) -> World {
+    const BASE: &str = "assets/base.png";
+    const EMISSIVE: &str = "assets/emissive.png";
+    const PREFAB: &str = "prefabs/mapped.pfb";
+    let reader = MemoryReader::default();
+    reader
+        .insert(BASE, material_maps::png([255, 0, 0, 255, 0, 255, 0, 255]))
+        .unwrap();
+    reader
+        .insert(
+            EMISSIVE,
+            material_maps::png([0, 0, 255, 255, 255, 255, 0, 255]),
+        )
+        .unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(ImageLoader);
+    let base = server.load::<Image>(BASE).unwrap();
+    let emissive = server.load::<Image>(EMISSIVE).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(base), Some(LoadState::Ready));
+    assert_eq!(server.handle_state(emissive), Some(LoadState::Ready));
+    let mut world = World::new();
+    world.insert_resource(server);
+    let material = MaterialFile {
+        albedo: match map {
+            Map::Base => Color::rgb(0.5, 0.5, 0.5),
+            Map::Emissive => Color::BLACK,
+        },
+        emissive: match map {
+            Map::Base => Color::BLACK,
+            Map::Emissive => Color::rgb(0.5, 0.5, 0.5),
+        },
+        emissive_strength: 1.0,
+        metallic: 0.0,
+        roughness: 1.0,
+        base_color_texture: Some(TexturePath::new(BASE).unwrap()),
+        emissive_texture: Some(TexturePath::new(EMISSIVE).unwrap()),
+        ..MaterialFile::default()
+    };
+    let plane = json!({
+        "transform3d": Transform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            scale: Vec3::splat(2.0),
+        },
+        "mesh3d": {"shape": "plane", "material": material, "visible":true}
+    });
+    let entity = if prefab {
+        let file: PrefabDocument =
+            serde_json::from_value(json!({"version":18, "root":plane})).unwrap();
+        let library =
+            PrefabLibrary::new([(PREFAB.to_owned(), file)].into_iter().collect()).unwrap();
+        world.insert_resource(library);
+        json!({"prefab":PREFAB})
+    } else {
+        plane
+    };
+    let scene: SceneDocument =
+        serde_json::from_value(json!({"version":18,"entities":[entity]})).unwrap();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    configure_view(&mut world);
+    world
+}
+
+#[test]
+fn scene_and_prefab_image_files_draw_both_maps_on_each_gpu_level() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        for prefab in [false, true] {
+            for map in [Map::Base, Map::Emissive] {
+                let frame = FrameDesc::extract(&world_from_file(map, prefab));
+                assert_eq!(frame.meshes.len(), 1);
+                assert!(frame.meshes[0].material.base_color_texture.is_some());
+                assert!(frame.meshes[0].material.emissive_texture.is_some());
+                let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+                assert_map_pixels(&pixels, map);
+            }
+        }
     }
 }

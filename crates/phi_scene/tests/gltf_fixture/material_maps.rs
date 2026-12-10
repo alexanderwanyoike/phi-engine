@@ -10,7 +10,7 @@ fn view(bin: &mut Vec<u8>, bytes: impl IntoIterator<Item = u8>) -> Value {
     json!({"buffer": 0, "byteOffset": offset, "byteLength": bin.len() - offset})
 }
 
-fn png(pixels: [u8; 8]) -> Vec<u8> {
+pub fn png(pixels: [u8; 8]) -> Vec<u8> {
     let mut bytes = Vec::new();
     PngEncoder::new(&mut bytes)
         .write_image(&pixels, 2, 1, ExtendedColorType::Rgba8)
