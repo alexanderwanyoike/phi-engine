@@ -27,7 +27,13 @@ fn foreground(pixel: &[u8]) -> bool {
 }
 
 fn pose_matches_reference(level: RenderLevel) {
+    let start = std::time::Instant::now();
     let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+    eprintln!(
+        "{level:?} warm-up on {}: {:?}",
+        renderer.caps().adapter,
+        start.elapsed()
+    );
     assert_eq!(renderer.caps().level, level);
     let posed = FrameDesc::extract(&posed_strip::strip_world(false));
     let reference = FrameDesc::extract(&posed_strip::strip_world(true));
@@ -199,13 +205,13 @@ fn ambient_occlusion_uses_the_bent_pose_in_its_prepass() {
     assert!(different_pixels(&expected, &actual, 6) <= 60, "posed AO");
 }
 
-fn two_instances(reference: bool) -> FrameDesc {
+fn two_instances(reference: bool, displacement: Vec3, blend: bool) -> FrameDesc {
     use phi_core::Name;
     use phi_scene::{descendants, spawn_model, ModelInstanceNode};
     let mut world = posed_strip::strip_world(reference);
     let node: ModelInstanceNode = serde_json::from_value(serde_json::json!({
         "model": posed_strip::STRIP_PATH,
-        "transform3d": { "position": [2.6, 0, 0] }
+        "transform3d": { "position": displacement.to_array() }
     }))
     .unwrap();
     let second = spawn_model(&mut world, &node, None).unwrap();
@@ -223,6 +229,10 @@ fn two_instances(reference: bool) -> FrameDesc {
             .unwrap()
             .rotation = phi_core::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     }
+    let second_mesh = descendants(&world, second)
+        .into_iter()
+        .find(|&entity| world.get_component::<Mesh3D>(entity).is_some())
+        .unwrap();
     let meshes: Vec<_> = world
         .query::<Mesh3D>()
         .iter()
@@ -232,6 +242,13 @@ fn two_instances(reference: bool) -> FrameDesc {
         let material = &mut world.get_component_mut::<Mesh3D>(entity).unwrap().material;
         *material = Material3D::emissive(Color::rgb(0.1, 0.8, 0.3), 2.0);
         material.double_sided = true;
+        if blend {
+            material.alpha_mode = phi_scene::AlphaMode::Blend;
+            material.albedo.a = 0.5;
+            if entity == second_mesh {
+                material.emissive = Color::rgb(0.1, 0.3, 0.9);
+            }
+        }
     }
     let camera = world.get_resource_mut::<Camera3D>().unwrap();
     camera.position = Vec3::new(0.8, 1.0, 6.0);
@@ -241,8 +258,8 @@ fn two_instances(reference: bool) -> FrameDesc {
 
 #[test]
 fn two_skins_of_the_same_mesh_use_separate_aligned_joint_ranges() {
-    let reference = two_instances(true);
-    let posed = two_instances(false);
+    let reference = two_instances(true, Vec3::new(2.6, 0.0, 0.0), false);
+    let posed = two_instances(false, Vec3::new(2.6, 0.0, 0.0), false);
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
         let expected = renderer.render_to_rgba8(&reference, None).unwrap();
@@ -251,6 +268,46 @@ fn two_skins_of_the_same_mesh_use_separate_aligned_joint_ranges() {
         assert!(
             different <= 50,
             "{level:?} joint ranges differ at {different} pixels"
+        );
+    }
+}
+
+#[test]
+fn transparent_skins_sort_by_posed_depth_with_rigid_meshes() {
+    let offset = Vec3::new(0.0, 0.0, 0.7);
+    let mut reference = two_instances(true, offset, true);
+    let mut posed = two_instances(false, offset, true);
+    let mut material = Material3D::emissive(Color::rgb(0.8, 0.1, 0.2), 2.0);
+    material.albedo.a = 0.5;
+    material.alpha_mode = phi_scene::AlphaMode::Blend;
+    material.double_sided = true;
+    let rigid = phi_render::MeshInstanceDesc {
+        mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Plane),
+        transform: phi_core::Mat4::from_scale_rotation_translation(
+            Vec3::splat(2.0),
+            phi_core::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            Vec3::new(-0.5, 0.9, 0.3),
+        ),
+        material,
+        not_shadow_caster: false,
+        not_shadow_receiver: false,
+        skin: None,
+    };
+    reference.meshes.push(rigid);
+    posed.meshes.push(rigid);
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let expected = renderer.render_to_rgba8(&reference, None).unwrap();
+        let forward = renderer.render_to_rgba8(&posed, None).unwrap();
+        assert!(
+            different_pixels(&expected, &forward, 6) <= 60,
+            "{level:?} blend order"
+        );
+        posed.meshes.reverse();
+        let reverse = renderer.render_to_rgba8(&posed, None).unwrap();
+        assert_eq!(
+            forward, reverse,
+            "{level:?} blend order is independent of query order"
         );
     }
 }
