@@ -2933,6 +2933,7 @@ name = "phi_script"
 version = "0.6.0"
 dependencies = [
  "glam 0.29.3",
+ "gltf-json",
  "js-sys",
  "phi_asset",
  "phi_audio",

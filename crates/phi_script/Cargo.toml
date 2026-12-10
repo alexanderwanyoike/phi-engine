@@ -30,3 +30,4 @@ web-sys = { workspace = true, features = ["console"] }
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
+gltf-json = { version = "1.4.1", features = ["names"] }
