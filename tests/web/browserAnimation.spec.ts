@@ -45,6 +45,10 @@ const expectBothModelsAndMount = ({ data, width }: Pixels): void => {
 };
 
 const compareClipPose = async (page: Page, level: 'standard' | 'basic'): Promise<void> => {
+  const levels: unknown = JSON.parse(
+    await readFile(join(fixture, 'reference-levels.json'), 'utf8'),
+  );
+  expect(levels).toEqual({ standard: 'standard', basic: 'basic' });
   const reference = await readFile(join(fixture, `reference-${level}.png`));
   const model = await readFile(join(build, 'game', asset));
   expect(model.equals(await readFile(join(fixture, asset)))).toBe(true);
