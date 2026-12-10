@@ -407,3 +407,64 @@ fn duplicate_bone_names_resolve_in_file_order_even_after_live_tree_changes() {
         matches!(export_scene(&world), Err(SceneError::AmbiguousExportBone { model, bone }) if model == "Body" && bone == "Tip")
     );
 }
+
+#[test]
+fn export_refuses_a_body_reparented_under_a_bone() {
+    use phi_scene::{export_scene, load_scene_into_world, set_parent, KeepTransform, SceneError};
+    for (field, value) in [
+        ("body", json!({"kind": "dynamic"})),
+        ("character_body", json!({})),
+    ] {
+        let mount = json!({
+            "name": "Mount",
+            "transform3d": {"position": [0.25, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+            "collider3d": {},
+            field: value
+        });
+        let scene = scene_with_children(json!([mount, model_node("Body")]));
+        let mut world = model_world();
+        load_scene_into_world(&mut world, &scene).unwrap();
+        let mount = named(&world, "Mount");
+        let tip = named(&world, "Tip");
+        set_parent(&mut world, mount, Some(tip), KeepTransform::Local).unwrap();
+        let error = export_scene(&world).unwrap_err();
+        assert!(matches!(error, SceneError::Physics(_)));
+        assert!(error.to_string().contains(&format!(".{field}")), "{error}");
+    }
+}
+
+#[test]
+fn an_implicit_3d_mount_cannot_have_only_a_2d_collider() {
+    use phi_scene::{load_scene_into_world, SceneDocument, SceneNode};
+    let mount = json!({
+        "name": "Mount", "bone_attachment": {"model": "Body", "bone": "Tip"},
+        "collider2d": {}
+    });
+    let scene_json = json!({"version": 17, "entities": [mount.clone(), model_node("Body")]});
+    let error = serde_json::from_value::<SceneDocument>(scene_json)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("entities[0].collider2d"), "{error}");
+    let prefab_json = json!({"version": 17, "root": {"children": [mount, model_node("Body")]}});
+    let error = serde_json::from_value::<PrefabDocument>(prefab_json)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("root.children[0].collider2d"), "{error}");
+
+    let mut scene: SceneDocument = serde_json::from_value(json!({
+        "version": 17,
+        "entities": [{"bone_attachment": {"model": "Body", "bone": "Tip"}}, model_node("Body")]
+    }))
+    .unwrap();
+    let SceneNode::Entity(entity) = &mut scene.entities[0] else {
+        panic!("expected an entity node");
+    };
+    entity.collider2d = Some(serde_json::from_value(json!({})).unwrap());
+    let mut world = model_world();
+    let previous = world.spawn();
+    let error = load_scene_into_world(&mut world, &scene)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("entities[0].collider2d"), "{error}");
+    assert_eq!(world.entities(), [previous]);
+}
