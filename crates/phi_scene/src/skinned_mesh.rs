@@ -36,9 +36,8 @@ impl SkinnedMesh3D {
     /// Tests whether the current asset still binds to the placed skeleton.
     /// Gives one warning before the renderer skips an incompatible skin.
     pub fn binding_matches(&self, world: &World, skin: &Skin) -> bool {
-        let matches = self.binding.joints == skin.joints
-            && self.binding.joint_paths == skin.joint_paths
-            && self.joints.len() == skin.inverse_binds.len();
+        let matches =
+            self.binding.same_binding(skin) && self.joints.len() == skin.inverse_binds.len();
         if !matches && !self.warned_binding.replace(true) {
             let model = world.get_component::<ModelInstance>(self.model_root);
             tracing::warn!(
@@ -60,5 +59,6 @@ impl PartialEq for SkinnedMesh3D {
             && self.joints == other.joints
             && self.binding.joints == other.binding.joints
             && self.binding.joint_paths == other.binding.joint_paths
+            && self.binding.joint_paths_are_unique == other.binding.joint_paths_are_unique
     }
 }

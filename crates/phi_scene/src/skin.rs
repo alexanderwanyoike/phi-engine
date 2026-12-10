@@ -10,5 +10,14 @@ pub const MAX_JOINTS: usize = 256;
 pub struct Skin {
     pub inverse_binds: Vec<Mat4>,
     pub joints: Vec<usize>,
-    pub joint_paths: Vec<BonePathId>,
+    pub(crate) joint_paths: Vec<BonePathId>,
+    pub(crate) joint_paths_are_unique: bool,
+}
+
+impl Skin {
+    pub(crate) fn same_binding(&self, current: &Skin) -> bool {
+        self.joint_paths == current.joint_paths
+            && ((self.joint_paths_are_unique && current.joint_paths_are_unique)
+                || self.joints == current.joints)
+    }
 }
