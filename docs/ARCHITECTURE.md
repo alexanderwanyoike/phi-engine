@@ -85,7 +85,7 @@ A loader registers its file extensions, requests file dependencies and sets the 
 
 Scene and prefab documents collect their asset paths. The entry scene waits before the first game step. A scene change keeps the old scene until each asset is ready or failed. The asset plugin updates the loading pause before input. It only clears its own pause. If a game or focus pause takes priority, Time keeps the loading owner and restores it on resume. The fixed-step gate still uses one pause reason.
 
-The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image or mesh version changes.
+The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image, mesh or skin version changes.
 
 `ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
 A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.
@@ -100,7 +100,7 @@ A skin is a labelled asset: `#Skin0` for the default scene, or `#Scene1/Skin0` f
 Scripts send a `preload` command for an asset or prefab path. The script layer expands prefab paths with `PrefabDocument::asset_paths()`, then holds the combined paths in the asset server. It updates the loading pause before the next fixed step. Each script session sends changed asset and prefab states at the start of a step. Only a successful step accepts that snapshot.
 
 
-A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. `ScenePrepareError::Assets` wraps `SceneError` from scene preparation or loading a prepared scene. Each instance root keeps a `ModelInstance` path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. Bones are ordinary node entities. Each skinned primitive has a separate `SkinnedMesh3D` component with its skin handle and the joint entities of that instance. The export keeps the root overrides and omits the imported entities.
+A scene or prefab can place a model node. Preparation checks the ready model and all its primitive assets before the scene changes. `ScenePrepareError::Assets` wraps `SceneError` from scene preparation or loading a prepared scene. Each instance root keeps a `ModelInstance` path. The loader makes one entity for each imported node. A node with multiple primitives gets child entities for them. Bones are ordinary node entities. Each skinned primitive has a separate `SkinnedMesh3D` component with its skin handle and the joint entities of that instance. The export keeps the root overrides and omits the imported entities. The render extract step uses the propagated joint transforms and inverse bind matrices to give each visible skin a range of world-space joint matrices and posed bounds in the frame. The Basic renderer skins vertices from that range without a GPU dependency.
 
 ## Scene Commands (`phi_scene`)
 

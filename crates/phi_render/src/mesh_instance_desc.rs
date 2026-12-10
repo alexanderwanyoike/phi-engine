@@ -1,7 +1,7 @@
 use phi_core::{Mat4, Vec3};
 use phi_scene::{AlphaMode, Material3D, MeshSource3D};
 
-use crate::{primitive_bounds, RenderAssets};
+use crate::{primitive_bounds, RenderAssets, SkinDesc};
 
 /// A visible mesh of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -12,6 +12,7 @@ pub struct MeshInstanceDesc {
     pub material: Material3D,
     pub not_shadow_caster: bool,
     pub not_shadow_receiver: bool,
+    pub skin: Option<SkinDesc>,
 }
 
 impl MeshInstanceDesc {
@@ -22,11 +23,22 @@ impl MeshInstanceDesc {
             && !self.material.is_masked_out()
     }
 
-    /// Local bounds of a mesh that is ready to draw.
+    /// Local bounds of a rigid mesh, or world bounds of a skin whose transform is identity.
     pub fn bounds(&self, assets: &RenderAssets) -> Option<(Vec3, Vec3)> {
+        if let Some(skin) = self.skin {
+            return Some(skin.world_box);
+        }
         match self.mesh {
             MeshSource3D::Shape(shape) => Some(primitive_bounds(shape)),
             MeshSource3D::Asset(handle) => assets.meshes.get(handle).map(|mesh| mesh.bounds),
         }
     }
+}
+
+/// The axis-aligned box that encloses the transformed box.
+pub(crate) fn transform_box((min, max): (Vec3, Vec3), transform: Mat4) -> (Vec3, Vec3) {
+    let centre = transform.transform_point3((min + max) * 0.5);
+    let axes = glam::Mat3::from_mat4(transform);
+    let half = axes.abs() * ((max - min) * 0.5);
+    (centre - half, centre + half)
 }
