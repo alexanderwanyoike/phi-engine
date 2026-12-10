@@ -105,3 +105,25 @@ fn each_visible_skin_has_its_own_range() {
     assert!(frame.joint_matrices[2]
         .abs_diff_eq(Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0)), 0.00001));
 }
+
+#[test]
+fn normals_use_the_inverse_transpose_of_the_blended_matrix() {
+    let world = posed_strip::strip_world(false);
+    let server = world.get_resource::<AssetServer>().unwrap();
+    let mesh = world.query::<Mesh3D>()[0].1;
+    let phi_scene::MeshSource3D::Asset(handle) = mesh.source else {
+        panic!("expected an asset mesh")
+    };
+    let assets = server.assets::<Mesh>();
+    let mut asset = assets.get(handle).unwrap().clone();
+    asset
+        .normals
+        .fill(Vec3::new(1.0, 1.0, 0.0).normalize().to_array());
+    let joints = [Mat4::from_scale(Vec3::new(2.0, 1.0, 1.0)), Mat4::IDENTITY];
+    let vertices = phi_render::skin_vertices(&asset, &joints).unwrap();
+    assert!(vertices.normals[0].abs_diff_eq(Vec3::new(0.5, 1.0, 0.0).normalize(), 0.00001));
+    assert!(vertices.normals[4].abs_diff_eq(Vec3::new(2.0 / 3.0, 1.0, 0.0).normalize(), 0.00001));
+    assert!(phi_render::skin_vertices(&asset, &joints[..1]).is_err());
+    asset.weights = None;
+    assert!(phi_render::skin_vertices(&asset, &joints).is_err());
+}
