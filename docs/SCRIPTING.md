@@ -429,6 +429,8 @@ Repeated play of a clip that still plays keeps its time unless the call gives a 
 
 Read the current state with `model`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished`. The getters read the data from the start of the current script phase. A successful `play()` updates the same local object at once. Rust advances the clock in the fixed simulation step.
 
+The last good clips remain usable when the file reloads or a reload fails. If a requested clip is not available, the error gives the load state.
+
 A clip can come from another model with matching bone name paths. Preload the clip file in the scene or with `Assets.preload(['assets/models/character-moves.glb'])` before play:
 
 ```ts
