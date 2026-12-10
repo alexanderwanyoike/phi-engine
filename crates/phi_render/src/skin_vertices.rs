@@ -12,6 +12,12 @@ pub struct SkinnedVertices {
 
 /// Applies the four joint weights of each vertex, in the same way as Bevy 0.20.0
 /// skin_model and skin_normals (MIT or Apache-2.0).
+///
+/// The weights must be finite and normalized, as supplied by the glTF loader.
+///
+/// # Errors
+/// Returns an error if the skin attributes are absent or have different lengths,
+/// or if a joint index is outside the supplied matrix slice.
 pub fn skin_vertices(mesh: &Mesh, joints: &[Mat4]) -> Result<SkinnedVertices, SkinningError> {
     let indices = mesh
         .joints

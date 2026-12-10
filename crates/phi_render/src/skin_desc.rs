@@ -11,6 +11,10 @@ pub struct SkinDesc {
 }
 
 impl SkinDesc {
+    /// Returns the matrices of this skin from the joint array of the frame.
+    ///
+    /// # Errors
+    /// Returns an invalid range error if the array does not contain the full range.
     pub fn matrices<'a>(&self, all: &'a [Mat4]) -> Result<&'a [Mat4], SkinningError> {
         let start = self.first_joint as usize;
         let count = self.joint_count as usize;
