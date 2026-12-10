@@ -1,9 +1,9 @@
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use crate::{AssetPath, FileReader, ReadError, ReadResult};
+use crate::{AssetError, AssetPath, FileReader, ReadError, ReadResult};
 
 enum Work {
     Read(AssetPath),
@@ -100,21 +100,63 @@ impl std::fmt::Debug for DirReader {
     }
 }
 
-fn read_file(project: &Path, path: &AssetPath) -> Result<Vec<u8>, ReadError> {
-    fn map_io(error: io::Error) -> ReadError {
-        if error.kind() == io::ErrorKind::NotFound {
-            ReadError::Missing
-        } else {
-            ReadError::Io(error.to_string())
-        }
-    }
-    let assets = project.join("assets");
-    let file: PathBuf = project
-        .join(path.file().as_path())
+/// Reads a normal file in a project's assets folder without a game.
+/// # Errors
+/// Returns an error if the asset is missing, outside assets/ or cannot be read.
+pub fn read_project_asset(project: &Path, path: &AssetPath) -> Result<Vec<u8>, AssetError> {
+    let project = project
         .canonicalize()
-        .map_err(map_io)?;
-    if !file.starts_with(assets) {
-        return Err(ReadError::Io("the file is outside assets/".into()));
+        .map_err(|error| map_io(error).at(path))?;
+    read_file(&project, path).map_err(|error| error.at(path))
+}
+
+/// Reads an asset path relative to a supplied asset folder, for a standalone model file.
+/// # Errors
+/// Returns an error if the file is missing, outside the folder or cannot be read.
+pub fn read_folder_asset(folder: &Path, path: &AssetPath) -> Result<Vec<u8>, AssetError> {
+    let folder = folder
+        .canonicalize()
+        .map_err(|error| map_io(error).at(path))?;
+    read_in_folder(&folder, path).map_err(|error| error.at(path))
+}
+
+fn map_io(error: io::Error) -> ReadError {
+    if error.kind() == io::ErrorKind::NotFound {
+        ReadError::Missing
+    } else {
+        ReadError::Io(error.to_string())
     }
-    std::fs::read(file).map_err(map_io)
+}
+
+fn read_file(project: &Path, path: &AssetPath) -> Result<Vec<u8>, ReadError> {
+    let assets = project.join("assets");
+    let canonical = assets.canonicalize().map_err(map_io)?;
+    if canonical != assets {
+        return Err(ReadError::Io("assets must be a project directory".into()));
+    }
+    read_in_folder(&assets, path)
+}
+
+fn read_in_folder(folder: &Path, path: &AssetPath) -> Result<Vec<u8>, ReadError> {
+    let relative = path
+        .file()
+        .as_str()
+        .strip_prefix("assets/")
+        .expect("an AssetPath starts in assets/");
+    let file: PathBuf = folder.join(relative).canonicalize().map_err(map_io)?;
+    if !file.starts_with(folder) {
+        return Err(ReadError::Io("the file is outside the asset folder".into()));
+    }
+    // Check the opened file and do not wait on a special file, as for scene reads.
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NONBLOCK);
+    let mut open = options.open(file).map_err(map_io)?;
+    if !open.metadata().map_err(map_io)?.is_file() {
+        return Err(ReadError::Io("the asset is not a normal file".into()));
+    }
+    let mut bytes = Vec::new();
+    open.read_to_end(&mut bytes).map_err(map_io)?;
+    Ok(bytes)
 }

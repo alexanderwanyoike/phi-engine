@@ -15,7 +15,7 @@ mod server;
 
 pub use assets::Assets;
 #[cfg(not(target_arch = "wasm32"))]
-pub use dir_reader::DirReader;
+pub use dir_reader::{read_folder_asset, read_project_asset, DirReader};
 #[cfg(not(target_arch = "wasm32"))]
 pub use error::WaitError;
 pub use error::{AssetError, LoadState, ReadError};
