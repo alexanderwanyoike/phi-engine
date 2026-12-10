@@ -87,3 +87,63 @@ fn asset_inspect_json_reports_the_skin_joints_mesh_and_clip() {
     assert_eq!(clip["root_motion"][0]["distance"].as_f64(), Some(0.0));
     assert_eq!(report["warnings"], json!([]));
 }
+
+#[path = "../../phi_scene/tests/gltf_fixture/inspection.rs"]
+mod warning_fixture;
+
+#[test]
+fn asset_inspect_text_shows_the_report_and_preparation_warnings() {
+    let project = folder("report_text");
+    let (root, bin) = warning_fixture::model_with_inspect_warnings();
+    fs::write(project.join(FILE), glb::glb(root, bin)).unwrap();
+    let result = inspect(&project, FILE, &[]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let text = String::from_utf8_lossy(&result.stdout);
+    for expected in [
+        "glTF 2.0",
+        "Scene0:",
+        "Skin0:",
+        "2 joints (limit 256)",
+        "root Armature, scale 0.01",
+        "  Root\n    Root",
+        "Mesh0/Primitive0",
+        "12 vertices",
+        "4 weights for each vertex",
+        "Clips:",
+        "Animation0",
+        "STEP",
+        "Warnings:",
+        "moves 2.80 m",
+        "Vertex count: 1",
+    ] {
+        assert!(text.contains(expected), "{expected} missing in {text}");
+    }
+}
+
+#[test]
+fn asset_inspect_reads_a_standalone_gltf_and_its_buffer() {
+    let project = folder("external_gltf");
+    let (mut root, bin) = model();
+    root["buffers"][0]["uri"] = json!("geometry.bin");
+    root["images"] = json!([{"uri":"unavailable.png"}]);
+    fs::write(
+        project.join("local.gltf"),
+        serde_json::to_vec(&root).unwrap(),
+    )
+    .unwrap();
+    fs::write(project.join("geometry.bin"), bin).unwrap();
+    let result = inspect(&project, "local.gltf", &["--json"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["path"], "local.gltf");
+    assert_eq!(report["skins"][0]["joint_count"], 2);
+    assert_eq!(report["clips"][0]["name"], "Move");
+}

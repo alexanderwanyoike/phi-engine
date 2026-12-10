@@ -2786,6 +2786,7 @@ dependencies = [
 name = "phi_mcp"
 version = "0.6.0"
 dependencies = [
+ "glam 0.29.3",
  "phi_core",
  "phi_input",
  "phi_rpc",
