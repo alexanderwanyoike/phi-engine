@@ -469,3 +469,21 @@ fn rust_refuses_a_repeated_play_when_its_last_bound_target_was_removed() {
     assert!(error.contains("no track"), "{error}");
     assert_eq!(animator_state(&app.world, root.to_u64()).unwrap(), before);
 }
+
+#[test]
+fn scripts_see_the_finished_clip_restart_at_the_play_call() {
+    let (mut app, actor, root) = start("ReplayFinished");
+    app.tick(0.0);
+    no_errors(&app);
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(actor)
+            .unwrap()
+            .position
+            .x,
+        10.0
+    );
+    let state = animator_state(&app.world, root.to_u64()).unwrap();
+    assert_eq!(state.time, 0.0);
+    assert!(!state.finished);
+}

@@ -206,4 +206,16 @@ class RejectedSpawnController extends Component {
   }
 }
 
-registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild });
+class ReplayFinished extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Animator.of(model));
+    if (!animator) throw new Error('Missing animator.');
+    animator.play('Run', { time: 1 });
+    if (!animator.finished) throw new Error('Expected the clip to be at its end.');
+    animator.play('Run');
+    if (animator.time !== 0 || animator.finished) throw new Error('The finished clip did not start again.');
+    this.transform3d.x = 10;
+  }
+}
+
+registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild, ReplayFinished });
