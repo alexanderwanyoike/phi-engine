@@ -38,6 +38,7 @@ pub struct ModelSkinReport {
     pub joint_limit: usize,
     pub root: Option<ModelBoneReport>,
     pub root_scale: Option<[f64; 3]>,
+    pub root_world_scale: Option<[f64; 3]>,
     pub joints: Vec<ModelBoneReport>,
 }
 
@@ -89,10 +90,26 @@ impl std::fmt::Display for ModelInterpolationReport {
 }
 
 impl ModelSkinReport {
-    /// Displays the root scale with one value if all axes have the same scale.
+    /// Displays the local root scale with one value if all axes have the same scale.
     pub fn root_scale_text(&self) -> Option<String> {
         self.root_scale.map(display_scale)
     }
+
+    /// Displays the world scale when it differs from the local root scale.
+    pub fn root_world_scale_text(&self) -> Option<String> {
+        self.root_world_scale
+            .filter(|&world| {
+                self.root_scale
+                    .is_some_and(|local| scales_differ(local, world))
+            })
+            .map(display_scale)
+    }
+}
+
+pub(crate) fn scales_differ(a: [f64; 3], b: [f64; 3]) -> bool {
+    a.into_iter()
+        .zip(b)
+        .any(|(left, right)| (left - right).abs() > 1e-5)
 }
 
 pub(crate) fn display_scale(scale: [f64; 3]) -> String {

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use phi_asset::{AssetError, AssetPath};
 
 use crate::gltf_loader::invalid;
-use crate::model_report::display_scale;
+use crate::model_report::{display_scale, scales_differ};
 use crate::{ModelSkinReport, MAX_JOINTS};
 
 use super::nodes::SourceNodes;
@@ -32,13 +32,20 @@ pub(super) fn read(
             let joints: Vec<_> = skin.joints().map(|node| node.index()).collect();
             let root = skin.skeleton().map(|node| node.index())
                 .or_else(|| common_ancestor(nodes, &joints));
-            let root_scale = root.map(|root| nodes.rest_scale(root)).transpose()
+            let root_scale = root.map(|root| nodes.local_scale(root));
+            let root_world_scale = root.map(|root| nodes.world_scale(root)).transpose()
                 .map_err(|error| invalid(&labelled, error))?;
-            if let (Some(root), Some(scale)) = (root, root_scale) {
-                if scale.iter().any(|value| (value - 1.0).abs() > 1e-5) {
+            if let (Some(root), Some(local), Some(world)) = (root, root_scale, root_world_scale) {
+                if scales_differ(local, [1.0; 3]) {
                     warnings.push(format!(
                         "{label}: the skeleton root {} has a scale of {}. Phi expects metres and a scale of 1.",
-                        nodes.reports[root].name, display_scale(scale)
+                        nodes.reports[root].name, display_scale(local)
+                    ));
+                }
+                if scales_differ(world, local) && scales_differ(world, [1.0; 3]) {
+                    warnings.push(format!(
+                        "{label}: the skeleton root {} has a world scale of {}. Phi expects metres and a scale of 1.",
+                        nodes.reports[root].name, display_scale(world)
                     ));
                 }
             }
@@ -64,6 +71,7 @@ pub(super) fn read(
                     joint_limit: MAX_JOINTS,
                     root: root.map(|index| nodes.reports[index].clone()),
                     root_scale,
+                    root_world_scale,
                     joints: joints.into_iter().map(|index| nodes.reports[index].clone()).collect(),
                 },
                 root_joints,

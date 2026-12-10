@@ -43,10 +43,13 @@ pub fn report_text(report: &ModelReport) -> String {
         let scale = skin
             .root_scale_text()
             .unwrap_or_else(|| "unknown".to_owned());
+        let world = skin
+            .root_world_scale_text()
+            .map_or_else(String::new, |scale| format!(", world scale {scale}"));
         writeln!(
             text,
-            "\n{}{}: {} joints (limit {}), root {}, scale {} (metres)",
-            skin.label, name, skin.joint_count, skin.joint_limit, root, scale
+            "\n{}{}: {} joints (limit {}), root {}, scale {}{} (metres)",
+            skin.label, name, skin.joint_count, skin.joint_limit, root, scale, world
         )
         .unwrap();
         write_tree(&mut text, &skin.joints, &report.bones);

@@ -63,7 +63,11 @@ impl SourceNodes {
         Ok(world)
     }
 
-    pub fn rest_scale(&self, index: usize) -> Result<[f64; 3], String> {
+    pub fn local_scale(&self, index: usize) -> [f64; 3] {
+        self.transforms[index].scale.as_dvec3().to_array()
+    }
+
+    pub fn world_scale(&self, index: usize) -> Result<[f64; 3], String> {
         let world = self.world(index, |_, transform| Ok(transform))?;
         let axes = world.matrix3;
         let mut scale = [
