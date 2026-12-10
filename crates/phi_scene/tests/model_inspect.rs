@@ -148,3 +148,29 @@ fn incomplete_binary_model_is_a_parse_error() {
         "{error}"
     );
 }
+
+#[test]
+fn a_nonunit_skeleton_local_scale_warns_even_when_its_parent_compensates() {
+    let (mut root, bin) = skin::skinned_mesh();
+    root["nodes"][2]["scale"] = json!([0.01, 0.01, 0.01]);
+    root["nodes"].as_array_mut().unwrap().push(json!({
+        "name":"ScaleParent", "scale":[100,100,100], "children":[2]
+    }));
+    root["scenes"][0]["nodes"] = json!([4, 0]);
+    let report = inspect_gltf(&glb::glb(root, bin), FILE).unwrap();
+    let skin = &report.skins[0];
+    assert!(skin
+        .root_scale
+        .unwrap()
+        .iter()
+        .all(|scale| (*scale - 0.01).abs() < 0.000001));
+    assert!(skin
+        .root_world_scale
+        .unwrap()
+        .iter()
+        .all(|scale| (*scale - 1.0).abs() < 0.000001));
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("skeleton root Armature has a scale of 0.01")));
+}
