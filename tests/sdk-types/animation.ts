@@ -1,4 +1,4 @@
-import { Animator, type ClipName } from 'phi-engine/animation';
+import { Animator, type ClipName, type PlayOptions } from 'phi-engine/animation';
 import type { ModelPath } from 'phi-engine/assets';
 import type { Component, Entity } from 'phi-engine/scene';
 
@@ -55,3 +55,14 @@ generic?.play('Run', { from: npc });
 const still = entity.get(Animator.of('assets/models/still.glb'));
 // @ts-expect-error A model without clips cannot play its own clips.
 still?.play('Idle');
+
+const localOptions: PlayOptions = { loop: true };
+animator?.play('Walk', localOptions);
+// @ts-expect-error A different clip still needs its source.
+animator?.play('Wave', localOptions);
+const npcOptions: PlayOptions<typeof npc> = { from: npc };
+animator?.play('Wave', npcOptions);
+// @ts-expect-error The options select only the NPC model's clips.
+animator?.play('Walk', npcOptions);
+// @ts-expect-error An explicit source option needs from.
+export const missingSource: PlayOptions<typeof npc> = { loop: true };
