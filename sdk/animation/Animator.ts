@@ -83,7 +83,13 @@ export class Animator<M extends ModelPath = ModelPath> {
     checkAnimationNumber(crossfade, 'crossfade');
     checkAnimationNumber(speed, 'speed');
     if (typeof loop !== 'boolean') throw new TypeError('Animator.play needs a boolean loop flag.');
-    const file = options.from ?? this.#state.model;
+    const { from } = options;
+    if (from !== undefined && typeof from !== 'string') {
+      throw new TypeError(
+        `Animator.play needs a model path for from, such as '${this.#state.model}'. It got ${String(from)}.`,
+      );
+    }
+    const file = from ?? this.#state.model;
     const source = assetBridge.animationModel(file);
     if (!source) {
       throw new Error(
@@ -102,7 +108,7 @@ export class Animator<M extends ModelPath = ModelPath> {
     this.bus.playAnimation({
       id: this.owner.id,
       clip,
-      from: options.from ?? null,
+      from: from ?? null,
       crossfade,
       speed,
       loop,
