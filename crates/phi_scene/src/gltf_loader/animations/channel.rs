@@ -71,6 +71,7 @@ pub(super) fn read(
                 expected,
                 Quat::is_finite,
             )?;
+            validate_rotations(&keys, output.data_type())?;
             set_channel(&mut track.rotation, keys, "rotation")?;
         }
         ReadOutputs::Scales(values) => {
@@ -122,6 +123,31 @@ fn check_output(
         }
     }
     accessors::check_storage(output, buffers)
+}
+
+fn validate_rotations(keys: &Keyframes<Quat>, data_type: DataType) -> Result<(), String> {
+    // Four quantized components can each differ by half a quantization step.
+    // Check the key values only; cubic spline tangents are not unit quaternions.
+    let tolerance = match data_type {
+        DataType::I8 => 1.0 / 127.0,
+        DataType::U8 => 1.0 / 255.0,
+        DataType::I16 => 1.0 / 32767.0,
+        DataType::U16 => 1.0 / 65535.0,
+        _ => 0.0,
+    } + 4.0 * f32::EPSILON;
+    let cubic = keys.interpolation == Interpolation::CubicSpline;
+    let (offset, stride) = if cubic { (1, 3) } else { (0, 1) };
+    for &value in keys.values.iter().skip(offset).step_by(stride) {
+        let valid = if data_type == DataType::F32 {
+            value.is_normalized()
+        } else {
+            (value.length() - 1.0).abs() <= tolerance
+        };
+        if !valid {
+            return Err("Rotation key values must be unit quaternions".into());
+        }
+    }
+    Ok(())
 }
 
 fn keyframes<T: Copy>(
