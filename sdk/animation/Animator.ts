@@ -5,6 +5,7 @@ import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import { assetBridge } from '../runtime/AssetBridge';
 import { animatorKey, createAnimator, updateAnimator } from '../runtime/internal';
 import type { AnimatorKey } from './AnimatorKey';
+import type { ClipName } from './ClipName';
 import type { PlayOptions } from './PlayOptions';
 import { checkAnimationNumber, checkAnimationTime, checkBinding } from './validatePlay';
 
@@ -75,7 +76,14 @@ export class Animator<M extends ModelPath = ModelPath> {
     return this.#state.finished;
   }
 
-  play(clip: string, options: PlayOptions = {}): void {
+  play(clip: ClipName<M>, options?: Omit<PlayOptions, 'from'> & { from?: never }): void;
+
+  play<F extends ModelPath>(
+    clip: NoInfer<ClipName<F>>,
+    options: PlayOptions<F> & { from: F },
+  ): void;
+
+  play(clip: string, options: Omit<PlayOptions, 'from'> & { from?: string } = {}): void {
     if (!this.owner.isAlive) throw new Error('Animator.play needs a live model entity.');
     const crossfade = options.crossfade === undefined ? 0 : options.crossfade;
     const speed = options.speed === undefined ? 1 : options.speed;
