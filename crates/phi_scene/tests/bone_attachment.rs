@@ -71,3 +71,224 @@ fn a_prefab_entity_attaches_to_its_sibling_models_bone() {
         Vec3::new(0.25, 0.0, 0.0)
     );
 }
+
+fn attachment_node(name: &str, model: &str, bone: &str) -> serde_json::Value {
+    json!({
+        "name": name,
+        "bone_attachment": {"model": model, "bone": bone},
+        "transform3d": {"position": [0.25, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}
+    })
+}
+
+fn model_node(name: &str) -> serde_json::Value {
+    json!({
+        "model": MODEL, "name": name,
+        "transform3d": {"position": [2, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}
+    })
+}
+
+fn scene_with_children(children: serde_json::Value) -> phi_scene::SceneDocument {
+    serde_json::from_value(json!({
+        "version": 16,
+        "entities": [{"name": "Character", "children": children}]
+    }))
+    .unwrap()
+}
+
+fn named(world: &World, name: &str) -> phi_core::Entity {
+    world
+        .entities()
+        .into_iter()
+        .find(|&entity| {
+            world
+                .get_component::<Name>(entity)
+                .is_some_and(|n| n.0 == name)
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_scene_mount_follows_the_bone_and_exports_in_its_original_sibling_order() {
+    use phi_scene::{export_scene, load_scene_into_world, GlobalTransform3D};
+    let scene = scene_with_children(json!([
+        {"name": "Before"},
+        attachment_node("Mount", "Body", "Tip"),
+        model_node("Body"),
+        {"name": "Between"},
+        attachment_node("Second", "Body", "Tip"),
+        {"name": "After"}
+    ]));
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let mount = named(&world, "Mount");
+    let tip = named(&world, "Tip");
+    assert_eq!(world.get_component::<ChildOf>(mount).unwrap().parent(), tip);
+    let bone_world = world.get_component::<GlobalTransform3D>(tip).unwrap().0;
+    let mount_world = world.get_component::<GlobalTransform3D>(mount).unwrap().0;
+    assert_eq!(
+        mount_world.translation,
+        bone_world.transform_point3a(Vec3::new(0.25, 0., 0.).into())
+    );
+    let expected = serde_json::to_value(&scene).unwrap();
+    let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
+    assert_eq!(exported["entities"], expected["entities"]);
+}
+
+#[test]
+fn a_scene_root_mount_exports_beside_the_model() {
+    use phi_scene::{export_scene, load_scene_into_world, SceneDocument};
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 16,
+        "entities": [
+            attachment_node("Mount", "Body", "Tip"),
+            model_node("Body"),
+            {"name": "Other"}
+        ]
+    }))
+    .unwrap();
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    assert_eq!(
+        world
+            .get_component::<ChildOf>(named(&world, "Mount"))
+            .unwrap()
+            .parent(),
+        named(&world, "Tip")
+    );
+    assert_eq!(
+        serde_json::to_value(export_scene(&world).unwrap()).unwrap()["entities"],
+        serde_json::to_value(&scene).unwrap()["entities"]
+    );
+}
+
+#[test]
+fn invalid_attachment_references_do_not_replace_the_live_scene() {
+    use phi_scene::load_scene_into_world;
+    for (children, suffix) in [
+        (json!([attachment_node("Mount", "Body", "Tip")]), "model"),
+        (
+            json!([
+                attachment_node("Mount", "Body", "Tip"),
+                model_node("Body"),
+                model_node("Body")
+            ]),
+            "model",
+        ),
+        (
+            json!([
+                attachment_node("Mount", "Body", "Absent"),
+                model_node("Body")
+            ]),
+            "bone",
+        ),
+        (
+            json!([attachment_node("Mount", "Body", "Tip"), {"children":[model_node("Body")]}]),
+            "model",
+        ),
+    ] {
+        let scene = scene_with_children(children);
+        let mut world = model_world();
+        let previous = world.spawn();
+        let error = load_scene_into_world(&mut world, &scene)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(&format!("entities[0].children[0].bone_attachment.{suffix}")),
+            "{error}"
+        );
+        assert_eq!(world.entities(), [previous]);
+    }
+}
+
+#[test]
+fn a_prefab_reference_error_has_its_file_node_path_and_leaves_the_world_unchanged() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 16,
+        "root": {"children":[attachment_node("Mount", "Body", "Absent"), model_node("Body")]}
+    }))
+    .unwrap();
+    let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap();
+    let instance = serde_json::from_value(json!({"prefab": PREFAB})).unwrap();
+    let mut world = model_world();
+    let previous = world.spawn();
+    let error = spawn_prefab(&mut world, &library, &instance, None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("root.children[0].bone_attachment.bone"),
+        "{error}"
+    );
+    assert_eq!(world.entities(), [previous]);
+}
+
+#[test]
+fn attachment_schema_and_physics_errors_name_the_field() {
+    for (field, value) in [
+        ("bone_attachment.bones", json!("Tip")),
+        ("body", json!({"kind": "dynamic"})),
+        ("character_body", json!({})),
+    ] {
+        let mut mount = attachment_node("Mount", "Body", "Tip");
+        if field == "bone_attachment.bones" {
+            mount["bone_attachment"]["bones"] = value;
+        } else {
+            mount[field] = value;
+        }
+        let children = json!([mount, model_node("Body")]);
+        let scene = json!({"version": 16, "entities": [{"children": children.clone()}]});
+        let scene_error = serde_json::from_value::<phi_scene::SceneDocument>(scene)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            scene_error.contains(&format!("entities[0].children[0].{field}")),
+            "{scene_error}"
+        );
+        let prefab = json!({"version": 16, "root": {"children": children}});
+        let prefab_error = serde_json::from_value::<PrefabDocument>(prefab)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            prefab_error.contains(&format!("root.children[0].{field}")),
+            "{prefab_error}"
+        );
+    }
+}
+
+#[test]
+fn expanded_prefab_order_matches_the_live_reparented_tree() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 16,
+        "root": {
+            "name": "Character",
+            "children": [
+                attachment_node("FirstMount", "Body", "Tip"),
+                model_node("Body"),
+                {"name": "Other"},
+                attachment_node("LastMount", "Body", "Tip")
+            ]
+        }
+    }))
+    .unwrap();
+    let mut world = model_world();
+    let expanded = prefab.expanded_nodes(&mut world).unwrap();
+    let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap();
+    let instance = serde_json::from_value(json!({"prefab": PREFAB})).unwrap();
+    let root = spawn_prefab(&mut world, &library, &instance, None).unwrap();
+    let entities: Vec<_> = std::iter::once(root)
+        .chain(phi_scene::descendants(&world, root))
+        .collect();
+    assert_eq!(expanded.len(), entities.len());
+    for (index, (node, entity)) in expanded.iter().zip(&entities).enumerate() {
+        assert_eq!(
+            node.entity.name.as_deref(),
+            world.get_component::<Name>(*entity).map(|n| n.0.as_str())
+        );
+        let actual = world.get_component::<ChildOf>(*entity).map(ChildOf::parent);
+        assert_eq!(
+            node.parent_index.map(|parent| entities[parent]),
+            actual,
+            "expanded node {index}"
+        );
+        assert!(node.parent_index.is_none_or(|parent| parent < index));
+    }
+}
