@@ -386,6 +386,10 @@ impl AoPass {
         }
     }
 
+    pub(crate) fn fallback_view(&self) -> &wgpu::TextureView {
+        &self.fallback
+    }
+
     pub(crate) fn sample_view(&self) -> &wgpu::TextureView {
         if self.active {
             if let Some(targets) = self

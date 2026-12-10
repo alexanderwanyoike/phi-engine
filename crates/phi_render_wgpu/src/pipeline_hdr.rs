@@ -61,7 +61,7 @@ struct PostProcessUniform {
     target_size: [f32; 2],
     // WebGL2 requires a uniform buffer size divisible by 16.
     vignette: f32,
-    _pad_tail: u32,
+    raw_scene: u32,
 }
 
 struct BloomMip {
@@ -155,6 +155,9 @@ pub struct HdrPipeline {
     textures: crate::TextureStore,
 
     pass_3d: Pass3D,
+    render_textures: crate::render_texture_targets::RenderTextureTargets,
+    texture_forward: Option<wgpu::BindGroup>,
+    output_size: (u32, u32),
 
     cam_buf: wgpu::Buffer,
     cam_bg: wgpu::BindGroup,
@@ -290,7 +293,7 @@ impl HdrPipeline {
                 tonemap: 0,
                 target_size: [width as f32, height as f32],
                 vignette: PostProcessSettings::default().vignette,
-                _pad_tail: 0,
+                raw_scene: 0,
             }),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -298,6 +301,17 @@ impl HdrPipeline {
         let tonemap_bindings = TonemapBindings::new(device, queue, &pp_buf, &sampler);
         let forward_bgl =
             (shaders.level == RenderLevel::Standard).then_some(&tonemap_bindings.layout);
+        let texture_forward = forward_bgl.map(|_| {
+            let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("phi_linear_view_uniform"),
+                contents: bytemuck::bytes_of(&PostProcessUniform {
+                    raw_scene: 1,
+                    ..PostProcessUniform::zeroed()
+                }),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+            tonemap_bindings.group_for_uniform(device, &uniform, &sampler)
+        });
         let pass_3d = Pass3D::new(
             device,
             queue,
@@ -570,6 +584,9 @@ impl HdrPipeline {
             sampler,
             textures: crate::TextureStore::default(),
             pass_3d,
+            render_textures: Default::default(),
+            texture_forward,
+            output_size: (width, height),
             cam_buf,
             cam_bg,
             pp_buf,
@@ -634,6 +651,7 @@ impl HdrPipeline {
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
+        self.output_size = (width, height);
         self.fxaa.resize(width, height);
         let (w, h) = self.target_config.target_size(width, height);
         if self.targets.width == w && self.targets.height == h {
@@ -654,6 +672,13 @@ impl HdrPipeline {
             self.target_config.format,
             self.attachments.samples,
         );
+    }
+
+    pub(crate) fn render_texture(
+        &self,
+        id: phi_scene::RenderTextureId,
+    ) -> Result<&wgpu::Texture, RenderError> {
+        Ok(&self.render_textures.get(id)?.texture)
     }
 
     pub fn textures(&self) -> &crate::TextureStore {

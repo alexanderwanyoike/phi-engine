@@ -1,18 +1,20 @@
-use crate::joint_buffer::JointBuffer;
 use crate::mesh_store::MeshStore;
-use crate::scene_mesh_bindings::SceneMeshBindings;
 use bytemuck::{Pod, Zeroable};
-use phi_render::{FrameDesc, RenderLevel, SkinningWarnings, MAX_FRAME_LIGHTS};
+use phi_render::{FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewDesc, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
 use crate::lighting_bindings::LightingBindings;
 use crate::material_bindings::MaterialBindings;
+use crate::render_texture_targets::RenderTextureTargets;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
 use crate::{ImageColorSpace, RenderError, TextureStore};
+use phi_core::Entity;
 use phi_render::Msaa;
-use phi_scene::TextureLink;
+use phi_scene::{CameraClear, TextureLink};
+use std::collections::HashMap;
+use view_resources::ViewResources;
 
 use crate::local_light_gpu::LocalLightGpu;
 
@@ -47,36 +49,60 @@ struct Scene3DUniform {
 pub struct Pass3D {
     sky_buf: wgpu::Buffer,
     sky_bg: wgpu::BindGroup,
-    sky_pipeline: SampledPipeline,
+    pipelines: ForwardPipelines,
+    texture_pipelines: Option<ForwardPipelines>,
     sky_light: SkyLight,
 
-    scene_buf: wgpu::Buffer,
+    main: ViewResources,
+    views: HashMap<Entity, ViewResources>,
     lights_buf: wgpu::Buffer,
-    scene_bindings: SceneMeshBindings,
-    joints: JointBuffer,
-    pbr_pipelines: [[[SampledPipeline; 3]; 2]; 2],
     shadows: ShadowPass,
     lighting: LightingBindings,
     materials: MaterialBindings,
     ao: Option<AoPass>,
     level: RenderLevel,
 
-    instance_buf: wgpu::Buffer,
     meshes: MeshStore,
     skin_warnings: SkinningWarnings,
 }
 
 mod constructor;
+mod view_resources;
+
+struct ForwardPipelines {
+    sky: SampledPipeline,
+    pbr: [[[SampledPipeline; 3]; 2]; 2],
+}
+
+pub(crate) struct PreparedViews {
+    pub(crate) main: Vec<MeshDrawRange>,
+    pub(crate) textures: Vec<PreparedTextureView>,
+}
+
+pub(crate) struct PreparedTextureView {
+    pub(crate) view: ViewDesc,
+    ranges: Vec<MeshDrawRange>,
+}
+
+struct ViewDraw<'a> {
+    buffers: &'a ViewResources,
+    pipelines: &'a ForwardPipelines,
+    lighting: &'a wgpu::BindGroup,
+    forward: Option<&'a wgpu::BindGroup>,
+    samples: Msaa,
+    sky: bool,
+}
 
 impl Pass3D {
-    pub fn prepare(
+    pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
         textures: &mut TextureStore,
-    ) -> Result<Vec<MeshDrawRange>, RenderError> {
+        targets: &RenderTextureTargets,
+    ) -> Result<PreparedViews, RenderError> {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
@@ -123,10 +149,74 @@ impl Pass3D {
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
             sky_light: self.sky_light.prepare(queue, environment),
         };
-        queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
+        let light_lists = LightList::for_frame(frame);
+        let batches = MeshBatches::prepare(
+            frame,
+            &self.meshes,
+            view,
+            &light_lists,
+            &mut self.skin_warnings,
+        );
+        if self.main.upload(
+            device,
+            queue,
+            &self.lights_buf,
+            &self.sky_light,
+            &uniform,
+            &batches,
+        ) {
+            self.shadows.replace_skin_groups(device, &self.main.joints);
+        }
 
-        let batches = MeshBatches::prepare(frame, &self.meshes, view, &mut self.skin_warnings);
-        for range in &batches.ranges {
+        self.views
+            .retain(|entity, _| frame.views.iter().any(|view| view.entity == *entity));
+        let mut prepared = PreparedViews {
+            main: batches.ranges,
+            textures: Vec::with_capacity(frame.views.len()),
+        };
+        for view in &frame.views {
+            let (width, height) = targets.get(view.target)?.size();
+            let projection = view.camera.projection(width as f32 / height as f32);
+            let batches = MeshBatches::prepare(
+                frame,
+                &self.meshes,
+                projection.view,
+                &light_lists,
+                &mut self.skin_warnings,
+            );
+            let buffers = self.views.entry(view.entity).or_insert_with(|| {
+                ViewResources::new(
+                    device,
+                    &self.lights_buf,
+                    &self.sky_light,
+                    self.level,
+                    self.main.scene_bindings.layouts.clone(),
+                )
+            });
+            let uniform = Scene3DUniform {
+                view_proj: projection.view_projection().to_cols_array_2d(),
+                camera_pos: view.camera.position.extend(1.0).to_array(),
+                ..uniform
+            };
+            buffers.upload(
+                device,
+                queue,
+                &self.lights_buf,
+                &self.sky_light,
+                &uniform,
+                &batches,
+            );
+            prepared.textures.push(PreparedTextureView {
+                view: *view,
+                ranges: batches.ranges,
+            });
+        }
+
+        let ranges = prepared
+            .main
+            .iter()
+            .chain(prepared.textures.iter().flat_map(|view| &view.ranges));
+        for range in ranges.clone() {
             for link in [range.pass.maps.base, range.pass.maps.emissive]
                 .into_iter()
                 .flatten()
@@ -141,29 +231,9 @@ impl Pass3D {
                 )?;
             }
         }
-        self.materials.prepare(
-            device,
-            textures,
-            batches.ranges.iter().map(|draw| draw.pass.maps),
-        );
-        if self.joints.upload(device, queue, &batches.joints) {
-            self.scene_bindings.replace_skin_group(
-                device,
-                &self.scene_buf,
-                &self.lights_buf,
-                &self.sky_light,
-                &self.joints,
-            );
-            self.shadows.replace_skin_groups(device, &self.joints);
-        }
-        if !batches.instances.is_empty() {
-            queue.write_buffer(
-                &self.instance_buf,
-                0,
-                bytemuck::cast_slice(&batches.instances),
-            );
-        }
-        Ok(batches.ranges)
+        self.materials
+            .prepare(device, textures, ranges.map(|draw| draw.pass.maps));
+        Ok(prepared)
     }
 
     pub fn draw(
@@ -173,27 +243,66 @@ impl Pass3D {
         forward_bg: Option<&wgpu::BindGroup>,
         samples: Msaa,
     ) {
-        // Sky dome background
-        rpass.set_pipeline(self.sky_pipeline.for_samples(samples));
-        rpass.set_bind_group(0, &self.sky_bg, &[]);
-        if let Some(bg) = forward_bg {
-            rpass.set_bind_group(1, bg, &[]);
-        }
-        rpass.draw(0..3, 0..1);
+        self.draw_view(
+            rpass,
+            draw_ranges,
+            ViewDraw {
+                buffers: &self.main,
+                pipelines: &self.pipelines,
+                lighting: &self.lighting.group,
+                forward: forward_bg,
+                samples,
+                sky: true,
+            },
+        );
+    }
 
-        // Instanced PBR meshes
-        if let Some(bg) = forward_bg {
+    pub(crate) fn draw_texture(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        view: &PreparedTextureView,
+        forward: Option<&wgpu::BindGroup>,
+    ) {
+        self.draw_view(
+            rpass,
+            &view.ranges,
+            ViewDraw {
+                buffers: &self.views[&view.view.entity],
+                pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
+                lighting: &self.lighting.texture_group,
+                forward,
+                samples: Msaa::Off,
+                sky: view.view.clear == CameraClear::Sky,
+            },
+        );
+    }
+
+    fn draw_view(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw_ranges: &[MeshDrawRange],
+        view: ViewDraw<'_>,
+    ) {
+        if view.sky {
+            rpass.set_pipeline(view.pipelines.sky.for_samples(view.samples));
+            rpass.set_bind_group(0, &self.sky_bg, &[]);
+            if let Some(bg) = view.forward {
+                rpass.set_bind_group(1, bg, &[]);
+            }
+            rpass.draw(0..3, 0..1);
+        }
+        if let Some(bg) = view.forward {
             rpass.set_bind_group(1, bg, &[]);
         }
-        rpass.set_bind_group(2, &self.lighting.group, &[]);
-        rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
+        rpass.set_bind_group(2, view.lighting, &[]);
+        rpass.set_vertex_buffer(1, view.buffers.instance_buf.slice(..));
         for draw in draw_ranges {
             rpass.set_pipeline(
-                self.pbr_pipelines[usize::from(draw.joint_offset.is_some())]
+                view.pipelines.pbr[usize::from(draw.joint_offset.is_some())]
                     [usize::from(draw.pass.transparent)][draw.pass.cull as usize]
-                    .for_samples(samples),
+                    .for_samples(view.samples),
             );
-            self.scene_bindings.bind(rpass, draw.joint_offset);
+            view.buffers.scene_bindings.bind(rpass, draw.joint_offset);
             self.materials.bind(rpass, draw.pass.maps);
             self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
         }
@@ -207,7 +316,7 @@ impl Pass3D {
         if let Some(mut pass) = self.shadows.begin(encoder) {
             for index in 0..self.shadows.slot_count() {
                 self.shadows.set_slot(&mut pass, index);
-                pass.set_vertex_buffer(1, self.instance_buf.slice(..));
+                pass.set_vertex_buffer(1, self.main.instance_buf.slice(..));
                 for draw in draw_ranges.iter().filter(|draw| !draw.casters.is_empty()) {
                     self.shadows.bind_draw(&mut pass, index, draw.joint_offset);
                     self.draw_mesh(&mut pass, draw, &draw.casters);
@@ -223,13 +332,13 @@ impl Pass3D {
     pub(crate) fn draw_ao(&self, encoder: &mut wgpu::CommandEncoder, ranges: &[MeshDrawRange]) {
         if let Some(ao) = &self.ao {
             if let Some(mut pass) = ao.begin(encoder) {
-                pass.set_vertex_buffer(1, self.instance_buf.slice(..));
+                pass.set_vertex_buffer(1, self.main.instance_buf.slice(..));
                 for draw in ranges.iter().filter(|draw| !draw.pass.transparent) {
                     if let Some(pipeline) =
                         ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())
                     {
                         pass.set_pipeline(pipeline);
-                        self.scene_bindings.bind(&mut pass, draw.joint_offset);
+                        self.main.scene_bindings.bind(&mut pass, draw.joint_offset);
                         self.materials.bind(&mut pass, draw.pass.maps);
                         self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
                     }

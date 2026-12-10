@@ -100,7 +100,7 @@ impl HdrPipeline {
                 tonemap: pp.tonemap as u32,
                 target_size: [self.targets.width as f32, self.targets.height as f32],
                 vignette: pp.vignette,
-                _pad_tail: 0,
+                raw_scene: 0,
             }),
         );
 
@@ -112,7 +112,14 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let draw_ranges = (!frame.meshes.is_empty())
+        self.render_textures.prepare(
+            device,
+            &mut encoder,
+            &frame.render_textures,
+            self.output_size,
+            self.target_config.level,
+        )?;
+        let prepared = (!frame.meshes.is_empty() || !frame.views.is_empty())
             .then(|| {
                 self.pass_3d.prepare(
                     device,
@@ -120,13 +127,35 @@ impl HdrPipeline {
                     frame,
                     (self.targets.width, self.targets.height),
                     &mut self.textures,
+                    &self.render_textures,
                 )
             })
             .transpose()?;
-        if let Some(ranges) = &draw_ranges {
-            self.pass_3d.draw_shadow(&mut encoder, ranges);
+        let draw_ranges = prepared
+            .as_ref()
+            .filter(|_| !frame.meshes.is_empty())
+            .map(|views| views.main.as_slice());
+        if let Some(views) = &prepared {
+            self.pass_3d.draw_shadow(&mut encoder, &views.main);
             self.pass_3d.update_sky_light(&mut encoder);
-            self.pass_3d.draw_ao(&mut encoder, ranges);
+            for view in &views.textures {
+                let target = self.render_textures.get(view.view.target)?;
+                let clear = match view.view.clear {
+                    phi_scene::CameraClear::Sky => wgpu::Color::BLACK,
+                    phi_scene::CameraClear::Color(color) => wgpu::Color {
+                        r: color.r as f64,
+                        g: color.g as f64,
+                        b: color.b as f64,
+                        a: color.a as f64,
+                    },
+                };
+                let mut pass = target.begin(&mut encoder, clear);
+                self.pass_3d
+                    .draw_texture(&mut pass, view, self.texture_forward.as_ref());
+            }
+            if let Some(ranges) = draw_ranges {
+                self.pass_3d.draw_ao(&mut encoder, ranges);
+            }
         }
 
         if standard {
@@ -135,9 +164,9 @@ impl HdrPipeline {
             } else {
                 &self.targets.scene_view
             };
-            self.render_standard_scene(&mut encoder, scene_view, draw_ranges.as_deref(), &sprites);
+            self.render_standard_scene(&mut encoder, scene_view, draw_ranges, &sprites);
         } else {
-            self.render_full_scene(&mut encoder, frame, draw_ranges.as_deref(), &sprites);
+            self.render_full_scene(&mut encoder, frame, draw_ranges, &sprites);
         }
 
         if bloom_enabled {

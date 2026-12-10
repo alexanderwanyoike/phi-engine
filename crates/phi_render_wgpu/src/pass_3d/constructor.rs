@@ -1,12 +1,11 @@
-use super::{Pass3D, Scene3DUniform, SkyUniform, DEPTH_FORMAT};
+use super::{view_resources::ViewResources, ForwardPipelines, Pass3D, SkyUniform, DEPTH_FORMAT};
 use crate::{
     ambient_occlusion::AoPass,
     engine_shaders::EngineShaders,
-    joint_buffer::JointBuffer,
     lighting_bindings::LightingBindings,
     local_light_gpu::LocalLightGpu,
     material_bindings::MaterialBindings,
-    mesh_draw::{MeshCull, MeshInstance3D, MAX_INSTANCES_3D},
+    mesh_draw::{MeshCull, MeshInstance3D},
     mesh_store::MeshStore,
     pipeline_hdr::scene_bind_groups,
     sampled_pipeline::SampledPipeline,
@@ -67,49 +66,6 @@ impl Pass3D {
             immediate_size: 0,
         });
 
-        let sky_pipeline = SampledPipeline::new(
-            device,
-            wgpu::RenderPipelineDescriptor {
-                label: Some("phi_sky3d_pipeline"),
-                layout: Some(&sky_layout),
-                vertex: wgpu::VertexState {
-                    module: &sky_shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &sky_shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: scene_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
-            },
-            msaa4_available,
-        );
-
-        let scene_buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_scene3d_buf"),
-            size: std::mem::size_of::<Scene3DUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
         let lights_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_local_lights_buf"),
             size: std::mem::size_of::<[LocalLightGpu; MAX_FRAME_LIGHTS]>() as u64,
@@ -118,14 +74,12 @@ impl Pass3D {
         });
 
         let sky_light = SkyLight::new(device, shaders.level, shaders.sky_cube_filter);
-        let joints = JointBuffer::new(device, shaders.level);
-        let scene_bindings = SceneMeshBindings::new(
+        let main = ViewResources::new(
             device,
-            &scene_buf,
             &lights_buf,
             &sky_light,
-            &joints,
             shaders.level,
+            SceneMeshBindings::layouts(device, shaders.level),
         );
 
         let pbr_shaders = shaders.pbr3d.map(|source| {
@@ -168,7 +122,7 @@ impl Pass3D {
             device,
             shaders.shadow_depth,
             &mesh_vertices,
-            &joints,
+            &main.joints,
             shaders.level,
         );
         let materials = MaterialBindings::new(device, queue);
@@ -176,96 +130,133 @@ impl Pass3D {
             AoPass::new(
                 device,
                 &pbr_shaders,
-                &scene_bindings.layouts,
+                &main.scene_bindings.layouts,
                 &mesh_vertices,
                 &materials.layout,
             )
         });
         let lighting = LightingBindings::new(device, &shadows, ao.as_ref());
-        let pbr_pipelines = [false, true].map(|skinned| {
-            let variant = usize::from(skinned);
-            let shadowed_scene_layout = [
-                Some(&scene_bindings.layouts[variant]),
-                forward_bgl,
-                Some(&lighting.layout),
-                Some(&materials.layout),
-            ];
-            let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("phi_pbr3d_layout"),
-                bind_group_layouts: &shadowed_scene_layout,
-                immediate_size: 0,
-            });
-            let pbr_shader = &pbr_shaders[variant];
-            [false, true].map(|transparent| {
-                MeshCull::ALL.map(|cull| {
-                    SampledPipeline::new(
-                        device,
-                        wgpu::RenderPipelineDescriptor {
-                            label: Some("phi_pbr3d_pipeline"),
-                            layout: Some(&pbr_layout),
-                            vertex: wgpu::VertexState {
-                                module: pbr_shader,
-                                entry_point: Some("vs_main"),
-                                buffers: &mesh_vertices[..2 + variant],
-                                compilation_options: Default::default(),
+        let make_forward = |scene_format, msaa4_available| {
+            let sky_pipeline = SampledPipeline::new(
+                device,
+                wgpu::RenderPipelineDescriptor {
+                    label: Some("phi_sky3d_pipeline"),
+                    layout: Some(&sky_layout),
+                    vertex: wgpu::VertexState {
+                        module: &sky_shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &sky_shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: scene_format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                },
+                msaa4_available,
+            );
+            let pbr_pipelines = [false, true].map(|skinned| {
+                let variant = usize::from(skinned);
+                let shadowed_scene_layout = [
+                    Some(&main.scene_bindings.layouts[variant]),
+                    forward_bgl,
+                    Some(&lighting.layout),
+                    Some(&materials.layout),
+                ];
+                let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("phi_pbr3d_layout"),
+                    bind_group_layouts: &shadowed_scene_layout,
+                    immediate_size: 0,
+                });
+                let pbr_shader = &pbr_shaders[variant];
+                [false, true].map(|transparent| {
+                    MeshCull::ALL.map(|cull| {
+                        SampledPipeline::new(
+                            device,
+                            wgpu::RenderPipelineDescriptor {
+                                label: Some("phi_pbr3d_pipeline"),
+                                layout: Some(&pbr_layout),
+                                vertex: wgpu::VertexState {
+                                    module: pbr_shader,
+                                    entry_point: Some("vs_main"),
+                                    buffers: &mesh_vertices[..2 + variant],
+                                    compilation_options: Default::default(),
+                                },
+                                fragment: Some(wgpu::FragmentState {
+                                    module: pbr_shader,
+                                    entry_point: Some("fs_main"),
+                                    targets: &[Some(wgpu::ColorTargetState {
+                                        format: scene_format,
+                                        blend: transparent
+                                            .then_some(wgpu::BlendState::ALPHA_BLENDING),
+                                        write_mask: wgpu::ColorWrites::ALL,
+                                    })],
+                                    compilation_options: Default::default(),
+                                }),
+                                primitive: wgpu::PrimitiveState {
+                                    topology: wgpu::PrimitiveTopology::TriangleList,
+                                    cull_mode: cull.face(),
+                                    ..Default::default()
+                                },
+                                depth_stencil: Some(wgpu::DepthStencilState {
+                                    format: DEPTH_FORMAT,
+                                    depth_write_enabled: Some(!transparent),
+                                    depth_compare: Some(wgpu::CompareFunction::Less),
+                                    stencil: wgpu::StencilState::default(),
+                                    bias: wgpu::DepthBiasState::default(),
+                                }),
+                                multisample: wgpu::MultisampleState::default(),
+                                multiview_mask: None,
+                                cache: None,
                             },
-                            fragment: Some(wgpu::FragmentState {
-                                module: pbr_shader,
-                                entry_point: Some("fs_main"),
-                                targets: &[Some(wgpu::ColorTargetState {
-                                    format: scene_format,
-                                    blend: transparent.then_some(wgpu::BlendState::ALPHA_BLENDING),
-                                    write_mask: wgpu::ColorWrites::ALL,
-                                })],
-                                compilation_options: Default::default(),
-                            }),
-                            primitive: wgpu::PrimitiveState {
-                                topology: wgpu::PrimitiveTopology::TriangleList,
-                                cull_mode: cull.face(),
-                                ..Default::default()
-                            },
-                            depth_stencil: Some(wgpu::DepthStencilState {
-                                format: DEPTH_FORMAT,
-                                depth_write_enabled: Some(!transparent),
-                                depth_compare: Some(wgpu::CompareFunction::Less),
-                                stencil: wgpu::StencilState::default(),
-                                bias: wgpu::DepthBiasState::default(),
-                            }),
-                            multisample: wgpu::MultisampleState::default(),
-                            multiview_mask: None,
-                            cache: None,
-                        },
-                        msaa4_available,
-                    )
+                            msaa4_available,
+                        )
+                    })
                 })
-            })
-        });
-
-        let instance_buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_instances_3d"),
-            size: (MAX_INSTANCES_3D * std::mem::size_of::<MeshInstance3D>()) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+            });
+            ForwardPipelines {
+                sky: sky_pipeline,
+                pbr: pbr_pipelines,
+            }
+        };
+        let pipelines = make_forward(scene_format, msaa4_available);
+        let texture_format = crate::render_texture_targets::format(shaders.level);
+        let texture_pipelines =
+            (texture_format != scene_format).then(|| make_forward(texture_format, false));
 
         let meshes = MeshStore::new(device);
 
         Self {
             sky_buf,
             sky_bg,
-            sky_pipeline,
+            pipelines,
+            texture_pipelines,
             sky_light,
-            scene_buf,
+            main,
+            views: Default::default(),
             lights_buf,
-            scene_bindings,
-            joints,
-            pbr_pipelines,
             shadows,
             lighting,
             materials,
             ao,
             level: shaders.level,
-            instance_buf,
             meshes,
             skin_warnings: SkinningWarnings::default(),
         }
