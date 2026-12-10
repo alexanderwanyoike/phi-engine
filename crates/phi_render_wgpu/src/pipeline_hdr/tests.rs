@@ -1,4 +1,5 @@
 use super::*;
+use phi_render::FrameDesc;
 
 #[test]
 fn the_postprocess_uniform_size_is_supported_by_webgl2() {
