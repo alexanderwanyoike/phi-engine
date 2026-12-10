@@ -7,11 +7,11 @@ use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::World;
 use phi_render::FrameDesc;
 use phi_scene::{spawn_model, GltfLoader, Model, ModelInstanceNode};
-
-const FILE: &str = "assets/models/strip.glb";
-use serde_json::json;
+use serde_json::{json, Value};
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
+
+const FILE: &str = "assets/models/strip.glb";
 
 struct Log(Arc<Mutex<Vec<u8>>>);
 
@@ -25,22 +25,33 @@ impl Write for Log {
     }
 }
 
+fn placed(root: &Value, bin: &[u8]) -> (World, MemoryReader, ModelInstanceNode) {
+    let reader = MemoryReader::default();
+    reader
+        .insert(FILE, glb::glb(root.clone(), bin.to_vec()))
+        .unwrap();
+    let mut server = AssetServer::new(reader.clone());
+    server.add_loader(GltfLoader);
+    server.load::<Model>(FILE).unwrap();
+    server.poll();
+    let mut world = World::new();
+    world.insert_resource(server);
+    let instance: ModelInstanceNode = serde_json::from_value(json!({"model": FILE})).unwrap();
+    spawn_model(&mut world, &instance, None).unwrap();
+    (world, reader, instance)
+}
+
+fn reload(world: &mut World, reader: &MemoryReader, root: Value, bin: Vec<u8>) {
+    reader.insert(FILE, glb::glb(root, bin)).unwrap();
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(AssetPath::new(FILE).unwrap().file());
+    server.poll();
+}
 #[test]
 fn a_changed_skin_binding_needs_a_new_scene_placement() {
     for joints in [json!([1, 3]), json!([3, 1, 2])] {
-        let reader = MemoryReader::default();
         let (root, bin) = mesh::skinned_mesh();
-        reader
-            .insert(FILE, glb::glb(root.clone(), bin.clone()))
-            .unwrap();
-        let mut server = AssetServer::new(reader.clone());
-        server.add_loader(GltfLoader);
-        server.load::<Model>(FILE).unwrap();
-        server.poll();
-        let mut world = World::new();
-        world.insert_resource(server);
-        let instance: ModelInstanceNode = serde_json::from_value(json!({"model": FILE})).unwrap();
-        spawn_model(&mut world, &instance, None).unwrap();
+        let (mut world, reader, instance) = placed(&root, &bin);
         assert_eq!(FrameDesc::extract(&world).meshes.len(), 1);
 
         let mut changed = root;
@@ -49,10 +60,7 @@ fn a_changed_skin_binding_needs_a_new_scene_placement() {
             .as_object_mut()
             .unwrap()
             .remove("inverseBindMatrices");
-        reader.insert(FILE, glb::glb(changed, bin)).unwrap();
-        let server = world.get_resource_mut::<AssetServer>().unwrap();
-        server.reload(AssetPath::new(FILE).unwrap().file());
-        server.poll();
+        reload(&mut world, &reader, changed, bin);
 
         let buffer = Arc::new(Mutex::new(Vec::new()));
         let output = buffer.clone();
