@@ -31,10 +31,10 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "id": { "type": "integer" },
                     "clip": { "type": "string", "minLength": 1 },
                     "from": model_file_schema(),
-                    "crossfade": { "type": "number", "minimum": 0 },
-                    "speed": { "type": "number", "minimum": 0 },
+                    "crossfade": animation_number_schema(),
+                    "speed": animation_number_schema(),
                     "loop": { "type": "boolean" },
-                    "time": { "type": "number", "minimum": 0 }
+                    "time": animation_number_schema()
                 }
             }
         },
@@ -351,6 +351,10 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         }
     ])
+}
+
+fn animation_number_schema() -> Value {
+    json!({ "type": "number", "minimum": 0, "maximum": f64::from(f32::MAX) })
 }
 
 fn model_file_schema() -> Value {
