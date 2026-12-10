@@ -1,0 +1,171 @@
+use phi_core::Color;
+use serde::{Deserialize, Serialize};
+
+use crate::{Camera3D, RenderTextureId, RenderTextures};
+
+/// The contents of a texture view before it draws meshes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraClear {
+    #[default]
+    Sky,
+    Color(Color),
+}
+
+/// The shared camera fields. The file uses a name and the live camera uses a project-local ID.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextureCamera<T> {
+    pub target: T,
+    #[serde(default)]
+    pub order: i32,
+    #[serde(default = "active")]
+    pub active: bool,
+    #[serde(default = "fov")]
+    pub fov_y_degrees: f32,
+    #[serde(default = "near")]
+    pub near: f32,
+    #[serde(default = "far")]
+    pub far: f32,
+    #[serde(default)]
+    pub clear: CameraClear,
+}
+
+/// An entity camera looks down its local -Z axis and draws into a named render texture.
+pub type TextureCamera3D = TextureCamera<RenderTextureId>;
+/// The camera in a scene or prefab file.
+pub type TextureCamera3DFile = TextureCamera<String>;
+
+const fn active() -> bool {
+    true
+}
+
+fn fov() -> f32 {
+    Camera3D::default().fov_y_degrees
+}
+
+fn near() -> f32 {
+    Camera3D::default().near
+}
+
+fn far() -> f32 {
+    Camera3D::default().far
+}
+
+impl<T> TextureCamera<T> {
+    fn with_target<U>(&self, target: U) -> TextureCamera<U> {
+        TextureCamera {
+            target,
+            order: self.order,
+            active: self.active,
+            fov_y_degrees: self.fov_y_degrees,
+            near: self.near,
+            far: self.far,
+            clear: self.clear,
+        }
+    }
+
+    /// Checks the perspective limits.
+    ///
+    /// # Errors
+    /// Gives an error for a non-finite or out-of-range field of view or clipping distance.
+    pub fn validate_projection(&self) -> Result<(), TextureCameraError> {
+        if !(self.fov_y_degrees > 0.0 && self.fov_y_degrees < 180.0) {
+            return Err(TextureCameraError::FieldOfView(self.fov_y_degrees));
+        }
+        if !(self.near.is_finite()
+            && self.far.is_finite()
+            && self.near > 0.0
+            && self.far > self.near)
+        {
+            return Err(TextureCameraError::ClipDistances {
+                near: self.near,
+                far: self.far,
+            });
+        }
+        Ok(())
+    }
+}
+
+impl TextureCamera3D {
+    /// Makes an active camera with the main camera's default projection.
+    pub fn new(target: RenderTextureId) -> Self {
+        Self {
+            target,
+            order: 0,
+            active: true,
+            fov_y_degrees: fov(),
+            near: near(),
+            far: far(),
+            clear: CameraClear::Sky,
+        }
+    }
+
+    pub(crate) fn to_file(
+        self,
+        textures: &RenderTextures,
+    ) -> Result<TextureCamera3DFile, TextureCameraError> {
+        let (name, _) = textures
+            .by_id(self.target)
+            .ok_or(TextureCameraError::UnknownId(self.target.index()))?;
+        Ok(self.with_target(name.to_owned()))
+    }
+}
+
+impl TextureCamera3DFile {
+    pub(crate) fn resolve(
+        &self,
+        textures: &RenderTextures,
+    ) -> Result<TextureCamera3D, TextureCameraError> {
+        let (id, _) =
+            textures
+                .get(&self.target)
+                .ok_or_else(|| TextureCameraError::UnknownTarget {
+                    name: self.target.clone(),
+                    known: textures
+                        .iter()
+                        .map(|(_, name, _)| name.to_owned())
+                        .collect(),
+                })?;
+        self.validate_projection()?;
+        Ok(self.with_target(id))
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum TextureCameraError {
+    #[error("unknown render texture {name:?}. Known names: {known:?}")]
+    UnknownTarget { name: String, known: Vec<String> },
+    #[error("render texture ID {0} has no project name")]
+    UnknownId(u16),
+    #[error("field of view must be between 0 and 180 degrees. It is {0}")]
+    FieldOfView(f32),
+    #[error("clipping distances need 0 < near < far. They are {near} and {far}")]
+    ClipDistances { near: f32, far: f32 },
+    #[error("entity {entity:?} at {path}.texture_camera3d: {source}")]
+    Node {
+        entity: String,
+        path: String,
+        #[source]
+        source: Box<TextureCameraError>,
+    },
+    #[error("the prepared scene's render texture names or sizes changed")]
+    PreparedMismatch,
+}
+
+pub(crate) fn validate_node(
+    node: &crate::EntityNode,
+    path: &str,
+    textures: &RenderTextures,
+) -> Result<(), TextureCameraError> {
+    if let Some(camera) = &node.texture_camera3d {
+        camera
+            .resolve(textures)
+            .map_err(|source| TextureCameraError::Node {
+                entity: node.name.clone().unwrap_or_else(|| path.to_owned()),
+                path: path.to_owned(),
+                source: Box::new(source),
+            })?;
+    }
+    Ok(())
+}

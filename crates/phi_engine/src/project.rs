@@ -40,6 +40,12 @@ pub const MANIFEST_FILE: &str = "phi.toml";
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
+    #[error("invalid texture camera in {path}: {source}")]
+    TextureCamera {
+        path: String,
+        #[source]
+        source: phi_scene::TextureCameraError,
+    },
     #[error("cannot read animation clip names in {path}: {source}")]
     ClipNames {
         path: String,
@@ -309,6 +315,12 @@ impl LoadedProject {
             .collect::<Result<_, _>>()?;
         for (path, scene) in &scenes {
             scene
+                .validate_texture_cameras(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureCamera {
+                    path: path.clone(),
+                    source,
+                })?;
+            scene
                 .validate_physics(&manifest.physics.layers)
                 .map_err(|source| SceneLoadError::Physics {
                     path: PathBuf::from(path),
@@ -330,6 +342,12 @@ impl LoadedProject {
             })
             .collect::<Result<_, _>>()?;
         for (path, prefab) in &prefabs {
+            prefab
+                .validate_texture_cameras(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureCamera {
+                    path: path.clone(),
+                    source,
+                })?;
             prefab
                 .validate_physics(&manifest.physics.layers)
                 .map_err(|source| ProjectError::PrefabPhysics {
@@ -490,6 +508,10 @@ impl LoadedProject {
     fn load_entry_scene(&self, app: &mut App) -> Result<(), ProjectError> {
         load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
             |error| match error {
+                ScenePrepareError::TextureCamera(source) => ProjectError::TextureCamera {
+                    path: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
                 ScenePrepareError::Physics(source) => ProjectError::from(SceneLoadError::Physics {
                     path: PathBuf::from(&self.manifest.project.entry_scene),
                     source,

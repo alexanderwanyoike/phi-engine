@@ -77,6 +77,7 @@ mod spot_light;
 mod spot_light_command;
 mod sprite;
 mod sprite_asset_error;
+mod texture_camera_3d;
 mod texture_link;
 mod tonemap;
 mod transform_2d_override;
@@ -169,6 +170,9 @@ pub use skin::{Skin, MAX_JOINTS};
 pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
+};
+pub use texture_camera_3d::{
+    CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile, TextureCameraError,
 };
 pub use texture_link::{TextureLink, TexturePath};
 pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
