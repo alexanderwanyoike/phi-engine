@@ -3,7 +3,6 @@ use crate::mesh_store::MeshStore;
 use crate::scene_mesh_bindings::SceneMeshBindings;
 use crate::skin_vertex::SkinVertex;
 use bytemuck::{Pod, Zeroable};
-use phi_core::Mat4;
 use phi_render::{FrameDesc, RenderLevel, SkinningWarnings, Vertex3D, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
@@ -350,14 +349,10 @@ impl Pass3D {
             }),
         );
 
-        let view = Mat4::look_at_rh(cam.position, cam.target, cam.up);
-        let proj = Mat4::perspective_rh(
-            cam.fov_y_degrees.to_radians(),
-            aspect.max(0.1),
-            cam.near,
-            cam.far,
-        );
-        let view_proj = proj * view;
+        let projection = cam.projection(aspect);
+        let view = projection.view;
+        let proj = projection.projection;
+        let view_proj = projection.view_projection();
         if let Some(ao) = &mut self.ao {
             ao.prepare(device, queue, frame, size, (view, proj));
         }

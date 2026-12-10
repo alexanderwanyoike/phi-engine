@@ -45,7 +45,7 @@ mod with_frame;
 
 pub use bloom::{BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT};
 pub use camera_2d_desc::Camera2DDesc;
-pub use camera_3d_desc::Camera3DDesc;
+pub use camera_3d_desc::{Camera3DDesc, CameraProjection};
 pub use display_patch::DisplayPatch;
 pub use display_settings::DisplaySettings;
 pub use frame_desc::FrameDesc;
