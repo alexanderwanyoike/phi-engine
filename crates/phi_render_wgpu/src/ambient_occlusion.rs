@@ -218,8 +218,7 @@ impl AoCompute {
 }
 
 pub(crate) struct AoPass {
-    pub(crate) sample_layout: wgpu::BindGroupLayout,
-    fallback: wgpu::BindGroup,
+    fallback: wgpu::TextureView,
     compute: Option<AoCompute>,
     active: bool,
 }
@@ -231,31 +230,17 @@ impl AoPass {
         scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
     ) -> Self {
-        let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_ao_sample"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
-                count: None,
-            }],
-        });
-        let fallback = targets::sample_group(
+        let fallback = targets::texture(
             device,
-            &sample_layout,
-            &targets::texture(
-                device,
-                (1, 1),
-                1,
-                FLOAT_FORMAT,
-                wgpu::TextureUsages::TEXTURE_BINDING,
-            )
-            .create_view(&Default::default()),
-        );
+            (1, 1),
+            1,
+            FLOAT_FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING,
+        )
+        .create_view(&Default::default());
         let compute = available(RenderLevel::Full, &device.limits())
             .then(|| AoCompute::new(device, shaders, scene_layouts, mesh_vertices));
         Self {
-            sample_layout,
             fallback,
             compute,
             active: false,
@@ -285,7 +270,7 @@ impl AoPass {
             .as_ref()
             .is_none_or(|targets| targets.size != size)
         {
-            compute.targets = Some(AoTargets::new(device, compute, &self.sample_layout, size));
+            compute.targets = Some(AoTargets::new(device, compute, size));
         }
         let (slices, samples) = sample_counts(quality);
         let camera = &frame.camera_3d;
@@ -378,14 +363,23 @@ impl AoPass {
         );
     }
 
-    pub(crate) fn sample_group(&self) -> &wgpu::BindGroup {
+    pub(crate) fn sample_layout_entry() -> wgpu::BindGroupLayoutEntry {
+        wgpu::BindGroupLayoutEntry {
+            binding: 3,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
+            count: None,
+        }
+    }
+
+    pub(crate) fn sample_view(&self) -> &wgpu::TextureView {
         if self.active {
             if let Some(targets) = self
                 .compute
                 .as_ref()
                 .and_then(|compute| compute.targets.as_ref())
             {
-                return &targets.sample_group;
+                return &targets.visibility;
             }
         }
         &self.fallback

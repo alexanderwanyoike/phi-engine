@@ -11,6 +11,7 @@ mod gpu_skin_buffer;
 mod headless;
 mod image_texture;
 mod joint_buffer;
+mod lighting_bindings;
 mod local_light_gpu;
 mod mesh_draw;
 mod mesh_store;

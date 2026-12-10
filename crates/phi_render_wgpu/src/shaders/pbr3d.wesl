@@ -29,7 +29,7 @@ var<uniform> scene: Scene3DUniform;
 var<uniform> lights: array<LocalLightGpu, 256>;
 
 @if(full_level)
-@group(3) @binding(0)
+@group(2) @binding(3)
 var ao_visibility: texture_2d<f32>;
 
 struct InstanceIn {

@@ -8,6 +8,7 @@ use phi_render::{FrameDesc, RenderLevel, SkinningError, Vertex3D, MAX_FRAME_LIGH
 
 use crate::ambient_occlusion::AoPass;
 use crate::engine_shaders::EngineShaders;
+use crate::lighting_bindings::LightingBindings;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
@@ -56,6 +57,7 @@ pub struct Pass3D {
     joints: JointBuffer,
     pbr_pipelines: [[[SampledPipeline; 3]; 2]; 2],
     shadows: ShadowPass,
+    lighting: LightingBindings,
     ao: Option<AoPass>,
     level: RenderLevel,
 
@@ -224,16 +226,14 @@ impl Pass3D {
                 &mesh_vertices,
             )
         });
+        let lighting = LightingBindings::new(device, &shadows, ao.as_ref());
         let pbr_pipelines = [false, true].map(|skinned| {
             let variant = usize::from(skinned);
-            let mut shadowed_scene_layout = vec![
+            let shadowed_scene_layout = [
                 Some(&scene_bindings.layouts[variant]),
                 forward_bgl,
-                Some(&shadows.sample_layout),
+                Some(&lighting.layout),
             ];
-            if let Some(ao) = &ao {
-                shadowed_scene_layout.push(Some(&ao.sample_layout));
-            }
             let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_pbr3d_layout"),
                 bind_group_layouts: &shadowed_scene_layout,
@@ -305,6 +305,7 @@ impl Pass3D {
             joints,
             pbr_pipelines,
             shadows,
+            lighting,
             ao,
             level: shaders.level,
             instance_buf,
@@ -348,6 +349,8 @@ impl Pass3D {
         if let Some(ao) = &mut self.ao {
             ao.prepare(device, queue, frame, size, (view, proj));
         }
+        self.lighting
+            .refresh(device, &self.shadows, self.ao.as_ref());
 
         let mut lights = [LocalLightGpu::zeroed(); MAX_FRAME_LIGHTS];
         for (slot, light) in lights.iter_mut().zip(frame.local_lights()) {
@@ -409,10 +412,7 @@ impl Pass3D {
         if let Some(bg) = forward_bg {
             rpass.set_bind_group(1, bg, &[]);
         }
-        rpass.set_bind_group(2, &self.shadows.sample_group, &[]);
-        if let Some(ao) = &self.ao {
-            rpass.set_bind_group(3, ao.sample_group(), &[]);
-        }
+        rpass.set_bind_group(2, &self.lighting.group, &[]);
         rpass.set_vertex_buffer(1, self.instance_buf.slice(..));
         for draw in draw_ranges {
             rpass.set_pipeline(
