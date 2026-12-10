@@ -6,6 +6,7 @@ mod animation_error;
 mod animation_target;
 mod animator;
 mod animator_state;
+mod bone_attachment;
 mod bone_path_id;
 mod bone_track;
 mod collider_command;
@@ -45,6 +46,7 @@ mod prefab_instance;
 mod prefab_instance_node;
 mod prefab_library;
 mod prefab_placement;
+mod prepared_attachments;
 mod prepared_images;
 mod prepared_meshes;
 mod prepared_models;
@@ -79,6 +81,7 @@ pub use animation_error::AnimationError;
 pub use animation_target::AnimationTarget;
 pub use animator::Animator;
 pub use animator_state::AnimatorState;
+pub use bone_attachment::BoneAttachment;
 pub use bone_path_id::BonePathId;
 pub use bone_track::BoneTrack;
 pub use command::{
@@ -132,6 +135,7 @@ pub use prefab_instance::PrefabInstance;
 pub use prefab_instance_node::PrefabInstanceNode;
 pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
 pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
+pub use prepared_attachments::BoneAttachmentError;
 pub use render_pose_3d::RenderPose3D;
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,

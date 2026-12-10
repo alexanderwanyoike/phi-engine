@@ -1,4 +1,5 @@
 use crate::model_placement::spawn_prepared_model;
+use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
 use std::sync::Arc;
@@ -52,9 +53,18 @@ pub(crate) struct PreparedPrefab {
     path: ProjectPath,
     prefab: Arc<PrefabDocument>,
     root: Option<Box<EntityNode>>,
+    attachments: PreparedAttachments,
 }
 
 impl PreparedPrefab {
+    pub(crate) fn prepare_attachments(
+        &mut self,
+        models: &PreparedModels,
+    ) -> Result<(), SceneError> {
+        self.attachments = PreparedAttachments::for_prefab(self.prefab.root(), models)?;
+        Ok(())
+    }
+
     pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         self.prefab.model_instances()
     }
@@ -112,10 +122,11 @@ pub fn spawn_prefab(
     let layers = world
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
-    let prepared = prepare_prefab(library, instance, Some(layers))?;
+    let mut prepared = prepare_prefab(library, instance, Some(layers))?;
     let images = PreparedImages::new(world, prepared.sprite_files())?;
     let meshes = PreparedMeshes::new(world, prepared.asset_paths())?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
+    prepared.prepare_attachments(&models)?;
     Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])
 }
 
@@ -209,6 +220,7 @@ pub(crate) fn prepare_prefab(
         path,
         prefab: Arc::clone(prefab),
         root: overridden_root,
+        attachments: PreparedAttachments::default(),
     })
 }
 
@@ -224,7 +236,9 @@ pub(crate) fn spawn_prepared_prefab(
     let nodes = prepared.prefab.nodes();
     let mut spawned = Vec::new();
     let mut node_entities = Vec::with_capacity(nodes.len());
+    let mut starts = Vec::with_capacity(nodes.len());
     for (index, node) in nodes.into_iter().enumerate() {
+        starts.push(spawned.len());
         let parent = node
             .parent_index
             .map(|index| node_entities[index])
@@ -261,7 +275,7 @@ pub(crate) fn spawn_prepared_prefab(
             path: prepared.path.as_str().to_owned(),
         },
     );
-    spawned
+    prepared.attachments.attach(world, &starts, spawned, parent)
 }
 
 fn apply_root_changes(world: &mut World, root: Entity, instance: &PrefabInstanceNode) {

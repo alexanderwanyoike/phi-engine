@@ -247,6 +247,8 @@ pub enum SceneCommandResult {
 #[derive(Debug, Error)]
 pub enum SceneError {
     #[error(transparent)]
+    BoneAttachment(#[from] crate::BoneAttachmentError),
+    #[error(transparent)]
     Animation(#[from] AnimationError),
     #[error("the world has no asset store for mesh {0}")]
     MeshAssetStore(String),

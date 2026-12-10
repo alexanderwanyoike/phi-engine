@@ -10,6 +10,7 @@ use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSetting
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
+use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
@@ -211,7 +212,7 @@ impl SceneDocument {
         self.validate_physics(layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
-        let prefabs = self.prepare_prefabs(library, layers)?;
+        let mut prefabs = self.prepare_prefabs(library, layers)?;
         let sprites = self
             .nodes()
             .filter_map(|(path, node)| match node {
@@ -231,12 +232,18 @@ impl SceneDocument {
                 .into_iter()
                 .chain(prefabs.iter().flat_map(PreparedPrefab::model_instances)),
         )?;
+        for prefab in &mut prefabs {
+            prefab.prepare_attachments(&models)?;
+        }
+        let attachments =
+            PreparedAttachments::for_scene(&self.entities, &models).map_err(SceneError::from)?;
         Ok(PreparedScene {
             doc: self,
             prefabs,
             images,
             meshes,
             models,
+            attachments,
         })
     }
 }
@@ -248,6 +255,7 @@ pub struct PreparedScene<'a> {
     images: PreparedImages,
     meshes: PreparedMeshes,
     models: PreparedModels,
+    attachments: PreparedAttachments,
 }
 
 impl PreparedScene<'_> {
@@ -263,6 +271,7 @@ impl PreparedScene<'_> {
             &self.images,
             &self.meshes,
             &self.models,
+            &self.attachments,
         ))
     }
 }
@@ -283,6 +292,7 @@ fn load_prepared_scene(
     images: &PreparedImages,
     meshes: &PreparedMeshes,
     models: &PreparedModels,
+    attachments: &PreparedAttachments,
 ) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -303,10 +313,12 @@ fn load_prepared_scene(
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();
+    let mut starts = Vec::new();
     let mut prefabs = prefabs.into_iter();
     let mut pending: Vec<(&SceneNode, Option<Entity>)> =
         doc.entities.iter().rev().map(|node| (node, None)).collect();
     while let Some((node, parent)) = pending.pop() {
+        starts.push(spawned.len());
         match node {
             SceneNode::Entity(node) => {
                 let entity = world.spawn();
@@ -341,6 +353,7 @@ fn load_prepared_scene(
             }
         }
     }
+    let spawned = attachments.attach(world, &starts, spawned, None);
     propagate_transforms(world);
     world.resource_or_default::<SceneRevision>().record_load();
     world.send_event(SceneLoaded);

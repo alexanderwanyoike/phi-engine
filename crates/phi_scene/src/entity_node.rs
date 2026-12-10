@@ -6,8 +6,9 @@ use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, 
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    Body, CharacterBody, Children, Collider2D, Collider3D, MeshFile, MeshFileSource,
-    NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight, SpriteFile,
+    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
+    MeshFileSource, NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight,
+    SpriteFile,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -32,6 +33,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub sprite2d: Option<SpriteFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bone_attachment: Option<BoneAttachment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mesh3d: Option<MeshFile>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -102,6 +105,7 @@ impl<Child> EntityNode<Child> {
             transform2d: self.transform2d,
             sprite2d: self.sprite2d,
             transform3d: self.transform3d,
+            bone_attachment: self.bone_attachment,
             mesh3d: self.mesh3d,
             not_shadow_caster: self.not_shadow_caster,
             not_shadow_receiver: self.not_shadow_receiver,
@@ -129,6 +133,7 @@ impl EntityNode {
                 .copied()
                 .map(|sprite| sprite.to_file(world)),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
+            bone_attachment: None,
             mesh3d: world
                 .get_component::<Mesh3D>(entity)
                 .copied()

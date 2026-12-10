@@ -5,6 +5,7 @@ use crate::{prepared_models::PreparedModel, BonePathId, Mesh3D, ModelInstanceNod
 
 pub(crate) struct ModelPlacementNode {
     pub parent_index: Option<usize>,
+    pub source_node: bool,
     pub name: Option<String>,
     pub tag: Option<String>,
     pub transform: Transform3D,
@@ -28,6 +29,7 @@ pub(crate) fn model_placement_nodes(
         .apply(Transform3D::default());
     let mut expanded = vec![ModelPlacementNode {
         parent_index: None,
+        source_node: false,
         name: instance.name.clone(),
         tag: instance.tag.clone(),
         transform,
@@ -47,6 +49,7 @@ pub(crate) fn model_placement_nodes(
         indices.push(index);
         expanded.push(ModelPlacementNode {
             parent_index: Some(parent_index),
+            source_node: true,
             name: Some(node.name.clone()),
             tag: None,
             transform: node.transform,
@@ -67,6 +70,7 @@ pub(crate) fn model_placement_nodes(
                 }
                 expanded.push(ModelPlacementNode {
                     parent_index: Some(index),
+                    source_node: false,
                     name: Some(format!("{}.primitive{primitive}", node.name)),
                     tag: None,
                     transform: Transform3D::default(),

@@ -41,6 +41,20 @@ pub(crate) fn validate_physics_entity(
     entity: &EntityNode,
     path: &str,
 ) -> Result<(), ScenePhysicsError> {
+    if entity.bone_attachment.is_some() {
+        for (field, present) in [
+            ("body", entity.body.is_some()),
+            ("character_body", entity.character_body.is_some()),
+        ] {
+            if present {
+                return Err(ScenePhysicsError::new(
+                    path,
+                    field,
+                    "a bone attachment cannot have a physics body",
+                ));
+            }
+        }
+    }
     if entity.collider2d.is_some() && entity.collider3d.is_some() {
         return Err(ScenePhysicsError::new(
             path,
