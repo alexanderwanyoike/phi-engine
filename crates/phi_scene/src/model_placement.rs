@@ -86,6 +86,7 @@ pub(crate) fn spawn_prepared_model(
             spawned[0],
             Animator {
                 model: instance.model.clone(),
+                main: None,
             },
         );
     }

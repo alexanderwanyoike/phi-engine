@@ -9,6 +9,7 @@ license.workspace = true
 phi_core.workspace = true
 phi_asset.workspace = true
 phi_scene.workspace = true
+phi_animation.workspace = true
 phi_input.workspace = true
 phi_ui.workspace = true
 phi_audio.workspace = true

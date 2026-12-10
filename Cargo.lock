@@ -2666,6 +2666,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "phi_animation"
 version = "0.6.0"
 dependencies = [
+ "glam 0.29.3",
  "gltf-json",
  "phi_asset",
  "phi_core",
@@ -2733,6 +2734,7 @@ dependencies = [
  "etcetera",
  "js-sys",
  "notify-debouncer-mini",
+ "phi_animation",
  "phi_asset",
  "phi_audio",
  "phi_core",

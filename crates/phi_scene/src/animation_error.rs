@@ -1,0 +1,41 @@
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum AnimationError {
+    #[error("entity {0} has no Animator")]
+    NoAnimator(u64),
+    #[error("Animator.play needs {0} to be loaded first. Call Assets.preload(['{0}']).")]
+    SourceNotReady(String),
+    #[error("Animator.play found no clip {clip} in {file}. It has {available}.")]
+    UnknownClip {
+        clip: String,
+        file: String,
+        available: String,
+    },
+    #[error("Animator.play found no track of {clip} in {file} that matches {model}.")]
+    NoMatchingTrack {
+        clip: String,
+        file: String,
+        model: String,
+    },
+    #[error("Animator.play found ambiguous path {path} for clip {clip} in {model}.")]
+    AmbiguousPath {
+        clip: String,
+        path: String,
+        model: String,
+    },
+    #[error("Animator.play needs a speed of 0 or more, such as 1.2. It got {0}.")]
+    InvalidSpeed(f32),
+    #[error("Animator.play needs a crossfade of 0 seconds or more, such as 0.1. It got {0}.")]
+    InvalidCrossfade(f32),
+    #[error("Animator.play crossfade is not yet supported.")]
+    CrossfadeNotSupported,
+    #[error("Animator.play needs a time from 0 to {length} seconds for {clip}, such as 0. It got {time}.")]
+    InvalidTime {
+        clip: String,
+        length: f32,
+        time: f32,
+    },
+    #[error("animation clip {0} is not ready")]
+    ClipNotReady(String),
+}

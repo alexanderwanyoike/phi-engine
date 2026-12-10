@@ -1,7 +1,8 @@
-use crate::ModelPath;
+use crate::{ModelPath, PlayingClip};
 
-/// Identifies the model whose nodes can be animated.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Identifies the model and its active animation.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Animator {
     pub model: ModelPath,
+    pub main: Option<PlayingClip>,
 }

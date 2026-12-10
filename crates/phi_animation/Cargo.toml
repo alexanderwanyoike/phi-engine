@@ -16,3 +16,4 @@ phi_asset.workspace = true
 serde_json.workspace = true
 tracing-subscriber.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }
+glam.workspace = true
