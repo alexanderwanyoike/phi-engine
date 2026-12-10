@@ -28,7 +28,7 @@ fn animation_cli_sends_the_exact_rpc_fields() {
             "animation.play",
             json!({
                 "id":7, "clip":"Bend", "from":"assets/models/body.glb",
-                "time":0.25, "speed":0, "crossfade":0.5, "loop":true
+                "time":0.25, "speed":0.0, "crossfade":0.5, "loop":true
             })
         )
     );
