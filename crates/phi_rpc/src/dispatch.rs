@@ -188,11 +188,14 @@ impl RpcDispatcher {
         params: Value,
     ) -> Result<Value, RpcErrorObject> {
         validate_rpc_params(method, &params)?;
-        self.dispatch_validated(app, method, object_params(params))
-            .map_err(|message| RpcErrorObject {
-                code: -32000,
-                message,
-            })
+        let params = object_params(params);
+        match method {
+            "animation.play" => crate::animation::play(&mut app.world, params),
+            "animation.state" => crate::animation::state(&app.world, params),
+            _ => self
+                .dispatch_validated(app, method, params)
+                .map_err(RpcErrorObject::server_error),
+        }
     }
 
     fn dispatch_validated(
@@ -247,8 +250,6 @@ impl RpcDispatcher {
                 serde_json::to_value(snapshot_tree(&app.world).map_err(|error| error.to_string())?)
                     .map_err(|error| error.to_string())
             }
-            "animation.play" => crate::animation::play(&mut app.world, params),
-            "animation.state" => crate::animation::state(&app.world, params),
             "scene.spawn" => {
                 let spawn: SpawnEntityArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid spawn args: {e}"))?;
