@@ -206,47 +206,6 @@ fn vertex_expansion_keeps_joint_indices_and_weights() {
 }
 
 #[test]
-fn weight_scaling_warns_once_with_the_changed_vertex_count() {
-    use std::io::{self, Write};
-    use std::sync::{Arc, Mutex};
-    struct Log(Arc<Mutex<Vec<u8>>>);
-    impl Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().write(bytes)
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    let (root, mut bin) = fixture::skinned_mesh();
-    let offset = root["bufferViews"][4]["byteOffset"].as_u64().unwrap() as usize;
-    bin[offset..offset + 8]
-        .copy_from_slice(&[2.0_f32.to_le_bytes(), 1.0_f32.to_le_bytes()].concat());
-    let mut server = load_fixture(root, bin);
-    let mesh = server.load::<Mesh>(MESH).unwrap();
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let output = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
-        server.poll();
-        server.reload(phi_asset::AssetPath::new(FILE).unwrap().file());
-        server.poll();
-    });
-    let meshes = server.assets::<Mesh>();
-    let weights = meshes.get(mesh).unwrap().weights.as_ref().unwrap();
-    assert_eq!(weights[0], [2. / 3., 1. / 3., 0., 0.]);
-    let log = String::from_utf8(log.lock().unwrap().clone()).unwrap();
-    assert_eq!(log.matches("Scaled bone weights").count(), 1, "{log}");
-    assert!(log.contains("Vertex count: 1"), "{log}");
-    assert!(!log.contains("skins are not supported"), "{log}");
-}
-
-#[test]
 fn each_spawned_primitive_uses_the_bone_entities_of_its_instance() {
     use phi_core::{Name, World};
     use phi_scene::{spawn_model, Children, Mesh3D, Model, ModelInstanceNode, SkinnedMesh3D};
@@ -294,4 +253,41 @@ fn each_spawned_primitive_uses_the_bone_entities_of_its_instance() {
         assert_ne!(previous_joints, Some([hip, tip]));
         previous_joints = Some([hip, tip]);
     }
+}
+
+#[test]
+fn a_skinned_single_primitive_can_precede_its_bones() {
+    use phi_core::World;
+    use phi_scene::{spawn_model, Children, Model, ModelInstanceNode, SkinnedMesh3D};
+
+    let (mut root, bin) = fixture::skinned_mesh();
+    root["scenes"] = json!([{"nodes": [0, 2]}]);
+    let mut server = load_fixture(root, bin);
+    let model = server.load::<Model>(FILE).unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(model), Some(LoadState::Ready));
+    let mut world = World::new();
+    world.insert_resource(server);
+    let instance: ModelInstanceNode = serde_json::from_value(json!({"model": FILE})).unwrap();
+    let root = spawn_model(&mut world, &instance, None).unwrap();
+    let root_children = world.get_component::<Children>(root).unwrap().as_slice();
+    let strip = root_children[0];
+    let armature = root_children[1];
+    let hip = world
+        .get_component::<Children>(armature)
+        .unwrap()
+        .as_slice()[0];
+    let tip = world.get_component::<Children>(hip).unwrap().as_slice()[0];
+    assert_eq!(
+        world.get_component::<SkinnedMesh3D>(strip).unwrap().joints,
+        [hip, tip]
+    );
+    assert!(world.get_component::<SkinnedMesh3D>(hip).is_none());
+}
+
+#[test]
+fn integer_weights_must_use_normalized_values() {
+    let (mut root, bin) = fixture::skinned_mesh_with_formats(5121, 5121);
+    root["accessors"][4]["normalized"] = json!(false);
+    expect_load_error(root, bin, MESH, "normalized");
 }

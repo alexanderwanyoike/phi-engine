@@ -5,9 +5,7 @@ pub fn skinned_mesh() -> (Value, Vec<u8>) {
 }
 
 pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, Vec<u8>) {
-    let mut bin = Vec::new();
-    let mut views = Vec::new();
-    let mut accessors = Vec::new();
+    let mut buffers = FixtureBuffers::default();
     let positions = (0..6).flat_map(|row| {
         [
             [-0.5_f32, row as f32 * 0.5, 0.0],
@@ -18,23 +16,11 @@ pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, V
         .flatten()
         .flat_map(f32::to_le_bytes)
         .collect::<Vec<_>>();
-    push_accessor(
-        &mut bin,
-        &mut views,
-        &mut accessors,
-        bytes,
-        5126,
-        "VEC3",
-        12,
-        false,
-    );
-    accessors[0]["min"] = json!([-0.5, 0., 0.]);
-    accessors[0]["max"] = json!([0.5, 2.5, 0.]);
+    buffers.push(bytes, 5126, "VEC3", 12, false);
+    buffers.accessors[0]["min"] = json!([-0.5, 0., 0.]);
+    buffers.accessors[0]["max"] = json!([0.5, 2.5, 0.]);
     let normals = [0.0_f32, 0., 1.].repeat(12);
-    push_accessor(
-        &mut bin,
-        &mut views,
-        &mut accessors,
+    buffers.push(
         normals.into_iter().flat_map(f32::to_le_bytes).collect(),
         5126,
         "VEC3",
@@ -45,10 +31,7 @@ pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, V
         let a = row * 2;
         [a, a + 1, a + 3, a, a + 3, a + 2]
     });
-    push_accessor(
-        &mut bin,
-        &mut views,
-        &mut accessors,
+    buffers.push(
         indices.flat_map(u16::to_le_bytes).collect(),
         5123,
         "SCALAR",
@@ -62,16 +45,7 @@ pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, V
         5123 => joints.into_iter().flat_map(u16::to_le_bytes).collect(),
         _ => panic!("unsupported fixture joint format"),
     };
-    push_accessor(
-        &mut bin,
-        &mut views,
-        &mut accessors,
-        joint_bytes,
-        joint_type,
-        "VEC4",
-        12,
-        false,
-    );
+    buffers.push(joint_bytes, joint_type, "VEC4", 12, false);
     let weights = (0..12).flat_map(|vertex| match vertex / 2 {
         0 | 1 => [1.0_f32, 0., 0., 0.],
         2 => [0.5, 0.5, 0., 0.],
@@ -87,24 +61,12 @@ pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, V
             .collect(),
         _ => panic!("unsupported fixture weight format"),
     };
-    push_accessor(
-        &mut bin,
-        &mut views,
-        &mut accessors,
-        weight_bytes,
-        weight_type,
-        "VEC4",
-        12,
-        weight_type != 5126,
-    );
+    buffers.push(weight_bytes, weight_type, "VEC4", 12, weight_type != 5126);
     let binds = [
         glam::Mat4::IDENTITY,
         glam::Mat4::from_translation(glam::Vec3::new(0., -1., 0.)),
     ];
-    push_accessor(
-        &mut bin,
-        &mut views,
-        &mut accessors,
+    buffers.push(
         binds
             .into_iter()
             .flat_map(|matrix| {
@@ -119,6 +81,11 @@ pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, V
         2,
         false,
     );
+    let FixtureBuffers {
+        bin,
+        views,
+        accessors,
+    } = buffers;
     let file = json!({
         "asset": {"version": "2.0"},
         "scene": 0,
@@ -138,20 +105,28 @@ pub fn skinned_mesh_with_formats(joint_type: u32, weight_type: u32) -> (Value, V
     (file, bin)
 }
 
-fn push_accessor(
-    bin: &mut Vec<u8>,
-    views: &mut Vec<Value>,
-    accessors: &mut Vec<Value>,
-    bytes: Vec<u8>,
-    component_type: u32,
-    kind: &str,
-    count: usize,
-    normalized: bool,
-) {
-    while !bin.len().is_multiple_of(4) {
-        bin.push(0);
+#[derive(Default)]
+struct FixtureBuffers {
+    bin: Vec<u8>,
+    views: Vec<Value>,
+    accessors: Vec<Value>,
+}
+
+impl FixtureBuffers {
+    fn push(
+        &mut self,
+        bytes: Vec<u8>,
+        component_type: u32,
+        kind: &str,
+        count: usize,
+        normalized: bool,
+    ) {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        self.views
+            .push(json!({"buffer": 0, "byteOffset": self.bin.len(), "byteLength": bytes.len()}));
+        self.bin.extend(bytes);
+        self.accessors.push(json!({"bufferView": self.views.len()-1, "componentType": component_type, "count": count, "type": kind, "normalized": normalized}));
     }
-    views.push(json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": bytes.len()}));
-    bin.extend(bytes);
-    accessors.push(json!({"bufferView": views.len()-1, "componentType": component_type, "count": count, "type": kind, "normalized": normalized}));
 }
