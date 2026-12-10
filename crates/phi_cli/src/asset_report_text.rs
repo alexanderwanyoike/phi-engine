@@ -20,17 +20,20 @@ pub fn report_text(report: &ModelReport) -> String {
     if let Some(scene) = &report.scene {
         writeln!(
             text,
-            "{}: {} meshes, {} skins, {} clips",
-            scene.label, scene.meshes, scene.skins, scene.clips
+            "{}: {}, {}, {}",
+            scene.label,
+            item_count(scene.meshes, "mesh", "meshes"),
+            item_count(scene.skins, "skin", "skins"),
+            item_count(scene.clips, "clip", "clips")
         )
         .unwrap();
     } else {
         writeln!(
             text,
-            "No scene: {} meshes, {} skins, {} clips",
-            report.meshes.len(),
-            report.skins.len(),
-            report.clips.len()
+            "No scene: {}, {}, {}",
+            item_count(report.meshes.len(), "mesh", "meshes"),
+            item_count(report.skins.len(), "skin", "skins"),
+            item_count(report.clips.len(), "clip", "clips")
         )
         .unwrap();
     }
@@ -155,6 +158,11 @@ pub fn report_text(report: &ModelReport) -> String {
         }
     }
     text
+}
+
+fn item_count(count: usize, singular: &str, plural: &str) -> String {
+    let noun = if count == 1 { singular } else { plural };
+    format!("{count} {noun}")
 }
 
 fn write_tree(text: &mut String, included: &[ModelBoneReport], all: &[ModelBoneReport]) {

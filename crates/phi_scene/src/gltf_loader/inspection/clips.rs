@@ -51,8 +51,13 @@ pub(super) fn read(
                 .map_err(|error| invalid(&labelled, error))?;
             for motion in &root_motion {
                 if motion.distance > f64::from(0.05_f32) {
+                    let subject = if root_motion.len() > 1 {
+                        format!("{name} ({})", motion.skin)
+                    } else {
+                        name.clone()
+                    };
                     warnings.push(format!(
-                        "{name}: the root bone {} moves {:.2} m. Phi plays root motion as the file gives it. Make locomotion clips in place.",
+                        "{subject}: the root bone {} moves {:.2} m. Phi plays root motion as the file gives it. Make locomotion clips in place.",
                         motion.joint, motion.distance
                     ));
                 }
