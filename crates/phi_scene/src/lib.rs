@@ -159,7 +159,9 @@ pub use scene_source::SceneSourcePath;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use skin::{Skin, MAX_JOINTS};
 pub use skinned_mesh::SkinnedMesh3D;
-pub use snapshot::{snapshot_entities, EntitySnapshot};
+pub use snapshot::{
+    snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
+};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
     render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,
