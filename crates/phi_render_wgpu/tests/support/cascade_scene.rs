@@ -26,6 +26,7 @@ pub fn frame() -> FrameDesc {
         material,
         not_shadow_caster: false,
         not_shadow_receiver: false,
+        skin: None,
     });
     for (z, length) in [
         (-2.5, 3.0),
@@ -45,6 +46,7 @@ pub fn frame() -> FrameDesc {
             material,
             not_shadow_caster: false,
             not_shadow_receiver: false,
+            skin: None,
         });
     }
     frame

@@ -12,6 +12,7 @@ fn cube(position: Vec3, scale: Vec3, rotation: Quat) -> MeshInstanceDesc {
         material: Material3D::default(),
         not_shadow_caster: false,
         not_shadow_receiver: false,
+        skin: None,
     }
 }
 
@@ -102,6 +103,7 @@ fn a_light_just_above_the_top_of_a_pyramid_reaches_it() {
         material: Material3D::default(),
         not_shadow_caster: false,
         not_shadow_receiver: false,
+        skin: None,
     };
     let lights = [light(Vec3::new(0.0, 1.0, 0.0), 4.0, 0.5)];
 

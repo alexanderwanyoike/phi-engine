@@ -40,6 +40,7 @@ fn layer(color: Color, mode: AlphaMode, alpha: f32, z: f32) -> MeshInstanceDesc 
         },
         not_shadow_caster: true,
         not_shadow_receiver: true,
+        skin: None,
     }
 }
 

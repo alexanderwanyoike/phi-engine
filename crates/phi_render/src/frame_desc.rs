@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use phi_core::Mat4;
 use phi_scene::{DebugLines, Environment, PostProcessSettings};
 
 use crate::{
@@ -22,6 +23,8 @@ pub struct FrameDesc {
     pub spot_lights: Vec<SpotLightDesc>,
     /// The visible meshes that have a position, in the order of the world.
     pub meshes: Vec<MeshInstanceDesc>,
+    /// World-space joint matrices of the visible skins.
+    pub joint_matrices: Vec<Mat4>,
     /// The visible sprites, from the lowest `z` to the highest, then by entity ID.
     /// The renderer draws them in this order.
     pub sprites: Vec<SpriteDesc>,

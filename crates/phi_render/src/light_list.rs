@@ -2,9 +2,11 @@
 //! Godot Engine 4.4-stable (`drivers/gles3/rasterizer_scene_gles3.cpp`), MIT license.
 //! THIRD_PARTY.md gives the entry, and docs/RENDERING.md gives the differences.
 
-use glam::{Mat3, Vec3};
+use glam::Vec3;
 
-use crate::{FrameDesc, LocalLightDesc, MeshInstanceDesc, RenderAssets};
+use crate::{
+    mesh_instance_desc::transform_box, FrameDesc, LocalLightDesc, MeshInstanceDesc, RenderAssets,
+};
 
 /// The combined point and spot light limit for a frame.
 pub const MAX_FRAME_LIGHTS: usize = 256;
@@ -64,11 +66,7 @@ impl LightList {
 /// The smallest box along the world axes that holds the box of the primitive after the
 /// transform of the mesh.
 fn world_box(mesh: &MeshInstanceDesc, assets: &RenderAssets) -> Option<(Vec3, Vec3)> {
-    let (min, max) = mesh.bounds(assets)?;
-    let centre = mesh.transform.transform_point3((min + max) * 0.5);
-    let axes = Mat3::from_mat4(mesh.transform);
-    let half = axes.abs() * ((max - min) * 0.5);
-    Some((centre - half, centre + half))
+    Some(transform_box(mesh.bounds(assets)?, mesh.transform))
 }
 
 fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
