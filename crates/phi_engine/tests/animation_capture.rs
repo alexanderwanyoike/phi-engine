@@ -462,3 +462,44 @@ fn mcp_plays_an_unloaded_external_clip_and_lists_the_animator() {
         state
     );
 }
+
+#[test]
+fn rpc_and_mcp_return_invalid_params_for_animation_ranges() {
+    use phi_mcp::McpServer;
+    let mut app = animated_strip();
+    let id = app.world.query::<Animator>()[0].0.to_u64();
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = RpcDispatcher::new(640, 400, ProjectFolder::new(folder.path()));
+    let mut mcp = McpServer::new(640, 400, ProjectFolder::new(folder.path()));
+    let idle = rpc
+        .dispatch(&mut app, "animation.state", json!({"id":id}))
+        .unwrap();
+    for (field, value) in [
+        ("time", 2.0),
+        ("time", 1e100),
+        ("speed", 1e100),
+        ("crossfade", 1e100),
+    ] {
+        let mut args = json!({"id":id,"clip":"Bend"});
+        args[field] = json!(value);
+        let error = rpc
+            .dispatch_with_code(&mut app, "animation.play", args.clone())
+            .unwrap_err();
+        assert_eq!(error.code, -32602, "{field}: {}", error.message);
+        let response = mcp
+            .handle_message(
+                &mut app,
+                json!({
+                    "jsonrpc":"2.0", "id":1, "method":"tools/call",
+                    "params":{"name":"animation_play_clip","arguments":args}
+                }),
+            )
+            .unwrap();
+        assert_eq!(response["error"]["code"], -32602, "{response}");
+        assert_eq!(
+            rpc.dispatch(&mut app, "animation.state", json!({"id":id}))
+                .unwrap(),
+            idle
+        );
+    }
+}
