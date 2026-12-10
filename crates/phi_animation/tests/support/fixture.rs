@@ -150,7 +150,7 @@ pub fn model_glb_named(length: f32, name: &str) -> Vec<u8> {
     glb::glb(root, bin)
 }
 
-fn external_glb(nonmatching: bool) -> Vec<u8> {
+pub fn external_glb(nonmatching: bool) -> Vec<u8> {
     let (mut root, mut bin) = clip_only::clip_only();
     if nonmatching {
         root["nodes"][1]["name"] = json!("Different armature");

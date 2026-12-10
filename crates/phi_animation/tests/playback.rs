@@ -387,3 +387,25 @@ fn playing_a_renamed_clip_after_reload_starts_the_new_name() {
     write_poses(&mut fixture.app.world).unwrap();
     assert_eq!(fixture.pose().position, Vec3::Y);
 }
+
+#[test]
+fn replay_validates_the_binding_after_the_clip_tracks_reload() {
+    let mut fixture = Fixture::new();
+    fixture.play(external_args(&fixture, MOVES)).unwrap();
+    fixture.app.tick(1.0 / 60.0);
+    let before = fixture.state();
+    fixture
+        .reader
+        .insert(MOVES, support::external_glb(true))
+        .unwrap();
+    let path = AssetPath::new(MOVES).unwrap();
+    let server = fixture.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(path.file());
+    server.poll();
+    let error = fixture
+        .play(external_args(&fixture, MOVES))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("no track"), "{error}");
+    assert_eq!(fixture.state(), before);
+}
