@@ -1,7 +1,10 @@
 use phi_core::{Entity, Transform3D, World};
-use phi_scene::{AnimationClip, AnimationTarget, Animator, BoneTrack, RenderPose3D};
+use phi_scene::{AnimationClip, AnimationTarget, Animator, BoneTrack, PlayingClip, RenderPose3D};
 
-use crate::{clock::render_time, sample_rotation, sample_vec3, PoseError, SamplingError};
+use crate::{
+    clock::render_time, pose_blend::PoseBlend, sample_rotation, sample_vec3, PoseError,
+    SamplingError,
+};
 
 fn sample(
     track: Option<&BoneTrack>,
@@ -27,24 +30,71 @@ fn sample(
     })
 }
 
+fn sample_playing(
+    playing: &PlayingClip,
+    clip: &AnimationClip,
+    target: &AnimationTarget,
+    fraction: Option<f32>,
+) -> Result<Transform3D, SamplingError> {
+    let time = fraction.map_or(playing.time.min(clip.length), |fraction| {
+        render_time(playing, clip.length, fraction)
+    });
+    sample(clip.tracks.get(&target.path), target.rest, time)
+}
+
+fn sample_animator<'a>(
+    animator: &Animator,
+    main: &PlayingClip,
+    clip: &AnimationClip,
+    target: &AnimationTarget,
+    fraction: Option<f32>,
+    lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip>,
+) -> Result<Transform3D, SamplingError> {
+    let fades = if fraction.is_some() {
+        &animator.render_fading
+    } else {
+        &animator.fading
+    };
+    let mut remaining = 1.0;
+    let mut blend = PoseBlend::default();
+    for fade in fades.iter().rev() {
+        let Some(clip) = lookup(&fade.playing) else {
+            continue;
+        };
+        let weight = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0));
+        if weight > 0.0 {
+            blend.add(
+                sample_playing(&fade.playing, clip, target, fraction)?,
+                weight,
+            );
+        }
+    }
+    if remaining == 1.0 {
+        return sample_playing(main, clip, target, fraction);
+    }
+    if remaining > 0.0 {
+        blend.add(sample_playing(main, clip, target, fraction)?, remaining);
+    }
+    blend.finish()
+}
+
 fn collect(world: &World, fraction: Option<f32>) -> Result<Vec<(Entity, Transform3D)>, PoseError> {
     let assets = AnimationClip::assets(world);
     let mut poses = Vec::new();
     for (entity, target) in world.query::<AnimationTarget>() {
-        let Some(main) = world
-            .get_component::<Animator>(target.animator)
-            .and_then(|animator| animator.main.as_ref())
-        else {
+        let Some(animator) = world.get_component::<Animator>(target.animator) else {
+            continue;
+        };
+        let Some(main) = &animator.main else {
             continue;
         };
         let Some(clip) = assets.get(main.clip) else {
             continue;
         };
-        let time = fraction.map_or(main.time.min(clip.length), |fraction| {
-            render_time(main, clip.length, fraction)
-        });
-        let pose = sample(clip.tracks.get(&target.path), target.rest, time)
-            .map_err(|source| PoseError { entity, source })?;
+        let pose = sample_animator(animator, main, clip, target, fraction, |playing| {
+            assets.get(playing.clip).map(AsRef::as_ref)
+        })
+        .map_err(|source| PoseError { entity, source })?;
         poses.push((entity, pose));
     }
     Ok(poses)

@@ -17,6 +17,7 @@ mod entity_node;
 mod environment;
 mod environment_patch;
 mod expanded_prefab_node;
+mod fading_clip;
 mod gltf_loader;
 mod hierarchy;
 mod image_asset;
@@ -93,6 +94,7 @@ pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use expanded_prefab_node::ExpandedPrefabNode;
+pub use fading_clip::FadingClip;
 pub use gltf_loader::GltfLoader;
 pub use hierarchy::{
     ancestors, descendants, despawn_tree, set_parent, ChildOf, Children, HierarchyError,
