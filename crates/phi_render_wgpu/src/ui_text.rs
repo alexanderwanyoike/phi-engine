@@ -1,10 +1,71 @@
+use std::sync::Arc;
+
+use glyphon::cosmic_text::Buffer;
 use glyphon::{
     Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
 };
-use phi_ui::{UiColor, UiFonts};
+use phi_ui::{ElementId, UiColor, UiFonts};
 
 use crate::ui_text_error::UiTextError;
 use phi_render::UiFrameDesc;
+
+struct CachedTextEntry {
+    layer: usize,
+    element: ElementId,
+    rect_bits: [u32; 4],
+    color_bits: [u32; 4],
+    /// Keeps the shaped buffer alive so `Arc::ptr_eq` cannot hit address reuse (ABA).
+    buffer: Arc<Buffer>,
+}
+
+struct CachedTextFrame {
+    size: (u32, u32),
+    layer_count: usize,
+    entries: Vec<CachedTextEntry>,
+}
+
+impl CachedTextFrame {
+    fn matches(&self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
+        if self.size != size {
+            return false;
+        }
+        let mut layer_count = 0usize;
+        let mut entry_idx = 0usize;
+        for (layer_idx, (layer, texts)) in ui.layers().enumerate() {
+            layer_count += 1;
+            for text in &layer.texts {
+                let Some(buffer) = texts.get(&text.element) else {
+                    return false;
+                };
+                let Some(cached) = self.entries.get(entry_idx) else {
+                    return false;
+                };
+                let rect_bits = [
+                    text.rect.x.to_bits(),
+                    text.rect.y.to_bits(),
+                    text.rect.width.to_bits(),
+                    text.rect.height.to_bits(),
+                ];
+                let color_bits = [
+                    text.color.r.to_bits(),
+                    text.color.g.to_bits(),
+                    text.color.b.to_bits(),
+                    text.color.a.to_bits(),
+                ];
+                if cached.layer != layer_idx
+                    || cached.element != text.element
+                    || cached.rect_bits != rect_bits
+                    || cached.color_bits != color_bits
+                    || !Arc::ptr_eq(&cached.buffer, buffer)
+                {
+                    return false;
+                }
+                entry_idx += 1;
+            }
+        }
+        layer_count == self.layer_count && entry_idx == self.entries.len()
+    }
+}
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
@@ -15,6 +76,8 @@ pub(crate) struct UiText {
     renderers: Vec<TextRenderer>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
+    cached: Option<CachedTextFrame>,
+    needs_trim: bool,
 }
 
 impl UiText {
@@ -33,7 +96,15 @@ impl UiText {
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
+            cached: None,
+            needs_trim: false,
         }
+    }
+
+    /// Clears prepared text state when the frame has no fonts so stale text is never drawn.
+    pub(crate) fn invalidate(&mut self) {
+        self.ready.clear();
+        self.cached = None;
     }
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
@@ -47,11 +118,35 @@ impl UiText {
         fonts: &mut UiFonts,
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
-        self.viewport.update(queue, Resolution { width, height });
-        while self.renderers.len() < ui.layers().count() {
+        if self
+            .cached
+            .as_ref()
+            .is_some_and(|cached| cached.matches(ui, (width, height)))
+        {
+            return Ok(());
+        }
+
+        let layer_count = ui.layers().count();
+        self.ready.clear();
+        self.cached = None;
+
+        while self.renderers.len() < layer_count {
             self.renderers
                 .push(new_text_renderer(&mut self.atlas, device));
         }
+
+        let has_any_text = ui.layers().any(|(layer, _)| !layer.texts.is_empty());
+        if !has_any_text {
+            self.ready.resize(layer_count, false);
+            self.cached = Some(CachedTextFrame {
+                size: (width, height),
+                layer_count,
+                entries: Vec::new(),
+            });
+            return Ok(());
+        }
+
+        self.viewport.update(queue, Resolution { width, height });
         let bounds = TextBounds {
             left: 0,
             top: 0,
@@ -59,19 +154,45 @@ impl UiText {
             bottom: height as i32,
         };
         let mut result = Ok(());
-        for ((layer, texts), renderer) in ui.layers().zip(&mut self.renderers) {
+        let mut snapshot = Vec::new();
+        for (layer_idx, ((layer, texts), renderer)) in
+            ui.layers().zip(&mut self.renderers).enumerate()
+        {
+            if layer.texts.is_empty() {
+                self.ready.push(false);
+                continue;
+            }
             let mut areas = Vec::with_capacity(layer.texts.len());
             for text in &layer.texts {
                 match texts.get(&text.element) {
-                    Some(buffer) => areas.push(TextArea {
-                        buffer,
-                        left: text.rect.x,
-                        top: text.rect.y,
-                        scale: 1.0,
-                        bounds,
-                        default_color: glyph_color(text.color),
-                        custom_glyphs: &[],
-                    }),
+                    Some(buffer) => {
+                        areas.push(TextArea {
+                            buffer,
+                            left: text.rect.x,
+                            top: text.rect.y,
+                            scale: 1.0,
+                            bounds,
+                            default_color: glyph_color(text.color),
+                            custom_glyphs: &[],
+                        });
+                        snapshot.push(CachedTextEntry {
+                            layer: layer_idx,
+                            element: text.element,
+                            rect_bits: [
+                                text.rect.x.to_bits(),
+                                text.rect.y.to_bits(),
+                                text.rect.width.to_bits(),
+                                text.rect.height.to_bits(),
+                            ],
+                            color_bits: [
+                                text.color.r.to_bits(),
+                                text.color.g.to_bits(),
+                                text.color.b.to_bits(),
+                                text.color.a.to_bits(),
+                            ],
+                            buffer: Arc::clone(buffer),
+                        });
+                    }
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
             }
@@ -88,6 +209,14 @@ impl UiText {
                 .map_err(UiTextError::from);
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
+        }
+        self.needs_trim = true;
+        if result.is_ok() {
+            self.cached = Some(CachedTextFrame {
+                size: (width, height),
+                layer_count,
+                entries: snapshot,
+            });
         }
         result
     }
@@ -106,11 +235,13 @@ impl UiText {
         }
     }
 
-    /// Lets the atlas remove the glyphs that this frame did not use. A text renderer keeps its
-    /// glyphs until the next `prepare`, so no layer is ready until the next frame prepares it.
+    /// Lets the atlas remove glyphs that the latest prepared frame did not use.
+    /// Skipped on cached frames so glyphs still referenced by cached renderers stay resident.
     pub(crate) fn finish_frame(&mut self) {
-        self.atlas.trim();
-        self.ready.clear();
+        if self.needs_trim {
+            self.atlas.trim();
+            self.needs_trim = false;
+        }
     }
 }
 

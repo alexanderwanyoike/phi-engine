@@ -14,7 +14,7 @@ use phi_ui::{UiFonts, UiStatus};
 use wgpu::util::DeviceExt;
 
 use crate::debug_line_pass::DebugLinePass;
-use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
+use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::SpriteBatch;
 use crate::sprite_pass::SpritePass;
@@ -768,18 +768,17 @@ impl HdrPipeline {
             label: Some("phi_frame_encoder"),
         });
 
-        let draw_ranges = (!frame.meshes.is_empty()).then(|| {
+        let has_3d = !frame.meshes.is_empty();
+        if has_3d {
             self.pass_3d.prepare(
                 device,
                 queue,
                 frame,
                 (self.targets.width, self.targets.height),
-            )
-        });
-        if let Some(ranges) = &draw_ranges {
-            self.pass_3d.draw_shadow(&mut encoder, ranges);
+            );
+            self.pass_3d.draw_shadow(&mut encoder);
             self.pass_3d.update_sky_light(&mut encoder);
-            self.pass_3d.draw_ao(&mut encoder, ranges);
+            self.pass_3d.draw_ao(&mut encoder);
         }
 
         if standard {
@@ -788,9 +787,9 @@ impl HdrPipeline {
             } else {
                 &self.targets.scene_view
             };
-            self.render_standard_scene(&mut encoder, scene_view, draw_ranges.as_deref(), &sprites);
+            self.render_standard_scene(&mut encoder, scene_view, has_3d, &sprites);
         } else {
-            self.render_full_scene(&mut encoder, frame, draw_ranges.as_deref(), &sprites);
+            self.render_full_scene(&mut encoder, frame, has_3d, &sprites);
         }
 
         if bloom_enabled {

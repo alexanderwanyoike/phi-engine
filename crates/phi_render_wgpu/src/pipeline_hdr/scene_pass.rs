@@ -1,6 +1,6 @@
 use phi_render::FrameDesc;
 
-use super::{HdrPipeline, MeshDrawRange, SpriteBatch};
+use super::{HdrPipeline, SpriteBatch};
 
 impl HdrPipeline {
     fn begin_3d_pass<'a>(
@@ -34,16 +34,15 @@ impl HdrPipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         scene_view: &wgpu::TextureView,
-        draw_ranges: Option<&[MeshDrawRange]>,
+        has_3d: bool,
         sprites: &SpriteBatch,
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
         let mut rpass = self.begin_3d_pass(encoder, scene_view, true);
-        if let Some(draw_ranges) = draw_ranges {
+        if has_3d {
             self.pass_3d.draw(
                 &mut rpass,
-                draw_ranges,
                 Some(&self.tonemap_bindings.group),
                 self.attachments.samples,
             );
@@ -67,15 +66,14 @@ impl HdrPipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         frame: &FrameDesc,
-        draw_ranges: Option<&[MeshDrawRange]>,
+        has_3d: bool,
         sprites: &SpriteBatch,
     ) {
-        let has_3d = draw_ranges.is_some();
-        if let Some(draw_ranges) = draw_ranges {
+        if has_3d {
             let mut rpass =
                 self.begin_3d_pass(encoder, &self.targets.scene_view, sprites.is_empty());
             self.pass_3d
-                .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
+                .draw(&mut rpass, None, self.attachments.samples);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)

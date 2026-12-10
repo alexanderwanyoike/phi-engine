@@ -56,7 +56,9 @@ pub use frame_stats_overlay::FrameStatsOverlay;
 pub use graphics_patch::GraphicsPatch;
 pub use graphics_settings::{AmbientOcclusion, GraphicsSettings, ShadowQuality};
 pub use image::RgbaImage;
-pub use light_list::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
+pub use light_list::{
+    mesh_world_box, LightList, PreparedLights, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS,
+};
 pub use local_light_desc::LocalLightDesc;
 pub use mesh_gen::{generate_primitive, primitive_bounds, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;

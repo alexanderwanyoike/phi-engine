@@ -1,10 +1,11 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
+use crate::frustum::Frustum;
 use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
 use crate::spot_shadow::{selected_spot_lights, SpotProjection, MAX_SPOT_SHADOWS};
-use crate::sun_projection::{cascade_depths, SunProjection, MAX_CASCADES};
+use crate::sun_projection::{cascade_depths, SunCascadeContext, MAX_CASCADES};
 
 const MAX_SHADOW_SLOTS: usize =
     MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT + MAX_SPOT_SHADOWS;
@@ -77,6 +78,7 @@ pub(crate) struct ShadowPass {
     atlas: wgpu::TextureView,
     size: u32,
     slots: Vec<ShadowSlot>,
+    slot_frustums: Vec<Frustum>,
 }
 
 impl ShadowPass {
@@ -188,6 +190,7 @@ impl ShadowPass {
             atlas,
             size,
             slots: Vec::with_capacity(MAX_SHADOW_SLOTS),
+            slot_frustums: Vec::with_capacity(MAX_SHADOW_SLOTS),
         }
     }
 
@@ -200,6 +203,7 @@ impl ShadowPass {
         aspect: f32,
     ) {
         self.slots.clear();
+        self.slot_frustums.clear();
         let quality = match frame.graphics.shadow_quality {
             ShadowQuality::Off => 0,
             ShadowQuality::Low => 1,
@@ -220,31 +224,35 @@ impl ShadowPass {
                     .extend(-camera_forward.dot(camera.position))
                     .to_array();
                 uniform.depth_bias = frame.sun.shadow_depth_bias;
-                for (index, depth) in cascade_depths(layout.sun_slot_count()).enumerate() {
-                    let Some(slot) = layout.sun_slot(index as u32) else {
-                        break;
-                    };
-                    let Some(projection) =
-                        SunProjection::fit(frame, aspect, depth.clone(), slot.side)
-                    else {
-                        break;
-                    };
-                    let clip_from_world = projection.clip_from_world.to_cols_array_2d();
-                    uniform.cascades[index] = CascadeUniform {
-                        clip_from_world,
-                        atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
-                        slot_side: slot.side as f32,
-                        normal_offset: projection.normal_offset(frame.sun.shadow_normal_bias),
-                        near: depth.start,
-                        far: depth.end,
-                        padding: [0.0; 2],
-                    };
-                    queue.write_buffer(
-                        &self.depth_buffers[index],
-                        0,
-                        bytemuck::bytes_of(&clip_from_world),
-                    );
-                    self.slots.push(slot);
+                if let Some(sun_context) = SunCascadeContext::new(frame) {
+                    for (index, depth) in cascade_depths(layout.sun_slot_count()).enumerate() {
+                        let Some(slot) = layout.sun_slot(index as u32) else {
+                            break;
+                        };
+                        let Some(projection) =
+                            sun_context.fit_cascade(aspect, depth.clone(), slot.side)
+                        else {
+                            break;
+                        };
+                        let clip_from_world = projection.clip_from_world.to_cols_array_2d();
+                        uniform.cascades[index] = CascadeUniform {
+                            clip_from_world,
+                            atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
+                            slot_side: slot.side as f32,
+                            normal_offset: projection.normal_offset(frame.sun.shadow_normal_bias),
+                            near: depth.start,
+                            far: depth.end,
+                            padding: [0.0; 2],
+                        };
+                        queue.write_buffer(
+                            &self.depth_buffers[index],
+                            0,
+                            bytemuck::bytes_of(&clip_from_world),
+                        );
+                        self.slots.push(slot);
+                        self.slot_frustums
+                            .push(Frustum::from_clip_from_world(projection.clip_from_world));
+                    }
                 }
                 uniform.cascade_count = self.slots.len() as u32;
             }
@@ -317,6 +325,8 @@ impl ShadowPass {
             bytemuck::bytes_of(&clip_from_world),
         );
         self.slots.push(slot);
+        self.slot_frustums
+            .push(Frustum::from_clip_from_world(projection));
         LocalMapUniform {
             clip_from_world,
             atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
@@ -351,6 +361,10 @@ impl ShadowPass {
 
     pub(crate) fn slot_count(&self) -> usize {
         self.slots.len()
+    }
+
+    pub(crate) fn slot_frustums(&self) -> &[Frustum] {
+        &self.slot_frustums
     }
 
     pub(crate) fn set_slot(&self, pass: &mut wgpu::RenderPass<'_>, index: usize) {

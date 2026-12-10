@@ -4,6 +4,7 @@ mod ambient_occlusion;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
+mod frustum;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;

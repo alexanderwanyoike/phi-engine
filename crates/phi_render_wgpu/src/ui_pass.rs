@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use crate::engine_shaders::EngineShaders;
 use phi_ui::UiFonts;
 
@@ -16,6 +18,8 @@ pub(crate) struct UiPass {
     screen_buf: wgpu::Buffer,
     screen_bg: wgpu::BindGroup,
     shape_buf: wgpu::Buffer,
+    shapes: Vec<UiShapeInstance>,
+    layer_ranges: Vec<Range<usize>>,
     text: UiText,
 }
 
@@ -98,6 +102,8 @@ impl UiPass {
             screen_buf,
             screen_bg,
             shape_buf: Self::create_shape_buf(device, FIRST_CAPACITY),
+            shapes: Vec::with_capacity(FIRST_CAPACITY),
+            layer_ranges: Vec::new(),
             text: UiText::new(device, queue, output_format),
         }
     }
@@ -125,10 +131,14 @@ impl UiPass {
     ) -> Result<(), UiTextError> {
         let prepared = match fonts {
             Some(fonts) => self.text.prepare(device, queue, ui, fonts, target.size),
-            None if ui.layers().any(|(layer, _)| !layer.texts.is_empty()) => {
-                Err(UiTextError::NoFonts)
+            None => {
+                self.text.invalidate();
+                if ui.layers().any(|(layer, _)| !layer.texts.is_empty()) {
+                    Err(UiTextError::NoFonts)
+                } else {
+                    Ok(())
+                }
             }
-            None => Ok(()),
         };
         let drawn = self.draw(device, queue, encoder, ui, target);
         self.text.finish_frame();
@@ -143,22 +153,25 @@ impl UiPass {
         ui: &UiFrameDesc,
         target: UiTarget<'_>,
     ) -> Result<(), glyphon::RenderError> {
-        let mut shapes = Vec::new();
-        let mut layer_ranges = Vec::with_capacity(ui.layers().count());
+        self.shapes.clear();
+        self.layer_ranges.clear();
         for (layer, _) in ui.layers() {
-            let start = shapes.len();
-            shapes.extend(layer.shapes.iter().map(UiShapeInstance::from));
-            layer_ranges.push(start..shapes.len());
+            let start = self.shapes.len();
+            self.shapes
+                .extend(layer.shapes.iter().map(UiShapeInstance::from));
+            self.layer_ranges.push(start..self.shapes.len());
         }
         let has_text = ui.layers().any(|(layer, _)| !layer.texts.is_empty());
-        if shapes.is_empty() && !has_text {
+        if self.shapes.is_empty() && !has_text {
             return Ok(());
         }
         let capacity = self.shape_buf.size() as usize / std::mem::size_of::<UiShapeInstance>();
-        if shapes.len() > capacity {
-            self.shape_buf = Self::create_shape_buf(device, shapes.len().next_power_of_two());
+        if self.shapes.len() > capacity {
+            self.shape_buf = Self::create_shape_buf(device, self.shapes.len().next_power_of_two());
         }
-        queue.write_buffer(&self.shape_buf, 0, bytemuck::cast_slice(&shapes));
+        if !self.shapes.is_empty() {
+            queue.write_buffer(&self.shape_buf, 0, bytemuck::cast_slice(&self.shapes));
+        }
         queue.write_buffer(
             &self.screen_buf,
             0,
@@ -182,7 +195,7 @@ impl UiPass {
             multiview_mask: None,
         });
         let mut result = Ok(());
-        for (layer, range) in layer_ranges.into_iter().enumerate() {
+        for (layer, range) in self.layer_ranges.iter().enumerate() {
             if !range.is_empty() {
                 // The text of the layer before changed the pipeline, so each layer sets it again.
                 rpass.set_pipeline(&self.pipeline);
