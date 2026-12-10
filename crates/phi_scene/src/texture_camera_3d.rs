@@ -13,6 +13,7 @@ pub enum CameraClear {
 }
 
 /// The shared camera fields. The file uses a name and the live camera uses a project-local ID.
+/// Target, order and active follow Bevy 0.20.0 Camera (MIT or Apache 2.0). See THIRD_PARTY.md.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextureCamera<T> {

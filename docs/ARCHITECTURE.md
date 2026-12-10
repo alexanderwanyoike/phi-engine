@@ -198,7 +198,9 @@ A render texture has one size rule. Set a window fraction from 0.1 to 2 or two p
 
 `LayerNames` checks the names of both collision and view layers. `ViewLayerNames` reserves bit 0 for `default` and assigns the next bits in manifest order. A project can add up to 31 unique view layer names.
 
-The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. These declarations do not draw a view yet.
+The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera3D` component draws into a named texture. Scene and prefab files resolve its name to the ID before they change the world. The prepared scene checks that the texture settings did not change before it loads.
+
+`FrameDesc` extracts active views in camera order and entity ID order. It carries the texture size rules so the renderer can apply them to the actual output size. The GPU renderer uses separate view buffers and a shared shadow atlas. See [3D texture cameras](RENDERING.md#3d-texture-cameras).
 
 ## The Entity Tree (`phi_scene`)
 
