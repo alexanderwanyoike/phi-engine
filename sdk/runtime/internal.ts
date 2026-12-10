@@ -28,3 +28,8 @@ export const componentName = Symbol('componentName');
 export const fromSpriteSnapshot = Symbol('fromSpriteSnapshot');
 
 export const readTransformOptions = Symbol('readTransformOptions');
+
+export const animatorKey = Symbol('animatorKey');
+export const createAnimator = Symbol('createAnimator');
+export const updateAnimator = Symbol('updateAnimator');
+export const syncAnimator = Symbol('syncAnimator');

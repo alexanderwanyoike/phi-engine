@@ -7,9 +7,9 @@ use phi_core::{
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
-    EnvironmentPatch, Mesh3D, PhysicsFields, PointLight, PostProcessPatch, SceneCommand,
-    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, SpotLight, Sprite2D,
-    SpriteAssetError, Tonemap, WorldPosition,
+    EnvironmentPatch, Mesh3D, ModelInstance, ModelPath, PhysicsFields, PointLight,
+    PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch,
+    SpotLight, Sprite2D, SpriteAssetError, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,7 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_physics_data::WirePhysicsData;
@@ -77,6 +78,10 @@ pub struct WireEntity<'a> {
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<&'a ModelPath>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animator: Option<WireAnimatorData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprite2d: Option<WireSprite2D>,
@@ -121,6 +126,8 @@ pub struct StepPayload<'a> {
     pub image_sizes: BTreeMap<String, [u32; 2]>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
+    pub(crate) animation_models: Option<&'a crate::animation_catalog::WireAnimationModels>,
+    pub animator_updates: Vec<WireAnimatorUpdate>,
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
     pub(crate) stale_tree: bool,
@@ -140,6 +147,7 @@ pub struct StepPayload<'a> {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RuntimeCommand {
+    PlayAnimation(Value),
     Spawn {
         local_id: i64,
         parent: Option<i64>,
@@ -347,6 +355,10 @@ pub fn serialize_world_entities<'a>(
             world_transform3d: None,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
+            model: world
+                .get_component::<ModelInstance>(entity)
+                .map(|model| &model.path),
+            animator: WireAnimatorData::read(world, entity)?,
             transform2d,
             sprite2d,
             transform3d,
@@ -409,6 +421,9 @@ pub fn apply_runtime_commands(
     let mut despawned_ids = HashSet::new();
     for cmd in cmds {
         match cmd {
+            RuntimeCommand::PlayAnimation(raw) => {
+                errors.extend(crate::play_animation::apply(world, js_to_world, raw).err());
+            }
             RuntimeCommand::Spawn {
                 local_id,
                 parent,

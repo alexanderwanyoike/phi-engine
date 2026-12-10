@@ -1,4 +1,5 @@
 import type { AssetsService, PreloadPath } from '../assets/AssetsService';
+import type { AnimationModelWire } from './AnimationWire';
 import type { AssetStateWire } from './AssetStateWire';
 import type { EngineOutputBus } from './EngineOutputBus';
 
@@ -30,13 +31,24 @@ class AssetBridge implements AssetsService {
 
   private readonly states = new Map<string, AssetStateWire['state']>();
 
+  private animationModels = new Map<string, AnimationModelWire>();
+
   attach(bus: Pick<EngineOutputBus, 'preloadAssets'>): void {
     this.bus = bus;
     this.states.clear();
+    this.animationModels.clear();
   }
 
   sync(changes: readonly AssetStateWire[]): void {
     for (const { path, state } of changes) this.states.set(path, state);
+  }
+
+  syncAnimationModels(models: Readonly<Record<string, AnimationModelWire>> | null): void {
+    if (models) this.animationModels = new Map(Object.entries(models));
+  }
+
+  animationModel(path: string): AnimationModelWire | undefined {
+    return this.animationModels.get(path);
   }
 
   preload(paths: readonly PreloadPath[]): void {

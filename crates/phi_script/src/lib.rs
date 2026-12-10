@@ -5,6 +5,7 @@
 //! QuickJS on desktop, with multi-file hot-reload. In a browser, the scripts run in the
 //! JavaScript engine of the page. Each target compiles one script host.
 
+mod animation_catalog;
 mod asset_preload;
 mod asset_states;
 mod bridge;
@@ -21,6 +22,7 @@ mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
 mod physics_calls;
+mod play_animation;
 mod prefab_snapshots;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
@@ -42,6 +44,7 @@ mod transpile;
 mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
+mod wire_animation;
 mod wire_body_pose;
 mod wire_interpolated_pose;
 mod wire_physics_data;

@@ -10,6 +10,12 @@ use crate::ui_command_error::UiCommandError;
 /// An error reported from a script command. The other commands of the step still apply.
 #[derive(Debug, Error)]
 pub enum CommandError {
+    #[error("invalid play_animation command: {0}")]
+    AnimationPayload(#[source] serde_json::Error),
+    #[error("invalid animation source: {0}")]
+    AnimationSource(#[source] phi_asset::AssetPathError),
+    #[error("the scripts cannot play an animation on unknown entity {0}")]
+    UnknownAnimationEntity(i64),
     #[error("{0}")]
     Lifecycle(String),
     #[error("the scripts cannot preload assets: {0}")]

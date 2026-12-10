@@ -1,0 +1,121 @@
+import type { ModelPath } from '../assets/ModelPath';
+import type { Entity } from '../scene/Entity';
+import type { AnimatorWire } from '../runtime/AnimationWire';
+import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import { assetBridge } from '../runtime/AssetBridge';
+import { animatorKey, createAnimator, updateAnimator } from '../runtime/internal';
+import type { AnimatorKey } from './AnimatorKey';
+import type { PlayOptions } from './PlayOptions';
+import { checkAnimationNumber, checkAnimationTime, checkBinding } from './validatePlay';
+
+export class Animator<M extends ModelPath = ModelPath> {
+  #state: AnimatorWire;
+
+  #targets: readonly string[] | undefined;
+
+  private constructor(
+    private readonly owner: Entity,
+    state: AnimatorWire,
+    private readonly bus: Pick<EngineOutputBus, 'playAnimation'>,
+  ) {
+    this.#state = state;
+    this.#targets = assetBridge.animationModel(state.model)?.targets;
+  }
+
+  static of<M extends ModelPath>(model: M): AnimatorKey<M> {
+    return Object.freeze({ [animatorKey]: true as const, model });
+  }
+
+  /** @hidden */
+  static [createAnimator](
+    owner: Entity,
+    state: AnimatorWire,
+    bus: Pick<EngineOutputBus, 'playAnimation'>,
+  ): Animator {
+    return new Animator(owner, state, bus);
+  }
+
+  /** @hidden */
+  [updateAnimator](state: AnimatorWire): void {
+    this.#state = state;
+    this.#targets ??= assetBridge.animationModel(state.model)?.targets;
+  }
+
+  get model(): M {
+    return this.#state.model as M;
+  }
+
+  get clip(): string | null {
+    return this.#state.clip;
+  }
+
+  get clipFile(): ModelPath | null {
+    return this.#state.from as ModelPath | null;
+  }
+
+  get time(): number {
+    return this.#state.time;
+  }
+
+  get length(): number {
+    return this.#state.length;
+  }
+
+  get speed(): number {
+    return this.#state.speed;
+  }
+
+  get loop(): boolean {
+    return this.#state.loop;
+  }
+
+  get finished(): boolean {
+    return this.#state.finished;
+  }
+
+  play(clip: string, options: PlayOptions = {}): void {
+    if (!this.owner.isAlive) throw new Error('Animator.play needs a live model entity.');
+    const crossfade = options.crossfade ?? 0;
+    const speed = options.speed ?? 1;
+    const loop = options.loop ?? false;
+    checkAnimationNumber(crossfade, 'crossfade');
+    checkAnimationNumber(speed, 'speed');
+    if (typeof loop !== 'boolean') throw new TypeError('Animator.play needs a boolean loop flag.');
+    const file = options.from ?? this.#state.model;
+    const source = assetBridge.animationModel(file);
+    if (!source) {
+      throw new Error(
+        `Animator.play needs ${file} to be loaded first. Call Assets.preload(['${file}']).`,
+      );
+    }
+    const selected = source.clips.find((entry) => entry.name === clip);
+    if (!selected) {
+      const available = source.clips.map((entry) => entry.name).join(', ');
+      throw new Error(`Animator.play found no clip ${clip} in ${file}. It has ${available}.`);
+    }
+    if (options.time !== undefined) checkAnimationTime(options.time, selected.length, clip);
+    if (this.#targets) checkBinding(this.#targets, selected.tracks, clip, file, this.#state.model);
+    const repeated = this.#state.clip === clip && this.#state.clip_label === selected.label;
+    const time = Math.min(options.time ?? (repeated ? this.time : 0), selected.length);
+    this.bus.playAnimation({
+      id: this.owner.id,
+      clip,
+      from: options.from ?? null,
+      crossfade,
+      speed,
+      loop,
+      time: options.time ?? null,
+    });
+    this.#state = {
+      model: this.#state.model,
+      clip,
+      from: file,
+      time,
+      length: selected.length,
+      speed,
+      loop,
+      finished: !loop && time >= selected.length,
+      clip_label: selected.label,
+    };
+  }
+}

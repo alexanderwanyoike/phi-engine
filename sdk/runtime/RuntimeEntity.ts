@@ -1,3 +1,8 @@
+import { Animator } from '../animation/Animator';
+import type { AnimatorKey } from '../animation/AnimatorKey';
+import type { ModelPath } from '../assets/ModelPath';
+import type { AnimatorWire } from './AnimationWire';
+import type { EngineOutputBus } from './EngineOutputBus';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
@@ -69,6 +74,8 @@ export class RuntimeEntity implements Entity {
   };
 
   public readonly components: Component[] = [];
+
+  private animator: Animator | null = null;
 
   private readonly componentNames = new WeakMap<Component, string>();
 
@@ -233,7 +240,24 @@ export class RuntimeEntity implements Entity {
     }
   }
 
-  get<T extends EngineData>(type: EngineDataClass<T>): T | null {
+  [internal.syncAnimator](state: AnimatorWire, bus: Pick<EngineOutputBus, 'playAnimation'>): void {
+    if (this.animator) this.animator[internal.updateAnimator](state);
+    else this.animator = Animator[internal.createAnimator](this, state, bus);
+  }
+
+  get<M extends ModelPath>(type: AnimatorKey<M>): Animator<M> | null;
+  get<T extends EngineData>(type: EngineDataClass<T>): T | null;
+  get(type: EngineDataClass<EngineData> | AnimatorKey<string>): unknown {
+    if (typeof type !== 'function') {
+      const animator = this.animator;
+      if (!animator) return null;
+      if (animator.model !== type.model) {
+        throw new Error(
+          `get(Animator.of('${type.model}')) found the Animator of ${animator.model}.`,
+        );
+      }
+      return animator;
+    }
     const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
       this[internal.engineData];
     if (sprite2d instanceof type) return sprite2d;

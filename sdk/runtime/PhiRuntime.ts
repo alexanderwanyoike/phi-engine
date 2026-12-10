@@ -1,3 +1,9 @@
+import type {
+  AnimationModelWire,
+  AnimatorUpdateWire,
+  AnimatorWire,
+  PlayAnimationWire,
+} from './AnimationWire';
 import { MeshSource } from './MeshSource';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { Mesh3D } from '../scene/Mesh3D';
@@ -51,6 +57,7 @@ import {
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
+  syncAnimator,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import type { AssetStateWire } from './AssetStateWire';
@@ -128,6 +135,8 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
+  model?: string;
+  animator?: AnimatorWire;
   sprite2d?: SpriteWire;
   mesh3d?: ReturnType<typeof serializeMesh3D>;
   point_light?: {
@@ -184,6 +193,8 @@ interface StepInputWire {
   image_sizes: ImageSizesWire;
   prefabs: Record<string, WirePrefabNode[]> | null;
   asset_states: AssetStateWire[];
+  animation_models: Record<string, AnimationModelWire> | null;
+  animator_updates: AnimatorUpdateWire[];
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
@@ -670,6 +681,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- EngineOutputBus ---
 
+  playAnimation(args: PlayAnimationWire): void {
+    this.pendingCommands.push({ op: 'play_animation', ...args });
+  }
+
   preloadAssets(paths: readonly string[]): void {
     this.pendingCommands.push({ op: 'preload', paths: [...paths] });
   }
@@ -961,6 +976,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       });
     }
     hydratePhysicsData(entity, we);
+    if (we.animator) entity[syncAnimator](we.animator, this);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity, this.collisionLayers);
@@ -1162,6 +1178,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     syncImageSizes(payload.image_sizes);
     assetBridge.sync(payload.asset_states);
+    assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
@@ -1223,6 +1240,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
 
     this.applyBodyPoses(payload.body_poses);
+    for (const update of payload.animator_updates) {
+      this.entities.get(update.id)?.[syncAnimator](update.animator, this);
+    }
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.

@@ -21,17 +21,19 @@ fn animator(world: &World, id: u64) -> Result<(Entity, &Animator), SceneError> {
 }
 
 fn state(animator: &Animator, length: f32) -> AnimatorState {
-    let main = animator.main.as_ref();
-    let time = main.map_or(0.0, |main| main.time.min(length));
+    let Some(main) = &animator.main else {
+        return AnimatorState::idle(&animator.model);
+    };
+    let time = main.time.min(length);
     AnimatorState {
         model: animator.model.to_string(),
-        clip: main.map(|main| main.name.clone()),
-        from: main.map(|main| main.file.to_string()),
+        clip: Some(main.name.clone()),
+        from: Some(main.file.to_string()),
         time,
         length,
-        speed: main.map_or(1.0, |main| main.speed),
-        looped: main.is_some_and(|main| main.looped),
-        finished: main.is_some_and(|main| !main.looped && time >= length),
+        speed: main.speed,
+        looped: main.looped,
+        finished: !main.looped && time >= length,
     }
 }
 

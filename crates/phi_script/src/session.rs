@@ -10,6 +10,7 @@ use phi_scene::{
 };
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
+use crate::animation_catalog::AnimationCatalog;
 use crate::asset_states::AssetStates;
 use crate::bridge::{
     apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
@@ -48,6 +49,7 @@ pub struct ScriptSession {
     last_body_poses: HashMap<i64, WireBodyPose3D>,
     rejected_spawns: Vec<i64>,
     asset_states: AssetStates,
+    animation_catalog: AnimationCatalog,
 }
 
 impl ScriptSession {
@@ -68,6 +70,7 @@ impl ScriptSession {
             last_body_poses: HashMap::new(),
             rejected_spawns: Vec::new(),
             asset_states: AssetStates::default(),
+            animation_catalog: AnimationCatalog::default(),
         }
     }
 
@@ -165,6 +168,9 @@ impl ScriptSession {
             self.prefab_snapshots.prepare(world)?
         };
         let asset_snapshot = self.asset_states.snapshot(world);
+        let animation_snapshot = self.animation_catalog.prepare(world);
+        let animator_updates =
+            crate::wire_animation::read_animator_updates(world, &self.world_to_js)?;
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
@@ -239,6 +245,8 @@ impl ScriptSession {
                 image_sizes: image_sizes(world),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
                 asset_states: &asset_snapshot.changes,
+                animation_models: animation_snapshot.models.as_ref(),
+                animator_updates,
                 world_transforms: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 stale_tree: transforms.stale_tree,
@@ -283,6 +291,7 @@ impl ScriptSession {
             }
         };
         self.asset_states.accept(asset_snapshot);
+        self.animation_catalog.accept(animation_snapshot);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
