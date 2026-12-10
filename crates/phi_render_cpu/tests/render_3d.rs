@@ -157,3 +157,18 @@ fn basic_draws_the_strip_bent_by_its_bones() {
         "{differing_pixels} pixels differ from the hand-positioned reference"
     );
 }
+
+#[test]
+fn a_reflected_joint_does_not_reverse_the_faces_of_other_joints() {
+    let mut frame = FrameDesc::extract(&posed_strip::strip_world(false));
+    frame.meshes[0].material.double_sided = false;
+    let mut renderer = CpuRenderer::new(240, 180).unwrap();
+    renderer.render(&frame, None).unwrap();
+    // The far tip is only influenced by joint 1.
+    let pixel = (90 * 240 + 78) * 4;
+    let expected = renderer.rgba()[pixel..pixel + 4].to_vec();
+    assert!(expected[1] > 160);
+    frame.joint_matrices[0] = phi_core::Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+    renderer.render(&frame, None).unwrap();
+    assert_eq!(&renderer.rgba()[pixel..pixel + 4], expected);
+}

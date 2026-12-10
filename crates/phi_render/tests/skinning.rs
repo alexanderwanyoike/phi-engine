@@ -136,3 +136,17 @@ fn normals_use_the_inverse_transpose_of_the_blended_matrix() {
     asset.weights = None;
     assert!(phi_render::skin_vertices(&asset, &joints).is_err());
 }
+
+#[test]
+fn a_skin_range_past_the_frame_end_returns_an_error() {
+    let frame = FrameDesc::extract(&posed_strip::strip_world(false));
+    let mut skin = frame.meshes[0].skin.unwrap();
+    skin.first_joint = 1;
+    assert_eq!(
+        skin.matrices(&frame.joint_matrices),
+        Err(phi_render::SkinningError::InvalidRange {
+            first_joint: 1,
+            joint_count: 2,
+        })
+    );
+}
