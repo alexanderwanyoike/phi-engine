@@ -9,7 +9,7 @@ use crate::{AnimationClip, ModelPath, PlayingClip};
 pub struct Animator {
     pub model: ModelPath,
     pub main: Option<PlayingClip>,
-    pub(crate) warned_partial_bindings: BTreeSet<Handle<AnimationClip>>,
+    pub(crate) warned_partial_bindings: BTreeSet<(Handle<AnimationClip>, String)>,
 }
 
 impl Animator {

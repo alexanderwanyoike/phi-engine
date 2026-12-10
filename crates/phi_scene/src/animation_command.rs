@@ -157,7 +157,7 @@ pub(crate) fn play(
         }
     }
     let main = match next.main.take() {
-        Some(mut main) if main.clip == handle => {
+        Some(mut main) if main.clip == handle && main.name == args.clip => {
             let time = args.time.unwrap_or(main.time).min(clip.length);
             if args.time.is_some()
                 || args.speed == 0.0
@@ -174,7 +174,11 @@ pub(crate) fn play(
         }
         _ => {
             let missing = validate_binding(world, entity, &next.model, &file, &clip)?;
-            if !missing.is_empty() && next.warned_partial_bindings.insert(handle) {
+            if !missing.is_empty()
+                && next
+                    .warned_partial_bindings
+                    .insert((handle, args.clip.clone()))
+            {
                 let count = missing.len();
                 let paths = &missing[..count.min(3)];
                 tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
