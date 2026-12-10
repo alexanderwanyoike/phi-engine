@@ -9,6 +9,7 @@ const typescriptFiles = [
   'tests/replay/*/scripts/**/*.ts',
   'tests/web/mouse-look-project/scripts/**/*.ts',
   'tests/web/fixtures/meshy/scripts/**/*.ts',
+  'tests/web/fixtures/animation/scripts/**/*.ts',
   'tests/sdk-types/**/*.ts',
   // The loader page has JSDoc types, and its tsconfig.json checks them.
   'crates/phi_cli/web/*.{js,d.ts}',
@@ -34,6 +35,8 @@ export default [
       'tests/web/page/mouse-look/',
       'tests/web/page/template-2d/',
       'tests/web/page/meshy-build/',
+      'tests/web/page/animation-build/',
+      'tests/web/fixtures/animation/phi-names.d.ts',
       'tests/web/fixtures/meshy/phi-names.d.ts',
       'tests/web/page/hooks/',
     ],
