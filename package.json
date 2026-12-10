@@ -11,9 +11,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc && tsc -p examples/crystal_runner_3d && tsc -p examples/lampwarden && tsc -p examples/neon_survivors && tsc -p tests/web && tsc -p tests/web/fixtures/meshy && tsc -p tests/replay/jump-buffer && tsc -p tests/web/mouse-look-project && tsc -p tests/sdk-types && tsc -p tests/sdk-types/no-names && tsc -p crates/phi_cli/web",
+    "typecheck": "tsc && tsc -p examples/crystal_runner_3d && tsc -p examples/lampwarden && tsc -p examples/neon_survivors && tsc -p tests/web && tsc -p tests/web/fixtures/meshy && tsc -p tests/web/fixtures/animation && tsc -p tests/replay/jump-buffer && tsc -p tests/web/mouse-look-project && tsc -p tests/sdk-types && tsc -p tests/sdk-types/no-names && tsc -p crates/phi_cli/web",
     "test:web": "yarn test:web:build && yarn test:web:browser",
-    "test:web:build": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build && cargo run --locked -q -p phi_cli -- build --web tests/replay/jump-buffer --out tests/web/page/jump-buffer && cargo run --locked -q -p phi_cli -- build --web tests/web/mouse-look-project --out tests/web/page/mouse-look && cargo run --locked -q -p phi_cli -- build --web templates/2d --out tests/web/page/template-2d && scripts/build-meshy-test.sh",
+    "test:web:build": "cargo run --locked -q -p phi_cli -- build --web examples/lampwarden --out tests/web/page/build && cargo run --locked -q -p phi_cli -- build --web tests/replay/jump-buffer --out tests/web/page/jump-buffer && cargo run --locked -q -p phi_cli -- build --web tests/web/mouse-look-project --out tests/web/page/mouse-look && cargo run --locked -q -p phi_cli -- build --web templates/2d --out tests/web/page/template-2d && scripts/build-meshy-test.sh && scripts/build-animation-test.sh",
     "test:web:unit": "node --test tests/web-unit/*.test.mjs",
     "test:web:browser": "yarn test:web:unit && scripts/build-web-test-hooks.sh tests/web/page/hooks && scripts/build-web-test-hooks.sh tests/web/page/hooks/basic basic && playwright test --config tests/web/playwright.config.ts",
     "measure:web-frame": "node tests/web/measureFrameWork.ts"
