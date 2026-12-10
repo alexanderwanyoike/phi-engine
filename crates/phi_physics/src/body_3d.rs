@@ -23,11 +23,20 @@ pub(crate) enum KinematicSync {
 pub(crate) struct BodyInput<'a> {
     pub settings: Body,
     pub world_transform: Transform3D,
-    local: Transform3D,
-    parent: Option<ParentSpace3D>,
+    pub local: Transform3D,
+    pub parent: Option<ParentSpace3D>,
     pub collider: Option<&'a Collider3D>,
     pub teleport: bool,
     pub is_character: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct WorldPresence {
+    pub has_collider_2d: bool,
+    pub has_body: bool,
+    pub has_character: bool,
+    pub has_child_of: bool,
+    pub has_teleport: bool,
 }
 
 impl<'a> BodyInput<'a> {
@@ -35,10 +44,30 @@ impl<'a> BodyInput<'a> {
         world: &'a World,
         entity: Entity,
     ) -> Result<Option<Self>, SingularParentTransform3D> {
-        if world.get_component::<Collider2D>(entity).is_some() {
+        let collider = world.get_component::<Collider3D>(entity);
+        Self::read_with_hints(
+            world,
+            entity,
+            collider,
+            WorldPresence {
+                has_collider_2d: true,
+                has_body: true,
+                has_character: true,
+                has_child_of: true,
+                has_teleport: true,
+            },
+        )
+    }
+
+    pub fn read_with_hints(
+        world: &'a World,
+        entity: Entity,
+        collider: Option<&'a Collider3D>,
+        hints: WorldPresence,
+    ) -> Result<Option<Self>, SingularParentTransform3D> {
+        if hints.has_collider_2d && world.get_component::<Collider2D>(entity).is_some() {
             return Ok(None);
         }
-        let collider = world.get_component::<Collider3D>(entity);
         let Some(local) = world
             .get_component::<Transform3D>(entity)
             .copied()
@@ -46,8 +75,13 @@ impl<'a> BodyInput<'a> {
         else {
             return Ok(None);
         };
-        let settings = world.get_component::<Body>(entity);
-        let is_character = world.get_component::<CharacterBody>(entity).is_some();
+        let settings = if hints.has_body {
+            world.get_component::<Body>(entity)
+        } else {
+            None
+        };
+        let is_character =
+            hints.has_character && world.get_component::<CharacterBody>(entity).is_some();
         if collider.is_none() && settings.is_none() && !is_character {
             return Ok(None);
         }
@@ -55,15 +89,21 @@ impl<'a> BodyInput<'a> {
         if is_character {
             settings.kind = BodyKind::Kinematic;
         }
-        let parent = ParentSpace3D::read(world, entity)?;
+        let parent = if hints.has_child_of {
+            ParentSpace3D::read(world, entity)?
+        } else {
+            None
+        };
         let world_transform = parent.map_or(local, |parent| parent.to_world(local));
+        let teleport =
+            hints.has_teleport && world.get_component::<PhysicsTeleport3D>(entity).is_some();
         Ok(Some(Self {
             world_transform,
             local,
             parent,
             settings,
             collider,
-            teleport: world.get_component::<PhysicsTeleport3D>(entity).is_some(),
+            teleport,
             is_character,
         }))
     }
@@ -75,8 +115,8 @@ pub(crate) struct Body3D {
     pub is_character: bool,
     settings: Body,
     world_transform: Transform3D,
-    local: Transform3D,
-    parent: Option<ParentSpace3D>,
+    pub local: Transform3D,
+    pub parent: Option<ParentSpace3D>,
     character_target: Option<CharacterTarget>,
     inherited_target: Option<Transform3D>,
     colliders: ColliderBindings,
@@ -127,7 +167,24 @@ impl Body3D {
         rapier: &mut PhysicsWorld,
         layers: &CollisionLayerNames,
         motion: KinematicSync,
-    ) {
+    ) -> bool {
+        // Fast path for unchanged root static bodies with a single collider.
+        if self.settings.kind == BodyKind::Static
+            && input.settings == self.settings
+            && !self.is_character
+            && !input.is_character
+            && self.parent.is_none()
+            && input.parent.is_none()
+            && self.world_transform == input.world_transform
+            && parts.len() == 1
+            && self.colliders.matches_single(
+                self.entity,
+                parts[0].data,
+                input.world_transform.scale,
+            )
+        {
+            return false;
+        }
         let rigid_body = &mut rapier.bodies[self.handle];
         let changed_kind = self.settings.kind != input.settings.kind;
         if changed_kind {
@@ -178,10 +235,10 @@ impl Body3D {
                     |goal| goal.world_rotation,
                 );
         }
-        if changed_kind
+        let pose_changed = changed_kind
             || self.world_transform.position != target.position
-            || self.world_transform.rotation != target.rotation
-        {
+            || self.world_transform.rotation != target.rotation;
+        if pose_changed {
             let pose = rapier_math::pose(target);
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
@@ -200,7 +257,8 @@ impl Body3D {
         self.parent = input.parent;
         self.is_character = input.is_character;
 
-        self.colliders.sync(rapier, self.handle, layers, parts);
+        let colliders_changed = self.colliders.sync(rapier, self.handle, layers, parts);
+        pose_changed || colliders_changed
     }
 
     pub fn own_collider(&self) -> Option<ColliderHandle> {

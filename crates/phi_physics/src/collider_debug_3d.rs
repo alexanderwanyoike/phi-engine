@@ -11,7 +11,7 @@ use rapier3d::pipeline::{
 };
 
 use crate::body_3d::{body_type, BodyInput};
-use crate::compound_colliders_3d::collect_parts;
+use crate::compound_colliders_3d::{collect_compound_parts, ColliderPart};
 use crate::physics_world_3d::PhysicsWorld3D;
 use crate::{rapier_math, PhysicsSettings};
 
@@ -35,10 +35,20 @@ pub(crate) fn collect(world: &World) -> Option<DebugLines> {
                 .map(|input| (entity.index, (entity, input)))
         })
         .collect();
-    let parts = collect_parts(world, &mut inputs);
+    let compound_parts = collect_compound_parts(world, &mut inputs);
     for (index, (entity, input)) in inputs {
-        let Some(parts) = parts.get(&index) else {
-            continue;
+        let compound = compound_parts.get(&index);
+        let single = compound.is_none().then(|| {
+            input.collider.map(|data| ColliderPart {
+                entity,
+                data,
+                relative: phi_core::Transform3D::default().with_scale(input.world_transform.scale),
+            })
+        });
+        let parts: &[ColliderPart<'_>] = match (compound, &single) {
+            (Some(vec), _) => vec.as_slice(),
+            (None, Some(Some(part))) => std::slice::from_ref(part),
+            _ => continue,
         };
         let mut body = RigidBodyBuilder::new(body_type(input.settings.kind))
             .pose(rapier_math::pose(input.world_transform))

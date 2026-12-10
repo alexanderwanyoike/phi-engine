@@ -16,9 +16,9 @@ use crate::{
 };
 
 pub(crate) struct ColliderPart<'a> {
-    entity: Entity,
-    data: &'a Collider3D,
-    relative: Transform3D,
+    pub(crate) entity: Entity,
+    pub(crate) data: &'a Collider3D,
+    pub(crate) relative: Transform3D,
 }
 
 impl ColliderPart<'_> {
@@ -35,46 +35,59 @@ impl ColliderPart<'_> {
 
 /// Bodyless colliders use the first rigid body on their ancestor path, as in bevy_rapier
 /// (Apache 2.0). A collider on an explicit body always belongs to that body.
-pub(crate) fn collect_parts<'a>(
+///
+/// Only allocates an entry in the returned map for compound bodies (bodies that received at
+/// least one child collider). Non-compound bodies use their own collider directly without
+/// allocating a `Vec`.
+pub(crate) fn collect_compound_parts<'a>(
     world: &World,
     inputs: &mut BTreeMap<u32, (Entity, BodyInput<'a>)>,
 ) -> BTreeMap<u32, Vec<ColliderPart<'a>>> {
-    let mut parts = BTreeMap::<_, Vec<_>>::new();
+    let mut parts = BTreeMap::<u32, Vec<ColliderPart<'a>>>::new();
     let mut joined = BTreeSet::new();
     let mut stretches = BTreeMap::new();
     for (entity, input) in inputs.values() {
         let Some(data) = input.collider else { continue };
-        let owner = if explicit_body(world, *entity) {
-            None
-        } else {
-            ancestors(world, *entity)
-                .take_while(|&ancestor| world.get_component::<Transform3D>(ancestor).is_some())
-                .find(|&ancestor| {
-                    inputs.get(&ancestor.index).is_some_and(|(candidate, _)| {
-                        *candidate == ancestor && explicit_body(world, ancestor)
-                    })
+        // Only entities with a parent transform chain can attach to an explicit ancestor body.
+        if input.parent.is_none() || explicit_body(world, *entity) {
+            continue;
+        }
+        let owner = ancestors(world, *entity)
+            .take_while(|&ancestor| world.get_component::<Transform3D>(ancestor).is_some())
+            .find(|&ancestor| {
+                inputs.get(&ancestor.index).is_some_and(|(candidate, _)| {
+                    *candidate == ancestor && explicit_body(world, ancestor)
                 })
-        };
-        let (owner, relative) = match owner {
-            Some(owner) => {
-                joined.insert(entity.index);
-                let stretch = *stretches
-                    .entry(owner.index)
-                    .or_insert_with(|| body_stretch(world, owner));
-                (owner, relative_transform(world, *entity, owner, stretch))
+            });
+        let Some(owner) = owner else { continue };
+        joined.insert(entity.index);
+        let stretch = *stretches
+            .entry(owner.index)
+            .or_insert_with(|| body_stretch(world, owner));
+        let relative = relative_transform(world, *entity, owner, stretch);
+        let entry = parts.entry(owner.index).or_insert_with(|| {
+            let mut list = Vec::with_capacity(2);
+            if let Some((owner_entity, owner_input)) = inputs.get(&owner.index) {
+                if let Some(owner_collider) = owner_input.collider {
+                    list.push(ColliderPart {
+                        entity: *owner_entity,
+                        data: owner_collider,
+                        relative: Transform3D::default()
+                            .with_scale(owner_input.world_transform.scale),
+                    });
+                }
             }
-            None => (
-                *entity,
-                Transform3D::default().with_scale(input.world_transform.scale),
-            ),
-        };
-        parts.entry(owner.index).or_default().push(ColliderPart {
+            list
+        });
+        entry.push(ColliderPart {
             entity: *entity,
             data,
             relative,
         });
     }
-    inputs.retain(|index, _| !joined.contains(index));
+    if !joined.is_empty() {
+        inputs.retain(|index, _| !joined.contains(index));
+    }
     parts
 }
 
@@ -164,7 +177,7 @@ struct BoundCollider {
 }
 
 #[derive(Default)]
-pub(crate) struct ColliderBindings(BTreeMap<u32, BoundCollider>);
+pub(crate) struct ColliderBindings(Vec<BoundCollider>);
 
 impl ColliderBindings {
     pub fn sync(
@@ -173,17 +186,45 @@ impl ColliderBindings {
         body: RigidBodyHandle,
         layers: &CollisionLayerNames,
         parts: &[ColliderPart<'_>],
-    ) {
+    ) -> bool {
         let was_empty = self.0.is_empty();
-        self.0.retain(|_, bound| {
+        let mut changed = false;
+        // Fast path for the common single-collider body when the entity matches.
+        if self.0.len() == 1 && parts.len() == 1 && self.0[0].entity == parts[0].entity {
+            let bound = &mut self.0[0];
+            let part = &parts[0];
+            if &bound.data == part.data && bound.relative.scale == part.relative.scale {
+                if bound.relative != part.relative {
+                    let local = part.pose();
+                    let world = *rapier.bodies[body].position() * local;
+                    let collider = &mut rapier.colliders[bound.handle];
+                    collider.set_position_wrt_parent(local);
+                    collider.set_position(world);
+                    bound.relative = part.relative;
+                    changed = true;
+                }
+                return changed;
+            }
+            rapier.remove_collider(bound.handle);
+            let builder = part.builder(layers);
+            let handle = rapier.insert_collider(builder, Some(body));
+            bound.handle = handle;
+            bound.data = part.data.clone();
+            bound.relative = part.relative;
+            return true;
+        }
+
+        self.0.retain(|bound| {
             let keep = parts.iter().any(|part| part.entity == bound.entity);
             if !keep {
                 rapier.remove_collider(bound.handle);
+                changed = true;
             }
             keep
         });
         for part in parts {
-            if let Some(bound) = self.0.get_mut(&part.entity.index) {
+            if let Some(pos) = self.0.iter().position(|b| b.entity == part.entity) {
+                let bound = &mut self.0[pos];
                 if &bound.data == part.data && bound.relative.scale == part.relative.scale {
                     if bound.relative != part.relative {
                         let local = part.pose();
@@ -193,33 +234,42 @@ impl ColliderBindings {
                         // The query BVH can be rebuilt before Rapier processes its change flags.
                         collider.set_position(world);
                         bound.relative = part.relative;
+                        changed = true;
                     }
                     continue;
                 }
                 rapier.remove_collider(bound.handle);
+                self.0.swap_remove(pos);
             }
             let builder = part.builder(layers);
             let handle = rapier.insert_collider(builder, Some(body));
-            self.0.insert(
-                part.entity.index,
-                BoundCollider {
-                    entity: part.entity,
-                    handle,
-                    data: part.data.clone(),
-                    relative: part.relative,
-                },
-            );
+            self.0.push(BoundCollider {
+                entity: part.entity,
+                handle,
+                data: part.data.clone(),
+                relative: part.relative,
+            });
+            changed = true;
         }
         if was_empty != self.0.is_empty() {
             rapier.bodies[body]
                 .set_additional_mass(if self.0.is_empty() { 1.0 } else { 0.0 }, true);
+            changed = true;
         }
+        changed
     }
 
     pub fn handle(&self, entity: Entity) -> Option<ColliderHandle> {
         self.0
-            .get(&entity.index)
-            .filter(|bound| bound.entity == entity)
+            .iter()
+            .find(|bound| bound.entity == entity)
             .map(|bound| bound.handle)
+    }
+
+    pub fn matches_single(&self, entity: Entity, data: &Collider3D, scale: Vec3) -> bool {
+        self.0.len() == 1
+            && self.0[0].entity == entity
+            && self.0[0].data == *data
+            && self.0[0].relative == Transform3D::default().with_scale(scale)
     }
 }

@@ -1,17 +1,19 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
-use phi_core::{Entity, Time, World};
+use phi_core::{Entity, Time, Transform3D, World};
 use phi_scene::{
-    ancestors, has_interpolated_body_3d, BodyImpulses3D, BodyPoses3D, CollisionLayerNames,
-    InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D, SceneRevision,
+    ancestors, has_interpolated_body_3d, Body, BodyImpulses3D, BodyPoses3D, CharacterBody, ChildOf,
+    Collider2D, Collider3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents,
+    PhysicsTeleport3D, SceneRevision,
 };
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
 use rapier3d::pipeline::PhysicsWorld;
 
-use crate::body_3d::{Body3D, BodyInput, KinematicSync};
+use crate::body_3d::{Body3D, BodyInput, KinematicSync, WorldPresence};
+use crate::compound_colliders_3d::{collect_compound_parts, ColliderPart};
 use crate::trigger_collector_3d::TriggerCollector3D;
-use crate::{compound_colliders_3d::collect_parts, rapier_math, PhysicsSettings};
+use crate::{rapier_math, PhysicsSettings};
 
 #[derive(Default)]
 pub struct PhysicsWorld3D {
@@ -24,30 +26,206 @@ pub struct PhysicsWorld3D {
 }
 
 impl PhysicsWorld3D {
-    pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
-        self.query_bvh = None;
+    pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) -> bool {
         self.reset_on_scene_load(world);
-        self.query_layers = world
-            .get_resource::<CollisionLayerNames>()
-            .cloned()
-            .unwrap_or_default();
+
+        let colliders = world.query::<Collider3D>();
+        let bodies = world.query::<Body>();
+        let characters = world.query::<CharacterBody>();
+
+        // Fast exit when there are no 3D physics entities at all.
+        if self.bodies.is_empty()
+            && colliders.is_empty()
+            && bodies.is_empty()
+            && characters.is_empty()
+        {
+            return false;
+        }
+
+        let layers_same = match world.get_resource::<CollisionLayerNames>() {
+            Some(l) => *l == self.query_layers,
+            None => self.query_layers == CollisionLayerNames::default(),
+        };
+        let mut bvh_dirty = !layers_same;
+        if !layers_same {
+            self.query_layers = world
+                .get_resource::<CollisionLayerNames>()
+                .cloned()
+                .unwrap_or_default();
+        }
         let layers = &self.query_layers;
-        let mut inputs: BTreeMap<_, _> = world
-            .entities()
-            .into_iter()
-            .filter_map(|entity| match BodyInput::read(world, entity) {
-                Ok(input) => input.map(|input| (entity.index, (entity, input))),
+
+        let hints = WorldPresence {
+            has_collider_2d: !world.query::<Collider2D>().is_empty(),
+            has_body: !bodies.is_empty(),
+            has_character: !characters.is_empty(),
+            has_child_of: !world.query::<ChildOf>().is_empty(),
+            has_teleport: !world.query::<PhysicsTeleport3D>().is_empty(),
+        };
+
+        // Fast path when there are no parent-child links (no compound colliders possible):
+        // collect inputs into a contiguous Vec sorted by entity.index instead of a BTreeMap.
+        if !hints.has_child_of {
+            let mut list: Vec<(Entity, BodyInput<'_>)> =
+                Vec::with_capacity(colliders.len() + bodies.len() + characters.len());
+            for (entity, collider) in colliders {
+                match BodyInput::read_with_hints(world, entity, Some(collider), hints) {
+                    Ok(Some(input)) => list.push((entity, input)),
+                    Ok(None) => {}
+                    Err(error) => {
+                        tracing::warn!(
+                            ?entity,
+                            %error,
+                            "Physics body disabled by a singular parent transform"
+                        );
+                    }
+                }
+            }
+            for (entity, _) in bodies {
+                if world.get_component::<Collider3D>(entity).is_some() {
+                    continue;
+                }
+                match BodyInput::read_with_hints(world, entity, None, hints) {
+                    Ok(Some(input)) => list.push((entity, input)),
+                    Ok(None) => {}
+                    Err(error) => {
+                        tracing::warn!(
+                            ?entity,
+                            %error,
+                            "Physics body disabled by a singular parent transform"
+                        );
+                    }
+                }
+            }
+            for (entity, _) in characters {
+                if world.get_component::<Collider3D>(entity).is_some()
+                    || world.get_component::<Body>(entity).is_some()
+                {
+                    continue;
+                }
+                match BodyInput::read_with_hints(world, entity, None, hints) {
+                    Ok(Some(input)) => list.push((entity, input)),
+                    Ok(None) => {}
+                    Err(error) => {
+                        tracing::warn!(
+                            ?entity,
+                            %error,
+                            "Physics body disabled by a singular parent transform"
+                        );
+                    }
+                }
+            }
+            // Rapier determinism needs the same entity.index order on each target.
+            list.sort_unstable_by_key(|(entity, _)| entity.index);
+
+            self.bodies.retain(|index, body| {
+                let keep = list
+                    .binary_search_by_key(index, |(e, _)| e.index)
+                    .ok()
+                    .is_some_and(|pos| list[pos].0 == body.entity);
+                if !keep {
+                    self.rapier.remove_body(body.handle);
+                    bvh_dirty = true;
+                }
+                keep
+            });
+
+            for (entity, input) in list {
+                let single = input.collider.map(|data| ColliderPart {
+                    entity,
+                    data,
+                    relative: Transform3D::default().with_scale(input.world_transform.scale),
+                });
+                let parts: &[ColliderPart<'_>] = match &single {
+                    Some(part) => std::slice::from_ref(part),
+                    None => &[],
+                };
+                match self.bodies.entry(entity.index) {
+                    Entry::Occupied(mut entry) => {
+                        if entry
+                            .get_mut()
+                            .sync(&input, parts, &mut self.rapier, layers, motion)
+                        {
+                            bvh_dirty = true;
+                        }
+                    }
+                    Entry::Vacant(entry) => {
+                        entry.insert(Body3D::insert(
+                            entity,
+                            &input,
+                            parts,
+                            &mut self.rapier,
+                            layers,
+                        ));
+                        bvh_dirty = true;
+                    }
+                }
+            }
+
+            if bvh_dirty {
+                self.query_bvh = None;
+            }
+            return bvh_dirty;
+        }
+
+        let mut inputs: BTreeMap<u32, (Entity, BodyInput<'_>)> = BTreeMap::new();
+        for (entity, collider) in colliders {
+            match BodyInput::read_with_hints(world, entity, Some(collider), hints) {
+                Ok(Some(input)) => {
+                    inputs.insert(entity.index, (entity, input));
+                }
+                Ok(None) => {}
                 Err(error) => {
                     tracing::warn!(
                         ?entity,
                         %error,
                         "Physics body disabled by a singular parent transform"
                     );
-                    None
                 }
-            })
-            .collect();
-        let mut parts = collect_parts(world, &mut inputs);
+            }
+        }
+        for (entity, _) in bodies {
+            if inputs.contains_key(&entity.index) {
+                continue;
+            }
+            match BodyInput::read_with_hints(world, entity, None, hints) {
+                Ok(Some(input)) => {
+                    inputs.insert(entity.index, (entity, input));
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(
+                        ?entity,
+                        %error,
+                        "Physics body disabled by a singular parent transform"
+                    );
+                }
+            }
+        }
+        for (entity, _) in characters {
+            if inputs.contains_key(&entity.index) {
+                continue;
+            }
+            match BodyInput::read_with_hints(world, entity, None, hints) {
+                Ok(Some(input)) => {
+                    inputs.insert(entity.index, (entity, input));
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(
+                        ?entity,
+                        %error,
+                        "Physics body disabled by a singular parent transform"
+                    );
+                }
+            }
+        }
+
+        let mut compound_parts = if hints.has_body || hints.has_character {
+            collect_compound_parts(world, &mut inputs)
+        } else {
+            BTreeMap::new()
+        };
         self.bodies.retain(|index, body| {
             if inputs
                 .get(index)
@@ -56,30 +234,56 @@ impl PhysicsWorld3D {
                 true
             } else {
                 self.rapier.remove_body(body.handle);
+                bvh_dirty = true;
                 false
             }
         });
 
         // Rapier determinism needs the same insertion order on each target.
         for (entity, input) in inputs.into_values() {
-            let parts = parts.remove(&entity.index).unwrap_or_default();
+            let compound = if compound_parts.is_empty() {
+                None
+            } else {
+                compound_parts.remove(&entity.index)
+            };
+            let single = compound.is_none().then(|| {
+                input.collider.map(|data| ColliderPart {
+                    entity,
+                    data,
+                    relative: Transform3D::default().with_scale(input.world_transform.scale),
+                })
+            });
+            let parts: &[ColliderPart<'_>] = match (&compound, &single) {
+                (Some(vec), _) => vec.as_slice(),
+                (None, Some(Some(part))) => std::slice::from_ref(part),
+                _ => &[],
+            };
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
-                    entry
+                    if entry
                         .get_mut()
-                        .sync(&input, &parts, &mut self.rapier, layers, motion)
+                        .sync(&input, parts, &mut self.rapier, layers, motion)
+                    {
+                        bvh_dirty = true;
+                    }
                 }
                 Entry::Vacant(entry) => {
                     entry.insert(Body3D::insert(
                         entity,
                         &input,
-                        &parts,
+                        parts,
                         &mut self.rapier,
                         layers,
                     ));
+                    bvh_dirty = true;
                 }
             }
         }
+
+        if bvh_dirty {
+            self.query_bvh = None;
+        }
+        bvh_dirty
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
@@ -147,6 +351,9 @@ impl PhysicsWorld3D {
             self.rapier.gravity = rapier_math::vector(settings.gravity);
             self.rapier.integration_parameters.dt = world.resource_or_default::<Time>().fixed_dt;
             events = self.triggers.step(&mut self.rapier, world);
+            if self.bodies.values().any(Body3D::is_moving) {
+                self.query_bvh = None;
+            }
             // An independent child pose must use the parent's new pose, not the previous step.
             let mut order: Vec<_> = self
                 .bodies

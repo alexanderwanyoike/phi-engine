@@ -9,10 +9,11 @@ use crate::{rapier_math, PhysicsQueryError, QueryOptions3D, RayHit3D, RayQuery3D
 impl PhysicsWorld3D {
     /// Synchronizes scene edits before scripts can query them.
     pub fn prepare_queries(&mut self, world: &World) {
-        self.sync(world, crate::body_3d::KinematicSync::Teleport);
-        self.rapier
-            .bodies
-            .propagate_modified_body_positions_to_colliders(&mut self.rapier.colliders);
+        if self.sync(world, crate::body_3d::KinematicSync::Teleport) {
+            self.rapier
+                .bodies
+                .propagate_modified_body_positions_to_colliders(&mut self.rapier.colliders);
+        }
     }
 
     pub fn intersect_ray(
