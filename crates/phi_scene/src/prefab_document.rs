@@ -137,13 +137,9 @@ impl PrefabDocument {
         &self,
         textures: &crate::RenderTextures,
     ) -> Result<(), crate::TextureCameraError> {
-        if let Some(root) = self.root.as_entity() {
-            crate::texture_camera_3d::validate_node(root, "root", textures)?;
-            visit_scene_entities(&root.children, "root.children", |node, path| {
-                crate::texture_camera_3d::validate_node(node, path, textures)
-            })?;
-        }
-        Ok(())
+        self.visit_entities(|node, path| {
+            crate::texture_camera_3d::validate_node(node, path, textures)
+        })
     }
 
     fn validate_fields(&self) -> Result<(), ScenePhysicsError> {
@@ -168,10 +164,10 @@ impl PrefabDocument {
         })
     }
 
-    fn visit_entities(
+    fn visit_entities<E>(
         &self,
-        mut check: impl FnMut(&EntityNode, &str) -> Result<(), ScenePhysicsError>,
-    ) -> Result<(), ScenePhysicsError> {
+        mut check: impl FnMut(&EntityNode, &str) -> Result<(), E>,
+    ) -> Result<(), E> {
         if let Some(root) = self.root.as_entity() {
             check(root, "root")?;
             visit_scene_entities(&root.children, "root.children", check)?;
