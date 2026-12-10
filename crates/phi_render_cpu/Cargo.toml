@@ -25,3 +25,7 @@ winit.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData"] }
+
+[[bench]]
+name = "cpu_render"
+harness = false

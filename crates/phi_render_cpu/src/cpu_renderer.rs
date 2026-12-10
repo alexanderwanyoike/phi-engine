@@ -8,16 +8,19 @@ use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 use crate::{
-    cpu_images::CpuImages, hdr_image::HdrImage, post_process, scene_2d, scene_3d::Scene3d, ui_pass,
-    CpuRenderError,
+    cpu_images::CpuImages, hdr_image::HdrImage, post_process::PostProcess, scene_2d::Scene2d,
+    scene_3d::Scene3d, ui_pass, CpuRenderError,
 };
 
 /// Draws the Basic level scene at half size and the interface at output size.
 pub struct CpuRenderer {
     scene: HdrImage,
+    scene_2d: Scene2d,
     scene_3d: Scene3d,
+    post: PostProcess,
     images: CpuImages,
     picture: Pixmap,
+    upscale_h: Vec<[u16; 3]>,
     cache: SwashCache,
     stats: FrameStats,
     ui_status: UiStatus,
@@ -30,7 +33,10 @@ impl CpuRenderer {
         Ok(Self {
             scene: HdrImage::new(width.div_ceil(2), height.div_ceil(2))?,
             picture: alloc_picture(width, height)?,
+            upscale_h: Vec::new(),
+            scene_2d: Scene2d::default(),
             scene_3d: Scene3d::default(),
+            post: PostProcess::default(),
             images: CpuImages::default(),
             cache: SwashCache::new(),
             stats: FrameStats::new(RenderInfo {
@@ -69,28 +75,36 @@ impl CpuRenderer {
     ) -> Result<(), CpuRenderError> {
         self.images.prepare(&frame.assets.images);
         if frame.meshes.is_empty() {
-            scene_2d::draw(&mut self.scene, frame, &mut self.images)?;
+            self.scene_2d
+                .draw(&mut self.scene, frame, &mut self.images)?;
         } else {
             self.scene_3d.draw(&mut self.scene, frame)?;
-            scene_2d::draw_sprites(&mut self.scene, frame, &mut self.images)?;
+            self.scene_2d
+                .draw_sprites(&mut self.scene, frame, &mut self.images)?;
         }
         let (width, height) = self.dimensions();
-        let scene = post_process::picture(&self.scene, &frame.post, (width, height))?;
-        let scale = Transform::from_scale(
-            width as f32 / scene.width() as f32,
-            height as f32 / scene.height() as f32,
-        );
-        self.picture.draw_pixmap(
-            0,
-            0,
-            scene.as_ref(),
-            &PixmapPaint {
-                quality: FilterQuality::Bilinear,
-                ..Default::default()
-            },
-            scale,
-            None,
-        );
+        let scene = self
+            .post
+            .picture(&self.scene, &frame.post, (width, height))?;
+        if width == scene.width() * 2 && height == scene.height() * 2 {
+            upscale_2x_bilinear(scene, &mut self.picture, &mut self.upscale_h);
+        } else {
+            let scale = Transform::from_scale(
+                width as f32 / scene.width() as f32,
+                height as f32 / scene.height() as f32,
+            );
+            self.picture.draw_pixmap(
+                0,
+                0,
+                scene.as_ref(),
+                &PixmapPaint {
+                    quality: FilterQuality::Bilinear,
+                    ..Default::default()
+                },
+                scale,
+                None,
+            );
+        }
         match ui_pass::draw(&mut self.picture, &frame.ui, fonts, &mut self.cache) {
             Ok(()) => self.ui_status.clear_text_error(),
             Err(error) => {
@@ -177,4 +191,68 @@ impl CpuRenderer {
 
 fn alloc_picture(width: u32, height: u32) -> Result<Pixmap, CpuRenderError> {
     Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })
+}
+
+/// Exact 2x bilinear upscale of an opaque RGBA8 scene buffer using `[3, 1]/4` horizontal and
+/// vertical integer taps (equivalent to `(9*c + 3*nx + 3*ny + nxy + 8) >> 4`).
+fn upscale_2x_bilinear(src: &Pixmap, dst: &mut Pixmap, horiz_rows: &mut Vec<[u16; 3]>) {
+    let sw = src.width() as usize;
+    let sh = src.height() as usize;
+    let dw = dst.width() as usize;
+    let src_px = src.data().as_chunks::<4>().0;
+    let dst_px = dst.data_mut().as_chunks_mut::<4>().0;
+
+    // Pre-filter all source rows horizontally into `sh x dw` (values in 0..=1020).
+    horiz_rows.resize(sh * dw, [0; 3]);
+    for sy in 0..sh {
+        let srow = &src_px[sy * sw..(sy + 1) * sw];
+        let hrow = &mut horiz_rows[sy * dw..(sy + 1) * dw];
+        let last = sw - 1;
+        for sx in 0..sw {
+            let c = srow[sx];
+            let l = srow[sx.saturating_sub(1)];
+            let r = srow[(sx + 1).min(last)];
+            hrow[sx * 2] = [
+                u16::from(c[0]) * 3 + u16::from(l[0]),
+                u16::from(c[1]) * 3 + u16::from(l[1]),
+                u16::from(c[2]) * 3 + u16::from(l[2]),
+            ];
+            hrow[sx * 2 + 1] = [
+                u16::from(c[0]) * 3 + u16::from(r[0]),
+                u16::from(c[1]) * 3 + u16::from(r[1]),
+                u16::from(c[2]) * 3 + u16::from(r[2]),
+            ];
+        }
+    }
+
+    let last_y = sh - 1;
+    for sy in 0..sh {
+        let cur = &horiz_rows[sy * dw..(sy + 1) * dw];
+        let prev = &horiz_rows[sy.saturating_sub(1) * dw..(sy.saturating_sub(1) + 1) * dw];
+        let next = &horiz_rows[(sy + 1).min(last_y) * dw..((sy + 1).min(last_y) + 1) * dw];
+
+        let dst_top = &mut dst_px[(sy * 2) * dw..(sy * 2 + 1) * dw];
+        for x in 0..dw {
+            let c = cur[x];
+            let p = prev[x];
+            dst_top[x] = [
+                ((c[0] * 3 + p[0] + 8) >> 4) as u8,
+                ((c[1] * 3 + p[1] + 8) >> 4) as u8,
+                ((c[2] * 3 + p[2] + 8) >> 4) as u8,
+                255,
+            ];
+        }
+
+        let dst_bot = &mut dst_px[(sy * 2 + 1) * dw..(sy * 2 + 2) * dw];
+        for x in 0..dw {
+            let c = cur[x];
+            let n = next[x];
+            dst_bot[x] = [
+                ((c[0] * 3 + n[0] + 8) >> 4) as u8,
+                ((c[1] * 3 + n[1] + 8) >> 4) as u8,
+                ((c[2] * 3 + n[2] + 8) >> 4) as u8,
+                255,
+            ];
+        }
+    }
 }
