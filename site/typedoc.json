@@ -1,6 +1,7 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "entryPoints": [
+    "../sdk/animation/index.ts",
     "../sdk/assets/index.ts",
     "../sdk/audio/index.ts",
     "../sdk/game/index.ts",
