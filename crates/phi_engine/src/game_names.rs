@@ -25,6 +25,8 @@ pub struct GameNames {
     axes: BTreeSet<String>,
     scenes: BTreeSet<String>,
     layers: BTreeSet<String>,
+    render_textures: BTreeSet<String>,
+    view_layers: BTreeSet<String>,
     prefabs: BTreeSet<String>,
     models: BTreeSet<String>,
     images: BTreeSet<String>,
@@ -33,8 +35,7 @@ pub struct GameNames {
 }
 
 impl GameNames {
-    /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene, prefab and asset paths, the named collision layers and model clip names.
+    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets and model clips.
     /// # Errors
     /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid.
     pub fn from_sources(
@@ -69,6 +70,18 @@ impl GameNames {
             axes: input.axes.keys().cloned().collect(),
             scenes: scenes.into_iter().collect(),
             layers: manifest.physics.layers.names().iter().cloned().collect(),
+            render_textures: manifest
+                .render_textures
+                .iter()
+                .map(|(_, name, _)| name.to_owned())
+                .collect(),
+            view_layers: manifest
+                .render
+                .view_layers
+                .names()
+                .iter()
+                .cloned()
+                .collect(),
             prefabs,
             models: BTreeSet::new(),
             images: BTreeSet::new(),
@@ -111,6 +124,8 @@ impl GameNames {
             ("axes", &self.axes),
             ("scenes", &self.scenes),
             ("layers", &self.layers),
+            ("renderTextures", &self.render_textures),
+            ("viewLayers", &self.view_layers),
             ("prefabs", &self.prefabs),
             ("models", &self.models),
             ("images", &self.images),

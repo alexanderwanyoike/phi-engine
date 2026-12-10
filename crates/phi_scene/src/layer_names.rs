@@ -5,17 +5,24 @@ use serde::Serialize;
 /// Names in bit order, from layer 0 to layer 31.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
-pub(crate) struct LayerNames(Vec<String>);
+pub struct LayerNames(Vec<String>);
 
-#[derive(Debug)]
-pub(crate) enum LayerNamesError {
+#[derive(Debug, thiserror::Error)]
+pub enum LayerNamesError {
+    #[error("a layer list needs 1 to 32 names")]
     Count,
+    #[error("a layer list has an empty name")]
     EmptyName,
+    #[error("duplicate layer name {0:?}")]
     Duplicate(String),
 }
 
 impl LayerNames {
-    pub(crate) fn new(names: Vec<String>) -> Result<Self, LayerNamesError> {
+    /// Makes a list of names in bit order.
+    ///
+    /// # Errors
+    /// Returns an error for an empty list, too many names, or an empty or duplicate name.
+    pub fn new(names: Vec<String>) -> Result<Self, LayerNamesError> {
         if names.is_empty() || names.len() > 32 {
             return Err(LayerNamesError::Count);
         }
@@ -31,16 +38,22 @@ impl LayerNames {
         Ok(Self(names))
     }
 
-    pub(crate) fn names(&self) -> &[String] {
+    /// Gives the names in bit order.
+    pub fn names(&self) -> &[String] {
         &self.0
     }
 
-    pub(crate) fn bit(&self, name: &str) -> Option<u32> {
+    /// Gives the bit of a known name.
+    pub fn bit(&self, name: &str) -> Option<u32> {
         let index = self.0.iter().position(|candidate| candidate == name)?;
         1_u32.checked_shl(index as u32)
     }
 
-    pub(crate) fn bits<'a>(&self, names: &'a [String]) -> Result<u32, &'a str> {
+    /// Gives the mask of the named layers.
+    ///
+    /// # Errors
+    /// Returns the first unknown name.
+    pub fn bits<'a>(&self, names: &'a [String]) -> Result<u32, &'a str> {
         names.iter().try_fold(0, |bits, name| {
             self.bit(name).map(|bit| bits | bit).ok_or(name.as_str())
         })
