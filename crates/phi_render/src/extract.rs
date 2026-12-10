@@ -157,7 +157,6 @@ fn meshes(
                 };
                 Some(append_skin(
                     world,
-                    entity,
                     component,
                     assets.meshes.get(handle)?,
                     &assets.skins,
