@@ -107,3 +107,6 @@ pub(crate) fn read_animator_updates(
     }
     Ok(AnimatorUpdates { updates, targets })
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;

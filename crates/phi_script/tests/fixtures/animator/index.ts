@@ -1,6 +1,6 @@
 import { Assets } from 'phi-engine/assets';
 import { Animator } from 'phi-engine/animation';
-import { Component, Scene, registerComponents } from 'phi-engine/scene';
+import { Component, Scene, registerComponents, type Entity } from 'phi-engine/scene';
 
 const model = 'assets/models/strip.glb';
 
@@ -60,6 +60,11 @@ class PlayErrors extends Component {
     const body = this.entity.findChild('body');
     const animator = body?.get(Animator.of(model));
     if (!body || !animator || this.get(Animator.of(model)) !== null) throw new Error('Invalid entity state.');
+    expectError(
+      () => animator.play('Run', { loop: 'yes' as unknown as boolean }),
+      TypeError,
+      'Animator.play needs a boolean loop flag, such as true. It got yes.',
+    );
     expectError(
       () => animator.play('Run', { from: null as unknown as typeof model }),
       TypeError,
@@ -175,4 +180,25 @@ class EndSceneAnimation extends Component {
   }
 }
 
-registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation });
+let observedAnimator: Animator<typeof model> | null = null;
+let observer: Entity | null = null;
+
+class RejectedChild extends Component {
+  override onDestroy(): void {
+    if (Math.abs((observedAnimator?.time ?? 0) - 0.8) > 0.00001) {
+      throw new Error(`Rejected spawn saw stale animation time ${observedAnimator?.time}.`);
+    }
+    if (!observer) throw new Error('Missing observer.');
+    observer.transform3d.x = 9;
+  }
+}
+
+class RejectedSpawnController extends Component {
+  override onStart(): void {
+    observedAnimator = this.entity.findChild('body')?.get(Animator.of(model)) ?? null;
+    observer = this.entity;
+    this.scene.spawn({ name: 'rejected', components: [{ type: RejectedChild }] });
+  }
+}
+
+registerComponents({ PlayRun, ClockState, PlayErrors, LoadMoves, SpawnAnimatedPrefab, FailedPlay, DestroyTip, EndSceneAnimation, RejectedSpawnController, RejectedChild });
