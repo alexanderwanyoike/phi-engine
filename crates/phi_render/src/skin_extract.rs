@@ -13,6 +13,9 @@ pub(crate) fn append_skin(
     matrices: &mut Vec<Mat4>,
 ) -> Option<SkinDesc> {
     let skin = skins.get(component.skin)?;
+    if !component.binding_matches(world, skin) {
+        return None;
+    }
     let count = component.joints.len();
     if count == 0
         || count > MAX_JOINTS

@@ -31,8 +31,7 @@ impl FadingClip {
         self.last_weight_step = old - self.weight();
     }
 
-    pub(crate) fn reset_render_history(&mut self) {
-        self.playing.last_step = 0.0;
+    pub(crate) fn reset_weight_history(&mut self) {
         self.last_weight_step = 0.0;
     }
 

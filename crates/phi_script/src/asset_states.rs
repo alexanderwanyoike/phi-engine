@@ -5,12 +5,12 @@ use phi_core::World;
 use phi_scene::PrefabLibrary;
 use serde::Serialize;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", content = "error", rename_all = "snake_case")]
 enum State {
     Loading,
     Ready,
-    Failed,
+    Failed(String),
 }
 
 impl From<&LoadState> for State {
@@ -18,7 +18,7 @@ impl From<&LoadState> for State {
         match state {
             LoadState::Loading => Self::Loading,
             LoadState::Ready => Self::Ready,
-            LoadState::Failed(_) => Self::Failed,
+            LoadState::Failed(error) => Self::Failed(error.to_string()),
         }
     }
 }
@@ -26,6 +26,7 @@ impl From<&LoadState> for State {
 #[derive(Debug, Serialize)]
 pub(crate) struct WireAssetState {
     path: String,
+    #[serde(flatten)]
     state: State,
 }
 
@@ -76,7 +77,7 @@ impl AssetStates {
             })
             .map(|(path, state)| WireAssetState {
                 path: path.clone(),
-                state: *state,
+                state: state.clone(),
             })
             .collect();
         // A failed step can have seen these states, even if a later load restores the accepted state.
@@ -96,7 +97,7 @@ fn prefab_state(server: Option<&AssetServer>, paths: &BTreeSet<AssetPath>) -> St
     for path in paths {
         match server.and_then(|server| server.state(path)) {
             Some(LoadState::Ready) => {}
-            Some(LoadState::Failed(_)) => return State::Failed,
+            Some(LoadState::Failed(error)) => return State::Failed(error.to_string()),
             Some(LoadState::Loading) | None => state = State::Loading,
         }
     }
@@ -174,6 +175,9 @@ mod tests {
         assert_eq!(prefab_state(Some(&server), &assets), State::Loading);
         server.hold([missing]);
         server.poll();
-        assert_eq!(prefab_state(Some(&server), &assets), State::Failed);
+        assert!(matches!(
+            prefab_state(Some(&server), &assets),
+            State::Failed(_)
+        ));
     }
 }
