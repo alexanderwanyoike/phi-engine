@@ -11,7 +11,7 @@ pub struct AnimationPlugin;
 
 impl Plugin for AnimationPlugin {
     fn name(&self) -> &'static str {
-        "AnimationPlugin"
+        "phi_animation"
     }
 
     fn build(&self, app: &mut App) {
