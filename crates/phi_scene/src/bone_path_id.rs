@@ -19,3 +19,9 @@ impl BonePathId {
         Self(u128::from_le_bytes(hash))
     }
 }
+
+impl std::fmt::Display for BonePathId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{:032x}", self.0)
+    }
+}

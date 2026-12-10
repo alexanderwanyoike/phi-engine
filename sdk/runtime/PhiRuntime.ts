@@ -1,3 +1,9 @@
+import type {
+  AnimationModelWire,
+  AnimatorUpdateWire,
+  AnimatorWire,
+  PlayAnimationWire,
+} from './AnimationWire';
 import { MeshSource } from './MeshSource';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { Mesh3D } from '../scene/Mesh3D';
@@ -51,6 +57,7 @@ import {
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
+  syncAnimator,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import type { AssetStateWire } from './AssetStateWire';
@@ -128,6 +135,8 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
+  model?: string;
+  animator?: AnimatorWire;
   sprite2d?: SpriteWire;
   mesh3d?: ReturnType<typeof serializeMesh3D>;
   point_light?: {
@@ -184,6 +193,8 @@ interface StepInputWire {
   image_sizes: ImageSizesWire;
   prefabs: Record<string, WirePrefabNode[]> | null;
   asset_states: AssetStateWire[];
+  animation_models: Record<string, AnimationModelWire> | null;
+  animator_updates: AnimatorUpdateWire[];
   world_transforms: WireTransformUpdate[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
@@ -670,6 +681,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   // --- EngineOutputBus ---
 
+  playAnimation(args: PlayAnimationWire): void {
+    this.pendingCommands.push({ op: 'play_animation', ...args });
+  }
+
   preloadAssets(paths: readonly string[]): void {
     this.pendingCommands.push({ op: 'preload', paths: [...paths] });
   }
@@ -961,6 +976,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       });
     }
     hydratePhysicsData(entity, we);
+    if (we.animator) entity[syncAnimator](we.animator, this);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity, this.collisionLayers);
@@ -1157,11 +1173,18 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
+  private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
+    for (const update of updates) {
+      this.entities.get(update.id)?.[syncAnimator](update.animator, this);
+    }
+  }
+
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
     syncImageSizes(payload.image_sizes);
     assetBridge.sync(payload.asset_states);
+    assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     this.pendingImpulses = [];
     this.pendingInterpolationResets.clear();
@@ -1200,12 +1223,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (payload.phase === 'end_scene') {
       // The last query snapshot can include new colliders. Give them identities, not scripts.
       this.addNewEntities(payload.new_entities, false);
+      this.applyAnimatorUpdates(payload.animator_updates);
       this.endScene();
       this.destroyedDuringPhase.clear();
       return JSON.stringify(this.pendingCommands);
     }
     if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
     this.staleTree = payload.stale_tree;
+    this.applyAnimatorUpdates(payload.animator_updates);
     this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);

@@ -13,3 +13,18 @@ pub struct AnimatorState {
     pub looped: bool,
     pub finished: bool,
 }
+
+impl AnimatorState {
+    pub fn idle(model: &crate::ModelPath) -> Self {
+        Self {
+            model: model.to_string(),
+            clip: None,
+            from: None,
+            time: 0.0,
+            length: 0.0,
+            speed: 1.0,
+            looped: false,
+            finished: false,
+        }
+    }
+}

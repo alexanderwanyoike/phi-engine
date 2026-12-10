@@ -21,17 +21,19 @@ fn animator(world: &World, id: u64) -> Result<(Entity, &Animator), SceneError> {
 }
 
 fn state(animator: &Animator, length: f32) -> AnimatorState {
-    let main = animator.main.as_ref();
-    let time = main.map_or(0.0, |main| main.time.min(length));
+    let Some(main) = &animator.main else {
+        return AnimatorState::idle(&animator.model);
+    };
+    let time = main.time.min(length);
     AnimatorState {
         model: animator.model.to_string(),
-        clip: main.map(|main| main.name.clone()),
-        from: main.map(|main| main.file.to_string()),
+        clip: Some(main.name.clone()),
+        from: Some(main.file.to_string()),
         time,
         length,
-        speed: main.map_or(1.0, |main| main.speed),
-        looped: main.is_some_and(|main| main.looped),
-        finished: main.is_some_and(|main| !main.looped && time >= length),
+        speed: main.speed,
+        looped: main.looped,
+        finished: !main.looped && time >= length,
     }
 }
 
@@ -95,17 +97,26 @@ fn resolve_clip(
     Ok((handle, clip, version))
 }
 
+struct Binding<'a> {
+    missing: Vec<&'a str>,
+    matching: Vec<Entity>,
+}
+
 fn validate_binding<'a>(
     world: &World,
     entity: Entity,
     model: &ModelPath,
     file: &ModelPath,
     clip: &'a AnimationClip,
-) -> Result<Vec<&'a str>, AnimationError> {
+) -> Result<Binding<'a>, AnimationError> {
     let mut counts = BTreeMap::new();
-    for (_, target) in world.query::<AnimationTarget>() {
+    let mut matching = Vec::new();
+    for (target_entity, target) in world.query::<AnimationTarget>() {
         if target.animator == entity {
             *counts.entry(target.path).or_insert(0usize) += 1;
+            if clip.tracks.contains_key(&target.path) {
+                matching.push(target_entity);
+            }
         }
     }
     let mut missing = Vec::new();
@@ -129,7 +140,8 @@ fn validate_binding<'a>(
             model: model.to_string(),
         });
     }
-    Ok(missing)
+    matching.sort_unstable_by_key(|entity| entity.to_u64());
+    Ok(Binding { missing, matching })
 }
 
 pub(crate) fn play(
@@ -160,23 +172,34 @@ pub(crate) fn play(
         .main
         .as_ref()
         .is_some_and(|main| main.clip == handle && main.name == args.clip);
-    if !repeated
-        || next
-            .main
-            .as_ref()
-            .is_some_and(|main| main.bound_version != version)
-    {
-        let missing = validate_binding(world, entity, &next.model, &file, &clip)?;
-        if !missing.is_empty()
-            && next
-                .warned_partial_bindings
-                .insert((handle, args.clip.clone()))
+    let bound_targets = match next.main.as_mut() {
+        Some(main)
+            if repeated
+                && main.bound_version == version
+                && main.bound_targets.iter().any(|&target| {
+                    world
+                        .get_component::<AnimationTarget>(target)
+                        .is_some_and(|target| {
+                            target.animator == entity && clip.tracks.contains_key(&target.path)
+                        })
+                }) =>
         {
-            let count = missing.len();
-            let paths = &missing[..count.min(3)];
-            tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
+            std::mem::take(&mut main.bound_targets)
         }
-    }
+        _ => {
+            let binding = validate_binding(world, entity, &next.model, &file, &clip)?;
+            if !binding.missing.is_empty()
+                && next
+                    .warned_partial_bindings
+                    .insert((handle, args.clip.clone()))
+            {
+                let count = binding.missing.len();
+                let paths = &binding.missing[..count.min(3)];
+                tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
+            }
+            binding.matching
+        }
+    };
     let main = match next.main.take() {
         Some(mut main) if repeated => {
             let time = args.time.unwrap_or(main.time).min(clip.length);
@@ -189,6 +212,7 @@ pub(crate) fn play(
             }
             main.time = time;
             main.bound_version = version;
+            main.bound_targets = bound_targets;
             main.file = file;
             main.speed = args.speed;
             main.looped = args.looped;
@@ -204,6 +228,7 @@ pub(crate) fn play(
                 looped: args.looped,
                 last_step: 0.0,
                 bound_version: version,
+                bound_targets,
             };
             next.begin_transition(old, &main, args.crossfade);
             main

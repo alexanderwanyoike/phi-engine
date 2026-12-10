@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use phi_core::{Entity, Quat, Vec2, Vec3, World};
 use phi_scene::{
-    descendants, spawn_prefab, ExpandedPrefabNode, PrefabInstanceNode, PrefabLibrary,
+    descendants, spawn_prefab, ExpandedPrefabNode, ModelPath, PrefabInstanceNode, PrefabLibrary,
     Transform2DOverride, Transform3DOverride,
 };
 use serde::{Deserialize, Serialize};
@@ -12,6 +12,7 @@ use crate::bridge::{
 };
 use crate::command_error::CommandError;
 use crate::transform_sync::TransformSync;
+use crate::wire_animation::WireAnimatorData;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
 
@@ -22,6 +23,10 @@ pub(crate) struct WirePrefabNode<'a> {
     parent_index: Option<usize>,
     name: Option<&'a str>,
     tag: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model: Option<&'a ModelPath>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    animator: Option<WireAnimatorData>,
     #[serde(skip_serializing_if = "Option::is_none")]
     transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -47,6 +52,11 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
             parent_index: node.parent_index,
             name: entity.name.as_deref(),
             tag: entity.tag.as_deref(),
+            model: node.model.as_ref(),
+            animator: node
+                .animator
+                .as_ref()
+                .map(|state| WireAnimatorData::idle(state, &node.animator_targets)),
             transform2d: entity.transform2d.as_ref().map(Into::into),
             transform3d: entity.transform3d.as_ref().map(Into::into),
             sprite2d: entity.sprite2d.clone().map(WireSprite2D::from_file),

@@ -1,3 +1,6 @@
+import type { Animator } from '../animation/Animator';
+import type { AnimatorKey } from '../animation/AnimatorKey';
+import type { ModelPath } from '../assets/ModelPath';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from './WorldTransform2D';
@@ -29,6 +32,7 @@ export interface Entity {
   findChild(name: string): Entity | null;
   setParent(parent: Entity | null, options?: { keepWorldTransform?: boolean }): void;
   /** Gives the engine data of this type, or null when the entity has none. */
+  get<M extends ModelPath>(type: AnimatorKey<M>): Animator<M> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   addComponent<T extends Component>(
     ComponentType: ComponentConstructor<T>,
