@@ -133,6 +133,10 @@ pub(super) fn bind_scene(
         else {
             continue;
         };
+        let joint_paths = joints
+            .iter()
+            .map(|&index| model.nodes()[index].bone_path)
+            .collect();
         skin_indices.insert(source_index, model.skins.len());
         model.skins.push(labelled);
         context
@@ -141,6 +145,7 @@ pub(super) fn bind_scene(
                 Skin {
                     inverse_binds: skin.inverse_binds.clone(),
                     joints,
+                    joint_paths,
                 },
             )
             .map_err(|error| invalid(&path, error))?;

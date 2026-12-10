@@ -39,7 +39,7 @@ impl ModelReloadNotices {
                 if models.version(*handle).is_some_and(|version| version > *before) =>
             {
                 if let Some(path) = server.path(*handle) {
-                    tracing::info!(%path, "Model material values and node transforms update on the next scene load");
+                    tracing::info!(%path, "Model material values, node transforms, skins and bones update on the next scene load");
                     reported.insert(*handle);
                 }
                 false
