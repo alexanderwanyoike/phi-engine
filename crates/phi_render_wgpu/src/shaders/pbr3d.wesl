@@ -29,8 +29,13 @@ var<uniform> scene: Scene3DUniform;
 var<uniform> lights: array<LocalLightGpu, 256>;
 
 @if(full_level)
-@group(3) @binding(0)
+@group(2) @binding(3)
 var ao_visibility: texture_2d<f32>;
+
+@group(3) @binding(0) var base_color_texture: texture_2d<f32>;
+@group(3) @binding(1) var base_color_sampler: sampler;
+@group(3) @binding(2) var emissive_texture: texture_2d<f32>;
+@group(3) @binding(3) var emissive_sampler: sampler;
 
 struct InstanceIn {
     @location(2) model_0: vec4<f32>,
@@ -57,6 +62,7 @@ struct VertexOut {
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
     @location(6) @interpolate(flat, either) light_count: u32,
     @location(7) @interpolate(flat, either) alpha_flags: vec2<u32>,
+    @location(8) uv: vec2<f32>,
 };
 
 
@@ -75,6 +81,7 @@ fn vs_main(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     out.alpha_flags = inst.alpha_flags;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
+    out.uv = v.uv;
     return out;
 }
 
@@ -165,20 +172,25 @@ fn face_normal(in: VertexOut, front_facing: bool) -> vec3<f32> {
     return select(-normal, normal, front_facing != (in.alpha_flags.y != 0u));
 }
 
-fn alpha(in: VertexOut) -> f32 {
-    if in.alpha_flags.x == 1u && in.albedo.a < in.pbr.w {
+fn alpha(in: VertexOut, base_alpha: f32) -> f32 {
+    if in.alpha_flags.x == 1u && base_alpha < in.pbr.w {
         discard;
     }
-    return select(1.0, clamp(in.albedo.a, 0.0, 1.0), in.alpha_flags.x == 2u);
+    return select(1.0, clamp(base_alpha, 0.0, 1.0), in.alpha_flags.x == 2u);
 }
 
 @fragment
 fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    // Bevy 0.20.0 pbr_fragment.wesl (MIT or Apache-2.0): multiply the
+    // linear factors by the sampled sRGB maps, per glTF.
+    let base = in.albedo * textureSample(base_color_texture, base_color_sampler, in.uv);
+    let emissive = in.emissive * textureSample(emissive_texture, emissive_sampler, in.uv).rgb;
+    let coverage = alpha(in, base.a);
     let n = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
     let metallic = clamp(in.pbr.x, 0.0, 1.0);
     let roughness = clamp(in.pbr.y, 0.06, 1.0);
-    let f0 = mix(vec3<f32>(0.04), in.albedo.rgb, metallic);
+    let f0 = mix(vec3<f32>(0.04), base.rgb, metallic);
 
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
@@ -187,7 +199,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
-    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, in.albedo.rgb, metallic, roughness, f0);
+    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -227,14 +239,14 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
                     visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
                 }
             }
-            lo += visibility * eval_pbr_light(n, v, l, radiance, in.albedo.rgb, metallic, roughness, f0);
+            lo += visibility * eval_pbr_light(n, v, l, radiance, base.rgb, metallic, roughness, f0);
         }
     }
 
     // 3. Stylized Hemisphere Ambient + Rim Specular Reflection (UE4-inspired look on potatoes!)
     let hemi_t = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
     let hemi_ambient = mix(scene.ground_ambient.rgb, scene.sky_ambient.rgb, hemi_t);
-    let ambient_diffuse = hemi_ambient * in.albedo.rgb * (1.0 - metallic * 0.65);
+    let ambient_diffuse = hemi_ambient * base.rgb * (1.0 - metallic * 0.65);
 
     let r_dir = reflect(-v, n);
     let env_t = clamp(r_dir.y * 0.5 + 0.5, 0.0, 1.0);
@@ -242,7 +254,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
-    let sky_light = ibl_light(n, v, in.albedo.rgb, f0, metallic, roughness, scene.sky_light);
+    let sky_light = ibl_light(n, v, base.rgb, f0, metallic, roughness, scene.sky_light);
     @if(full_level)
     var indirect_visibility = 1.0;
     @if(full_level)
@@ -250,20 +262,21 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
         indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
     }
     @if(full_level)
-    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + in.emissive;
+    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + emissive;
     @if(!full_level)
-    var color = ambient_diffuse + ambient_spec + sky_light + lo + in.emissive;
+    var color = ambient_diffuse + ambient_spec + sky_light + lo + emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
     let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
-    return scene_color(max(color, vec3<f32>(0.0)), alpha(in), in.clip_pos.xy);
+    return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
 }
 
 @if(full_level)
 @fragment
 fn fs_ao_prepass(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
-    return vec4<f32>(face_normal(in, front_facing) * 0.5 + 0.5, alpha(in));
+    let base_alpha = in.albedo.a * textureSample(base_color_texture, base_color_sampler, in.uv).a;
+    return vec4<f32>(face_normal(in, front_facing) * 0.5 + 0.5, alpha(in, base_alpha));
 }

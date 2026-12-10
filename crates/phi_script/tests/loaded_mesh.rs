@@ -17,13 +17,28 @@ fn a_script_material_change_keeps_the_mesh_from_a_file() {
     )
     .resolve(&mut app.world)
     .unwrap();
+    let server = app
+        .world
+        .get_resource_mut::<phi_asset::AssetServer>()
+        .unwrap();
+    let base =
+        phi_scene::TextureLink::Image(server.load::<phi_scene::Image>("assets/base.png").unwrap());
+    let emissive = phi_scene::TextureLink::Image(
+        server
+            .load::<phi_scene::Image>("assets/emissive.png")
+            .unwrap(),
+    );
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform3D::default());
     app.world.insert_component(
         entity,
         Mesh3D {
             source,
-            material: Material3D::default(),
+            material: Material3D {
+                base_color_texture: Some(base),
+                emissive_texture: Some(emissive),
+                ..Material3D::default()
+            },
             visible: true,
         },
     );
@@ -40,6 +55,8 @@ fn a_script_material_change_keeps_the_mesh_from_a_file() {
     let mesh = app.world.get_component::<Mesh3D>(entity).unwrap();
     assert_eq!(mesh.source, source);
     assert_eq!(mesh.material.roughness, 0.75);
+    assert_eq!(mesh.material.base_color_texture, Some(base));
+    assert_eq!(mesh.material.emissive_texture, Some(emissive));
 }
 
 #[test]

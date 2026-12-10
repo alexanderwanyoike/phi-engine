@@ -3,7 +3,8 @@ use phi_core::{Color, Name, Quat, Transform3D, Vec3};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    animator_state, export_scene, load_scene_into_world, Material3D, Mesh3D, MeshShape3D,
+    animator_state, export_scene, load_scene_into_world, Material3D, MaterialFile, Mesh3D,
+    MeshShape3D,
 };
 use serde_json::json;
 use std::path::Path;
@@ -15,12 +16,13 @@ fn a_full_capture_shows_the_box_on_the_moving_tip_bone() {
     let offset = Vec3::new(0.0, 1.15, 0.25);
     let scale = Vec3::splat(0.28);
     let box_material = Material3D::emissive(Color::rgb(1.0, 0.1, 0.03), 2.0);
+    let box_file: MaterialFile = box_material.without_textures();
     scene.entities.push(
         serde_json::from_value(json!({
             "name": "Mount",
             "bone_attachment": {"model": "Fixture", "bone": "Tip"},
             "transform3d": {"position": offset, "rotation": Quat::IDENTITY, "scale": scale},
-            "mesh3d": {"shape": "cube", "material": box_material, "visible": true}
+            "mesh3d": {"shape": "cube", "material": box_file, "visible": true}
         }))
         .unwrap(),
     );

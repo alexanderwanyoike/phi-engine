@@ -36,7 +36,16 @@ pub enum ScenePrepareError {
     #[error(transparent)]
     Sprite(#[from] crate::SpriteAssetError),
     #[error("cannot prepare scene assets: {0}")]
-    Assets(#[from] SceneError),
+    Assets(#[source] SceneError),
+}
+
+impl From<SceneError> for ScenePrepareError {
+    fn from(error: SceneError) -> Self {
+        match error {
+            SceneError::SpriteAsset(source) => Self::Sprite(source),
+            source => Self::Assets(source),
+        }
+    }
 }
 
 /// A full scene document, as in a `.scn` file. Phi loads it at the start, and RPC can export it
@@ -223,8 +232,8 @@ impl SceneDocument {
                 SceneNode::Prefab(_) | SceneNode::Model(_) => None,
             })
             .chain(prefabs.iter().flat_map(PreparedPrefab::sprite_files));
-        let images = PreparedImages::new(world, sprites)?;
         let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
+        let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         let models = PreparedModels::new(
             world,

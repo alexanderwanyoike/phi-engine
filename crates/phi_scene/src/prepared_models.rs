@@ -5,7 +5,8 @@ use phi_asset::{Asset, AssetPath, AssetServer, Handle, LoadState};
 use phi_core::World;
 
 use crate::{
-    Material3D, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode, ModelPath, SceneError, Skin,
+    Image, Material3D, MaterialFile, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode,
+    ModelPath, SceneError, Skin, TextureLink,
 };
 
 pub(crate) struct PreparedModel {
@@ -50,7 +51,7 @@ impl PreparedModel {
             }
             skins.push(PreparedSkin { handle, data });
         }
-        let materials = server.assets::<Material3D>();
+        let materials = server.assets::<MaterialFile>();
         let mut meshes = Vec::with_capacity(model.nodes().len());
         for node in model.nodes() {
             if node.skin.is_some_and(|index| index >= skins.len()) {
@@ -61,10 +62,16 @@ impl PreparedModel {
                 let mesh = ready_handle::<Mesh>(server, &primitive.mesh)?;
                 let material = match &primitive.material {
                     Some(path) => {
-                        let handle = ready_handle::<Material3D>(server, path)?;
-                        **materials
+                        let handle = ready_handle::<MaterialFile>(server, path)?;
+                        materials
                             .get(handle)
                             .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?
+                            .as_ref()
+                            .clone()
+                            .try_map_textures(|path| {
+                                ready_handle::<Image>(server, path.asset_path())
+                                    .map(TextureLink::Image)
+                            })?
                     }
                     None => Material3D::gltf_default(),
                 };

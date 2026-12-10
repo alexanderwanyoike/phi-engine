@@ -107,6 +107,16 @@ pub fn glb() -> Vec<u8> {
             jpeg(|x, _| image::Rgb([0, 120 + (x / 4) as u8, 64])),
         ),
         view(&mut binary, jpeg(|_, _| image::Rgb([128, 128, 255]))),
+        view(
+            &mut binary,
+            jpeg(|x, y| {
+                if x / 16 % 2 == 0 && (70..186).contains(&y) {
+                    image::Rgb([20, 220, 255])
+                } else {
+                    image::Rgb([0, 0, 0])
+                }
+            }),
+        ),
     ];
     glb::glb(
         json!({
@@ -129,13 +139,15 @@ pub fn glb() -> Vec<u8> {
             "images": [
                 {"bufferView": 4, "mimeType": "image/jpeg"},
                 {"bufferView": 5, "mimeType": "image/jpeg"},
-                {"bufferView": 6, "mimeType": "image/jpeg"}
+                {"bufferView": 6, "mimeType": "image/jpeg"},
+                {"bufferView": 7, "mimeType": "image/jpeg"}
             ],
             "samplers": [{"magFilter": 9729, "minFilter": 9987}],
             "textures": [
                 {"source": 0, "sampler": 0},
                 {"source": 1, "sampler": 0},
-                {"source": 2, "sampler": 0}
+                {"source": 2, "sampler": 0},
+                {"source": 3, "sampler": 0}
             ],
             "materials": [{
                 "pbrMetallicRoughness": {
@@ -146,7 +158,8 @@ pub fn glb() -> Vec<u8> {
                     "metallicRoughnessTexture": {"index": 1}
                 },
                 "normalTexture": {"index": 2},
-                "emissiveFactor": [0.12, 0.04, 0.01]
+                "emissiveFactor": [0.2, 0.8, 0.9],
+                "emissiveTexture": {"index": 3}
             }]
         }),
         binary,

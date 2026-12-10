@@ -52,9 +52,10 @@ impl AssetLoader for GltfLoader {
             let labelled = path
                 .with_label(&label)
                 .map_err(|error| invalid(&path, error))?;
-            let material = material::read(&material).map_err(|error| invalid(&labelled, error))?;
+            let value =
+                material::read(&material, &path).map_err(|error| invalid(&labelled, error))?;
             context
-                .add_label(&label, material)
+                .add_label(&label, value)
                 .map_err(|error| invalid(&path, error))?;
         }
         for texture in file.textures() {
@@ -164,6 +165,9 @@ fn unsupported_warnings(file: &gltf::Gltf) -> Vec<String> {
         })
     }) {
         warnings.push("glTF morph targets are not supported.".to_owned());
+    }
+    for (index, material) in file.materials().enumerate() {
+        warnings.extend(material::texture_coordinate_warnings(index, &material));
     }
     for extension in file
         .extensions_used()

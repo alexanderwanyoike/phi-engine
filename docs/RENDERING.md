@@ -47,13 +47,15 @@ The maximum joint count for a skin on every level is 256. Full requires a dynami
 
 The rigid and skinned shader variants use one vertex step, `mesh_world` in `shaders/mesh_vertex.wesl`. It transforms positions and normals in the forward, shadow and AO passes. The renderers use the sign of the model root world matrix to choose the front face of a skinned mesh, since its own instance transform is identity. The pipelines are created at warm-up.
 
-The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The Pro look texture cards add the material texture links.
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths, for example `assets/surface.png`, or labelled glTF textures such as `assets/crate.glb#Texture0`. The live mesh stores typed image handles. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the corresponding map is omitted. Full and Standard sample both maps in sRGB and multiply the linear material factors by the sampled colours. Basic ignores the maps and draws the factors.
+
+The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version replaces the cached material bind group. The Pro look texture cards add the remaining material texture maps.
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
 #### Model fixture and texture memory
 
-The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, three 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame and the texture mip chains. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
+The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, four 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame, the texture mip chains and the base and emissive maps on both GPU levels. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
 
 The optional `lukos_texture_memory` test uploads the three source maps of the Lukos Path 2 player model through `TextureStore`. Each map is 2048 x 2048. Set these variables to the base colour, packed metallic and roughness, and normal PNG files.
 
@@ -66,7 +68,7 @@ cargo test -p phi_render_wgpu --test lukos_texture_memory -- --ignored --nocaptu
 
 The Intel UHD Graphics (TGL GT1) Vulkan backend reported 76,582,116 bytes (73.03 MiB) of texture allocations. The RGBA mip chains contained 67,108,860 bytes (64 MiB). All three images released their decoded CPU pixels after upload.
 
-This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and material texture links are in the Pro look cards.
+This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and the metallic, roughness and normal maps remain in the Pro look cards.
 
 ## Full: HDR Scene Pipeline
 
@@ -358,7 +360,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. `scene.export` writes version 17. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. `scene.export` writes version 18. A scene with a later version gives an error.
 
 #### Model nodes
 

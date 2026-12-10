@@ -61,7 +61,7 @@ pub struct EntityNode<Child = SceneNode> {
 }
 
 impl EntityNode {
-    pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> {
+    pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> + '_ {
         self.sprite2d
             .as_ref()
             .and_then(|sprite| sprite.image.as_ref())
@@ -70,6 +70,15 @@ impl EntityNode {
             .chain(self.mesh3d.as_ref().and_then(|mesh| match &mesh.source {
                 MeshFileSource::Asset(path) => Some(path.asset_path().clone()),
                 _ => None,
+            }))
+            .chain(self.mesh3d.iter().flat_map(|mesh| {
+                [
+                    mesh.material.base_color_texture.as_ref(),
+                    mesh.material.emissive_texture.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                .map(|path| path.asset_path().clone())
             }))
     }
 
@@ -177,7 +186,7 @@ impl EntityNode {
             world.insert_component(entity, transform);
         }
         if let Some(mesh) = &self.mesh3d {
-            world.insert_component(entity, meshes.resolve(mesh));
+            world.insert_component(entity, meshes.resolve(mesh, images));
         }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);

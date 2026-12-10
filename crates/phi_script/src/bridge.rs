@@ -515,7 +515,17 @@ pub fn apply_runtime_commands(
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
                         let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
-                            Ok(mesh) => mesh,
+                            Ok(mesh) => mesh.map(|mut mesh| {
+                                if let Some(previous) = world.get_component::<Mesh3D>(entity) {
+                                    if previous.source == mesh.source {
+                                        mesh.material.base_color_texture =
+                                            previous.material.base_color_texture;
+                                        mesh.material.emissive_texture =
+                                            previous.material.emissive_texture;
+                                    }
+                                }
+                                mesh
+                            }),
                             Err(error) => {
                                 errors.push(error.into());
                                 continue;

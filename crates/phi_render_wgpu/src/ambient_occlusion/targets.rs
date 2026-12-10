@@ -8,7 +8,7 @@ pub(super) struct AoTargets {
     pub(super) depth_group: wgpu::BindGroup,
     pub(super) visibility_group: wgpu::BindGroup,
     pub(super) denoise_group: wgpu::BindGroup,
-    pub(super) sample_group: wgpu::BindGroup,
+    pub(super) visibility: wgpu::TextureView,
 }
 
 pub(super) fn texture(
@@ -54,21 +54,8 @@ fn group(
     })
 }
 
-pub(super) fn sample_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    view: &wgpu::TextureView,
-) -> wgpu::BindGroup {
-    group(device, layout, &[BindingResource::TextureView(view)])
-}
-
 impl AoTargets {
-    pub(super) fn new(
-        device: &wgpu::Device,
-        compute: &AoCompute,
-        sample_layout: &wgpu::BindGroupLayout,
-        size: (u32, u32),
-    ) -> Self {
+    pub(super) fn new(device: &wgpu::Device, compute: &AoCompute, size: (u32, u32)) -> Self {
         let render = |format| {
             texture(
                 device,
@@ -138,7 +125,6 @@ impl AoTargets {
                 BindingResource::TextureView(&output),
             ],
         );
-        let sample_group = sample_group(device, sample_layout, &output);
         Self {
             size,
             depth,
@@ -146,7 +132,7 @@ impl AoTargets {
             depth_group,
             visibility_group,
             denoise_group,
-            sample_group,
+            visibility: output,
         }
     }
 }

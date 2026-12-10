@@ -3,6 +3,7 @@
 struct MeshVertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
+    @location(11) uv: vec2<f32>,
     @if(skinned) @location(14) joints: vec4<u32>,
     @if(skinned) @location(15) weights: vec4<f32>,
 };

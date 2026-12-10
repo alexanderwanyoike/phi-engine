@@ -55,10 +55,32 @@ fn difference(a: &[u8], b: &[u8]) -> u32 {
 fn the_meshy_model_draws_on_full_standard_and_basic() {
     let visible = frame();
     assert_eq!(visible.meshes.len(), 1);
+    assert!(visible.meshes[0].material.base_color_texture.is_some());
+    assert!(visible.meshes[0].material.emissive_texture.is_some());
+    let mut base_only = visible.clone();
+    base_only.meshes[0].material.emissive_texture = None;
+    let mut emissive_only = visible.clone();
+    emissive_only.meshes[0].material.base_color_texture = None;
     let mut displaced = visible.clone();
     displaced.meshes[0].transform = Mat4::from_translation(Vec3::new(1000.0, 0.0, 0.0));
     for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
         let (picture, background) = frames(level, &visible, &displaced);
+        let (base_only_picture, emissive_only_picture) = frames(level, &base_only, &emissive_only);
+        for factor_only in [&base_only_picture, &emissive_only_picture] {
+            let changed = picture
+                .chunks_exact(4)
+                .zip(factor_only.chunks_exact(4))
+                .filter(|(a, b)| difference(a, b) > 12)
+                .count();
+            if level == RenderLevel::Basic {
+                assert_eq!(changed, 0);
+            } else {
+                assert!(
+                    changed > 1_000,
+                    "{level:?} map changes only {changed} pixels"
+                );
+            }
+        }
         let changed = picture
             .chunks_exact(4)
             .zip(background.chunks_exact(4))

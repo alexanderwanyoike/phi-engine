@@ -48,6 +48,28 @@ fn main() -> Result<(), Box<dyn Error>> {
                 )
                 .validate(&module)
                 .map_err(|error| error.emit_to_string_with_path(&wgsl, &name))?;
+                if shader == "pbr3d" {
+                    let textures = module
+                        .global_variables
+                        .iter()
+                        .filter(|(_, global)| {
+                            matches!(
+                                module.types[global.ty].inner,
+                                naga::TypeInner::Image {
+                                    class: naga::ImageClass::Sampled { .. }
+                                        | naga::ImageClass::Depth { .. },
+                                    ..
+                                }
+                            )
+                        })
+                        .count();
+                    if textures > 7 {
+                        return Err(format!(
+                            "{name} has {textures} sampled textures; expected at most 7"
+                        )
+                        .into());
+                    }
+                }
                 let path = Path::new(&output).join(name);
                 fs::write(&path, wgsl).map_err(|error| format!("{}: {error}", path.display()))?;
             }

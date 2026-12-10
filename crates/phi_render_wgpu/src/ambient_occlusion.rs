@@ -129,11 +129,17 @@ impl AoCompute {
         shaders: &[wgpu::ShaderModule; 2],
         scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         let prepass = [0, 1].map(|variant| {
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_ao_prepass"),
-                bind_group_layouts: &[Some(&scene_layouts[variant])],
+                bind_group_layouts: &[
+                    Some(&scene_layouts[variant]),
+                    None,
+                    None,
+                    Some(material_layout),
+                ],
                 immediate_size: 0,
             });
             let shader = &shaders[variant];
@@ -218,8 +224,7 @@ impl AoCompute {
 }
 
 pub(crate) struct AoPass {
-    pub(crate) sample_layout: wgpu::BindGroupLayout,
-    fallback: wgpu::BindGroup,
+    fallback: wgpu::TextureView,
     compute: Option<AoCompute>,
     active: bool,
 }
@@ -230,32 +235,26 @@ impl AoPass {
         shaders: &[wgpu::ShaderModule; 2],
         scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_ao_sample"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
-                count: None,
-            }],
-        });
-        let fallback = targets::sample_group(
+        let fallback = targets::texture(
             device,
-            &sample_layout,
-            &targets::texture(
+            (1, 1),
+            1,
+            FLOAT_FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING,
+        )
+        .create_view(&Default::default());
+        let compute = available(RenderLevel::Full, &device.limits()).then(|| {
+            AoCompute::new(
                 device,
-                (1, 1),
-                1,
-                FLOAT_FORMAT,
-                wgpu::TextureUsages::TEXTURE_BINDING,
+                shaders,
+                scene_layouts,
+                mesh_vertices,
+                material_layout,
             )
-            .create_view(&Default::default()),
-        );
-        let compute = available(RenderLevel::Full, &device.limits())
-            .then(|| AoCompute::new(device, shaders, scene_layouts, mesh_vertices));
+        });
         Self {
-            sample_layout,
             fallback,
             compute,
             active: false,
@@ -285,7 +284,7 @@ impl AoPass {
             .as_ref()
             .is_none_or(|targets| targets.size != size)
         {
-            compute.targets = Some(AoTargets::new(device, compute, &self.sample_layout, size));
+            compute.targets = Some(AoTargets::new(device, compute, size));
         }
         let (slices, samples) = sample_counts(quality);
         let camera = &frame.camera_3d;
@@ -378,14 +377,23 @@ impl AoPass {
         );
     }
 
-    pub(crate) fn sample_group(&self) -> &wgpu::BindGroup {
+    pub(crate) fn sample_layout_entry() -> wgpu::BindGroupLayoutEntry {
+        wgpu::BindGroupLayoutEntry {
+            binding: 3,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
+            count: None,
+        }
+    }
+
+    pub(crate) fn sample_view(&self) -> &wgpu::TextureView {
         if self.active {
             if let Some(targets) = self
                 .compute
                 .as_ref()
                 .and_then(|compute| compute.targets.as_ref())
             {
-                return &targets.sample_group;
+                return &targets.visibility;
             }
         }
         &self.fallback

@@ -264,6 +264,8 @@ pub enum SceneError {
     MeshAssetStore(String),
     #[error("mesh handle {0} has no path in the world asset store")]
     UnknownMeshHandle(u32),
+    #[error("image handle {0} has no path in the world asset store")]
+    UnknownImageHandle(u32),
     #[error("asset {0} is not ready")]
     AssetNotReady(String),
     #[error("the root rotation of model placement {0} must be finite and not zero")]

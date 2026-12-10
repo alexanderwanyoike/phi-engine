@@ -73,8 +73,6 @@ pub(crate) struct ShadowPass {
     depth_layouts: [wgpu::BindGroupLayout; 2],
     depth_groups: [[wgpu::BindGroup; MAX_SHADOW_SLOTS]; 2],
     depth_pipelines: [wgpu::RenderPipeline; 2],
-    pub(crate) sample_layout: wgpu::BindGroupLayout,
-    pub(crate) sample_group: wgpu::BindGroup,
     sampler: wgpu::Sampler,
     atlas: wgpu::TextureView,
     size: u32,
@@ -154,28 +152,6 @@ impl ShadowPass {
             })
         });
 
-        let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_shadow_sample_layout"),
-            entries: &[
-                uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        multisampled: false,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        sample_type: wgpu::TextureSampleType::Depth,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    count: None,
-                },
-            ],
-        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("phi_shadow_compare"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -185,15 +161,12 @@ impl ShadowPass {
         });
         let size = 1;
         let atlas = make_atlas(device, size);
-        let sample_group = sample_group(device, &sample_layout, &buffer, &atlas, &sampler);
         Self {
             buffer,
             depth_buffers,
             depth_layouts,
             depth_groups,
             depth_pipelines,
-            sample_layout,
-            sample_group,
             sampler,
             atlas,
             size,
@@ -397,16 +370,52 @@ impl ShadowPass {
         );
     }
 
+    pub(crate) fn sample_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
+        [
+            uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    multisampled: false,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    sample_type: wgpu::TextureSampleType::Depth,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
+        ]
+    }
+
+    pub(crate) fn atlas(&self) -> &wgpu::TextureView {
+        &self.atlas
+    }
+
+    pub(crate) fn sample_entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+        [
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: self.buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(&self.atlas),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+        ]
+    }
+
     fn resize(&mut self, device: &wgpu::Device, size: u32) {
         if size != self.size {
             self.atlas = make_atlas(device, size);
-            self.sample_group = sample_group(
-                device,
-                &self.sample_layout,
-                &self.buffer,
-                &self.atlas,
-                &self.sampler,
-            );
             self.size = size;
         }
     }
@@ -463,31 +472,4 @@ fn make_atlas(device: &wgpu::Device, size: u32) -> wgpu::TextureView {
             view_formats: &[],
         })
         .create_view(&wgpu::TextureViewDescriptor::default())
-}
-
-fn sample_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
-    atlas: &wgpu::TextureView,
-    sampler: &wgpu::Sampler,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("phi_shadow_sample_group"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(atlas),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-        ],
-    })
 }
