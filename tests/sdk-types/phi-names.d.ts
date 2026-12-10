@@ -23,7 +23,8 @@ declare module "phi-engine/game" {
       | "props"
       | "world";
     models:
-      | "assets/models/hero.glb";
+      | "assets/models/hero.glb"
+      | "assets/models/npc.glb";
     images:
       | "assets/images/hero.png";
     sounds:

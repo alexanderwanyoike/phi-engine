@@ -26,3 +26,6 @@ if (animator) {
   // @ts-expect-error Animator state is read-only.
   animator.time = 0;
 }
+
+// @ts-expect-error The key inferred the hero model, not the NPC model.
+export const wrongAnimator: Animator<'assets/models/npc.glb'> | null = animator;
