@@ -1,12 +1,13 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
 //!   phi --version | phi -V
 
+mod animation_rpc;
 mod asset_inspect;
 mod asset_report_text;
 mod names_file_error;
@@ -56,7 +57,9 @@ fn print_usage() {
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
          \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
-         \tgraphics | set-graphics <json> | step <n> | mcp-bridge"
+         \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
+         \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop]\n\
+         \tclip-state <id>"
     );
 }
 
@@ -320,7 +323,11 @@ fn handle_rpc(args: &[String]) {
     };
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|error| {
+        let request = match cmd {
+            "play-clip" | "clip-state" => animation_rpc::request(cmd, &rest[1..]),
+            _ => rpc_request(cmd, rest.get(1).copied()),
+        };
+        request.unwrap_or_else(|error| {
             eprintln!("{error}");
             print_usage();
             std::process::exit(1);

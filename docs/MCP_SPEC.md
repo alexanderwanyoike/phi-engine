@@ -11,7 +11,10 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | Tool Name | Purpose |
 | :--- | :--- |
 | `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
-| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings and optional physics components. |
+| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components and `animator` on model roots. |
+| `scene_get_tree` | Lists the same entities (RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
+| `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default) and `time` in seconds. Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
+| `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
@@ -67,6 +70,29 @@ The MCP tool list and the native RPC methods use the same input schemas. A game 
 Phi checks the schemas with the MIT-licensed [jsonschema](https://docs.rs/jsonschema/0.65.0/jsonschema/) crate without HTTP or file retrieval features.
 
 
+## Check a clip pose
+
+Start a headless game with `phi run <project> --mcp`. It steps only on request.
+
+1. Call `scene_list_entities` to get the ID of the model root with an `animator`.
+2. Call `animation_play_clip` with `{"id":7,"clip":"Bend","time":0.25,"speed":0}`.
+3. Call `render_capture_viewport` with `{"file_name":"bend-025.png"}`. No step is necessary.
+4. Play the same clip with another time and capture it again. Read the animator's clip clock with `animation_get_state`. Use `engine_get_state` to check that the game frame and elapsed time did not change.
+
+The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If `from` gives a file that is not ready, the call waits for the load for up to 30 seconds without a game step. A missing file or unknown clip gives an error. Invalid speed, crossfade or time gives `-32602`. Time must be from zero to the clip length.
+
+With a nonzero crossfade, the capture has the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` steps itself, so pause the game before a pose check.
+
+The CLI equivalents need a separate game started with `phi run <project> --rpc`. Pause that game before a pose check:
+
+```text
+phi rpc play-clip 7 Bend --time 0.25 --speed 0
+phi rpc capture bend-025.png
+phi rpc clip-state 7
+```
+
+`play-clip` also accepts `--from <file>`, `--crossfade <seconds>` and `--loop`.
+
 ## Inspect a model file
 
 Use `phi asset inspect assets/models/character.glb` to read a model without a running game. Give `--json` for the full `ModelReport`. The tool `assets_inspect_file` takes `{"path":"assets/models/character.glb"}` and gives the same JSON as the CLI for the same path. It reads local model buffers but does not load images or make changes to the file.
@@ -85,7 +111,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server keeps th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
-| `-32602` | An argument does not satisfy the method schema. The request makes no change. |
+| `-32602` | An argument does not satisfy the method schema or an animation parameter is outside its valid range. The request does not change the scene. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport

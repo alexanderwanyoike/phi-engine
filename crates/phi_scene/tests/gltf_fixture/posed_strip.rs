@@ -73,6 +73,10 @@ pub fn strip_world(reference_pose: bool) -> World {
 pub fn strip_world_from_glb(bytes: Vec<u8>) -> World {
     let reader = MemoryReader::default();
     reader.insert(STRIP_PATH, bytes).unwrap();
+    strip_world_from_reader(reader)
+}
+
+pub fn strip_world_from_reader(reader: MemoryReader) -> World {
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(STRIP_PATH).unwrap();

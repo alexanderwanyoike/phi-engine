@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// The JSON-RPC code for an argument that violates the method schema.
+/// The JSON-RPC code for an invalid method argument.
 pub const INVALID_PARAMS: i32 = -32602;
 
 /// The first request on each connection. Its `token` must be the token of the session.
@@ -21,6 +21,22 @@ pub struct RpcRequest {
 pub struct RpcErrorObject {
     pub code: i32,
     pub message: String,
+}
+
+impl RpcErrorObject {
+    pub(crate) fn invalid_params(message: impl std::fmt::Display) -> Self {
+        Self {
+            code: INVALID_PARAMS,
+            message: message.to_string(),
+        }
+    }
+
+    pub(crate) fn server_error(message: impl std::fmt::Display) -> Self {
+        Self {
+            code: -32000,
+            message: message.to_string(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
