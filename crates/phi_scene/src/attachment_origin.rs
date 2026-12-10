@@ -4,4 +4,5 @@ use phi_core::Entity;
 pub(crate) struct AttachmentOrigin {
     pub parent: Option<Entity>,
     pub sibling_index: usize,
+    pub implicit_offset: bool,
 }

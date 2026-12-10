@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use phi_core::{Entity, Name, World};
+use phi_core::{Entity, Name, Transform3D, World};
 
 use crate::attachment_origin::AttachmentOrigin;
 use crate::imported_model_node::ImportedModelNode;
@@ -119,6 +119,13 @@ fn attached_node(
     } else {
         EntityNode::from_tree(world, entity)?
     };
+    if world
+        .get_component::<AttachmentOrigin>(entity)
+        .is_some_and(|origin| origin.implicit_offset)
+        && node.transform3d == Some(Transform3D::default())
+    {
+        node.transform3d = None;
+    }
     node.bone_attachment = Some(attachment);
     Ok(node.into())
 }

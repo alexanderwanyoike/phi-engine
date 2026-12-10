@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use phi_asset::AssetPath;
 use phi_core::{Entity, World};
@@ -19,7 +19,7 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
+    ChildOf, CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
     PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
@@ -123,7 +123,7 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .get_resource::<PostProcessSettings>()
             .copied()
             .unwrap_or_default(),
-        entities: export_siblings(world, &roots(world), None)?,
+        entities: export_siblings(world, &ordered_roots(world), None)?,
     })
 }
 
@@ -352,6 +352,12 @@ fn load_prepared_scene(
         }
     }
     let spawned = attachments.attach(world, &starts, spawned, None);
+    let root_order = spawned
+        .iter()
+        .copied()
+        .filter(|&entity| world.get_component::<ChildOf>(entity).is_none())
+        .collect();
+    world.insert_resource(SceneRootOrder(root_order));
     propagate_transforms(world);
     world.resource_or_default::<SceneRevision>().record_load();
     world.send_event(SceneLoaded);
@@ -365,4 +371,27 @@ fn roots(world: &World) -> Vec<Entity> {
         .into_iter()
         .filter(|&entity| ancestors(world, entity).next().is_none())
         .collect()
+}
+
+// Entity slots can be reused in a different order when a scene is loaded again.
+struct SceneRootOrder(Vec<Entity>);
+
+fn ordered_roots(world: &World) -> Vec<Entity> {
+    let roots = roots(world);
+    let Some(order) = world.get_resource::<SceneRootOrder>() else {
+        return roots;
+    };
+    let mut remaining: HashSet<_> = roots.iter().copied().collect();
+    let mut ordered: Vec<_> = order
+        .0
+        .iter()
+        .copied()
+        .filter(|entity| remaining.remove(entity))
+        .collect();
+    ordered.extend(
+        roots
+            .into_iter()
+            .filter(|entity| remaining.contains(entity)),
+    );
+    ordered
 }

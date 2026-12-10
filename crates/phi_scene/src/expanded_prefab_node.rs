@@ -142,6 +142,10 @@ fn attach_expanded(
         children[old_parent].retain(|&index| index != mount);
         children[bone].push(mount);
         nodes[mount].parent_index = Some(bone);
+        nodes[mount]
+            .entity
+            .transform3d
+            .get_or_insert_with(Default::default);
     }
 
     // Use the final child order so the script mirror and native descendants share IDs.

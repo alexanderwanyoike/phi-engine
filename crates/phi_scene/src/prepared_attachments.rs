@@ -1,4 +1,4 @@
-use phi_core::{Entity, World};
+use phi_core::{Entity, Transform3D, World};
 use thiserror::Error;
 
 use crate::attachment_origin::AttachmentOrigin;
@@ -173,6 +173,7 @@ impl PreparedAttachments {
                     .get_component::<ChildOf>(spawned[mount])
                     .map(ChildOf::parent),
                 sibling_index: link.sibling_index,
+                implicit_offset: world.get_component::<Transform3D>(spawned[mount]).is_none(),
             };
             set_parent(
                 world,
@@ -181,6 +182,9 @@ impl PreparedAttachments {
                 KeepTransform::Local,
             )
             .expect("a prepared attachment is under a node of its distinct sibling");
+            if origin.implicit_offset {
+                world.insert_component(spawned[mount], Transform3D::default());
+            }
             world.insert_component(spawned[mount], origin);
         }
         spawned
