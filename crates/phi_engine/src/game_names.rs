@@ -202,6 +202,24 @@ negative = [{ device = "key", code = "A" }]
 "#;
 
     #[test]
+    fn render_texture_and_view_layer_names_come_from_the_manifest() {
+        let text = names(
+            "[project]\nname = 'Game'\n[render]\nview_layers = ['portal', 'minimap']\n[render_textures.portal-view]\nscale = 0.5\n[render_textures.map]\nsize = [256, 128]\n",
+            &[],
+        );
+        assert!(
+            text.contains("    renderTextures:\n      | \"map\"\n      | \"portal-view\";"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "    viewLayers:\n      | \"default\"\n      | \"minimap\"\n      | \"portal\";"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn layer_names_come_from_the_project_and_have_stable_order() {
         let manifest = "[project]\nname = 'Game'\n[physics]\nlayers = ['world', 'props']\n";
         let text = names(manifest, &[]);
