@@ -91,7 +91,7 @@ fn supports_full_skinning(limits: &wgpu::Limits, flags: wgpu::DownlevelFlags) ->
     flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE)
         && limits.max_dynamic_storage_buffers_per_pipeline_layout > 0
         && limits.max_storage_buffers_per_shader_stage > 0
-        && u64::from(limits.max_storage_buffer_binding_size) >= BLOCK_BYTES
+        && limits.max_storage_buffer_binding_size >= BLOCK_BYTES
 }
 
 pub(crate) fn supports_msaa4(
