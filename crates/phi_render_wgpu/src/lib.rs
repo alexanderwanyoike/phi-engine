@@ -7,6 +7,7 @@ mod engine_shaders;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
+mod gpu_skin_buffer;
 mod headless;
 mod image_texture;
 mod joint_buffer;

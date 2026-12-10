@@ -12,7 +12,10 @@ impl SkinVertex {
     pub(crate) fn from_mesh(mesh: &Mesh) -> Option<Vec<Self>> {
         let joints = mesh.joints.as_ref()?;
         let weights = mesh.weights.as_ref()?;
-        if joints.len() != mesh.positions.len() || weights.len() != mesh.positions.len() {
+        if joints.len() != mesh.positions.len()
+            || weights.len() != mesh.positions.len()
+            || mesh.normals.len() != mesh.positions.len()
+        {
             return None;
         }
         Some(
@@ -22,6 +25,10 @@ impl SkinVertex {
                 .map(|(&joints, &weights)| Self { joints, weights })
                 .collect(),
         )
+    }
+
+    pub(crate) fn max_joint_index(vertices: &[Self]) -> Option<u16> {
+        vertices.iter().flat_map(|vertex| vertex.joints).max()
     }
 
     pub(crate) const fn layout() -> wgpu::VertexBufferLayout<'static> {

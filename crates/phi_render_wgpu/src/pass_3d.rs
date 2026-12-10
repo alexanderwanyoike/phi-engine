@@ -4,7 +4,7 @@ use crate::scene_mesh_bindings::SceneMeshBindings;
 use crate::skin_vertex::SkinVertex;
 use bytemuck::{Pod, Zeroable};
 use phi_core::Mat4;
-use phi_render::{FrameDesc, RenderLevel, Vertex3D, MAX_FRAME_LIGHTS};
+use phi_render::{FrameDesc, RenderLevel, SkinningError, Vertex3D, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
 use crate::engine_shaders::EngineShaders;
@@ -318,7 +318,7 @@ impl Pass3D {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
-    ) -> Vec<MeshDrawRange> {
+    ) -> Result<Vec<MeshDrawRange>, SkinningError> {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
         self.shadows
@@ -369,7 +369,7 @@ impl Pass3D {
         };
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(&uniform));
 
-        let batches = MeshBatches::prepare(frame, &self.meshes, view);
+        let batches = MeshBatches::prepare(frame, &self.meshes, view)?;
         if self.joints.upload(device, queue, &batches.joints) {
             self.scene_bindings.replace_skin_group(
                 device,
@@ -387,7 +387,7 @@ impl Pass3D {
                 bytemuck::cast_slice(&batches.instances),
             );
         }
-        batches.ranges
+        Ok(batches.ranges)
     }
 
     pub fn draw(
@@ -473,10 +473,11 @@ impl Pass3D {
         if let Some(gpu_mesh) = self.meshes.get(draw.mesh) {
             rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
             if draw.joint_offset.is_some() {
-                let Some(skin_vb) = &gpu_mesh.skin_vb else {
-                    return;
-                };
-                rpass.set_vertex_buffer(2, skin_vb.slice(..));
+                let skin = gpu_mesh
+                    .skin
+                    .as_ref()
+                    .expect("a prepared skin draw has a skin vertex buffer");
+                rpass.set_vertex_buffer(2, skin.buffer.slice(..));
             }
             rpass.set_index_buffer(gpu_mesh.ib.slice(..), gpu_mesh.index_format);
             for range in ranges {

@@ -3,8 +3,8 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Mat4, Vec3};
-use phi_render::{FrameDesc, LightList, MeshInstanceDesc, MAX_MESH_LIGHTS};
-use phi_scene::{AlphaMode, MeshSource3D, MAX_JOINTS};
+use phi_render::{FrameDesc, LightList, MeshInstanceDesc, SkinningError, MAX_MESH_LIGHTS};
+use phi_scene::{AlphaMode, MeshSource3D};
 
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::mesh_store::MeshStore;
@@ -107,7 +107,11 @@ pub(crate) struct MeshBatches {
 }
 
 impl MeshBatches {
-    pub(crate) fn prepare(frame: &FrameDesc, store: &MeshStore, view: Mat4) -> Self {
+    pub(crate) fn prepare(
+        frame: &FrameDesc,
+        store: &MeshStore,
+        view: Mat4,
+    ) -> Result<Self, SkinningError> {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut transparent = Vec::new();
@@ -118,13 +122,12 @@ impl MeshBatches {
             };
             let joints = match mesh.skin {
                 Some(skin) => {
-                    let Ok(joints) = skin.matrices(&frame.joint_matrices) else {
-                        continue;
-                    };
-                    if gpu_mesh.skin_vb.is_none() || joints.is_empty() || joints.len() > MAX_JOINTS
-                    {
-                        continue;
-                    }
+                    let joints = skin.matrices(&frame.joint_matrices)?;
+                    gpu_mesh
+                        .skin
+                        .as_ref()
+                        .ok_or(SkinningError::InvalidAttributes)?
+                        .validate_range(joints.len())?;
                     Some(joints)
                 }
                 None => None,
@@ -193,7 +196,7 @@ impl MeshBatches {
                 joints,
             );
         }
-        batches
+        Ok(batches)
     }
 
     fn append(
