@@ -145,7 +145,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_export_json",
             "rpcMethod": "scene.export",
-            "description": "Export the active scene as a version 16 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order.",
+            "description": "Export the active scene as a version 17 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order, including bone attachments.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {

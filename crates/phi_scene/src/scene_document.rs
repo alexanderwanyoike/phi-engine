@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use phi_asset::AssetPath;
 use phi_core::{Entity, World};
@@ -7,9 +7,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::export_siblings::{export_siblings, validate_export_attachments};
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
+use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
@@ -17,7 +19,7 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
+    ChildOf, CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
     PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
@@ -97,8 +99,10 @@ impl<'de> Deserialize<'de> for SceneDocument {
 
 /// Writes the live scene, including mesh asset paths.
 /// # Errors
-/// Returns an error if a mesh handle does not name a primitive.
+/// Returns an error if a mesh handle does not name a primitive, or if a live bone attachment
+/// cannot be represented by the scene file.
 pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
+    validate_export_attachments(world)?;
     Ok(SceneDocument {
         version: SCENE_VERSION,
         camera2d: world
@@ -121,10 +125,7 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .get_resource::<PostProcessSettings>()
             .copied()
             .unwrap_or_default(),
-        entities: roots(world)
-            .into_iter()
-            .map(|root| SceneNode::from_tree(world, root))
-            .collect::<Result<_, _>>()?,
+        entities: export_siblings(world, &ordered_roots(world), None)?,
     })
 }
 
@@ -211,7 +212,7 @@ impl SceneDocument {
         self.validate_physics(layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
-        let prefabs = self.prepare_prefabs(library, layers)?;
+        let mut prefabs = self.prepare_prefabs(library, layers)?;
         let sprites = self
             .nodes()
             .filter_map(|(path, node)| match node {
@@ -231,12 +232,18 @@ impl SceneDocument {
                 .into_iter()
                 .chain(prefabs.iter().flat_map(PreparedPrefab::model_instances)),
         )?;
+        for prefab in &mut prefabs {
+            prefab.prepare_attachments(&models)?;
+        }
+        let attachments =
+            PreparedAttachments::for_scene(&self.entities, &models).map_err(SceneError::from)?;
         Ok(PreparedScene {
             doc: self,
             prefabs,
             images,
             meshes,
             models,
+            attachments,
         })
     }
 }
@@ -248,6 +255,7 @@ pub struct PreparedScene<'a> {
     images: PreparedImages,
     meshes: PreparedMeshes,
     models: PreparedModels,
+    attachments: PreparedAttachments,
 }
 
 impl PreparedScene<'_> {
@@ -263,6 +271,7 @@ impl PreparedScene<'_> {
             &self.images,
             &self.meshes,
             &self.models,
+            &self.attachments,
         ))
     }
 }
@@ -283,6 +292,7 @@ fn load_prepared_scene(
     images: &PreparedImages,
     meshes: &PreparedMeshes,
     models: &PreparedModels,
+    attachments: &PreparedAttachments,
 ) -> Vec<Entity> {
     for root in roots(world) {
         despawn_tree(world, root);
@@ -303,10 +313,12 @@ fn load_prepared_scene(
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();
+    let mut starts = Vec::new();
     let mut prefabs = prefabs.into_iter();
     let mut pending: Vec<(&SceneNode, Option<Entity>)> =
         doc.entities.iter().rev().map(|node| (node, None)).collect();
     while let Some((node, parent)) = pending.pop() {
+        starts.push(spawned.len());
         match node {
             SceneNode::Entity(node) => {
                 let entity = world.spawn();
@@ -341,6 +353,13 @@ fn load_prepared_scene(
             }
         }
     }
+    let spawned = attachments.attach(world, &starts, spawned, None);
+    let root_order = spawned
+        .iter()
+        .copied()
+        .filter(|&entity| world.get_component::<ChildOf>(entity).is_none())
+        .collect();
+    world.insert_resource(SceneRootOrder(root_order));
     propagate_transforms(world);
     world.resource_or_default::<SceneRevision>().record_load();
     world.send_event(SceneLoaded);
@@ -354,4 +373,27 @@ fn roots(world: &World) -> Vec<Entity> {
         .into_iter()
         .filter(|&entity| ancestors(world, entity).next().is_none())
         .collect()
+}
+
+// Entity slots can be reused in a different order when a scene is loaded again.
+struct SceneRootOrder(Vec<Entity>);
+
+fn ordered_roots(world: &World) -> Vec<Entity> {
+    let roots = roots(world);
+    let Some(order) = world.get_resource::<SceneRootOrder>() else {
+        return roots;
+    };
+    let mut remaining: HashSet<_> = roots.iter().copied().collect();
+    let mut ordered: Vec<_> = order
+        .0
+        .iter()
+        .copied()
+        .filter(|entity| remaining.remove(entity))
+        .collect();
+    ordered.extend(
+        roots
+            .into_iter()
+            .filter(|entity| remaining.contains(entity)),
+    );
+    ordered
 }

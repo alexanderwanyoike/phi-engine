@@ -412,3 +412,90 @@ fn replay_validates_the_binding_after_the_clip_tracks_reload() {
 
 #[path = "crossfade/cases.rs"]
 mod crossfade;
+
+#[test]
+fn a_mount_tracks_the_simulation_and_render_poses_of_the_bone() {
+    use phi_core::Name;
+    use phi_scene::{load_scene_into_world, world_transform_3d, GlobalTransform3D, SceneDocument};
+    use serde_json::json;
+
+    let mut fixture = Fixture::new();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 17,
+        "entities": [
+            {"model": MODEL, "name": "Model"},
+            {
+                "name": "Mount",
+                "bone_attachment": {"model": "Model", "bone": "Tip"},
+                "transform3d": {"position": [0.25, 0.5, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}
+            }
+        ]
+    })).unwrap();
+    let entities = load_scene_into_world(&mut fixture.app.world, &scene).unwrap();
+    let named = |name: &str| {
+        *entities
+            .iter()
+            .find(|&&entity| {
+                fixture
+                    .app
+                    .world
+                    .get_component::<Name>(entity)
+                    .is_some_and(|n| n.0 == name)
+            })
+            .unwrap()
+    };
+    fixture.root = named("Model");
+    fixture.tip = named("Tip");
+    let mount = named("Mount");
+    let offset = Vec3::new(0.25, 0.5, 0.0);
+
+    fixture.play(fixture.args("Move")).unwrap();
+    let mut saw_interpolation = false;
+    for _ in 0..20 {
+        fixture.app.tick(1.0 / 120.0);
+        let world = &fixture.app.world;
+        let simulation = world_transform_3d(world, fixture.tip).unwrap().0;
+        let shown = render_world_transform_3d(world, fixture.tip).unwrap().0;
+        assert_position(
+            world_transform_3d(world, mount)
+                .unwrap()
+                .0
+                .translation
+                .into(),
+            simulation.transform_point3(offset),
+        );
+        assert_position(
+            render_world_transform_3d(world, mount)
+                .unwrap()
+                .0
+                .translation
+                .into(),
+            shown.transform_point3(offset),
+        );
+        assert_position(
+            world
+                .get_component::<GlobalTransform3D>(mount)
+                .unwrap()
+                .0
+                .translation
+                .into(),
+            shown.transform_point3(offset),
+        );
+        saw_interpolation |= simulation.translation != shown.translation;
+    }
+    assert!(saw_interpolation);
+
+    fixture
+        .play(PlayAnimationArgs {
+            speed: 0.0,
+            time: Some(0.5),
+            ..fixture.args("Turn")
+        })
+        .unwrap();
+    write_poses(&mut fixture.app.world).unwrap();
+    let world = &fixture.app.world;
+    let bone = world_transform_3d(world, fixture.tip).unwrap().0;
+    let mounted = render_world_transform_3d(world, mount).unwrap().0;
+    assert_position(mounted.translation.into(), bone.transform_point3(offset));
+    assert!((bone.matrix3.x_axis.length() - 3.0).abs() < 0.00001);
+}

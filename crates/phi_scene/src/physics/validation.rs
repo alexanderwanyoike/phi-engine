@@ -41,6 +41,9 @@ pub(crate) fn validate_physics_entity(
     entity: &EntityNode,
     path: &str,
 ) -> Result<(), ScenePhysicsError> {
+    if entity.bone_attachment.is_some() {
+        validate_attachment_body(path, entity.body.is_some(), entity.character_body.is_some())?;
+    }
     if entity.collider2d.is_some() && entity.collider3d.is_some() {
         return Err(ScenePhysicsError::new(
             path,
@@ -87,7 +90,7 @@ pub(crate) fn validate_physics_entity(
         entity,
         path,
         entity.transform2d.is_some(),
-        entity.transform3d.is_some(),
+        entity.transform3d.is_some() || entity.bone_attachment.is_some(),
     )?;
     if let Some(collider) = &entity.collider2d {
         check_nonnegative_fields(
@@ -114,6 +117,23 @@ pub(crate) fn validate_physics_entity(
         )?;
         check_offset(path, "collider3d", collider.offset.to_array())?;
         validate_collider_shape_3d(path, &collider.shape)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_attachment_body(
+    path: &str,
+    body: bool,
+    character_body: bool,
+) -> Result<(), ScenePhysicsError> {
+    for (field, present) in [("body", body), ("character_body", character_body)] {
+        if present {
+            return Err(ScenePhysicsError::new(
+                path,
+                field,
+                "a bone attachment cannot have a physics body",
+            ));
+        }
     }
     Ok(())
 }

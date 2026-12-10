@@ -87,8 +87,9 @@ fn start_app(component: Option<&str>, script: PathBuf) -> (App, Entity) {
     }
     assets.poll();
     let prefab: PrefabDocument = serde_json::from_value(json!({
-        "version": 16,
+        "version": 17,
         "root": {"name": "room", "children": [
+            {"name": "mount", "bone_attachment": {"model": "body", "bone": "Tip"}},
             {"model": MODEL, "name": "body"}
         ]}
     }))
@@ -256,6 +257,23 @@ fn a_script_spawns_and_plays_a_skinned_prefab_in_the_same_phase() {
     let state = animator_state(&app.world, root.to_u64()).unwrap();
     assert_eq!(state.clip.as_deref(), Some("Run"));
     assert_eq!(state.time, 0.5);
+    let mount = named(&app, "mount");
+    let tip = named(&app, "Tip");
+    assert_eq!(
+        app.world
+            .get_component::<phi_scene::ChildOf>(mount)
+            .unwrap()
+            .parent(),
+        tip
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(mount)
+            .unwrap()
+            .position
+            .x,
+        0.5
+    );
     let (mesh, skin) = app.world.query::<SkinnedMesh3D>()[0];
     assert_eq!(skin.model_root, root);
     assert_eq!(skin.joints.len(), 2);

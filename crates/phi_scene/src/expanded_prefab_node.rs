@@ -2,6 +2,7 @@ use phi_asset::{AssetServer, LoadState};
 use phi_core::World;
 
 use crate::model_placement_node::{model_placement_nodes, ModelPlacementNode};
+use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
 use crate::{
     AnimatorState, BonePathId, EntityNode, ModelPath, PrefabDocument, SceneError, SceneNode,
@@ -30,7 +31,8 @@ impl PrefabDocument {
 
     /// Lists the expanded entities in the order that prefab placement uses.
     /// # Errors
-    /// Returns an error if a model or one of its primitives is not ready.
+    /// Returns an error if a model or one of its primitives is not ready, or an attachment
+    /// reference is invalid.
     pub fn expanded_nodes(&self, world: &mut World) -> Result<Vec<ExpandedPrefabNode>, SceneError> {
         let instances = self.model_instances();
         let server = world.get_resource::<AssetServer>();
@@ -42,6 +44,7 @@ impl PrefabDocument {
             }
         }
         let models = PreparedModels::new(world, instances)?;
+        let attachments = PreparedAttachments::for_prefab(self.root(), &models)?;
         let mut expanded = Vec::new();
         let mut indices = Vec::new();
         for node in self.nodes() {
@@ -82,7 +85,7 @@ impl PrefabDocument {
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }
-        Ok(expanded)
+        Ok(attach_expanded(expanded, &attachments, &indices))
     }
 }
 
@@ -90,20 +93,9 @@ fn model_entity(node: ModelPlacementNode, world: &World) -> Result<EntityNode, S
     Ok(EntityNode {
         name: node.name,
         tag: node.tag,
-        transform2d: None,
-        sprite2d: None,
         transform3d: Some(node.transform),
         mesh3d: node.mesh.map(|mesh| mesh.to_file(world)).transpose()?,
-        not_shadow_caster: false,
-        not_shadow_receiver: false,
-        point_light: None,
-        spot_light: None,
-        body: None,
-        collider2d: None,
-        collider3d: None,
-        character_body: None,
-        scripts: Vec::new(),
-        children: Vec::new(),
+        ..EntityNode::default()
     })
 }
 
@@ -114,6 +106,7 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
         transform2d: entity.transform2d,
         sprite2d: entity.sprite2d.clone(),
         transform3d: entity.transform3d,
+        bone_attachment: entity.bone_attachment.clone(),
         mesh3d: entity.mesh3d.clone(),
         not_shadow_caster: entity.not_shadow_caster,
         not_shadow_receiver: entity.not_shadow_receiver,
@@ -126,4 +119,53 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
         scripts: entity.scripts.clone(),
         children: Vec::new(),
     }
+}
+
+fn attach_expanded(
+    mut nodes: Vec<ExpandedPrefabNode>,
+    attachments: &PreparedAttachments,
+    starts: &[usize],
+) -> Vec<ExpandedPrefabNode> {
+    let pairs: Vec<_> = attachments.expanded_pairs(starts).collect();
+    if pairs.is_empty() {
+        return nodes;
+    }
+    let mut children = vec![Vec::new(); nodes.len()];
+    for (index, node) in nodes.iter().enumerate() {
+        if let Some(parent) = node.parent_index {
+            children[parent].push(index);
+        }
+    }
+    for (mount, bone) in pairs {
+        let old_parent = nodes[mount]
+            .parent_index
+            .expect("a mount in a prefab has a parent");
+        children[old_parent].retain(|&index| index != mount);
+        children[bone].push(mount);
+        nodes[mount].parent_index = Some(bone);
+        nodes[mount]
+            .entity
+            .transform3d
+            .get_or_insert_with(Default::default);
+    }
+
+    // Use the final child order so the script mirror and native descendants share IDs.
+    let mut old_nodes: Vec<_> = nodes.into_iter().map(Some).collect();
+    let mut ordered = Vec::with_capacity(old_nodes.len());
+    let mut pending = vec![(0, None)];
+    while let Some((index, parent)) = pending.pop() {
+        let mut node = old_nodes[index]
+            .take()
+            .expect("each expanded entity has one parent");
+        node.parent_index = parent;
+        let parent_index = Some(ordered.len());
+        pending.extend(
+            children[index]
+                .iter()
+                .rev()
+                .map(|&child| (child, parent_index)),
+        );
+        ordered.push(node);
+    }
+    ordered
 }

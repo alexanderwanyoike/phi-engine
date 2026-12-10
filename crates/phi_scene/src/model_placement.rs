@@ -1,5 +1,8 @@
+use std::collections::HashSet;
+
 use phi_core::{Entity, Name, Tag, World};
 
+use crate::imported_model_node::ImportedModelNode;
 use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
@@ -34,9 +37,28 @@ pub(crate) fn spawn_prepared_model(
     let nodes = model_placement_nodes(prepared, instance);
     let mut spawned = Vec::with_capacity(nodes.len());
     let mut skins = Vec::new();
+    let mut bone_names = HashSet::new();
     for node in nodes {
         let parent = node.parent_index.map(|index| spawned[index]).or(parent);
         let entity = world.spawn();
+        if let Some(&model_root) = spawned.first() {
+            let bone_name = if node.source_node {
+                node.name.clone()
+            } else {
+                None
+            };
+            let first_name_match = bone_name
+                .as_ref()
+                .is_some_and(|name| bone_names.insert(name.clone()));
+            world.insert_component(
+                entity,
+                ImportedModelNode {
+                    model_root,
+                    bone_name,
+                    first_name_match,
+                },
+            );
+        }
         if let Some(name) = node.name {
             world.insert_component(entity, Name(name));
         }

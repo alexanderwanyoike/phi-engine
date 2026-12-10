@@ -124,7 +124,12 @@ class LoadMoves extends Component {
 class SpawnAnimatedPrefab extends Component {
   override onStart(): void {
     const copy = this.scene.spawnPrefab('prefabs/animated-room.pfb', { parent: this.entity });
-    const animator = copy.findChild('body')?.get(Animator.of(model));
+    const body = copy.findChild('body');
+    const tip = body?.findChild('Armature')?.findChild('Root')?.findChild('Tip');
+    const mount = tip?.findChild('mount');
+    if (!mount || mount.parent !== tip) throw new Error('The prefab mount is not under the tip bone.');
+    mount.transform3d.x = 0.5;
+    const animator = body?.get(Animator.of(model));
     if (!animator || animator.clip !== null) throw new Error('The spawned model has no idle animator.');
     animator.play('Run', { speed: 0, time: 0.5 });
     if (animator.clip !== 'Run' || animator.time !== 0.5) throw new Error('The local prefab play failed.');
