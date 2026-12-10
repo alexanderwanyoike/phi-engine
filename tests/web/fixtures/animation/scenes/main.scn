@@ -1,21 +1,9 @@
 {
   "version": 17,
   "camera3d": {
-    "position": [
-      0,
-      1.1,
-      5.6
-    ],
-    "target": [
-      0,
-      1.1,
-      0
-    ],
-    "up": [
-      0,
-      1,
-      0
-    ],
+    "position": [0, 1.1, 5.6],
+    "target": [0, 1.1, 0],
+    "up": [0, 1, 0],
     "fov_y_degrees": 45,
     "near": 0.1,
     "far": 100
@@ -54,11 +42,7 @@
     "sky_light_intensity": 0
   },
   "directional_light": {
-    "direction": [
-      -0.55,
-      -0.8,
-      -0.45
-    ],
+    "direction": [-0.55, -0.8, -0.45],
     "color": {
       "r": 1,
       "g": 1,
@@ -74,22 +58,9 @@
     {
       "name": "fixture",
       "transform3d": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "scale": [
-          1,
-          1,
-          1
-        ]
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
       },
       "children": [
         {
@@ -99,22 +70,9 @@
             "bone": "Tip"
           },
           "transform3d": {
-            "position": [
-              0,
-              0.5,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              0.28,
-              0.28,
-              0.28
-            ]
+            "position": [0, 0.5, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [0.28, 0.28, 0.28]
           },
           "mesh3d": {
             "shape": "cube",
@@ -142,44 +100,18 @@
           "name": "left",
           "model": "assets/models/strip.glb",
           "transform3d": {
-            "position": [
-              -1.15,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
+            "position": [-1.15, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
           }
         },
         {
           "name": "right",
           "model": "assets/models/strip.glb",
           "transform3d": {
-            "position": [
-              1.45,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
+            "position": [1.45, 0, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
           }
         }
       ],
