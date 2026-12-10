@@ -468,3 +468,55 @@ fn an_implicit_3d_mount_cannot_have_only_a_2d_collider() {
     assert!(error.contains("entities[0].collider2d"), "{error}");
     assert_eq!(world.entities(), [previous]);
 }
+
+#[test]
+fn export_refuses_a_live_mount_without_a_3d_transform() {
+    use phi_scene::{
+        export_scene, load_scene_into_world, set_parent, world_transform_3d, KeepTransform,
+    };
+    let scene = scene_with_children(json!([
+        {"name":"Mount", "children":[
+            {"name":"Marker", "transform3d":{"position":[0.5,0,0],"rotation":[0,0,0,1],"scale":[1,1,1]}}
+        ]},
+        model_node("Body")
+    ]));
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let mount = named(&world, "Mount");
+    let tip = named(&world, "Tip");
+    set_parent(&mut world, mount, Some(tip), KeepTransform::Local).unwrap();
+    assert_eq!(
+        world_transform_3d(&world, named(&world, "Marker"))
+            .unwrap()
+            .0
+            .translation
+            .x,
+        0.5
+    );
+    let error = export_scene(&world).unwrap_err().to_string();
+    assert!(
+        error.contains(&format!("entity {}", mount.to_u64())) && error.contains("3D transform"),
+        "{error}"
+    );
+}
+
+#[test]
+fn export_refuses_a_mount_when_its_bone_is_detached_from_the_model() {
+    use phi_scene::{export_scene, load_scene_into_world, set_parent, KeepTransform};
+    let scene = scene_with_children(json!([
+        attachment_node("Mount", "Body", "Tip"),
+        model_node("Body"),
+        {"name":"Detached"}
+    ]));
+    let mut world = model_world();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    let mount = named(&world, "Mount");
+    let tip = named(&world, "Tip");
+    let detached = named(&world, "Detached");
+    set_parent(&mut world, tip, Some(detached), KeepTransform::Local).unwrap();
+    let error = export_scene(&world).unwrap_err().to_string();
+    assert!(
+        error.contains(&format!("entity {}", mount.to_u64())) && error.contains("model"),
+        "{error}"
+    );
+}
