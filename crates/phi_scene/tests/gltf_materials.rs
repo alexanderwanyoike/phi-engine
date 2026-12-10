@@ -165,7 +165,7 @@ fn version_fourteen_materials_get_opaque_defaults() {
         "entities": [{"mesh3d": {"shape": "cube", "material": value, "visible": true}}]
     }))
     .unwrap();
-    assert_eq!(scene.version, 16);
+    assert_eq!(scene.version, 17);
     let material = &scene.entities[0]
         .as_entity()
         .unwrap()

@@ -32,7 +32,7 @@ fn model_world() -> World {
 #[test]
 fn a_prefab_entity_attaches_to_its_sibling_models_bone() {
     let prefab: PrefabDocument = serde_json::from_value(json!({
-        "version": 16,
+        "version": 17,
         "root": {
             "name": "Character",
             "children": [
