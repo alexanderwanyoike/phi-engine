@@ -1230,9 +1230,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     if (payload.prefabs) this.prefabs = new Map(Object.entries(payload.prefabs));
     this.staleTree = payload.stale_tree;
+    this.applyAnimatorUpdates(payload.animator_updates);
     this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
-    this.applyAnimatorUpdates(payload.animator_updates);
     this.syncPhaseTransforms(payload);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
