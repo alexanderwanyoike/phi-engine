@@ -223,7 +223,12 @@ fn two_instances(reference: bool) -> FrameDesc {
             .unwrap()
             .rotation = phi_core::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     }
-    for (entity, _) in world.query::<Mesh3D>() {
+    let meshes: Vec<_> = world
+        .query::<Mesh3D>()
+        .iter()
+        .map(|(entity, _)| *entity)
+        .collect();
+    for entity in meshes {
         let material = &mut world.get_component_mut::<Mesh3D>(entity).unwrap().material;
         *material = Material3D::emissive(Color::rgb(0.1, 0.8, 0.3), 2.0);
         material.double_sided = true;
