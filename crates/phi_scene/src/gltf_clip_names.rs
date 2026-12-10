@@ -22,6 +22,7 @@ pub fn gltf_clip_names(bytes: &[u8]) -> Result<Vec<String>, GltfClipNamesError> 
             .and_then(|value| <[u8; 4]>::try_from(value).ok())
             .map(u32::from_le_bytes)
             .ok_or(GltfClipNamesError::HeaderLength)?;
+        // gltf 1.4 subtracts the header size from this value before checking it.
         if length < 12 {
             return Err(GltfClipNamesError::HeaderLength);
         }

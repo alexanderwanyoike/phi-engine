@@ -18,11 +18,16 @@ pub const NAMES_FILE: &str = "phi-names.d.ts";
 
 /// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
 /// the state of the file before the write.
+/// # Errors
+/// Gives an error if project sources or model clip names cannot be read, or if the names file
+/// cannot be read or written.
 pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
     ProjectSources::read_without_prefabs(project_dir)?.write_names_file(project_dir)
 }
 
 /// Compares the names file with the project on disk.
+/// # Errors
+/// Gives an error if project sources, model clip names or the names file cannot be read.
 pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
     ProjectSources::read_without_prefabs(project_dir)?.check_names_file(project_dir)
 }
@@ -32,7 +37,7 @@ impl ProjectSources {
     ///
     /// # Errors
     ///
-    /// Returns an I/O error if the names file exists but cannot be read.
+    /// Gives an error if prefab paths, model clip names or the names file cannot be read.
     pub fn check_names_file(&self, project_dir: &Path) -> Result<NamesFileState, ProjectError> {
         match self.names_text(project_dir)? {
             Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
@@ -51,6 +56,8 @@ impl ProjectSources {
     }
 
     /// Gives the declaration text for a TypeScript project, including model clip names.
+    /// # Errors
+    /// Gives an error if prefab paths or model clip names cannot be read.
     pub fn names_text(&self, project_dir: &Path) -> Result<Option<String>, ProjectError> {
         if !is_typescript(Path::new(&self.manifest.project.scripts_entry)) {
             return Ok(None);

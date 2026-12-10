@@ -34,7 +34,9 @@ pub struct GameNames {
 
 impl GameNames {
     /// The actions of `phi.toml` and of `phi_ui::UiAction::names()`, the axes of `phi.toml`, and
-    /// the scene, prefab and asset paths, and the named collision layers.
+    /// the scene, prefab and asset paths, the named collision layers and model clip names.
+    /// # Errors
+    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid.
     pub fn from_sources(
         sources: &ProjectSources,
         prefabs: BTreeSet<String>,
