@@ -303,3 +303,26 @@ fn a_crossfade_of_exactly_one_fixed_step_expires_at_that_step() {
     assert_position(fixture.pose().position, Vec3::Y);
     assert_position(shown_position(&fixture), Vec3::new(2.0, 1.0, 0.0));
 }
+
+#[test]
+fn starting_a_fade_between_fixed_steps_preserves_the_outgoing_clock_lag() {
+    let mut fixture = Fixture::new();
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.tick(1.0 / 60.0);
+    fixture.app.tick(1.0 / 120.0);
+    let before = shown_position(&fixture);
+    assert_position(before, Vec3::new(1.0 / 60.0, 1.0, 0.0));
+    fixture
+        .play(PlayAnimationArgs {
+            crossfade: 0.2,
+            ..fixture.args("Still")
+        })
+        .unwrap();
+    fixture.app.tick(0.0);
+    assert_position(shown_position(&fixture), before);
+}
