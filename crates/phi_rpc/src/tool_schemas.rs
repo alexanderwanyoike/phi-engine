@@ -15,6 +15,40 @@ pub(crate) fn raw_tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
+            "name": "scene_get_tree",
+            "rpcMethod": "scene.tree",
+            "description": "List live entities and their parent and child IDs in child order.",
+            "inputSchema": { "type": "object", "required": [], "properties": {} }
+        },
+        {
+            "name": "animation_play_clip",
+            "rpcMethod": "animation.play",
+            "description": "Play a glTF clip on the Animator of a model root. With time, the pose of that clip time shows in the next capture without a game step.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "clip"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "clip": { "type": "string", "minLength": 1 },
+                    "from": { "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" },
+                    "crossfade": { "type": "number", "minimum": 0 },
+                    "speed": { "type": "number", "minimum": 0 },
+                    "loop": { "type": "boolean" },
+                    "time": { "type": "number", "minimum": 0 }
+                }
+            }
+        },
+        {
+            "name": "animation_get_state",
+            "rpcMethod": "animation.state",
+            "description": "Read the animation state of a model root.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": { "id": { "type": "integer" } }
+            }
+        },
+        {
             "name": "scene_spawn_entity",
             "rpcMethod": "scene.spawn",
             "description": "Spawn a new glowing 2D SDF/sprite entity in the live scene.",

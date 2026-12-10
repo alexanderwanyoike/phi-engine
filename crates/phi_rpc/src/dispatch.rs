@@ -6,10 +6,10 @@ use phi_render::{
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
-    Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
-    SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs, SpawnMesh3DArgs,
-    SpawnSpotLightArgs, UpdateEntityArgs,
+    apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, snapshot_tree,
+    Camera2D, Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings,
+    ProjectPath, SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs,
+    SpawnMesh3DArgs, SpawnSpotLightArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -243,6 +243,12 @@ impl RpcDispatcher {
                 let entities = snapshot_entities(&app.world).map_err(|error| error.to_string())?;
                 Ok(json!({ "count": entities.len(), "entities": entities }))
             }
+            "scene.tree" => {
+                serde_json::to_value(snapshot_tree(&app.world).map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())
+            }
+            "animation.play" => crate::animation::play(&mut app.world, params),
+            "animation.state" => crate::animation::state(&app.world, params),
             "scene.spawn" => {
                 let spawn: SpawnEntityArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid spawn args: {e}"))?;
