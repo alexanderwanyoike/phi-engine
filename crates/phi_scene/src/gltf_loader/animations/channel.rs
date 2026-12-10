@@ -36,6 +36,9 @@ pub(super) fn read(
     if times.windows(2).any(|pair| pair[0] >= pair[1]) {
         return Err("Key times must strictly increase".into());
     }
+    if interpolation == Interpolation::CubicSpline && times.len() < 2 {
+        return Err("Cubic spline needs at least two keyframes".into());
+    }
     let length = *times.last().ok_or("No key times")?;
     let values_per_key = if interpolation == Interpolation::CubicSpline {
         3
