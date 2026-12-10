@@ -241,6 +241,13 @@ fn an_external_clip_binds_by_path_and_warns_only_on_first_play() {
             })
             .unwrap();
         fixture.play(external_args(&fixture, MOVES)).unwrap();
+        fixture.play(fixture.args("Still")).unwrap();
+        fixture
+            .play(PlayAnimationArgs {
+                time: Some(0.5),
+                ..external_args(&fixture, MOVES)
+            })
+            .unwrap();
     });
     assert_eq!(fixture.state().from.as_deref(), Some(MOVES));
     write_poses(&mut fixture.app.world).unwrap();
@@ -323,4 +330,36 @@ fn a_reloaded_clip_keeps_its_time_limited_to_the_new_length() {
     assert_eq!(state.time, 0.5);
     assert!(state.finished);
     assert_position(fixture.pose().position, Vec3::new(2.0, 1.0, 0.0));
+}
+
+#[test]
+fn changing_the_loop_flag_discards_the_previous_wrap_interpolation() {
+    let mut fixture = Fixture::new();
+    fixture
+        .play(PlayAnimationArgs {
+            time: Some(0.99),
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.tick(1.0 / 60.0);
+    fixture.app.tick(1.0 / 120.0);
+    assert!(fixture.state().time < 0.02);
+    let simulated = fixture.pose().position;
+    // The old sample still lies before the wrap.
+    let shown = render_world_transform_3d(&fixture.app.world, fixture.tip)
+        .unwrap()
+        .0
+        .translation;
+    assert!(shown.x > 1.9);
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.tick(0.0);
+    assert_position(
+        render_world_transform_3d(&fixture.app.world, fixture.tip)
+            .unwrap()
+            .0
+            .translation
+            .into(),
+        simulated,
+    );
 }
