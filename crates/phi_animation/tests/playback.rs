@@ -409,3 +409,6 @@ fn replay_validates_the_binding_after_the_clip_tracks_reload() {
     assert!(error.contains("no track"), "{error}");
     assert_eq!(fixture.state(), before);
 }
+
+#[path = "crossfade/cases.rs"]
+mod crossfade;
