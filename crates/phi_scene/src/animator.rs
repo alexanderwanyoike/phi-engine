@@ -70,7 +70,7 @@ impl Animator {
             self.fading.push(FadingClip::new(old, remaining, seconds));
         }
         for fade in &mut self.fading {
-            fade.reset_render_history();
+            fade.reset_weight_history();
         }
         self.render_fading.clone_from(&self.fading);
     }
