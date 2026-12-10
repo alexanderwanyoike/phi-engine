@@ -248,6 +248,12 @@ pub enum SceneCommandResult {
 pub enum SceneError {
     #[error(transparent)]
     BoneAttachment(#[from] crate::BoneAttachmentError),
+    #[error("model root {0} needs a name to export its bone attachments")]
+    UnnamedAttachmentModel(u64),
+    #[error("more than one sibling model is named {0}; cannot export its bone attachments")]
+    AmbiguousAttachmentModel(String),
+    #[error("model {model} has more than one node named {bone}; cannot export an attachment to a later match")]
+    AmbiguousExportBone { model: String, bone: String },
     #[error(transparent)]
     Animation(#[from] AnimationError),
     #[error("the world has no asset store for mesh {0}")]

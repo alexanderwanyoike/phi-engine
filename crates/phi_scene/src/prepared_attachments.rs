@@ -1,6 +1,7 @@
 use phi_core::{Entity, World};
 use thiserror::Error;
 
+use crate::attachment_origin::AttachmentOrigin;
 use crate::model_placement_node::model_placement_nodes;
 use crate::prepared_models::PreparedModels;
 use crate::{descendants, set_parent, ChildOf, KeepTransform, SceneNode};
@@ -23,12 +24,14 @@ struct SourceNode<'a> {
     node: &'a SceneNode,
     path: String,
     parent: Option<usize>,
+    sibling_index: usize,
 }
 
 struct AttachmentLink {
     mount: usize,
     model: usize,
     bone: usize,
+    sibling_index: usize,
 }
 
 #[derive(Default)]
@@ -47,6 +50,7 @@ impl PreparedAttachments {
                     node,
                     path: format!("entities[{index}]"),
                     parent: None,
+                    sibling_index: index,
                 })
                 .rev()
                 .collect(),
@@ -63,6 +67,7 @@ impl PreparedAttachments {
                 node: root,
                 path: "root".to_owned(),
                 parent: None,
+                sibling_index: 0,
             }],
             models,
         )
@@ -86,6 +91,7 @@ impl PreparedAttachments {
                             node,
                             path: format!("{}.children[{index}]", source.path),
                             parent,
+                            sibling_index: index,
                         }),
                 );
             }
@@ -130,7 +136,12 @@ impl PreparedAttachments {
                     model: attachment.model.clone(),
                     bone: attachment.bone.clone(),
                 })?;
-            links.push(AttachmentLink { mount, model, bone });
+            links.push(AttachmentLink {
+                mount,
+                model,
+                bone,
+                sibling_index: source.sibling_index,
+            });
         }
         Ok(Self(links))
     }
@@ -154,7 +165,15 @@ impl PreparedAttachments {
         if self.0.is_empty() {
             return spawned;
         }
-        for (mount, bone) in self.expanded_pairs(starts) {
+        for link in &self.0 {
+            let mount = starts[link.mount];
+            let bone = starts[link.model] + link.bone;
+            let origin = AttachmentOrigin {
+                parent: world
+                    .get_component::<ChildOf>(spawned[mount])
+                    .map(ChildOf::parent),
+                sibling_index: link.sibling_index,
+            };
             set_parent(
                 world,
                 spawned[mount],
@@ -162,6 +181,7 @@ impl PreparedAttachments {
                 KeepTransform::Local,
             )
             .expect("a prepared attachment is under a node of its distinct sibling");
+            world.insert_component(spawned[mount], origin);
         }
         spawned
             .iter()

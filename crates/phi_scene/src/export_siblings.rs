@@ -1,0 +1,124 @@
+use std::collections::HashMap;
+
+use phi_core::{Entity, Name, World};
+
+use crate::attachment_origin::AttachmentOrigin;
+use crate::imported_model_node::ImportedModelNode;
+use crate::{
+    descendants, BoneAttachment, Children, EntityNode, ModelInstance, SceneError, SceneNode,
+};
+
+pub(crate) fn export_siblings(
+    world: &World,
+    siblings: &[Entity],
+    parent: Option<Entity>,
+) -> Result<Vec<SceneNode>, SceneError> {
+    let siblings: Vec<_> = siblings
+        .iter()
+        .copied()
+        .filter(|&entity| {
+            world.is_alive(entity) && world.get_component::<ImportedModelNode>(entity).is_none()
+        })
+        .collect();
+    let mut nodes = Vec::new();
+    let mut attachments = Vec::new();
+    for &entity in &siblings {
+        nodes.push(SceneNode::from_tree(world, entity)?);
+        if world.get_component::<ModelInstance>(entity).is_some() {
+            attachments.extend(model_attachments(world, entity, &siblings, parent)?);
+        }
+    }
+    attachments.sort_by_key(|(index, _)| index.unwrap_or(usize::MAX));
+    for (index, node) in attachments {
+        nodes.insert(index.unwrap_or(usize::MAX).min(nodes.len()), node);
+    }
+    Ok(nodes)
+}
+
+fn model_attachments(
+    world: &World,
+    root: Entity,
+    siblings: &[Entity],
+    parent: Option<Entity>,
+) -> Result<Vec<(Option<usize>, SceneNode)>, SceneError> {
+    let mut bones = HashMap::new();
+    let mut attached = Vec::new();
+    for bone in descendants(world, root) {
+        let Some(imported) = world.get_component::<ImportedModelNode>(bone) else {
+            continue;
+        };
+        if imported.model_root != root {
+            continue;
+        }
+        let Some(bone_name) = &imported.bone_name else {
+            continue;
+        };
+        let first = *bones.entry(bone_name.as_str()).or_insert(bone);
+        for &child in world
+            .get_component::<Children>(bone)
+            .map_or(&[][..], Children::as_slice)
+        {
+            if !world.is_alive(child) || world.get_component::<ImportedModelNode>(child).is_some() {
+                continue;
+            }
+            let model_name = attachment_model_name(world, root, siblings)?;
+            if first != bone {
+                return Err(SceneError::AmbiguousExportBone {
+                    model: model_name.to_owned(),
+                    bone: bone_name.clone(),
+                });
+            }
+            let attachment = BoneAttachment {
+                model: model_name.to_owned(),
+                bone: bone_name.clone(),
+            };
+            let node = attached_node(world, child, bone, attachment)?;
+            let index = world
+                .get_component::<AttachmentOrigin>(child)
+                .filter(|origin| origin.parent == parent)
+                .map(|origin| origin.sibling_index);
+            attached.push((index, node));
+        }
+    }
+    Ok(attached)
+}
+
+fn attachment_model_name<'a>(
+    world: &'a World,
+    root: Entity,
+    siblings: &[Entity],
+) -> Result<&'a str, SceneError> {
+    let name = world
+        .get_component::<Name>(root)
+        .map(|name| name.0.as_str())
+        .ok_or(SceneError::UnnamedAttachmentModel(root.to_u64()))?;
+    if siblings.iter().copied().any(|sibling| {
+        sibling != root
+            && world.get_component::<ModelInstance>(sibling).is_some()
+            && world
+                .get_component::<Name>(sibling)
+                .is_some_and(|n| n.0 == name)
+    }) {
+        return Err(SceneError::AmbiguousAttachmentModel(name.to_owned()));
+    }
+    Ok(name)
+}
+
+fn attached_node(
+    world: &World,
+    entity: Entity,
+    bone: Entity,
+    attachment: BoneAttachment,
+) -> Result<SceneNode, SceneError> {
+    let mut node = if world.get_component::<ModelInstance>(entity).is_some() {
+        // The file form attaches an entity node, so give a directly attached model a mount.
+        EntityNode {
+            children: export_siblings(world, &[entity], Some(bone))?,
+            ..EntityNode::default()
+        }
+    } else {
+        EntityNode::from_tree(world, entity)?
+    };
+    node.bone_attachment = Some(attachment);
+    Ok(node.into())
+}

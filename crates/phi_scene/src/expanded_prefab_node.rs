@@ -92,21 +92,9 @@ fn model_entity(node: ModelPlacementNode, world: &World) -> Result<EntityNode, S
     Ok(EntityNode {
         name: node.name,
         tag: node.tag,
-        transform2d: None,
-        sprite2d: None,
         transform3d: Some(node.transform),
-        bone_attachment: None,
         mesh3d: node.mesh.map(|mesh| mesh.to_file(world)).transpose()?,
-        not_shadow_caster: false,
-        not_shadow_receiver: false,
-        point_light: None,
-        spot_light: None,
-        body: None,
-        collider2d: None,
-        collider3d: None,
-        character_body: None,
-        scripts: Vec::new(),
-        children: Vec::new(),
+        ..EntityNode::default()
     })
 }
 

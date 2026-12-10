@@ -7,6 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
+use crate::export_siblings::export_siblings;
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
@@ -122,10 +123,7 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .get_resource::<PostProcessSettings>()
             .copied()
             .unwrap_or_default(),
-        entities: roots(world)
-            .into_iter()
-            .map(|root| SceneNode::from_tree(world, root))
-            .collect::<Result<_, _>>()?,
+        entities: export_siblings(world, &roots(world), None)?,
     })
 }
 

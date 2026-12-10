@@ -1,5 +1,6 @@
 use phi_core::{Entity, Name, Tag, World};
 
+use crate::imported_model_node::ImportedModelNode;
 use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
@@ -37,6 +38,19 @@ pub(crate) fn spawn_prepared_model(
     for node in nodes {
         let parent = node.parent_index.map(|index| spawned[index]).or(parent);
         let entity = world.spawn();
+        if let Some(&model_root) = spawned.first() {
+            world.insert_component(
+                entity,
+                ImportedModelNode {
+                    model_root,
+                    bone_name: if node.source_node {
+                        node.name.clone()
+                    } else {
+                        None
+                    },
+                },
+            );
+        }
         if let Some(name) = node.name {
             world.insert_component(entity, Name(name));
         }

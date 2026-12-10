@@ -3,6 +3,7 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
+use crate::export_siblings::export_siblings;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
@@ -74,13 +75,10 @@ impl EntityNode {
 
     /// The node of `entity` with the nodes of its live children, in their order.
     pub(crate) fn from_tree(world: &World, entity: Entity) -> Result<Self, SceneError> {
-        let children = world
+        let siblings = world
             .get_component::<Children>(entity)
-            .map_or(&[][..], Children::as_slice)
-            .iter()
-            .filter(|&&child| world.is_alive(child))
-            .map(|&child| SceneNode::from_tree(world, child))
-            .collect::<Result<_, _>>()?;
+            .map_or(&[][..], Children::as_slice);
+        let children = export_siblings(world, siblings, Some(entity))?;
         Ok(Self {
             children,
             ..Self::from_entity(world, entity)?
@@ -207,6 +205,30 @@ impl EntityNode {
         }
         if !self.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(self.scripts.clone()));
+        }
+    }
+}
+
+impl Default for EntityNode {
+    fn default() -> Self {
+        Self {
+            name: None,
+            tag: None,
+            transform2d: None,
+            sprite2d: None,
+            transform3d: None,
+            bone_attachment: None,
+            mesh3d: None,
+            not_shadow_caster: false,
+            not_shadow_receiver: false,
+            point_light: None,
+            spot_light: None,
+            body: None,
+            collider2d: None,
+            collider3d: None,
+            character_body: None,
+            scripts: Vec::new(),
+            children: Vec::new(),
         }
     }
 }
