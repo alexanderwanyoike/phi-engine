@@ -24,7 +24,13 @@ declare module "phi-engine/game" {
       | "world";
     models:
       | "assets/models/hero.glb"
-      | "assets/models/npc.glb";
+      | "assets/models/npc.glb"
+      | "assets/models/still.glb";
+    clips: {
+      "assets/models/hero.glb": "Idle" | "Run" | "Walk";
+      "assets/models/npc.glb": "Wave";
+      "assets/models/still.glb": never;
+    };
     images:
       | "assets/images/hero.png";
     sounds:

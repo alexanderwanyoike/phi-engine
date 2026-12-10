@@ -1,4 +1,4 @@
-import { Animator } from 'phi-engine/animation';
+import { Animator, type ClipName } from 'phi-engine/animation';
 import type { ModelPath } from 'phi-engine/assets';
 import type { Component, Entity } from 'phi-engine/scene';
 
@@ -29,3 +29,29 @@ if (animator) {
 
 // @ts-expect-error The key inferred the hero model, not the NPC model.
 export const wrongAnimator: Animator<'assets/models/npc.glb'> | null = animator;
+
+const npc = 'assets/models/npc.glb';
+export const walk: ClipName<typeof model> = 'Walk';
+// @ts-expect-error This model has no Walkk clip.
+export const typo: ClipName<typeof model> = 'Walkk';
+animator?.play('Walk', { loop: true });
+// @ts-expect-error A misspelt clip name.
+animator?.play('Walkk');
+// @ts-expect-error Wave belongs to the NPC model.
+animator?.play('Wave');
+animator?.play('Wave', { from: npc });
+// @ts-expect-error Walk does not belong to the explicit source.
+animator?.play('Walk', { from: npc });
+// @ts-expect-error A source model is required for an explicit source type.
+animator?.play<typeof npc>('Wave');
+
+declare const genericPath: ModelPath;
+const generic = entity.get(Animator.of(genericPath));
+generic?.play('Walk');
+generic?.play('Wave');
+generic?.play('Wave', { from: npc });
+// @ts-expect-error A known explicit source restricts the clip names.
+generic?.play('Run', { from: npc });
+const still = entity.get(Animator.of('assets/models/still.glb'));
+// @ts-expect-error A model without clips cannot play its own clips.
+still?.play('Idle');
