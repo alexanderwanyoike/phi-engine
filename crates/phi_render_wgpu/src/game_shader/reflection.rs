@@ -30,7 +30,7 @@ pub(super) fn material_layout(
         }
         let error =
             |message: String| diagnostics.declaration_error(&declaration.name, None, message);
-        if binding.group != 3 {
+        if binding.group != MaterialShaderLayout::GROUP {
             return Err(error("game bindings use group 3".to_owned()));
         }
         if !bindings.insert(binding.binding) {
@@ -41,7 +41,7 @@ pub(super) fn material_layout(
         }
         let ty = &module.types[variable.ty].inner;
         match binding.binding {
-            10 => {
+            MaterialShaderLayout::UNIFORM_BINDING => {
                 let TypeInner::Struct { members, span } = ty else {
                     return Err(error("binding 10 needs a uniform struct".to_owned()));
                 };
@@ -63,7 +63,8 @@ pub(super) fn material_layout(
                     add_parameter(&mut layout, name, slot).map_err(error)?;
                 }
             }
-            binding @ 11..=14 => {
+            binding @ MaterialShaderLayout::FIRST_TEXTURE_BINDING
+                ..=MaterialShaderLayout::LAST_TEXTURE_BINDING => {
                 if !matches!(
                     ty,
                     TypeInner::Image {
@@ -81,7 +82,7 @@ pub(super) fn material_layout(
                 add_parameter(&mut layout, name, MaterialParamSlot::Texture { binding })
                     .map_err(error)?;
             }
-            15 => {
+            MaterialShaderLayout::SAMPLER_BINDING => {
                 if !matches!(ty, TypeInner::Sampler { comparison: false }) {
                     return Err(error("binding 15 needs a sampler".to_owned()));
                 }
