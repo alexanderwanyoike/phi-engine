@@ -311,6 +311,26 @@ fn the_last_fade_out_step_with_no_base_clip_puts_the_bones_back_at_rest() {
 }
 
 #[test]
+fn a_weight_of_zero_with_no_base_clip_puts_the_bones_back_at_rest() {
+    let mut rig = Rig::new();
+    rig.app
+        .world
+        .insert_resource(PhysicsInterpolationEnabled(true));
+    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
+        .unwrap();
+    aim(&mut rig, 0.0);
+    rig.app.tick(STEP);
+    rig.set_layer(rig.layer("upperBody", &["Spine"], Some(0.0)))
+        .unwrap();
+    rig.app.tick(STEP);
+    assert_position(rig.pose("Arm").position, Vec3::X);
+    rig.app.tick(STEP);
+    rig.app.tick(STEP / 2.0);
+    assert_position(rig.pose("Arm").position, Vec3::X);
+    assert_position(rig.shown("Arm"), Vec3::X);
+}
+
+#[test]
 fn the_shown_pose_is_at_rest_between_a_zero_stop_and_the_next_step_with_no_base_clip() {
     let mut rig = Rig::new();
     rig.app
