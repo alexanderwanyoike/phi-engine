@@ -120,7 +120,11 @@ impl WireRenderData {
         if let Some(sprite) = sprite {
             world.insert_component(entity, sprite);
         }
-        if let Some(mesh) = mesh3d {
+        if let Some(mut mesh) = mesh3d {
+            // Protocol 31 does not carry material files.
+            mesh.material.file = world
+                .get_component::<Mesh3D>(entity)
+                .and_then(|previous| previous.material.file);
             world.insert_component(entity, mesh);
         }
         if let Some(p) = self.point_light {
