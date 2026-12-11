@@ -15,6 +15,13 @@ fn surface(input: SurfaceInput) -> Surface {
     return s;
 }
 "#;
+const LIGHT: &str = r#"
+import phi::material::hooks::{LightInput as Light, LightOutput as Output};
+
+fn light(input: Light) -> Output {
+    return Output(input.light_color * input.attenuation * input.shadow, vec3<f32>(0.0));
+}
+"#;
 
 fn shader(source: &str) -> GameShaderSource {
     GameShaderSource::from_bytes(&AssetPath::new(SHADER).unwrap(), source.as_bytes()).unwrap()
@@ -41,6 +48,53 @@ fn a_shader_without_a_surface_hook_uses_the_default() {
     )
     .unwrap();
     assert!(!composed.wgsl().is_empty());
+}
+
+#[test]
+fn a_light_hook_composes_with_either_surface_on_both_levels_and_mesh_layouts() {
+    let combined = format!(
+        "import phi::material::hooks::{{Surface, SurfaceInput}};\n{LIGHT}\n\
+         fn surface(input: SurfaceInput) -> Surface {{ return input.surface; }}"
+    );
+    for source in [LIGHT, &combined] {
+        let source = shader(source);
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            for skinned in [false, true] {
+                compose_game_shader(&source, ShaderUse::Forward { skinned }, level).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn a_wrong_light_signature_names_the_active_function() {
+    for signature in [
+        "fn light() {}",
+        "fn light(input: f32) -> f32 { return input; }",
+    ] {
+        let source = shader(&format!(
+            "import phi::material::hooks::{{LightInput, LightOutput}};\n\
+             @if(full_level)\n\
+             fn light(i: LightInput) -> LightOutput {{ return LightOutput(i.light_color, vec3<f32>(0.0)); }}\n\
+             @else // fn light\n\
+             {signature}"
+        ));
+        let error = compose_game_shader(
+            &source,
+            ShaderUse::Forward { skinned: false },
+            RenderLevel::Standard,
+        )
+        .unwrap_err();
+        assert_eq!(error.file.to_string(), SHADER, "{error}");
+        assert_eq!(error.function.as_deref(), Some("light"), "{error}");
+        assert_eq!(error.line.map(|line| line.get()), Some(5), "{error}");
+        assert!(
+            error
+                .message
+                .contains("fn light(in: LightInput) -> LightOutput"),
+            "{error}"
+        );
+    }
 }
 
 #[test]
@@ -180,7 +234,6 @@ fn surface(s: SurfaceInput) -> Surface {
 #[test]
 fn unsupported_hooks_and_bindings_give_clear_errors() {
     for (source, expected) in [
-        ("fn light() {}", "fn light is not supported"),
         ("fn vertex() {}", "fn vertex is not supported"),
         (
             "@group(3) @binding(10) var<uniform> value: f32;",

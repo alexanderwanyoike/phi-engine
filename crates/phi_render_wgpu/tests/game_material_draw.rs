@@ -1,5 +1,7 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
+#[path = "game_material_draw/lights.rs"]
+mod lights;
 #[path = "game_material_draw/variants.rs"]
 mod variants;
 
