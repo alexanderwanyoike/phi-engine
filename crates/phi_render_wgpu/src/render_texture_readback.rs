@@ -1,6 +1,8 @@
-use phi_core::Color;
+use phi_core::{Color, Vec3};
+use phi_render::{map_tone, srgb_byte};
+use phi_scene::PostProcessSettings;
 
-use crate::RenderError;
+use crate::{png_file::png_file, RenderError, RenderedPng};
 
 /// Linear RGBA pixels of a render texture, from the top row down.
 #[derive(Debug)]
@@ -38,6 +40,29 @@ impl RenderTextureReadback {
             width: texture.width(),
             height: texture.height(),
             pixels,
+        })
+    }
+
+    pub(crate) fn into_png(self, post: &PostProcessSettings) -> Result<RenderedPng, RenderError> {
+        let rgba = self
+            .pixels
+            .into_iter()
+            .flat_map(|[r, g, b, a]| {
+                let rgb = map_tone(Vec3::new(r, g, b) * post.exposure, post.tonemap);
+                [
+                    srgb_byte(rgb.x),
+                    srgb_byte(rgb.y),
+                    srgb_byte(rgb.z),
+                    (a.clamp(0.0, 1.0) * 255.0).round() as u8,
+                ]
+            })
+            .collect();
+        let image = image::RgbaImage::from_raw(self.width, self.height, rgba)
+            .ok_or(RenderError::ReadbackFailed)?;
+        Ok(RenderedPng {
+            width: self.width,
+            height: self.height,
+            bytes: png_file(&image)?,
         })
     }
 }

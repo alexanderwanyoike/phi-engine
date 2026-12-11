@@ -10,7 +10,7 @@ use phi_render::{
     headless_capture_size, FrameDesc, FrameStats, RenderLevel, HEADLESS_CAPTURE_MIN_SIDE,
 };
 
-use crate::{RenderCaps, RenderError};
+use crate::{RenderCaps, RenderError, RenderedPng};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -163,14 +163,33 @@ impl HeadlessRenderer {
         crate::RenderTextureReadback::from_bytes(texture, &pixels)
     }
 
+    fn render_frame(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(), RenderError> {
+        self.status.check()?;
+        self.pipeline
+            .render(&self.device, &self.queue, frame, fonts, &self.output_view)
+    }
+
+    /// Draws the frame and encodes the selected texture with the scene's exposure and tone map.
+    pub fn render_texture_to_png_bytes(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        target: phi_scene::RenderTextureId,
+    ) -> Result<RenderedPng, RenderError> {
+        self.render_frame(frame, fonts)?;
+        self.read_render_texture(target)?.into_png(&frame.post)
+    }
+
     pub fn render_to_rgba8(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<Vec<u8>, RenderError> {
-        self.status.check()?;
-        self.pipeline
-            .render(&self.device, &self.queue, frame, fonts, &self.output_view)?;
+        self.render_frame(frame, fonts)?;
 
         let mut encoder = self
             .device

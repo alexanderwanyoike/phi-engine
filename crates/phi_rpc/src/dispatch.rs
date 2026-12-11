@@ -97,11 +97,11 @@ impl RpcDispatcher {
         Ok(&mut self.renderer.insert(entry).1)
     }
 
-    fn capture_png(
+    fn capture_png<T>(
         &mut self,
         preference: RenderPreference,
-        mut draw: impl FnMut(&mut CaptureRenderer) -> Result<Vec<u8>, CaptureError>,
-    ) -> Result<Vec<u8>, String> {
+        mut draw: impl FnMut(&mut CaptureRenderer) -> Result<T, CaptureError>,
+    ) -> Result<T, String> {
         let result = match draw(self.ensure_renderer(preference)?) {
             Err(error @ CaptureError::Gpu(RenderError::DeviceLost(_))) => {
                 tracing::warn!(%error, "Capture lost its GPU device; rebuilding the renderer");
@@ -597,7 +597,7 @@ mod tests {
 
         let mut attempts = 0;
         let error = dispatcher
-            .capture_png(RenderPreference::Auto, |_| {
+            .capture_png::<Vec<u8>>(RenderPreference::Auto, |_| {
                 attempts += 1;
                 Err(CaptureError::Gpu(RenderError::DeviceLost(
                     "second reset".to_string(),
@@ -624,7 +624,7 @@ mod tests {
             let message = failure.to_string();
             let mut failure = Some(failure);
             let error = dispatcher
-                .capture_png(RenderPreference::Auto, |_| {
+                .capture_png::<Vec<u8>>(RenderPreference::Auto, |_| {
                     Err(failure
                         .take()
                         .expect("a fatal error must not retry the frame")

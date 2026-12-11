@@ -55,6 +55,7 @@ pub use headless::HeadlessRenderer;
 pub use image_texture::{ImageColorSpace, ImageTexture};
 pub use phi_render::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 pub use pipeline_hdr::HdrPipeline;
+pub use png_file::RenderedPng;
 pub use render_caps::RenderCaps;
 pub use render_error::RenderError;
 pub use render_texture_readback::RenderTextureReadback;
