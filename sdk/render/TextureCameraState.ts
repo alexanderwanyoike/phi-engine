@@ -3,8 +3,7 @@ import { checkRenderTextureName } from '../runtime/ViewNames';
 import type { RenderTextureName } from './RenderTextureName';
 import type { ViewLayerSelection } from './ViewLayerSelection';
 
-export type TextureCameraOptions = Pick<TextureCameraState, 'target'> &
-  Partial<Pick<TextureCameraState, 'order' | 'active' | 'layers'>>;
+import type { TextureCameraOptions } from './TextureCameraOptions';
 
 export class TextureCameraState {
   private targetValue: RenderTextureName;

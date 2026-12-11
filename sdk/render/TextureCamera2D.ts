@@ -1,7 +1,8 @@
 import { Color } from '../math/Color';
 import { cameraColor, positiveCameraNumber } from './CameraValues';
 import type { RenderTextureName } from './RenderTextureName';
-import { TextureCameraState, type TextureCameraOptions } from './TextureCameraState';
+import { TextureCameraState } from './TextureCameraState';
+import type { TextureCameraOptions } from './TextureCameraOptions';
 import type { ViewLayerSelection } from './ViewLayerSelection';
 
 export type TextureCamera2DOptions = TextureCameraOptions &

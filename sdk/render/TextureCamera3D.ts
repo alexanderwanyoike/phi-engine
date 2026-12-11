@@ -2,13 +2,14 @@ import { Color } from '../math/Color';
 import { cameraColor, cameraFov, cameraVector, positiveCameraNumber } from './CameraValues';
 import type { ClipPlane } from './ClipPlane';
 import type { RenderTextureName } from './RenderTextureName';
-import { TextureCameraState, type TextureCameraOptions } from './TextureCameraState';
+import { TextureCameraState } from './TextureCameraState';
+import type { TextureCameraOptions } from './TextureCameraOptions';
 import type { ViewLayerSelection } from './ViewLayerSelection';
 
 export type TextureCamera3DOptions = TextureCameraOptions &
   Partial<Pick<TextureCamera3D, 'fovDegrees' | 'near' | 'far' | 'clear' | 'clipPlane'>>;
 
-type CameraClear = 'sky' | Color;
+export type CameraClear = 'sky' | Color;
 
 function checkNear(near: number, far: number): number {
   positiveCameraNumber('TextureCamera3D.near', near, 0.1);
