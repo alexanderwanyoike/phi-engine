@@ -184,6 +184,26 @@ flowchart TD
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
 - Basic ignores texture views and draws only the main view. The main camera resources and their rendering do not change.
 
+### Clip a texture view at a plane
+
+Set the optional `clip_plane` field of a `texture_camera3d` in a scene or prefab:
+
+```json
+{
+  "target": "portal-view",
+  "clip_plane": {
+    "point": [0, 0, 1],
+    "normal": [0, 0, -1]
+  }
+}
+```
+
+The point and normal are in world space. The normal points into the part of the world to draw. Its length does not change the plane. The point and normal must be finite, and the normal must not be zero.
+
+A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane tilts to meet the opposite corner of the original view. The camera must be on the clipped side of the plane.
+
+Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
+
 Texture views draw sky and 3D meshes for now. The later cards add view layers, texture links, 2D views and agent capture tools.
 
 ## Frame Description
@@ -411,7 +431,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds texture cameras. Old scenes and prefabs have no texture cameras. `scene.export` writes version 19. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds texture cameras and their optional world clip planes. Old scenes and prefabs have no texture cameras. `scene.export` writes version 19. A scene with a later version gives an error.
 
 #### Model nodes
 

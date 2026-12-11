@@ -200,7 +200,7 @@ A render texture has one size rule. Set a window fraction from 0.1 to 2 or two p
 
 The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera3D` component draws into a named texture. Scene and prefab files resolve its name to the ID before they change the world. The prepared scene checks that the texture settings did not change before it loads.
 
-`FrameDesc` extracts active views in camera order and entity ID order. It carries the texture size rules so the renderer can apply them to the actual output size. The GPU renderer uses separate view buffers and a shared shadow atlas. See [3D texture cameras](RENDERING.md#3d-texture-cameras).
+`FrameDesc` extracts active views in camera order and entity ID order. It carries the texture size rules so the renderer can apply them to the actual output size. The GPU renderer uses separate view buffers and a shared shadow atlas. A texture camera can have a world `ClipPlane`. The extract step makes a camera-space `ViewClipPlane`. `ViewDesc::projection` applies the plane to the shared perspective with depth from 0 to 1. Invalid planes skip their view. See [3D texture cameras](RENDERING.md#3d-texture-cameras).
 
 ## The Entity Tree (`phi_scene`)
 
