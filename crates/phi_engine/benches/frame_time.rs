@@ -1,11 +1,12 @@
 //! Measures the CPU time of whole frames of the example games and of a stress scene, headless.
 //! It reports fps and a checksum of all transforms, so two branches can be compared on the same
-//! computer: the fps shows the gain, and an equal checksum shows that the game did the same.
+//! computer. The fps shows the gain. An equal checksum shows that the games did the same.
 //!
 //! Run it with `cargo bench -p phi_engine --bench frame_time`. Give a scene name to run only
 //! that scene, for example `cargo bench -p phi_engine --bench frame_time -- stress_1000`.
 //! A median of many frames after a warm-up ignores the frames that the operating system
-//! interrupts. The bench has no limit: it measures, and the PR of a change reports the result.
+//! interrupts. The games get no input, so the players stand still. The bench has no limit.
+//! The PR of a change reports the result.
 
 #[path = "frame_time/scenes.rs"]
 mod scenes;

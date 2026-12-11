@@ -50,8 +50,10 @@ pub fn scenes() -> Vec<BenchScene> {
 /// show a change of the transform propagation, which the local ones cannot show.
 pub fn transform_checksum(world: &World) -> u64 {
     let mut entities = world.entities();
+    // The hash must not depend on the order that `World::entities` gives.
     entities.sort_unstable_by_key(|entity| (entity.index, entity.generation));
-    // FNV-1a is stable across Rust versions, unlike the hasher of the standard library.
+    // FNV-1a is stable across Rust versions, unlike the hasher of the standard library. It is
+    // a few lines, so the bench does not add a crate for it.
     let mut hash = Fnv1a::default();
     let mut write = |values: &[f32]| values.iter().for_each(|v| hash.write_u32(v.to_bits()));
     for entity in entities {
@@ -89,8 +91,7 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// An example game that starts in `scene`, or in the entry scene of its `phi.toml`. It reads no
-/// gamepad of the computer, so each run gets the same input.
+/// An example game that starts in `scene`, or in the entry scene of its `phi.toml`.
 fn example(name: &str, scene: Option<&str>) -> App {
     let mut project =
         LoadedProject::load(root().join("examples").join(name)).expect("the example loads");
@@ -113,6 +114,7 @@ fn stress() -> App {
     started(project)
 }
 
+/// The app reads no gamepad of the computer, so each run gets the same input.
 fn started(project: LoadedProject) -> App {
     let mut app = project.build_app(true).expect("the scene loads");
     app.world.remove_resource::<GamepadBackend>();
