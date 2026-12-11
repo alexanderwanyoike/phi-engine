@@ -390,6 +390,8 @@ mesh.alphaMode = "blend";
 
 The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
 
+Scripts cannot read or change the material map links of a `Mesh3D`. A script change keeps the links if the mesh source stays the same. If a script changes the source, the engine removes the links and does not restore them when the script sets the old source again.
+
 Models placed in a scene or prefab file give the scripts the expanded entity tree. The model root has the optional name and tag from the file.
 
 ### Play animations
