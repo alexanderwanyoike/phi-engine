@@ -89,7 +89,7 @@ fn materials_that_share_a_shader_reuse_its_forward_pipelines() {
     let path = AssetPath::new(SECOND_MATERIAL).unwrap();
     let second = server.load::<GameMaterial>(SECOND_MATERIAL).unwrap();
     server
-        .wait_ready(&[path.clone()], Duration::from_secs(2))
+        .wait_ready(std::slice::from_ref(&path), Duration::from_secs(2))
         .unwrap();
     let entity = world
         .query::<Mesh3D>()
