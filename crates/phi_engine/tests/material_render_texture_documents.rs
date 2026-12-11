@@ -71,3 +71,49 @@ fn a_prefab_material_override_checks_the_render_texture_name_before_project_load
         assert!(error.contains(word), "{word:?} missing from {error}");
     }
 }
+
+#[test]
+fn feedback_reports_the_camera_target_and_entity_path_once() {
+    use std::io::{self, Write};
+    use std::sync::{Arc, Mutex};
+
+    use phi_render::{FrameDesc, RenderLevel};
+    use phi_render_wgpu::HeadlessRenderer;
+
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl Write for Log {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(bytes)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let transform = |position: [f32; 3]| json!({"position": position, "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]});
+    let mut screen = panel("map");
+    screen["transform3d"] = transform([0.0; 3]);
+    let scene = json!({"version":19,"entities":[
+        {"name":"PortalCamera", "transform3d":transform([0.0, 0.0, 4.0]), "texture_camera3d":{"target":"map"}},
+        {"name":"Portal", "transform3d":transform([0.0; 3]), "children":[screen]}
+    ]});
+    let project = load(scene, json!({"version":19,"root":panel("map")})).unwrap();
+    let app = project.build_app(true).unwrap();
+    let frame = FrameDesc::extract(&app.world);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(64, 64, Some(RenderLevel::Standard)).unwrap();
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let output = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(move || Log(output.clone()))
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        for _ in 0..3 {
+            renderer.render_to_rgba8(&frame, None).unwrap();
+        }
+    });
+    let message = String::from_utf8(log.lock().unwrap().clone()).unwrap();
+    let expected = "Texture camera \"PortalCamera\" draws into render texture \"map\" and also sees \"Portal/Panel\", which shows it. Put \"Portal/Panel\" on a view layer that the camera does not draw.";
+    assert_eq!(message.matches(expected).count(), 1, "{message}");
+}
