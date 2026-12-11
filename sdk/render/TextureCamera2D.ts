@@ -20,10 +20,14 @@ export class TextureCamera2D {
 
   constructor(init: TextureCamera2DOptions) {
     this.state = new TextureCameraState('TextureCamera2D', init);
-    this.height = positiveCameraNumber('TextureCamera2D.halfHeight', init.halfHeight ?? 12, 12);
+    this.height = positiveCameraNumber(
+      'TextureCamera2D.halfHeight',
+      init.halfHeight === undefined ? 12 : init.halfHeight,
+      12,
+    );
     this.clear = cameraColor(
       'TextureCamera2D.clearColor',
-      init.clearColor ?? new Color(0.025, 0.028, 0.055),
+      init.clearColor === undefined ? new Color(0.025, 0.028, 0.055) : init.clearColor,
     );
   }
 

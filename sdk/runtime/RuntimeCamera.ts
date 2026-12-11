@@ -19,6 +19,15 @@ function engineVector(vector: Vector3): Readonly<Vector3> {
   );
 }
 
+function checkOptions(property: string, value: unknown): void {
+  if (value === undefined || typeof value === 'number') return;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(
+      `${property} needs a number or options, such as { layers: ['default'] }. It got ${JSON.stringify(value)}.`,
+    );
+  }
+}
+
 export class RuntimeCamera implements CameraService {
   private bus: EngineOutputBus | null = null;
 
@@ -47,6 +56,7 @@ export class RuntimeCamera implements CameraService {
   }
 
   set2D(x: number, y: number, options?: Camera2DOptions | number): void {
+    checkOptions('Camera.set2D', options);
     cameraNumber('Camera.set2D x', x, 0);
     cameraNumber('Camera.set2D y', y, 0);
     const settings = typeof options === 'number' ? { halfHeight: options } : (options ?? {});
@@ -70,6 +80,7 @@ export class RuntimeCamera implements CameraService {
   }
 
   set3D(position: Vector3, target: Vector3, options?: Camera3DOptions | number): void {
+    checkOptions('Camera.set3D', options);
     cameraVector('Camera.set3D position', position);
     cameraVector('Camera.set3D target', target);
     const settings = typeof options === 'number' ? { fovDegrees: options } : (options ?? {});

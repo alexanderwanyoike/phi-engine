@@ -18,11 +18,16 @@ export class TextureCameraState {
     private readonly kind: string,
     init: TextureCameraOptions,
   ) {
+    if (init === null || typeof init !== 'object' || Array.isArray(init)) {
+      throw new Error(
+        `${kind} needs options, such as { target: 'map' }. It got ${JSON.stringify(init)}.`,
+      );
+    }
     checkRenderTextureName(`${kind}.target`, init.target);
     this.targetValue = init.target;
-    this.order = init.order ?? 0;
-    this.active = init.active ?? true;
-    this.layers = init.layers ?? 'all';
+    this.order = init.order === undefined ? 0 : init.order;
+    this.active = init.active === undefined ? true : init.active;
+    this.layers = init.layers === undefined ? 'all' : init.layers;
   }
 
   get target(): RenderTextureName {
