@@ -1,4 +1,4 @@
-use super::{animated_strip, posed_strip, start};
+use super::{animated_strip, differing_pixels, posed_strip, start};
 use phi_core::{Color, Name, Quat, Transform3D, Vec3};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
@@ -85,11 +85,7 @@ fn a_full_capture_shows_the_box_on_the_moving_tip_bone() {
             .count()
             > 100
     );
-    let different = expected
-        .chunks_exact(4)
-        .zip(actual.chunks_exact(4))
-        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(&a, &b)| a.abs_diff(b) > 6))
-        .count();
+    let different = differing_pixels(&expected, &actual);
     assert!(
         different <= 32,
         "mount capture differs at {different} pixels"
