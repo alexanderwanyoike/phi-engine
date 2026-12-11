@@ -149,6 +149,17 @@ impl<T> Default for Material<Color, T> {
 }
 
 impl Material3D {
+    /// The render textures sampled by the two maps.
+    pub fn render_texture_links(&self) -> impl Iterator<Item = crate::RenderTextureId> + '_ {
+        [self.base_color_texture, self.emissive_texture]
+            .into_iter()
+            .flatten()
+            .filter_map(|link| match link {
+                TextureLink::Image(_) => None,
+                TextureLink::Render(id) => Some(id),
+            })
+    }
+
     /// The implicit material of a glTF primitive with no material index.
     pub fn gltf_default() -> Self {
         Self {

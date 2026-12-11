@@ -117,11 +117,15 @@ impl MeshBatches {
         view: Mat4,
         light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
+        mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut transparent = Vec::new();
-        for (mesh, lights) in frame.meshes.iter().zip(light_lists) {
+        for (index, (mesh, lights)) in frame.meshes.iter().zip(light_lists).enumerate() {
+            if !include(index, mesh) {
+                continue;
+            }
             let Some(gpu_mesh) = store.get(mesh.mesh) else {
                 continue;
             };

@@ -64,9 +64,11 @@ pub struct Pass3D {
 
     meshes: MeshStore,
     skin_warnings: SkinningWarnings,
+    feedback: texture_feedback::TextureFeedback,
 }
 
 mod constructor;
+mod texture_feedback;
 mod view_resources;
 
 struct ForwardPipelines {
@@ -166,6 +168,7 @@ impl Pass3D {
             view,
             &light_lists,
             &mut self.skin_warnings,
+            |_, _| true,
         );
         if self.main.upload(
             device,
@@ -191,6 +194,7 @@ impl Pass3D {
                 projection.view,
                 &light_lists,
                 &mut self.skin_warnings,
+                |index, mesh| !self.feedback.skip_mesh(frame, view, index, mesh),
             );
             let buffers = self.views.entry(view.entity).or_insert_with(|| {
                 ViewResources::new(
@@ -220,6 +224,7 @@ impl Pass3D {
             });
         }
 
+        self.feedback.finish_frame();
         let ranges = prepared
             .main
             .iter()
@@ -242,7 +247,7 @@ impl Pass3D {
             }
         }
         self.materials
-            .prepare(device, textures, ranges.map(|draw| draw.pass.maps));
+            .prepare(device, textures, targets, ranges.map(|draw| draw.pass.maps))?;
         Ok(prepared)
     }
 

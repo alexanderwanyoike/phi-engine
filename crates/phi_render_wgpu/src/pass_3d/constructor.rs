@@ -259,6 +259,7 @@ impl Pass3D {
             level: shaders.level,
             meshes,
             skin_warnings: SkinningWarnings::default(),
+            feedback: Default::default(),
         }
     }
 }

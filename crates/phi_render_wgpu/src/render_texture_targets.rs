@@ -88,12 +88,32 @@ impl RenderTextureTarget {
     }
 }
 
-#[derive(Default)]
 pub(crate) struct RenderTextureTargets {
     targets: HashMap<RenderTextureId, RenderTextureTarget>,
+    sampler: wgpu::Sampler,
 }
 
 impl RenderTextureTargets {
+    pub(crate) fn new(device: &wgpu::Device) -> Self {
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("phi_render_texture_sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        Self {
+            targets: HashMap::new(),
+            sampler,
+        }
+    }
+
+    pub(crate) fn sample(
+        &self,
+        id: RenderTextureId,
+    ) -> Result<(&wgpu::TextureView, &wgpu::Sampler), RenderError> {
+        Ok((&self.get(id)?.view, &self.sampler))
+    }
+
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,

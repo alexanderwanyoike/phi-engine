@@ -1,6 +1,6 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
-use phi_core::Mat4;
+use phi_core::{Entity, Mat4};
 use phi_scene::{DebugLines, Environment, PostProcessSettings};
 
 use crate::{
@@ -19,6 +19,8 @@ pub struct FrameDesc {
     /// Active texture views in draw order.
     pub views: Vec<ViewDesc>,
     pub render_textures: Vec<RenderTextureDesc>,
+    /// Names of texture cameras and entities that sample render textures, for draw errors.
+    pub texture_entity_names: HashMap<Entity, String>,
     pub environment: Environment,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.

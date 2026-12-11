@@ -584,7 +584,7 @@ impl HdrPipeline {
             sampler,
             textures: crate::TextureStore::default(),
             pass_3d,
-            render_textures: Default::default(),
+            render_textures: crate::render_texture_targets::RenderTextureTargets::new(device),
             texture_forward,
             output_size: (width, height),
             cam_buf,
