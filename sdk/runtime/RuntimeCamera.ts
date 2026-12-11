@@ -19,9 +19,18 @@ function engineVector(vector: Vector3): Readonly<Vector3> {
   );
 }
 
-function checkOptions(property: string, value: unknown): void {
+function checkOptions(
+  property: string,
+  value: unknown,
+  lensKey: 'halfHeight' | 'fovDegrees',
+): void {
   if (value === undefined || typeof value === 'number') return;
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Object.prototype.toString.call(value) !== '[object Object]' ||
+    Object.keys(value).some((key) => key !== lensKey && key !== 'layers')
+  ) {
     throw new Error(
       `${property} needs a number or options, such as { layers: ['default'] }. It got ${JSON.stringify(value)}.`,
     );
@@ -56,7 +65,7 @@ export class RuntimeCamera implements CameraService {
   }
 
   set2D(x: number, y: number, options?: Camera2DOptions | number): void {
-    checkOptions('Camera.set2D', options);
+    checkOptions('Camera.set2D', options, 'halfHeight');
     cameraNumber('Camera.set2D x', x, 0);
     cameraNumber('Camera.set2D y', y, 0);
     const settings = typeof options === 'number' ? { halfHeight: options } : (options ?? {});
@@ -80,7 +89,7 @@ export class RuntimeCamera implements CameraService {
   }
 
   set3D(position: Vector3, target: Vector3, options?: Camera3DOptions | number): void {
-    checkOptions('Camera.set3D', options);
+    checkOptions('Camera.set3D', options, 'fovDegrees');
     cameraVector('Camera.set3D position', position);
     cameraVector('Camera.set3D target', target);
     const settings = typeof options === 'number' ? { fovDegrees: options } : (options ?? {});

@@ -37,6 +37,11 @@ function checkClear(value: CameraClear): CameraClear {
 
 function checkPlane(plane: ClipPlane | null): ClipPlane | null {
   if (plane === null) return null;
+  if (typeof plane !== 'object' || Array.isArray(plane)) {
+    throw new Error(
+      `TextureCamera3D.clipPlane needs a plane or null, such as { point: Vector3.Zero, normal: new Vector3(0, 0, -1) }. It got ${JSON.stringify(plane)}.`,
+    );
+  }
   const point = cameraVector('TextureCamera3D.clipPlane.point', plane.point);
   const normal = cameraVector('TextureCamera3D.clipPlane.normal', plane.normal);
   if (normal.toArray().every((value) => Math.fround(value) === 0)) {

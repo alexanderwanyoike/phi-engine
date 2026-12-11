@@ -155,6 +155,6 @@ export class Mesh3D {
     this.visible = init?.visible ?? true;
     this.baseColorTexture = init?.baseColorTexture ?? null;
     this.emissiveTexture = init?.emissiveTexture ?? null;
-    this.textureMapping = init?.textureMapping ?? 'mesh';
+    this.textureMapping = init?.textureMapping === undefined ? 'mesh' : init.textureMapping;
   }
 }

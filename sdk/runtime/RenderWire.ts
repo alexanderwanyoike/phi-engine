@@ -90,11 +90,19 @@ export function spawnRenderData(
   >,
 ): void {
   const data = entity[engineData];
-  if (blueprint.textureCamera2d)
+  if (blueprint.textureCamera2d !== undefined)
     data.textureCamera2d = new TextureCamera2D(blueprint.textureCamera2d);
-  if (blueprint.textureCamera3d)
+  if (blueprint.textureCamera3d !== undefined)
     data.textureCamera3d = new TextureCamera3D(blueprint.textureCamera3d);
-  if (blueprint.viewLayer) data.viewLayer = new ViewLayer(blueprint.viewLayer.name);
+  if (blueprint.viewLayer !== undefined) {
+    const layer = blueprint.viewLayer;
+    if (layer === null || typeof layer !== 'object' || Array.isArray(layer)) {
+      throw new Error(
+        `ViewLayer needs options, such as { name: 'default' }. It got ${JSON.stringify(layer)}.`,
+      );
+    }
+    data.viewLayer = new ViewLayer(layer.name);
+  }
   if (blueprint.sprite2d) {
     data.sprite2d = new Sprite2D(blueprint.sprite2d);
   }
