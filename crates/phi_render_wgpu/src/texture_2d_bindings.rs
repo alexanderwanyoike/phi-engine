@@ -3,12 +3,11 @@ use std::collections::BTreeMap;
 use phi_scene::{ImageFilter, TextureLink};
 
 use crate::render_texture_targets::RenderTextureTargets;
-use crate::sprite_batch::{SpriteKind, SpriteRun};
 use crate::{ImageColorSpace, RenderError, TextureStore};
 
 type BindingKey = (TextureLink, ImageFilter);
 
-struct SpriteBinding {
+struct TextureBinding {
     group: wgpu::BindGroup,
     view: wgpu::TextureView,
 }
@@ -26,17 +25,17 @@ fn texture_view<'a>(
     }
 }
 
-pub(crate) struct SpriteBindings {
+pub(crate) struct Texture2DBindings {
     pub(crate) layout: wgpu::BindGroupLayout,
     nearest: wgpu::Sampler,
     smooth: wgpu::Sampler,
-    groups: BTreeMap<BindingKey, SpriteBinding>,
+    groups: BTreeMap<BindingKey, TextureBinding>,
 }
 
-impl SpriteBindings {
+impl Texture2DBindings {
     pub(crate) fn new(device: &wgpu::Device) -> Self {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sprite_image_layout"),
+            label: Some("phi_texture_2d_layout"),
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
@@ -79,20 +78,17 @@ impl SpriteBindings {
         }
     }
 
-    pub(crate) fn prepare<'a>(
+    pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         textures: &TextureStore,
         targets: &RenderTextureTargets,
-        runs: impl Iterator<Item = &'a SpriteRun>,
+        keys: impl Iterator<Item = BindingKey>,
     ) -> Result<(), RenderError> {
         self.groups.retain(|(link, _), binding| {
             matches!(texture_view(textures, targets, *link), Ok(Some(view)) if *view == binding.view)
         });
-        for run in runs {
-            let SpriteKind::Image(link, filter) = run.kind else {
-                continue;
-            };
+        for (link, filter) in keys {
             let Some(view) = texture_view(textures, targets, link)? else {
                 continue;
             };
@@ -105,7 +101,7 @@ impl SpriteBindings {
                 ImageFilter::Pixelated => &self.nearest,
             };
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_sprite_image"),
+                label: Some("phi_texture_2d"),
                 layout: &self.layout,
                 entries: &[
                     wgpu::BindGroupEntry {
@@ -120,7 +116,7 @@ impl SpriteBindings {
             });
             self.groups.insert(
                 key,
-                SpriteBinding {
+                TextureBinding {
                     group,
                     view: view.clone(),
                 },

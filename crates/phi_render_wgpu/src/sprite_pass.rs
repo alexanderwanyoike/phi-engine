@@ -13,7 +13,7 @@ use crate::pipeline_hdr::scene_bind_groups;
 use crate::render_texture_targets;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
-use crate::sprite_bindings::SpriteBindings;
+use crate::texture_2d_bindings::Texture2DBindings;
 use crate::{ImageColorSpace, RenderError};
 
 struct SpritePipelines {
@@ -42,7 +42,7 @@ struct SpriteDraw<'a> {
 pub(crate) struct SpritePass {
     main: SpritePipelines,
     texture_pipelines: Option<SpritePipelines>,
-    bindings: SpriteBindings,
+    bindings: Texture2DBindings,
     instances: wgpu::Buffer,
     camera_layout: wgpu::BindGroupLayout,
     views: HashMap<Entity, TextureSpriteView>,
@@ -58,7 +58,7 @@ impl SpritePass {
         depth: Option<wgpu::DepthStencilState>,
         msaa4_available: bool,
     ) -> Self {
-        let bindings = SpriteBindings::new(device);
+        let bindings = Texture2DBindings::new(device);
         let mut groups = scene_bind_groups(camera_layout, forward_layout);
         let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_sprite_scene_layout"),
@@ -139,12 +139,16 @@ impl SpritePass {
             write_instances(queue, &resources.instances, &batch);
             batches.insert(view.entity, batch);
         }
-        let runs = main
+        let keys = main
             .runs
             .iter()
-            .chain(batches.values().flat_map(|batch| &batch.runs));
-        for run in runs.clone() {
-            if let SpriteKind::Image(TextureLink::Image(handle), _) = run.kind {
+            .chain(batches.values().flat_map(|batch| &batch.runs))
+            .filter_map(|run| match run.kind {
+                SpriteKind::Shape => None,
+                SpriteKind::Image(link, filter) => Some((link, filter)),
+            });
+        for (link, _) in keys.clone() {
+            if let TextureLink::Image(handle) = link {
                 textures.images.upload(
                     device,
                     queue,
@@ -155,7 +159,7 @@ impl SpritePass {
             }
         }
         self.bindings
-            .prepare(device, textures.images, textures.targets, runs)?;
+            .prepare(device, textures.images, textures.targets, keys)?;
         Ok(PreparedSprites {
             main,
             textures: batches,
