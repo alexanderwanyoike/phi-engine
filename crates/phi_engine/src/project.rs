@@ -273,7 +273,9 @@ impl LoadedProject {
         project_dir: &Path,
         available: &BTreeSet<String>,
     ) -> Result<(), ProjectError> {
-        self.check_asset_paths(|document, paths| {
+        self.check_asset_paths(|document, mut paths| {
+            // A game material has a built-in fallback if its file fails to load.
+            paths.retain(|path| path.kind() != Ok(phi_asset::AssetKind::Material));
             crate::asset_files_check::check_paths(project_dir, document, paths.iter().cloned())?;
             crate::asset_files_check::check_list(available, document, paths)
         })
