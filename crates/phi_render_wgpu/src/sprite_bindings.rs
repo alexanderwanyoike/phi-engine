@@ -1,23 +1,28 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
-use phi_asset::Handle;
-use phi_scene::{Image, ImageFilter};
+use phi_scene::{ImageFilter, TextureLink};
 
+use crate::render_texture_targets::RenderTextureTargets;
 use crate::sprite_batch::{SpriteKind, SpriteRun};
-use crate::{ImageColorSpace, ImageTexture, TextureStore};
+use crate::{ImageColorSpace, RenderError, TextureStore};
 
-type BindingKey = (Handle<Image>, ImageFilter);
+type BindingKey = (TextureLink, ImageFilter);
 
 struct SpriteBinding {
     group: wgpu::BindGroup,
-    image: Arc<Image>,
-    version: u32,
+    view: wgpu::TextureView,
 }
 
-impl SpriteBinding {
-    fn matches(&self, texture: &ImageTexture) -> bool {
-        self.version == texture.version && Arc::ptr_eq(&self.image, &texture.image)
+fn texture_view<'a>(
+    textures: &'a TextureStore,
+    targets: &'a RenderTextureTargets,
+    link: TextureLink,
+) -> Result<Option<&'a wgpu::TextureView>, RenderError> {
+    match link {
+        TextureLink::Image(handle) => Ok(textures
+            .get(handle, ImageColorSpace::Srgb)
+            .map(|texture| &texture.view)),
+        TextureLink::Render(id) => Ok(Some(&targets.get(id)?.view)),
     }
 }
 
@@ -78,21 +83,20 @@ impl SpriteBindings {
         &mut self,
         device: &wgpu::Device,
         textures: &TextureStore,
+        targets: &RenderTextureTargets,
         runs: &[SpriteRun],
-    ) {
-        self.groups.retain(|(handle, _), binding| {
-            textures
-                .get(*handle, ImageColorSpace::Srgb)
-                .is_some_and(|texture| binding.matches(texture))
+    ) -> Result<(), RenderError> {
+        self.groups.retain(|(link, _), binding| {
+            matches!(texture_view(textures, targets, *link), Ok(Some(view)) if *view == binding.view)
         });
         for run in runs {
-            let SpriteKind::Image(handle, filter) = run.kind else {
+            let SpriteKind::Image(link, filter) = run.kind else {
                 continue;
             };
-            let Some(texture) = textures.get(handle, ImageColorSpace::Srgb) else {
+            let Some(view) = texture_view(textures, targets, link)? else {
                 continue;
             };
-            let key = (handle, filter);
+            let key = (link, filter);
             if self.groups.contains_key(&key) {
                 continue;
             }
@@ -106,7 +110,7 @@ impl SpriteBindings {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&texture.view),
+                        resource: wgpu::BindingResource::TextureView(view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -118,20 +122,16 @@ impl SpriteBindings {
                 key,
                 SpriteBinding {
                     group,
-                    image: texture.image.clone(),
-                    version: texture.version,
+                    view: view.clone(),
                 },
             );
         }
+        Ok(())
     }
 
-    pub(crate) fn get(
-        &self,
-        handle: Handle<Image>,
-        filter: ImageFilter,
-    ) -> Option<&wgpu::BindGroup> {
+    pub(crate) fn get(&self, link: TextureLink, filter: ImageFilter) -> Option<&wgpu::BindGroup> {
         self.groups
-            .get(&(handle, filter))
+            .get(&(link, filter))
             .map(|binding| &binding.group)
     }
 }

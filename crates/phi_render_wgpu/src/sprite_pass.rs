@@ -1,6 +1,7 @@
 use phi_render::{FrameDesc, Msaa, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
 
 use crate::engine_shaders::EngineShaders;
+use crate::render_texture_targets::RenderTextureTargets;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
 use crate::sprite_bindings::SpriteBindings;
@@ -69,10 +70,11 @@ impl SpritePass {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         textures: &mut TextureStore,
+        targets: &RenderTextureTargets,
     ) -> Result<SpriteBatch, RenderError> {
         let batch = SpriteBatch::new(frame);
         for run in &batch.runs {
-            if let SpriteKind::Image(handle, _) = run.kind {
+            if let SpriteKind::Image(phi_scene::TextureLink::Image(handle), _) = run.kind {
                 textures.upload(
                     device,
                     queue,
@@ -85,7 +87,8 @@ impl SpritePass {
         if !batch.is_empty() {
             queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&batch.instances));
         }
-        self.bindings.prepare(device, textures, &batch.runs);
+        self.bindings
+            .prepare(device, textures, targets, &batch.runs)?;
         Ok(batch)
     }
 

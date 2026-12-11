@@ -10,7 +10,7 @@ use std::{fmt, marker::PhantomData};
 use crate::{Image, RenderTextureId, RenderTextures, SceneError};
 
 /// A texture used by a live material or sprite in the same world.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TextureLink {
     Image(Handle<Image>),
     Render(RenderTextureId),

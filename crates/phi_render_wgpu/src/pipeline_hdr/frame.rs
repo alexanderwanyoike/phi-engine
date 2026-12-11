@@ -104,10 +104,6 @@ impl HdrPipeline {
             }),
         );
 
-        let sprites = self
-            .sprites
-            .prepare(device, queue, frame, &mut self.textures)?;
-
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("phi_frame_encoder"),
         });
@@ -118,6 +114,13 @@ impl HdrPipeline {
             &frame.render_textures,
             self.output_size,
             self.target_config.level,
+        )?;
+        let sprites = self.sprites.prepare(
+            device,
+            queue,
+            frame,
+            &mut self.textures,
+            &self.render_textures,
         )?;
         self.pass_3d.retain_texture_views(&frame.views);
         let prepared = (!frame.meshes.is_empty() || !frame.views.is_empty())

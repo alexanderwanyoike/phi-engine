@@ -1,9 +1,8 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_asset::Handle;
 use phi_render::{FrameDesc, SpriteDesc};
-use phi_scene::{Image, ImageFilter};
+use phi_scene::{ImageFilter, TextureLink};
 
 pub(crate) const MAX_SPRITES: usize = 16_384;
 
@@ -40,7 +39,7 @@ impl SpriteInstance {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SpriteKind {
     Shape,
-    Image(Handle<Image>, ImageFilter),
+    Image(TextureLink, ImageFilter),
 }
 
 pub(crate) struct SpriteRun {
@@ -67,7 +66,7 @@ impl SpriteBatch {
         {
             let (kind, uv_rect) = match sprite.image {
                 None => (SpriteKind::Shape, [0.0, 0.0, 1.0, 1.0]),
-                Some(phi_scene::TextureLink::Image(handle)) => {
+                Some(TextureLink::Image(handle)) => {
                     let Some(image) = frame.assets.images.get(handle) else {
                         continue;
                     };
@@ -82,9 +81,15 @@ impl SpriteBatch {
                         (region.x + region.width) as f32 / w,
                         (region.y + region.height) as f32 / h,
                     ];
-                    (SpriteKind::Image(handle, sprite.filter), uv)
+                    (
+                        SpriteKind::Image(TextureLink::Image(handle), sprite.filter),
+                        uv,
+                    )
                 }
-                Some(phi_scene::TextureLink::Render(_)) => continue,
+                Some(link @ TextureLink::Render(_)) if sprite.region.is_none() => {
+                    (SpriteKind::Image(link, sprite.filter), [0.0, 0.0, 1.0, 1.0])
+                }
+                Some(TextureLink::Render(_)) => continue,
             };
             let index = batch.instances.len() as u32;
             batch.instances.push(SpriteInstance::new(sprite, uv_rect));
