@@ -34,6 +34,9 @@ class TransformChanger extends Component {
       () => { own().transform2d.rotation = 0.5; },
       () => { other.transform2d.y = 9; },
       () => { other.transform2d.translate(1, 0); },
+      // Object.assign copies own symbol properties, so the owner must not be one.
+      () => { Object.assign(other.transform3d, own().transform3d); other.transform3d.z = 11; },
+      () => { Object.assign(other.transform2d, own().transform2d); other.transform2d.x = 12; },
     );
   }
 

@@ -9,7 +9,7 @@ use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 /// The number of changes in `TransformChanger`, one in each frame.
-const CHANGES: usize = 19;
+const CHANGES: usize = 21;
 
 fn transforms(app: &App, entities: [Entity; 2]) -> Vec<f32> {
     let mut values = Vec::new();
@@ -69,5 +69,5 @@ fn each_transform_change_of_a_script_reaches_the_world() {
     let t3 = app.world.get_component::<Transform3D>(changer).unwrap();
     assert_eq!((t3.position.x, t3.position.y), (7.0, 8.0));
     let t2 = app.world.get_component::<Transform2D>(other).unwrap();
-    assert_eq!((t2.position.x, t2.position.y), (1.0, 9.0));
+    assert_eq!((t2.position.x, t2.position.y), (12.0, 9.0));
 }
