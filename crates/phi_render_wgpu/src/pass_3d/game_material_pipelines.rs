@@ -70,17 +70,26 @@ impl GameMaterialPipelines {
                     .is_some_and(|asset| Arc::ptr_eq(asset, &cached.asset))
         });
         let mut changed = self.materials.len() != before;
+        let mut by_shader = None;
         for (handle, version, asset) in loaded.iter() {
             if self.materials.contains_key(&handle) {
                 continue;
             }
             changed = true;
-            let pipelines = self
-                .materials
-                .values()
-                .find(|cached| cached.asset.shader() == asset.shader())
-                .map(|cached| cached.pipelines.clone())
-                .unwrap_or_else(|| self.make(device, asset).map(Arc::new));
+            let by_shader = by_shader.get_or_insert_with(|| {
+                loaded
+                    .iter()
+                    .filter_map(|(handle, _, asset)| {
+                        self.materials
+                            .get(&handle)
+                            .map(|cached| (asset.shader(), cached.pipelines.clone()))
+                    })
+                    .collect::<HashMap<_, _>>()
+            });
+            let pipelines = by_shader
+                .entry(asset.shader())
+                .or_insert_with(|| self.make(device, asset).map(Arc::new))
+                .clone();
             if let Err(error) = &pipelines {
                 tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
             }

@@ -1,7 +1,7 @@
 use phi_asset::{AssetError, AssetKind, AssetPath};
 
 /// UTF-8 text of a game shader. The renderer checks the shader for each render level.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GameShaderSource {
     path: AssetPath,
     source: String,
