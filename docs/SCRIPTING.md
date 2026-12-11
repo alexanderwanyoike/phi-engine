@@ -390,7 +390,7 @@ mesh.alphaMode = "blend";
 
 The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
 
-The `baseColorTexture` and `emissiveTexture` properties take a `TextureLink` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
+The `baseColorTexture` and `emissiveTexture` properties take a `TextureLink<'material'>` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
 ```ts
 import { Color } from 'phi-engine/math';
@@ -525,7 +525,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `ClipName` and `PlayOptions` |
-| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer` and their types, including `ClipPlane`, `RenderTextureName`, `ViewLayerName` and `TextureLink` |
@@ -774,7 +774,7 @@ The `phi-engine/assets` module has a type for each asset kind. Phi lists files i
 | `ImagePath` | `.png`, `.jpg`, `.jpeg` |
 | `SoundPath` | `.wav`, `.ogg` |
 
-`AssetPath` is the union of these three types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. TypeScript checks the model path and the form of the label, not the numbers in the file.
+`AssetPath` is the union of these three types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. The material image type `TexturePath` accepts an `ImagePath` or a model image label such as `assets/models/crate.glb#Texture0`. TypeScript checks the model path and the form of the label, not the numbers in the file.
 
 ```ts
 import type { ImagePath, MeshPath, SoundPath } from "phi-engine/assets";
@@ -794,7 +794,9 @@ const portalTexture: RenderTextureName = 'portal-view';
 const portalLayer: ViewLayerName = 'portal';
 ```
 
-A name that does not occur in the project gives a TypeScript error. At run time, a wrong name gives an error with the known names. The same `TextureLink` type connects an image file or render texture to a material map, sprite image or interface image.
+A name that does not occur in the project gives a TypeScript error. During a game phase, a wrong name gives an error with the known names. Before the first phase, TypeScript checks the names and the SDK checks their form. The engine checks the names in commands.
+
+Use `TextureLink` for a sprite or interface image. It accepts an image file or a named render texture. The material form, `TextureLink<'material'>`, also accepts model image labels.
 
 ### Texture cameras and view layers
 
