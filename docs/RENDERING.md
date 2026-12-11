@@ -507,7 +507,7 @@ The uniform at binding 10 is optional. Use `f32`, `i32`, `u32`, `vec2<f32>`, `ve
 
 A missing value uses zero. A missing texture value samples transparent black. A wrong name or type gives an error with the material file and parameter name.
 
-A scene or prefab mesh can set `material.params` to override the defaults of its `material.file`. Each override applies to that mesh. The renderer shares the default uniform buffer across meshes and gives an override its own buffer and draw batch. A texture camera skips a mesh that samples the camera's own target through a parameter. On Basic, meshes use the built-in material values.
+A scene or prefab mesh can set `material.params` to override the defaults of its `material.file`. Each override applies to that mesh. The renderer shares the default uniform buffer across meshes and gives an override its own buffer and draw batch. A texture camera skips a mesh that samples the camera's own target through a parameter. A texture slot unused by the mesh shader binds the black fallback. On Basic, meshes use the built-in material values.
 
 ## Scene Environment
 
