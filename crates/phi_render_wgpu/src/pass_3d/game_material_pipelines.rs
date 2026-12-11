@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use phi_asset::{Assets, Handle};
-use phi_render::{RenderLevel, ShaderError};
+use phi_render::{MaterialState, MaterialStates, RenderLevel, ShaderError};
 use phi_scene::GameMaterial;
 
 use crate::game_shader::{compose_game_shader, ShaderUse};
@@ -27,6 +27,7 @@ pub(super) struct GameMaterialPipelines {
     msaa4_available: bool,
     level: RenderLevel,
     materials: HashMap<Handle<GameMaterial>, CachedMaterial>,
+    states: MaterialStates,
 }
 
 impl GameMaterialPipelines {
@@ -44,20 +45,24 @@ impl GameMaterialPipelines {
             msaa4_available,
             level,
             materials: HashMap::new(),
+            states: MaterialStates::default(),
         }
     }
 
     pub(super) fn prepare(&mut self, device: &wgpu::Device, assets: &Assets<GameMaterial>) {
+        let before = self.materials.len();
         self.materials.retain(|&handle, cached| {
             assets.version(handle) == Some(cached.version)
                 && assets
                     .get(handle)
                     .is_some_and(|asset| Arc::ptr_eq(asset, &cached.asset))
         });
+        let mut changed = self.materials.len() != before;
         for (handle, version, asset) in assets.iter() {
             if self.materials.contains_key(&handle) {
                 continue;
             }
+            changed = true;
             let pipelines = self.make(device, asset);
             if let Err(error) = &pipelines {
                 tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
@@ -71,6 +76,23 @@ impl GameMaterialPipelines {
                 },
             );
         }
+        if changed {
+            self.states = self
+                .materials
+                .values()
+                .map(|cached| {
+                    let state = match &cached.pipelines {
+                        Ok(_) => MaterialState::Ready,
+                        Err(error) => MaterialState::Failed(error.clone()),
+                    };
+                    (cached.asset.path().clone(), state)
+                })
+                .collect();
+        }
+    }
+
+    pub(super) fn states(&self) -> MaterialStates {
+        self.states.clone()
     }
 
     fn make(

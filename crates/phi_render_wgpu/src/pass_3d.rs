@@ -1,7 +1,8 @@
 use crate::mesh_store::MeshStore;
 use bytemuck::{Pod, Zeroable};
 use phi_render::{
-    FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc, MAX_FRAME_LIGHTS,
+    FrameDesc, LightList, MaterialStates, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc,
+    MAX_FRAME_LIGHTS,
 };
 
 use crate::ambient_occlusion::AoPass;
@@ -131,6 +132,17 @@ impl Pass3D {
         _texture: bool,
     ) -> Option<&forward_mesh::MeshForwardPipelines> {
         None
+    }
+
+    pub(crate) fn material_states(&self) -> MaterialStates {
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        {
+            self.game_materials.states()
+        }
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+        {
+            MaterialStates::default()
+        }
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {

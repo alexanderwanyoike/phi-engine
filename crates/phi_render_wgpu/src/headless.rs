@@ -115,6 +115,11 @@ impl HeadlessRenderer {
         &self.caps
     }
 
+    /// The state of each game material on this renderer.
+    pub fn material_states(&self) -> phi_render::MaterialStates {
+        self.pipeline.material_states()
+    }
+
     /// The pipeline statistics of this renderer.
     pub fn frame_stats(&self) -> FrameStats {
         let mut stats = self.caps.frame_stats();

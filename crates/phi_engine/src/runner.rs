@@ -116,6 +116,9 @@ pub fn run_project_with_level(
                     .render_to_png(frame, fonts, &output_path)
                     .map_err(ProjectError::from),
             })?;
+            if let Some(renderer) = gpu.as_ref() {
+                app.world.insert_resource(renderer.material_states());
+            }
             let audio = app
                 .world
                 .get_resource::<AudioStats>()

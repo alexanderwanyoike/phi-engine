@@ -573,6 +573,10 @@ impl HdrPipeline {
         }
     }
 
+    pub(crate) fn material_states(&self) -> phi_render::MaterialStates {
+        self.pass_3d.material_states()
+    }
+
     /// The number of pipeline creations observed after warm-up.
     pub(crate) fn pipelines_made_during_play(&self) -> u64 {
         // Hold the lock during the HAL read so concurrent callers cannot reorder samples.

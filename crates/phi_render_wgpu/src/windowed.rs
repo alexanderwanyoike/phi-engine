@@ -172,6 +172,10 @@ impl WindowedRenderer {
     }
 
     /// The latest timing, GPU information and pipeline count of this renderer.
+    pub(crate) fn material_states(&self) -> phi_render::MaterialStates {
+        self.pipeline.material_states()
+    }
+
     pub fn frame_stats(&self) -> FrameStats {
         let mut stats = self.stats.clone();
         stats.pipelines_made_during_play = self.pipeline.pipelines_made_during_play();

@@ -2,7 +2,7 @@ use std::error::Error;
 
 use phi_ui::UiFonts;
 
-use crate::{FrameDesc, FramePresentation, FrameStats, RenderLevel, RgbaImage};
+use crate::{FrameDesc, FramePresentation, FrameStats, MaterialStates, RenderLevel, RgbaImage};
 
 /// The smallest width and height of a headless capture in physical pixels.
 pub const HEADLESS_CAPTURE_MIN_SIDE: u32 = 16;
@@ -58,4 +58,9 @@ pub trait FrameRenderer {
 
     /// Gives the latest rendering statistics.
     fn stats(&self) -> FrameStats;
+
+    /// Gives the states of the game material pipelines.
+    fn material_states(&self) -> MaterialStates {
+        MaterialStates::default()
+    }
 }
