@@ -98,8 +98,11 @@ Use the `portal-view` texture from the project settings above. Add a texture cam
     "view_layer": "portal",
     "mesh3d": {
       "shape": "cube",
+      "visible": true,
       "material": {
         "albedo": { "r": 0, "g": 0, "b": 0, "a": 1 },
+        "metallic": 0,
+        "roughness": 1,
         "emissive": { "r": 1, "g": 1, "b": 1, "a": 1 },
         "emissive_strength": 1,
         "emissive_texture": { "render_texture": "portal-view" },
