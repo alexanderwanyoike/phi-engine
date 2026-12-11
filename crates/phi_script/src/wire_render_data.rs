@@ -4,9 +4,11 @@ use phi_scene::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::command_error::CommandError;
 use crate::mesh_wire::WireMesh3D;
 use crate::wire_sprite2d::WireSprite2D;
 use crate::wire_transforms::WireTransform2D;
+use crate::wire_view_data::WireViewData;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WirePointLight {
@@ -35,6 +37,8 @@ impl From<&PointLight> for WirePointLight {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WireRenderData {
+    #[serde(flatten)]
+    pub(crate) views: WireViewData,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprite2d: Option<WireSprite2D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,6 +52,7 @@ pub struct WireRenderData {
 impl WireRenderData {
     pub(crate) fn from_world(world: &World, entity: Entity) -> Result<Self, SceneError> {
         Ok(Self {
+            views: WireViewData::from_world(world, entity)?,
             sprite2d: world
                 .get_component::<Sprite2D>(entity)
                 .map(|sprite| WireSprite2D::from_world(*sprite, world))
@@ -67,6 +72,7 @@ impl WireRenderData {
 
     pub(crate) fn from_file(entity: &EntityNode) -> Self {
         Self {
+            views: WireViewData::from_file(entity),
             sprite2d: entity.sprite2d.clone().map(WireSprite2D::from_file),
             mesh3d: entity.mesh3d.as_ref().map(WireMesh3D::from_file),
             point_light: entity.point_light.as_ref().map(Into::into),
@@ -90,7 +96,8 @@ impl WireRenderData {
         entity: Entity,
         transform2d: Option<WireTransform2D>,
         mesh3d: Option<Mesh3D>,
-    ) -> Result<(), SpriteAssetError> {
+    ) -> Result<(), CommandError> {
+        let views = self.views.resolve(world)?;
         let sprite = self
             .sprite2d
             .map(|sprite| sprite.load(world, entity))
@@ -129,6 +136,7 @@ impl WireRenderData {
                 },
             );
         }
+        views.apply(world, entity);
         Ok(())
     }
 }

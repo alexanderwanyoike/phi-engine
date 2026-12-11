@@ -55,6 +55,7 @@ mod wire_sprite2d;
 mod wire_texture_link;
 mod wire_transforms;
 mod wire_ui_create;
+mod wire_view_data;
 mod wire_viewport;
 
 use phi_core::{App, Plugin, Stage, World};

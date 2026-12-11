@@ -10,3 +10,8 @@ export type { SkyLightPatch } from './SkyLightPatch';
 export type { RenderTextureName } from './RenderTextureName';
 export type { TextureLink } from './TextureLink';
 export type { ViewLayerName } from './ViewLayerName';
+export { TextureCamera2D, type TextureCamera2DOptions } from './TextureCamera2D';
+export { TextureCamera3D, type TextureCamera3DOptions } from './TextureCamera3D';
+export type { ClipPlane } from './ClipPlane';
+export { ViewLayer } from './ViewLayer';
+export type { ViewLayerSelection } from './ViewLayerSelection';

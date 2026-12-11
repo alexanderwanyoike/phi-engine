@@ -84,7 +84,10 @@ impl TextureCamera2D {
         }
     }
 
-    pub(crate) fn to_file(
+    /// Gives the camera fields with project names.
+    /// # Errors
+    /// Returns an error if the live target or a layer bit has no project name.
+    pub fn to_file(
         self,
         textures: &RenderTextures,
         layers: &ViewLayerNames,
@@ -106,7 +109,10 @@ impl TextureCamera2DFile {
         Ok(id)
     }
 
-    pub(crate) fn resolve(
+    /// Checks the camera and finds its project-local target and layer mask.
+    /// # Errors
+    /// Returns an error for wrong camera values or unknown project names.
+    pub fn resolve(
         &self,
         textures: &RenderTextures,
         layers: &ViewLayerNames,

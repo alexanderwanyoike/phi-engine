@@ -418,13 +418,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
-    if (transform2d || blueprint.sprite2d || blueprint.collider2d) {
+    if (transform2d || blueprint.sprite2d || blueprint.collider2d || blueprint.textureCamera2d) {
       if (transform2d) applyTransform2DValues(entity.transform2d, transform2d);
       entity.hasTransform2d = true;
     }
     if (
       transform3d ||
       blueprint.mesh3d ||
+      blueprint.textureCamera3d ||
       blueprint.pointLight ||
       blueprint.spotLight ||
       blueprint.collider3d

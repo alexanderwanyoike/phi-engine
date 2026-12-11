@@ -402,7 +402,7 @@ pub fn apply_runtime_commands(
                 let spot_light = render.spot_light.take();
                 if let Err(error) = render.apply(world, entity, transform2d, mesh3d) {
                     world.despawn(entity);
-                    errors.push(error.into());
+                    errors.push(error);
                     continue;
                 }
                 if let Some(t) = transform3d {
@@ -472,7 +472,7 @@ pub fn apply_runtime_commands(
                                         .map(CommandError::from),
                                 );
                             }
-                            Err(error) => errors.push(error.into()),
+                            Err(error) => errors.push(error),
                         }
                     }
                 }

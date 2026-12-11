@@ -1,3 +1,15 @@
+import { TextureCamera2D } from '../render/TextureCamera2D';
+import { TextureCamera3D } from '../render/TextureCamera3D';
+import { ViewLayer } from '../render/ViewLayer';
+import type { ViewLayerName } from '../render/ViewLayerName';
+import {
+  textureCamera2dFromWire,
+  textureCamera2dToWire,
+  textureCamera3dFromWire,
+  textureCamera3dToWire,
+  type TextureCamera2DWire,
+  type TextureCamera3DWire,
+} from './TextureCameraWire';
 import { Mesh3D } from '../scene/Mesh3D';
 import { PointLight } from '../scene/PointLight';
 import { SpotLight } from '../scene/SpotLight';
@@ -23,6 +35,9 @@ function serializeSpotLight(light: SpotLight) {
 }
 
 export interface WireRenderData {
+  texture_camera2d?: TextureCamera2DWire;
+  texture_camera3d?: TextureCamera3DWire;
+  view_layer?: ViewLayerName;
   sprite2d?: SpriteWire;
   mesh3d?: MeshWire;
   point_light?: {
@@ -37,8 +52,12 @@ export interface WireRenderData {
 }
 
 export function serializeRenderData(e: RuntimeEntity): WireRenderData {
-  const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
+  const { textureCamera2d, textureCamera3d, viewLayer, sprite2d, mesh3d, pointLight, spotLight } =
+    e[engineData];
   const data: WireRenderData = {};
+  if (textureCamera2d) data.texture_camera2d = textureCamera2dToWire(textureCamera2d);
+  if (textureCamera3d) data.texture_camera3d = textureCamera3dToWire(textureCamera3d);
+  if (viewLayer) data.view_layer = viewLayer.name;
   if (sprite2d) data.sprite2d = spriteToWire(sprite2d);
   if (mesh3d) data.mesh3d = serializeMesh3D(mesh3d);
   if (pointLight) {
@@ -59,9 +78,23 @@ export function serializeRenderData(e: RuntimeEntity): WireRenderData {
 
 export function spawnRenderData(
   entity: RuntimeEntity,
-  blueprint: Pick<EntityBlueprint, 'sprite2d' | 'mesh3d' | 'pointLight' | 'spotLight'>,
+  blueprint: Pick<
+    EntityBlueprint,
+    | 'sprite2d'
+    | 'mesh3d'
+    | 'pointLight'
+    | 'spotLight'
+    | 'textureCamera2d'
+    | 'textureCamera3d'
+    | 'viewLayer'
+  >,
 ): void {
   const data = entity[engineData];
+  if (blueprint.textureCamera2d)
+    data.textureCamera2d = new TextureCamera2D(blueprint.textureCamera2d);
+  if (blueprint.textureCamera3d)
+    data.textureCamera3d = new TextureCamera3D(blueprint.textureCamera3d);
+  if (blueprint.viewLayer) data.viewLayer = new ViewLayer(blueprint.viewLayer.name);
   if (blueprint.sprite2d) {
     data.sprite2d = new Sprite2D(blueprint.sprite2d);
   }
@@ -88,6 +121,9 @@ export function spawnRenderData(
 
 export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): void {
   const data = entity[engineData];
+  if (we.texture_camera2d) data.textureCamera2d = textureCamera2dFromWire(we.texture_camera2d);
+  if (we.texture_camera3d) data.textureCamera3d = textureCamera3dFromWire(we.texture_camera3d);
+  if (we.view_layer !== undefined) data.viewLayer = new ViewLayer(we.view_layer);
   if (we.sprite2d) data.sprite2d = spriteFromWire(we.sprite2d);
   if (we.mesh3d) data.mesh3d = deserializeMesh3D(we.mesh3d);
   if (we.point_light) {
