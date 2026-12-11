@@ -199,3 +199,28 @@ fn a_layer_clip_advances_with_no_base_clip() {
     assert_position(rig.pose("Spine").position, Vec3::new(0.0, 1.2, 0.0));
     assert_position(rig.pose("Tip").position, Vec3::Y);
 }
+
+#[test]
+fn a_bone_with_no_track_keeps_the_exact_pose_below_at_each_weight() {
+    let mut walk = Rig::new();
+    walk.play(PlayAnimationArgs {
+        time: Some(0.3),
+        ..walk.args("Walk")
+    })
+    .unwrap();
+    walk.write();
+    for weight in [0.1, 0.3, 0.7, 0.9] {
+        let mut rig = Rig::new();
+        rig.play(PlayAnimationArgs {
+            time: Some(0.3),
+            ..rig.args("Walk")
+        })
+        .unwrap();
+        rig.set_layer(rig.layer("upperBody", &["Spine"], Some(weight)))
+            .unwrap();
+        rig.play(rig.on_layer("Aim", "upperBody")).unwrap();
+        rig.write();
+        assert_eq!(rig.pose("Spine"), walk.pose("Spine"), "weight {weight}");
+        assert_ne!(rig.pose("Arm"), walk.pose("Arm"));
+    }
+}
