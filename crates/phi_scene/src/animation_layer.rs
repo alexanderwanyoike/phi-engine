@@ -31,7 +31,7 @@ impl AnimationLayer {
     }
 
     /// Keeps the weight of this fixed step for the render pose.
-    pub fn record_step_weight(&mut self) {
+    pub(crate) fn record_step_weight(&mut self) {
         self.step_weights = [self.step_weights[1], self.weight];
     }
 

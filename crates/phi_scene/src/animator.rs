@@ -28,14 +28,17 @@ impl Animator {
         &self.layers
     }
 
-    pub fn layers_mut(&mut self) -> &mut [AnimationLayer] {
-        &mut self.layers
-    }
-
     /// The base, then each layer from the bottom to the top.
     pub fn playbacks_mut(&mut self) -> impl Iterator<Item = &mut Playback> {
         std::iter::once(&mut self.base)
             .chain(self.layers.iter_mut().map(|layer| &mut layer.playback))
+    }
+
+    /// Called after a fixed step writes its poses.
+    pub fn end_fixed_step(&mut self) {
+        for layer in &mut self.layers {
+            layer.record_step_weight();
+        }
     }
 
     pub fn is_playing(&self) -> bool {

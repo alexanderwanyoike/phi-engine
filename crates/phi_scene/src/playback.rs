@@ -51,7 +51,7 @@ impl Playback {
     pub(crate) fn stop(&mut self, seconds: f32) {
         match self.main.take() {
             Some(old) => self.begin_transition(Some(old), None, seconds),
-            None if seconds == 0.0 => self.begin_transition(None, None, seconds),
+            None if seconds == 0.0 => self.clear_fades(),
             None => {}
         }
     }
@@ -64,8 +64,7 @@ impl Playback {
         seconds: f32,
     ) {
         if seconds == 0.0 {
-            self.fading.clear();
-            self.render_fading.clear();
+            self.clear_fades();
             return;
         }
 
@@ -94,5 +93,10 @@ impl Playback {
             fade.reset_weight_history();
         }
         self.render_fading.clone_from(&self.fading);
+    }
+
+    fn clear_fades(&mut self) {
+        self.fading.clear();
+        self.render_fading.clear();
     }
 }

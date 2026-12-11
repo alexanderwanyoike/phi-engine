@@ -25,25 +25,29 @@ fn advance_clips(world: &mut World) {
         return;
     };
     let assets = AnimationClip::assets(world);
+    // An animator with layers also steps when it plays nothing, so the layer weights and the
+    // end of a fade out reach the poses.
     let active: Vec<_> = world
         .query::<Animator>()
         .into_iter()
         .filter(|(_, animator)| animator.is_playing() || !animator.layers().is_empty())
         .map(|(entity, _)| entity)
         .collect();
-    for entity in active {
+    for &entity in &active {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {
             for playback in animator.playbacks_mut() {
                 advance_playback(playback, dt, |playing| {
                     assets.get(playing.clip).map(|clip| clip.length)
                 });
             }
-            for layer in animator.layers_mut() {
-                layer.record_step_weight();
-            }
         }
     }
     update_poses(world, None);
+    for entity in active {
+        if let Some(animator) = world.get_component_mut::<Animator>(entity) {
+            animator.end_fixed_step();
+        }
+    }
 }
 
 fn pose_for_render(world: &mut World) {
