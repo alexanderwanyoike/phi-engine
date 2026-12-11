@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
+use std::io::Cursor;
 
-use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::App;
 use phi_scene::{
     export_scene, load_scene_into_world, MaterialFile, PrefabDocument, PrefabLibrary,
@@ -11,9 +12,13 @@ use serde_json::{json, Value};
 const MATERIAL: &str = "assets/materials/paint.mat";
 const SHADER: &str = "assets/shaders/paint.wesl";
 const PREFAB: &str = "prefabs/paint.pfb";
+const TEXTURE: &str = "assets/images/paint.png";
 
 fn app(material: Value) -> App {
-    let reader = MemoryReader::default();
+    app_with_reader(material, MemoryReader::default())
+}
+
+fn app_with_reader(material: Value, reader: MemoryReader) -> App {
     reader
         .insert(MATERIAL, material.to_string().into_bytes())
         .unwrap();
@@ -45,6 +50,30 @@ fn a_material_file_loads_its_parameter_defaults() {
     server
         .wait_ready(&[path], std::time::Duration::from_secs(2))
         .unwrap();
+}
+
+#[test]
+fn a_held_material_loads_its_texture_parameter_as_an_image_asset() {
+    let reader = MemoryReader::default();
+    let mut bytes = Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+        1,
+        1,
+        image::Rgba([9, 26, 54, 255]),
+    ))
+    .write_to(&mut bytes, image::ImageFormat::Png)
+    .unwrap();
+    reader.insert(TEXTURE, bytes.into_inner()).unwrap();
+    let mut app = app_with_reader(
+        json!({"kind":"mesh", "shader":SHADER, "params":{"paintMap":TEXTURE}}),
+        reader,
+    );
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.complete_held().unwrap();
+    assert_eq!(
+        server.state(&AssetPath::new(TEXTURE).unwrap()),
+        Some(&LoadState::Ready)
+    );
 }
 
 #[test]
