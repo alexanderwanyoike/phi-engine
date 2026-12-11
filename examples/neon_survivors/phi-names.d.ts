@@ -21,9 +21,11 @@ declare module "phi-engine/game" {
       | "scenes/main.scn";
     layers:
       | "default";
-    renderTextures: never;
+    renderTextures:
+      | "minimap";
     viewLayers:
-      | "default";
+      | "default"
+      | "minimap";
     prefabs: never;
     models: never;
     images: never;
