@@ -32,7 +32,7 @@ export function cameraFov(property: string, value: number): number {
 function nameList(value: unknown): boolean {
   return (
     Array.isArray(value) &&
-    value.every((name: unknown) => typeof name === 'string' && name.length > 0)
+    Array.from(value).every((name: unknown) => typeof name === 'string' && name.length > 0)
   );
 }
 
