@@ -296,8 +296,11 @@ fn a_texture_camera_clips_the_wall_in_front_of_an_oblique_world_plane() {
     let (mut world, original) = cube_view();
     let textures = RenderTextures::new(
         [
-            ("view".to_owned(), RenderTextureSize::Pixels(96, 64)),
-            ("view-clipped".to_owned(), RenderTextureSize::Pixels(96, 64)),
+            ("view".to_owned(), RenderTextureSize::Pixels(320, 180)),
+            (
+                "view-clipped".to_owned(),
+                RenderTextureSize::Pixels(320, 180),
+            ),
         ]
         .into(),
     )
@@ -375,5 +378,56 @@ fn a_texture_camera_clips_the_wall_in_front_of_an_oblique_world_plane() {
             .get_component_mut::<TextureCamera3D>(camera)
             .unwrap()
             .clip_plane = previous;
+    }
+}
+
+#[test]
+fn an_invalid_clip_plane_keeps_the_last_texture_and_does_not_stop_the_main_view() {
+    use phi_scene::ClipPlane;
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let (mut world, target) = cube_view();
+        let camera = world.query::<TextureCamera3D>()[0].0;
+        let cube = world.query::<Mesh3D>()[0].0;
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        let first = renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        let before = renderer.read_render_texture(target).unwrap();
+        world
+            .get_component_mut::<Mesh3D>(cube)
+            .unwrap()
+            .material
+            .emissive = Color::rgb(0.05, 0.4, 0.1);
+        for z in [-1000.0, 5.0] {
+            world
+                .get_component_mut::<TextureCamera3D>(camera)
+                .unwrap()
+                .clip_plane = Some(ClipPlane {
+                point: Vec3::new(0.0, 0.0, z),
+                normal: Vec3::NEG_Z,
+            });
+            let main = renderer
+                .render_to_rgba8(&FrameDesc::extract(&world), None)
+                .unwrap();
+            assert_ne!(main, first);
+            assert_eq!(
+                renderer.read_render_texture(target).unwrap().pixels,
+                before.pixels
+            );
+        }
+        world
+            .get_component_mut::<TextureCamera3D>(camera)
+            .unwrap()
+            .clip_plane = Some(ClipPlane {
+            point: Vec3::new(0.0, 0.0, 1.0),
+            normal: Vec3::NEG_Z,
+        });
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        close(
+            center(&renderer.read_render_texture(target).unwrap()),
+            [0.1, 0.8, 0.2, 1.0],
+        );
     }
 }
