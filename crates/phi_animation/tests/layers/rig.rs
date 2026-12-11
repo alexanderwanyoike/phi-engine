@@ -4,6 +4,7 @@ use phi_core::{App, Entity, Name, Quat, Transform3D, World};
 use phi_scene::{
     animator_state, apply_scene_command, AnimatorState, GltfLoader, Model, PlayAnimationArgs,
     SceneCommand, SceneCommandResult, SceneError, ScenePlugin, SetAnimationLayerArgs,
+    StopAnimationArgs,
 };
 use serde_json::json;
 
@@ -52,6 +53,16 @@ impl Rig {
             .unwrap()
     }
 
+    /// The local position that the renderer shows between two fixed steps.
+    pub fn shown(&self, name: &str) -> phi_core::Vec3 {
+        self.app
+            .world
+            .get_component::<phi_scene::RenderPose3D>(self.node(name))
+            .unwrap()
+            .0
+            .position
+    }
+
     pub fn args(&self, clip: &str) -> PlayAnimationArgs {
         PlayAnimationArgs {
             speed: 0.0,
@@ -82,6 +93,10 @@ impl Rig {
 
     pub fn set_layer(&mut self, args: SetAnimationLayerArgs) -> Result<AnimatorState, SceneError> {
         self.run(SceneCommand::SetAnimationLayer(args))
+    }
+
+    pub fn stop(&mut self, args: StopAnimationArgs) -> Result<AnimatorState, SceneError> {
+        self.run(SceneCommand::StopAnimation(args))
     }
 
     pub fn state(&self) -> AnimatorState {
