@@ -230,6 +230,8 @@ impl<P: for<'a> TryFrom<&'a str, Error = AssetPathError>> TextureFileLink<P> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TextureLinkError {
+    #[error("a texture link needs an image path or a render_texture name; got {0}")]
+    InvalidValue(String),
     #[error(transparent)]
     Path(#[from] AssetPathError),
     #[error("unknown render texture {name:?}. Known names: {known:?}")]

@@ -4,6 +4,7 @@ import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { TextureLink } from '../render/TextureLink';
 import type { Color } from '../math/Color';
 import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
@@ -103,7 +104,7 @@ export class EntityValues {
     this.read(s.emissive);
     this.read(s.shape);
     this.read(s.visible);
-    this.read(s.image);
+    this.readTextureLink(s.image);
     const { region } = s;
     this.read(region !== null);
     if (region !== null) {
@@ -274,6 +275,16 @@ export class EntityValues {
     this.read(character.safeMargin);
     this.read(character.maxStepHeight);
     this.read(character.minStepWidth);
+  }
+
+  private readTextureLink(link: TextureLink | null): void {
+    if (typeof link === 'object' && link !== null) {
+      this.read(true);
+      this.read(link.renderTexture);
+    } else {
+      this.read(false);
+      this.read(link);
+    }
   }
 
   private readColor({ r, g, b, a }: Color): void {

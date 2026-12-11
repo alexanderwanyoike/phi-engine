@@ -1,11 +1,12 @@
-use phi_asset::AssetPathError;
 use phi_core::{Color, Entity, World};
 use phi_scene::{
-    ImageFilter, ImagePath, ImageRegion, RenderTextureName, RenderTextures, SceneError, Shape2D,
-    Sprite2D, SpriteAssetError, SpriteFile, TextureFileLink, TextureLink,
+    ImageFilter, ImagePath, ImageRegion, SceneError, Shape2D, Sprite2D, SpriteAssetError,
+    SpriteFile,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::wire_texture_link::WireTextureLink;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -21,7 +22,7 @@ pub struct WireSprite2D {
     pub shape: Shape2D,
     pub visible: bool,
     #[serde(default)]
-    pub image: Option<String>,
+    pub image: Option<WireTextureLink>,
     #[serde(default)]
     pub region: Option<WireImageRegion>,
     #[serde(default)]
@@ -39,26 +40,16 @@ impl WireSprite2D {
             emissive: file.emissive,
             shape: file.shape,
             visible: file.visible,
-            image: file
-                .image
-                .as_ref()
-                .and_then(|link| link.image_path())
-                .map(ToString::to_string),
+            image: file.image.map(WireTextureLink::from_file),
             region: file.region.map(WireImageRegion::Valid),
             filter: file.filter,
         }
     }
 
     pub fn load(self, world: &mut World, entity: Entity) -> Result<Sprite2D, SpriteAssetError> {
-        let mut image = self
+        let image = self
             .image
-            .map(|path| {
-                let image = ImagePath::new(&path)?;
-                if image.asset_path().file().as_str() != path {
-                    return Err(AssetPathError::Invalid(path));
-                }
-                Ok(TextureFileLink::Image(image))
-            })
+            .map(WireTextureLink::into_file::<ImagePath>)
             .transpose()?;
         let region = self
             .region
@@ -70,17 +61,6 @@ impl WireSprite2D {
             })
             .transpose()?;
         let previous = world.get_component::<Sprite2D>(entity).copied();
-        if image.is_none() {
-            if let Some(TextureLink::Render(id)) = previous.and_then(|sprite| sprite.image) {
-                let name = RenderTextureName::from_id(
-                    id,
-                    world
-                        .get_resource::<RenderTextures>()
-                        .unwrap_or(&RenderTextures::default()),
-                )?;
-                image = Some(TextureFileLink::Render(name));
-            }
-        }
         SpriteFile {
             color: Color::rgba(self.color[0], self.color[1], self.color[2], self.color[3]),
             emissive: self.emissive,

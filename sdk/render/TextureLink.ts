@@ -24,7 +24,7 @@ export function copyTextureLink(property: string, source: TextureLink): TextureL
     return source;
   }
   if (typeof source === 'object' && source !== null && nonemptyString(source.renderTexture)) {
-    return { renderTexture: source.renderTexture };
+    return Object.freeze({ renderTexture: source.renderTexture });
   }
   throw new Error(
     `${property} needs an image path or a render texture name, such as { renderTexture: "map" }. It got ${JSON.stringify(source)}.`,
@@ -34,4 +34,9 @@ export function copyTextureLink(property: string, source: TextureLink): TextureL
 /** @internal */
 export function wireTextureLink(source: TextureLink): TextureLinkWire {
   return typeof source === 'string' ? source : { render_texture: source.renderTexture };
+}
+
+/** @internal */
+export function textureLinkFromWire(source: TextureLinkWire): TextureLink {
+  return typeof source === 'string' ? source : { renderTexture: source.render_texture };
 }

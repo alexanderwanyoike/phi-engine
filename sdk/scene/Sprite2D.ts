@@ -1,12 +1,11 @@
-import { checkImagePath } from '../assets/checkImagePath';
-import type { ImagePath } from '../assets/ImagePath';
+import { copyTextureLink, type TextureLink } from '../render/TextureLink';
 import { Color } from '../math/Color';
 import { imageSize } from '../runtime/ImageSizes';
 import { fromSpriteSnapshot } from '../runtime/internal';
 import type { ImageFilter } from './ImageFilter';
 import type { ImageRegion } from './ImageRegion';
 
-type SpriteImage = [ImagePath, null][number];
+type SpriteImage = [TextureLink, null][number];
 
 export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
 
@@ -14,18 +13,14 @@ export type Sprite2DOptions = Partial<
   Pick<Sprite2D, 'color' | 'emissive' | 'shape' | 'visible' | 'image' | 'region' | 'filter'>
 >;
 
-function checkedImage(path: unknown): string | null {
-  return path === null ? null : checkImagePath('Sprite2D.image', path);
-}
-
-function checkRegion(region: ImageRegion, image: string | null, requireReady = true): ImageRegion {
+function checkRegion(region: ImageRegion, image: unknown, requireReady = true): ImageRegion {
   const rect =
     region !== null && typeof region === 'object'
       ? { x: region.x, y: region.y, width: region.width, height: region.height }
       : null;
   if (
     !rect ||
-    !image ||
+    typeof image !== 'string' ||
     ![rect.x, rect.y, rect.width, rect.height].every(
       (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff,
     ) ||
@@ -35,7 +30,7 @@ function checkRegion(region: ImageRegion, image: string | null, requireReady = t
     rect.y + rect.height > 0xffffffff
   ) {
     throw new RangeError(
-      `Sprite2D.region needs an image and a positive pixel rectangle, such as { x: 0, y: 0, width: 16, height: 16 }. It got ${JSON.stringify(region)}.`,
+      `Sprite2D.region needs an image file and a positive pixel rectangle, such as { x: 0, y: 0, width: 16, height: 16 }. It got ${JSON.stringify(region)}.`,
     );
   }
   const size = imageSize(image);
@@ -63,7 +58,7 @@ export class Sprite2D {
 
   private currentShape: Shape2D = 'quad';
 
-  private currentImage: string | null = null;
+  private currentImage: SpriteImage = null;
 
   private currentRegion: ImageRegion | null = null;
 
@@ -99,13 +94,15 @@ export class Sprite2D {
   }
 
   get image(): SpriteImage {
-    return this.currentImage as SpriteImage;
+    return this.currentImage;
   }
 
-  set image(path: SpriteImage) {
-    const checked = checkedImage(path);
+  set image(source: SpriteImage) {
+    const checked = source === null ? null : copyTextureLink('Sprite2D.image', source);
     if (checked !== null && this.shape !== 'quad') {
-      throw new Error(`Sprite2D.image needs shape quad. It got ${this.shape} for ${checked}.`);
+      throw new Error(
+        `Sprite2D.image needs shape quad. It got ${this.shape} for ${JSON.stringify(checked)}.`,
+      );
     }
     if (this.currentRegion !== null && checked !== this.currentImage) {
       checkRegion(this.currentRegion, checked);

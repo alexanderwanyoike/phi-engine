@@ -3,6 +3,8 @@ use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
 
 use super::*;
 use crate::wire_sprite2d::WireImageRegion;
+use crate::wire_texture_link::WireTextureLink;
+use phi_scene::TextureFileLink;
 
 #[test]
 fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
@@ -31,7 +33,9 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         emissive: 1.0,
         shape: Shape2D::Quad,
         visible: true,
-        image: Some("assets/images/test.png".to_owned()),
+        image: Some(WireTextureLink::Link(TextureFileLink::Image(
+            "assets/images/test.png".to_owned(),
+        ))),
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
@@ -47,7 +51,9 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         emissive: before.emissive,
         shape: Shape2D::Circle,
         visible: before.visible,
-        image: Some("assets/images/test.png".to_owned()),
+        image: Some(WireTextureLink::Link(TextureFileLink::Image(
+            "assets/images/test.png".to_owned(),
+        ))),
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
