@@ -1,5 +1,11 @@
 import { Vector2 } from '../math/Vector2';
-import { readTransformOptions } from '../runtime/internal';
+import {
+  markChanged,
+  readTransformOptions,
+  setTransformOwner,
+  transformOwner,
+} from '../runtime/internal';
+import type { TransformOwner } from '../runtime/TransformOwner';
 import {
   checkTransformNumber,
   checkTransformOptions,
@@ -66,6 +72,13 @@ export class Transform2D {
     return { x, y, scaleX, scaleY, rotation, z };
   }
 
+  /** The entity that this transform belongs to, or null. */
+  [transformOwner]: TransformOwner | null = null;
+
+  [setTransformOwner](owner: TransformOwner | null): void {
+    this[transformOwner] = owner;
+  }
+
   #x = 0;
 
   #y = 0;
@@ -83,6 +96,7 @@ export class Transform2D {
   }
 
   set x(value: number) {
+    if (value !== this.#x) this[transformOwner]?.[markChanged]();
     this.#x = value;
   }
 
@@ -91,6 +105,7 @@ export class Transform2D {
   }
 
   set y(value: number) {
+    if (value !== this.#y) this[transformOwner]?.[markChanged]();
     this.#y = value;
   }
 
@@ -99,6 +114,7 @@ export class Transform2D {
   }
 
   set rotation(value: number) {
+    if (value !== this.#rotation) this[transformOwner]?.[markChanged]();
     this.#rotation = value;
   }
 
@@ -107,6 +123,7 @@ export class Transform2D {
   }
 
   set scaleX(value: number) {
+    if (value !== this.#scaleX) this[transformOwner]?.[markChanged]();
     this.#scaleX = value;
   }
 
@@ -115,6 +132,7 @@ export class Transform2D {
   }
 
   set scaleY(value: number) {
+    if (value !== this.#scaleY) this[transformOwner]?.[markChanged]();
     this.#scaleY = value;
   }
 
@@ -123,6 +141,7 @@ export class Transform2D {
   }
 
   set z(value: number) {
+    if (value !== this.#z) this[transformOwner]?.[markChanged]();
     this.#z = value;
   }
 

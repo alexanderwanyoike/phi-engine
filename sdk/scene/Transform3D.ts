@@ -1,7 +1,14 @@
 import { Euler } from '../math/Euler';
 import { normalizedQuaternionValues, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
-import { physicsRotation, readTransformOptions } from '../runtime/internal';
+import {
+  markChanged,
+  physicsRotation,
+  readTransformOptions,
+  setTransformOwner,
+  transformOwner,
+} from '../runtime/internal';
+import type { TransformOwner } from '../runtime/TransformOwner';
 import {
   checkTransformNumber,
   checkTransformOptions,
@@ -91,6 +98,13 @@ export class Transform3D {
     return { x, y, z, scaleX, scaleY, scaleZ, rotation };
   }
 
+  /** The entity that this transform belongs to, or null. */
+  [transformOwner]: TransformOwner | null = null;
+
+  [setTransformOwner](owner: TransformOwner | null): void {
+    this[transformOwner] = owner;
+  }
+
   #x = 0;
 
   #y = 0;
@@ -110,6 +124,7 @@ export class Transform3D {
   }
 
   set x(value: number) {
+    if (value !== this.#x) this[transformOwner]?.[markChanged]();
     this.#x = value;
   }
 
@@ -118,6 +133,7 @@ export class Transform3D {
   }
 
   set y(value: number) {
+    if (value !== this.#y) this[transformOwner]?.[markChanged]();
     this.#y = value;
   }
 
@@ -126,6 +142,7 @@ export class Transform3D {
   }
 
   set z(value: number) {
+    if (value !== this.#z) this[transformOwner]?.[markChanged]();
     this.#z = value;
   }
 
@@ -134,6 +151,7 @@ export class Transform3D {
   }
 
   set scaleX(value: number) {
+    if (value !== this.#scaleX) this[transformOwner]?.[markChanged]();
     this.#scaleX = value;
   }
 
@@ -142,6 +160,7 @@ export class Transform3D {
   }
 
   set scaleY(value: number) {
+    if (value !== this.#scaleY) this[transformOwner]?.[markChanged]();
     this.#scaleY = value;
   }
 
@@ -150,6 +169,7 @@ export class Transform3D {
   }
 
   set scaleZ(value: number) {
+    if (value !== this.#scaleZ) this[transformOwner]?.[markChanged]();
     this.#scaleZ = value;
   }
 
@@ -165,13 +185,25 @@ export class Transform3D {
 
   /** Keeps the normalized rotation, which is the rotation that Rust gets. */
   set rotation(rotation: Quaternion) {
-    this.#rotation = new Quaternion(
-      ...normalizedQuaternionValues(rotation, 'Transform3D.rotation'),
+    this.#setRotation(
+      new Quaternion(...normalizedQuaternionValues(rotation, 'Transform3D.rotation')),
     );
   }
 
   /** The physics engine already normalized this f32 quaternion. Keep its exact values. */
   [physicsRotation](rotation: Quaternion): void {
+    this.#setRotation(rotation);
+  }
+
+  #setRotation(rotation: Quaternion): void {
+    const old = this.#rotation;
+    if (
+      rotation.x !== old.x ||
+      rotation.y !== old.y ||
+      rotation.z !== old.z ||
+      rotation.w !== old.w
+    )
+      this[transformOwner]?.[markChanged]();
     this.#rotation = rotation;
   }
 
