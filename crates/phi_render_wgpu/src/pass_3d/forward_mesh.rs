@@ -6,7 +6,7 @@ use crate::{
     skin_vertex::SkinVertex,
 };
 
-use super::DEPTH_FORMAT;
+use super::{DEPTH_FORMAT, MESH_FORWARD_FRAGMENT, MESH_FORWARD_VERTEX};
 
 pub(super) type MeshForwardPipelines = [[[SampledPipeline; 3]; 2]; 2];
 
@@ -102,13 +102,13 @@ impl ForwardMeshFactory {
                             layout: Some(&layouts[variant]),
                             vertex: wgpu::VertexState {
                                 module: shader,
-                                entry_point: Some("vs_main"),
+                                entry_point: Some(MESH_FORWARD_VERTEX),
                                 buffers: &mesh_vertices[..2 + variant],
                                 compilation_options: Default::default(),
                             },
                             fragment: Some(wgpu::FragmentState {
                                 module: shader,
-                                entry_point: Some("fs_main"),
+                                entry_point: Some(MESH_FORWARD_FRAGMENT),
                                 targets: &[Some(wgpu::ColorTargetState {
                                     format,
                                     blend: transparent.then_some(wgpu::BlendState::ALPHA_BLENDING),

@@ -3,12 +3,14 @@ use std::collections::BTreeSet;
 use naga::{AddressSpace, ImageClass, ImageDimension, Scalar, ScalarKind, TypeInner, VectorSize};
 use phi_render::{MaterialParamSlot, MaterialShaderLayout, MaterialUniformType};
 
+use crate::pass_3d::{MESH_FORWARD_FRAGMENT, MESH_FORWARD_VERTEX};
+
 pub(crate) struct MaterialReflectionError {
     pub(crate) declaration: String,
     pub(crate) message: String,
 }
 
-pub(crate) fn active_textures(
+pub(crate) fn active_forward_textures(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
 ) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
@@ -23,8 +25,17 @@ pub(crate) fn active_textures(
                 .contains(&binding.binding)
         {
             let index = (binding.binding - MaterialShaderLayout::FIRST_TEXTURE_BINDING) as usize;
-            slots[index] = (0..module.entry_points.len())
-                .any(|entry| !info.get_entry_point(entry)[handle].is_empty());
+            slots[index] = module
+                .entry_points
+                .iter()
+                .enumerate()
+                .any(|(index, entry)| {
+                    matches!(
+                        (entry.stage, entry.name.as_str()),
+                        (naga::ShaderStage::Vertex, MESH_FORWARD_VERTEX)
+                            | (naga::ShaderStage::Fragment, MESH_FORWARD_FRAGMENT)
+                    ) && !info.get_entry_point(index)[handle].is_empty()
+                });
         }
     }
     slots

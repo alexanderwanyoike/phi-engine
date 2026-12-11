@@ -21,6 +21,8 @@ use view_resources::ViewResources;
 use crate::local_light_gpu::LocalLightGpu;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub(crate) const MESH_FORWARD_VERTEX: &str = "vs_main";
+pub(crate) const MESH_FORWARD_FRAGMENT: &str = "fs_main";
 pub(crate) use crate::mesh_draw::MeshDrawRange;
 use crate::mesh_draw::{MeshBatches, MeshViewFilter};
 

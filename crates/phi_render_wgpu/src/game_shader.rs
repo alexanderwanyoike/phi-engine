@@ -182,7 +182,7 @@ pub fn compose_game_shader(
     Ok(ComposedShader {
         wgsl,
         material_layout,
-        active_textures: crate::material_reflection::active_textures(&module, &info),
+        active_textures: crate::material_reflection::active_forward_textures(&module, &info),
     })
 }
 
