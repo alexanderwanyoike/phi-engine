@@ -8,8 +8,8 @@ use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
     Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
-    MeshFileSource, NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight,
-    SpriteFile,
+    MeshFileSource, NotShadowCaster, NotShadowReceiver, RenderTextures, SceneError, SceneNode,
+    SpotLight, SpriteFile, TextureCamera3D, TextureCamera3DFile, ViewLayer, ViewLayerNames,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -25,6 +25,8 @@ pub struct EntityNode<Child = SceneNode> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_layer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
     #[serde(
         default,
@@ -34,6 +36,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub sprite2d: Option<SpriteFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture_camera3d: Option<TextureCamera3DFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bone_attachment: Option<BoneAttachment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,9 +113,11 @@ impl<Child> EntityNode<Child> {
         Ok(EntityNode {
             name: self.name,
             tag: self.tag,
+            view_layer: self.view_layer,
             transform2d: self.transform2d,
             sprite2d: self.sprite2d,
             transform3d: self.transform3d,
+            texture_camera3d: self.texture_camera3d,
             bone_attachment: self.bone_attachment,
             mesh3d: self.mesh3d,
             not_shadow_caster: self.not_shadow_caster,
@@ -134,12 +140,35 @@ impl EntityNode {
         Ok(Self {
             name: world.get_component::<Name>(entity).map(|n| n.0.clone()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.clone()),
+            view_layer: world
+                .get_component::<ViewLayer>(entity)
+                .map(|&layer| {
+                    world
+                        .get_resource::<ViewLayerNames>()
+                        .unwrap_or(&ViewLayerNames::default())
+                        .name(layer)
+                        .map(str::to_owned)
+                })
+                .transpose()?,
             transform2d: world.get_component::<Transform2D>(entity).copied(),
             sprite2d: world
                 .get_component::<Sprite2D>(entity)
                 .copied()
                 .map(|sprite| sprite.to_file(world)),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
+            texture_camera3d: world
+                .get_component::<TextureCamera3D>(entity)
+                .map(|camera| {
+                    camera.to_file(
+                        world
+                            .get_resource::<RenderTextures>()
+                            .unwrap_or(&RenderTextures::default()),
+                        world
+                            .get_resource::<ViewLayerNames>()
+                            .unwrap_or(&ViewLayerNames::default()),
+                    )
+                })
+                .transpose()?,
             bone_attachment: None,
             mesh3d: world
                 .get_component::<Mesh3D>(entity)
@@ -176,6 +205,14 @@ impl EntityNode {
         if let Some(tag) = &self.tag {
             world.insert_component(entity, Tag(tag.clone()));
         }
+        if let Some(name) = &self.view_layer {
+            let layer = world
+                .get_resource::<ViewLayerNames>()
+                .unwrap_or(&ViewLayerNames::default())
+                .layer(name)
+                .expect("the prepared view layer name is valid");
+            world.insert_component(entity, layer);
+        }
         if let Some(transform) = self.transform2d {
             world.insert_component(entity, transform);
         }
@@ -184,6 +221,19 @@ impl EntityNode {
         }
         if let Some(transform) = self.transform3d {
             world.insert_component(entity, transform);
+        }
+        if let Some(camera) = &self.texture_camera3d {
+            let camera = camera
+                .resolve(
+                    world
+                        .get_resource::<RenderTextures>()
+                        .expect("a prepared texture camera has render textures"),
+                    world
+                        .get_resource::<ViewLayerNames>()
+                        .unwrap_or(&ViewLayerNames::default()),
+                )
+                .expect("the prepared camera target is valid");
+            world.insert_component(entity, camera);
         }
         if let Some(mesh) = &self.mesh3d {
             world.insert_component(entity, meshes.resolve(mesh, images));
@@ -223,9 +273,11 @@ impl Default for EntityNode {
         Self {
             name: None,
             tag: None,
+            view_layer: None,
             transform2d: None,
             sprite2d: None,
             transform3d: None,
+            texture_camera3d: None,
             bone_attachment: None,
             mesh3d: None,
             not_shadow_caster: false,

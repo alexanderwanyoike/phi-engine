@@ -179,6 +179,31 @@ Rapier uses a symmetric collision rule. The mask of each collider must include a
 Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 
+## Render texture and view layer declarations
+
+The project manifest can declare render textures and view layers in `phi.toml`.
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+
+[render_textures.portal-view]
+scale = 1.0
+
+[render_textures.minimap]
+size = [256, 256]
+```
+
+A render texture has one size rule. Set a window fraction from 0.1 to 2 or two positive pixel dimensions. The default scale is 1. A texture cannot have both rules. `RenderTextures` in `phi_scene` assigns project-local IDs in sorted name order.
+
+`LayerNames` checks the names of both collision and view layers. `ViewLayerNames` reserves bit 0 for `default` and assigns the next bits in manifest order. A project can add up to 31 unique view layer names.
+
+The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera3D` component draws into a named texture. Scene and prefab files use project names to get the texture IDs and view layer masks. The prepared scene checks that the texture settings and view layer names did not change before it loads.
+
+A `ViewLayer` stores one project-local layer index. A model placement gives its layer to each imported mesh. An entity without this component uses `default`. The file cameras use `ViewLayerSelection` and the live cameras use `LayerMask`. Each file and live camera share the same definition of their other fields.
+
+`FrameDesc` extracts active views in camera order and entity ID order. It carries the texture size rules so the renderer can apply them to the actual output size. The extract step gives each mesh and sprite its layer bit and each camera its mask. Each view draws only meshes or sprites with a bit in its mask. Lights ignore view layers. The GPU renderer keeps hidden shadow casters in the main buffers for the shared shadow atlas. Visible meshes get buffer space first. See [3D texture cameras](RENDERING.md#3d-texture-cameras) and [View layers](RENDERING.md#view-layers).
+
 ## The Entity Tree (`phi_scene`)
 
 An entity can have a parent and children, in 2D and 3D. [ADR 0012](adr/0012-entity-tree-and-prefabs.md) records the design. The tree is scene data, so it is in `phi_scene` and not in `phi_core`.

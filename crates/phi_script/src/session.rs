@@ -110,6 +110,12 @@ impl ScriptSession {
         scene: &SceneDocument,
     ) -> Result<Vec<CommandError>, ScriptError> {
         let prepared = scene.prepare(world).map_err(|error| match error {
+            phi_scene::ScenePrepareError::TextureCamera(source) => {
+                ScriptError::ScenePlacement(source.into())
+            }
+            phi_scene::ScenePrepareError::ViewLayer(source) => {
+                ScriptError::ScenePlacement(source.into())
+            }
             phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
             phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
             phi_scene::ScenePrepareError::Assets(source) => ScriptError::ScenePlacement(source),

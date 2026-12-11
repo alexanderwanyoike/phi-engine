@@ -13,6 +13,8 @@ pub struct MeshInstanceDesc {
     pub not_shadow_caster: bool,
     pub not_shadow_receiver: bool,
     pub skin: Option<SkinDesc>,
+    /// The bit of the mesh entity's view layer.
+    pub layer_bit: u32,
 }
 
 impl MeshInstanceDesc {

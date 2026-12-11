@@ -55,7 +55,7 @@ fn assert_material(app: &App, entity: phi_core::Entity) {
 }
 
 #[test]
-fn scene_material_paths_resolve_and_export_in_version_eighteen() {
+fn scene_material_paths_resolve_and_export_in_current_version() {
     let document: SceneDocument = serde_json::from_value(json!({
         "version":18, "entities":[{"name":"mapped","mesh3d":mesh()}]
     }))
@@ -74,7 +74,7 @@ fn scene_material_paths_resolve_and_export_in_version_eighteen() {
     let entity = load_scene_into_world(&mut app.world, &document).unwrap()[0];
     assert_material(&app, entity);
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
-    assert_eq!(exported["version"], 18);
+    assert_eq!(exported["version"], 19);
     assert_eq!(exported["entities"][0]["mesh3d"], mesh());
 }
 
@@ -113,7 +113,7 @@ fn version_seventeen_materials_do_not_get_texture_links() {
     let document: SceneDocument = serde_json::from_value(json!({
         "version":17,"entities":[{"mesh3d":{"shape":"cube","material":MaterialFile::default(),"visible":true}}]
     })).unwrap();
-    assert_eq!(document.version, 18);
+    assert_eq!(document.version, 19);
     let encoded = serde_json::to_value(document).unwrap();
     assert!(encoded["entities"][0]["mesh3d"]["material"]
         .get("base_color_texture")
