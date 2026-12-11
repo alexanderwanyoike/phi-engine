@@ -43,6 +43,7 @@ struct Scene3DUniform {
     /// x is the fog density. y, z and w are not used.
     fog_params: [f32; 4],
     sky_light: [f32; 4],
+    view_size: [f32; 4],
 }
 
 /// Forward PBR pass for both GPU levels.
@@ -160,6 +161,7 @@ impl Pass3D {
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
             sky_light: self.sky_light.prepare(queue, environment),
+            view_size: [size.0 as f32, size.1 as f32, 0.0, 0.0],
         };
         let light_lists = LightList::for_frame(frame);
         let batches = MeshBatches::prepare(
@@ -208,6 +210,7 @@ impl Pass3D {
             let uniform = Scene3DUniform {
                 view_proj: projection.view_projection().to_cols_array_2d(),
                 camera_pos: view.camera.position.extend(1.0).to_array(),
+                view_size: [width as f32, height as f32, 0.0, 0.0],
                 ..uniform
             };
             buffers.upload(

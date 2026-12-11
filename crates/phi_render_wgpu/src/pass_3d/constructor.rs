@@ -113,7 +113,7 @@ impl Pass3D {
                     8 => Float32x4,
                     9 => Uint32x4,
                     10 => Uint32,
-                    13 => Uint32x2,
+                    13 => Uint32x3,
                 ],
             }),
             Some(SkinVertex::layout()),
