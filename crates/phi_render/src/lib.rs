@@ -27,6 +27,7 @@ mod render_info;
 mod render_level;
 mod render_plugin;
 mod render_settings;
+mod shader_error;
 mod shadow_settings;
 mod skin_desc;
 mod skin_extract;
@@ -76,6 +77,7 @@ pub use render_info::RenderInfo;
 pub use render_level::{choose_level, Platform, Probe, RenderLevel};
 pub use render_plugin::RenderPlugin;
 pub use render_settings::{ParseRenderPreferenceError, RenderPreference, RenderSettings};
+pub use shader_error::ShaderError;
 pub use shadow_settings::{
     InvalidShadowAtlasSize, InvalidShadowedLightLimit, ShadowAtlasSize, ShadowedLightLimit,
 };

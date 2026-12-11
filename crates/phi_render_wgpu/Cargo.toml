@@ -28,6 +28,8 @@ wesl.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["default", "counters"] }
+naga = { workspace = true, optional = true }
+wesl = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 phi_render_cpu.workspace = true
@@ -38,5 +40,6 @@ gltf-json = { version = "1.4.1", features = ["names"] }
 wgpu = { workspace = true, features = ["counters"] }
 
 [features]
+shader-composer = ["dep:naga", "dep:wesl"]
 webgl = ["wgpu/webgl"]
 webgpu = ["wgpu/webgpu"]
