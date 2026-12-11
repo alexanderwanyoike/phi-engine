@@ -55,3 +55,33 @@ fn surface(input: SurfaceInput) -> Surface {
         }
     }
 }
+
+#[test]
+fn a_material_refuses_bindings_outside_its_parameter_slots() {
+    for (source, expected) in [
+        (
+            "@group(2) @binding(11) var paint: texture_2d<f32>;",
+            "game bindings use group 3",
+        ),
+        (
+            "@group(3) @binding(16) var paint: texture_2d<f32>;",
+            "a material has at most 4 texture parameters",
+        ),
+        (
+            "@group(3) @binding(11) var paint: texture_3d<f32>;",
+            "binding 11 needs texture_2d<f32>",
+        ),
+        (
+            "@group(3) @binding(15) var paint: sampler_comparison;",
+            "binding 15 needs a sampler",
+        ),
+        (
+            "struct Params { basis: mat2x2<f32> } @group(3) @binding(10) var<uniform> params: Params;",
+            "parameter \"basis\" needs f32, i32, u32, vec2<f32>, vec3<f32> or vec4<f32>",
+        ),
+    ] {
+        let error = compose_game_shader(&shader(source), ShaderUse::Forward { skinned: false }, RenderLevel::Standard)
+            .unwrap_err();
+        assert!(error.to_string().contains(expected), "{error}");
+    }
+}
