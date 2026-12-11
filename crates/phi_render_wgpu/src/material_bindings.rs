@@ -3,7 +3,9 @@ use std::collections::HashMap;
 use phi_scene::{Material3D, TextureLink};
 use wgpu::util::DeviceExt;
 
-use crate::{ImageColorSpace, ImageTexture, TextureStore};
+use crate::{
+    render_texture_targets::RenderTextureTargets, ImageColorSpace, RenderError, TextureStore,
+};
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub(crate) struct MaterialMaps {
@@ -87,56 +89,60 @@ impl MaterialBindings {
         &mut self,
         device: &wgpu::Device,
         textures: &TextureStore,
+        targets: &RenderTextureTargets,
         maps: impl IntoIterator<Item = MaterialMaps>,
-    ) {
-        let view = |link| texture(textures, link).map_or(&self.white, |texture| &texture.view);
+    ) -> Result<(), RenderError> {
+        let sample = |link| match link {
+            Some(TextureLink::Image(handle)) => Ok(textures
+                .get(handle, ImageColorSpace::Srgb)
+                .map_or((&self.white, &self.sampler), |texture| {
+                    (&texture.view, &texture.sampler)
+                })),
+            Some(TextureLink::Render(id)) => targets.sample(id),
+            None => Ok((&self.white, &self.sampler)),
+        };
         self.groups.retain(|maps, group| {
-            &group.base == view(maps.base) && &group.emissive == view(maps.emissive)
+            sample(maps.base).is_ok_and(|(view, _)| &group.base == view)
+                && sample(maps.emissive).is_ok_and(|(view, _)| &group.emissive == view)
         });
         for maps in maps {
-            self.groups.entry(maps).or_insert_with(|| {
-                let base = view(maps.base);
-                let emissive = view(maps.emissive);
-                let sampler = |link| {
-                    texture(textures, link).map_or(&self.sampler, |texture| &texture.sampler)
-                };
-                let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("phi_material_group"),
-                    layout: &self.layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(base),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(sampler(maps.base)),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(emissive),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: wgpu::BindingResource::Sampler(sampler(maps.emissive)),
-                        },
-                    ],
-                });
-                MaterialGroup {
-                    group,
-                    base: base.clone(),
-                    emissive: emissive.clone(),
-                }
+            let std::collections::hash_map::Entry::Vacant(entry) = self.groups.entry(maps) else {
+                continue;
+            };
+            let (base, base_sampler) = sample(maps.base)?;
+            let (emissive, emissive_sampler) = sample(maps.emissive)?;
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("phi_material_group"),
+                layout: &self.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(base),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(base_sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(emissive),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::Sampler(emissive_sampler),
+                    },
+                ],
+            });
+            entry.insert(MaterialGroup {
+                group,
+                base: base.clone(),
+                emissive: emissive.clone(),
             });
         }
+        Ok(())
     }
 
     pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass<'_>, maps: MaterialMaps) {
         pass.set_bind_group(3, &self.groups[&maps].group, &[]);
     }
-}
-
-fn texture(store: &TextureStore, link: Option<TextureLink>) -> Option<&ImageTexture> {
-    let TextureLink::Image(handle) = link?;
-    store.get(handle, ImageColorSpace::Srgb)
 }

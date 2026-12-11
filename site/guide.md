@@ -52,6 +52,27 @@ Light all five lamps at the same time to bring the dawn. Go back to the fire to 
 
 An axis gives a number from -1 to 1. Set `invert_gamepad_axis = true` to reverse only its gamepad stick value, for example when forward is negative Z. An action is on or off. You choose the names, and your scripts use the same names.
 
+### Render texture and view layer settings
+
+Declare render texture names and extra view layers in `phi.toml`:
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+
+[render_textures.portal-view]
+scale = 1.0
+
+[render_textures.minimap]
+size = [256, 256]
+```
+
+A texture uses either a window fraction (`scale`, from 0.1 to 2) or a fixed pixel size (`size`). If you set neither, the scale is 1. Do not put `default` in `view_layers`. It is always the first layer. There can be up to 31 extra layers.
+
+Run `phi types` to update the project name types. Give an entity or model a `view_layer` in its scene or prefab file, such as `"portal"`. A camera with `"layers": ["default"]` draws only entities on the default layer. Without a layer list, the camera draws all layers. Scripts can set camera and layer data with `get(TextureCamera2D)`, `get(TextureCamera3D)` or `get(ViewLayer)`. See [view layers](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#view-layers).
+
+With a running game that uses `--rpc`, list its textures with `phi rpc render-textures`. To save the minimap, use `phi rpc capture minimap.png --render-texture minimap`. The PNG goes in `.phi/captures/`. Basic does not draw render textures and cannot capture them.
+
 ## Edit the scene
 
 The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts. The `entities` and `children` lists accept entities and prefab placements.

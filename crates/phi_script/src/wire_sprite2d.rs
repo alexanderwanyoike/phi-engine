@@ -1,10 +1,12 @@
-use phi_asset::AssetPathError;
 use phi_core::{Color, Entity, World};
 use phi_scene::{
-    ImageFilter, ImagePath, ImageRegion, Shape2D, Sprite2D, SpriteAssetError, SpriteFile,
+    ImageFilter, ImagePath, ImageRegion, SceneError, Shape2D, Sprite2D, SpriteAssetError,
+    SpriteFile,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::wire_texture_link::WireTextureLink;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -20,7 +22,7 @@ pub struct WireSprite2D {
     pub shape: Shape2D,
     pub visible: bool,
     #[serde(default)]
-    pub image: Option<String>,
+    pub image: Option<WireTextureLink>,
     #[serde(default)]
     pub region: Option<WireImageRegion>,
     #[serde(default)]
@@ -28,8 +30,8 @@ pub struct WireSprite2D {
 }
 
 impl WireSprite2D {
-    pub fn from_world(sprite: Sprite2D, world: &World) -> Self {
-        Self::from_file(sprite.to_file(world))
+    pub fn from_world(sprite: Sprite2D, world: &World) -> Result<Self, SceneError> {
+        Ok(Self::from_file(sprite.to_file(world)?))
     }
 
     pub(crate) fn from_file(file: SpriteFile) -> Self {
@@ -38,7 +40,7 @@ impl WireSprite2D {
             emissive: file.emissive,
             shape: file.shape,
             visible: file.visible,
-            image: file.image.map(|path| path.asset_path().to_string()),
+            image: file.image.map(WireTextureLink::from_file),
             region: file.region.map(WireImageRegion::Valid),
             filter: file.filter,
         }
@@ -47,13 +49,7 @@ impl WireSprite2D {
     pub fn load(self, world: &mut World, entity: Entity) -> Result<Sprite2D, SpriteAssetError> {
         let image = self
             .image
-            .map(|path| {
-                let image = ImagePath::new(&path)?;
-                if image.asset_path().file().as_str() != path {
-                    return Err(AssetPathError::Invalid(path));
-                }
-                Ok(image)
-            })
+            .map(WireTextureLink::into_file::<ImagePath>)
             .transpose()?;
         let region = self
             .region
