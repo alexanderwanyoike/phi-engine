@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use phi_core::{Entity, World};
 
 use crate::{
-    animation_command::{animator, animator_state},
+    animation_command::{animator, state_of},
     descendants,
     imported_model_node::ImportedModelNode,
     AnimationError, AnimationLayer, AnimationTarget, BoneMask, Playback, SceneCommandResult,
@@ -63,10 +63,9 @@ pub(crate) fn set_layer(
             });
         }
     }
+    let state = state_of(world, &next)?;
     world.insert_component(entity, next);
-    Ok(SceneCommandResult::Animation(animator_state(
-        world, args.id,
-    )?))
+    Ok(SceneCommandResult::Animation(state))
 }
 
 /// Each bone selects the first node of the model with that name in depth-first order, as a bone

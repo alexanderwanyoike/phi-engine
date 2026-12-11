@@ -65,6 +65,12 @@ fn clip_state(world: &World, playback: &Playback) -> Result<ClipState, SceneErro
 /// Returns an error if the entity has no animator or one of its active clips is unavailable.
 pub fn animator_state(world: &World, id: u64) -> Result<AnimatorState, SceneError> {
     let (_, animator) = animator(world, id)?;
+    state_of(world, animator)
+}
+
+/// A command reads the state of its new animator before it changes the world, so a clip that
+/// is not ready gives an error and changes nothing.
+pub(crate) fn state_of(world: &World, animator: &Animator) -> Result<AnimatorState, SceneError> {
     let layers = animator
         .layers()
         .iter()
@@ -331,10 +337,9 @@ pub(crate) fn play(
         }
     };
     playback.main = Some(main);
+    let state = state_of(world, &next)?;
     world.insert_component(entity, next);
-    Ok(SceneCommandResult::Animation(animator_state(
-        world, args.id,
-    )?))
+    Ok(SceneCommandResult::Animation(state))
 }
 
 fn layer_index(animator: &Animator, name: &str) -> Result<usize, AnimationError> {
