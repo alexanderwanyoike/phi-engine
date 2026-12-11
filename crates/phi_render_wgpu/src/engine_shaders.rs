@@ -141,18 +141,21 @@ mod tests {
         }
     }
 
-    fn calls_value_function(
-        module: &wgpu::naga::Module,
+    fn called_value_function<'a>(
+        module: &'a wgpu::naga::Module,
         function: &wgpu::naga::Function,
         name: &str,
-    ) -> bool {
-        function.expressions.iter().any(|(_, expression)| {
+    ) -> Option<&'a wgpu::naga::Function> {
+        function.expressions.iter().find_map(|(_, expression)| {
             let wgpu::naga::Expression::CallResult(handle) = expression else {
-                return false;
+                return None;
             };
             let callee = &module.functions[*handle];
-            callee.name.as_deref().is_some_and(|n| n.ends_with(name))
-                || calls_value_function(module, callee, name)
+            if callee.name.as_deref().is_some_and(|n| n.ends_with(name)) {
+                Some(callee)
+            } else {
+                called_value_function(module, callee, name)
+            }
         })
     }
 
@@ -175,13 +178,23 @@ mod tests {
                         ("surface", entry.name == "fs_main"),
                         ("light", entry.name == "fs_main"),
                     ] {
-                        for prefix in ["hook", "default"] {
-                            let name = format!("{prefix}_{hook}");
-                            assert_eq!(
-                                calls_value_function(&module, &entry.function, &name),
-                                expected,
-                                "{level:?} {} calls {name}",
-                                entry.name,
+                        let shim = called_value_function(
+                            &module,
+                            &entry.function,
+                            &format!("hook_{hook}"),
+                        );
+                        assert_eq!(
+                            shim.is_some(),
+                            expected,
+                            "{level:?} {} calls {hook}",
+                            entry.name
+                        );
+                        let default = format!("default_{hook}");
+                        if let Some(shim) = shim {
+                            assert!(called_value_function(&module, shim, &default).is_some());
+                        } else {
+                            assert!(
+                                called_value_function(&module, &entry.function, &default).is_none()
                             );
                         }
                     }
