@@ -511,7 +511,7 @@ A scene or prefab mesh can set `material.params` to override the defaults of its
 
 ### Game light hooks on the desktop
 
-A game material can supply `light` with or without `surface`. The engine calls `light` for the sun and for each point and spot light that reaches the mesh. A file with no `light` function uses the default light calculation.
+A game material can supply `light` with or without `surface`. The engine calls `light` for the sun and each selected point and spot light in range. A sample outside a spot cone has zero attenuation. A file with no `light` function uses the default light calculation.
 
 ```wgsl
 import phi::material::hooks::{LightInput, LightOutput};
