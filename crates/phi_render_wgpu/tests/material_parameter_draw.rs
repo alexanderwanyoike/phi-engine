@@ -1,0 +1,127 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_core::{App, Color, Transform3D, Vec3};
+use phi_render::{FrameDesc, MaterialState, RenderLevel};
+use phi_render_wgpu::HeadlessRenderer;
+use phi_scene::{
+    load_scene_into_world, Camera3D, Environment, MaterialFile, PostProcessSettings, SceneDocument,
+    ScenePlugin,
+};
+use serde_json::{json, Value};
+
+const MATERIAL: &str = "assets/materials/paint.mat";
+const SHADER: &str = "assets/shaders/paint.wesl";
+const WIDTH: u32 = 320;
+const HEIGHT: u32 = 180;
+
+fn frame(defaults: Value) -> FrameDesc {
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            MATERIAL,
+            json!({"kind":"mesh", "shader":SHADER, "params": defaults})
+                .to_string()
+                .into_bytes(),
+        )
+        .unwrap();
+    reader
+        .insert(
+            SHADER,
+            br#"
+import phi::material::hooks::{Surface, SurfaceInput};
+struct Params { tint: vec4<f32>, gain: f32 }
+@group(3) @binding(10) var<uniform> params: Params;
+fn surface(input: SurfaceInput) -> Surface {
+    var out = input.surface;
+    out.albedo = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    out.emissive = params.tint.rgb * params.gain;
+    return out;
+}
+"#
+            .to_vec(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([AssetPath::new(MATERIAL).unwrap()]);
+    server.complete_held().unwrap();
+    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
+    material["file"] = json!(MATERIAL);
+    let mut green = material.clone();
+    green["params"] = json!({"tint":[0.0,1.0,0.0,1.0]});
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version":20,
+        "entities":[
+            {"transform3d":Transform3D::from_xyz(-0.85,0.0,0.0),"mesh3d":{"shape":"cube","material":green,"visible":true}},
+            {"transform3d":Transform3D::from_xyz(0.85,0.0,0.0),"mesh3d":{"shape":"cube","material":material,"visible":true}}
+        ]
+    })).unwrap();
+    load_scene_into_world(&mut app.world, &scene).unwrap();
+    app.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 0.0, 4.0),
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    app.insert_resource(Environment {
+        sky_zenith: Color::BLACK,
+        sky_horizon: Color::BLACK,
+        sky_horizon_glow: Color::BLACK,
+        sky_ambient: Color::BLACK,
+        ground_ambient: Color::BLACK,
+        sky_light_intensity: 0.0,
+        fog_density: 0.0,
+        ..Default::default()
+    });
+    app.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        ..Default::default()
+    });
+    FrameDesc::extract(&app.world)
+}
+
+fn sample(pixels: &[u8], x: u32) -> [u8; 3] {
+    let offset = ((HEIGHT / 2 * WIDTH + x) * 4) as usize;
+    pixels[offset..offset + 3].try_into().unwrap()
+}
+
+#[test]
+fn meshes_that_share_a_material_can_draw_with_distinct_values() {
+    let frame = frame(json!({"tint":[1.0,0.0,0.0,1.0],"gain":1.5}));
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        let left = sample(&pixels, WIDTH / 2 - 32);
+        let right = sample(&pixels, WIDTH / 2 + 32);
+        assert!(
+            left[1] > left[0].saturating_add(60),
+            "{level:?} override: {left:?}"
+        );
+        assert!(
+            right[0] > right[1].saturating_add(60),
+            "{level:?} default: {right:?}"
+        );
+    }
+}
+
+#[test]
+fn a_material_error_names_an_invalid_default_parameter() {
+    let path = AssetPath::new(MATERIAL).unwrap();
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    for (defaults, name) in [
+        (json!({"missing": 2.0}), "missing"),
+        (json!({"tint": 2.0}), "tint"),
+    ] {
+        renderer.render_to_rgba8(&frame(defaults), None).unwrap();
+        let states = renderer.material_states();
+        let Some(MaterialState::Failed(error)) = states.get(&path) else {
+            panic!("expected a material parameter error: {states:?}");
+        };
+        assert_eq!(error.file, path);
+        assert!(error.message.contains(name), "{error}");
+    }
+}
