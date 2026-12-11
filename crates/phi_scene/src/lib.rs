@@ -78,6 +78,8 @@ mod spot_light;
 mod spot_light_command;
 mod sprite;
 mod sprite_asset_error;
+mod texture_camera;
+mod texture_camera_2d;
 mod texture_camera_3d;
 mod texture_link;
 mod tonemap;
@@ -176,9 +178,9 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
 };
-pub use texture_camera_3d::{
-    CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile, TextureCameraError,
-};
+pub use texture_camera::TextureCameraError;
+pub use texture_camera_2d::{TextureCamera2D, TextureCamera2DFields, TextureCamera2DFile};
+pub use texture_camera_3d::{CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile};
 pub use texture_link::{
     RenderTextureName, TextureFileLink, TextureLink, TextureLinkError, TexturePath,
 };

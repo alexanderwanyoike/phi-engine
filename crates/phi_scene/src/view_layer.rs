@@ -49,13 +49,22 @@ pub(crate) fn validate_node(
                     source.at(format!("entity {entity:?} at {path}.view_layer"))
                 })?;
             }
-            if let Some(camera) = &node.texture_camera3d {
-                layers.mask(&camera.layers).map_err(|source| {
-                    let entity = node.name.as_deref().unwrap_or(path);
-                    source.at(format!(
-                        "entity {entity:?} at {path}.texture_camera3d.layers"
-                    ))
-                })?;
+            for (field, selection) in [
+                (
+                    "texture_camera2d",
+                    node.texture_camera2d.as_ref().map(|camera| &camera.layers),
+                ),
+                (
+                    "texture_camera3d",
+                    node.texture_camera3d.as_ref().map(|camera| &camera.layers),
+                ),
+            ] {
+                if let Some(selection) = selection {
+                    layers.mask(selection).map_err(|source| {
+                        let entity = node.name.as_deref().unwrap_or(path);
+                        source.at(format!("entity {entity:?} at {path}.{field}.layers"))
+                    })?;
+                }
             }
         }
         SceneNode::Model(node) => {

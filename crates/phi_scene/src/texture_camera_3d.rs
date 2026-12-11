@@ -1,8 +1,10 @@
 use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
+use crate::texture_camera::{active, target_id, target_name};
+
 use crate::{
-    Camera3D, ClipPlane, ClipPlaneError, LayerMask, RenderTextureId, RenderTextures,
+    Camera3D, ClipPlane, LayerMask, RenderTextureId, RenderTextures, TextureCameraError,
     ViewLayerNames, ViewLayerSelection,
 };
 
@@ -52,10 +54,6 @@ pub struct TextureCamera<T, L = LayerMask> {
 pub type TextureCamera3D = TextureCamera<RenderTextureId>;
 /// The camera in a scene or prefab file.
 pub type TextureCamera3DFile = TextureCamera<String, ViewLayerSelection>;
-
-const fn active() -> bool {
-    true
-}
 
 fn fov() -> f32 {
     Camera3D::default().fov_y_degrees
@@ -130,10 +128,10 @@ impl TextureCamera3D {
         textures: &RenderTextures,
         layers: &ViewLayerNames,
     ) -> Result<TextureCamera3DFile, TextureCameraError> {
-        let (name, _) = textures
-            .by_id(self.target)
-            .ok_or(TextureCameraError::UnknownId(self.target.index()))?;
-        Ok(self.with_fields(name.to_owned(), layers.selection(self.layers)?))
+        Ok(self.with_fields(
+            target_name(self.target, textures)?,
+            layers.selection(self.layers)?,
+        ))
     }
 }
 
@@ -146,60 +144,12 @@ impl TextureCamera3DFile {
         Ok(self.with_fields(self.target_id(textures)?, layers.mask(&self.layers)?))
     }
 
-    fn target_id(&self, textures: &RenderTextures) -> Result<RenderTextureId, TextureCameraError> {
-        let (id, _) =
-            textures
-                .get(&self.target)
-                .ok_or_else(|| TextureCameraError::UnknownTarget {
-                    name: self.target.clone(),
-                    known: textures
-                        .iter()
-                        .map(|(_, name, _)| name.to_owned())
-                        .collect(),
-                })?;
+    pub(crate) fn target_id(
+        &self,
+        textures: &RenderTextures,
+    ) -> Result<RenderTextureId, TextureCameraError> {
+        let id = target_id(&self.target, textures)?;
         self.validate_projection()?;
         Ok(id)
     }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum TextureCameraError {
-    #[error(transparent)]
-    ViewLayer(#[from] crate::ViewLayerError),
-    #[error(transparent)]
-    ClipPlane(#[from] ClipPlaneError),
-    #[error("unknown render texture {name:?}. Known names: {known:?}")]
-    UnknownTarget { name: String, known: Vec<String> },
-    #[error("render texture ID {0} has no project name")]
-    UnknownId(u16),
-    #[error("field of view must be between 0 and 180 degrees. It is {0}")]
-    FieldOfView(f32),
-    #[error("clipping distances need 0 < near < far. They are {near} and {far}")]
-    ClipDistances { near: f32, far: f32 },
-    #[error("entity {entity:?} at {path}.texture_camera3d: {source}")]
-    Node {
-        entity: String,
-        path: String,
-        #[source]
-        source: Box<TextureCameraError>,
-    },
-    #[error("the prepared scene's render texture names or sizes changed")]
-    PreparedMismatch,
-}
-
-pub(crate) fn validate_node(
-    node: &crate::EntityNode,
-    path: &str,
-    textures: &RenderTextures,
-) -> Result<(), TextureCameraError> {
-    if let Some(camera) = &node.texture_camera3d {
-        camera
-            .target_id(textures)
-            .map_err(|source| TextureCameraError::Node {
-                entity: node.name.clone().unwrap_or_else(|| path.to_owned()),
-                path: path.to_owned(),
-                source: Box::new(source),
-            })?;
-    }
-    Ok(())
 }

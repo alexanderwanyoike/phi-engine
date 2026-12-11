@@ -187,7 +187,7 @@ impl SceneDocument {
         textures: &crate::RenderTextures,
     ) -> Result<(), crate::TextureCameraError> {
         crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
-            crate::texture_camera_3d::validate_node(node, path, textures)
+            crate::texture_camera::validate_node(node, path, textures)
         })
     }
 

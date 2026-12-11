@@ -137,9 +137,7 @@ impl PrefabDocument {
         &self,
         textures: &crate::RenderTextures,
     ) -> Result<(), crate::TextureCameraError> {
-        self.visit_entities(|node, path| {
-            crate::texture_camera_3d::validate_node(node, path, textures)
-        })
+        self.visit_entities(|node, path| crate::texture_camera::validate_node(node, path, textures))
     }
 
     /// Checks the names of render textures used by materials and sprites.
