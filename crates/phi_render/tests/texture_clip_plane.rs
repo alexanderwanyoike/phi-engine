@@ -102,3 +102,24 @@ fn a_plane_beyond_the_far_distance_cannot_make_an_oblique_projection() {
     let frame = FrameDesc::extract(&world);
     assert!(frame.views[0].projection(1.5).is_err());
 }
+
+#[test]
+fn an_axis_aligned_plane_moves_the_near_distance() {
+    let (world, _) = camera(Some(ClipPlane {
+        point: Vec3::new(0.0, 0.0, 1.0),
+        normal: Vec3::NEG_Z,
+    }));
+    let frame = FrameDesc::extract(&world);
+    let view = &frame.views[0];
+    let expected = phi_core::Mat4::perspective_rh(
+        view.camera.fov_y_degrees.to_radians(),
+        1.5,
+        3.0,
+        view.camera.far,
+    );
+    assert!(view
+        .projection(1.5)
+        .unwrap()
+        .projection
+        .abs_diff_eq(expected, 0.0001));
+}
