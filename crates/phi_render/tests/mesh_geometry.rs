@@ -16,6 +16,14 @@ fn built_in_vertices_have_texture_coordinates_and_an_orthonormal_tangent() {
                 vertex.uv0.iter().all(|uv| (0.0..=1.0).contains(uv)),
                 "{shape:?}"
             );
+            assert_eq!(vertex.color, [1.0; 4], "{shape:?}");
+            assert!(
+                vertex
+                    .smooth_normal_oct
+                    .iter()
+                    .all(|value| (-1.0..=1.0).contains(value)),
+                "{shape:?}"
+            );
             let normal = Vec3::from_array(vertex.normal);
             let [x, y, z, handedness] = vertex.tangent;
             let tangent = Vec3::new(x, y, z);

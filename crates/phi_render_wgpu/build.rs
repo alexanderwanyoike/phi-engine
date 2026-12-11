@@ -24,15 +24,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into_iter()
         .chain((!full).then_some("background2d"))
         .chain(full.then_some("hdr_scene_probe"))
+        .chain(full.then_some("material_vertex_probe"))
         .chain(full.then_some("ao_prepass"))
         .chain(full.then_some("ao_depth"))
         .chain(full.then_some("ao_visibility"))
         .chain(full.then_some("ao_denoise"))
         {
-            for skinned in [false]
-                .into_iter()
-                .chain(matches!(shader, "pbr3d" | "shadow_depth" | "ao_prepass").then_some(true))
-            {
+            for skinned in [false].into_iter().chain(
+                matches!(
+                    shader,
+                    "pbr3d" | "shadow_depth" | "ao_prepass" | "material_vertex_probe"
+                )
+                .then_some(true),
+            ) {
                 let components = match shader {
                     "pbr3d" => vec!["material", "forward"],
                     "shadow_depth" | "ao_prepass" => vec!["material", "depth"],
