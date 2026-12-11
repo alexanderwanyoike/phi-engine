@@ -138,3 +138,16 @@ fn the_scripts_remove_only_the_entities_that_rust_removed() {
     );
     assert!(step(&host, 4, Vec::new(), &[]).is_empty());
 }
+
+#[test]
+fn the_scripts_destroy_dead_entities_in_creation_order() {
+    let host = host();
+    let props = Map::from_iter([("spawns".to_owned(), Value::from("spawned"))]);
+    step(&host, 1, vec![reporter(1, "first", &props)], &[]);
+    step(&host, 2, Vec::new(), &[]);
+
+    assert_eq!(
+        step(&host, 3, Vec::new(), &[-1, 1]),
+        ["destroyed first", "destroyed spawned"]
+    );
+}
