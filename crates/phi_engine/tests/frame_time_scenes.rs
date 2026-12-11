@@ -11,13 +11,19 @@ use scenes::{scenes, step, transform_checksum};
 
 const FRAMES: usize = 30;
 
-fn run(app: fn() -> phi_engine::core::App) -> (u64, usize) {
+/// The checksum after the first frame and after the others, and the entity count. The first
+/// frame starts the scripts and makes the global transforms, so only the game systems can change
+/// the checksum after it.
+fn run(app: fn() -> phi_engine::core::App) -> (u64, u64, usize) {
     let mut app = app();
     let controls = ReplayInput::default();
-    for _ in 0..FRAMES {
+    step(&mut app, &controls);
+    let start = transform_checksum(&app.world);
+    for _ in 1..FRAMES {
         step(&mut app, &controls);
     }
-    (transform_checksum(&app.world), app.world.entities().len())
+    let end = transform_checksum(&app.world);
+    (start, end, app.world.entities().len())
 }
 
 #[test]
@@ -35,11 +41,11 @@ fn the_bench_has_the_example_games_and_a_stress_scene() {
 }
 
 #[test]
-fn each_bench_scene_runs_and_gives_the_same_checksum_on_each_run() {
+fn each_bench_scene_moves_and_gives_the_same_checksum_on_each_run() {
     for scene in scenes() {
-        let (first, entities) = run(scene.app);
-        let (second, _) = run(scene.app);
-        assert_ne!(first, 0, "{} has no transform checksum", scene.name);
+        let (start, first, entities) = run(scene.app);
+        let (_, second, _) = run(scene.app);
+        assert_ne!(start, first, "nothing moved in {}", scene.name);
         assert_eq!(first, second, "{} is not deterministic", scene.name);
         assert!(entities > 0, "{} has no entities", scene.name);
     }
