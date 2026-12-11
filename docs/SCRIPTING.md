@@ -132,6 +132,16 @@ export class PlaceMarker extends Component {
 }
 ```
 
+### Local Transforms
+
+Each entity has its own `transform2d` and `transform3d`. If you set the transform of an entity to the transform of another entity, the entity gets a copy of the values of that transform. A later change to one transform does not move the other entity. To make one entity follow another, make it a child of the other entity (see [Entity Trees](#entity-trees)), or copy the values in each frame. If you set a transform to `null` or `undefined`, the setter throws a `TypeError`.
+
+The values of a transform are getters and setters on its class, so spread, `Object.assign` and `JSON.stringify` copy none of them. To copy a transform, give it to the constructor:
+
+```ts
+const copy = new Transform3D(leader.transform3d);
+```
+
 ### Input in Each Phase
 
 A stick gives a positive Y value when the player pushes it up. To invert only the analog part of an axis in `phi.toml`, set `invert_gamepad_axis = true`. For example, a game that moves forward along negative Z can use:
@@ -967,7 +977,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 2. The scripts add a new entity once and keep that copy. If a step fails, Rust sends the entity again. The scripts update its tree links and keep its other data. If an error occurs while the scripts add an entity, they try to add it again in the next step.
 3. The scripts use the live IDs to find removed entities, including ones that scripts spawned. If Rust cannot guarantee that the script tree is current, it confirms the destruction order in the next phase.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
-5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
+5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. It compares only some entities. A change of a transform marks its entity. When `get()` gives a script the engine data of an entity, the runtime compares that entity in each phase from then on. A new entity is compared once. The other entities cost nothing, so a level with many static entities stays fast. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
 6. If a step fails, the scripts send the current values of the entities that they sent in that step. They also send its interface commands again. The runtime also repeats pending spawns, parent changes, destruction and world position commands. Camera, post-process, pause and sound commands do not repeat.
 7. Rust sends changed child snapshots in `world_transforms`. After a failed step, Rust sends the current values of the child snapshots that the failed step tried to update. If a snapshot is no longer needed, `use_local: true` tells the script copy to use its local transform again.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
@@ -1126,7 +1136,7 @@ If a script changes any value of the entity, the scripts send all its data. This
 ### Add a Field That Scripts Can Change
 
 1. Add the field to its engine component. Give a new engine data class a private type-only member. Include the class in `EngineData`, its module exports and `RuntimeEntity.get()`. Add its data to the runtime and Rust wire types. If a blueprint can set the field, make sure that `spawn()` copies it.
-2. Add the field to `sdk/runtime/EntityValues.ts`.
+2. Add the field to `sdk/runtime/EntityValues.ts`. If an API other than `get()` gives scripts the data, make it call `watchEntity` of the runtime, or flush does not find the changes.
 3. Add it to `EntityChanger.ts` and to `fields()` in `entity_sync.rs`. Use the same order in both files. The test changes each field separately. It checks only the data from the scripts to Rust, so also test the data from Rust to the scripts.
 
 

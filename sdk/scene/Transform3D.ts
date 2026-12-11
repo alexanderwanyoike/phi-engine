@@ -1,7 +1,14 @@
 import { Euler } from '../math/Euler';
 import { normalizedQuaternionValues, Quaternion, requireFiniteVector } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
-import { physicsRotation, readTransformOptions } from '../runtime/internal';
+import {
+  markChanged,
+  physicsRotation,
+  readTransformOptions,
+  setTransformOwner,
+  transformOwner,
+} from '../runtime/internal';
+import type { TransformOwner } from '../runtime/TransformOwner';
 import {
   checkTransformNumber,
   checkTransformOptions,
@@ -91,19 +98,85 @@ export class Transform3D {
     return { x, y, z, scaleX, scaleY, scaleZ, rotation };
   }
 
-  public x = 0;
+  // An own property would be copied by Object.assign and spread, so the owner is private.
+  #owner: TransformOwner | null = null;
 
-  public y = 0;
+  /** The entity that this transform belongs to, or null. */
+  get [transformOwner](): TransformOwner | null {
+    return this.#owner;
+  }
 
-  public z = 0;
+  [setTransformOwner](owner: TransformOwner | null): void {
+    this.#owner = owner;
+  }
 
-  public scaleX = 1;
+  #x = 0;
 
-  public scaleY = 1;
+  #y = 0;
 
-  public scaleZ = 1;
+  #z = 0;
+
+  #scaleX = 1;
+
+  #scaleY = 1;
+
+  #scaleZ = 1;
 
   #rotation = Quaternion.Identity;
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    if (value !== this.#x) this.#owner?.[markChanged]();
+    this.#x = value;
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    if (value !== this.#y) this.#owner?.[markChanged]();
+    this.#y = value;
+  }
+
+  get z(): number {
+    return this.#z;
+  }
+
+  set z(value: number) {
+    if (value !== this.#z) this.#owner?.[markChanged]();
+    this.#z = value;
+  }
+
+  get scaleX(): number {
+    return this.#scaleX;
+  }
+
+  set scaleX(value: number) {
+    if (value !== this.#scaleX) this.#owner?.[markChanged]();
+    this.#scaleX = value;
+  }
+
+  get scaleY(): number {
+    return this.#scaleY;
+  }
+
+  set scaleY(value: number) {
+    if (value !== this.#scaleY) this.#owner?.[markChanged]();
+    this.#scaleY = value;
+  }
+
+  get scaleZ(): number {
+    return this.#scaleZ;
+  }
+
+  set scaleZ(value: number) {
+    if (value !== this.#scaleZ) this.#owner?.[markChanged]();
+    this.#scaleZ = value;
+  }
 
   constructor(init?: Transform3DOptions) {
     this.rotation = Quaternion.Identity;
@@ -117,13 +190,25 @@ export class Transform3D {
 
   /** Keeps the normalized rotation, which is the rotation that Rust gets. */
   set rotation(rotation: Quaternion) {
-    this.#rotation = new Quaternion(
-      ...normalizedQuaternionValues(rotation, 'Transform3D.rotation'),
+    this.#setRotation(
+      new Quaternion(...normalizedQuaternionValues(rotation, 'Transform3D.rotation')),
     );
   }
 
   /** The physics engine already normalized this f32 quaternion. Keep its exact values. */
   [physicsRotation](rotation: Quaternion): void {
+    this.#setRotation(rotation);
+  }
+
+  #setRotation(rotation: Quaternion): void {
+    const old = this.#rotation;
+    if (
+      rotation.x !== old.x ||
+      rotation.y !== old.y ||
+      rotation.z !== old.z ||
+      rotation.w !== old.w
+    )
+      this.#owner?.[markChanged]();
     this.#rotation = rotation;
   }
 

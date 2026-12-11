@@ -1,8 +1,6 @@
 import { Vector3 } from '../math/Vector3';
-import { Body } from '../physics/Body';
 import { CharacterBody3D } from '../physics/CharacterBody3D';
-import { Collider2D } from '../physics/Collider2D';
-import { Collider3D } from '../physics/Collider3D';
+import { engineData } from './internal';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 export interface WireInterpolatedPose3D {
@@ -42,13 +40,13 @@ export class InterpolationHistory {
     if (
       !entity?.isAlive ||
       entity.parent !== null ||
-      entity.get(Collider2D) ||
-      (!entity.hasTransform3d && !entity.get(Collider3D))
+      entity[engineData].collider2d ||
+      (!entity.hasTransform3d && !entity[engineData].collider3d)
     )
       return false;
-    const body = entity.get(Body);
+    const { body, characterBody } = entity[engineData];
     const moving =
-      (body !== null && body.kind !== 'static') || entity.get(CharacterBody3D) !== null;
+      (body !== null && body.kind !== 'static') || characterBody instanceof CharacterBody3D;
     return moving && (this.poses.has(entity.id) || isPendingSpawn(entity.id));
   }
 

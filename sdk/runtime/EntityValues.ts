@@ -284,7 +284,9 @@ export class EntityValues {
   }
 
   private read(value: Value): void {
-    // NaN is never equal to itself, so Rust receives and reports it in each phase.
+    // NaN is never equal to itself, so Rust receives and reports it in each phase in which
+    // flush compares the entity (see item 5 of "How Data Moves Between Rust and the Scripts" in
+    // docs/SCRIPTING.md).
     if (this.values[this.index] !== value) {
       this.values[this.index] = value;
       this.hasChanged = true;
