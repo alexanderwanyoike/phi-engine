@@ -1,5 +1,8 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
+#[path = "game_material_draw/variants.rs"]
+mod variants;
+
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
