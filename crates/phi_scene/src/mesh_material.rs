@@ -1,6 +1,8 @@
 use crate::{
     GameMaterial, MaterialParams, RenderTextures, SceneError, TextureFileLink, TextureLink,
 };
+use std::sync::Arc;
+
 use phi_asset::{AssetServer, Handle};
 use phi_core::World;
 
@@ -8,18 +10,21 @@ use phi_core::World;
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeshMaterialParams {
     file: Option<Handle<GameMaterial>>,
-    params: MaterialParams<TextureLink>,
+    params: Arc<MaterialParams<TextureLink>>,
 }
 
 impl MeshMaterialParams {
     pub fn new(file: Option<Handle<GameMaterial>>, params: MaterialParams<TextureLink>) -> Self {
-        Self { file, params }
+        Self {
+            file,
+            params: Arc::new(params),
+        }
     }
 
     pub fn for_file(
         &self,
         file: Option<Handle<GameMaterial>>,
-    ) -> Option<&MaterialParams<TextureLink>> {
+    ) -> Option<&Arc<MaterialParams<TextureLink>>> {
         (file == self.file).then_some(&self.params)
     }
 

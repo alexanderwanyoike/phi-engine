@@ -109,13 +109,9 @@ impl Pass3D {
             )
         });
         let lighting = LightingBindings::new(device, &shadows, ao.as_ref());
-        let mesh_factory = ForwardMeshFactory::new(
-            device,
-            &main.scene_bindings.layouts,
-            forward_bgl,
-            &lighting.layout,
-            &materials.layout,
-        );
+        let mesh_factory =
+            ForwardMeshFactory::new(&main.scene_bindings.layouts, forward_bgl, &lighting.layout);
+        let mesh_layouts = mesh_factory.layouts(device, &materials.layout);
         let make_forward = |scene_format, msaa4_available| {
             let sky_pipeline = SampledPipeline::new(
                 device,
@@ -152,8 +148,13 @@ impl Pass3D {
                 },
                 msaa4_available,
             );
-            let pbr_pipelines =
-                mesh_factory.make(device, &pbr_shaders, scene_format, msaa4_available);
+            let pbr_pipelines = ForwardMeshFactory::make(
+                device,
+                &mesh_layouts,
+                &pbr_shaders,
+                scene_format,
+                msaa4_available,
+            );
             ForwardPipelines {
                 sky: sky_pipeline,
                 pbr: pbr_pipelines,
@@ -174,11 +175,14 @@ impl Pass3D {
             #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
             game_materials: super::game_material_pipelines::GameMaterialPipelines::new(
                 mesh_factory,
+                materials.layout.clone(),
                 scene_format,
                 texture_format,
                 msaa4_available,
                 shaders.level,
             ),
+            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            game_groups: super::game_material_groups::GameMaterialGroups::new(device, queue),
             sky_light,
             main,
             views: Default::default(),

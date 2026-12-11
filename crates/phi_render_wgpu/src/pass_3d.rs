@@ -1,8 +1,7 @@
 use crate::mesh_store::MeshStore;
 use bytemuck::{Pod, Zeroable};
 use phi_render::{
-    FrameDesc, LightList, MaterialStates, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc,
-    MAX_FRAME_LIGHTS,
+    FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc, MAX_FRAME_LIGHTS,
 };
 
 use crate::ambient_occlusion::AoPass;
@@ -13,10 +12,9 @@ use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
 use crate::{ImageColorSpace, RenderError};
-use phi_asset::Handle;
 use phi_core::Entity;
 use phi_render::Msaa;
-use phi_scene::{CameraClear, GameMaterial, TextureLink};
+use phi_scene::{CameraClear, TextureLink};
 use std::collections::HashMap;
 use view_resources::ViewResources;
 
@@ -58,6 +56,8 @@ pub struct Pass3D {
     texture_pipelines: Option<ForwardPipelines>,
     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
     game_materials: game_material_pipelines::GameMaterialPipelines,
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    game_groups: game_material_groups::GameMaterialGroups,
     sky_light: SkyLight,
 
     main: ViewResources,
@@ -75,8 +75,13 @@ pub struct Pass3D {
 
 mod constructor;
 mod forward_mesh;
+mod game_material_draw;
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+mod game_material_groups;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 mod game_material_pipelines;
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+mod game_material_values;
 mod view_resources;
 
 struct ForwardPipelines {
@@ -109,40 +114,6 @@ impl Pass3D {
     #[cfg(test)]
     pub(crate) fn texture_view_count(&self) -> usize {
         self.views.len()
-    }
-
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-    pub(crate) fn prepare_game_materials(&mut self, device: &wgpu::Device, frame: &FrameDesc) {
-        self.game_materials.prepare(device, &frame.assets);
-    }
-
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-    fn material_pipelines(
-        &self,
-        file: Option<Handle<GameMaterial>>,
-        texture: bool,
-    ) -> Option<&forward_mesh::MeshForwardPipelines> {
-        self.game_materials.get(file, texture)
-    }
-
-    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
-    fn material_pipelines(
-        &self,
-        _file: Option<Handle<GameMaterial>>,
-        _texture: bool,
-    ) -> Option<&forward_mesh::MeshForwardPipelines> {
-        None
-    }
-
-    pub(crate) fn material_states(&self) -> MaterialStates {
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-        {
-            self.game_materials.states()
-        }
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
-        {
-            MaterialStates::default()
-        }
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
@@ -236,6 +207,8 @@ impl Pass3D {
             main: batches.ranges,
             textures: HashMap::with_capacity(frame.views.len()),
         };
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let game_materials = &self.game_materials;
         for view in &frame.views {
             let ViewCamera::ThreeD(camera) = view.camera else {
                 continue;
@@ -258,7 +231,17 @@ impl Pass3D {
                     mask: camera.camera.layer_mask,
                     include_shadow_casters: false,
                 },
-                |index, mesh| !textures.feedback.skip_mesh(frame, view, index, mesh),
+                |index, mesh| {
+                    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+                    let extra = game_materials.texture_links(
+                        crate::material_bindings::DrawMaterial::for_mesh(frame, mesh, true).game,
+                    );
+                    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+                    let extra = [];
+                    !textures
+                        .feedback
+                        .skip_mesh(frame, view, index, mesh, &extra)
+                },
             );
             let buffers = self.views.entry(view.entity).or_insert_with(|| {
                 ViewResources::new(
@@ -299,8 +282,10 @@ impl Pass3D {
             .chain(prepared.textures.values().flat_map(|view| &view.ranges))
             .filter(|draw| draw.pass.visible);
         for range in ranges.clone() {
-            for link in [range.pass.maps.base, range.pass.maps.emissive]
+            let material = range.pass.material;
+            for link in [material.maps.base, material.maps.emissive]
                 .into_iter()
+                .chain(self.material_texture_links(material.game))
                 .flatten()
             {
                 let TextureLink::Image(handle) = link else {
@@ -315,11 +300,19 @@ impl Pass3D {
                 )?;
             }
         }
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        self.game_groups.prepare(
+            device,
+            textures,
+            &self.materials,
+            &self.game_materials,
+            ranges.clone().map(|draw| draw.pass.material),
+        )?;
         self.materials.prepare(
             device,
             textures.images,
             textures.targets,
-            ranges.map(|draw| draw.pass.maps),
+            ranges.map(|draw| draw.pass.material.maps),
         )?;
         Ok(prepared)
     }
@@ -388,7 +381,7 @@ impl Pass3D {
         rpass.set_vertex_buffer(1, view.buffers.instance_buf.slice(..));
         for draw in draw_ranges.iter().filter(|draw| draw.pass.visible) {
             let pbr = self
-                .material_pipelines(draw.pass.file, view.texture)
+                .material_pipelines(draw.pass.material.game, view.texture)
                 .unwrap_or(&view.pipelines.pbr);
             rpass.set_pipeline(
                 pbr[usize::from(draw.joint_offset.is_some())][usize::from(draw.pass.transparent)]
@@ -396,7 +389,7 @@ impl Pass3D {
                     .for_samples(view.samples),
             );
             view.buffers.scene_bindings.bind(rpass, draw.joint_offset);
-            self.materials.bind(rpass, draw.pass.maps);
+            self.bind_material(rpass, draw.pass.material);
             self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
         }
     }
@@ -435,7 +428,7 @@ impl Pass3D {
                     {
                         pass.set_pipeline(pipeline);
                         self.main.scene_bindings.bind(&mut pass, draw.joint_offset);
-                        self.materials.bind(&mut pass, draw.pass.maps);
+                        self.materials.bind(&mut pass, draw.pass.material.maps);
                         self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
                     }
                 }

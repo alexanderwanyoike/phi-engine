@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use phi_scene::{Material3D, TextureLink};
+use phi_asset::Handle;
+use phi_core::Entity;
+use phi_render::{FrameDesc, MeshInstanceDesc};
+use phi_scene::{GameMaterial, Material3D, TextureLink};
 use wgpu::util::DeviceExt;
 
 use crate::{
@@ -22,6 +25,125 @@ impl From<Material3D> for MaterialMaps {
     }
 }
 
+impl MaterialMaps {
+    pub(crate) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
+        [0, 1, 2, 3].map(|binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: if binding % 2 == 0 {
+                wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                }
+            } else {
+                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)
+            },
+            count: None,
+        })
+    }
+}
+
+pub(crate) type TextureSample<'a> = (&'a wgpu::TextureView, &'a wgpu::Sampler);
+
+pub(crate) fn sample_texture<'a>(
+    link: Option<TextureLink>,
+    textures: &'a TextureStore,
+    targets: &'a RenderTextureTargets,
+    fallback: TextureSample<'a>,
+) -> Result<TextureSample<'a>, RenderError> {
+    match link {
+        Some(TextureLink::Image(handle)) => Ok(textures
+            .get(handle, ImageColorSpace::Srgb)
+            .map_or(fallback, |texture| (&texture.view, &texture.sampler))),
+        Some(TextureLink::Render(id)) => targets.sample(id),
+        None => Ok(fallback),
+    }
+}
+
+pub(crate) fn map_entries<'a>(
+    (base, base_sampler): TextureSample<'a>,
+    (emissive, emissive_sampler): TextureSample<'a>,
+) -> [wgpu::BindGroupEntry<'a>; 4] {
+    [
+        wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(base),
+        },
+        wgpu::BindGroupEntry {
+            binding: 1,
+            resource: wgpu::BindingResource::Sampler(base_sampler),
+        },
+        wgpu::BindGroupEntry {
+            binding: 2,
+            resource: wgpu::BindingResource::TextureView(emissive),
+        },
+        wgpu::BindGroupEntry {
+            binding: 3,
+            resource: wgpu::BindingResource::Sampler(emissive_sampler),
+        },
+    ]
+}
+
+pub(crate) fn solid_map(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    pixel: [u8; 4],
+) -> wgpu::TextureView {
+    device
+        .create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &pixel,
+        )
+        .create_view(&Default::default())
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct GameMaterialKey {
+    pub(crate) file: Handle<GameMaterial>,
+    pub(crate) instance: Option<Entity>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct DrawMaterial {
+    pub(crate) maps: MaterialMaps,
+    pub(crate) game: Option<GameMaterialKey>,
+}
+
+impl DrawMaterial {
+    pub(crate) fn for_mesh(frame: &FrameDesc, mesh: &MeshInstanceDesc, visible: bool) -> Self {
+        let game = visible
+            .then_some(mesh.material.file)
+            .flatten()
+            .map(|file| GameMaterialKey {
+                file,
+                instance: mesh
+                    .entity
+                    .filter(|entity| frame.material_params.contains_key(entity)),
+            });
+        Self {
+            maps: MaterialMaps::from(mesh.material),
+            game,
+        }
+    }
+}
+
 struct MaterialGroup {
     group: wgpu::BindGroup,
     base: wgpu::TextureView,
@@ -37,45 +159,11 @@ pub(crate) struct MaterialBindings {
 
 impl MaterialBindings {
     pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
-        let entries = [0, 1, 2, 3].map(|binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: if binding % 2 == 0 {
-                wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                }
-            } else {
-                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)
-            },
-            count: None,
-        });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_material_layout"),
-            entries: &entries,
+            entries: &MaterialMaps::layout_entries(),
         });
-        let white = device
-            .create_texture_with_data(
-                queue,
-                &wgpu::TextureDescriptor {
-                    label: Some("phi_white_material_map"),
-                    size: wgpu::Extent3d {
-                        width: 1,
-                        height: 1,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                },
-                wgpu::util::TextureDataOrder::LayerMajor,
-                &[255; 4],
-            )
-            .create_view(&Default::default());
+        let white = solid_map(device, queue, "phi_white_material_map", [255; 4]);
         let sampler = device.create_sampler(&Default::default());
         Self {
             layout,
@@ -92,15 +180,7 @@ impl MaterialBindings {
         targets: &RenderTextureTargets,
         maps: impl IntoIterator<Item = MaterialMaps>,
     ) -> Result<(), RenderError> {
-        let sample = |link| match link {
-            Some(TextureLink::Image(handle)) => Ok(textures
-                .get(handle, ImageColorSpace::Srgb)
-                .map_or((&self.white, &self.sampler), |texture| {
-                    (&texture.view, &texture.sampler)
-                })),
-            Some(TextureLink::Render(id)) => targets.sample(id),
-            None => Ok((&self.white, &self.sampler)),
-        };
+        let sample = |link| sample_texture(link, textures, targets, (&self.white, &self.sampler));
         self.groups.retain(|maps, group| {
             sample(maps.base).is_ok_and(|(view, _)| &group.base == view)
                 && sample(maps.emissive).is_ok_and(|(view, _)| &group.emissive == view)
@@ -114,24 +194,7 @@ impl MaterialBindings {
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("phi_material_group"),
                 layout: &self.layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(base),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(base_sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(emissive),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::Sampler(emissive_sampler),
-                    },
-                ],
+                entries: &map_entries((base, base_sampler), (emissive, emissive_sampler)),
             });
             entry.insert(MaterialGroup {
                 group,
@@ -144,5 +207,10 @@ impl MaterialBindings {
 
     pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass<'_>, maps: MaterialMaps) {
         pass.set_bind_group(3, &self.groups[&maps].group, &[]);
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn fallback(&self) -> TextureSample<'_> {
+        (&self.white, &self.sampler)
     }
 }

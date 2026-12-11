@@ -46,35 +46,46 @@ pub(super) fn mesh_vertex_layouts() -> [Option<wgpu::VertexBufferLayout<'static>
 }
 
 pub(super) struct ForwardMeshFactory {
-    layouts: [wgpu::PipelineLayout; 2],
+    scene: [wgpu::BindGroupLayout; 2],
+    forward: Option<wgpu::BindGroupLayout>,
+    lighting: wgpu::BindGroupLayout,
 }
 
 impl ForwardMeshFactory {
     pub(super) fn new(
-        device: &wgpu::Device,
         scene_layouts: &[wgpu::BindGroupLayout; 2],
         forward_bgl: Option<&wgpu::BindGroupLayout>,
         lighting_bgl: &wgpu::BindGroupLayout,
-        material_bgl: &wgpu::BindGroupLayout,
     ) -> Self {
-        let layouts = std::array::from_fn(|variant| {
+        Self {
+            scene: scene_layouts.clone(),
+            forward: forward_bgl.cloned(),
+            lighting: lighting_bgl.clone(),
+        }
+    }
+
+    pub(super) fn layouts(
+        &self,
+        device: &wgpu::Device,
+        material: &wgpu::BindGroupLayout,
+    ) -> [wgpu::PipelineLayout; 2] {
+        std::array::from_fn(|variant| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_pbr3d_layout"),
                 bind_group_layouts: &[
-                    Some(&scene_layouts[variant]),
-                    forward_bgl,
-                    Some(lighting_bgl),
-                    Some(material_bgl),
+                    Some(&self.scene[variant]),
+                    self.forward.as_ref(),
+                    Some(&self.lighting),
+                    Some(material),
                 ],
                 immediate_size: 0,
             })
-        });
-        Self { layouts }
+        })
     }
 
     pub(super) fn make(
-        &self,
         device: &wgpu::Device,
+        layouts: &[wgpu::PipelineLayout; 2],
         shaders: &[wgpu::ShaderModule; 2],
         format: wgpu::TextureFormat,
         msaa4_available: bool,
@@ -88,7 +99,7 @@ impl ForwardMeshFactory {
                         device,
                         wgpu::RenderPipelineDescriptor {
                             label: Some("phi_pbr3d_pipeline"),
-                            layout: Some(&self.layouts[variant]),
+                            layout: Some(&layouts[variant]),
                             vertex: wgpu::VertexState {
                                 module: shader,
                                 entry_point: Some("vs_main"),
