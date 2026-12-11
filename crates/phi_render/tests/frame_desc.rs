@@ -72,6 +72,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     assert_eq!(
         frame.camera_2d,
         Camera2DDesc {
+            layer_mask: Default::default(),
             position: camera_2d.position,
             half_height: camera_2d.half_height,
             clear_color: camera_2d.clear_color,
@@ -171,6 +172,7 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
     let frame = FrameDesc::extract(&world);
 
     let desc = |transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+        layer_bit: 1,
         transform,
         shape: sprite.shape,
         color: sprite.color,

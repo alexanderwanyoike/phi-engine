@@ -32,7 +32,11 @@ pub(crate) fn draw_sprites(
 ) -> Result<(), CpuRenderError> {
     let camera = frame.camera_2d;
     let units_per_pixel = 2.0 * camera.half_height.max(0.001) / scene.height as f32;
-    for sprite in &frame.sprites {
+    for sprite in frame
+        .sprites
+        .iter()
+        .filter(|sprite| camera.layer_mask.includes(sprite.layer_bit))
+    {
         let centre = Vec2::new(scene.width as f32, scene.height as f32) * 0.5
             + (sprite.transform.position - camera.position) * Vec2::new(1.0, -1.0)
                 / units_per_pixel;

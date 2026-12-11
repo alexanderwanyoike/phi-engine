@@ -59,7 +59,12 @@ impl SpriteBatch {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
             runs: Vec::new(),
         };
-        for sprite in frame.sprites.iter().take(MAX_SPRITES) {
+        for sprite in frame
+            .sprites
+            .iter()
+            .filter(|sprite| frame.camera_2d.layer_mask.includes(sprite.layer_bit))
+            .take(MAX_SPRITES)
+        {
             let (kind, uv_rect) = match sprite.image {
                 None => (SpriteKind::Shape, [0.0, 0.0, 1.0, 1.0]),
                 Some(handle) => {

@@ -47,6 +47,7 @@ impl FrameDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
                 clear_color: camera_2d.clear_color,
+                layer_mask: camera_2d.layers,
             },
             camera_3d: Camera3DDesc {
                 position: camera_3d.position,
@@ -180,15 +181,19 @@ fn meshes(
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
                 not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
                 skin,
-                layer_bit: world
-                    .get_component::<ViewLayer>(entity)
-                    .copied()
-                    .unwrap_or_default()
-                    .bit(),
+                layer_bit: layer_bit(world, entity),
             })
         })
         .collect();
     (meshes, joint_matrices)
+}
+
+fn layer_bit(world: &World, entity: Entity) -> u32 {
+    world
+        .get_component::<ViewLayer>(entity)
+        .copied()
+        .unwrap_or_default()
+        .bit()
 }
 
 fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {
@@ -208,6 +213,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     image: sprite.image,
                     region: sprite.region,
                     filter: sprite.filter,
+                    layer_bit: layer_bit(world, entity),
                 },
             ))
         })
