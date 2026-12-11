@@ -112,6 +112,10 @@ fn feedback_reports_the_camera_target_and_entity_path_once() {
         for _ in 0..3 {
             renderer.render_to_rgba8(&frame, None).unwrap();
         }
+        let mut inactive = frame.clone();
+        inactive.views.clear();
+        renderer.render_to_rgba8(&inactive, None).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
     });
     let message = String::from_utf8(log.lock().unwrap().clone()).unwrap();
     let expected = "Texture camera \"PortalCamera\" draws into render texture \"map\" and also sees \"Portal/Panel\", which shows it. Put \"Portal/Panel\" on a view layer that the camera does not draw.";
