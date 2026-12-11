@@ -10,7 +10,7 @@ pub use phi_render::ShaderError;
 use phi_scene::GameShaderSource;
 use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
 
-use diagnostics::{composition_error, signature_error, syntax_error, validation_error};
+use diagnostics::{syntax_error, ShaderDiagnostics};
 use engine_modules::{module_path, ShaderResolver};
 
 /// A forward mesh shader uses the rigid or skinned vertex layout.
@@ -31,7 +31,10 @@ impl ComposedShader {
     }
 }
 
-fn surface_hook(shader: &GameShaderSource, features: &wesl::Features) -> Result<bool, ShaderError> {
+fn active_syntax(
+    shader: &GameShaderSource,
+    features: &wesl::Features,
+) -> Result<TranslationUnit, ShaderError> {
     let mut syntax = shader
         .source()
         .parse::<TranslationUnit>()
@@ -44,6 +47,15 @@ fn surface_hook(shader: &GameShaderSource, features: &wesl::Features) -> Result<
             None => ShaderError::at_file(shader.path(), diagnostic.to_string()),
         }
     })?;
+    wesl::pass::retarget_idents(&mut syntax);
+    Ok(syntax)
+}
+
+fn surface_hook(
+    shader: &GameShaderSource,
+    syntax: &TranslationUnit,
+    diagnostics: &ShaderDiagnostics<'_>,
+) -> Result<bool, ShaderError> {
     let mut surface = false;
     for declaration in &syntax.global_declarations {
         match declaration.node() {
@@ -52,7 +64,7 @@ fn surface_hook(shader: &GameShaderSource, features: &wesl::Features) -> Result<
                 match name.as_str() {
                     "surface" => {
                         if function.parameters.len() != 1 || function.return_type.is_none() {
-                            return Err(signature_error(shader));
+                            return Err(diagnostics.signature_error());
                         }
                         surface = true;
                     }
@@ -118,7 +130,10 @@ pub fn compose_game_shader(
     features.set("skinned", skinned);
     features.set("shadow_depth", false);
 
-    let has_surface = surface_hook(shader, &features)?;
+    let syntax = active_syntax(shader, &features)?;
+    let diagnostics = ShaderDiagnostics::new(shader, &syntax);
+    wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
+    let has_surface = surface_hook(shader, &syntax, &diagnostics)?;
     let resolver = ShaderResolver::new(shader, shim(has_surface));
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
@@ -126,12 +141,11 @@ pub fn compose_game_shader(
     compiler.options.visibility = false;
     let composed = compiler
         .compile_module(&module_path("phi", &["material", "forward"]))
-        .map_err(|error| composition_error(shader, error))?;
+        .map_err(|error| diagnostics.composition_error(error))?;
     let wgsl = composed.to_string();
     let map = composed.sourcemap.as_ref();
     let module = naga::front::wgsl::parse_str(&wgsl).map_err(|error| {
-        validation_error(
-            shader,
+        diagnostics.validation_error(
             &wgsl,
             map,
             error.labels().filter_map(|(span, _)| span.to_range()),
@@ -151,8 +165,7 @@ pub fn compose_game_shader(
             message.push_str(&next.to_string());
             cause = next.source();
         }
-        validation_error(
-            shader,
+        diagnostics.validation_error(
             &wgsl,
             map,
             error.spans().filter_map(|(span, _)| span.to_range()),
