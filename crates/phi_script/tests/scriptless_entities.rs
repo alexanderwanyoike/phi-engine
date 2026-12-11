@@ -12,7 +12,7 @@ use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 const ENTITIES: usize = 4_000;
 const FRAMES: u32 = 20;
-const RUNS: usize = 3;
+const RUNS: usize = 5;
 
 fn attach(app: &mut App, entity: Entity, component: &str) {
     app.world.insert_component(
@@ -45,31 +45,32 @@ fn app(scripted: bool) -> App {
     app
 }
 
-/// The best time of the frames after the first, in which the scripts start.
-fn best_frames_time(scripted: bool) -> Duration {
-    (0..RUNS)
-        .map(|_| {
-            let mut app = app(scripted);
-            app.step_frames(2, 1.0 / 60.0);
-            let start = Instant::now();
-            app.step_frames(FRAMES, 1.0 / 60.0);
-            let elapsed = start.elapsed();
-            let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-            assert_eq!(runtime.last_error(), None);
-            elapsed
-        })
-        .min()
-        .unwrap()
+/// The time of the frames after the first two, in which the scripts start.
+fn frames_time(scripted: bool) -> Duration {
+    let mut app = app(scripted);
+    app.step_frames(2, 1.0 / 60.0);
+    let start = Instant::now();
+    app.step_frames(FRAMES, 1.0 / 60.0);
+    let elapsed = start.elapsed();
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.last_error(), None);
+    elapsed
 }
 
 #[test]
 fn entities_without_scripts_do_not_slow_the_hook_pass() {
-    let plain = best_frames_time(false);
-    let scripted = best_frames_time(true);
-    // In a debug build the scripted scene took about 3.7 times as long. Before, the hook pass
-    // copied the component list of each entity, so it took about 1.5 times as long.
+    // The runs alternate, so a slow period of the machine affects both scenes.
+    let (plain, scripted) =
+        (0..RUNS).fold((Duration::MAX, Duration::MAX), |(plain, scripted), _| {
+            (
+                plain.min(frames_time(false)),
+                scripted.min(frames_time(true)),
+            )
+        });
+    // When the hook pass copied the component list of each entity, the ratio was below 1.6.
+    // A change that makes hookless components cheaper also lowers it.
     assert!(
-        2.5 * plain.as_secs_f64() <= scripted.as_secs_f64(),
+        2.0 * plain.as_secs_f64() <= scripted.as_secs_f64(),
         "{ENTITIES} entities took {plain:?} with no script and {scripted:?} with a script that has no hooks"
     );
 }
