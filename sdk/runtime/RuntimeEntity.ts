@@ -388,6 +388,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     }
     this.componentNames.set(instance, name);
     this.components.push(instance);
+    this.world[internal.componentAttached](this);
     return instance;
   }
 

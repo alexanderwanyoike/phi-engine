@@ -58,7 +58,7 @@ fn step_with(
             render_textures: vec!["map".to_owned()],
             ..Default::default()
         },
-        live_ids: vec![1],
+        dead_ids: &[],
         new_entities,
         image_sizes: Default::default(),
         prefabs: None,

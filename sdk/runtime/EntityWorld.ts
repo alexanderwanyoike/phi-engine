@@ -1,7 +1,13 @@
 import type { SceneAccessor } from '../scene/SceneAccessor';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { ComponentConstructor } from '../scene/Component';
-import { componentName, markEntityChanged, queueEntityParent, watchEntity } from './internal';
+import {
+  componentAttached,
+  componentName,
+  markEntityChanged,
+  queueEntityParent,
+  watchEntity,
+} from './internal';
 
 /** The scene of the runtime, with the engine calls that an entity needs. */
 export interface EntityWorld extends SceneAccessor {
@@ -15,4 +21,5 @@ export interface EntityWorld extends SceneAccessor {
   log(message: string): void;
   [markEntityChanged](entity: RuntimeEntity): void;
   [watchEntity](entity: RuntimeEntity): void;
+  [componentAttached](entity: RuntimeEntity): void;
 }

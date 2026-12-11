@@ -114,8 +114,10 @@ pub struct StepPayload<'a> {
     pub physics_events: Vec<WirePhysicsEvent>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
-    /// All the entities in the world, so that the scripts can find the removed ones.
-    pub live_ids: Vec<i64>,
+    /// The entities that left the world without a script despawn, such as those that another
+    /// tool removed, and the spawns that Rust refused for a reason other than physics, since
+    /// the last step that the scripts accepted.
+    pub dead_ids: &'a [i64],
     /// The last step failed, so the world may not have its changes.
     pub last_step_failed: bool,
 }
@@ -251,6 +253,17 @@ pub enum RuntimeCommand {
     },
 }
 
+impl RuntimeCommand {
+    /// The script ids of the entities that this command spawns.
+    pub(crate) fn spawn_ids(&self) -> &[i64] {
+        match self {
+            Self::Spawn { local_id, .. } => std::slice::from_ref(local_id),
+            Self::SpawnPrefab(command) => command.local_ids(),
+            _ => &[],
+        }
+    }
+}
+
 /// Gives each new entity an ID in tree order. Returns the data of IDs after `last_accepted_id`.
 /// Entities that scripts add have IDs below zero, so this does not include them.
 pub fn serialize_world_entities<'a>(
@@ -322,14 +335,6 @@ pub fn serialize_world_entities<'a>(
         });
     }
     Ok(out)
-}
-
-pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
-    world
-        .entities()
-        .iter()
-        .filter_map(|entity| world_to_js.get(entity).copied())
-        .collect()
 }
 
 pub(crate) fn script_parent(
