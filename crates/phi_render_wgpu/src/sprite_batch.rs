@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, SpriteDesc};
-use phi_scene::{ImageFilter, TextureLink};
+use phi_scene::{ImageFilter, LayerMask, TextureLink};
 
 pub(crate) const MAX_SPRITES: usize = 16_384;
 
@@ -53,15 +53,21 @@ pub(crate) struct SpriteBatch {
 }
 
 impl SpriteBatch {
-    pub(crate) fn new(frame: &FrameDesc) -> Self {
+    pub(crate) fn new(
+        frame: &FrameDesc,
+        mask: LayerMask,
+        mut include: impl FnMut(usize, &SpriteDesc) -> bool,
+    ) -> Self {
         let mut batch = Self {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
             runs: Vec::new(),
         };
-        for sprite in frame
+        for (_, sprite) in frame
             .sprites
             .iter()
-            .filter(|sprite| frame.camera_2d.layer_mask.includes(sprite.layer_bit))
+            .enumerate()
+            .filter(|(_, sprite)| mask.includes(sprite.layer_bit))
+            .filter(|(index, sprite)| include(*index, sprite))
             .take(MAX_SPRITES)
         {
             let (kind, uv_rect) = match sprite.image {

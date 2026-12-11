@@ -42,7 +42,8 @@ impl FrameDesc {
         let assets = RenderAssets::extract(world);
         let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
         let views = crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
-        let texture_entity_names = texture_entity_names(world, &views, &meshes);
+        let sprites = sprites(world, transform_2d);
+        let texture_entity_names = texture_entity_names(world, &views, &meshes, &sprites);
         Self {
             assets,
             camera_2d: Camera2DDesc {
@@ -76,7 +77,7 @@ impl FrameDesc {
             spot_lights: spot_lights(world, transform_3d),
             meshes,
             joint_matrices,
-            sprites: sprites(world, transform_2d),
+            sprites,
             ui: ui(world),
             debug_lines: world
                 .get_resource::<DebugLines>()
@@ -196,6 +197,7 @@ fn texture_entity_names(
     world: &World,
     views: &[crate::ViewDesc],
     meshes: &[MeshInstanceDesc],
+    sprites: &[SpriteDesc],
 ) -> HashMap<Entity, String> {
     views
         .iter()
@@ -203,6 +205,11 @@ fn texture_entity_names(
         .chain(meshes.iter().filter_map(|mesh| {
             mesh.material.render_texture_links().next()?;
             mesh.entity
+        }))
+        .chain(sprites.iter().filter_map(|sprite| {
+            matches!(sprite.image, Some(phi_scene::TextureLink::Render(_)))
+                .then_some(sprite.entity)
+                .flatten()
         }))
         .map(|entity| {
             let mut path: Vec<_> = std::iter::once(entity)
@@ -237,6 +244,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
             Some((
                 entity.to_u64(),
                 SpriteDesc {
+                    entity: Some(entity),
                     transform: sprite_transform(world, entity, global),
                     shape: sprite.shape,
                     color: sprite.color,

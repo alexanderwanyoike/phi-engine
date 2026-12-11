@@ -1,9 +1,11 @@
-use phi_core::{Color, Transform2D};
+use phi_core::{Color, Entity, Transform2D};
 use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D, TextureLink};
 
 /// A visible 2D shape of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpriteDesc {
+    /// The live entity, or None for a synthetic sprite.
+    pub entity: Option<Entity>,
     pub transform: Transform2D,
     pub shape: Shape2D,
     pub color: Color,

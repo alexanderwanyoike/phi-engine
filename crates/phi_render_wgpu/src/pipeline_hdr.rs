@@ -150,6 +150,7 @@ pub struct HdrPipeline {
     pass_3d: Pass3D,
     render_textures: crate::render_texture_targets::RenderTextureTargets,
     texture_forward: Option<wgpu::BindGroup>,
+    texture_feedback: crate::texture_feedback::TextureFeedback,
     output_size: (u32, u32),
 
     camera_2d: Camera2DResources,
@@ -417,8 +418,8 @@ impl HdrPipeline {
         let sprites = SpritePass::new(
             device,
             &shaders,
-            &scene_layout,
-            scene_bind_groups(&cam_bgl, forward_bgl),
+            &cam_bgl,
+            forward_bgl,
             target_config.format,
             forward_2d_depth,
             msaa4_available,
@@ -548,6 +549,7 @@ impl HdrPipeline {
             pass_3d,
             render_textures: crate::render_texture_targets::RenderTextureTargets::new(device),
             texture_forward,
+            texture_feedback: Default::default(),
             output_size: (width, height),
             camera_2d,
             pp_buf,
@@ -657,6 +659,7 @@ mod fxaa_pass;
 mod render_targets;
 mod scene_attachments;
 mod scene_pass;
+mod texture_views;
 
 #[cfg(test)]
 mod tests;

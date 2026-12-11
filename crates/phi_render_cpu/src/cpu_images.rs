@@ -107,6 +107,7 @@ mod tests {
         let assets = server.assets::<Image>();
         let mut images = CpuImages::default();
         let mut sprite = SpriteDesc {
+            entity: None,
             layer_bit: 1,
             transform: Transform2D::default(),
             shape: Shape2D::Quad,

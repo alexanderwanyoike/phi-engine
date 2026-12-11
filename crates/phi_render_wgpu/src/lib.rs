@@ -5,6 +5,7 @@ mod camera_2d_resources;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
+mod frame_textures;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
@@ -36,6 +37,7 @@ mod sprite_pass;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod texture_feedback;
 mod texture_store;
 mod tonemap_bindings;
 mod ui_pass;

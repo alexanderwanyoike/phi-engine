@@ -61,6 +61,7 @@ impl RenderTextureTarget {
         &self,
         encoder: &'a mut wgpu::CommandEncoder,
         clear: wgpu::Color,
+        depth: bool,
     ) -> wgpu::RenderPass<'a> {
         encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_texture_camera_pass"),
@@ -73,7 +74,7 @@ impl RenderTextureTarget {
                     store: wgpu::StoreOp::Store,
                 },
             })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            depth_stencil_attachment: depth.then_some(wgpu::RenderPassDepthStencilAttachment {
                 view: &self.depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
@@ -147,7 +148,7 @@ impl RenderTextureTargets {
             }
             let target = RenderTextureTarget::new(device, size, format(level));
             // A declared texture is sampleable before the first camera is active.
-            drop(target.begin(encoder, wgpu::Color::BLACK));
+            drop(target.begin(encoder, wgpu::Color::BLACK, true));
             self.targets.insert(desc.id, target);
         }
         Ok(())

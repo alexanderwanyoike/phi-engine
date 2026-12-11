@@ -79,12 +79,12 @@ impl SpriteBindings {
         }
     }
 
-    pub(crate) fn prepare(
+    pub(crate) fn prepare<'a>(
         &mut self,
         device: &wgpu::Device,
         textures: &TextureStore,
         targets: &RenderTextureTargets,
-        runs: &[SpriteRun],
+        runs: impl Iterator<Item = &'a SpriteRun>,
     ) -> Result<(), RenderError> {
         self.groups.retain(|(link, _), binding| {
             matches!(texture_view(textures, targets, *link), Ok(Some(view)) if *view == binding.view)

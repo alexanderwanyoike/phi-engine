@@ -5,13 +5,13 @@ use phi_render::{
 };
 
 use crate::ambient_occlusion::AoPass;
+use crate::frame_textures::FrameTextures;
 use crate::lighting_bindings::LightingBindings;
 use crate::material_bindings::MaterialBindings;
-use crate::render_texture_targets::RenderTextureTargets;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
-use crate::{ImageColorSpace, RenderError, TextureStore};
+use crate::{ImageColorSpace, RenderError};
 use phi_core::Entity;
 use phi_render::Msaa;
 use phi_scene::{CameraClear, TextureLink};
@@ -67,11 +67,9 @@ pub struct Pass3D {
 
     meshes: MeshStore,
     skin_warnings: SkinningWarnings,
-    feedback: texture_feedback::TextureFeedback,
 }
 
 mod constructor;
-mod texture_feedback;
 mod view_resources;
 
 struct ForwardPipelines {
@@ -81,12 +79,11 @@ struct ForwardPipelines {
 
 pub(crate) struct PreparedViews {
     pub(crate) main: Vec<MeshDrawRange>,
-    pub(crate) textures: Vec<PreparedTextureView>,
+    pub(crate) textures: HashMap<Entity, PreparedTextureView>,
 }
 
 pub(crate) struct PreparedTextureView {
     pub(crate) entity: Entity,
-    pub(crate) target: phi_scene::RenderTextureId,
     pub(crate) clear: CameraClear,
     ranges: Vec<MeshDrawRange>,
 }
@@ -120,8 +117,7 @@ impl Pass3D {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         size: (u32, u32),
-        textures: &mut TextureStore,
-        targets: &RenderTextureTargets,
+        textures: &mut FrameTextures<'_>,
     ) -> Result<PreparedViews, RenderError> {
         self.meshes.prepare(device, frame);
         let aspect = size.0 as f32 / size.1 as f32;
@@ -196,13 +192,13 @@ impl Pass3D {
 
         let mut prepared = PreparedViews {
             main: batches.ranges,
-            textures: Vec::with_capacity(frame.views.len()),
+            textures: HashMap::with_capacity(frame.views.len()),
         };
         for view in &frame.views {
             let ViewCamera::ThreeD(camera) = view.camera else {
                 continue;
             };
-            let (width, height) = targets.get(view.target)?.size();
+            let (width, height) = textures.targets.get(view.target)?.size();
             let projection = match camera.projection(width as f32 / height as f32) {
                 Ok(projection) => projection,
                 Err(error) => {
@@ -220,7 +216,7 @@ impl Pass3D {
                     mask: camera.camera.layer_mask,
                     include_shadow_casters: false,
                 },
-                |index, mesh| !self.feedback.skip_mesh(frame, view, index, mesh),
+                |index, mesh| !textures.feedback.skip_mesh(frame, view, index, mesh),
             );
             let buffers = self.views.entry(view.entity).or_insert_with(|| {
                 ViewResources::new(
@@ -245,18 +241,20 @@ impl Pass3D {
                 &uniform,
                 &batches,
             );
-            prepared.textures.push(PreparedTextureView {
-                entity: view.entity,
-                target: view.target,
-                clear: camera.clear,
-                ranges: batches.ranges,
-            });
+            prepared.textures.insert(
+                view.entity,
+                PreparedTextureView {
+                    entity: view.entity,
+                    clear: camera.clear,
+                    ranges: batches.ranges,
+                },
+            );
         }
 
         let ranges = prepared
             .main
             .iter()
-            .chain(prepared.textures.iter().flat_map(|view| &view.ranges))
+            .chain(prepared.textures.values().flat_map(|view| &view.ranges))
             .filter(|draw| draw.pass.visible);
         for range in ranges.clone() {
             for link in [range.pass.maps.base, range.pass.maps.emissive]
@@ -266,7 +264,7 @@ impl Pass3D {
                 let TextureLink::Image(handle) = link else {
                     continue;
                 };
-                textures.upload(
+                textures.images.upload(
                     device,
                     queue,
                     &frame.assets.images,
@@ -275,8 +273,12 @@ impl Pass3D {
                 )?;
             }
         }
-        self.materials
-            .prepare(device, textures, targets, ranges.map(|draw| draw.pass.maps))?;
+        self.materials.prepare(
+            device,
+            textures.images,
+            textures.targets,
+            ranges.map(|draw| draw.pass.maps),
+        )?;
         Ok(prepared)
     }
 

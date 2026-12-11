@@ -1,7 +1,7 @@
-use phi_render::{Camera2DDesc, FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS};
+use phi_render::{Camera2DDesc, FrameDesc, RenderLevel, ViewCamera, BLOOM_FILTER_RADIUS};
 use phi_ui::UiFonts;
 
-use crate::{ui_target::UiTarget, RenderError};
+use crate::{frame_textures::FrameTextures, ui_target::UiTarget, RenderError};
 
 use super::{BloomParams, HdrPipeline, PostProcessUniform, SceneAttachments, HDR_BLOOM_SUM_LIMIT};
 
@@ -107,23 +107,25 @@ impl HdrPipeline {
             self.output_size,
             self.target_config.level,
         )?;
-        let sprites = self.sprites.prepare(
-            device,
-            queue,
-            frame,
-            &mut self.textures,
-            &self.render_textures,
-        )?;
+        let mut textures = FrameTextures {
+            images: &mut self.textures,
+            targets: &self.render_textures,
+            feedback: &mut self.texture_feedback,
+        };
+        let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
         self.pass_3d.retain_texture_views(&frame.views);
-        let prepared = (!frame.meshes.is_empty() || !frame.views.is_empty())
+        let has_3d_view = frame
+            .views
+            .iter()
+            .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
+        let prepared = (!frame.meshes.is_empty() || has_3d_view)
             .then(|| {
                 self.pass_3d.prepare(
                     device,
                     queue,
                     frame,
                     (self.targets.width, self.targets.height),
-                    &mut self.textures,
-                    &self.render_textures,
+                    &mut textures,
                 )
             })
             .transpose()?;
@@ -134,24 +136,10 @@ impl HdrPipeline {
         if let Some(views) = &prepared {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
             self.pass_3d.update_sky_light(&mut encoder);
-            for view in &views.textures {
-                let target = self.render_textures.get(view.target)?;
-                let clear = match view.clear {
-                    phi_scene::CameraClear::Sky => wgpu::Color::BLACK,
-                    phi_scene::CameraClear::Color(color) => wgpu::Color {
-                        r: color.r as f64,
-                        g: color.g as f64,
-                        b: color.b as f64,
-                        a: color.a as f64,
-                    },
-                };
-                let mut pass = target.begin(&mut encoder, clear);
-                self.pass_3d
-                    .draw_texture(&mut pass, view, self.texture_forward.as_ref());
-            }
-            if let Some(ranges) = draw_ranges {
-                self.pass_3d.draw_ao(&mut encoder, ranges);
-            }
+        }
+        self.draw_texture_views(&mut encoder, frame, prepared.as_ref(), &sprites)?;
+        if let Some(ranges) = draw_ranges {
+            self.pass_3d.draw_ao(&mut encoder, ranges);
         }
 
         if standard {
@@ -160,9 +148,9 @@ impl HdrPipeline {
             } else {
                 &self.targets.scene_view
             };
-            self.render_standard_scene(&mut encoder, scene_view, draw_ranges, &sprites);
+            self.render_standard_scene(&mut encoder, scene_view, draw_ranges, &sprites.main);
         } else {
-            self.render_full_scene(&mut encoder, frame, draw_ranges, &sprites);
+            self.render_full_scene(&mut encoder, frame, draw_ranges, &sprites.main);
         }
 
         if bloom_enabled {

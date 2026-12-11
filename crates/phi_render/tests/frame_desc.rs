@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use phi_core::{App, Color, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{App, Color, Entity, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_render::{
     Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
 };
@@ -132,12 +132,13 @@ fn a_world_with_no_cameras_no_sun_no_environment_and_no_settings_gives_the_defau
     assert!(frame.ui.texts.is_empty());
 }
 
-fn spawn_sprite(world: &mut World, transform: Option<Transform2D>, sprite: Sprite2D) {
+fn spawn_sprite(world: &mut World, transform: Option<Transform2D>, sprite: Sprite2D) -> Entity {
     let entity = world.spawn();
     world.insert_component(entity, sprite);
     if let Some(transform) = transform {
         world.insert_component(entity, transform);
     }
+    entity
 }
 
 #[test]
@@ -157,8 +158,8 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         shape: Shape2D::Diamond,
         ..Default::default()
     };
-    spawn_sprite(&mut world, Some(high), glow);
-    spawn_sprite(&mut world, Some(low), plain);
+    let high_entity = spawn_sprite(&mut world, Some(high), glow);
+    let low_entity = spawn_sprite(&mut world, Some(low), plain);
     spawn_sprite(
         &mut world,
         Some(Transform2D::default()),
@@ -171,7 +172,8 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
 
     let frame = FrameDesc::extract(&world);
 
-    let desc = |transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+    let desc = |entity, transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+        entity: Some(entity),
         layer_bit: 1,
         transform,
         shape: sprite.shape,
@@ -181,7 +183,10 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         region: sprite.region,
         filter: sprite.filter,
     };
-    assert_eq!(frame.sprites, vec![desc(low, plain), desc(high, glow)]);
+    assert_eq!(
+        frame.sprites,
+        vec![desc(low_entity, low, plain), desc(high_entity, high, glow)]
+    );
 }
 
 #[test]
