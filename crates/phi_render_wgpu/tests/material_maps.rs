@@ -17,6 +17,8 @@ use phi_scene::{
 use serde_json::json;
 
 const FILE: &str = "assets/models/maps.glb";
+const BASE: &str = "assets/base.png";
+const EMISSIVE: &str = "assets/emissive.png";
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 180;
 
@@ -34,8 +36,12 @@ fn world(map: Map) -> World {
             root["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"] = json!([0, 0, 0, 1]);
         }
     }
+    model_world(glb::glb(root, bin))
+}
+
+fn model_world(bytes: Vec<u8>) -> World {
     let reader = MemoryReader::default();
-    reader.insert(FILE, glb::glb(root, bin)).unwrap();
+    reader.insert(FILE, bytes).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(FILE).unwrap();
@@ -198,20 +204,17 @@ fn opaque_instances_of_the_same_mesh_do_not_share_different_maps() {
     }
 }
 
-fn world_from_file(map: Map, prefab: bool) -> World {
-    const BASE: &str = "assets/base.png";
-    const EMISSIVE: &str = "assets/emissive.png";
-    const PREFAB: &str = "prefabs/mapped.pfb";
+fn map_reader(base: [u8; 8], emissive: [u8; 8]) -> MemoryReader {
     let reader = MemoryReader::default();
+    reader.insert(BASE, material_maps::png(base)).unwrap();
     reader
-        .insert(BASE, material_maps::png([255, 0, 0, 255, 0, 255, 0, 255]))
+        .insert(EMISSIVE, material_maps::png(emissive))
         .unwrap();
     reader
-        .insert(
-            EMISSIVE,
-            material_maps::png([0, 0, 255, 255, 255, 255, 0, 255]),
-        )
-        .unwrap();
+}
+
+fn world_from_file(reader: MemoryReader, map: Map, prefab: bool) -> World {
+    const PREFAB: &str = "prefabs/mapped.pfb";
     let mut server = AssetServer::new(reader);
     server.add_loader(ImageLoader);
     let base = server.load::<Image>(BASE).unwrap();
@@ -269,7 +272,11 @@ fn scene_and_prefab_image_files_draw_both_maps_on_each_gpu_level() {
         assert_eq!(renderer.caps().level, level);
         for prefab in [false, true] {
             for map in [Map::Base, Map::Emissive] {
-                let frame = FrameDesc::extract(&world_from_file(map, prefab));
+                let reader = map_reader(
+                    [255, 0, 0, 255, 0, 255, 0, 255],
+                    [0, 0, 255, 255, 255, 255, 0, 255],
+                );
+                let frame = FrameDesc::extract(&world_from_file(reader, map, prefab));
                 assert_eq!(frame.meshes.len(), 1);
                 assert!(frame.meshes[0].material.base_color_texture.is_some());
                 assert!(frame.meshes[0].material.emissive_texture.is_some());
