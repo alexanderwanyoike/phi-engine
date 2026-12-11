@@ -53,6 +53,12 @@ impl PhysicsWorld3D {
             rotation: world_rotation,
             scale: Vec3::ONE,
         }) * local_pose;
+        // Like Godot's move_and_slide (MIT), a move that does not go up keeps its velocity along
+        // the floor, and a floor contact removes only the vertical velocity. A slide on a floor
+        // normal turns an uphill velocity down, and a shape-cast normal can tilt by 20 degrees on
+        // a flat floor. Either one leaves vertical velocity that turns off the ground snap and
+        // prediction of the next move, or a horizontal drift after a landing on a slope.
+        let grounded_move = request.velocity.y <= 0.0;
         let controller = KinematicCharacterController {
             offset: CharacterLength::Absolute(settings.safe_margin),
             max_slope_climb_angle: settings.floor_max_angle,
@@ -62,7 +68,7 @@ impl PhysicsWorld3D {
                 min_width: CharacterLength::Absolute(settings.min_step_width),
                 include_dynamic_bodies: true,
             }),
-            snap_to_ground: (settings.floor_snap_length > 0.0 && request.velocity.y <= 0.0)
+            snap_to_ground: (settings.floor_snap_length > 0.0 && grounded_move)
                 .then_some(CharacterLength::Absolute(settings.floor_snap_length)),
             ..Default::default()
         };
@@ -80,6 +86,7 @@ impl PhysicsWorld3D {
             collisions: Vec::new(),
         };
         let floor_threshold = floor_dot(settings.floor_max_angle);
+        let mut floor_contact = false;
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -88,14 +95,18 @@ impl PhysicsWorld3D {
             rapier_math::vector(request.velocity * request.fixed_dt),
             |collision| {
                 let normal = Vec3::from_array(collision.hit.normal1.to_array());
-                if normal.y >= floor_threshold {
+                let floor = normal.y >= floor_threshold;
+                if floor {
                     output.floor_normal = Some(normal);
+                    floor_contact = true;
                 } else if normal.y <= -floor_threshold {
                     output.on_ceiling = true;
                 } else {
                     output.wall_normal = Some(normal);
                 }
-                slide_velocity(&mut output.velocity, normal);
+                if !(floor && grounded_move) {
+                    slide_velocity(&mut output.velocity, normal);
+                }
                 output.collisions.push(SlideCollision3D {
                     entity: Entity::from_u64(pipeline.colliders[collision.handle].user_data as u64),
                     point: Vec3::from_array(collision.hit.witness1.to_array()),
@@ -104,7 +115,7 @@ impl PhysicsWorld3D {
             },
         );
         output.position += Vec3::from_array(movement.translation.to_array());
-        if movement.grounded && output.floor_normal.is_none() && request.velocity.y <= 0.0 {
+        if movement.grounded && output.floor_normal.is_none() && grounded_move {
             let end = Pose::from_translation(movement.translation) * pose;
             let contact_distance = settings.safe_margin + controller.normal_nudge_factor;
             if let Some(floor) = find_floor_contact(
@@ -118,9 +129,12 @@ impl PhysicsWorld3D {
                 output.floor_normal = Some(floor.normal);
                 // Ground prediction can precede actual contact. Only a contact removes velocity.
                 if floor.distance <= contact_distance {
-                    slide_velocity(&mut output.velocity, floor.normal);
+                    floor_contact = true;
                 }
             }
+        }
+        if floor_contact && grounded_move {
+            output.velocity.y = 0.0;
         }
         let character = self
             .bodies
