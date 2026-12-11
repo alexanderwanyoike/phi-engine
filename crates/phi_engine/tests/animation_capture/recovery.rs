@@ -1,7 +1,7 @@
-use super::{animated_glb, animation, glb, posed_strip, skin, start};
+use super::{animated_glb, animated_glb_with_bend, animation, glb, posed_strip, skin, start};
 use phi_animation::AnimationPlugin;
 use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
-use phi_core::{App, Name, Vec3};
+use phi_core::{App, Name, Quat, Transform3D, Vec3};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{spawn_model, GlobalTransform3D, ModelInstanceNode, ScenePlugin};
 use serde_json::json;
@@ -21,7 +21,7 @@ fn app_with_external(bytes: Vec<u8>) -> (App, MemoryReader) {
 }
 
 #[test]
-fn rpc_reuses_an_external_clip_during_and_after_failed_reload() {
+fn rpc_waits_for_a_failed_reload_and_reuses_the_last_good_clip() {
     let (mut app, reader) = app_with_external(animated_glb());
     let folder = tempfile::tempdir().unwrap();
     let mut rpc = RpcDispatcher::new(640, 400, ProjectFolder::new(folder.path()));
@@ -42,20 +42,6 @@ fn rpc_reuses_an_external_clip_during_and_after_failed_reload() {
         .unwrap()
         .reload(path.file());
     assert_eq!(play(&mut rpc, &mut app, "Bend").unwrap()["time"], 0.25);
-    assert_eq!(
-        app.world
-            .get_resource::<AssetServer>()
-            .unwrap()
-            .state(&path),
-        Some(&LoadState::Loading)
-    );
-    let loading = play(&mut rpc, &mut app, "New").unwrap_err();
-    assert!(
-        loading.contains("Wait for the load to finish."),
-        "{loading}"
-    );
-
-    app.world.get_resource_mut::<AssetServer>().unwrap().poll();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert!(matches!(server.state(&path), Some(LoadState::Failed(_))));
     assert_eq!(play(&mut rpc, &mut app, "Bend").unwrap()["time"], 0.25);
@@ -63,6 +49,72 @@ fn rpc_reuses_an_external_clip_during_and_after_failed_reload() {
     assert!(
         failed.contains("Animator.play cannot use") && failed.contains(EXTERNAL),
         "{failed}"
+    );
+}
+
+#[test]
+fn rpc_waits_for_a_reloaded_clip_and_uses_its_new_pose() {
+    let (mut app, reader) = app_with_external(animated_glb());
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = RpcDispatcher::new(640, 400, ProjectFolder::new(folder.path()));
+    let id = app.world.query::<phi_scene::Animator>()[0].0.to_u64();
+    let tip = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Tip")
+        .unwrap()
+        .0;
+    let play = |rpc: &mut RpcDispatcher, app: &mut App| {
+        rpc.dispatch(
+            app,
+            "animation.play",
+            json!({
+                "id": id, "clip": "Bend", "from": EXTERNAL, "speed": 0.0, "time": 0.25
+            }),
+        )
+        .unwrap()
+    };
+    let pose = |app: &App| {
+        app.world
+            .get_component::<Transform3D>(tip)
+            .unwrap()
+            .rotation
+    };
+    play(&mut rpc, &mut app);
+    let old = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2 * 0.25);
+    assert!(pose(&app).dot(old).abs() > 0.99999);
+
+    let angle = std::f32::consts::FRAC_PI_3;
+    reader
+        .insert(EXTERNAL, animated_glb_with_bend(angle))
+        .unwrap();
+    let path = AssetPath::new(EXTERNAL).unwrap();
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .reload(path.file());
+    assert_eq!(
+        app.world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .state(&path),
+        Some(&LoadState::Loading)
+    );
+
+    assert_eq!(play(&mut rpc, &mut app)["time"], 0.25);
+    let expected = Quat::from_rotation_z(angle * 0.25);
+    assert!(
+        pose(&app).dot(expected).abs() > 0.99999,
+        "rotation: {:?}",
+        pose(&app)
+    );
+    assert_eq!(
+        app.world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .state(&path),
+        Some(&LoadState::Ready)
     );
 }
 
