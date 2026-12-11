@@ -148,3 +148,52 @@ fn surface( {",
         assert_eq!(error.line.map(|line| line.get()), Some(2));
     }
 }
+
+#[test]
+fn basic_draws_the_builtin_values_and_reports_each_game_material_once() {
+    use phi_render_cpu::CpuRenderer;
+    use std::{
+        io::{self, Write},
+        sync::{Arc, Mutex},
+    };
+
+    struct Log(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Log {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let frame = FrameDesc::extract(&world(GREEN));
+    let mut builtin = frame.clone();
+    for mesh in &mut builtin.meshes {
+        mesh.material.file = None;
+    }
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let output = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(move || Log(output.clone()))
+        .finish();
+    let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).unwrap();
+    tracing::subscriber::with_default(subscriber, || {
+        renderer.render(&frame, None).unwrap();
+        let custom = renderer.rgba().to_vec();
+        renderer.render(&frame, None).unwrap();
+        renderer.render(&builtin, None).unwrap();
+        assert_eq!(custom, renderer.rgba());
+    });
+    let log = String::from_utf8(log.lock().unwrap().clone()).unwrap();
+    assert_eq!(
+        log.matches(&format!("Basic draws {MATERIAL} with its built-in values"))
+            .count(),
+        1,
+        "{log}"
+    );
+}
