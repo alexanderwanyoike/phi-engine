@@ -21,7 +21,7 @@ fn animator(world: &World, id: u64) -> Result<(Entity, &Animator), SceneError> {
 }
 
 fn state(animator: &Animator, length: f32) -> AnimatorState {
-    let Some(main) = &animator.main else {
+    let Some(main) = &animator.base.main else {
         return AnimatorState::idle(&animator.model);
     };
     let time = main.time.min(length);
@@ -43,7 +43,7 @@ fn state(animator: &Animator, length: f32) -> AnimatorState {
 /// Returns an error if the entity has no animator or its active clip is unavailable.
 pub fn animator_state(world: &World, id: u64) -> Result<AnimatorState, SceneError> {
     let (_, animator) = animator(world, id)?;
-    let length = match &animator.main {
+    let length = match &animator.base.main {
         None => 0.0,
         Some(main) => {
             AnimationClip::assets(world)
@@ -193,10 +193,11 @@ pub(crate) fn play(
         }
     }
     let repeated = next
+        .base
         .main
         .as_ref()
         .is_some_and(|main| main.clip == handle && main.name == args.clip);
-    let bound_targets = match next.main.as_mut() {
+    let bound_targets = match next.base.main.as_mut() {
         Some(main)
             if repeated
                 && main.bound_version == version
@@ -224,7 +225,7 @@ pub(crate) fn play(
             binding.matching
         }
     };
-    let main = match next.main.take() {
+    let main = match next.base.main.take() {
         Some(mut main) if repeated => {
             // Godot 4.7 AnimationPlayer restarts the same clip at its end (MIT).
             let default_time = if !main.looped && main.time >= clip.length {
@@ -260,11 +261,11 @@ pub(crate) fn play(
                 bound_version: version,
                 bound_targets,
             };
-            next.begin_transition(old, &main, args.crossfade);
+            next.base.begin_transition(old, &main, args.crossfade);
             main
         }
     };
-    next.main = Some(main);
+    next.base.main = Some(main);
     let result = state(&next, clip.length);
     world.insert_component(entity, next);
     Ok(SceneCommandResult::Animation(result))

@@ -53,6 +53,7 @@ impl WireAnimatorData {
             return Ok(None);
         };
         let clip_label = animator
+            .base
             .main
             .as_ref()
             .and_then(|main| world.get_resource::<AssetServer>()?.path(main.clip))
