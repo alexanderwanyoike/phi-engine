@@ -412,6 +412,11 @@ fn a_wrong_interface_image_value_gives_an_error_at_the_script_call() {
             ["Image.source", "assets/panel.wav", "assets/images/hero.png"],
         ),
         ("BrokenImageSize", ["Image.width", "0", "such as 160"]),
+        ("BrokenImageTint", ["Image.tint.r", "1e+40", "such as 1"]),
+        (
+            "BrokenImageTintUpdate",
+            ["Image.tint.g", "NaN", "such as 1"],
+        ),
     ] {
         let mut app = start("ui_image_invalid");
         add(&mut app, component, serde_json::json!({}));
