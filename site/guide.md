@@ -69,7 +69,7 @@ size = [256, 256]
 
 A texture uses either a window fraction (`scale`, from 0.1 to 2) or a fixed pixel size (`size`). If you set neither, the scale is 1. Do not put `default` in `view_layers`. It is always the first layer. There can be up to 31 extra layers.
 
-Run `phi types` to update the project name types. Give an entity or model a `view_layer` in its scene or prefab file, such as `"portal"`. A camera with `"layers": ["default"]` draws only entities on the default layer. Without a layer list, the camera draws all layers. See [view layers](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#view-layers).
+Run `phi types` to update the project name types. Give an entity or model a `view_layer` in its scene or prefab file, such as `"portal"`. A camera with `"layers": ["default"]` draws only entities on the default layer. Without a layer list, the camera draws all layers. Scripts can set camera and layer data with `get(TextureCamera2D)`, `get(TextureCamera3D)` or `get(ViewLayer)`. See [view layers](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#view-layers).
 
 ## Edit the scene
 

@@ -205,6 +205,8 @@ A texture camera at Z = 4 with the above plane draws the part of the world with 
 
 Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
 
+Use `get(TextureCamera3D)` or `get(TextureCamera2D)` in a script to change a texture camera. The same names select the target and view layers. Main camera changes can also set layers. See [Texture cameras and view layers](SCRIPTING.md#texture-cameras-and-view-layers).
+
 ### Show a render texture on a mesh
 
 Use a named texture in either material map. For example, these fields on a cube show the camera view in the emissive term.

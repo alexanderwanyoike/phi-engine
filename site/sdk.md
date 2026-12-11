@@ -48,7 +48,7 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 | [`Input`](./reference/input/interfaces/InputService.md)              | Ask questions about actions and keys with `Press`. Read axes and mouse input. Request and read the cursor with `Input.setCursor()` and `Input.cursor()`. |
 | [`Game`](./reference/game/interfaces/GameService.md)                 | Pause and resume the game                                                                                                                                |
 | [`Time`](./reference/game/interfaces/TimeService.md)                 | Read the elapsed time and frame number (read-only)                                                                                                       |
-| [`Camera`](./reference/render/interfaces/CameraService.md)           | Move the 2D or 3D camera                                                                                                                                 |
+| [`Camera`](./reference/render/interfaces/CameraService.md)           | Read and move the main cameras. Set view layers.                                                                                                         |
 | [`Audio`](./reference/audio/interfaces/AudioService.md)              | Play a WAV or Ogg sound file                                                                                                                             |
 | [`Environment`](./reference/render/interfaces/EnvironmentService.md) | Change procedural sky light intensity and rotation                                                                                                       |
 | [`PostProcess`](./reference/render/interfaces/PostProcessService.md) | Change bloom, saturation, exposure, tone map and vignette                                                                                                |
@@ -57,14 +57,16 @@ Use `this.entity` to get the entity, and `this.entity.destroy()` to remove it. U
 
 Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the mesh. Both calls give `null` if the entity has no mesh. Read transforms directly with `transform2d` and `transform3d`. Use `getComponent()` for script components.
 
-| Object                                                                                                                  | Use                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`Entity`](./reference/scene/interfaces/Entity.md)                                                                      | Contains transforms, visuals, lights and components |
-| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md) | Set the position, rotation and scale                |
-| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                 | Set the shape and material                          |
-| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                 | Set light colour, strength, radius and shadows      |
-| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                   | Set light colour, range, cone angles and shadows    |
-| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                    | Describe an entity that `scene.spawn()` will make   |
+| Object                                                                                                                                 | Use                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [`Entity`](./reference/scene/interfaces/Entity.md)                                                                                     | Contains transforms, visuals, lights and components |
+| [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md)                | Set the position, rotation and scale                |
+| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                                | Set the shape and material                          |
+| [`TextureCamera2D`](./reference/render/classes/TextureCamera2D.md), [`TextureCamera3D`](./reference/render/classes/TextureCamera3D.md) | Draw a view into a named render texture             |
+| [`ViewLayer`](./reference/render/classes/ViewLayer.md)                                                                                 | Set the view layer of an entity                     |
+| [`PointLight`](./reference/scene/classes/PointLight.md)                                                                                | Set light colour, strength, radius and shadows      |
+| [`SpotLight`](./reference/scene/classes/SpotLight.md)                                                                                  | Set light colour, range, cone angles and shadows    |
+| [`EntityBlueprint`](./reference/scene/interfaces/EntityBlueprint.md)                                                                   | Describe an entity that `scene.spawn()` will make   |
 
 In a transform constructor, blueprint or prefab override, use `position` and `scale` vectors or the corresponding scalar fields. Do not mix vector and scalar forms for the same position or scale.
 

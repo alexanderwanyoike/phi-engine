@@ -20,7 +20,7 @@ Import each name from its module. The package root `phi-engine` exports nothing.
 | `phi-engine/assets`    | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`                                                                                                                                                                                                                                                              |
 | `phi-engine/audio`     | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions`                                                                                                                                                                                                                                                                                                |
 | `phi-engine/physics`   | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions`                                                                                                                                                                          |
-| `phi-engine/render`    | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `RenderTextureName`, `ViewLayerName`, `TextureLink`                                                                                                                                                                                                                             |
+| `phi-engine/render`    | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`                                                                                                                                                             |
 | `phi-engine/ui`        | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings`                                                                                                                                                                                                                        |
 
 A model root with a skin or clips has an Animator. Use `entity.get(Animator.of(modelPath))` to read it and `play('Walk', { loop: true })` to play a clip. Load the optional `from` file before play. Its bone paths must match.
@@ -85,6 +85,28 @@ Use `this.scene.spawnPrefab('prefabs/room.pfb', { parent: this.entity })` to add
 For a prefab with models or images, call `Assets.preload(['prefabs/room.pfb'])` first. When `Assets.isReady('prefabs/room.pfb')` is true, the script can spawn it and read all imported nodes in the same phase.
 
 Read a child's world position, rotation and scale with `worldTransform2d` or `worldTransform3d`. These values come from the start of the phase. Roots show the current local values. `setWorldPosition2d(position)` and `setWorldPosition3d(position)` move the entity after the phase.
+
+## Texture views
+
+Use the names in `phi-names.d.ts` for texture targets and view layers.
+
+```ts
+import { Camera, TextureCamera2D } from 'phi-engine/render';
+import { Component } from 'phi-engine/scene';
+
+export class MapView extends Component {
+  override onStart(): void {
+    const camera = this.get(TextureCamera2D);
+    if (camera) {
+      camera.target = 'map';
+      camera.layers = ['default', 'minimap'];
+    }
+    Camera.set2D(0, 0, { layers: ['default'] });
+  }
+}
+```
+
+Read the main camera with `Camera.main2D` or `Camera.main3D`. Set a sprite or material link to an image path or an object such as `{ renderTexture: 'map' }`.
 
 ## Learn more
 
