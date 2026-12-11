@@ -83,6 +83,31 @@ impl EngineShaders {
 mod tests {
     use super::*;
 
+    fn entry_points(source: &str) -> Vec<(String, wgpu::naga::ShaderStage)> {
+        wgpu::naga::front::wgsl::parse_str(source)
+            .unwrap()
+            .entry_points
+            .into_iter()
+            .map(|entry| (entry.name, entry.stage))
+            .collect()
+    }
+
+    #[test]
+    fn material_forward_template_has_only_forward_entry_points() {
+        use wgpu::naga::ShaderStage::{Fragment, Vertex};
+
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let shaders = EngineShaders::for_level(level).unwrap();
+            for source in shaders.pbr3d {
+                assert_eq!(
+                    entry_points(source),
+                    [("vs_main".into(), Vertex), ("fs_main".into(), Fragment)],
+                    "{level:?} forward template",
+                );
+            }
+        }
+    }
+
     #[test]
     fn selects_the_shader_set_for_the_gpu_level() {
         let full = EngineShaders::for_level(RenderLevel::Full).unwrap();
