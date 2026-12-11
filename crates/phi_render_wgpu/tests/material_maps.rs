@@ -4,6 +4,8 @@
 mod glb;
 #[path = "../../phi_scene/tests/gltf_fixture/material_maps.rs"]
 mod material_maps;
+#[path = "material_maps/skinned.rs"]
+mod skinned;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Quat, Transform3D, Vec3, World};
