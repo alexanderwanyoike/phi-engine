@@ -12,8 +12,9 @@ use phi_core::Entity;
 use rquickjs::{Context, Function, Runtime};
 
 const ENTITIES: u32 = 20_000;
+/// The best run of each key set is compared, so one stall on a loaded CI runner does not fail it.
+const RUNS: usize = 3;
 
-/// Fills a Set with the keys and finds each one. Returns the time in milliseconds.
 const TIME_LOOKUPS: &str = r"
 (keys) => {
   const start = Date.now();
@@ -25,12 +26,14 @@ const TIME_LOOKUPS: &str = r"
 }
 ";
 
-fn lookup_ms(keys: Vec<f64>) -> f64 {
+fn best_lookup_ms(keys: &[f64]) -> f64 {
     let runtime = Runtime::new().expect("a QuickJS runtime");
     let context = Context::full(&runtime).expect("a QuickJS context");
     context.with(|ctx| {
         let time: Function = ctx.eval(TIME_LOOKUPS).expect("the timing function");
-        time.call((keys,)).expect("the lookup time")
+        (0..RUNS)
+            .map(|_| -> f64 { time.call((keys.to_vec(),)).expect("the lookup time") })
+            .fold(f64::INFINITY, f64::min)
     })
 }
 
@@ -49,10 +52,11 @@ fn entity_ids_are_found_as_fast_as_keys_that_hash_well() {
     // Scaling fills the low bits of the mantissa, which even the old hash spreads well.
     let spread_keys: Vec<f64> = entity_ids.iter().map(|id| id * 1.000_000_1).collect();
 
-    let ids_ms = lookup_ms(entity_ids);
-    let spread_ms = lookup_ms(spread_keys);
+    let ids_ms = best_lookup_ms(&entity_ids);
+    let spread_ms = best_lookup_ms(&spread_keys);
 
-    // A 10 ms floor keeps the clock resolution of Date.now from failing a fast machine.
+    // A 10 ms floor keeps the clock resolution of Date.now from failing a fast machine. The
+    // colliding hash was about 70 times slower, so a limit of 4 times keeps a wide margin.
     assert!(
         ids_ms <= 4.0 * spread_ms.max(10.0),
         "{ENTITIES} entity ids took {ids_ms} ms, keys that hash well took {spread_ms} ms"
