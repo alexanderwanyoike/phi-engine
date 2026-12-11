@@ -132,6 +132,16 @@ export class PlaceMarker extends Component {
 }
 ```
 
+### Local Transforms
+
+Each entity has its own `transform2d` and `transform3d`. If you set the transform of an entity to the transform of another entity, the entity gets a copy of its values. A later change to one transform does not move the other entity. Copy the values again in each frame if one entity must follow another.
+
+The values of a transform are getters and setters on its class, so spread, `Object.assign` and `JSON.stringify` copy none of them. To copy a transform, give it to the constructor:
+
+```ts
+const copy = new Transform3D(leader.transform3d);
+```
+
 ### Input in Each Phase
 
 A stick gives a positive Y value when the player pushes it up. To invert only the analog part of an axis in `phi.toml`, set `invert_gamepad_axis = true`. For example, a game that moves forward along negative Z can use:
