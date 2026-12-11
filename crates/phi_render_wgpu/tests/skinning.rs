@@ -5,6 +5,9 @@ use phi_scene::{
     Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, ModelInstance,
 };
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[path = "skinning/game_vertex.rs"]
+mod game_vertex;
 #[path = "../../phi_scene/tests/gltf_fixture/posed_strip.rs"]
 mod posed_strip;
 
