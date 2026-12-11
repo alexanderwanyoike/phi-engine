@@ -8,13 +8,9 @@ export type { ComponentProps } from './ComponentProps';
 export type { EngineData } from './EngineData';
 export type { EngineDataClass } from './EngineDataClass';
 export type { Entity } from './Entity';
-export {
-  Mesh3D,
-  type AlphaMode,
-  type Mesh3DOptions,
-  type TextureMapping,
-  type MeshShape3D,
-} from './Mesh3D';
+export { Mesh3D, type AlphaMode, type MeshShape3D } from './Mesh3D';
+export type { Mesh3DOptions } from './Mesh3DOptions';
+export type { TextureMapping } from './TextureMapping';
 export { PointLight } from './PointLight';
 export type { PrefabPath } from './PrefabPath';
 export type { PrefabSpawnOptions } from './PrefabSpawnOptions';

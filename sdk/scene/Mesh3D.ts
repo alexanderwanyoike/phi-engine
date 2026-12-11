@@ -1,3 +1,5 @@
+import type { Mesh3DOptions } from './Mesh3DOptions';
+import type { TextureMapping } from './TextureMapping';
 import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
 import { copyTextureLink, type TextureLink } from '../render/TextureLink';
 import type { MeshPath } from '../assets/MeshPath';
@@ -7,27 +9,6 @@ import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
 export type AlphaMode = 'opaque' | 'mask' | 'blend';
-
-export type TextureMapping = 'mesh' | 'screen';
-
-export type Mesh3DOptions = Partial<
-  Pick<
-    Mesh3D,
-    | 'albedo'
-    | 'metallic'
-    | 'roughness'
-    | 'emissive'
-    | 'emissiveStrength'
-    | 'alphaMode'
-    | 'alphaCutoff'
-    | 'doubleSided'
-    | 'visible'
-    | 'baseColorTexture'
-    | 'emissiveTexture'
-    | 'textureMapping'
-  >
-> &
-  ({ shape?: MeshShape3D; mesh?: never } | { mesh: MeshPath; shape?: never });
 
 export class Mesh3D {
   declare private readonly engineDataBrand: void;

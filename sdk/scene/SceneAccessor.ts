@@ -9,7 +9,7 @@ import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { ComponentProps } from './ComponentProps';
-import type { Mesh3DOptions } from './Mesh3D';
+import type { Mesh3DOptions } from './Mesh3DOptions';
 import type { PrefabPath } from './PrefabPath';
 import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { PointLight } from './PointLight';
