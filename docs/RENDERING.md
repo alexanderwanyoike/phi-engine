@@ -109,9 +109,9 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
                                 │
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
-│ Stage 5: Interface Pass (sRGB output, no tonemap, no bloom)    │
-│   Draws the shapes and then the text of each `UiDrawList`      │
-│   layer over the picture                                       │
+│ Stage 5: Interface Pass (sRGB, after scene tone map)          │
+│   Draws the graphics and text of each `UiDrawList` layer       │
+│   over the picture                                             │
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -133,7 +133,7 @@ With bloom on, the scene pass writes to a sampleable 8-bit texture before color 
 
 The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects. With the composite pass, grading runs after sprites blend, not inside each fragment. This can change translucent colors when bloom is switched on, even if the scene has no bright area. Full keeps the wider HDR range and stronger bloom.
 
-Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
+Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom. An interface image applies the tone map only to its render texture source.
 
 ## 3D texture cameras
 
@@ -345,7 +345,7 @@ CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon 
 
 ## Basic: Software Rendering
 
-The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, scene tone map, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, scene tone map, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes, images and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
 
 On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
 
@@ -375,7 +375,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface shapes. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -558,14 +558,17 @@ Give the model node the name `body`. The first node named `Tip` in the model tre
 
 `ui_pass.rs` draws the interface draw list of the `FrameDesc` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
 
-- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
-- **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
+- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no graphics and no text, the pass does not start.
+- **Layers**: the pass draws the layers in the order of the draw list. Each layer draws its shapes and images in graphic order, then its text. Adjacent graphics with the same pipeline and texture use one instanced draw. A later layer covers the graphics and text of an earlier layer.
 - **Shapes**: `shaders/ui_shapes.wesl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
-- **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
+- **Images**: `ui_image.wesl` draws an image file or a named render texture in its box. Both GPU levels sample image files as sRGB and render textures as linear colour. The image shader applies the scene exposure and selected tone map to a render texture. It then multiplies the result by the linear tint. The file image skips the tone map. Neither source uses scene grading, bloom or FXAA.
+- **Bindings**: `Texture2DBindings` shares the texture binding code with sprites. The interface uses a smooth filter with edge clamping. A new image version or resized render texture replaces the binding. The image pipeline uses the screen group 0, the shared tone map group 1 and the texture group 2.
+- **Buffers**: shapes and images have separate instance buffers. The pass increases their capacity to the next power of two when they are too small. `phi_ui` limits the number of elements.
+- **Basic**: image files use the original image colours with the tint. A render texture image draws its tint as a rectangle without the texture.
 - **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
 - **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from the frame, which shares the buffers of `UiLayout::text`, and the `FontSystem` from the `UiFonts` that the renderer gets with the frame (see "Interface Text" below).
 - **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
-- **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
+- **WebGL2**: the pass uses uniform buffers, sampled textures and instance vertex buffers. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each draw through the vertex buffer offset.
 
 ### Interface Text
 
