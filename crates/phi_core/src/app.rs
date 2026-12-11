@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::math::{PauseReason, Time};
 use crate::world::World;
 
@@ -14,6 +12,23 @@ pub enum Stage {
     Update,
     PostUpdate,
     Render,
+}
+
+impl Stage {
+    const COUNT: usize = 7;
+
+    #[inline]
+    const fn index(self) -> usize {
+        match self {
+            Stage::Startup => 0,
+            Stage::PreUpdate => 1,
+            Stage::FixedUpdate => 2,
+            Stage::FixedPostUpdate => 3,
+            Stage::Update => 4,
+            Stage::PostUpdate => 5,
+            Stage::Render => 6,
+        }
+    }
 }
 
 type SystemFn = Box<dyn FnMut(&mut World)>;
@@ -32,7 +47,7 @@ pub trait Plugin {
 pub struct App {
     pub world: World,
     plugins: Vec<&'static str>,
-    stages: HashMap<Stage, Vec<SystemFn>>,
+    stages: [Vec<SystemFn>; Stage::COUNT],
     started: bool,
 }
 
@@ -47,7 +62,7 @@ impl App {
         Self {
             world: World::new(),
             plugins: Vec::new(),
-            stages: HashMap::new(),
+            stages: std::array::from_fn(|_| Vec::new()),
             started: false,
         }
     }
@@ -75,7 +90,7 @@ impl App {
     where
         F: FnMut(&mut World) + 'static,
     {
-        self.stages.entry(stage).or_default().push(Box::new(system));
+        self.stages[stage.index()].push(Box::new(system));
         self
     }
 
@@ -151,11 +166,14 @@ impl App {
     }
 
     fn run_stage(&mut self, stage: Stage) {
-        if let Some(mut systems) = self.stages.remove(&stage) {
-            for sys in &mut systems {
-                sys(&mut self.world);
-            }
-            self.stages.insert(stage, systems);
+        let idx = stage.index();
+        if self.stages[idx].is_empty() {
+            return;
         }
+        let mut systems = std::mem::take(&mut self.stages[idx]);
+        for sys in &mut systems {
+            sys(&mut self.world);
+        }
+        self.stages[idx] = systems;
     }
 }
