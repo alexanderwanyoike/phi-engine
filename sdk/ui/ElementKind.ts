@@ -9,4 +9,5 @@ export type ElementKind =
   | 'choice'
   | 'bar'
   | 'icon'
+  | 'image'
   | 'spacer';

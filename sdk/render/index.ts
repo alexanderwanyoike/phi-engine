@@ -8,4 +8,5 @@ export { Environment } from './Environment';
 export type { EnvironmentService } from './EnvironmentService';
 export type { SkyLightPatch } from './SkyLightPatch';
 export type { RenderTextureName } from './RenderTextureName';
+export type { TextureLink } from './TextureLink';
 export type { ViewLayerName } from './ViewLayerName';
