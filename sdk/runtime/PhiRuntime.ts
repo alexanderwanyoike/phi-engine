@@ -1175,6 +1175,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.destroyEntities(new Set(this.entities.values()));
     } finally {
       this.entities.clear();
+      this.scriptedEntities = [];
       this.sharedValues.clear();
       this.changedEntities.clear();
       this.watchedEntities.clear();
