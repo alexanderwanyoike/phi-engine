@@ -432,6 +432,18 @@ Scene files store the component as `spot_light`. Scripts and RPC can create and 
 
 Full and Standard share the direct-light formulas in `material/hooks.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
 
+### Material templates
+
+Cargo composes `material/forward.wesl` and `material/depth.wesl` for Full and Standard with WESL. Each has a variant for skinned meshes. Full also has a depth and normal variant for the AO prepass.
+
+- `material/hooks.wesl` defines the vertex, surface and light types and their default functions. `material/builtin_hooks.wesl` calls the defaults.
+- The forward, shadow and AO passes call the same vertex hook after skinning. `Vertex` gives the world position, normal, smooth normal, UV, colour and clip position. Until the mesh attributes are added, the smooth normal equals the mesh normal, and the colour is white.
+- The forward pass applies the maps and gives the surface hook the material values, world data, mesh UV, vertex colour and screen coordinates. The screen coordinates are pixel coordinates divided by the view size. Time is game time in seconds. The default surface hook returns the material values without changes.
+- Each light that reaches the surface has one call to the light hook. Its input has the light colour times intensity, distance and cone falloff, shadow visibility and the normal-light dot product. The default hook calculates the diffuse and specular terms with these factors. The forward pass adds both terms, then adds indirect light, emissive light and fog as before.
+- The shadow and AO passes do not call the surface hook. The AO pass still tests the base colour map and alpha cutoff.
+
+The built-in material uses these templates on both GPU levels. Basic keeps its existing CPU material. No game shader files load yet.
+
 ## Scene Environment
 
 The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
