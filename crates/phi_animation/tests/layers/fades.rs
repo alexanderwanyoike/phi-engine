@@ -122,10 +122,12 @@ fn frame_times_of_1_30_1_60_and_1_144_give_the_same_simulation_poses() {
         let mut rig = walking();
         aim(&mut rig, 0.3);
         rig.app.step_frames(frames, dt);
-        stop(&mut rig, 0.3);
-        rig.app.step_frames(frames / 5, dt);
+        // Half a second in, the one-second fade out is in its middle.
+        stop(&mut rig, 1.0);
+        rig.app.step_frames(frames, dt);
         poses.push(rig.pose("Arm"));
     }
+    assert_position(poses[0].position, arm_at(0.5));
     assert_eq!(poses[0], poses[1]);
     assert_eq!(poses[1], poses[2]);
 }
