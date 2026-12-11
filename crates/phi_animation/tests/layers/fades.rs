@@ -194,7 +194,7 @@ fn a_stop_needs_a_crossfade_of_zero_or_more() {
             .unwrap_err();
         assert_eq!(
             error.to_string(),
-            format!("The layer upperBody needs a crossfade of 0 seconds or more, such as 0.15. It got {crossfade}.")
+            format!("Animator.stop needs a crossfade of 0 seconds or more for the layer upperBody, such as 0.15. It got {crossfade}.")
         );
         assert_eq!(rig.state().layers[0].clip.as_deref(), Some("Aim"));
     }
