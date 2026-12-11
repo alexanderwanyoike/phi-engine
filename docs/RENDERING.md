@@ -47,9 +47,9 @@ The maximum joint count for a skin on every level is 256. Full requires a dynami
 
 The rigid and skinned shader variants use one vertex step, `mesh_world` in `shaders/mesh_vertex.wesl`. It transforms positions and normals in the forward, shadow and AO passes. The renderers use the sign of the model root world matrix to choose the front face of a skinned mesh, since its own instance transform is identity. The pipelines are created at warm-up.
 
-The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths, for example `assets/surface.png`, or labelled glTF textures such as `assets/crate.glb#Texture0`. The live mesh stores typed image handles. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the loader skips their maps. Full and Standard sample both maps in sRGB and multiply the linear material factors by the sampled colours. Basic ignores the maps and draws the factors.
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths, for example `assets/surface.png`, labelled glTF textures such as `assets/crate.glb#Texture0`, or a render texture name in an object such as `{"render_texture": "portal-view"}`. The live mesh stores a typed image handle or render texture ID. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the loader skips their maps. Full and Standard sample both maps and multiply the linear material factors by the sampled colours. Image file maps use sRGB. A render texture gives linear colour on both GPU levels. Basic ignores the maps and draws the factors.
 
-The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version replaces the cached material bind group. The Pro look texture cards add the other material texture maps.
+The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version or a change in render texture size replaces the cached material bind group. The Pro look texture cards add the other material texture maps.
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
@@ -184,7 +184,31 @@ flowchart TD
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
 - Basic ignores texture views and draws only the main view. The main camera resources and their rendering do not change.
 
-Texture views draw sky and 3D meshes for now. The later cards add view layers, texture links, 2D views and agent capture tools.
+### Show a render texture on a mesh
+
+Use a named texture in either material map. For example, these fields on a cube show the camera view in the emissive term.
+
+```json
+{
+  "shape": "cube",
+  "visible": true,
+  "material": {
+    "albedo": {"r": 0, "g": 0, "b": 0, "a": 1},
+    "metallic": 0,
+    "roughness": 1,
+    "emissive": {"r": 1, "g": 1, "b": 1, "a": 1},
+    "emissive_strength": 1,
+    "emissive_texture": {"render_texture": "portal-view"},
+    "texture_mapping": "screen"
+  }
+}
+```
+
+The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh. Use `screen` to sample both maps at the fragment pixel position divided by the size of the view that draws the mesh. The texture and the view can have different sizes. Render textures use a linear filter and clamp at the edges.
+
+A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time while the feedback continues. Other views can still draw the mesh. Texture cameras can sample targets from earlier views in the draw order.
+
+Texture views draw sky and 3D meshes for now. The later cards add view layers, 2D views and agent capture tools.
 
 ## Frame Description
 
@@ -411,7 +435,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds texture cameras. Old scenes and prefabs have no texture cameras. `scene.export` writes version 19. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds texture cameras, material render texture links and screen mapping. Old scenes and prefabs have no texture cameras and use mesh mapping. `scene.export` writes version 19. A scene with a later version gives an error.
 
 #### Model nodes
 
