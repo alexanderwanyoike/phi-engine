@@ -225,7 +225,9 @@ pub(crate) fn play(
         }
     };
     let main = match next.main.take() {
-        Some(mut main) if repeated => {
+        Some(mut main)
+            if repeated && (args.crossfade == 0.0 || main.looped || main.time < clip.length) =>
+        {
             // Godot 4.7 AnimationPlayer restarts the same clip at its end (MIT).
             let default_time = if !main.looped && main.time >= clip.length {
                 0.0
