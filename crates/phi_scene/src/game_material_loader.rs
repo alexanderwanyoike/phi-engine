@@ -28,7 +28,7 @@ fn shader_path(bytes: &[u8], path: &AssetPath) -> Result<AssetPath, AssetError> 
     let fields: MaterialFields =
         serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
     let shader = AssetPath::new(&fields.shader).map_err(|cause| error(cause.to_string()))?;
-    if shader.kind() != Ok(AssetKind::Shader) || shader.label().is_some() {
+    if !GameShaderSource::is_shader_file(&shader) {
         return Err(error(format!(
             "shader needs a WESL file in assets/, such as assets/shaders/stone.wesl. It is {shader}"
         )));

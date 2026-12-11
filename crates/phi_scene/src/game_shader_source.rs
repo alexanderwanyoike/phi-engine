@@ -8,9 +8,13 @@ pub struct GameShaderSource {
 }
 
 impl GameShaderSource {
+    pub(crate) fn is_shader_file(path: &AssetPath) -> bool {
+        path.kind() == Ok(AssetKind::Shader) && path.label().is_none()
+    }
+
     /// Reads a WESL file without composing or compiling it.
     pub fn from_bytes(path: &AssetPath, bytes: &[u8]) -> Result<Self, AssetError> {
-        if path.kind() != Ok(AssetKind::Shader) || path.label().is_some() {
+        if !Self::is_shader_file(path) {
             return Err(AssetError::WrongType {
                 path: path.to_string(),
             });
