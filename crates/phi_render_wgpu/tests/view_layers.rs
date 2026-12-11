@@ -108,3 +108,69 @@ fn the_basic_main_camera_can_hide_a_layer() {
     assert!(red > 100, "Basic red pixels");
     assert_eq!(green, 0, "Basic green pixels");
 }
+
+fn sprite_frame(selection: phi_scene::ViewLayerSelection) -> FrameDesc {
+    use phi_core::Transform2D;
+    use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
+
+    let mut world = World::new();
+    let names = ViewLayerNames::new(vec![PORTAL.to_owned()]).unwrap();
+    let portal = names.layer(PORTAL).unwrap();
+    world.insert_resource(Camera2D {
+        clear_color: Color::BLACK,
+        half_height: 3.0,
+        layers: names.mask(&selection).unwrap(),
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        ..Default::default()
+    });
+    let red = world.spawn();
+    world.insert_component(red, Transform2D::from_xy(-1.2, 0.0).with_scale(1.0, 1.0));
+    world.insert_component(
+        red,
+        Sprite2D::neon(Color::rgb(1.0, 0.0, 0.0), 2.0, Shape2D::Quad),
+    );
+    let green = world.spawn();
+    world.insert_component(green, Transform2D::from_xy(1.2, 0.0).with_scale(1.0, 1.0));
+    world.insert_component(
+        green,
+        Sprite2D::neon(Color::rgb(0.0, 1.0, 0.0), 2.0, Shape2D::Quad),
+    );
+    world.insert_component(green, portal);
+    FrameDesc::extract(&world)
+}
+
+#[test]
+fn the_gpu_main_2d_camera_can_hide_a_sprite_layer() {
+    use phi_scene::ViewLayerSelection;
+
+    let all = sprite_frame(ViewLayerSelection::All);
+    let filtered = sprite_frame(ViewLayerSelection::Names(vec!["default".to_owned()]));
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        let (red, green) = colours(&renderer.render_to_rgba8(&all, None).unwrap());
+        assert!(red > 100 && green > 100, "{level:?}: {red} {green}");
+        let (red, green) = colours(&renderer.render_to_rgba8(&filtered, None).unwrap());
+        assert!(red > 100, "{level:?} red pixels");
+        assert_eq!(green, 0, "{level:?} green pixels");
+    }
+}
+
+#[test]
+fn the_basic_main_2d_camera_can_hide_a_sprite_layer() {
+    use phi_scene::ViewLayerSelection;
+
+    let all = sprite_frame(ViewLayerSelection::All);
+    let filtered = sprite_frame(ViewLayerSelection::Names(vec!["default".to_owned()]));
+    let mut renderer = phi_render_cpu::CpuRenderer::new(WIDTH, HEIGHT).unwrap();
+    renderer.render(&all, None).unwrap();
+    let (red, green) = colours(renderer.rgba());
+    assert!(red > 100 && green > 100, "Basic: {red} {green}");
+    renderer.render(&filtered, None).unwrap();
+    let (red, green) = colours(renderer.rgba());
+    assert!(red > 100, "Basic red pixels");
+    assert_eq!(green, 0, "Basic green pixels");
+}
