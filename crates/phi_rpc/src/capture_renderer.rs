@@ -77,9 +77,12 @@ impl CaptureRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
         target: RenderTextureId,
+        output: (u32, u32),
     ) -> Result<RenderedPng, CaptureError> {
         match self {
-            Self::Gpu(renderer) => Ok(renderer.render_texture_to_png_bytes(frame, fonts, target)?),
+            Self::Gpu(renderer) => {
+                Ok(renderer.render_texture_to_png_bytes(frame, fonts, target, output)?)
+            }
             Self::Cpu(_) => Err(CaptureError::BasicTexture),
         }
     }

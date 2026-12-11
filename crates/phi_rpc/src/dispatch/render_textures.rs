@@ -7,16 +7,11 @@ use super::RpcDispatcher;
 
 impl RpcDispatcher {
     pub(super) fn texture_output_size(&self, app: &App) -> (u32, u32) {
-        let size = if self.owns_render_info {
-            None
-        } else {
-            app.world
-                .get_resource::<phi_render::RenderInfo>()
-                .and_then(|_| app.world.get_resource::<UiViewport>())
-                .map(|viewport| (viewport.width, viewport.height))
-        };
-        let (width, height) = size.unwrap_or((self.capture_width, self.capture_height));
-        headless_capture_size(width, height)
+        self.window_render_info(app)
+            .and_then(|_| app.world.get_resource::<UiViewport>())
+            .filter(|viewport| viewport.width > 0 && viewport.height > 0)
+            .map(|viewport| (viewport.width, viewport.height))
+            .unwrap_or_else(|| headless_capture_size(self.capture_width, self.capture_height))
     }
 
     pub(super) fn render_textures(&mut self, app: &mut App) -> Result<Value, String> {

@@ -132,13 +132,21 @@ impl RpcDispatcher {
         Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
     }
 
+    fn window_render_info<'a>(&self, app: &'a App) -> Option<&'a RenderInfo> {
+        if self.owns_render_info {
+            None
+        } else {
+            app.world.get_resource::<RenderInfo>()
+        }
+    }
+
     fn render_info(
         &mut self,
         app: &mut App,
         requested: RenderPreference,
     ) -> Result<RenderInfo, String> {
-        Ok(match app.world.get_resource::<RenderInfo>() {
-            Some(info) if !self.owns_render_info => info.clone(),
+        Ok(match self.window_render_info(app) {
+            Some(info) => info.clone(),
             _ => {
                 let renderer = self.ensure_renderer(requested)?;
                 let info = renderer.info();
@@ -151,8 +159,8 @@ impl RpcDispatcher {
     }
 
     fn render_stats(&mut self, app: &mut App) -> Result<Value, String> {
-        let stats = match app.world.get_resource::<RenderInfo>() {
-            Some(info) if !self.owns_render_info => app
+        let stats = match self.window_render_info(app) {
+            Some(info) => app
                 .world
                 .get_resource::<FrameStats>()
                 .cloned()

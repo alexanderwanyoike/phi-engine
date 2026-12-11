@@ -1,7 +1,6 @@
 use phi_core::App;
 use phi_render::{
-    headless_capture_size, with_current_frame, RenderInfo, RenderLevel, RenderPreference,
-    RenderSettings,
+    headless_capture_size, with_current_frame, RenderLevel, RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderedPng;
 use phi_scene::{RenderTextureId, RenderTextures};
@@ -43,11 +42,7 @@ impl RpcDispatcher {
             .map(|name| render_texture_id(app, name))
             .transpose()?;
         let mut preference = app.world.resource_or_default::<RenderSettings>().level;
-        let window_level = app
-            .world
-            .get_resource::<RenderInfo>()
-            .filter(|_| !self.owns_render_info)
-            .map(|info| info.level);
+        let window_level = self.window_render_info(app).map(|info| info.level);
         if let Some(level) = window_level {
             if target.is_some() || level == RenderLevel::Basic {
                 preference = match level {
@@ -66,11 +61,11 @@ impl RpcDispatcher {
             headless_capture_size(self.capture_width, self.capture_height)
         };
         let png = self.capture_png(preference, |renderer| {
-            renderer.resize(output)?;
             with_current_frame(&mut app.world, |frame, fonts| {
                 if let Some(target) = target {
-                    renderer.render_texture_to_png_bytes(frame, fonts, target)
+                    renderer.render_texture_to_png_bytes(frame, fonts, target, output)
                 } else {
+                    renderer.resize(output)?;
                     let (width, height) = renderer.dimensions();
                     Ok(RenderedPng {
                         width,

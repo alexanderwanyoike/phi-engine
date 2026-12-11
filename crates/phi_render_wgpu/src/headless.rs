@@ -133,8 +133,12 @@ impl HeadlessRenderer {
 
     /// Changes the size of the output. Scaled render textures resize on the next frame.
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
-        self.status.check()?;
         let (width, height) = headless_capture_size(width, height);
+        self.resize_output(width, height)
+    }
+
+    fn resize_output(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
+        self.status.check()?;
         if self.dimensions() != (width, height) {
             (self.output_texture, self.output_view) = output_target(&self.device, width, height);
             self.pipeline.resize(&self.device, width, height);
@@ -173,13 +177,16 @@ impl HeadlessRenderer {
             .render(&self.device, &self.queue, frame, fonts, &self.output_view)
     }
 
-    /// Draws the frame and encodes the selected texture with the scene's exposure and tone map.
+    /// Draws a texture at the live output size with the scene's exposure and tone map.
+    /// Only a main viewport capture needs the headless minimum size.
     pub fn render_texture_to_png_bytes(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
         target: phi_scene::RenderTextureId,
+        output: (u32, u32),
     ) -> Result<RenderedPng, RenderError> {
+        self.resize_output(output.0.max(1), output.1.max(1))?;
         self.render_frame(frame, fonts)?;
         self.read_render_texture(target)?.into_png(&frame.post)
     }
