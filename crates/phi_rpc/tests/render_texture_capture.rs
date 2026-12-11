@@ -91,7 +91,11 @@ fn a_scaled_texture_capture_follows_the_window_without_changing_main_capture_siz
     app.world
         .insert_component(camera, TextureCamera2D::new(target));
     let mut rpc = RpcDispatcher::new(96, 64, ProjectFolder::new(&folder));
-    for (window, size) in [((401, 201), (201, 101)), ((321, 181), (161, 91))] {
+    for (window, size) in [
+        ((401, 201), (201, 101)),
+        ((321, 181), (161, 91)),
+        ((10, 100), (5, 50)),
+    ] {
         app.world
             .get_resource_mut::<UiViewport>()
             .unwrap()
