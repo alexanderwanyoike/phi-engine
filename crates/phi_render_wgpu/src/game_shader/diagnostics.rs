@@ -13,6 +13,7 @@ use wgsl_parse::{
 };
 
 use super::engine_modules::module_path;
+use super::hooks::GameHook;
 
 pub(super) fn line_column(source: &str, offset: usize) -> (usize, usize) {
     let prefix = &source[..source.floor_char_boundary(offset.min(source.len()))];
@@ -76,11 +77,11 @@ impl<'a> ShaderDiagnostics<'a> {
         }
     }
 
-    pub(super) fn signature_error(&self) -> ShaderError {
+    pub(super) fn signature_error(&self, hook: GameHook) -> ShaderError {
         self.declaration_error(
-            "surface",
+            hook.name(),
             None,
-            "fn surface must be fn surface(in: SurfaceInput) -> Surface".to_owned(),
+            format!("fn {} must be {}", hook.name(), hook.signature()),
         )
     }
 
@@ -119,7 +120,7 @@ impl<'a> ShaderDiagnostics<'a> {
         };
         let game_path = module_path("game", &["material"]);
         let shim_path = module_path("phi", &["material", "builtin_hooks"]);
-        let mut shim_error = false;
+        let mut shim_hook = None;
         for range in ranges {
             for declaration in &syntax.global_declarations {
                 if !declaration.span().range().contains(&range.start) {
@@ -134,11 +135,14 @@ impl<'a> ShaderDiagnostics<'a> {
                 if entry.path == game_path {
                     return self.declaration_error(&entry.name, None, message);
                 }
-                shim_error |= entry.path == shim_path && entry.name == "hook_surface";
+                if entry.path == shim_path {
+                    shim_hook =
+                        shim_hook.or_else(|| GameHook::named(entry.name.strip_prefix("hook_")?));
+                }
             }
         }
-        if shim_error {
-            return self.signature_error();
+        if let Some(hook) = shim_hook {
+            return self.signature_error(hook);
         }
         ShaderError::at_file(self.shader.path(), message)
     }

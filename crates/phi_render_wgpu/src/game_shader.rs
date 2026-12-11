@@ -2,8 +2,9 @@
 
 mod diagnostics;
 mod engine_modules;
+mod hooks;
 
-use std::{borrow::Cow, error::Error as _};
+use std::error::Error as _;
 
 use phi_render::RenderLevel;
 pub use phi_render::ShaderError;
@@ -12,6 +13,7 @@ use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
 
 use diagnostics::{syntax_error, ShaderDiagnostics};
 use engine_modules::{module_path, ShaderResolver};
+use hooks::{GameHook, GameHooks};
 
 /// A forward mesh shader uses the rigid or skinned vertex layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,30 +53,26 @@ fn active_syntax(
     Ok(syntax)
 }
 
-fn surface_hook(
+fn game_hooks(
     shader: &GameShaderSource,
     syntax: &TranslationUnit,
     diagnostics: &ShaderDiagnostics<'_>,
-) -> Result<bool, ShaderError> {
-    let mut surface = false;
+) -> Result<GameHooks, ShaderError> {
+    let mut hooks = GameHooks::default();
     for declaration in &syntax.global_declarations {
         match declaration.node() {
             GlobalDeclaration::Function(function) => {
                 let name = function.ident.name();
-                match name.as_str() {
-                    "surface" => {
-                        if function.parameters.len() != 1 || function.return_type.is_none() {
-                            return Err(diagnostics.signature_error());
-                        }
-                        surface = true;
+                if let Some(hook) = GameHook::named(name.as_str()) {
+                    if function.parameters.len() != 1 || function.return_type.is_none() {
+                        return Err(diagnostics.signature_error(hook));
                     }
-                    "vertex" | "light" => {
-                        return Err(ShaderError::at_file(
-                            shader.path(),
-                            format!("fn {name} is not supported yet; a game material can give a surface hook"),
-                        ));
-                    }
-                    _ => {}
+                    hooks.enable(hook);
+                } else if name.as_str() == "vertex" {
+                    return Err(ShaderError::at_file(
+                        shader.path(),
+                        "fn vertex is not supported yet. A game material can give surface and light hooks",
+                    ));
                 }
             }
             GlobalDeclaration::Declaration(decl)
@@ -93,26 +91,10 @@ fn surface_hook(
             _ => {}
         }
     }
-    Ok(surface)
+    Ok(hooks)
 }
 
-fn shim(has_surface: bool) -> Cow<'static, str> {
-    if !has_surface {
-        return Cow::Borrowed(include_str!("shaders/material/builtin_hooks.wesl"));
-    }
-    Cow::Borrowed(
-        r#"
-import game::material::surface;
-import super::hooks::{Vertex, Surface, SurfaceInput, LightInput, LightOutput, default_vertex, default_light};
-
-fn hook_vertex(v: Vertex) -> Vertex { return default_vertex(v); }
-fn hook_surface(s: SurfaceInput) -> Surface { return surface(s); }
-fn hook_light(l: LightInput) -> LightOutput { return default_light(l); }
-"#,
-    )
-}
-
-/// Composes the built-in template with a game surface hook, then validates its WGSL.
+/// Composes the built-in template with game hooks, then validates its WGSL.
 pub fn compose_game_shader(
     shader: &GameShaderSource,
     use_: ShaderUse,
@@ -133,8 +115,8 @@ pub fn compose_game_shader(
     let syntax = active_syntax(shader, &features)?;
     let diagnostics = ShaderDiagnostics::new(shader, &syntax);
     wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
-    let has_surface = surface_hook(shader, &syntax, &diagnostics)?;
-    let resolver = ShaderResolver::new(shader, shim(has_surface));
+    let hooks = game_hooks(shader, &syntax, &diagnostics)?;
+    let resolver = ShaderResolver::new(shader, hooks.shim());
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.
