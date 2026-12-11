@@ -4,8 +4,8 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
 use phi_scene::{
-    export_scene, load_scene_into_world, MaterialFile, PrefabDocument, PrefabLibrary,
-    SceneDocument, ScenePlugin,
+    export_scene, load_scene_into_world, GameMaterial, MaterialFile, Mesh3D, PrefabDocument,
+    PrefabLibrary, SceneDocument, ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -54,7 +54,21 @@ fn a_scene_resolves_and_exports_a_game_material_file() {
         [AssetPath::new(MATERIAL).unwrap()].into_iter().collect()
     );
     let mut app = app();
-    load_scene_into_world(&mut app.world, &document).unwrap();
+    let entity = load_scene_into_world(&mut app.world, &document).unwrap()[0];
+    let live = app.world.get_component::<Mesh3D>(entity).unwrap();
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    let handle = live.material.file.unwrap();
+    assert_eq!(server.path(handle).unwrap().to_string(), MATERIAL);
+    assert_eq!(
+        server
+            .assets::<GameMaterial>()
+            .get(handle)
+            .unwrap()
+            .shader()
+            .path()
+            .to_string(),
+        SHADER
+    );
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
     assert_eq!(exported["entities"][0]["mesh3d"], mesh());
     assert_eq!(exported["version"], 20);
@@ -92,4 +106,19 @@ fn version_nineteen_materials_keep_the_builtin_shader() {
     assert!(encoded["entities"][0]["mesh3d"]["material"]
         .get("file")
         .is_none());
+}
+
+#[test]
+fn a_mesh_material_file_rejects_the_wrong_extension_or_label() {
+    for path in ["assets/stone.wesl", "assets/stone.mat#part", "../stone.mat"] {
+        let mut value = mesh();
+        value["material"]["file"] = json!(path);
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version":20,"entities":[{"mesh3d":value}]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("material.file"), "{error}");
+        assert!(error.contains(path), "{error}");
+    }
 }
