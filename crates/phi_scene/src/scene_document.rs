@@ -30,6 +30,8 @@ pub struct SceneLoaded;
 #[derive(Debug, thiserror::Error)]
 pub enum ScenePrepareError {
     #[error(transparent)]
+    TextureLink(#[from] crate::TextureLinkError),
+    #[error(transparent)]
     TextureCamera(#[from] crate::TextureCameraError),
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
@@ -45,6 +47,7 @@ impl From<SceneError> for ScenePrepareError {
     fn from(error: SceneError) -> Self {
         match error {
             SceneError::SpriteAsset(source) => Self::Sprite(source),
+            SceneError::TextureLink(source) => Self::TextureLink(source),
             source => Self::Assets(source),
         }
     }
@@ -177,6 +180,16 @@ impl SceneDocument {
         })
     }
 
+    /// Checks the names of render textures used by materials.
+    pub fn validate_texture_links(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureLinkError> {
+        crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
+            crate::texture_link::validate_material_node(node, path, textures)
+        })
+    }
+
     /// Checks every prefab placement, including collision layers and effective root properties.
     pub fn check_prefabs(
         &self,
@@ -236,11 +249,13 @@ impl SceneDocument {
             .cloned()
             .unwrap_or_default();
         self.validate_texture_cameras(&textures)?;
+        self.validate_texture_links(&textures)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
         let mut prefabs = self.prepare_prefabs(library, layers)?;
         for prefab in &prefabs {
             prefab.validate_texture_cameras(&textures)?;
+            prefab.validate_texture_links(&textures)?;
         }
         let sprites = self
             .nodes()

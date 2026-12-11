@@ -122,7 +122,7 @@ pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use interpolation::Interpolation;
 pub use keyframes::Keyframes;
 pub use layer_names::{LayerNames, LayerNamesError};
-pub use material_3d::{AlphaMode, Material, MaterialFile};
+pub use material_3d::{AlphaMode, Material, MaterialFile, TextureMapping};
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
 pub use model::{Model, ModelNode, ModelPrimitive};
@@ -174,7 +174,7 @@ pub use snapshot::{
 pub use texture_camera_3d::{
     CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile, TextureCameraError,
 };
-pub use texture_link::{TextureLink, TexturePath};
+pub use texture_link::{TextureFileLink, TextureLink, TextureLinkError, TexturePath};
 pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,

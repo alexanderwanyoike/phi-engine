@@ -522,6 +522,8 @@ pub fn apply_runtime_commands(
                                             previous.material.base_color_texture;
                                         mesh.material.emissive_texture =
                                             previous.material.emissive_texture;
+                                        mesh.material.texture_mapping =
+                                            previous.material.texture_mapping;
                                     }
                                 }
                                 mesh

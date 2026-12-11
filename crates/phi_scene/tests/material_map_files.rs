@@ -49,7 +49,9 @@ fn assert_material(app: &App, entity: phi_core::Entity) {
         (mesh.material.base_color_texture, BASE),
         (mesh.material.emissive_texture, EMISSIVE),
     ] {
-        let TextureLink::Image(handle) = link.unwrap();
+        let TextureLink::Image(handle) = link.unwrap() else {
+            panic!("expected an image link")
+        };
         assert_eq!(server.path(handle).unwrap().to_string(), path);
     }
 }

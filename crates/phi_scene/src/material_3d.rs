@@ -3,7 +3,7 @@ use std::convert::{identity, Infallible};
 use phi_core::Color;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{TextureLink, TexturePath};
+use crate::{TextureFileLink, TextureLink};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -12,6 +12,21 @@ pub enum AlphaMode {
     Opaque,
     Mask,
     Blend,
+}
+
+/// The coordinates for both material maps.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextureMapping {
+    #[default]
+    Mesh,
+    Screen,
+}
+
+impl TextureMapping {
+    fn is_mesh(&self) -> bool {
+        *self == Self::Mesh
+    }
 }
 
 /// PBR material of a 3D mesh.
@@ -36,6 +51,8 @@ pub struct Material<C, T> {
     pub base_color_texture: Option<T>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive_texture: Option<T>,
+    #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
+    pub texture_mapping: TextureMapping,
 }
 
 const fn default_cutoff() -> f32 {
@@ -60,8 +77,8 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
 
 /// A live material with typed texture links.
 pub type Material3D<C = Color> = Material<C, TextureLink>;
-/// A scene or prefab material with project paths for its maps.
-pub type MaterialFile = Material<Color, TexturePath>;
+/// A scene or prefab material with project paths or render texture names for its maps.
+pub type MaterialFile = Material<Color, TextureFileLink>;
 
 impl<C, T> Material<C, T> {
     /// Converts the colour factors and keeps the other material values.
@@ -83,7 +100,12 @@ impl<C, T> Material<C, T> {
 
     /// Keeps only the material factors.
     pub fn without_textures<U>(self) -> Material<C, U> {
-        self.try_map(identity, |_| Ok::<_, Infallible>(None))
+        let factors = Self {
+            texture_mapping: TextureMapping::Mesh,
+            ..self
+        };
+        factors
+            .try_map(identity, |_| Ok::<_, Infallible>(None))
             .unwrap_or_else(|never| match never {})
     }
 
@@ -103,6 +125,7 @@ impl<C, T> Material<C, T> {
             double_sided: self.double_sided,
             base_color_texture: texture(self.base_color_texture)?,
             emissive_texture: texture(self.emissive_texture)?,
+            texture_mapping: self.texture_mapping,
         })
     }
 }
@@ -120,6 +143,7 @@ impl<T> Default for Material<Color, T> {
             double_sided: false,
             base_color_texture: None,
             emissive_texture: None,
+            texture_mapping: TextureMapping::Mesh,
         }
     }
 }

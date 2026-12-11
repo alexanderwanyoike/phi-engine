@@ -238,8 +238,8 @@ fn world_from_file(reader: MemoryReader, map: Map, prefab: bool) -> World {
         emissive_strength: 1.0,
         metallic: 0.0,
         roughness: 1.0,
-        base_color_texture: Some(TexturePath::new(BASE).unwrap()),
-        emissive_texture: Some(TexturePath::new(EMISSIVE).unwrap()),
+        base_color_texture: Some(TexturePath::new(BASE).unwrap().into()),
+        emissive_texture: Some(TexturePath::new(EMISSIVE).unwrap().into()),
         ..MaterialFile::default()
     };
     let plane = json!({
@@ -347,7 +347,9 @@ fn an_image_reload_replaces_the_cached_material_group_on_both_gpu_levels() {
             };
             let mut world = world_from_file(reader.clone(), map, false);
             let before = FrameDesc::extract(&world);
-            let TextureLink::Image(handle) = link(&before).unwrap();
+            let TextureLink::Image(handle) = link(&before).unwrap() else {
+                panic!("expected an image link")
+            };
             let version = before.assets.images.version(handle).unwrap();
             world.insert_resource(before.clone());
             let mut renderer =

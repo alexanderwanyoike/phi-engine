@@ -247,6 +247,8 @@ pub enum SceneCommandResult {
 #[derive(Debug, Error)]
 pub enum SceneError {
     #[error(transparent)]
+    TextureLink(#[from] crate::TextureLinkError),
+    #[error(transparent)]
     TextureCamera(#[from] crate::TextureCameraError),
     #[error(transparent)]
     BoneAttachment(#[from] crate::BoneAttachmentError),

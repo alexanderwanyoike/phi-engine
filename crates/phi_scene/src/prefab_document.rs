@@ -142,6 +142,16 @@ impl PrefabDocument {
         })
     }
 
+    /// Checks the names of render textures used by materials.
+    pub fn validate_texture_links(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureLinkError> {
+        self.visit_entities(|node, path| {
+            crate::texture_link::validate_material_node(node, path, textures)
+        })
+    }
+
     fn validate_fields(&self) -> Result<(), ScenePhysicsError> {
         self.visit_entities(|entity, path| {
             if self.version < PHYSICS_SCENE_VERSION {

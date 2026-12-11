@@ -137,6 +137,8 @@ impl MaterialBindings {
 }
 
 fn texture(store: &TextureStore, link: Option<TextureLink>) -> Option<&ImageTexture> {
-    let TextureLink::Image(handle) = link?;
+    let TextureLink::Image(handle) = link? else {
+        return None;
+    };
     store.get(handle, ImageColorSpace::Srgb)
 }

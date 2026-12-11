@@ -40,6 +40,12 @@ pub const MANIFEST_FILE: &str = "phi.toml";
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
+    #[error("invalid texture link in {path}: {source}")]
+    TextureLink {
+        path: String,
+        #[source]
+        source: phi_scene::TextureLinkError,
+    },
     #[error("invalid texture camera in {path}: {source}")]
     TextureCamera {
         path: String,
@@ -321,6 +327,12 @@ impl LoadedProject {
                     source,
                 })?;
             scene
+                .validate_texture_links(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureLink {
+                    path: path.clone(),
+                    source,
+                })?;
+            scene
                 .validate_physics(&manifest.physics.layers)
                 .map_err(|source| SceneLoadError::Physics {
                     path: PathBuf::from(path),
@@ -345,6 +357,12 @@ impl LoadedProject {
             prefab
                 .validate_texture_cameras(&manifest.render_textures)
                 .map_err(|source| ProjectError::TextureCamera {
+                    path: path.clone(),
+                    source,
+                })?;
+            prefab
+                .validate_texture_links(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureLink {
                     path: path.clone(),
                     source,
                 })?;
@@ -508,6 +526,10 @@ impl LoadedProject {
     fn load_entry_scene(&self, app: &mut App) -> Result<(), ProjectError> {
         load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
             |error| match error {
+                ScenePrepareError::TextureLink(source) => ProjectError::TextureLink {
+                    path: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
                 ScenePrepareError::TextureCamera(source) => ProjectError::TextureCamera {
                     path: self.manifest.project.entry_scene.clone(),
                     source,

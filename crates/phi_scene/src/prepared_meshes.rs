@@ -5,7 +5,9 @@ use phi_core::World;
 
 use crate::prepared_images::PreparedImages;
 
-use crate::{Mesh, Mesh3D, MeshFile, MeshFileSource, MeshPath, MeshSource3D, SceneError};
+use crate::{
+    Mesh, Mesh3D, MeshFile, MeshFileSource, MeshPath, MeshSource3D, RenderTextures, SceneError,
+};
 
 /// Resolve the file paths before the scene replaces any entities.
 #[derive(Default)]
@@ -44,14 +46,23 @@ impl PreparedMeshes {
         Ok(())
     }
 
-    pub(crate) fn resolve(&self, file: &MeshFile, images: &PreparedImages) -> Mesh3D {
+    pub(crate) fn resolve(
+        &self,
+        file: &MeshFile,
+        images: &PreparedImages,
+        textures: &RenderTextures,
+    ) -> Mesh3D {
         let source = match &file.source {
             MeshFileSource::Shape(shape) => MeshSource3D::Shape(*shape),
             MeshFileSource::Asset(path) => MeshSource3D::Asset(self.handles[path.asset_path()]),
         };
         Mesh3D {
             source,
-            material: images.resolve_material(&file.material),
+            material: file
+                .material
+                .clone()
+                .try_map_textures(|link| link.resolve(textures, |path| Ok(images.handle(path))))
+                .expect("prepared material links are valid"),
             visible: file.visible,
         }
     }

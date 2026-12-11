@@ -80,7 +80,7 @@ impl EntityNode {
                 ]
                 .into_iter()
                 .flatten()
-                .map(|path| path.asset_path().clone())
+                .filter_map(|link| link.image_path().cloned())
             }))
     }
 
@@ -209,7 +209,14 @@ impl EntityNode {
             world.insert_component(entity, camera);
         }
         if let Some(mesh) = &self.mesh3d {
-            world.insert_component(entity, meshes.resolve(mesh, images));
+            let mesh = meshes.resolve(
+                mesh,
+                images,
+                world
+                    .get_resource::<RenderTextures>()
+                    .unwrap_or(&RenderTextures::default()),
+            );
+            world.insert_component(entity, mesh);
         }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);

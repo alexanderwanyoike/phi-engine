@@ -229,7 +229,9 @@ impl Pass3D {
                 .into_iter()
                 .flatten()
             {
-                let TextureLink::Image(handle) = link;
+                let TextureLink::Image(handle) = link else {
+                    continue;
+                };
                 textures.upload(
                     device,
                     queue,

@@ -3,10 +3,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use phi_asset::{AssetPath, AssetPathError, AssetServer, Assets, Handle, LoadState};
 use phi_core::World;
 
-use crate::{
-    Image, Material3D, MaterialFile, SceneError, Sprite2D, SpriteAssetError, SpriteFile,
-    TextureLink, TexturePath,
-};
+use crate::{Image, SceneError, Sprite2D, SpriteAssetError, SpriteFile, TexturePath};
 
 /// Validates every image before a scene or prefab can change the world.
 #[derive(Default)]
@@ -89,14 +86,8 @@ impl PreparedImages {
         Ok(())
     }
 
-    pub(crate) fn resolve_material(&self, file: &MaterialFile) -> Material3D {
-        file.clone()
-            .try_map_textures(|path| {
-                Ok::<_, std::convert::Infallible>(TextureLink::Image(
-                    self.handles[path.asset_path()],
-                ))
-            })
-            .unwrap_or_else(|never| match never {})
+    pub(crate) fn handle(&self, path: &AssetPath) -> Handle<Image> {
+        self.handles[path]
     }
 
     pub(crate) fn resolve(&self, file: &SpriteFile) -> Sprite2D {

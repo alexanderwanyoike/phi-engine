@@ -21,6 +21,12 @@ use crate::{
 #[derive(Debug, Error)]
 pub enum PrefabPlacementError {
     #[error("prefab {path}: {source}")]
+    TextureLink {
+        path: String,
+        #[source]
+        source: crate::TextureLinkError,
+    },
+    #[error("prefab {path}: {source}")]
     TextureCamera {
         path: String,
         #[source]
@@ -73,6 +79,21 @@ impl PreparedPrefab {
                 path: self.path.as_str().to_owned(),
                 source,
             })
+    }
+
+    pub(crate) fn validate_texture_links(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), PrefabPlacementError> {
+        let at = |source| PrefabPlacementError::TextureLink {
+            path: self.path.as_str().to_owned(),
+            source,
+        };
+        self.prefab.validate_texture_links(textures).map_err(at)?;
+        if let Some(root) = &self.root {
+            crate::texture_link::validate_material_node(root, "root", textures).map_err(at)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn prepare_attachments(
@@ -142,6 +163,11 @@ pub fn spawn_prefab(
         .unwrap_or(&default_layers);
     let mut prepared = prepare_prefab(library, instance, Some(layers))?;
     prepared.validate_texture_cameras(
+        world
+            .get_resource::<crate::RenderTextures>()
+            .unwrap_or(&crate::RenderTextures::default()),
+    )?;
+    prepared.validate_texture_links(
         world
             .get_resource::<crate::RenderTextures>()
             .unwrap_or(&crate::RenderTextures::default()),
