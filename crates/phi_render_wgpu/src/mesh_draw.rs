@@ -69,8 +69,7 @@ pub(crate) struct MeshInstance3D {
     emissive_str: [f32; 4],
     pbr_params: [f32; 4],
     light_indices: [u32; LIGHT_INDEX_WORDS],
-    light_count: u32,
-    material_flags: [u32; 3],
+    material_flags: [u32; 4],
 }
 
 impl MeshInstance3D {
@@ -92,7 +91,6 @@ impl MeshInstance3D {
                 material.alpha_cutoff,
             ],
             light_indices: packed_light_indices(lights),
-            light_count: lights.indices().len() as u32,
             material_flags: [
                 match material.alpha_mode {
                     AlphaMode::Opaque => 0,
@@ -101,6 +99,7 @@ impl MeshInstance3D {
                 },
                 u32::from(mirrored),
                 u32::from(material.texture_mapping == TextureMapping::Screen),
+                lights.indices().len() as u32,
             ],
         }
     }

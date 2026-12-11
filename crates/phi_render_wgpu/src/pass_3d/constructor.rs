@@ -96,8 +96,9 @@ impl Pass3D {
                 attributes: &wgpu::vertex_attr_array![
                     0 => Float32x3,
                     1 => Float32x3,
-                    11 => Float32x2,
+                    11 => Float32x4,
                     12 => Float32x4,
+                    10 => Float32x4,
                 ],
             }),
             Some(wgpu::VertexBufferLayout {
@@ -112,8 +113,7 @@ impl Pass3D {
                     7 => Float32x4,
                     8 => Float32x4,
                     9 => Uint32x4,
-                    10 => Uint32,
-                    13 => Uint32x3,
+                    13 => Uint32x4,
                 ],
             }),
             Some(SkinVertex::layout()),

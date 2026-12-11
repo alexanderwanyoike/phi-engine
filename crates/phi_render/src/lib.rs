@@ -32,6 +32,7 @@ mod skin_desc;
 mod skin_extract;
 mod skin_vertices;
 mod skinning_error;
+mod smooth_normals;
 mod spot_cone;
 mod spot_light_desc;
 mod sprite_desc;

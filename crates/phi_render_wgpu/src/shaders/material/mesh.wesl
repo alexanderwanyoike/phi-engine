@@ -26,8 +26,7 @@ struct InstanceIn {
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
     @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, alpha cutoff
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
-    @location(10) light_count: u32,
-    @location(13) material_flags: vec3<u32>, // alpha mode, mirrored transform, screen mapping
+    @location(13) material_flags: vec4<u32>, // alpha mode, mirrored transform, screen mapping, light count
 };
 
 struct VertexOut {
@@ -40,8 +39,7 @@ struct VertexOut {
     // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
     // have the same light list, so any vertex is correct.
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
-    @location(6) @interpolate(flat, either) light_count: u32,
-    @location(7) @interpolate(flat, either) material_flags: vec3<u32>,
+    @location(7) @interpolate(flat, either) material_flags: vec4<u32>,
     @location(8) uv: vec2<f32>,
     @location(9) color: vec4<f32>,
 };
@@ -60,7 +58,6 @@ fn mesh_vertex(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     out.pbr = inst.pbr_params;
     out.material_flags = inst.material_flags;
     out.light_indices = inst.light_indices;
-    out.light_count = inst.light_count;
     out.uv = vertex.uv;
     out.color = vertex.color;
     return out;

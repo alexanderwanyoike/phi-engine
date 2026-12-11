@@ -89,7 +89,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
     // With the light count as the bound, the Intel UHD (TGL GT1) GPU hung on Vulkan.
     for (var i = 0u; i < 16u; i = i + 1u) {
-        if (i >= in.light_count) {
+        if (i >= in.material_flags.w) {
             break;
         }
         let index = (in.light_indices[i / 4u] >> ((i % 4u) * 8u)) & 0xffu;
