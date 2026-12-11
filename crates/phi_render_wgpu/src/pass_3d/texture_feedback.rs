@@ -15,8 +15,7 @@ type Feedback = (Entity, RenderTextureId, DrawEntity);
 /// wgpu cannot sample a texture in the pass that writes to it.
 #[derive(Default)]
 pub(super) struct TextureFeedback {
-    previous: HashSet<Feedback>,
-    current: HashSet<Feedback>,
+    reported: HashSet<Feedback>,
 }
 
 impl TextureFeedback {
@@ -38,7 +37,7 @@ impl TextureFeedback {
             .entity
             .map_or(DrawEntity::Synthetic(index), DrawEntity::Live);
         let key = (view.entity, view.target, entity);
-        if self.current.insert(key) && !self.previous.contains(&key) {
+        if self.reported.insert(key) {
             let camera = name(frame, view.entity);
             let name = mesh
                 .entity
@@ -51,11 +50,6 @@ impl TextureFeedback {
             tracing::error!("Texture camera {camera:?} draws into render texture {target:?} and also sees {name:?}, which shows it. Put {name:?} on a view layer that the camera does not draw.");
         }
         true
-    }
-
-    pub(super) fn finish_frame(&mut self) {
-        std::mem::swap(&mut self.previous, &mut self.current);
-        self.current.clear();
     }
 }
 

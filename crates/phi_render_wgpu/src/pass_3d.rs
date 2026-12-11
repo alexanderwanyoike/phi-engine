@@ -227,7 +227,6 @@ impl Pass3D {
             });
         }
 
-        self.feedback.finish_frame();
         let ranges = prepared
             .main
             .iter()
