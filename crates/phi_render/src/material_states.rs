@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use phi_asset::AssetPath;
+use phi_asset::{AssetError, AssetPath};
 
 use crate::ShaderError;
 
@@ -8,6 +8,7 @@ use crate::ShaderError;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MaterialState {
     Ready,
+    LoadFailed(AssetError),
     Failed(ShaderError),
 }
 

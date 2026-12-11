@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
-use phi_asset::{Assets, Handle};
-use phi_render::{MaterialState, MaterialStates, RenderLevel, ShaderError};
+use phi_asset::Handle;
+use phi_render::{MaterialState, MaterialStates, RenderAssets, RenderLevel, ShaderError};
 use phi_scene::GameMaterial;
 
 use crate::game_shader::{compose_game_shader, ShaderUse};
@@ -29,6 +29,7 @@ pub(super) struct GameMaterialPipelines {
     msaa4_available: bool,
     level: RenderLevel,
     materials: HashMap<Handle<GameMaterial>, CachedMaterial>,
+    assets: Option<Arc<RenderAssets>>,
     states: MaterialStates,
 }
 
@@ -47,20 +48,29 @@ impl GameMaterialPipelines {
             msaa4_available,
             level,
             materials: HashMap::new(),
+            assets: None,
             states: MaterialStates::default(),
         }
     }
 
-    pub(super) fn prepare(&mut self, device: &wgpu::Device, assets: &Assets<GameMaterial>) {
+    pub(super) fn prepare(&mut self, device: &wgpu::Device, assets: &Arc<RenderAssets>) {
+        if self
+            .assets
+            .as_ref()
+            .is_some_and(|old| Arc::ptr_eq(old, assets))
+        {
+            return;
+        }
+        let loaded = &assets.materials;
         let before = self.materials.len();
         self.materials.retain(|&handle, cached| {
-            assets.version(handle) == Some(cached.version)
-                && assets
+            loaded.version(handle) == Some(cached.version)
+                && loaded
                     .get(handle)
                     .is_some_and(|asset| Arc::ptr_eq(asset, &cached.asset))
         });
         let mut changed = self.materials.len() != before;
-        for (handle, version, asset) in assets.iter() {
+        for (handle, version, asset) in loaded.iter() {
             if self.materials.contains_key(&handle) {
                 continue;
             }
@@ -83,19 +93,29 @@ impl GameMaterialPipelines {
                 },
             );
         }
-        if changed {
-            self.states = self
-                .materials
-                .values()
-                .map(|cached| {
-                    let state = match &cached.pipelines {
-                        Ok(_) => MaterialState::Ready,
-                        Err(error) => MaterialState::Failed(error.clone()),
-                    };
-                    (cached.asset.path().clone(), state)
-                })
-                .collect();
+        let errors_changed = self
+            .assets
+            .as_ref()
+            .map_or(!assets.material_load_errors.is_empty(), |old| {
+                old.material_load_errors != assets.material_load_errors
+            });
+        if changed || errors_changed {
+            self.states =
+                self.materials
+                    .values()
+                    .map(|cached| {
+                        let state = match &cached.pipelines {
+                            Ok(_) => MaterialState::Ready,
+                            Err(error) => MaterialState::Failed(error.clone()),
+                        };
+                        (cached.asset.path().clone(), state)
+                    })
+                    .chain(assets.material_load_errors.iter().map(|(path, error)| {
+                        (path.clone(), MaterialState::LoadFailed(error.clone()))
+                    }))
+                    .collect();
         }
+        self.assets = Some(assets.clone());
     }
 
     pub(super) fn states(&self) -> MaterialStates {
@@ -137,7 +157,16 @@ impl GameMaterialPipelines {
         file: Option<Handle<GameMaterial>>,
         texture: bool,
     ) -> Option<&MeshForwardPipelines> {
-        let pipelines = self.materials.get(&file?)?.pipelines.as_ref().ok()?;
+        let cached = self.materials.get(&file?)?;
+        if self
+            .assets
+            .as_ref()?
+            .material_load_errors
+            .contains_key(cached.asset.path())
+        {
+            return None;
+        }
+        let pipelines = cached.pipelines.as_ref().ok()?;
         Some(if texture {
             pipelines.texture.as_ref().unwrap_or(&pipelines.main)
         } else {

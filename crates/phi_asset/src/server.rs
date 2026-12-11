@@ -172,13 +172,19 @@ impl AssetServer {
     }
 
     pub fn list(&self) -> Vec<AssetListing> {
-        self.entries
-            .iter()
-            .map(|(path, entry)| AssetListing {
+        self.states()
+            .map(|(path, state)| AssetListing {
                 path: path.clone(),
-                state: entry.state.clone(),
+                state: state.clone(),
             })
             .collect()
+    }
+
+    /// The current states of requested paths, including failed files with no decoded value.
+    pub fn states(&self) -> impl Iterator<Item = (&AssetPath, &LoadState)> {
+        self.entries
+            .iter()
+            .map(|(path, entry)| (path, &entry.state))
     }
 
     pub fn hold(&mut self, paths: impl IntoIterator<Item = AssetPath>) {

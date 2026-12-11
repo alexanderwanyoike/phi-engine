@@ -113,7 +113,7 @@ impl Pass3D {
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
     pub(crate) fn prepare_game_materials(&mut self, device: &wgpu::Device, frame: &FrameDesc) {
-        self.game_materials.prepare(device, &frame.assets.materials);
+        self.game_materials.prepare(device, &frame.assets);
     }
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
