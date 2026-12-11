@@ -181,3 +181,21 @@ fn the_layer_clock_advances_in_the_fixed_step() {
     // The spine follows the layer clock: 0.2 of the way from y 1 to y 3.
     assert_position(rig.pose("Spine").position, Vec3::new(0.0, 1.4, 0.0));
 }
+
+#[test]
+fn a_layer_clip_advances_with_no_base_clip() {
+    let mut rig = Rig::new();
+    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
+        .unwrap();
+    rig.play(PlayAnimationArgs {
+        speed: 1.0,
+        time: Some(0.0),
+        ..rig.on_layer("Walk", "upperBody")
+    })
+    .unwrap();
+    rig.app.step_frames(6, 1.0 / 60.0);
+
+    assert!((rig.state().layers[0].time - 0.1).abs() < 0.00001);
+    assert_position(rig.pose("Spine").position, Vec3::new(0.0, 1.2, 0.0));
+    assert_position(rig.pose("Tip").position, Vec3::Y);
+}
