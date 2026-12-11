@@ -4,7 +4,7 @@ use phi_asset::Handle;
 use phi_core::Color;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{GameMaterial, MaterialPath, TextureFileLink, TextureLink};
+use crate::{GameMaterial, MaterialParams, MaterialPath, TextureFileLink, TextureLink};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -33,10 +33,10 @@ impl TextureMapping {
 /// PBR material of a 3D mesh.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(bound(
-    serialize = "C: Serialize, T: Serialize, F: Serialize",
-    deserialize = "C: Deserialize<'de>, T: Deserialize<'de>, F: Deserialize<'de>"
+    serialize = "C: Serialize, T: Serialize, F: Serialize, P: Serialize",
+    deserialize = "C: Deserialize<'de>, T: Deserialize<'de>, F: Deserialize<'de>, P: Deserialize<'de>"
 ))]
-pub struct Material<C, T, F = ()> {
+pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub albedo: C,
     pub metallic: f32,
     pub roughness: f32,
@@ -56,7 +56,12 @@ pub struct Material<C, T, F = ()> {
     pub texture_mapping: TextureMapping,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<F>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<P>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoMaterialParams {}
 
 const fn default_cutoff() -> f32 {
     0.5
@@ -81,9 +86,10 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
 /// A live material with typed texture links.
 pub type Material3D<C = Color> = Material<C, TextureLink, Handle<GameMaterial>>;
 /// A scene or prefab material with project paths or render texture names for its maps.
-pub type MaterialFile = Material<Color, TextureFileLink, MaterialPath>;
+pub type MaterialFile =
+    Material<Color, TextureFileLink, MaterialPath, MaterialParams<TextureFileLink>>;
 
-impl<C, T, F> Material<C, T, F> {
+impl<C, T, F, P> Material<C, T, F, P> {
     /// Each present map with its file field name.
     pub fn texture_links(&self) -> impl Iterator<Item = (&'static str, &T)> {
         [
@@ -95,8 +101,8 @@ impl<C, T, F> Material<C, T, F> {
     }
 
     /// Converts the colour factors and keeps the other material values.
-    pub fn map_color<U>(self, convert: impl FnMut(C) -> U) -> Material<U, T, F> {
-        self.try_map(convert, Ok::<_, Infallible>, Ok)
+    pub fn map_color<U>(self, convert: impl FnMut(C) -> U) -> Material<U, T, F, P> {
+        self.try_map(convert, Ok::<_, Infallible>, Ok, identity)
             .unwrap_or_else(|never| match never {})
     }
 
@@ -107,18 +113,23 @@ impl<C, T, F> Material<C, T, F> {
     pub fn try_map_textures<U, E>(
         self,
         mut convert: impl FnMut(T) -> Result<U, E>,
-    ) -> Result<Material<C, U, F>, E> {
-        self.try_map(identity, |link| link.map(&mut convert).transpose(), Ok)
+    ) -> Result<Material<C, U, F, P>, E> {
+        self.try_map(
+            identity,
+            |link| link.map(&mut convert).transpose(),
+            Ok,
+            identity,
+        )
     }
 
     /// Removes the texture links and screen mapping.
-    pub fn without_textures<U>(self) -> Material<C, U, F> {
+    pub fn without_textures<U>(self) -> Material<C, U, F, P> {
         let factors = Self {
             texture_mapping: TextureMapping::Mesh,
             ..self
         };
         factors
-            .try_map(identity, |_| Ok::<_, Infallible>(None), Ok)
+            .try_map(identity, |_| Ok::<_, Infallible>(None), Ok, identity)
             .unwrap_or_else(|never| match never {})
     }
 
@@ -126,22 +137,28 @@ impl<C, T, F> Material<C, T, F> {
     pub fn try_map_file<U, E>(
         self,
         convert: impl FnOnce(F) -> Result<U, E>,
-    ) -> Result<Material<C, T, U>, E> {
-        self.try_map(identity, Ok, |file| file.map(convert).transpose())
+    ) -> Result<Material<C, T, U, P>, E> {
+        self.try_map(identity, Ok, |file| file.map(convert).transpose(), identity)
     }
 
     /// Sets the material file link, which may have a different type.
-    pub fn with_file<U>(self, file: Option<U>) -> Material<C, T, U> {
-        self.try_map(identity, Ok::<_, Infallible>, |_| Ok(file))
+    pub fn with_file<U>(self, file: Option<U>) -> Material<C, T, U, P> {
+        self.try_map(identity, Ok::<_, Infallible>, |_| Ok(file), identity)
             .unwrap_or_else(|never| match never {})
     }
 
-    fn try_map<U, V, W, E>(
+    pub fn with_params<U>(self, params: Option<U>) -> Material<C, T, F, U> {
+        self.try_map(identity, Ok::<_, Infallible>, Ok, |_| params)
+            .unwrap_or_else(|never| match never {})
+    }
+
+    fn try_map<U, V, W, Q, E>(
         self,
         mut color: impl FnMut(C) -> U,
         mut texture: impl FnMut(Option<T>) -> Result<Option<V>, E>,
         file: impl FnOnce(Option<F>) -> Result<Option<W>, E>,
-    ) -> Result<Material<U, V, W>, E> {
+        params: impl FnOnce(Option<P>) -> Option<Q>,
+    ) -> Result<Material<U, V, W, Q>, E> {
         Ok(Material {
             albedo: color(self.albedo),
             metallic: self.metallic,
@@ -155,11 +172,12 @@ impl<C, T, F> Material<C, T, F> {
             emissive_texture: texture(self.emissive_texture)?,
             texture_mapping: self.texture_mapping,
             file: file(self.file)?,
+            params: params(self.params),
         })
     }
 }
 
-impl<T, F> Default for Material<Color, T, F> {
+impl<T, F, P> Default for Material<Color, T, F, P> {
     fn default() -> Self {
         Self {
             albedo: Color::WHITE,
@@ -174,6 +192,7 @@ impl<T, F> Default for Material<Color, T, F> {
             emissive_texture: None,
             texture_mapping: TextureMapping::Mesh,
             file: None,
+            params: None,
         }
     }
 }

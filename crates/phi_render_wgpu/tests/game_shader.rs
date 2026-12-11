@@ -237,7 +237,7 @@ fn unsupported_hooks_and_bindings_give_clear_errors() {
         ("fn vertex() {}", "fn vertex is not supported"),
         (
             "@group(3) @binding(10) var<uniform> value: f32;",
-            "bindings are not supported",
+            "binding 10 needs a uniform struct",
         ),
     ] {
         let error = compose_game_shader(

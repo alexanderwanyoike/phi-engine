@@ -37,6 +37,10 @@ pub(super) struct GameHooks {
 }
 
 impl GameHooks {
+    pub(super) fn is_empty(&self) -> bool {
+        !self.surface && !self.light
+    }
+
     pub(super) fn enable(&mut self, hook: GameHook) {
         match hook {
             GameHook::Surface => self.surface = true,
@@ -45,7 +49,7 @@ impl GameHooks {
     }
 
     pub(super) fn shim(&self) -> Cow<'static, str> {
-        if !self.surface && !self.light {
+        if self.is_empty() {
             return Cow::Borrowed(include_str!("../shaders/material/builtin_hooks.wesl"));
         }
         let surface = if self.surface {

@@ -41,6 +41,17 @@ impl FrameDesc {
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
+        let material_params = meshes
+            .iter()
+            .filter_map(|mesh| {
+                let entity = mesh.entity?;
+                let file = mesh.material.file?;
+                let params = world
+                    .get_component::<phi_scene::MeshMaterialParams>(entity)?
+                    .for_file(Some(file))?;
+                (!params.is_empty()).then(|| (entity, params.clone()))
+            })
+            .collect();
         let views = crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
         let sprites = sprites(world, transform_2d);
         let texture_entity_names = texture_entity_names(world, &views, &meshes, &sprites);
@@ -76,6 +87,7 @@ impl FrameDesc {
             point_lights: point_lights(world, transform_3d),
             spot_lights: spot_lights(world, transform_3d),
             meshes,
+            material_params,
             joint_matrices,
             sprites,
             ui: ui(world),
@@ -199,12 +211,16 @@ fn texture_entity_names(
     meshes: &[MeshInstanceDesc],
     sprites: &[SpriteDesc],
 ) -> HashMap<Entity, String> {
+    if views.is_empty() {
+        return HashMap::new();
+    }
     views
         .iter()
         .map(|view| view.entity)
         .chain(meshes.iter().filter_map(|mesh| {
-            mesh.material.render_texture_links().next()?;
-            mesh.entity
+            let has_texture = mesh.material.render_texture_links().next().is_some()
+                || mesh.material.file.is_some();
+            has_texture.then_some(mesh.entity).flatten()
         }))
         .chain(sprites.iter().filter_map(|sprite| {
             matches!(sprite.image, Some(phi_scene::TextureLink::Render(_)))

@@ -37,6 +37,7 @@ pub(super) fn read(
         emissive_texture: texture_path(path, material.emissive_texture())?,
         texture_mapping: TextureMapping::Mesh,
         file: None,
+        params: None,
     })
 }
 

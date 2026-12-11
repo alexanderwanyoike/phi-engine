@@ -2,15 +2,14 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_asset::Handle;
 use phi_core::{Mat4, Vec3};
 use phi_render::{
     FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings, MAX_MESH_LIGHTS,
 };
-use phi_scene::{AlphaMode, GameMaterial, LayerMask, MeshSource3D, TextureMapping};
+use phi_scene::{AlphaMode, LayerMask, MeshSource3D, TextureMapping};
 
 use crate::joint_buffer::{append_palette, JointMatrix};
-use crate::material_bindings::MaterialMaps;
+use crate::material_bindings::DrawMaterial;
 use crate::mesh_store::MeshStore;
 
 pub(crate) const MAX_INSTANCES_3D: usize = 4096;
@@ -51,8 +50,7 @@ pub(crate) struct MeshPass {
     pub(crate) cull: MeshCull,
     pub(crate) transparent: bool,
     pub(crate) visible: bool,
-    pub(crate) maps: MaterialMaps,
-    pub(crate) file: Option<Handle<GameMaterial>>,
+    pub(crate) material: DrawMaterial,
 }
 
 pub(crate) struct MeshDrawRange {
@@ -165,8 +163,7 @@ impl MeshBatches {
             let mirrored = mesh.mirrored();
             let cull = MeshCull::for_instance(mesh, mirrored);
             let instance = MeshInstance3D::new(mesh, lights, mirrored);
-            let maps = MaterialMaps::from(mesh.material);
-            let file = visible.then_some(mesh.material.file).flatten();
+            let material = DrawMaterial::for_mesh(frame, mesh, visible);
             if mesh.material.alpha_mode == AlphaMode::Blend {
                 let center = mesh
                     .bounds(&frame.assets)
@@ -174,7 +171,7 @@ impl MeshBatches {
                 let depth = view
                     .transform_point3(mesh.transform.transform_point3(center))
                     .z;
-                transparent.push((depth, mesh.mesh, cull, maps, file, instance, joints));
+                transparent.push((depth, mesh.mesh, cull, material, instance, joints));
             } else {
                 let (opaque, skinned) = if visible {
                     (&mut opaque, &mut skinned)
@@ -182,10 +179,10 @@ impl MeshBatches {
                     (&mut shadow_opaque, &mut shadow_skinned)
                 };
                 if let Some(joints) = joints {
-                    skinned.push((mesh.mesh, cull, maps, file, instance, casts, joints));
+                    skinned.push((mesh.mesh, cull, material, instance, casts, joints));
                 } else {
                     opaque
-                        .entry((mesh.mesh, cull, maps, file))
+                        .entry((mesh.mesh, cull, material))
                         .or_default()
                         .push((instance, casts));
                 }
@@ -203,13 +200,12 @@ impl MeshBatches {
             (true, opaque, skinned),
             (false, shadow_opaque, shadow_skinned),
         ] {
-            for ((mesh, cull, maps, file), instances) in opaque {
+            for ((mesh, cull, material), instances) in opaque {
                 batches.append(
                     mesh,
                     MeshPass {
                         cull,
-                        maps,
-                        file,
+                        material,
                         transparent: false,
                         visible,
                     },
@@ -217,13 +213,12 @@ impl MeshBatches {
                     None,
                 );
             }
-            for (mesh, cull, maps, file, instance, casts, joints) in skinned {
+            for (mesh, cull, material, instance, casts, joints) in skinned {
                 batches.append(
                     mesh,
                     MeshPass {
                         cull,
-                        maps,
-                        file,
+                        material,
                         transparent: false,
                         visible,
                     },
@@ -234,13 +229,12 @@ impl MeshBatches {
             if visible {
                 // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
                 transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
-                for (_, mesh, cull, maps, file, instance, joints) in transparent.drain(..) {
+                for (_, mesh, cull, material, instance, joints) in transparent.drain(..) {
                     batches.append(
                         mesh,
                         MeshPass {
                             cull,
-                            maps,
-                            file,
+                            material,
                             transparent: true,
                             visible,
                         },

@@ -3,9 +3,9 @@ use std::path::Path;
 use phi_asset::AssetServer;
 use phi_core::{App, Name, Transform3D};
 use phi_scene::{
-    GameMaterial, Image, Material3D, Mesh3D, MeshFileSource, MeshPath, MeshShape3D, MeshSource3D,
-    RenderTextureSize, RenderTextures, ScenePlugin, ScriptAttachment, ScriptComponents,
-    TextureLink, TextureMapping,
+    GameMaterial, Image, Material3D, MaterialParamValue, MaterialParams, Mesh3D, MeshFileSource,
+    MeshMaterialParams, MeshPath, MeshShape3D, MeshSource3D, RenderTextureSize, RenderTextures,
+    ScenePlugin, ScriptAttachment, ScriptComponents, TextureLink, TextureMapping,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -59,6 +59,15 @@ fn scripts_read_change_clear_and_spawn_material_texture_links() {
             props: serde_json::Map::new(),
         }]),
     );
+    let params: MaterialParams<TextureLink> = [(
+        "tint".to_owned(),
+        MaterialParamValue::Color([0.3, 0.5, 0.7, 1.0]),
+    )]
+    .into();
+    app.world.insert_component(
+        entity,
+        MeshMaterialParams::new(Some(game_material), params.clone()),
+    );
     for (base, emissive, mapping) in [
         (Some(label), Some(view), TextureMapping::Screen),
         (Some(file), None, TextureMapping::Mesh),
@@ -77,6 +86,14 @@ fn scripts_read_change_clear_and_spawn_material_texture_links() {
             mesh.material.file,
             Some(game_material),
             "script changed a material file it cannot see"
+        );
+        let stored = app
+            .world
+            .get_component::<MeshMaterialParams>(entity)
+            .unwrap();
+        assert_eq!(
+            stored.for_file(mesh.material.file).unwrap().as_ref(),
+            &params
         );
     }
     assert_eq!(

@@ -25,7 +25,8 @@ impl WireMesh3D {
                 .try_map_textures(|link| Ok::<_, Infallible>(WireTextureLink::from_file(link)))
                 .unwrap_or_else(|never| match never {})
                 .map_color(Color::to_array)
-                .with_file(None),
+                .with_file(None)
+                .with_params(None),
             visible: mesh.visible,
         }
     }

@@ -90,6 +90,13 @@ impl EntityNode {
                     .texture_links()
                     .filter_map(|(_, link)| link.image_path().cloned())
             }))
+            .chain(self.mesh3d.iter().flat_map(|mesh| {
+                mesh.material
+                    .params
+                    .iter()
+                    .flatten()
+                    .filter_map(|(_, value)| value.texture()?.image_path().cloned())
+            }))
     }
 
     /// The node of `entity` with the nodes of its live children, in their order.
@@ -194,7 +201,7 @@ impl EntityNode {
             mesh3d: world
                 .get_component::<Mesh3D>(entity)
                 .copied()
-                .map(|mesh| mesh.to_file(world))
+                .map(|mesh| mesh.to_entity_file(world, entity))
                 .transpose()?,
             not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
             not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
@@ -276,7 +283,7 @@ impl EntityNode {
             world.insert_component(entity, camera);
         }
         if let Some(mesh) = &self.mesh3d {
-            let mesh = meshes.resolve(
+            let (mesh, params) = meshes.resolve(
                 mesh,
                 images,
                 world
@@ -284,6 +291,9 @@ impl EntityNode {
                     .unwrap_or(&RenderTextures::default()),
             );
             world.insert_component(entity, mesh);
+            if let Some(params) = params {
+                world.insert_component(entity, params);
+            }
         }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);

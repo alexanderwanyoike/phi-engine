@@ -6,9 +6,10 @@ mod hooks;
 
 use std::error::Error as _;
 
-use phi_render::RenderLevel;
 pub use phi_render::ShaderError;
+use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
+use wesl::sourcemap::{BasicSourceMap, SourceMap};
 use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
 
 use diagnostics::{syntax_error, ShaderDiagnostics};
@@ -25,11 +26,21 @@ pub enum ShaderUse {
 #[derive(Debug)]
 pub struct ComposedShader {
     wgsl: String,
+    material_layout: MaterialShaderLayout,
+    active_textures: [bool; MaterialShaderLayout::TEXTURE_COUNT],
 }
 
 impl ComposedShader {
     pub fn wgsl(&self) -> &str {
         &self.wgsl
+    }
+
+    pub fn material_layout(&self) -> &MaterialShaderLayout {
+        &self.material_layout
+    }
+
+    pub(crate) fn active_textures(&self) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
+        self.active_textures
     }
 }
 
@@ -60,38 +71,37 @@ fn game_hooks(
 ) -> Result<GameHooks, ShaderError> {
     let mut hooks = GameHooks::default();
     for declaration in &syntax.global_declarations {
-        match declaration.node() {
-            GlobalDeclaration::Function(function) => {
-                let name = function.ident.name();
-                if let Some(hook) = GameHook::named(name.as_str()) {
-                    if function.parameters.len() != 1 || function.return_type.is_none() {
-                        return Err(diagnostics.signature_error(hook));
-                    }
-                    hooks.enable(hook);
-                } else if name.as_str() == "vertex" {
-                    return Err(ShaderError::at_file(
-                        shader.path(),
-                        "fn vertex is not supported yet. A game material can give surface and light hooks",
-                    ));
-                }
+        let GlobalDeclaration::Function(function) = declaration.node() else {
+            continue;
+        };
+        let name = function.ident.name();
+        if let Some(hook) = GameHook::named(name.as_str()) {
+            if function.parameters.len() != 1 || function.return_type.is_none() {
+                return Err(diagnostics.signature_error(hook));
             }
-            GlobalDeclaration::Declaration(decl)
-                if decl.attributes.iter().any(|attribute| {
-                    matches!(
-                        attribute.node(),
-                        Attribute::Group(_) | Attribute::Binding(_)
-                    )
-                }) =>
-            {
-                return Err(ShaderError::at_file(
-                    shader.path(),
-                    "game shader bindings are not supported yet",
-                ));
-            }
-            _ => {}
+            hooks.enable(hook);
+        } else if name.as_str() == "vertex" {
+            return Err(ShaderError::at_file(
+                shader.path(),
+                "fn vertex is not supported yet. A game material can give surface and light hooks",
+            ));
         }
     }
     Ok(hooks)
+}
+
+fn declares_bindings(syntax: &TranslationUnit) -> bool {
+    syntax.global_declarations.iter().any(|declaration| {
+        let GlobalDeclaration::Declaration(variable) = declaration.node() else {
+            return false;
+        };
+        variable.attributes.iter().any(|attribute| {
+            matches!(
+                attribute.node(),
+                Attribute::Group(_) | Attribute::Binding(_)
+            )
+        })
+    })
 }
 
 /// Composes the built-in template with game hooks, then validates its WGSL.
@@ -121,20 +131,68 @@ pub fn compose_game_shader(
     compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.
     compiler.options.visibility = false;
+    let bindings = declares_bindings(&syntax);
+    let layout = if bindings && hooks.is_empty() {
+        // A file can declare parameters even when the default hook draws the mesh.
+        compiler.options.keep_main = true;
+        compiler.options.mangle_main = true;
+        let game = compiler
+            .compile_module(&module_path("game", &["material"]))
+            .map_err(|error| diagnostics.composition_error(error))?;
+        let map = game.sourcemap.as_ref();
+        let (module, _) = checked_module(&game.to_string(), map, &diagnostics)?;
+        compiler.options.keep_main = false;
+        compiler.options.mangle_main = false;
+        Some(material_layout(&module, map, &diagnostics)?)
+    } else {
+        None
+    };
+    // Parameter declarations are part of the file schema even when a hook does not use them.
+    compiler.options.strip = !bindings || hooks.is_empty();
     let composed = compiler
         .compile_module(&module_path("phi", &["material", "forward"]))
         .map_err(|error| diagnostics.composition_error(error))?;
     let wgsl = composed.to_string();
     let map = composed.sourcemap.as_ref();
-    let module = naga::front::wgsl::parse_str(&wgsl).map_err(|error| {
+    let (module, info) = checked_module(&wgsl, map, &diagnostics)?;
+    let material_layout = match layout {
+        Some(layout) => layout,
+        None => material_layout(&module, map, &diagnostics)?,
+    };
+    Ok(ComposedShader {
+        wgsl,
+        material_layout,
+        active_textures: crate::material_reflection::active_forward_textures(&module, &info),
+    })
+}
+
+fn material_layout(
+    module: &naga::Module,
+    map: Option<&BasicSourceMap>,
+    diagnostics: &ShaderDiagnostics<'_>,
+) -> Result<MaterialShaderLayout, ShaderError> {
+    let game = module_path("game", &["material"]);
+    crate::material_reflection::material_layout(module, |name| {
+        let declaration = map?.item(name)?;
+        (declaration.path == game).then_some(declaration.name.as_str())
+    })
+    .map_err(|error| diagnostics.declaration_error(&error.declaration, None, error.message))
+}
+
+fn checked_module(
+    wgsl: &str,
+    map: Option<&BasicSourceMap>,
+    diagnostics: &ShaderDiagnostics<'_>,
+) -> Result<(naga::Module, naga::valid::ModuleInfo), ShaderError> {
+    let module = naga::front::wgsl::parse_str(wgsl).map_err(|error| {
         diagnostics.validation_error(
-            &wgsl,
+            wgsl,
             map,
             error.labels().filter_map(|(span, _)| span.to_range()),
             error.message().to_owned(),
         )
     })?;
-    naga::valid::Validator::new(
+    let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::empty(),
     )
@@ -148,11 +206,11 @@ pub fn compose_game_shader(
             cause = next.source();
         }
         diagnostics.validation_error(
-            &wgsl,
+            wgsl,
             map,
             error.spans().filter_map(|(span, _)| span.to_range()),
             message,
         )
     })?;
-    Ok(ComposedShader { wgsl })
+    Ok((module, info))
 }

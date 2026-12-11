@@ -48,7 +48,12 @@ impl<'a> ShaderDiagnostics<'a> {
         Self { shader, active }
     }
 
-    fn declaration_error(&self, name: &str, offset: Option<usize>, message: String) -> ShaderError {
+    pub(super) fn declaration_error(
+        &self,
+        name: &str,
+        offset: Option<usize>,
+        message: String,
+    ) -> ShaderError {
         let declaration = self.active.global_declarations.iter().find(|item| {
             item.ident()
                 .is_some_and(|ident| ident.name().as_str() == name)

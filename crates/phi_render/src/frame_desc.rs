@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use phi_core::{Entity, Mat4};
-use phi_scene::{DebugLines, Environment, PostProcessSettings};
+use phi_scene::{DebugLines, Environment, MaterialParams, PostProcessSettings, TextureLink};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
@@ -28,6 +28,8 @@ pub struct FrameDesc {
     pub spot_lights: Vec<SpotLightDesc>,
     /// The visible meshes that have a position, in the order of the world.
     pub meshes: Vec<MeshInstanceDesc>,
+    /// The parameter overrides of visible meshes, by entity.
+    pub material_params: HashMap<Entity, Arc<MaterialParams<TextureLink>>>,
     /// World-space joint matrices of the visible skins.
     pub joint_matrices: Vec<Mat4>,
     /// The visible sprites, from the lowest `z` to the highest, then by entity ID.

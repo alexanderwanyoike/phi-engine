@@ -272,6 +272,11 @@ pub(crate) fn validate_texture_node(
                 check(format!("mesh3d.material.{field}"), name)?;
             }
         }
+        for (field, value) in mesh.material.params.iter().flatten() {
+            if let Some(TextureFileLink::Render(name)) = value.texture() {
+                check(format!("mesh3d.material.params.{field}"), name)?;
+            }
+        }
     }
     Ok(())
 }
