@@ -1,0 +1,57 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+
+use phi_asset::AssetPath;
+use phi_render::RenderLevel;
+use phi_render_wgpu::game_shader::{compose_game_shader, ShaderUse};
+use phi_scene::GameShaderSource;
+
+fn shader(source: &str) -> GameShaderSource {
+    let path = AssetPath::new("assets/shaders/paint.wesl").unwrap();
+    GameShaderSource::from_bytes(&path, source.as_bytes()).unwrap()
+}
+
+#[test]
+fn a_surface_hook_reads_a_parameter_buffer_and_texture_on_both_levels() {
+    let source = shader(
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+
+struct Params {
+    gain: f32,
+    shift: i32,
+    bands: u32,
+    uv_offset: vec2<f32>,
+    emission: vec3<f32>,
+    tint: vec4<f32>,
+}
+
+@group(3) @binding(10) var<uniform> params: Params;
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+@group(3) @binding(15) var paint_sampler: sampler;
+
+fn surface(input: SurfaceInput) -> Surface {
+    let uv = input.uv + params.uv_offset;
+    let paint = textureSample(paint_map, paint_sampler, uv);
+    var out = input.surface;
+    out.albedo = paint * params.tint;
+    out.emissive = params.emission * params.gain * f32(params.shift) / f32(params.bands);
+    return out;
+}
+"#,
+    );
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        for skinned in [false, true] {
+            let composed =
+                compose_game_shader(&source, ShaderUse::Forward { skinned }, level).unwrap();
+            let module = naga::front::wgsl::parse_str(composed.wgsl()).unwrap();
+            let bindings: std::collections::BTreeSet<_> = module
+                .global_variables
+                .iter()
+                .filter_map(|(_, var)| var.binding)
+                .filter(|binding| binding.group == 3)
+                .map(|binding| binding.binding)
+                .collect();
+            assert_eq!(bindings, [0, 1, 2, 3, 10, 11, 15].into());
+        }
+    }
+}
