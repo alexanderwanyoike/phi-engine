@@ -6,8 +6,8 @@ use phi_core::World;
 use crate::prepared_images::PreparedImages;
 
 use crate::{
-    GameMaterial, MaterialPath, Mesh, Mesh3D, MeshFile, MeshFileSource, MeshPath, MeshSource3D,
-    RenderTextures, SceneError,
+    GameMaterial, MaterialPath, Mesh, Mesh3D, MeshFile, MeshFileSource, MeshMaterialParams,
+    MeshPath, MeshSource3D, RenderTextures, SceneError,
 };
 
 /// Resolve the file paths before the scene replaces any entities.
@@ -65,12 +65,12 @@ impl PreparedMeshes {
         file: &MeshFile,
         images: &PreparedImages,
         textures: &RenderTextures,
-    ) -> Mesh3D {
+    ) -> (Mesh3D, Option<MeshMaterialParams>) {
         let source = match &file.source {
             MeshFileSource::Shape(shape) => MeshSource3D::Shape(*shape),
             MeshFileSource::Asset(path) => MeshSource3D::Asset(self.handles[path.asset_path()]),
         };
-        Mesh3D {
+        let mesh = Mesh3D {
             source,
             material: file
                 .material
@@ -82,8 +82,30 @@ impl PreparedMeshes {
                         .file
                         .as_ref()
                         .map(|path| self.materials[path.asset_path()]),
-                ),
+                )
+                .with_params(None),
             visible: file.visible,
-        }
+        };
+        let params = file
+            .material
+            .params
+            .as_ref()
+            .filter(|params| !params.is_empty())
+            .map(|params| {
+                let values = params
+                    .iter()
+                    .map(|(name, value)| {
+                        let value = value
+                            .clone()
+                            .try_map_texture(|link| {
+                                link.resolve(textures, |path| Ok(images.handle(path)))
+                            })
+                            .expect("prepared material parameter texture links are valid");
+                        (name.clone(), value)
+                    })
+                    .collect();
+                MeshMaterialParams::new(mesh.material.file, values)
+            });
+        (mesh, params)
     }
 }

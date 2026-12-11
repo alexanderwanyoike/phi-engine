@@ -76,6 +76,7 @@ impl PreparedModel {
                                 path.resolve(&textures, |path| ready_handle::<Image>(server, path))
                             })?
                             .with_file(None)
+                            .with_params(None)
                     }
                     None => Material3D::gltf_default(),
                 };

@@ -1,7 +1,7 @@
 use phi_asset::{AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext};
 use serde::Deserialize;
 
-use crate::{GameMaterial, GameShaderSource};
+use crate::{GameMaterial, GameShaderSource, MaterialParams, TextureFileLink};
 
 pub struct GameMaterialLoader;
 
@@ -17,9 +17,16 @@ struct MaterialFields {
     #[serde(rename = "kind")]
     _kind: MaterialKind,
     shader: String,
+    #[serde(default)]
+    params: MaterialParams<TextureFileLink>,
 }
 
-fn shader_path(bytes: &[u8], path: &AssetPath) -> Result<AssetPath, AssetError> {
+struct MaterialSource {
+    shader: AssetPath,
+    params: MaterialParams<TextureFileLink>,
+}
+
+fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, AssetError> {
     let error = |cause: String| AssetError::Parse {
         path: path.to_string(),
         kind: AssetKind::Material,
@@ -33,7 +40,10 @@ fn shader_path(bytes: &[u8], path: &AssetPath) -> Result<AssetPath, AssetError> 
             "shader needs a WESL file in assets/, such as assets/shaders/stone.wesl. It is {shader}"
         )));
     }
-    Ok(shader)
+    Ok(MaterialSource {
+        shader,
+        params: fields.params,
+    })
 }
 
 impl AssetLoader for GameMaterialLoader {
@@ -42,7 +52,7 @@ impl AssetLoader for GameMaterialLoader {
     }
 
     fn dependencies(&self, bytes: &[u8], path: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
-        Ok(vec![shader_path(bytes, path)?])
+        Ok(vec![material_source(bytes, path)?.shader])
     }
 
     fn load(
@@ -51,12 +61,15 @@ impl AssetLoader for GameMaterialLoader {
         dependencies: &DependencyBytes,
         context: &mut LoadContext,
     ) -> Result<(), AssetError> {
-        let path = shader_path(bytes, context.path())?;
+        let MaterialSource {
+            shader: path,
+            params,
+        } = material_source(bytes, context.path())?;
         let bytes = dependencies.get(&path).ok_or_else(|| AssetError::Missing {
             path: path.to_string(),
         })?;
         let shader = GameShaderSource::from_bytes(&path, bytes)?;
-        context.set_asset(GameMaterial::new(context.path().clone(), shader));
+        context.set_asset(GameMaterial::new(context.path().clone(), shader, params));
         Ok(())
     }
 }

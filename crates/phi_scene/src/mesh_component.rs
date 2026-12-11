@@ -1,10 +1,10 @@
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
-use phi_core::World;
+use phi_core::{Entity, World};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
-    GameMaterial, Material, Material3D, MaterialPath, Mesh, MeshShape3D, RenderTextures,
-    SceneError, TextureFileLink, TextureLink,
+    Material3D, MaterialFile, MaterialPath, Mesh, MeshMaterialParams, MeshShape3D, RenderTextures,
+    SceneError, TextureFileLink,
 };
 
 /// Geometry of a live mesh component.
@@ -136,18 +136,18 @@ impl MeshFileSource {
 
 /// A mesh component has the same material and visibility in a file and at runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct MeshComponent<S, T = TextureLink, F = Handle<GameMaterial>> {
+pub struct MeshComponent<S, M> {
     #[serde(flatten)]
     pub source: S,
-    pub material: Material<phi_core::Color, T, F>,
+    pub material: M,
     pub visible: bool,
 }
 
 /// Live geometry must use a handle from the asset server of the same world.
-pub type Mesh3D = MeshComponent<MeshSource3D>;
+pub type Mesh3D = MeshComponent<MeshSource3D, Material3D>;
 
 /// Scene geometry names a path rather than a handle.
-pub type MeshFile = MeshComponent<MeshFileSource, TextureFileLink, MaterialPath>;
+pub type MeshFile = MeshComponent<MeshFileSource, MaterialFile>;
 
 impl Mesh3D {
     /// Makes a visible built-in mesh.
@@ -179,8 +179,21 @@ impl Mesh3D {
             .try_map_file(|handle| MaterialPath::from_runtime(handle, server))?;
         Ok(MeshFile {
             source,
-            material,
+            material: material.with_params(None),
             visible: self.visible,
         })
+    }
+
+    pub(crate) fn to_entity_file(
+        self,
+        world: &World,
+        entity: Entity,
+    ) -> Result<MeshFile, SceneError> {
+        let mut file = self.to_file(world)?;
+        if let Some(params) = world.get_component::<MeshMaterialParams>(entity) {
+            let values = params.to_file(world, self.material.file)?;
+            file.material.params = (!values.is_empty()).then_some(values);
+        }
+        Ok(file)
     }
 }
