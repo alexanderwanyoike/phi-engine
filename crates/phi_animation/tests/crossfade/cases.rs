@@ -387,3 +387,29 @@ fn replaying_again_before_the_end_pose_fade_finishes_keeps_the_end_pose() {
     fixture.app.step_frames(15, 1.0 / 60.0);
     assert_position(fixture.pose().position, Vec3::Y);
 }
+
+#[test]
+fn a_zero_crossfade_replay_removes_the_previous_end_pose_fade() {
+    let mut fixture = Fixture::new();
+    hold_move(&mut fixture);
+    fixture
+        .play(PlayAnimationArgs {
+            crossfade: 0.5,
+            speed: 20.0,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(6, 1.0 / 60.0);
+    assert!(fixture.state().finished);
+    assert!(!animator(&fixture).fading().is_empty());
+    fixture
+        .play(PlayAnimationArgs {
+            speed: 0.0,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    write_poses(&mut fixture.app.world).unwrap();
+    assert_position(fixture.pose().position, Vec3::Y);
+    assert!(animator(&fixture).fading().is_empty());
+    assert!(animator(&fixture).render_fading().is_empty());
+}
