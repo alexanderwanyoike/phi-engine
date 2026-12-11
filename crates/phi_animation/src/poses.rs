@@ -74,7 +74,7 @@ fn sample_playback<'a>(
         playback.fading()
     };
     if main.is_none() && fades.is_empty() {
-        return Ok(None);
+        return Ok(playback.has_ended().then_some(below));
     }
     // A sum of equal poses can change their last bits, so a bone that no clip moves keeps `below`.
     let moves = |clip: &AnimationClip| clip.tracks.contains_key(&target.path);

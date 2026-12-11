@@ -38,6 +38,7 @@ impl Animator {
     pub fn end_fixed_step(&mut self) {
         for layer in &mut self.layers {
             layer.record_step_weight();
+            layer.playback.clear_ended();
         }
     }
 

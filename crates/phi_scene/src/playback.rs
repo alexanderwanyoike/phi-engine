@@ -10,6 +10,9 @@ pub struct Playback {
     /// A layer fades in from nothing and out to nothing. The base starts its first clip at
     /// full weight, as before layers.
     fades_with_nothing: bool,
+    /// The layer stopped since the last fixed step. Its bones take the pose below one more time,
+    /// so a model with no base clip does not keep the last pose of the layer.
+    ended: bool,
 }
 
 impl Playback {
@@ -33,6 +36,14 @@ impl Playback {
         &self.render_fading
     }
 
+    pub fn has_ended(&self) -> bool {
+        self.ended
+    }
+
+    pub(crate) fn clear_ended(&mut self) {
+        self.ended = false;
+    }
+
     /// Advances the outgoing clips and records the complete last step for rendering.
     /// The caller advances each outgoing clip's clock using its current asset length.
     pub fn advance_fades(&mut self, dt: f32, mut advance_clip: impl FnMut(&mut PlayingClip)) {
@@ -45,10 +56,16 @@ impl Playback {
         // Render interpolation still needs the clips that reached zero in this step.
         self.render_fading.clone_from(&self.fading);
         self.fading.retain(|fade| fade.weight() > 0.0);
+        if self.main.is_none() && self.fading.is_empty() && !self.render_fading.is_empty() {
+            self.ended = true;
+        }
     }
 
     /// Fades the main clip out to nothing, the pose below the layer.
     pub(crate) fn stop(&mut self, seconds: f32) {
+        if seconds == 0.0 && self.is_active() {
+            self.ended = true;
+        }
         match self.main.take() {
             Some(old) => self.begin_transition(Some(old), None, seconds),
             None if seconds == 0.0 => self.clear_fades(),
