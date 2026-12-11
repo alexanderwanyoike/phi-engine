@@ -509,3 +509,6 @@ mod mount;
 
 #[path = "animation_capture/recovery.rs"]
 mod recovery;
+
+#[path = "animation_capture/layers.rs"]
+mod layers;
