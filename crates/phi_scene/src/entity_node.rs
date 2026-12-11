@@ -8,8 +8,8 @@ use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
     Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
-    MeshFileSource, NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight,
-    SpriteFile,
+    MeshFileSource, NotShadowCaster, NotShadowReceiver, RenderTextures, SceneError, SceneNode,
+    SpotLight, SpriteFile, TextureCamera3D, TextureCamera3DFile,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -34,6 +34,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub sprite2d: Option<SpriteFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture_camera3d: Option<TextureCamera3DFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bone_attachment: Option<BoneAttachment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -72,13 +74,9 @@ impl EntityNode {
                 _ => None,
             }))
             .chain(self.mesh3d.iter().flat_map(|mesh| {
-                [
-                    mesh.material.base_color_texture.as_ref(),
-                    mesh.material.emissive_texture.as_ref(),
-                ]
-                .into_iter()
-                .flatten()
-                .map(|path| path.asset_path().clone())
+                mesh.material
+                    .texture_links()
+                    .filter_map(|(_, link)| link.image_path().cloned())
             }))
     }
 
@@ -112,6 +110,7 @@ impl<Child> EntityNode<Child> {
             transform2d: self.transform2d,
             sprite2d: self.sprite2d,
             transform3d: self.transform3d,
+            texture_camera3d: self.texture_camera3d,
             bone_attachment: self.bone_attachment,
             mesh3d: self.mesh3d,
             not_shadow_caster: self.not_shadow_caster,
@@ -140,6 +139,16 @@ impl EntityNode {
                 .copied()
                 .map(|sprite| sprite.to_file(world)),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
+            texture_camera3d: world
+                .get_component::<TextureCamera3D>(entity)
+                .map(|camera| {
+                    camera.to_file(
+                        world
+                            .get_resource::<RenderTextures>()
+                            .unwrap_or(&RenderTextures::default()),
+                    )
+                })
+                .transpose()?,
             bone_attachment: None,
             mesh3d: world
                 .get_component::<Mesh3D>(entity)
@@ -185,8 +194,25 @@ impl EntityNode {
         if let Some(transform) = self.transform3d {
             world.insert_component(entity, transform);
         }
+        if let Some(camera) = &self.texture_camera3d {
+            let camera = camera
+                .resolve(
+                    world
+                        .get_resource::<RenderTextures>()
+                        .expect("a prepared texture camera has render textures"),
+                )
+                .expect("the prepared camera target is valid");
+            world.insert_component(entity, camera);
+        }
         if let Some(mesh) = &self.mesh3d {
-            world.insert_component(entity, meshes.resolve(mesh, images));
+            let mesh = meshes.resolve(
+                mesh,
+                images,
+                world
+                    .get_resource::<RenderTextures>()
+                    .unwrap_or(&RenderTextures::default()),
+            );
+            world.insert_component(entity, mesh);
         }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);
@@ -226,6 +252,7 @@ impl Default for EntityNode {
             transform2d: None,
             sprite2d: None,
             transform3d: None,
+            texture_camera3d: None,
             bone_attachment: None,
             mesh3d: None,
             not_shadow_caster: false,

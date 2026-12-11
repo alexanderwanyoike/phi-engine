@@ -1,6 +1,6 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
-use phi_core::{Entity, Mat4, Time, Transform2D, Vec2, Vec3, World};
+use phi_core::{Entity, Mat4, Name, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
@@ -41,6 +41,8 @@ impl FrameDesc {
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
+        let views = crate::texture_view_extract::texture_views(world, transform_3d);
+        let texture_entity_names = texture_entity_names(world, &views, &meshes);
         Self {
             assets,
             camera_2d: Camera2DDesc {
@@ -56,6 +58,9 @@ impl FrameDesc {
                 near: camera_3d.near,
                 far: camera_3d.far,
             },
+            views,
+            texture_entity_names,
+            render_textures: crate::texture_view_extract::render_textures(world),
             environment: resource_or_default::<Environment>(world),
             sun: SunDesc {
                 direction: sun.direction,
@@ -167,6 +172,7 @@ fn meshes(
                 None
             };
             Some(MeshInstanceDesc {
+                entity: Some(entity),
                 mesh: mesh.source,
                 transform: if skin.is_some() {
                     Mat4::IDENTITY
@@ -181,6 +187,33 @@ fn meshes(
         })
         .collect();
     (meshes, joint_matrices)
+}
+
+fn texture_entity_names(
+    world: &World,
+    views: &[crate::ViewDesc],
+    meshes: &[MeshInstanceDesc],
+) -> HashMap<Entity, String> {
+    views
+        .iter()
+        .map(|view| view.entity)
+        .chain(meshes.iter().filter_map(|mesh| {
+            mesh.material.render_texture_links().next()?;
+            mesh.entity
+        }))
+        .map(|entity| {
+            let mut path: Vec<_> = std::iter::once(entity)
+                .chain(ancestors(world, entity))
+                .map(|part| {
+                    world
+                        .get_component::<Name>(part)
+                        .map_or_else(|| part.to_u64().to_string(), |name| name.0.clone())
+                })
+                .collect();
+            path.reverse();
+            (entity, path.join("/"))
+        })
+        .collect()
 }
 
 fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {

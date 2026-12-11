@@ -101,6 +101,7 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
         transform2d: entity.transform2d,
         sprite2d: entity.sprite2d.clone(),
         transform3d: entity.transform3d,
+        texture_camera3d: entity.texture_camera3d.clone(),
         bone_attachment: entity.bone_attachment.clone(),
         mesh3d: entity.mesh3d.clone(),
         not_shadow_caster: entity.not_shadow_caster,

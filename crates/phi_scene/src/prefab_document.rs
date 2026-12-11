@@ -132,6 +132,26 @@ impl PrefabDocument {
         self.visit_entities(|entity, path| validate_entity_layers(entity, path, layers))
     }
 
+    /// Checks the camera targets and perspective settings.
+    pub fn validate_texture_cameras(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureCameraError> {
+        self.visit_entities(|node, path| {
+            crate::texture_camera_3d::validate_node(node, path, textures)
+        })
+    }
+
+    /// Checks the names of render textures used by materials.
+    pub fn validate_texture_links(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureLinkError> {
+        self.visit_entities(|node, path| {
+            crate::texture_link::validate_material_node(node, path, textures)
+        })
+    }
+
     fn validate_fields(&self) -> Result<(), ScenePhysicsError> {
         self.visit_entities(|entity, path| {
             if self.version < PHYSICS_SCENE_VERSION {
@@ -154,10 +174,10 @@ impl PrefabDocument {
         })
     }
 
-    fn visit_entities(
+    fn visit_entities<E>(
         &self,
-        mut check: impl FnMut(&EntityNode, &str) -> Result<(), ScenePhysicsError>,
-    ) -> Result<(), ScenePhysicsError> {
+        mut check: impl FnMut(&EntityNode, &str) -> Result<(), E>,
+    ) -> Result<(), E> {
         if let Some(root) = self.root.as_entity() {
             check(root, "root")?;
             visit_scene_entities(&root.children, "root.children", check)?;

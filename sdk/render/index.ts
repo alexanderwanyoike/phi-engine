@@ -7,3 +7,5 @@ export type { Tonemap } from './Tonemap';
 export { Environment } from './Environment';
 export type { EnvironmentService } from './EnvironmentService';
 export type { SkyLightPatch } from './SkyLightPatch';
+export type { RenderTextureName } from './RenderTextureName';
+export type { ViewLayerName } from './ViewLayerName';

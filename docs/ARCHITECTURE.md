@@ -92,7 +92,7 @@ The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip lev
 
 `ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
 A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.
-The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`. A labelled material stores its base colour and emissive texture paths. Model placement resolves those paths to the typed image handles of the target asset store.
+The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`. A labelled material stores its base colour and emissive texture paths. When the engine places a model, it uses those paths to get typed image handles from the target asset store.
 The loader reads external buffers and images as dependencies. It decodes buffer and image data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent. MikkTSpace makes tangents when a normal texture needs them.
 Only triangle lists load. Morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
@@ -178,6 +178,29 @@ The names in `layers` select up to 32 bits in order. The default is `["default"]
 Rapier uses a symmetric collision rule. The mask of each collider must include a layer of the other collider.
 Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
+
+## Render texture and view layer declarations
+
+The project manifest can declare render textures and view layers in `phi.toml`.
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+
+[render_textures.portal-view]
+scale = 1.0
+
+[render_textures.minimap]
+size = [256, 256]
+```
+
+A render texture has one size rule. Set a window fraction from 0.1 to 2 or two positive pixel dimensions. The default scale is 1. A texture cannot have both rules. `RenderTextures` in `phi_scene` assigns project-local IDs in sorted name order.
+
+`LayerNames` checks the names of both collision and view layers. `ViewLayerNames` reserves bit 0 for `default` and assigns the next bits in manifest order. A project can add up to 31 unique view layer names.
+
+The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera3D` component draws into a named texture. Scene and prefab files check camera targets and material render texture names before they change the world. A material map can hold an image handle or a render texture ID. The prepared scene checks that the texture settings did not change before it loads.
+
+`FrameDesc` extracts active views in camera order and entity ID order. It carries the texture size rules so the renderer can apply them to the actual output size. The GPU renderer uses separate view buffers and a shared shadow atlas. Each material group binds image or render texture views. A change in the view of a map replaces the cached group. Before a texture view prepares its mesh draws, it skips materials that sample its target. The extract step supplies the entity names for this error. See [3D texture cameras](RENDERING.md#3d-texture-cameras).
 
 ## The Entity Tree (`phi_scene`)
 

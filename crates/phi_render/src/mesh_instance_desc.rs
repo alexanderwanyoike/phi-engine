@@ -1,4 +1,4 @@
-use phi_core::{Mat4, Vec3};
+use phi_core::{Entity, Mat4, Vec3};
 use phi_scene::{AlphaMode, Material3D, MeshSource3D};
 
 use crate::{primitive_bounds, RenderAssets, SkinDesc};
@@ -6,6 +6,8 @@ use crate::{primitive_bounds, RenderAssets, SkinDesc};
 /// A visible mesh of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeshInstanceDesc {
+    /// The source entity, if the frame came from a world.
+    pub entity: Option<Entity>,
     pub mesh: MeshSource3D,
     /// From the space of the mesh to the world.
     pub transform: Mat4,

@@ -6,7 +6,7 @@ use phi_core::{Mat4, Vec3};
 use phi_render::{
     FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings, MAX_MESH_LIGHTS,
 };
-use phi_scene::{AlphaMode, MeshSource3D};
+use phi_scene::{AlphaMode, MeshSource3D, TextureMapping};
 
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::material_bindings::MaterialMaps;
@@ -69,7 +69,7 @@ pub(crate) struct MeshInstance3D {
     pbr_params: [f32; 4],
     light_indices: [u32; LIGHT_INDEX_WORDS],
     light_count: u32,
-    alpha_flags: [u32; 2],
+    material_flags: [u32; 3],
 }
 
 impl MeshInstance3D {
@@ -92,13 +92,14 @@ impl MeshInstance3D {
             ],
             light_indices: packed_light_indices(lights),
             light_count: lights.indices().len() as u32,
-            alpha_flags: [
+            material_flags: [
                 match material.alpha_mode {
                     AlphaMode::Opaque => 0,
                     AlphaMode::Mask => 1,
                     AlphaMode::Blend => 2,
                 },
                 u32::from(mirrored),
+                u32::from(material.texture_mapping == TextureMapping::Screen),
             ],
         }
     }
@@ -115,13 +116,17 @@ impl MeshBatches {
         frame: &FrameDesc,
         store: &MeshStore,
         view: Mat4,
+        light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
+        mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut transparent = Vec::new();
-        let light_lists = LightList::for_frame(frame);
-        for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
+        for (index, (mesh, lights)) in frame.meshes.iter().zip(light_lists).enumerate() {
+            if !include(index, mesh) {
+                continue;
+            }
             let Some(gpu_mesh) = store.get(mesh.mesh) else {
                 continue;
             };

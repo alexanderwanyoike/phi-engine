@@ -20,6 +20,7 @@ struct Scene3DUniform {
     fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
     sky_light: vec4<f32>, // intensity, sin, cos, last mip
+    view_size: vec4<f32>, // xy: view width and height
 };
 
 @group(0) @binding(0)
@@ -47,7 +48,7 @@ struct InstanceIn {
     @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, alpha cutoff
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
     @location(10) light_count: u32,
-    @location(13) alpha_flags: vec2<u32>, // alpha mode, mirrored transform
+    @location(13) material_flags: vec3<u32>, // alpha mode, mirrored transform, screen mapping
 };
 
 struct VertexOut {
@@ -61,7 +62,7 @@ struct VertexOut {
     // have the same light list, so any vertex is correct.
     @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
     @location(6) @interpolate(flat, either) light_count: u32,
-    @location(7) @interpolate(flat, either) alpha_flags: vec2<u32>,
+    @location(7) @interpolate(flat, either) material_flags: vec3<u32>,
     @location(8) uv: vec2<f32>,
 };
 
@@ -78,7 +79,7 @@ fn vs_main(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     out.albedo = inst.albedo;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
     out.pbr = inst.pbr_params;
-    out.alpha_flags = inst.alpha_flags;
+    out.material_flags = inst.material_flags;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
     out.uv = v.uv;
@@ -169,22 +170,29 @@ fn eval_pbr_light(
 
 fn face_normal(in: VertexOut, front_facing: bool) -> vec3<f32> {
     let normal = normalize(in.world_normal);
-    return select(-normal, normal, front_facing != (in.alpha_flags.y != 0u));
+    return select(-normal, normal, front_facing != (in.material_flags.y != 0u));
 }
 
 fn alpha(in: VertexOut, base_alpha: f32) -> f32 {
-    if in.alpha_flags.x == 1u && base_alpha < in.pbr.w {
+    if in.material_flags.x == 1u && base_alpha < in.pbr.w {
         discard;
     }
-    return select(1.0, clamp(base_alpha, 0.0, 1.0), in.alpha_flags.x == 2u);
+    return select(1.0, clamp(base_alpha, 0.0, 1.0), in.material_flags.x == 2u);
+}
+
+// Bevy 0.20.0 screen_space_texture_material.wesl (MIT or Apache 2.0).
+// Phi uses normalized pixel coordinates to sample targets of any size.
+fn material_uv(in: VertexOut) -> vec2<f32> {
+    return select(in.uv, in.clip_pos.xy / scene.view_size.xy, in.material_flags.z != 0u);
 }
 
 @fragment
 fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     // Bevy 0.20.0 pbr_fragment.wesl (MIT or Apache-2.0): multiply the
     // linear factors by the sampled sRGB maps, per glTF.
-    let base = in.albedo * textureSample(base_color_texture, base_color_sampler, in.uv);
-    let emissive = in.emissive * textureSample(emissive_texture, emissive_sampler, in.uv).rgb;
+    let uv = material_uv(in);
+    let base = in.albedo * textureSample(base_color_texture, base_color_sampler, uv);
+    let emissive = in.emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     let coverage = alpha(in, base.a);
     let n = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
@@ -277,6 +285,6 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
 @if(full_level)
 @fragment
 fn fs_ao_prepass(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
-    let base_alpha = in.albedo.a * textureSample(base_color_texture, base_color_sampler, in.uv).a;
+    let base_alpha = in.albedo.a * textureSample(base_color_texture, base_color_sampler, material_uv(in)).a;
     return vec4<f32>(face_normal(in, front_facing) * 0.5 + 0.5, alpha(in, base_alpha));
 }
