@@ -6,7 +6,7 @@ import { Color } from '../math/Color';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import type { RuntimeEntity } from './RuntimeEntity';
 import { engineData } from './internal';
-import { serializeMesh3D, deserializeMesh3D } from './MeshWire';
+import { serializeMesh3D, deserializeMesh3D, type MeshWire } from './MeshWire';
 import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
 
 function serializeSpotLight(light: SpotLight) {
@@ -24,7 +24,7 @@ function serializeSpotLight(light: SpotLight) {
 
 export interface WireRenderData {
   sprite2d?: SpriteWire;
-  mesh3d?: ReturnType<typeof serializeMesh3D>;
+  mesh3d?: MeshWire;
   point_light?: {
     color: [number, number, number, number];
     intensity: number;

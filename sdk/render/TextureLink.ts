@@ -18,9 +18,13 @@ function nonemptyString(value: unknown): boolean {
 }
 
 /** @internal */
-export function copyTextureLink(property: string, source: TextureLink): TextureLink {
+export function copyTextureLink(
+  property: string,
+  source: TextureLink,
+  checkPath = checkImagePath,
+): TextureLink {
   if (typeof source === 'string') {
-    checkImagePath(property, source);
+    checkPath(property, source);
     return source;
   }
   if (typeof source === 'object' && source !== null && nonemptyString(source.renderTexture)) {

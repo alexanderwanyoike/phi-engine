@@ -167,13 +167,6 @@ impl Material3D {
         })
     }
 
-    /// Keeps the maps and mapping of an unchanged mesh source during a factor update.
-    pub fn keep_textures_from(&mut self, previous: &Self) {
-        self.base_color_texture = previous.base_color_texture;
-        self.emissive_texture = previous.emissive_texture;
-        self.texture_mapping = previous.texture_mapping;
-    }
-
     /// The implicit material of a glTF primitive with no material index.
     pub fn gltf_default() -> Self {
         Self {

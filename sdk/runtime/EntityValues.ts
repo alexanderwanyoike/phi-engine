@@ -173,6 +173,9 @@ export class EntityValues {
     this.read(m.alphaCutoff);
     this.read(m.doubleSided);
     this.read(m.visible);
+    this.readTextureLink(m.baseColorTexture);
+    this.readTextureLink(m.emissiveTexture);
+    this.read(m.textureMapping);
   }
 
   private readPointLight(p: PointLight | null): void {

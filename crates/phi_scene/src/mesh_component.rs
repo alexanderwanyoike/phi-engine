@@ -159,7 +159,10 @@ impl Mesh3D {
         }
     }
 
-    pub(crate) fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
+    /// Gives the source and material links of a live mesh.
+    /// # Errors
+    /// Returns an error if an asset or target has no valid path or name.
+    pub fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
         let source = MeshFileSource::from_runtime(self.source, world)?;
         let server = world.get_resource::<AssetServer>();
         let material = self.material.try_map_textures(|link| {

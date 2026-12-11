@@ -1,4 +1,5 @@
-import { MeshSource } from './MeshSource';
+import { textureLinkFromWire, wireTextureLink, type TextureLinkWire } from '../render/TextureLink';
+import { MeshSource, type MeshSourceWire } from './MeshSource';
 import { Mesh3D } from '../scene/Mesh3D';
 import { Color } from '../math/Color';
 
@@ -14,10 +15,24 @@ export function serializeMesh3D(mesh: Mesh3D) {
     alpha_cutoff: mesh.alphaCutoff,
     double_sided: mesh.doubleSided,
     visible: mesh.visible,
+    base_color_texture:
+      mesh.baseColorTexture === null ? null : wireTextureLink(mesh.baseColorTexture),
+    emissive_texture: mesh.emissiveTexture === null ? null : wireTextureLink(mesh.emissiveTexture),
+    texture_mapping: mesh.textureMapping,
   };
 }
 
-export function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
+type TextureFields = 'base_color_texture' | 'emissive_texture' | 'texture_mapping';
+type MeshFields = ReturnType<typeof serializeMesh3D>;
+export type MeshWire = MeshSourceWire &
+  Omit<MeshFields, TextureFields> &
+  Partial<Pick<MeshFields, TextureFields>>;
+
+function readTexture(link: TextureLinkWire | null | undefined) {
+  return link === null || link === undefined ? null : textureLinkFromWire(link);
+}
+
+export function deserializeMesh3D(mesh: MeshWire): Mesh3D {
   const result = new Mesh3D({
     albedo: new Color(...mesh.albedo),
     metallic: mesh.metallic,
@@ -28,6 +43,9 @@ export function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mes
     alphaCutoff: mesh.alpha_cutoff,
     doubleSided: mesh.double_sided,
     visible: mesh.visible,
+    baseColorTexture: readTexture(mesh.base_color_texture),
+    emissiveTexture: readTexture(mesh.emissive_texture),
+    textureMapping: mesh.texture_mapping ?? 'mesh',
   });
   result[MeshSource] = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
   return result;
