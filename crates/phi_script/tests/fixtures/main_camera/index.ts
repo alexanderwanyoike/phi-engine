@@ -1,5 +1,5 @@
 import { Vector3 } from 'phi-engine/math';
-import { Camera, type ViewLayerName } from 'phi-engine/render';
+import { Camera, type Camera2DOptions, type Camera3DOptions, type ViewLayerName } from 'phi-engine/render';
 import { Component, registerComponents } from 'phi-engine/scene';
 
 class MainCameraProbe extends Component {
@@ -17,6 +17,19 @@ class MainCameraProbe extends Component {
       throw new Error('The main camera fields did not reach the script.');
     }
 
+    const refuses = (call: () => void, property: string) => {
+      try {
+        call();
+      } catch (error) {
+        if (error instanceof Error && error.message.includes(property) && error.message.includes('such as')) return;
+        throw error;
+      }
+      throw new Error(`${property} accepted invalid options.`);
+    };
+    for (const options of ['bad', true, [], null]) {
+      refuses(() => Camera.set2D(99, 99, options as unknown as Camera2DOptions), 'Camera.set2D');
+      refuses(() => Camera.set3D(Vector3.Zero, Vector3.Up, options as unknown as Camera3DOptions), 'Camera.set3D');
+    }
     Camera.set2D(4, 5, { halfHeight: 8, layers: ['minimap'] });
     Camera.set3D(new Vector3(10, 20, 30), new Vector3(0, 0, -4), {
       fovDegrees: 80, layers: ['portal'],

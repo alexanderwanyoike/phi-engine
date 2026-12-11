@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'phi-engine/math';
-import { TextureCamera2D, TextureCamera3D, ViewLayer, type RenderTextureName, type ViewLayerName } from 'phi-engine/render';
+import { TextureCamera2D, TextureCamera3D, ViewLayer, type RenderTextureName, type ViewLayerName, type TextureCamera2DOptions, type TextureCamera3DOptions } from 'phi-engine/render';
 import { Component, registerComponents } from 'phi-engine/scene';
 
 function refuses(call: () => void, property: string): void {
@@ -27,6 +27,9 @@ class Lens3D extends Component {
     refuses(() => { layer.name = 'missing' as ViewLayerName; }, 'ViewLayer.name');
     refuses(() => { lens.layers = ['missing' as ViewLayerName]; }, 'TextureCamera3D.layers');
     refuses(() => { lens.layers = new Array<ViewLayerName>(1); lens.layers = ['default', 'portal']; }, 'TextureCamera3D.layers');
+    for (const field of ['near', 'far', 'fovDegrees', 'clear', 'order', 'active', 'layers']) {
+      refuses(() => new TextureCamera3D({ target: 'map', [field]: null } as unknown as TextureCamera3DOptions), `TextureCamera3D.${field}`);
+    }
     refuses(() => { lens.near = 0; }, 'TextureCamera3D.near');
     refuses(() => { lens.far = 0.01; }, 'TextureCamera3D.far');
     refuses(() => { lens.fovDegrees = 180; }, 'TextureCamera3D.fovDegrees');
@@ -62,6 +65,9 @@ class Lens2D extends Component {
     const lens = this.get(TextureCamera2D);
     if (!lens || lens.target !== 'map' || lens.halfHeight !== 12 || lens.layers !== 'all') {
       throw new Error('The 2D texture camera fields did not reach the script.');
+    }
+    for (const field of ['halfHeight', 'clearColor', 'order', 'active', 'layers']) {
+      refuses(() => new TextureCamera2D({ target: 'map', [field]: null } as unknown as TextureCamera2DOptions), `TextureCamera2D.${field}`);
     }
     refuses(() => { lens.halfHeight = 0; }, 'TextureCamera2D.halfHeight');
     refuses(() => { lens.clearColor = new Color(0, Number.NaN, 0); }, 'TextureCamera2D.clearColor');
