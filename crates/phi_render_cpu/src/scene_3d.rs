@@ -40,7 +40,7 @@ impl Scene3d {
         let light_lists = LightList::for_frame(frame);
 
         for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
-            if mesh.material.is_masked_out() {
+            if !camera.layer_mask.includes(mesh.layer_bit) || mesh.material.is_masked_out() {
                 continue;
             }
             let mirrored = mesh.mirrored();

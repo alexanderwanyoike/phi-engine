@@ -80,6 +80,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     assert_eq!(
         frame.camera_3d,
         Camera3DDesc {
+            layer_mask: Default::default(),
             position: camera_3d.position,
             target: camera_3d.target,
             up: camera_3d.up,
@@ -239,6 +240,7 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
     assert_eq!(
         frame.meshes,
         vec![MeshInstanceDesc {
+            layer_bit: 1,
             mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Cylinder),
             transform: transform.matrix(),
             material: mesh.material,

@@ -34,6 +34,7 @@ pub(crate) fn texture_views(
                     fov_y_degrees: camera.fov_y_degrees,
                     near: camera.near,
                     far: camera.far,
+                    layer_mask: camera.layers,
                 },
                 clear: camera.clear,
             })

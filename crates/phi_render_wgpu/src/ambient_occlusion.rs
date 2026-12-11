@@ -272,7 +272,11 @@ impl AoPass {
         let quality = frame
             .graphics
             .effective_ambient_occlusion(RenderLevel::Full, self.compute.is_some());
-        self.active = quality != AmbientOcclusion::Off && !frame.meshes.is_empty();
+        self.active = quality != AmbientOcclusion::Off
+            && frame
+                .meshes
+                .iter()
+                .any(|mesh| frame.camera_3d.layer_mask.includes(mesh.layer_bit));
         if !self.active {
             return;
         }

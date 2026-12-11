@@ -5,7 +5,7 @@ use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
     GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
-    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D,
+    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -55,6 +55,7 @@ impl FrameDesc {
                 fov_y_degrees: camera_3d.fov_y_degrees,
                 near: camera_3d.near,
                 far: camera_3d.far,
+                layer_mask: camera_3d.layers,
             },
             views: crate::texture_view_extract::texture_views(world, transform_3d),
             render_textures: crate::texture_view_extract::render_textures(world),
@@ -179,6 +180,11 @@ fn meshes(
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
                 not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
                 skin,
+                layer_bit: world
+                    .get_component::<ViewLayer>(entity)
+                    .copied()
+                    .unwrap_or_default()
+                    .bit(),
             })
         })
         .collect();
