@@ -14,7 +14,7 @@ use crate::{
     skin_vertex::SkinVertex,
     sky_light::SkyLight,
 };
-use phi_render::{RenderLevel, SkinningWarnings, Vertex3D, MAX_FRAME_LIGHTS};
+use phi_render::{SkinningWarnings, Vertex3D, MAX_FRAME_LIGHTS};
 
 impl Pass3D {
     pub fn new(
@@ -126,10 +126,16 @@ impl Pass3D {
             shaders.level,
         );
         let materials = MaterialBindings::new(device, queue);
-        let ao = (shaders.level == RenderLevel::Full).then(|| {
+        let ao = shaders.ao_prepass.map(|sources| {
+            let modules = sources.map(|source| {
+                device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("phi_ao_prepass_shader"),
+                    source: wgpu::ShaderSource::Wgsl(source.into()),
+                })
+            });
             AoPass::new(
                 device,
-                &pbr_shaders,
+                &modules,
                 &main.scene_bindings.layouts,
                 &mesh_vertices,
                 &materials.layout,

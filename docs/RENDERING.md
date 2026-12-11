@@ -410,14 +410,14 @@ flowchart LR
     F[FrameDesc meshes and local lights] --> L[LightList::for_frame on the CPU]
     L --> I[Light indices in each mesh instance]
     F --> U[Light uniform with up to 256 point and spot lights]
-    I --> S[Light loop in pbr3d.wesl]
+    I --> S[Light loop in material/forward.wesl]
     U --> S
 ```
 
 - **Reach**: the CPU makes a box around each mesh from the box of its built-in or loaded mesh and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 local lights of the frame to the GPU (`MAX_FRAME_LIGHTS`), with point lights before spot lights. They use a separate 16 KiB uniform buffer, the guaranteed WebGL2 limit. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
-- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
+- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`material/forward.wesl` gives the sampling).
 - **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ### Spot lights
@@ -430,7 +430,7 @@ Scene files store the component as `spot_light`. Scripts and RPC can create and 
 
 ## Lit Materials
 
-Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
+Full and Standard share the direct-light formulas in `material/forward.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
 
 ## Scene Environment
 
@@ -463,9 +463,9 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 ```
 
 - **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
-- **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
 - **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
-- **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
+- **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
 - **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment.
 
 ```mermaid
@@ -476,7 +476,7 @@ flowchart LR
     X --> D[Environment in FrameDesc]
     D --> SKY[sky3d.wesl: sky and glow]
     D --> IBL[Procedural sky cubes]
-    IBL --> PBR[pbr3d.wesl: indirect light and fog]
+    IBL --> PBR[material/forward.wesl: indirect light and fog]
     D --> PBR
 ```
 

@@ -10,6 +10,7 @@ pub(crate) struct EngineShaders {
     pub(crate) background2d: Option<&'static str>,
     pub(crate) shadow_depth: [&'static str; 2],
     pub(crate) pbr3d: [&'static str; 2],
+    pub(crate) ao_prepass: Option<[&'static str; 2]>,
     pub(crate) postprocess: &'static str,
     pub(crate) sky_cube_filter: &'static str,
     pub(crate) sky3d: &'static str,
@@ -26,6 +27,10 @@ impl EngineShaders {
         debug_lines: include_str!(concat!(env!("OUT_DIR"), "/debug_lines-full.wgsl")),
         fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-full.wgsl")),
         background2d: None,
+        ao_prepass: Some([
+            include_str!(concat!(env!("OUT_DIR"), "/ao_prepass-full.wgsl")),
+            include_str!(concat!(env!("OUT_DIR"), "/ao_prepass-full-skinned.wgsl")),
+        ]),
         pbr3d: [
             include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full.wgsl")),
             include_str!(concat!(env!("OUT_DIR"), "/pbr3d-full-skinned.wgsl")),
@@ -47,6 +52,7 @@ impl EngineShaders {
         bloom: include_str!(concat!(env!("OUT_DIR"), "/bloom-standard.wgsl")),
         debug_lines: include_str!(concat!(env!("OUT_DIR"), "/debug_lines-standard.wgsl")),
         fxaa: include_str!(concat!(env!("OUT_DIR"), "/fxaa-standard.wgsl")),
+        ao_prepass: None,
         background2d: Some(include_str!(concat!(
             env!("OUT_DIR"),
             "/background2d-standard.wgsl"

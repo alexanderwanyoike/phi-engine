@@ -1,7 +1,9 @@
-import super::scene_color::scene_color;
-import super::mesh_vertex::{MeshVertexIn, mesh_world, skin_in};
-import super::ibl_sampling::ibl_light;
-import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
+import super::super::scene_color::scene_color;
+import super::super::mesh_vertex::MeshVertexIn;
+import super::super::ibl_sampling::ibl_light;
+import super::super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
+import super::mesh::{InstanceIn, VertexOut, mesh_vertex, scene};
+import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, material_uv, alpha, face_normal};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -10,22 +12,6 @@ struct LocalLightGpu {
     spot_cosines: vec4<f32>,
 };
 
-struct Scene3DUniform {
-    view_proj: mat4x4<f32>,
-    camera_pos: vec4<f32>,
-    sun_dir_intensity: vec4<f32>, // xyz direction (pointing toward scene), w intensity
-    sun_color: vec4<f32>,
-    sky_ambient: vec4<f32>,
-    ground_ambient: vec4<f32>,
-    fog_color: vec4<f32>,
-    fog_params: vec4<f32>, // x: density
-    sky_light: vec4<f32>, // intensity, sin, cos, last mip
-    view_size: vec4<f32>, // xy: view width and height
-};
-
-@group(0) @binding(0)
-var<uniform> scene: Scene3DUniform;
-
 @group(0) @binding(1)
 var<uniform> lights: array<LocalLightGpu, 256>;
 
@@ -33,57 +19,9 @@ var<uniform> lights: array<LocalLightGpu, 256>;
 @group(2) @binding(3)
 var ao_visibility: texture_2d<f32>;
 
-@group(3) @binding(0) var base_color_texture: texture_2d<f32>;
-@group(3) @binding(1) var base_color_sampler: sampler;
-@group(3) @binding(2) var emissive_texture: texture_2d<f32>;
-@group(3) @binding(3) var emissive_sampler: sampler;
-
-struct InstanceIn {
-    @location(2) model_0: vec4<f32>,
-    @location(3) model_1: vec4<f32>,
-    @location(4) model_2: vec4<f32>,
-    @location(5) model_3: vec4<f32>,
-    @location(6) albedo: vec4<f32>,
-    @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
-    @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, alpha cutoff
-    @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
-    @location(10) light_count: u32,
-    @location(13) material_flags: vec3<u32>, // alpha mode, mirrored transform, screen mapping
-};
-
-struct VertexOut {
-    @builtin(position) clip_pos: vec4<f32>,
-    @location(0) world_pos: vec3<f32>,
-    @location(1) world_normal: vec3<f32>,
-    @location(2) albedo: vec4<f32>,
-    @location(3) emissive: vec3<f32>,
-    @location(4) pbr: vec4<f32>, // metallic, roughness, skip shadows, alpha cutoff
-    // The GLSL back end of naga cannot use the first vertex, and all vertices of an instance
-    // have the same light list, so any vertex is correct.
-    @location(5) @interpolate(flat, either) light_indices: vec4<u32>,
-    @location(6) @interpolate(flat, either) light_count: u32,
-    @location(7) @interpolate(flat, either) material_flags: vec3<u32>,
-    @location(8) uv: vec2<f32>,
-};
-
-
 @vertex
 fn vs_main(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
-    let model = mat4x4<f32>(inst.model_0, inst.model_1, inst.model_2, inst.model_3);
-    let world = mesh_world(v.position, v.normal, model, skin_in(v));
-
-    var out: VertexOut;
-    out.clip_pos = scene.view_proj * vec4<f32>(world.position, 1.0);
-    out.world_pos = world.position;
-    out.world_normal = world.normal;
-    out.albedo = inst.albedo;
-    out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
-    out.pbr = inst.pbr_params;
-    out.material_flags = inst.material_flags;
-    out.light_indices = inst.light_indices;
-    out.light_count = inst.light_count;
-    out.uv = v.uv;
-    return out;
+    return mesh_vertex(v, inst);
 }
 
 const PI: f32 = 3.14159265;
@@ -166,24 +104,6 @@ fn eval_pbr_light(
     let spec = d * visibility * f;
     let diffuse = albedo * (1.0 - metallic) * Fd_Burley(alpha, n_dot_v, n_dot_l, l_dot_h);
     return (diffuse + spec) * radiance * n_dot_l;
-}
-
-fn face_normal(in: VertexOut, front_facing: bool) -> vec3<f32> {
-    let normal = normalize(in.world_normal);
-    return select(-normal, normal, front_facing != (in.material_flags.y != 0u));
-}
-
-fn alpha(in: VertexOut, base_alpha: f32) -> f32 {
-    if in.material_flags.x == 1u && base_alpha < in.pbr.w {
-        discard;
-    }
-    return select(1.0, clamp(base_alpha, 0.0, 1.0), in.material_flags.x == 2u);
-}
-
-// Bevy 0.20.0 screen_space_texture_material.wesl (MIT or Apache 2.0).
-// Phi uses normalized pixel coordinates to sample targets of any size.
-fn material_uv(in: VertexOut) -> vec2<f32> {
-    return select(in.uv, in.clip_pos.xy / scene.view_size.xy, in.material_flags.z != 0u);
 }
 
 @fragment
@@ -280,11 +200,4 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
     return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
-}
-
-@if(full_level)
-@fragment
-fn fs_ao_prepass(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
-    let base_alpha = in.albedo.a * textureSample(base_color_texture, base_color_sampler, material_uv(in)).a;
-    return vec4<f32>(face_normal(in, front_facing) * 0.5 + 0.5, alpha(in, base_alpha));
 }

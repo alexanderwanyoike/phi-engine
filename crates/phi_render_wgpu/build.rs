@@ -1,4 +1,5 @@
 use std::{error::Error, fs, path::Path};
+use wesl::syntax::{ModulePath, PathOrigin};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let shaders = Path::new("src/shaders");
@@ -23,22 +24,35 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into_iter()
         .chain((!full).then_some("background2d"))
         .chain(full.then_some("hdr_scene_probe"))
+        .chain(full.then_some("ao_prepass"))
         .chain(full.then_some("ao_depth"))
         .chain(full.then_some("ao_visibility"))
         .chain(full.then_some("ao_denoise"))
         {
             for skinned in [false]
                 .into_iter()
-                .chain(matches!(shader, "pbr3d" | "shadow_depth").then_some(true))
+                .chain(matches!(shader, "pbr3d" | "shadow_depth" | "ao_prepass").then_some(true))
             {
-                let source = shaders.join(format!("{shader}.wesl"));
+                let components = match shader {
+                    "pbr3d" => vec!["material", "forward"],
+                    "shadow_depth" | "ao_prepass" => vec!["material", "depth"],
+                    _ => vec![shader],
+                };
+                let source = ModulePath::new(
+                    PathOrigin::Absolute,
+                    components.into_iter().map(str::to_owned).collect(),
+                );
                 let suffix = if skinned { "-skinned" } else { "" };
                 let name = format!("{shader}-{level}{suffix}.wgsl");
                 let mut compiler = wesl::Compiler::default();
                 compiler.options.features.set("full_level", full);
                 compiler.options.features.set("skinned", skinned);
+                compiler
+                    .options
+                    .features
+                    .set("shadow_depth", shader == "shadow_depth");
                 let wgsl = compiler
-                    .compile(&source)
+                    .compile_module(shaders, &source)
                     .map_err(|error| format!("{name}: {error}"))?
                     .to_string();
                 let module = naga::front::wgsl::parse_str(&wgsl)
