@@ -5,20 +5,14 @@ use phi_scene::GameShaderSource;
 use wesl::{
     error::Diagnostic,
     sourcemap::{BasicSourceMap, SourceMap},
-    syntax::{GlobalDeclaration, Ident, TranslationUnit},
+    syntax::{GlobalDeclaration, TranslationUnit},
+};
+use wgsl_parse::{
+    lexer::{Lexer, Token},
+    SyntaxNode,
 };
 
 use super::engine_modules::module_path;
-
-fn declaration_name(declaration: &GlobalDeclaration) -> Option<&Ident> {
-    match declaration {
-        GlobalDeclaration::Declaration(item) => Some(&item.ident),
-        GlobalDeclaration::TypeAlias(item) => Some(&item.ident),
-        GlobalDeclaration::Struct(item) => Some(&item.ident),
-        GlobalDeclaration::Function(item) => Some(&item.ident),
-        _ => None,
-    }
-}
 
 pub(super) fn line_column(source: &str, offset: usize) -> (usize, usize) {
     let prefix = &source[..source.floor_char_boundary(offset.min(source.len()))];
@@ -55,12 +49,19 @@ impl<'a> ShaderDiagnostics<'a> {
 
     fn declaration_error(&self, name: &str, offset: Option<usize>, message: String) -> ShaderError {
         let declaration = self.active.global_declarations.iter().find(|item| {
-            declaration_name(item.node()).is_some_and(|ident| ident.name().as_str() == name)
+            item.ident()
+                .is_some_and(|ident| ident.name().as_str() == name)
         });
         if let Some(item) = declaration {
-            let start = item.span().start;
+            let span = item.span();
+            let start = span.start;
             if matches!(item.node(), GlobalDeclaration::Function(_)) {
-                let (line, _) = line_column(self.shader.source(), start);
+                let source = self.shader.source();
+                let keyword = Lexer::new(&source[span.range()]).find_map(|token| match token {
+                    Ok((offset, Token::KwFn, _)) => Some(offset),
+                    _ => None,
+                });
+                let (line, _) = line_column(source, start + keyword.unwrap_or(0));
                 return ShaderError {
                     function: Some(name.to_owned()),
                     line: NonZeroUsize::new(line),
@@ -124,7 +125,8 @@ impl<'a> ShaderDiagnostics<'a> {
                 if !declaration.span().range().contains(&range.start) {
                     continue;
                 }
-                let Some(entry) = declaration_name(declaration.node())
+                let Some(entry) = declaration
+                    .ident()
                     .and_then(|ident| map.item(ident.name().as_str()))
                 else {
                     continue;

@@ -2887,6 +2887,7 @@ dependencies = [
  "web-time",
  "wesl",
  "wgpu",
+ "wgsl-parse",
  "winit",
 ]
 

@@ -73,6 +73,7 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
 glyphon = "0.12"
 naga = { version = "30", features = ["wgsl-in"] }
 wesl = "0.6"
+wgsl-parse = "0.6"
 
 phi_core = { path = "crates/phi_core" }
 phi_asset = { path = "crates/phi_asset" }
