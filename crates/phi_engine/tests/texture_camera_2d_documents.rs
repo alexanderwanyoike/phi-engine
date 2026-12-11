@@ -95,3 +95,65 @@ fn bad_2d_camera_names_and_projection_give_file_entity_and_field_errors() {
         }
     }
 }
+
+#[test]
+fn a_sprite_feedback_error_has_the_names_and_only_reports_a_drawn_layer_once() {
+    use std::io::{self, Write};
+    use std::sync::{Arc, Mutex};
+
+    use phi_render::{FrameDesc, RenderLevel, ViewCamera};
+    use phi_render_wgpu::HeadlessRenderer;
+    use phi_scene::LayerMask;
+
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl Write for Log {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(bytes)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let transform = json!({"position":[0,0],"rotation":0,"scale":[1,1],"z":0});
+    let scene = json!({"version":19,"entities":[
+        camera("map"),
+        {"name":"Display", "transform2d":transform, "children":[{
+            "name":"Panel", "transform2d":transform,
+            "sprite2d":{"color":phi_core::Color::WHITE,"emissive":1.0,"shape":"quad",
+            "visible":true,"image":{"render_texture":"map"}}
+        }]}
+    ]});
+    let app = load(scene, BTreeMap::new())
+        .unwrap()
+        .build_app(true)
+        .unwrap();
+    let frame = FrameDesc::extract(&app.world);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(64, 64, Some(RenderLevel::Standard)).unwrap();
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let output = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(move || Log(output.clone()))
+        .finish();
+    let expected = "Texture camera \"Map camera\" draws into render texture \"map\" and also sees \"Display/Panel\", which shows it. Put \"Display/Panel\" on a view layer that the camera does not draw.";
+    tracing::subscriber::with_default(subscriber, || {
+        renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(!String::from_utf8_lossy(&log.lock().unwrap()).contains(expected));
+        let mut visible = frame.clone();
+        let ViewCamera::TwoD(ref mut camera) = visible.views[0].camera else {
+            panic!("expected a 2D camera");
+        };
+        camera.layer_mask = LayerMask::ALL;
+        for _ in 0..3 {
+            renderer.render_to_rgba8(&visible, None).unwrap();
+        }
+        let mut inactive = frame.clone();
+        inactive.views.clear();
+        renderer.render_to_rgba8(&inactive, None).unwrap();
+        renderer.render_to_rgba8(&visible, None).unwrap();
+    });
+    let messages = String::from_utf8(log.lock().unwrap().clone()).unwrap();
+    assert_eq!(messages.matches(expected).count(), 1, "{messages}");
+}

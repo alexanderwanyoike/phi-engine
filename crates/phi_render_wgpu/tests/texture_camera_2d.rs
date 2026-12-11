@@ -228,3 +228,46 @@ fn mixed_3d_and_2d_views_sample_earlier_current_and_later_previous_draws() {
         );
     }
 }
+
+#[test]
+fn two_2d_texture_cameras_keep_their_own_projection_and_sprite_instances() {
+    let (mut world, source, result) = world();
+    camera(&mut world, source, "default", Vec2::new(10.0, 0.0), -1);
+    camera(&mut world, result, "display", Vec2::ZERO, 0);
+    sprite(
+        &mut world,
+        "default",
+        Vec2::new(10.0, 0.0),
+        Color::rgb(0.0, 0.8, 0.0),
+        None,
+    );
+    sprite(
+        &mut world,
+        "display",
+        Vec2::ZERO,
+        Color::rgb(0.5, 0.5, 0.5),
+        Some(TextureLink::Render(source)),
+    );
+    let source_green = 0.8 * (1.0 + (SPRITE_HOT_CORE_SCALE - 1.0) * 0.45);
+    let frame = FrameDesc::extract(&world);
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(128, 96, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        renderer.render_to_rgba8(&frame, None).unwrap();
+        close(
+            center(&renderer.read_render_texture(source).unwrap()),
+            [0.0, source_green, 0.0, 1.0],
+        );
+        close(
+            center(&renderer.read_render_texture(result).unwrap()),
+            [0.0, source_green * 0.5, 0.0, 1.0],
+        );
+        renderer.resize(192, 128).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+        let source_tex = renderer.read_render_texture(source).unwrap();
+        let result_tex = renderer.read_render_texture(result).unwrap();
+        assert_eq!((source_tex.width, source_tex.height), (96, 64));
+        assert_eq!((result_tex.width, result_tex.height), (96, 64));
+        close(center(&result_tex), [0.0, source_green * 0.5, 0.0, 1.0]);
+    }
+}
