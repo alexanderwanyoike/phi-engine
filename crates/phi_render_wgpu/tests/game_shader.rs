@@ -98,3 +98,19 @@ fn surface(s: SurfaceInput) -> Surface {
         "{error}"
     );
 }
+
+#[test]
+fn a_surface_hook_disabled_for_one_level_uses_the_default_on_that_level() {
+    let source = shader(
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@if(full_level)
+fn surface(s: SurfaceInput) -> Surface {
+    return s.surface;
+}
+"#,
+    );
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        compose_game_shader(&source, ShaderUse::Forward { skinned: false }, level).unwrap();
+    }
+}
