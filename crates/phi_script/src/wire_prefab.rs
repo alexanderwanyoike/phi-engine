@@ -74,6 +74,10 @@ pub struct SpawnPrefabCommand {
 }
 
 impl SpawnPrefabCommand {
+    pub(crate) fn local_ids(&self) -> &[i64] {
+        &self.local_ids
+    }
+
     pub(crate) fn apply(
         self,
         world: &mut World,
