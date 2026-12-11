@@ -122,3 +122,81 @@ fn a_prepared_camera_cannot_be_loaded_against_different_names() {
     ));
     assert!(world.is_alive(entity));
 }
+
+#[test]
+fn a_texture_camera_keeps_its_world_clip_plane_from_scene_and_prefab_files() {
+    let plane = json!({"point": [1.0, 2.0, 0.0], "normal": [0.0, 0.0, -2.0]});
+    let mut clipped = camera("map");
+    clipped["texture_camera3d"]["clip_plane"] = plane.clone();
+    let scene = json!({"version":19, "entities":[clipped.clone(), {"prefab":"prefabs/portal.pfb"}, camera("map")]});
+    let prefab = json!({"version":19, "root":clipped});
+    let project = load(
+        scene,
+        [("prefabs/portal.pfb".to_owned(), prefab.to_string())].into(),
+    )
+    .unwrap();
+    let app = project.build_app(true).unwrap();
+    let exported = serde_json::to_value(phi_scene::export_scene(&app.world).unwrap()).unwrap();
+    let entities = exported["entities"].as_array().unwrap();
+    assert_eq!(
+        entities
+            .iter()
+            .filter(|node| node["texture_camera3d"]["clip_plane"] == plane)
+            .count(),
+        2
+    );
+    assert_eq!(
+        entities
+            .iter()
+            .filter(|node| node["texture_camera3d"].get("clip_plane").is_none())
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn an_invalid_clip_plane_gives_the_file_entity_and_bad_field() {
+    let mut invalid = camera("map");
+    invalid["texture_camera3d"]["clip_plane"] = json!({"point":[0,0,0],"normal":[0,0,0]});
+    let scene = json!({"version":19,"entities":[invalid.clone()]});
+    let scene_error = load(scene, BTreeMap::new()).unwrap_err().to_string();
+    let prefab_error = load(
+        json!({"version":19}),
+        [(
+            "prefabs/portal.pfb".to_owned(),
+            json!({"version":19,"root":invalid}).to_string(),
+        )]
+        .into(),
+    )
+    .unwrap_err()
+    .to_string();
+    for (error, path) in [
+        (scene_error, "scenes/main.scn"),
+        (prefab_error, "prefabs/portal.pfb"),
+    ] {
+        for word in [path, "PortalCamera", "clip_plane.normal", "nonzero"] {
+            assert!(error.contains(word), "{word:?} missing from {error}");
+        }
+    }
+}
+
+#[test]
+fn an_invalid_clip_plane_does_not_replace_the_world() {
+    use phi_core::World;
+    use phi_scene::{load_scene_into_world, RenderTextureSize, RenderTextures, SceneDocument};
+    let mut invalid = camera("map");
+    invalid["texture_camera3d"]["clip_plane"] = json!({"point":[0,0,0],"normal":[0,0,0]});
+    let document: SceneDocument =
+        serde_json::from_value(json!({"version":19,"entities":[invalid]})).unwrap();
+    let mut world = World::new();
+    world.insert_resource(
+        RenderTextures::new([("map".to_owned(), RenderTextureSize::Pixels(64, 64))].into())
+            .unwrap(),
+    );
+    let existing = world.spawn();
+    let error = load_scene_into_world(&mut world, &document)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("clip_plane.normal"), "{error}");
+    assert!(world.is_alive(existing));
+}
