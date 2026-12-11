@@ -192,6 +192,8 @@ impl RpcDispatcher {
         match method {
             "animation.play" => crate::animation::play(&mut app.world, params),
             "animation.state" => crate::animation::state(&app.world, params),
+            "animation.set_layer" => crate::animation::set_layer(&mut app.world, params),
+            "animation.stop" => crate::animation::stop(&mut app.world, params),
             _ => self
                 .dispatch_validated(app, method, params)
                 .map_err(RpcErrorObject::server_error),
