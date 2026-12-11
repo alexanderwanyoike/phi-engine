@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{FrameDesc, MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     Camera3D, DirectionalLight, Environment, GameMaterial, GameMaterialLoader, Material3D, Mesh3D,
@@ -100,5 +100,51 @@ fn a_game_surface_shader_draws_next_to_the_builtin_material_on_both_levels() {
             right[0] > right[1].saturating_add(60),
             "{level:?} built-in cube: {right:?}"
         );
+    }
+}
+
+#[test]
+fn game_material_pipelines_are_ready_before_a_mesh_uses_them() {
+    let frame = FrameDesc::extract(&world(GREEN));
+    let mut empty = frame.clone();
+    empty.meshes.clear();
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Full)).unwrap();
+    renderer.render_to_rgba8(&empty, None).unwrap();
+    let path = AssetPath::new(MATERIAL).unwrap();
+    assert_eq!(
+        renderer.material_states().get(&path),
+        Some(&MaterialState::Ready)
+    );
+    let created = renderer.frame_stats().pipelines_made_during_play;
+    renderer.render_to_rgba8(&frame, None).unwrap();
+    assert_eq!(renderer.frame_stats().pipelines_made_during_play, created);
+}
+
+#[test]
+fn invalid_game_shader_draws_the_builtin_material_and_records_the_error() {
+    let frame = FrameDesc::extract(&world(
+        "// invalid shader
+fn surface( {",
+    ));
+    let mut builtin = frame.clone();
+    for mesh in &mut builtin.meshes {
+        mesh.material.file = None;
+    }
+    let path = AssetPath::new(MATERIAL).unwrap();
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let actual = renderer.render_to_rgba8(&frame, None).unwrap();
+        let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
+        assert_eq!(
+            actual, expected,
+            "{level:?} fallback differs from the built-in material"
+        );
+        let states = renderer.material_states();
+        let Some(MaterialState::Failed(error)) = states.get(&path) else {
+            panic!("expected a material error: {states:?}");
+        };
+        assert_eq!(error.file.to_string(), SHADER);
+        assert_eq!(error.line.map(|line| line.get()), Some(2));
     }
 }
