@@ -419,6 +419,16 @@ fn a_wrong_interface_image_value_gives_an_error_at_the_script_call() {
         ),
     ] {
         let mut app = start("ui_image_invalid");
+        app.insert_resource(
+            phi_scene::RenderTextures::new(
+                [(
+                    "map".to_owned(),
+                    phi_scene::RenderTextureSize::Pixels(64, 64),
+                )]
+                .into(),
+            )
+            .unwrap(),
+        );
         add(&mut app, component, serde_json::json!({}));
         app.tick(FRAME);
         let error = last_error(&app).expect("the call must give an error");
