@@ -1,9 +1,9 @@
 use phi_animation::{write_poses, AnimationPlugin};
 use phi_asset::{AssetServer, MemoryReader};
-use phi_core::{App, Entity, Name, Quat, Transform3D, World};
+use phi_core::{App, Entity, Name, Quat, Transform3D, Vec3, World};
 use phi_scene::{
     animator_state, apply_scene_command, AnimatorState, GltfLoader, Model, PlayAnimationArgs,
-    SceneCommand, SceneCommandResult, SceneError, ScenePlugin, SetAnimationLayerArgs,
+    RenderPose3D, SceneCommand, SceneCommandResult, SceneError, ScenePlugin, SetAnimationLayerArgs,
     StopAnimationArgs,
 };
 use serde_json::json;
@@ -53,13 +53,14 @@ impl Rig {
             .unwrap()
     }
 
-    /// The local position that the renderer shows between two fixed steps.
-    pub fn shown(&self, name: &str) -> phi_core::Vec3 {
+    /// The local position that the renderer shows between two fixed steps. With no render
+    /// pose, the renderer shows the simulation pose.
+    pub fn shown(&self, name: &str) -> Vec3 {
+        let node = self.node(name);
         self.app
             .world
-            .get_component::<phi_scene::RenderPose3D>(self.node(name))
-            .unwrap()
-            .0
+            .get_component::<RenderPose3D>(node)
+            .map_or_else(|| self.pose(name), |pose| pose.0)
             .position
     }
 

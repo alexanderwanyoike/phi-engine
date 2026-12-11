@@ -1,4 +1,4 @@
-use phi_core::{Quat, Vec3};
+use phi_core::{Quat, Transform3D, Vec3};
 use phi_scene::{PhysicsInterpolationEnabled, PlayAnimationArgs, StopAnimationArgs};
 
 use super::rig::Rig;
@@ -267,4 +267,45 @@ fn the_shown_pose_has_no_clip_of_the_layer_after_the_fade_out() {
     rig.app.step_frames(13, STEP);
     rig.app.tick(STEP / 2.0);
     assert_position(rig.shown("Arm"), arm_at(0.0));
+}
+
+#[test]
+fn the_shown_pose_returns_to_rest_after_a_fade_out_with_no_base_clip() {
+    let mut rig = Rig::new();
+    rig.app
+        .world
+        .insert_resource(PhysicsInterpolationEnabled(true));
+    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
+        .unwrap();
+    aim(&mut rig, 0.0);
+    stop(&mut rig, 0.2);
+    rig.app.step_frames(13, STEP);
+    rig.app.tick(STEP / 2.0);
+    assert_position(rig.shown("Arm"), Vec3::X);
+}
+
+#[test]
+fn a_stop_with_no_crossfade_and_no_base_clip_puts_the_bones_back_at_rest() {
+    let mut rig = Rig::new();
+    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
+        .unwrap();
+    aim(&mut rig, 0.0);
+    rig.write();
+    assert_position(rig.pose("Arm").position, Vec3::new(1.0, 2.0, 0.0));
+    stop(&mut rig, 0.0);
+    rig.write();
+    assert_position(rig.pose("Arm").position, Vec3::X);
+}
+
+#[test]
+fn the_last_fade_out_step_with_no_base_clip_puts_the_bones_back_at_rest() {
+    let mut rig = Rig::new();
+    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
+        .unwrap();
+    aim(&mut rig, 0.0);
+    stop(&mut rig, 0.2);
+    rig.app.step_frames(12, STEP);
+    assert_eq!(rig.pose("Arm"), Transform3D::from_xyz(1.0, 0.0, 0.0));
+    rig.app.step_frames(1, STEP);
+    assert_eq!(rig.pose("Arm"), Transform3D::from_xyz(1.0, 0.0, 0.0));
 }
