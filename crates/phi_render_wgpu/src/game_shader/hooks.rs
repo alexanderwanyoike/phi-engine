@@ -36,7 +36,7 @@ impl GameHook {
 
 #[derive(Default)]
 pub(super) struct GameHooks {
-    pub(super) vertex: bool,
+    vertex: bool,
     surface: bool,
     light: bool,
 }

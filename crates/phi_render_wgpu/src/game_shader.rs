@@ -30,7 +30,7 @@ pub struct ComposedShader {
     wgsl: String,
     material_layout: MaterialShaderLayout,
     active_textures: [bool; MaterialShaderLayout::TEXTURE_COUNT],
-    has_vertex_hook: bool,
+    declares_vertex_hook: bool,
 }
 
 impl ComposedShader {
@@ -46,19 +46,27 @@ impl ComposedShader {
         self.active_textures
     }
 
-    pub(crate) fn has_vertex_hook(&self) -> bool {
-        self.has_vertex_hook
+    pub(crate) fn declares_vertex_hook(&self) -> bool {
+        self.declares_vertex_hook
     }
 }
 
 fn active_syntax(
     shader: &GameShaderSource,
     features: &wesl::Features,
-) -> Result<TranslationUnit, ShaderError> {
+) -> Result<(TranslationUnit, bool), ShaderError> {
     let mut syntax = shader
         .source()
         .parse::<TranslationUnit>()
         .map_err(|error| syntax_error(shader, error.span.start, error.to_string()))?;
+    // A hook declaration can be inactive in the forward pass and active in a depth pass.
+    let declares_vertex_hook = syntax.global_declarations.iter().any(|declaration| {
+        matches!(
+            declaration.node(),
+            GlobalDeclaration::Function(function)
+                if function.ident.name().as_str() == GameHook::Vertex.name()
+        )
+    });
     // The shim must select the same declarations as the composed template.
     wesl::pass::condcomp(&mut syntax, features).map_err(|error| {
         let diagnostic = wesl::error::Diagnostic::from(error);
@@ -68,7 +76,7 @@ fn active_syntax(
         }
     })?;
     wesl::pass::retarget_idents(&mut syntax);
-    Ok(syntax)
+    Ok((syntax, declares_vertex_hook))
 }
 
 fn game_hooks(
@@ -142,7 +150,7 @@ pub fn compose_game_shader(
     features.set("skinned", skinned);
     features.set("shadow_depth", shadow_depth);
 
-    let syntax = active_syntax(shader, &features)?;
+    let (syntax, declares_vertex_hook) = active_syntax(shader, &features)?;
     let diagnostics = ShaderDiagnostics::new(shader, &syntax);
     wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
     let hooks = game_hooks(&syntax, &diagnostics, use_)?;
@@ -185,7 +193,7 @@ pub fn compose_game_shader(
         active_textures: crate::material_reflection::active_material_textures(
             &module, &info, fragment,
         ),
-        has_vertex_hook: hooks.vertex,
+        declares_vertex_hook,
     })
 }
 

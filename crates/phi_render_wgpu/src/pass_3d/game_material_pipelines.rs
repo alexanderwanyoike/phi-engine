@@ -271,7 +271,8 @@ impl GameMaterialPipelines {
                 "parameter bindings must match on rigid and skinned meshes",
             ));
         }
-        let vertex_shaders = (rigid.has_vertex_hook() || skinned.has_vertex_hook())
+        let vertex_shaders = rigid
+            .declares_vertex_hook()
             .then(|| self.vertex_factory.compose(source, self.level, &parameters))
             .transpose()?;
         // The composer checks WGSL. wgpu also checks the device limits and pipeline layout.
