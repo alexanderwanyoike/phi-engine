@@ -13,6 +13,11 @@ pub(crate) fn request(args: &[&str]) -> Result<(&'static str, Value), RpcRequest
                 .filter(|name| !name.is_empty() && !name.starts_with("--"))
                 .ok_or(InvalidArguments)?;
             ("render_texture", name)
+        } else if let Some(name) = arg.strip_prefix("--render-texture=") {
+            if name.is_empty() {
+                return Err(InvalidArguments);
+            }
+            ("render_texture", name)
         } else if !arg.starts_with("--") {
             ("file_name", arg)
         } else {
