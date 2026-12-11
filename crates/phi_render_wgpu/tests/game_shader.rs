@@ -114,3 +114,45 @@ fn surface(s: SurfaceInput) -> Surface {
         compose_game_shader(&source, ShaderUse::Forward { skinned: false }, level).unwrap();
     }
 }
+
+#[test]
+fn a_surface_hook_can_use_import_aliases_for_its_types() {
+    let source = shader(
+        r#"
+import phi::material::hooks::{Surface as Output, SurfaceInput as Input};
+fn surface(s: Input) -> Output {
+    return s.surface;
+}
+"#,
+    );
+    compose_game_shader(
+        &source,
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Standard,
+    )
+    .unwrap();
+}
+
+#[test]
+fn unsupported_hooks_and_bindings_give_clear_errors() {
+    for (source, expected) in [
+        ("fn light() {}", "fn light is not supported"),
+        ("fn vertex() {}", "fn vertex is not supported"),
+        (
+            "@group(3) @binding(10) var<uniform> value: f32;",
+            "bindings are not supported",
+        ),
+    ] {
+        let error = compose_game_shader(
+            &shader(source),
+            ShaderUse::Forward { skinned: false },
+            RenderLevel::Standard,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains(SHADER) && error.contains(expected),
+            "{error}"
+        );
+    }
+}
