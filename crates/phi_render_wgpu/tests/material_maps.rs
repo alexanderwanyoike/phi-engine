@@ -326,3 +326,56 @@ fn mid_grey_maps_use_srgb_on_both_gpu_levels() {
         }
     }
 }
+
+#[test]
+fn an_image_reload_replaces_the_cached_material_group_on_both_gpu_levels() {
+    use phi_asset::AssetPath;
+    use phi_scene::TextureLink;
+
+    let red = [255, 0, 0, 255, 255, 0, 0, 255];
+    let blue = [0, 0, 255, 255, 0, 0, 255, 255];
+    let black = [0, 0, 0, 255, 0, 0, 0, 255];
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        for map in [Map::Base, Map::Emissive] {
+            let (reader, file) = match map {
+                Map::Base => (map_reader(red, black), BASE),
+                Map::Emissive => (map_reader(black, red), EMISSIVE),
+            };
+            let link = |frame: &FrameDesc| match map {
+                Map::Base => frame.meshes[0].material.base_color_texture,
+                Map::Emissive => frame.meshes[0].material.emissive_texture,
+            };
+            let mut world = world_from_file(reader.clone(), map, false);
+            let before = FrameDesc::extract(&world);
+            let TextureLink::Image(handle) = link(&before).unwrap();
+            let version = before.assets.images.version(handle).unwrap();
+            world.insert_resource(before.clone());
+            let mut renderer =
+                HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+            assert_eq!(renderer.caps().level, level);
+            let original = renderer.render_to_rgba8(&before, None).unwrap();
+            let original = sample(&original, WIDTH / 2);
+            assert!(
+                original[0].saturating_sub(original[2]) > 40,
+                "{level:?} {map:?}: {original:?}"
+            );
+
+            reader.insert(file, material_maps::png(blue)).unwrap();
+            let path = AssetPath::new(file).unwrap();
+            let server = world.get_resource_mut::<AssetServer>().unwrap();
+            server.reload(path.file());
+            server.poll();
+            assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+
+            let after = FrameDesc::extract(&world);
+            assert_eq!(link(&after), link(&before));
+            assert!(after.assets.images.version(handle).unwrap() > version);
+            let reloaded = renderer.render_to_rgba8(&after, None).unwrap();
+            let reloaded = sample(&reloaded, WIDTH / 2);
+            assert!(
+                reloaded[2].saturating_sub(reloaded[0]) > 40,
+                "{level:?} {map:?}: {reloaded:?}"
+            );
+        }
+    }
+}
