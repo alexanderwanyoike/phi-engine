@@ -59,3 +59,76 @@ fn texture_views_take_world_transforms_and_draw_in_camera_order() {
     assert_eq!(frame.render_textures.len(), 1);
     assert_eq!(frame.render_textures[0].size, RenderTextureSize::Scale(0.5));
 }
+
+#[test]
+fn active_2d_and_3d_texture_cameras_share_one_order() {
+    use phi_core::{Transform2D, Vec2};
+    use phi_scene::TextureCamera2D;
+
+    let mut world = World::new();
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Scale(0.5))].into()).unwrap();
+    let target = textures.get("view").unwrap().0;
+    world.insert_resource(textures);
+    let parent = world.spawn();
+    world.insert_component(
+        parent,
+        Transform2D {
+            position: Vec2::new(5.0, 3.0),
+            ..Default::default()
+        },
+    );
+    let first = world.spawn();
+    world.insert_component(
+        first,
+        Transform2D {
+            position: Vec2::new(2.0, -1.0),
+            ..Default::default()
+        },
+    );
+    world.insert_component(
+        first,
+        TextureCamera2D {
+            order: -1,
+            half_height: 7.0,
+            ..TextureCamera2D::new(target)
+        },
+    );
+    set_parent(&mut world, first, Some(parent), KeepTransform::Local).unwrap();
+    let tied = world.spawn();
+    world.insert_component(tied, Transform3D::default());
+    world.insert_component(
+        tied,
+        TextureCamera3D {
+            order: -1,
+            ..TextureCamera3D::new(target)
+        },
+    );
+    let later = world.spawn();
+    world.insert_component(later, Transform2D::default());
+    world.insert_component(later, TextureCamera2D::new(target));
+    for (active, half_height) in [(false, 7.0), (true, f32::NAN), (true, 0.0)] {
+        let entity = world.spawn();
+        world.insert_component(entity, Transform2D::default());
+        world.insert_component(
+            entity,
+            TextureCamera2D {
+                active,
+                half_height,
+                order: -10,
+                ..TextureCamera2D::new(target)
+            },
+        );
+    }
+
+    let frame = FrameDesc::extract(&world);
+    assert_eq!(
+        frame
+            .views
+            .iter()
+            .map(|view| view.entity)
+            .collect::<Vec<_>>(),
+        [first, tied, later]
+    );
+    assert!(frame.views.iter().all(|view| view.target == target));
+}
