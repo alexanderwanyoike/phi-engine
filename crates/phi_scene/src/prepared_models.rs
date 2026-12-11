@@ -6,7 +6,7 @@ use phi_core::World;
 
 use crate::{
     Image, Material3D, MaterialFile, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode,
-    ModelPath, SceneError, Skin, TextureLink,
+    ModelPath, RenderTextures, SceneError, Skin,
 };
 
 pub(crate) struct PreparedModel {
@@ -23,6 +23,10 @@ struct PreparedSkin {
 
 impl PreparedModel {
     fn new(world: &mut World, path: &ModelPath) -> Result<Self, SceneError> {
+        let textures = world
+            .get_resource::<RenderTextures>()
+            .cloned()
+            .unwrap_or_default();
         let server = world
             .get_resource_mut::<AssetServer>()
             .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
@@ -69,9 +73,9 @@ impl PreparedModel {
                             .as_ref()
                             .clone()
                             .try_map_textures(|path| {
-                                ready_handle::<Image>(server, path.asset_path())
-                                    .map(TextureLink::Image)
+                                path.resolve(&textures, |path| ready_handle::<Image>(server, path))
                             })?
+                            .with_file(None)
                     }
                     None => Material3D::gltf_default(),
                 };

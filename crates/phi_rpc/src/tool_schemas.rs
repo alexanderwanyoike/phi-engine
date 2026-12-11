@@ -191,7 +191,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_export_json",
             "rpcMethod": "scene.export",
-            "description": "Export the active scene as a version 18 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order, including bone attachments.",
+            "description": "Export the active scene as a version 20 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order, including bone attachments.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -313,13 +313,24 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_textures",
+            "rpcMethod": "render.textures",
+            "description": "List the render textures, their sizes in pixels, cameras in draw order and whether they draw at the current level.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_capture_viewport",
             "rpcMethod": "render.capture",
-            "description": "Render the live scene to a PNG file in the project's .phi/captures folder.",
+            "description": "Render the live scene or a named render texture to a PNG file in the project's .phi/captures folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.png$", "default": "viewport.png" }
+                    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.png$", "default": "viewport.png" },
+                    "render_texture": { "type": "string", "description": "Name from render_textures. Without this field, capture the main view." }
                 },
                 "additionalProperties": false
             }

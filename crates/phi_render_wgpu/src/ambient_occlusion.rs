@@ -272,7 +272,11 @@ impl AoPass {
         let quality = frame
             .graphics
             .effective_ambient_occlusion(RenderLevel::Full, self.compute.is_some());
-        self.active = quality != AmbientOcclusion::Off && !frame.meshes.is_empty();
+        self.active = quality != AmbientOcclusion::Off
+            && frame
+                .meshes
+                .iter()
+                .any(|mesh| frame.camera_3d.layer_mask.includes(mesh.layer_bit));
         if !self.active {
             return;
         }
@@ -384,6 +388,10 @@ impl AoPass {
             ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
             count: None,
         }
+    }
+
+    pub(crate) fn fallback_view(&self) -> &wgpu::TextureView {
+        &self.fallback
     }
 
     pub(crate) fn sample_view(&self) -> &wgpu::TextureView {
