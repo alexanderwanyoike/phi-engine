@@ -10,6 +10,7 @@
 #[path = "frame_time/scenes.rs"]
 mod scenes;
 
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use phi_engine::ReplayInput;
@@ -20,16 +21,25 @@ use scenes::{scenes, step, transform_checksum};
 const WARM_UP_FRAMES: usize = 120;
 const FRAMES: usize = 600;
 
-fn main() {
+fn main() -> ExitCode {
     let only: Vec<String> = std::env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
         .collect();
+    let scenes = scenes();
+    if let Some(unknown) = only
+        .iter()
+        .find(|name| !scenes.iter().any(|scene| scene.name == name.as_str()))
+    {
+        let names: Vec<_> = scenes.iter().map(|scene| scene.name).collect();
+        eprintln!("The bench has no scene {unknown}. The scenes are {names:?}.");
+        return ExitCode::FAILURE;
+    }
     println!(
         "{:<20} {:>8} {:>10} {:>12} {:>9}  checksum",
         "scene", "entities", "median fps", "90th pct fps", "median"
     );
-    for scene in scenes() {
+    for scene in scenes {
         if !only.is_empty() && !only.iter().any(|name| name == scene.name) {
             continue;
         }
@@ -57,6 +67,7 @@ fn main() {
             transform_checksum(&app.world),
         );
     }
+    ExitCode::SUCCESS
 }
 
 fn fps(frame: Duration) -> f64 {
