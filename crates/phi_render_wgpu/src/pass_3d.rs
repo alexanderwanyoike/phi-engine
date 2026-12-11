@@ -70,11 +70,12 @@ pub struct Pass3D {
 }
 
 mod constructor;
+mod forward_mesh;
 mod view_resources;
 
 struct ForwardPipelines {
     sky: SampledPipeline,
-    pbr: [[[SampledPipeline; 3]; 2]; 2],
+    pbr: forward_mesh::MeshForwardPipelines,
 }
 
 pub(crate) struct PreparedViews {
