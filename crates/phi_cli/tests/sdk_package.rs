@@ -82,7 +82,14 @@ const MODULE_NAMES: [(&str, &[&str]); 10] = [
     ),
     (
         "phi-engine/render",
-        &["Camera", "Environment", "PostProcess"],
+        &[
+            "Camera",
+            "Environment",
+            "PostProcess",
+            "TextureCamera2D",
+            "TextureCamera3D",
+            "ViewLayer",
+        ],
     ),
     (
         "phi-engine/scene",
