@@ -147,7 +147,15 @@ impl PrefabDocument {
         &self,
         layers: &crate::ViewLayerNames,
     ) -> Result<(), crate::ViewLayerError> {
-        self.visit_entities(|node, path| crate::view_layer::validate_node(node, path, layers))
+        crate::view_layer::validate_node(&self.root, "root", layers)?;
+        if let Some(root) = self.root.as_entity() {
+            crate::scene_nodes::visit_scene_nodes(
+                &root.children,
+                "root.children",
+                |node, path| crate::view_layer::validate_node(node, path, layers),
+            )?;
+        }
+        Ok(())
     }
 
     fn validate_fields(&self) -> Result<(), ScenePhysicsError> {

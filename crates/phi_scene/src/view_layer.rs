@@ -1,4 +1,4 @@
-use crate::{EntityNode, ViewLayerNames};
+use crate::{SceneNode, ViewLayerNames};
 
 /// One project-local view layer. Layer 0 is the default layer.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -37,15 +37,23 @@ impl ViewLayerError {
 }
 
 pub(crate) fn validate_node(
-    node: &EntityNode,
+    node: &SceneNode,
     path: &str,
     layers: &ViewLayerNames,
 ) -> Result<(), ViewLayerError> {
-    if let Some(name) = &node.view_layer {
-        layers.layer(name).map_err(|source| {
-            let entity = node.name.as_deref().unwrap_or(path);
-            source.at(format!("entity {entity:?} at {path}.view_layer"))
-        })?;
+    match node {
+        SceneNode::Entity(node) => {
+            if let Some(name) = &node.view_layer {
+                layers.layer(name).map_err(|source| {
+                    let entity = node.name.as_deref().unwrap_or(path);
+                    source.at(format!("entity {entity:?} at {path}.view_layer"))
+                })?;
+            }
+        }
+        SceneNode::Model(node) => {
+            node.resolve_view_layer(layers, path)?;
+        }
+        SceneNode::Prefab(_) => {}
     }
     Ok(())
 }

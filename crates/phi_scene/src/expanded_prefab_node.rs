@@ -4,7 +4,9 @@ use phi_core::World;
 use crate::model_placement_node::{model_placement_nodes, ModelPlacementNode};
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_models::PreparedModels;
-use crate::{AnimatorState, BonePathId, EntityNode, PrefabDocument, SceneError, SceneNode};
+use crate::{
+    AnimatorState, BonePathId, EntityNode, PrefabDocument, SceneError, SceneNode, ViewLayerNames,
+};
 
 /// One entity of the prefab, after all ready model nodes have been expanded.
 pub struct ExpandedPrefabNode {
@@ -59,7 +61,13 @@ impl PrefabDocument {
                 }
                 SceneNode::Model(instance) => {
                     let prepared = models.get(&instance.model);
-                    for node in model_placement_nodes(prepared, instance) {
+                    let layer = instance.resolve_view_layer(
+                        world
+                            .get_resource::<ViewLayerNames>()
+                            .unwrap_or(&ViewLayerNames::default()),
+                        "model",
+                    )?;
+                    for node in model_placement_nodes(prepared, instance, layer) {
                         let root = node.parent_index.is_none();
                         expanded.push(ExpandedPrefabNode {
                             parent_index: node
@@ -90,6 +98,16 @@ fn model_entity(node: ModelPlacementNode, world: &World) -> Result<EntityNode, S
         tag: node.tag,
         transform3d: Some(node.transform),
         mesh3d: node.mesh.map(|mesh| mesh.to_file(world)).transpose()?,
+        view_layer: node
+            .view_layer
+            .map(|layer| {
+                world
+                    .get_resource::<ViewLayerNames>()
+                    .unwrap_or(&ViewLayerNames::default())
+                    .name(layer)
+                    .map(str::to_owned)
+            })
+            .transpose()?,
         ..EntityNode::default()
     })
 }

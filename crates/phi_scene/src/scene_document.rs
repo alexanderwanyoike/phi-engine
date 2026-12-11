@@ -185,7 +185,7 @@ impl SceneDocument {
         &self,
         layers: &crate::ViewLayerNames,
     ) -> Result<(), crate::ViewLayerError> {
-        crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
+        crate::scene_nodes::visit_scene_nodes(&self.entities, "entities", |node, path| {
             crate::view_layer::validate_node(node, path, layers)
         })
     }
