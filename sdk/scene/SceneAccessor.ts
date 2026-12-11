@@ -1,5 +1,5 @@
-import type { TextureCamera2DOptions } from '../render/TextureCamera2D';
-import type { TextureCamera3DOptions } from '../render/TextureCamera3D';
+import type { TextureCamera2DOptions } from '../render/TextureCamera2DOptions';
+import type { TextureCamera3DOptions } from '../render/TextureCamera3DOptions';
 import type { ViewLayer } from '../render/ViewLayer';
 import type { BodyOptions } from '../physics/Body';
 import type { Collider2DOptions } from '../physics/Collider2D';

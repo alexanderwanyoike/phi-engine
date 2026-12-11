@@ -1,6 +1,8 @@
 import type { Vector3 } from '../math/Vector3';
-import type { Camera2DOptions, MainCamera2D } from './MainCamera2D';
-import type { Camera3DOptions, MainCamera3D } from './MainCamera3D';
+import type { MainCamera2D } from './MainCamera2D';
+import type { Camera2DOptions } from './Camera2DOptions';
+import type { MainCamera3D } from './MainCamera3D';
+import type { Camera3DOptions } from './Camera3DOptions';
 
 export interface CameraService {
   readonly main2D: MainCamera2D;

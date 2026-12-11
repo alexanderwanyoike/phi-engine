@@ -8,5 +8,3 @@ export interface MainCamera2D {
   readonly clearColor: Readonly<Color>;
   readonly layers: ViewLayerSelection;
 }
-
-export type Camera2DOptions = Partial<Pick<MainCamera2D, 'halfHeight' | 'layers'>>;

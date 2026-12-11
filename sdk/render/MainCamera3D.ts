@@ -10,5 +10,3 @@ export interface MainCamera3D {
   readonly far: number;
   readonly layers: ViewLayerSelection;
 }
-
-export type Camera3DOptions = Partial<Pick<MainCamera3D, 'fovDegrees' | 'layers'>>;

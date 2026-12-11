@@ -2,11 +2,8 @@ import { Color } from '../math/Color';
 import { cameraColor, positiveCameraNumber } from './CameraValues';
 import type { RenderTextureName } from './RenderTextureName';
 import { TextureCameraState } from './TextureCameraState';
-import type { TextureCameraOptions } from './TextureCameraOptions';
+import type { TextureCamera2DOptions } from './TextureCamera2DOptions';
 import type { ViewLayerSelection } from './ViewLayerSelection';
-
-export type TextureCamera2DOptions = TextureCameraOptions &
-  Partial<Pick<TextureCamera2D, 'halfHeight' | 'clearColor'>>;
 
 /** Draws a 2D view from the entity's world position into a render texture. */
 export class TextureCamera2D {

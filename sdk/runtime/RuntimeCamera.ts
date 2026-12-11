@@ -8,8 +8,10 @@ import {
   positiveCameraNumber,
 } from '../render/CameraValues';
 import type { CameraService } from '../render/CameraService';
-import type { Camera2DOptions, MainCamera2D } from '../render/MainCamera2D';
-import type { Camera3DOptions, MainCamera3D } from '../render/MainCamera3D';
+import type { MainCamera2D } from '../render/MainCamera2D';
+import type { Camera2DOptions } from '../render/Camera2DOptions';
+import type { MainCamera3D } from '../render/MainCamera3D';
+import type { Camera3DOptions } from '../render/Camera3DOptions';
 import type { EngineOutputBus } from './EngineOutputBus';
 import { main2DFromWire, main3DFromWire, type MainViewsWire } from './MainViewsWire';
 
