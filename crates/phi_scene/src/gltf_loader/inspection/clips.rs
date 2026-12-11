@@ -24,6 +24,7 @@ pub(super) fn read(
     path: &AssetPath,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<ModelClipReport>, AssetError> {
+    let clip_only = skins.is_empty() && file.meshes().next().is_none();
     let mut checked_scales = BTreeSet::new();
     file.animations()
         .map(|animation| {
@@ -49,7 +50,7 @@ pub(super) fn read(
             if let Some(step_fps) = stats.dense_step_fps {
                 warnings.push(format!("{name}: STEP keys at {step_fps:.0} fps show {step_fps:.0} poses each second. Use LINEAR keys."));
             }
-            let roots = if skins.is_empty() {
+            let roots = if clip_only {
                 let roots = clip_roots(nodes, &tracks);
                 warn_clip_scales(nodes, &roots, &mut checked_scales, warnings);
                 roots.into_iter()
@@ -165,7 +166,7 @@ fn warn_clip_scales(
                 let scale = nodes.local_scale(node);
                 if scales_differ(scale, [1.0; 3]) {
                     warnings.push(format!(
-                        "Clip-only skeleton: the skeleton root {} has a scale of {}. Phi expects metres and a scale of 1.",
+                        "Clip-only skeleton: node {} has a scale of {}. Phi expects metres and a scale of 1.",
                         nodes.reports[node].name, display_scale(scale)
                     ));
                 }

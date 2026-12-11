@@ -27,7 +27,7 @@ Check the file before you place it:
 phi asset inspect assets/models/character.glb
 ```
 
-The report gives the skins, bone tree, mesh counts, clip lengths, key counts, sampling rates, interpolation modes and horizontal root motion. It gives warnings for preparation problems, including root motion greater than 0.05 m. A file with too many joints or weights does not load. Phi normalizes weights that do not add up to 1.
+The report gives the skins, bone tree, mesh counts, clip lengths, key counts, sampling rates, interpolation modes and horizontal root motion. It gives warnings for preparation problems, including skeleton root motion greater than 0.05 m. Rigid animated meshes with no skin do not get skeleton preparation warnings. A file with too many joints or weights does not load. Phi normalizes weights that do not add up to 1.
 
 Run `phi types` after you add or change model files. The generated names let TypeScript check the model and clip names.
 
