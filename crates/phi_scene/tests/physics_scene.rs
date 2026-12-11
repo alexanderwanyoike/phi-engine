@@ -50,7 +50,7 @@ fn version_three_loads_with_no_physics_fields() {
     let legacy = json!({"version": 3, "entities": [{"name": "Tree"}]});
     let scene: SceneDocument = serde_json::from_value(legacy).unwrap();
     let encoded = serde_json::to_value(scene).unwrap();
-    assert_eq!(encoded["version"], 16);
+    assert_eq!(encoded["version"], 18);
     let entity = &encoded["entities"][0];
     assert_eq!(entity["name"], "Tree");
     for key in ["body", "collider2d", "collider3d", "character_body"] {
@@ -480,12 +480,12 @@ fn a_version_four_spot_light_exports_in_the_current_version_without_physics() {
     let entities = json!([{"name": "Parent", "children": [{"spot_light": spot}]}]);
     let scene: SceneDocument =
         serde_json::from_value(json!({"version": 4, "entities": entities})).unwrap();
-    assert_eq!(serde_json::to_value(&scene).unwrap()["version"], 16);
+    assert_eq!(serde_json::to_value(&scene).unwrap()["version"], 18);
 
     let mut world = World::new();
     load_scene_into_world(&mut world, &scene).unwrap();
     let exported = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
-    assert_eq!(exported["version"], 16);
+    assert_eq!(exported["version"], 18);
     let mut expected = entities;
     expected[0]["children"][0]["spot_light"]["shadow_depth_bias"] = json!(0.02_f32);
     expected[0]["children"][0]["spot_light"]["shadow_normal_bias"] = json!(1.8_f32);

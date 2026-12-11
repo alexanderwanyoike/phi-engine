@@ -3,11 +3,13 @@ use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Mesh3D, PointLight, ScriptAttachment, ScriptComponents, Sprite2D};
+use crate::export_siblings::export_siblings;
 use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
-    Body, CharacterBody, Children, Collider2D, Collider3D, MeshFile, MeshFileSource,
-    NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight, SpriteFile,
+    Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
+    MeshFileSource, NotShadowCaster, NotShadowReceiver, SceneError, SceneNode, SpotLight,
+    SpriteFile,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -33,6 +35,8 @@ pub struct EntityNode<Child = SceneNode> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bone_attachment: Option<BoneAttachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mesh3d: Option<MeshFile>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub not_shadow_caster: bool,
@@ -57,7 +61,7 @@ pub struct EntityNode<Child = SceneNode> {
 }
 
 impl EntityNode {
-    pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> {
+    pub(crate) fn asset_paths(&self) -> impl Iterator<Item = AssetPath> + '_ {
         self.sprite2d
             .as_ref()
             .and_then(|sprite| sprite.image.as_ref())
@@ -67,17 +71,23 @@ impl EntityNode {
                 MeshFileSource::Asset(path) => Some(path.asset_path().clone()),
                 _ => None,
             }))
+            .chain(self.mesh3d.iter().flat_map(|mesh| {
+                [
+                    mesh.material.base_color_texture.as_ref(),
+                    mesh.material.emissive_texture.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                .map(|path| path.asset_path().clone())
+            }))
     }
 
     /// The node of `entity` with the nodes of its live children, in their order.
     pub(crate) fn from_tree(world: &World, entity: Entity) -> Result<Self, SceneError> {
-        let children = world
+        let siblings = world
             .get_component::<Children>(entity)
-            .map_or(&[][..], Children::as_slice)
-            .iter()
-            .filter(|&&child| world.is_alive(child))
-            .map(|&child| SceneNode::from_tree(world, child))
-            .collect::<Result<_, _>>()?;
+            .map_or(&[][..], Children::as_slice);
+        let children = export_siblings(world, siblings, Some(entity))?;
         Ok(Self {
             children,
             ..Self::from_entity(world, entity)?
@@ -102,6 +112,7 @@ impl<Child> EntityNode<Child> {
             transform2d: self.transform2d,
             sprite2d: self.sprite2d,
             transform3d: self.transform3d,
+            bone_attachment: self.bone_attachment,
             mesh3d: self.mesh3d,
             not_shadow_caster: self.not_shadow_caster,
             not_shadow_receiver: self.not_shadow_receiver,
@@ -129,6 +140,7 @@ impl EntityNode {
                 .copied()
                 .map(|sprite| sprite.to_file(world)),
             transform3d: world.get_component::<Transform3D>(entity).copied(),
+            bone_attachment: None,
             mesh3d: world
                 .get_component::<Mesh3D>(entity)
                 .copied()
@@ -174,7 +186,7 @@ impl EntityNode {
             world.insert_component(entity, transform);
         }
         if let Some(mesh) = &self.mesh3d {
-            world.insert_component(entity, meshes.resolve(mesh));
+            world.insert_component(entity, meshes.resolve(mesh, images));
         }
         if self.not_shadow_caster {
             world.insert_component(entity, NotShadowCaster);
@@ -202,6 +214,30 @@ impl EntityNode {
         }
         if !self.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(self.scripts.clone()));
+        }
+    }
+}
+
+impl Default for EntityNode {
+    fn default() -> Self {
+        Self {
+            name: None,
+            tag: None,
+            transform2d: None,
+            sprite2d: None,
+            transform3d: None,
+            bone_attachment: None,
+            mesh3d: None,
+            not_shadow_caster: false,
+            not_shadow_receiver: false,
+            point_light: None,
+            spot_light: None,
+            body: None,
+            collider2d: None,
+            collider3d: None,
+            character_body: None,
+            scripts: Vec::new(),
+            children: Vec::new(),
         }
     }
 }

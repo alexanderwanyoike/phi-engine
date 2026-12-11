@@ -2,7 +2,7 @@ use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
 use phi_core::World;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{Material3D, Mesh, MeshShape3D, SceneError};
+use crate::{Material, Material3D, Mesh, MeshShape3D, SceneError, TextureLink, TexturePath};
 
 /// Geometry of a live mesh component.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -133,10 +133,10 @@ impl MeshFileSource {
 
 /// A mesh component has the same material and visibility in a file and at runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct MeshComponent<S> {
+pub struct MeshComponent<S, T = TextureLink> {
     #[serde(flatten)]
     pub source: S,
-    pub material: Material3D,
+    pub material: Material<phi_core::Color, T>,
     pub visible: bool,
 }
 
@@ -144,17 +144,7 @@ pub struct MeshComponent<S> {
 pub type Mesh3D = MeshComponent<MeshSource3D>;
 
 /// Scene geometry names a path rather than a handle.
-pub type MeshFile = MeshComponent<MeshFileSource>;
-
-impl<S> MeshComponent<S> {
-    pub(crate) fn map_source<T>(self, map: impl FnOnce(S) -> T) -> MeshComponent<T> {
-        MeshComponent {
-            source: map(self.source),
-            material: self.material,
-            visible: self.visible,
-        }
-    }
-}
+pub type MeshFile = MeshComponent<MeshFileSource, TexturePath>;
 
 impl Mesh3D {
     /// Makes a visible built-in mesh.
@@ -168,6 +158,14 @@ impl Mesh3D {
 
     pub(crate) fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
         let source = MeshFileSource::from_runtime(self.source, world)?;
-        Ok(self.map_source(|_| source))
+        let server = world.get_resource::<AssetServer>();
+        let material = self
+            .material
+            .try_map_textures(|link| TexturePath::from_runtime(link, server))?;
+        Ok(MeshFile {
+            source,
+            material,
+            visible: self.visible,
+        })
     }
 }

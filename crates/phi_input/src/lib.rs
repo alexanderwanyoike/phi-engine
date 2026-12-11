@@ -108,6 +108,7 @@ mod tests {
                 positive: vec![InputBinding::Key(KeyCode::D)],
                 negative: vec![InputBinding::Key(KeyCode::A)],
                 gamepad_axis: None,
+                invert_gamepad_axis: false,
                 deadzone: 0.15,
             },
         );

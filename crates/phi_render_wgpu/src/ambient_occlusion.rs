@@ -115,7 +115,7 @@ fn uniform() -> wgpu::BindingType {
 }
 
 struct AoCompute {
-    prepass: [wgpu::RenderPipeline; 3],
+    prepass: [[wgpu::RenderPipeline; 3]; 2],
     depth: ComputePass,
     visibility: ComputePass,
     denoise: ComputePass,
@@ -126,49 +126,58 @@ struct AoCompute {
 impl AoCompute {
     fn new(
         device: &wgpu::Device,
-        shader: &wgpu::ShaderModule,
-        scene_layout: &wgpu::BindGroupLayout,
+        shaders: &[wgpu::ShaderModule; 2],
+        scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_ao_prepass"),
-            bind_group_layouts: &[Some(scene_layout)],
-            immediate_size: 0,
-        });
-        let prepass = MeshCull::ALL.map(|cull| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let prepass = [0, 1].map(|variant| {
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("phi_ao_prepass"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: shader,
-                    entry_point: Some("vs_main"),
-                    buffers: mesh_vertices,
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: shader,
-                    entry_point: Some("fs_ao_prepass"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: NORMAL_FORMAT,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: cull.face(),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
+                bind_group_layouts: &[
+                    Some(&scene_layouts[variant]),
+                    None,
+                    None,
+                    Some(material_layout),
+                ],
+                immediate_size: 0,
+            });
+            let shader = &shaders[variant];
+            MeshCull::ALL.map(|cull| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("phi_ao_prepass"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &mesh_vertices[..2 + variant],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: shader,
+                        entry_point: Some("fs_ao_prepass"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: NORMAL_FORMAT,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: cull.face(),
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
             })
         });
         let float = sampled(wgpu::TextureSampleType::Float { filterable: false });
@@ -215,8 +224,7 @@ impl AoCompute {
 }
 
 pub(crate) struct AoPass {
-    pub(crate) sample_layout: wgpu::BindGroupLayout,
-    fallback: wgpu::BindGroup,
+    fallback: wgpu::TextureView,
     compute: Option<AoCompute>,
     active: bool,
 }
@@ -224,35 +232,29 @@ pub(crate) struct AoPass {
 impl AoPass {
     pub(crate) fn new(
         device: &wgpu::Device,
-        shader: &wgpu::ShaderModule,
-        scene_layout: &wgpu::BindGroupLayout,
+        shaders: &[wgpu::ShaderModule; 2],
+        scene_layouts: &[wgpu::BindGroupLayout; 2],
         mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_ao_sample"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
-                count: None,
-            }],
-        });
-        let fallback = targets::sample_group(
+        let fallback = targets::texture(
             device,
-            &sample_layout,
-            &targets::texture(
+            (1, 1),
+            1,
+            FLOAT_FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING,
+        )
+        .create_view(&Default::default());
+        let compute = available(RenderLevel::Full, &device.limits()).then(|| {
+            AoCompute::new(
                 device,
-                (1, 1),
-                1,
-                FLOAT_FORMAT,
-                wgpu::TextureUsages::TEXTURE_BINDING,
+                shaders,
+                scene_layouts,
+                mesh_vertices,
+                material_layout,
             )
-            .create_view(&Default::default()),
-        );
-        let compute = available(RenderLevel::Full, &device.limits())
-            .then(|| AoCompute::new(device, shader, scene_layout, mesh_vertices));
+        });
         Self {
-            sample_layout,
             fallback,
             compute,
             active: false,
@@ -282,7 +284,7 @@ impl AoPass {
             .as_ref()
             .is_none_or(|targets| targets.size != size)
         {
-            compute.targets = Some(AoTargets::new(device, compute, &self.sample_layout, size));
+            compute.targets = Some(AoTargets::new(device, compute, size));
         }
         let (slices, samples) = sample_counts(quality);
         let camera = &frame.camera_3d;
@@ -337,10 +339,14 @@ impl AoPass {
         Some(pass)
     }
 
-    pub(crate) fn prepass_pipeline(&self, cull: MeshCull) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn prepass_pipeline(
+        &self,
+        cull: MeshCull,
+        skinned: bool,
+    ) -> Option<&wgpu::RenderPipeline> {
         self.compute
             .as_ref()
-            .map(|compute| &compute.prepass[cull as usize])
+            .map(|compute| &compute.prepass[usize::from(skinned)][cull as usize])
     }
 
     pub(crate) fn compute(&self, encoder: &mut wgpu::CommandEncoder) {
@@ -371,14 +377,23 @@ impl AoPass {
         );
     }
 
-    pub(crate) fn sample_group(&self) -> &wgpu::BindGroup {
+    pub(crate) fn sample_layout_entry() -> wgpu::BindGroupLayoutEntry {
+        wgpu::BindGroupLayoutEntry {
+            binding: 3,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: sampled(wgpu::TextureSampleType::Float { filterable: false }),
+            count: None,
+        }
+    }
+
+    pub(crate) fn sample_view(&self) -> &wgpu::TextureView {
         if self.active {
             if let Some(targets) = self
                 .compute
                 .as_ref()
                 .and_then(|compute| compute.targets.as_ref())
             {
-                return &targets.sample_group;
+                return &targets.visibility;
             }
         }
         &self.fallback

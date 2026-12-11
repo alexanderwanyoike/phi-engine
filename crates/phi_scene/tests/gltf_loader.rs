@@ -236,7 +236,7 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
     root["nodes"] = json!([{"mesh": 0, "children": [1]}, {"camera": 0}]);
     root["skins"] = json!([{"joints": [1]}]);
     root["animations"] = json!([
-        {"channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}], "samplers": [{"input": 3, "output": 0}]}
+        {"channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}, {"sampler": 1, "target": {"node": 0, "path": "weights"}}], "samplers": [{"input": 3, "output": 0}, {"input": 3, "output": 3}]}
     ]);
     root["cameras"] = json!([{"type": "perspective", "perspective": {"yfov": 1.0, "znear": 0.1}}]);
     root["meshes"][0]["primitives"][0]["targets"] = json!([{"POSITION": 0}]);
@@ -258,16 +258,15 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
         assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
     });
     let logs = String::from_utf8(log.lock().unwrap().clone()).unwrap();
-    for warning in [
-        "skins",
-        "animations",
-        "cameras",
-        "morph targets",
-        "KHR_lights_punctual",
-    ] {
+    for warning in ["cameras", "morph targets", "KHR_lights_punctual"] {
         assert_eq!(logs.matches(warning).count(), 1, "{logs}");
     }
     assert!(logs.contains(FILE));
+    assert!(!logs.contains("glTF skins are not supported"), "{logs}");
+    assert!(
+        !logs.contains("glTF animations are not supported"),
+        "{logs}"
+    );
 }
 
 #[test]

@@ -242,6 +242,7 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
             material: mesh.material,
             not_shadow_caster: false,
             not_shadow_receiver: false,
+            skin: None,
         }]
     );
 }

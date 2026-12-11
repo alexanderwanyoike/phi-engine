@@ -225,6 +225,25 @@ mod tests {
     }
 
     #[test]
+    fn inversion_does_not_change_the_player_control_label() {
+        let normal: InputMap = toml::from_str(
+            r#"[axes.move_z]
+gamepad_axis = "LeftStickY"
+"#,
+        )
+        .unwrap();
+        let inverted: InputMap = toml::from_str(
+            r#"[axes.move_z]
+gamepad_axis = "LeftStickY"
+invert_gamepad_axis = true
+"#,
+        )
+        .unwrap();
+        assert_eq!(controls(&normal), controls(&inverted));
+        assert_eq!(controls(&inverted)[0].gamepad, ["Left stick, up and down"]);
+    }
+
+    #[test]
     fn a_label_in_the_input_map_is_the_name_of_its_action_or_axis_for_a_player() {
         let map: InputMap = toml::from_str(
             r#"

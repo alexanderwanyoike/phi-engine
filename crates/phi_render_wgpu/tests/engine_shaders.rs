@@ -58,3 +58,43 @@ fn sprite_shader_variants_accept_shared_hot_core_values() {
         .unwrap_or_else(|error| panic!("{level} sprite hot-core values: {error}"));
     }
 }
+
+#[test]
+fn the_skinned_shader_joint_binding_fits_webgl2_and_uses_storage_on_full() {
+    for shader in ["pbr3d", "shadow_depth"] {
+        for level in ["full", "standard"] {
+            let path = Path::new(env!("OUT_DIR")).join(format!("{shader}-{level}-skinned.wgsl"));
+            let source = fs::read_to_string(&path).expect("generated skinned shader");
+            let module = naga::front::wgsl::parse_str(&source).expect("valid skinned WGSL");
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::empty(),
+            )
+            .validate(&module)
+            .expect("valid skinned shader");
+            let (_, binding) = module
+                .global_variables
+                .iter()
+                .find(|(_, v)| {
+                    v.binding
+                        .as_ref()
+                        .is_some_and(|b| b.group == 0 && b.binding == 5)
+                })
+                .expect("group 0 joint binding");
+            if level == "standard" {
+                assert_eq!(binding.space, naga::AddressSpace::Uniform);
+                assert_eq!(
+                    module.types[binding.ty].inner.size(module.to_ctx()),
+                    16 * 1024
+                );
+            } else {
+                assert_eq!(
+                    binding.space,
+                    naga::AddressSpace::Storage {
+                        access: naga::StorageAccess::LOAD
+                    }
+                );
+            }
+        }
+    }
+}

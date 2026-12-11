@@ -35,7 +35,9 @@ export class AimTurret extends Component {
 }
 ```
 
-A blueprint can give an entity a `parent` and a list of `children`. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
+Use scalar fields or vectors for the position and scale in a blueprint, transform constructor or prefab override. For example, `transform3d: { position: new Vector3(3, 4, 5), scale: new Vector3(2, 2, 2) }`. Use `Vector2` for 2D. Do not give both a vector and its scalar fields for the same position or scale. Invalid options throw an error.
+
+A blueprint can give an entity a `parent` and a list of `children`. The runtime checks every transform before it adds the tree. An invalid child transform does not add the parent. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
 
 Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link and child order in the next phase.
 
@@ -131,6 +133,18 @@ export class PlaceMarker extends Component {
 ```
 
 ### Input in Each Phase
+
+A stick gives a positive Y value when the player pushes it up. To invert only the analog part of an axis in `phi.toml`, set `invert_gamepad_axis = true`. For example, a game that moves forward along negative Z can use:
+
+```toml
+[input.axes.move_z]
+positive = [{ device = "key", code = "S" }]
+negative = [{ device = "key", code = "W" }]
+gamepad_axis = "LeftStickY"
+invert_gamepad_axis = true
+```
+
+The default is false. The setting keeps the analog magnitude and deadzone, and does not change the digital bindings or synthetic input.
 
 Use `Input.action(name, question)` to read an action from `phi.toml`. Use a question from `Press`. The question gives the return type.
 
@@ -378,6 +392,66 @@ The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeE
 
 Models placed in a scene or prefab file give the scripts the expanded entity tree. The model root has the optional name and tag from the file.
 
+### Play animations
+
+A placed glTF model with a skin or a clip has an Animator on its model root. Get it with `Animator.of(model)`. Use the exact typed model path. A root without an Animator gives `null`; a different model path gives an error. Do not use `get(Animator)`.
+
+```ts
+import { Animator } from 'phi-engine/animation';
+import { Component } from 'phi-engine/scene';
+
+const model = 'assets/models/character.glb';
+
+export class WalkAnimation extends Component {
+  override onFixedUpdate(): void {
+    this.entity.findChild('body')?.get(Animator.of(model))?.play('Walk', {
+      loop: true,
+      crossfade: 0.1,
+      speed: 1.2,
+    });
+  }
+}
+```
+
+TypeScript checks the clip name against the model given to `Animator.of()`. If `from` is set, it checks the clip name against that file instead. A variable of type `ModelPath` permits the names of all project models. `ClipName<M>` in `phi-engine/animation` gives the clip names of model path `M`. A model without clips has the type `never` for its own clips. Use `PlayOptions` for options without a source file and `PlayOptions<F>` for options with the required source file `F`.
+
+`play(clip, options)` accepts these options:
+
+| Option | Default | Description |
+| :--- | :--- | :--- |
+| `from` | The model's own file | A second loaded glTF file with matching bone name paths |
+| `crossfade` | 0 | Fade time in seconds. Zero changes the clip at once |
+| `speed` | 1 | The playback speed; zero holds the pose |
+| `loop` | false | Wrap at the end of the clip |
+| `time` | Unset | Start at a time in seconds, from zero to the clip length |
+
+Repeated play of a clip that still plays keeps its time unless the call gives a time. It can change the speed and loop flag each fixed step. A clip that does not loop holds its end pose and reports `finished`. Play that clip again to start it at 0 seconds. Speed and fade time must be finite and 0 or more. Clip time must be finite and in the range from 0 to the clip length. An incorrect value gives an error at the call. An unknown clip name or a file with no loaded data also gives an error.
+
+Read the current state with `model`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished`. The getters read the data from the start of the current script phase. A successful `play()` updates the same local object at once. Rust advances the clock in the fixed simulation step.
+
+The last good clips remain usable when the file reloads or a reload fails. If a requested clip is not available, the error gives the load state.
+
+A clip can come from another model with matching bone name paths. Preload the clip file in the scene or with `Assets.preload(['assets/models/character-moves.glb'])` before play:
+
+```ts
+animator.play('Wave', { from: 'assets/models/character-moves.glb', crossfade: 0.1 });
+```
+
+### Attach an entity to a bone
+
+Bones are entities in the imported model tree. An entity can use its model's bone as a parent without a new animation API. For example, for a model with a bone named `Tip` below `Root`:
+
+```ts
+const body = this.entity.findChild('body');
+const tip = body?.findChild('Armature')?.findChild('Root')?.findChild('Tip');
+const marker = this.entity.findChild('marker');
+if (tip && marker) {
+  marker.setParent(tip, { keepWorldTransform: false });
+}
+```
+
+The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a 2D transform, body or character body. When the model despawns, all its attached entities and their children also despawn.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
@@ -431,6 +505,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `ClipName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
@@ -518,7 +593,7 @@ export class Spark extends Component {
 
 `getComponent()` and `scene.findAllWith()` also accept an abstract base class, typed as `ComponentClass`. They find the components that are instances of that class. For example, Neon Survivors finds each `Hittable`.
 
-Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`.
+Register all component classes in `scripts/index.ts` via `registerComponents({ ... })`, then attach them to entities in `scenes/main.scn` with exported `props` or spawn them at runtime via `this.scene.spawn({ ..., components: [{ type: MyComponent, props: { ... } }] })`. Each prop must name a declared writable field or setter of that component. An unknown field gives a script error with the scene file, entity, component, prop and a nearby field name if one exists. TypeScript removes its `private` and `protected` modifiers from the JavaScript bundle. Use an ECMAScript `#private` field to keep a value inaccessible to scene props at run time.
 
 Props set the fields of a game component. Do not set a member that `Component` supplies, such as `entity`, `scene` or a lifecycle method. Phi rejects these keys in `addComponent()`, `scene.spawn()`, scene files and prefab files. The error gives the component name and the key. A script call error also gives the call and an example of a game-defined setting. A file error gives the entity name and the JSON path of the key. For a prefab placement without a name, it gives the prefab path.
 
@@ -588,10 +663,10 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
-* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
+* `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
 * `phi types` writes the file now, for example before a commit with no game run.
 * `phi build --web` checks the file and leaves it as it was. A missing or stale file gives the error of `phi types --check`.
 
@@ -626,6 +701,9 @@ declare module "phi-engine/game" {
       | "assets/images/hero.png";
     sounds:
       | "assets/sounds/step.wav";
+    clips: {
+      "assets/models/hero.glb": "Idle" | "Walk";
+    };
   }
 }
 ```
@@ -636,7 +714,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-Each kind of name is in sorted order, one name on each line, so a diff shows each added or removed name. A kind with no names is `never`. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. A model file change updates the map. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -896,6 +974,10 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 9. Rust sends the flat library of ready prefab nodes in `prefabs` after a scene load, script reload or change in model readiness, model version or image load completion. A new instance uses the current model data. Existing instances keep their copied material values and node transforms. A model node expands to its root, imported nodes and primitive children. The runtime receives the replacement library until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
 
+### Animation data
+
+Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+
 ### Script Protocol Version
 
 When the script bundle loads, the runtime in the package sets the global `__phiProtocolVersion` to its script protocol version. Rust reads this global after the bundle loads. It reads it before the first step, because a runtime of another protocol can fail on the step data. Such a runtime can also send commands that Rust cannot read.
@@ -1082,13 +1164,13 @@ export class CameraArm extends Component {
 A script can add a spot light to a scene. A spot light points along its local negative Z axis. The two cone half-angles are finite numbers in radians. The angles must satisfy 0 <= inner <= outer <= pi/2. A wrong angle throws a `RangeError` at the call. Its range is in world units. Intensity has the same units and distance falloff as a point light.
 
 ```ts
-import { Color } from "phi-engine/math";
+import { Color, Quaternion, Vector3 } from "phi-engine/math";
 import { Component, SpotLight } from "phi-engine/scene";
 
 export class Lamp extends Component {
   override onStart(): void {
     const entity = this.scene.spawn({
-      transform3d: { y: 3, rotX: -Math.PI / 2 },
+      transform3d: { y: 3, rotation: Quaternion.fromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2) },
       spotLight: {
         color: Color.White,
         intensity: 8,

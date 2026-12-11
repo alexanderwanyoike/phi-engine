@@ -1,6 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
+use crate::joint_buffer::JointBuffer;
 use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
 use crate::spot_shadow::{selected_spot_lights, SpotProjection, MAX_SPOT_SHADOWS};
@@ -69,10 +70,9 @@ struct ShadowUniform {
 pub(crate) struct ShadowPass {
     buffer: wgpu::Buffer,
     depth_buffers: [wgpu::Buffer; MAX_SHADOW_SLOTS],
-    depth_groups: [wgpu::BindGroup; MAX_SHADOW_SLOTS],
-    depth_pipeline: wgpu::RenderPipeline,
-    pub(crate) sample_layout: wgpu::BindGroupLayout,
-    pub(crate) sample_group: wgpu::BindGroup,
+    depth_layouts: [wgpu::BindGroupLayout; 2],
+    depth_groups: [[wgpu::BindGroup; MAX_SHADOW_SLOTS]; 2],
+    depth_pipelines: [wgpu::RenderPipeline; 2],
     sampler: wgpu::Sampler,
     atlas: wgpu::TextureView,
     size: u32,
@@ -82,8 +82,10 @@ pub(crate) struct ShadowPass {
 impl ShadowPass {
     pub(crate) fn new(
         device: &wgpu::Device,
-        source: &str,
+        sources: [&str; 2],
         vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+        joints: &JointBuffer,
+        level: RenderLevel,
     ) -> Self {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_shadow_uniform"),
@@ -91,9 +93,14 @@ impl ShadowPass {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_shadow_depth_layout"),
-            entries: &[uniform_entry::<[[f32; 4]; 4]>(wgpu::ShaderStages::VERTEX)],
+        let depth_layouts = [false, true].map(|skinned| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("phi_shadow_depth_layout"),
+                entries: &[uniform_entry::<[[f32; 4]; 4]>(wgpu::ShaderStages::VERTEX)]
+                    .into_iter()
+                    .chain(skinned.then(|| JointBuffer::layout_entry(level)))
+                    .collect::<Vec<_>>(),
+            })
         });
         let depth_buffers = std::array::from_fn(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -103,70 +110,48 @@ impl ShadowPass {
                 mapped_at_creation: false,
             })
         });
-        let depth_groups = std::array::from_fn(|index| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_shadow_depth_group"),
-                layout: &depth_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: depth_buffers[index].as_entire_binding(),
-                }],
+        let depth_groups = [false, true].map(|skinned| {
+            depth_groups(
+                device,
+                &depth_layouts[usize::from(skinned)],
+                &depth_buffers,
+                skinned.then_some(joints),
+            )
+        });
+        let depth_pipelines = [0, 1].map(|variant| {
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("phi_shadow_depth_shader"),
+                source: wgpu::ShaderSource::Wgsl(sources[variant].into()),
+            });
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("phi_shadow_depth_pipeline_layout"),
+                bind_group_layouts: &[Some(&depth_layouts[variant])],
+                immediate_size: 0,
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("phi_shadow_depth_pipeline"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &vertices[..2 + variant],
+                    compilation_options: Default::default(),
+                },
+                fragment: None,
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
             })
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_shadow_depth_shader"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("phi_shadow_depth_pipeline_layout"),
-            bind_group_layouts: &[Some(&depth_layout)],
-            immediate_size: 0,
-        });
-        let depth_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("phi_shadow_depth_pipeline"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: vertices,
-                compilation_options: Default::default(),
-            },
-            fragment: None,
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
 
-        let sample_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_shadow_sample_layout"),
-            entries: &[
-                uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        multisampled: false,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        sample_type: wgpu::TextureSampleType::Depth,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    count: None,
-                },
-            ],
-        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("phi_shadow_compare"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -176,14 +161,12 @@ impl ShadowPass {
         });
         let size = 1;
         let atlas = make_atlas(device, size);
-        let sample_group = sample_group(device, &sample_layout, &buffer, &atlas, &sampler);
         Self {
             buffer,
             depth_buffers,
+            depth_layouts,
             depth_groups,
-            depth_pipeline,
-            sample_layout,
-            sample_group,
+            depth_pipelines,
             sampler,
             atlas,
             size,
@@ -332,7 +315,7 @@ impl ShadowPass {
         if self.slots.is_empty() {
             return None;
         }
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_shadow_depth_pass"),
             color_attachments: &[],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
@@ -345,7 +328,6 @@ impl ShadowPass {
             }),
             ..Default::default()
         });
-        pass.set_pipeline(&self.depth_pipeline);
         Some(pass)
     }
 
@@ -363,22 +345,101 @@ impl ShadowPass {
             0.0,
             1.0,
         );
-        pass.set_bind_group(0, &self.depth_groups[index], &[]);
+    }
+
+    pub(crate) fn bind_draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        index: usize,
+        offset: Option<u32>,
+    ) {
+        let variant = usize::from(offset.is_some());
+        pass.set_pipeline(&self.depth_pipelines[variant]);
+        match offset {
+            Some(offset) => pass.set_bind_group(0, &self.depth_groups[variant][index], &[offset]),
+            None => pass.set_bind_group(0, &self.depth_groups[variant][index], &[]),
+        }
+    }
+
+    pub(crate) fn replace_skin_groups(&mut self, device: &wgpu::Device, joints: &JointBuffer) {
+        self.depth_groups[1] = depth_groups(
+            device,
+            &self.depth_layouts[1],
+            &self.depth_buffers,
+            Some(joints),
+        );
+    }
+
+    pub(crate) fn sample_layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
+        [
+            uniform_entry::<ShadowUniform>(wgpu::ShaderStages::FRAGMENT),
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    multisampled: false,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    sample_type: wgpu::TextureSampleType::Depth,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
+        ]
+    }
+
+    pub(crate) fn atlas(&self) -> &wgpu::TextureView {
+        &self.atlas
+    }
+
+    pub(crate) fn sample_entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+        [
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: self.buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(&self.atlas),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+        ]
     }
 
     fn resize(&mut self, device: &wgpu::Device, size: u32) {
         if size != self.size {
             self.atlas = make_atlas(device, size);
-            self.sample_group = sample_group(
-                device,
-                &self.sample_layout,
-                &self.buffer,
-                &self.atlas,
-                &self.sampler,
-            );
             self.size = size;
         }
     }
+}
+
+fn depth_groups(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffers: &[wgpu::Buffer; MAX_SHADOW_SLOTS],
+    joints: Option<&JointBuffer>,
+) -> [wgpu::BindGroup; MAX_SHADOW_SLOTS] {
+    std::array::from_fn(|index| {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("phi_shadow_depth_group"),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffers[index].as_entire_binding(),
+            }]
+            .into_iter()
+            .chain(joints.map(JointBuffer::entry))
+            .collect::<Vec<_>>(),
+        })
+    })
 }
 
 fn uniform_entry<T>(visibility: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
@@ -411,31 +472,4 @@ fn make_atlas(device: &wgpu::Device, size: u32) -> wgpu::TextureView {
             view_formats: &[],
         })
         .create_view(&wgpu::TextureViewDescriptor::default())
-}
-
-fn sample_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
-    atlas: &wgpu::TextureView,
-    sampler: &wgpu::Sampler,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("phi_shadow_sample_group"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(atlas),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-        ],
-    })
 }

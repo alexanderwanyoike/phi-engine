@@ -37,15 +37,25 @@ A scene file gives either a built-in `shape` or a glTF `mesh` path on a `mesh3d`
 
 Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0 and tangent. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
 
-Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of the loaded mesh. A mesh that is not ready does not draw.
+Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of a rigid mesh. A mesh that is not ready does not draw.
 
-The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The Pro look texture cards add the material texture links.
+For a visible skinned mesh, extraction writes the world transform of each joint times its inverse bind matrix to `FrameDesc::joint_matrices`. The instance has a `SkinDesc` with that range and a world-space box. This box is the union of its transformed joint boxes, so local light lists track the pose of the mesh. The instance transform is identity because the joint matrices already include the model placement.
+
+Basic uses `skin_vertices` in `phi_render` to compute world positions and normals before rasterization. It blends the four joint matrices by vertex weight, then transforms normals by the inverse transpose of the blended matrix. Extraction skips a skin when its asset, a joint transform or the data for the posed box is unavailable or invalid. If a model reload changes the joint count or order, the engine skips the skin and gives one warning. The new bone bindings apply at the next scene load. The vertex helper reports a typed error for missing or mismatched attributes or an out-of-range joint index. The range accessor also reports an error for an invalid frame range. Full and Standard use the same joint matrices in the forward, shadow and Full AO prepass. A separate vertex buffer stores four joint indices (u16) and four weights (f32) at locations 14 and 15. A rigid mesh has no skin vertex buffer.
+
+The maximum joint count for a skin on every level is 256. Full requires a dynamic storage binding in the vertex stage. A device without it uses Standard. Each visible skinned instance has one draw and one offset in a shared joint buffer. Each range starts at a 256-byte boundary. Standard uses a 16 KiB uniform block of 256 matrices, and Full uses a read-only storage array. Both bind a 16 KiB range at the offset in group 0 and reserve a full 16 KiB block after the packed data. Only the actual joint matrices and alignment padding are uploaded. GPU mesh preparation checks required skin attributes and the joint indices against each draw range. For loaded skinned meshes, GPU preparation uses the same skinning error types as Basic. On all levels, a failed skin draw gives one warning and does not stop the other draws. Transparent skins sort with the other transparent meshes by the centre of the posed world box.
+
+The rigid and skinned shader variants use one vertex step, `mesh_world` in `shaders/mesh_vertex.wesl`. It transforms positions and normals in the forward, shadow and AO passes. The renderers use the sign of the model root world matrix to choose the front face of a skinned mesh, since its own instance transform is identity. The pipelines are created at warm-up.
+
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths, for example `assets/surface.png`, or labelled glTF textures such as `assets/crate.glb#Texture0`. The live mesh stores typed image handles. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the corresponding map is omitted. Full and Standard sample both maps in sRGB and multiply the linear material factors by the sampled colours. Basic ignores the maps and draws the factors.
+
+The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version replaces the cached material bind group. The Pro look texture cards add the remaining material texture maps.
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
 #### Model fixture and texture memory
 
-The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, three 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame and the texture mip chains. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
+The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, four 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame, the texture mip chains and the base and emissive maps on both GPU levels. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
 
 The optional `lukos_texture_memory` test uploads the three source maps of the Lukos Path 2 player model through `TextureStore`. Each map is 2048 x 2048. Set these variables to the base colour, packed metallic and roughness, and normal PNG files.
 
@@ -58,7 +68,7 @@ cargo test -p phi_render_wgpu --test lukos_texture_memory -- --ignored --nocaptu
 
 The Intel UHD Graphics (TGL GT1) Vulkan backend reported 76,582,116 bytes (73.03 MiB) of texture allocations. The RGBA mip chains contained 67,108,860 bytes (64 MiB). All three images released their decoded CPU pixels after upload.
 
-This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and material texture links are in the Pro look cards.
+This measures the player model's textures, not the whole game. The Phi game project does not yet have these model files, and the metallic, roughness and normal maps remain in the Pro look cards.
 
 ## Full: HDR Scene Pipeline
 
@@ -141,15 +151,15 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
-- **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history.
+- **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
 - **No GPU types**: `FrameDesc` holds plain values, `glam` matrices and `cosmic_text` buffers. The tests in `crates/phi_render/tests/frame_desc.rs` build small worlds and check the frame with no GPU.
 - **Shared text**: the frame holds the same `Arc` of each shaped text as `UiLayout` (see `UiFrameDesc::texts`).
 - **Fonts**: the fonts are not part of the frame (see `&mut UiFonts` in "Interface Text" below). The renderers take a `FrameDesc` and the `UiFonts` as two values. `with_frame` gives a renderer the `FrameDesc` resource and the fonts of the world. The window host uses it for each frame. Before the first tick the world has no `FrameDesc`, so `with_frame` gives the frame of the world as it is now. Thus the web test hook mode, which does not tick on its own, draws the loaded scene before the first step.
 - `render.capture`, `phi run --screenshot` and the `capture()` test hook use `with_current_frame`. It updates world transforms before extraction, so a capture shows changes made between ticks. `with_frame` also updates transforms before the first tick.
-- **World access**: in `phi_render`, outside the tests, only `extract.rs` and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
+- **World access**: in `phi_render`, outside the tests, only the extraction modules and `with_frame.rs` use `World`. The passes, `HdrPipeline`, `HeadlessRenderer` and `WindowedRenderer` do not.
 
 ## Collider Debug View
 
@@ -346,11 +356,11 @@ Version 8 adds prefab placements. A prefab of version 7 or later can contain phy
 
 A placement can set `name`, `tag` and fields of either root transform. Use `props` to set properties of root script components or `Sprite2D`, `Mesh3D`, `PointLight`, `SpotLight`, `Body`, `Collider2D`, `Collider3D` and `CharacterBody`. Engine properties use the field names from the scene file. The loader reports a bad placement before it changes the active scene.
 
-`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order.
+`load_scene_into_world` makes each root in file order, then its children depth-first. `scene.export` gives the expanded entity tree in `Children` order, except that bone mounts go back beside their models.
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. `scene.export` writes version 16. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. `scene.export` writes version 18. A scene with a later version gives an error.
 
 #### Model nodes
 
@@ -366,6 +376,24 @@ A model path names a glTF file or one of its scenes with a label such as `#Scene
 ```
 
 A model node can give `name`, `tag`, `transform3d` and `hidden`. It cannot give `children`, `scripts` or `props`. Put a script on an entity above the model. The scene waits for its model assets before it replaces the active scene. The exported model node keeps the changed root values.
+
+#### Bone attachments
+
+An entity can follow a node of a sibling model in a scene or prefab:
+
+```json
+{
+  "name": "mount",
+  "bone_attachment": { "model": "body", "bone": "Tip" },
+  "transform3d": {
+    "position": [0.25, 0, 0],
+    "rotation": [0, 0, 0, 1],
+    "scale": [1, 1, 1]
+  }
+}
+```
+
+Give the model node the name `body`. The first node named `Tip` in the model tree is the parent of the mount. The local transform of the mount is in bone space, so it follows the position, rotation and scale of the bone. A missing transform gives the identity offset. A mount with a 2D transform, body or character body is an error. When the model despawns, its mounts and their children also despawn. The loader also reports a missing or ambiguous model name, a missing bone name and an unknown attachment field with its JSON path. The arrangement in the file can put the mount before or after the model. A live mount created by a script must also have a 3D transform to export. Export refuses a mount under a bone detached from its model, under a generated primitive, or under a later node with a duplicate bone name.
 
 ## Interface Pass
 

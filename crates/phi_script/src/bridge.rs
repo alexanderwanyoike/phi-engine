@@ -25,6 +25,7 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
+use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_physics_data::WirePhysicsData;
@@ -77,6 +78,8 @@ pub struct WireEntity<'a> {
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub animator: Option<WireAnimatorData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprite2d: Option<WireSprite2D>,
@@ -121,6 +124,8 @@ pub struct StepPayload<'a> {
     pub image_sizes: BTreeMap<String, [u32; 2]>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
+    pub(crate) animation_models: Option<&'a crate::animation_catalog::WireAnimationModels>,
+    pub animator_updates: Vec<WireAnimatorUpdate>,
     pub(crate) world_transforms: &'a [TransformUpdate],
     pub(crate) local_transforms: &'a [TransformUpdate],
     pub(crate) stale_tree: bool,
@@ -140,6 +145,7 @@ pub struct StepPayload<'a> {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RuntimeCommand {
+    PlayAnimation(Value),
     Spawn {
         local_id: i64,
         parent: Option<i64>,
@@ -347,6 +353,7 @@ pub fn serialize_world_entities<'a>(
             world_transform3d: None,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
+            animator: WireAnimatorData::read_new(world, entity)?,
             transform2d,
             sprite2d,
             transform3d,
@@ -409,6 +416,9 @@ pub fn apply_runtime_commands(
     let mut despawned_ids = HashSet::new();
     for cmd in cmds {
         match cmd {
+            RuntimeCommand::PlayAnimation(raw) => {
+                errors.extend(crate::play_animation::apply(world, js_to_world, raw).err());
+            }
             RuntimeCommand::Spawn {
                 local_id,
                 parent,
@@ -505,7 +515,17 @@ pub fn apply_runtime_commands(
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
                         let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
-                            Ok(mesh) => mesh,
+                            Ok(mesh) => mesh.map(|mut mesh| {
+                                if let Some(previous) = world.get_component::<Mesh3D>(entity) {
+                                    if previous.source == mesh.source {
+                                        mesh.material.base_color_texture =
+                                            previous.material.base_color_texture;
+                                        mesh.material.emissive_texture =
+                                            previous.material.emissive_texture;
+                                    }
+                                }
+                                mesh
+                            }),
                             Err(error) => {
                                 errors.push(error.into());
                                 continue;
@@ -738,7 +758,7 @@ pub fn apply_runtime_commands(
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {
                     Ok(scene) => {
-                        let scene = SceneChange::new(scene.clone());
+                        let scene = SceneChange::new(scene.clone(), path);
                         world.insert_resource(scene);
                     }
                     Err(error) => errors.push(error.into()),

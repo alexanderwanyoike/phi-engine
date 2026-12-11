@@ -50,7 +50,7 @@ Light all five lamps at the same time to bring the dawn. Go back to the fire to 
 
 <<< ../examples/lampwarden/phi.toml
 
-An axis gives a number from -1 to 1. An action is on or off. You choose the names, and your scripts use the same names.
+An axis gives a number from -1 to 1. Set `invert_gamepad_axis = true` to reverse only its gamepad stick value, for example when forward is negative Z. An action is on or off. You choose the names, and your scripts use the same names.
 
 ## Edit the scene
 
@@ -93,7 +93,7 @@ The script file must register each component:
 
 <<< ../examples/lampwarden/scripts/index.ts
 
-The scene connects the `Hearth` component to the `Hearth` entity. Values in `props` replace the public values of the component. Thus, `refillPerSecond` in the scene replaces the value in `Hearth.ts`. The [SDK overview](./sdk) lists the other methods and services.
+The scene connects the `Hearth` component to the `Hearth` entity. Values in `props` replace the public values of the component. Thus, `refillPerSecond` in the scene replaces the value in `Hearth.ts`. An unknown field gives a script error with the scene path, entity, component, prop and a nearby field name if one exists. Use `#private` fields for values that props must not set at run time. The [SDK overview](./sdk) lists the other methods and services.
 
 ## Save an image
 

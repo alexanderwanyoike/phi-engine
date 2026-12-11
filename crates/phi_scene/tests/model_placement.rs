@@ -150,7 +150,7 @@ fn export_keeps_the_model_path_and_the_changed_root_values() {
     world.insert_component(root, Transform3D::from_xyz(4.0, 1.0, -2.0));
     let exported = export_scene(&world).unwrap();
     let json = serde_json::to_value(&exported).unwrap();
-    assert_eq!(json["version"], 16);
+    assert_eq!(json["version"], 18);
     let node = &json["entities"][0];
     assert_eq!(node["model"], FILE);
     assert_eq!(node["name"], "Changed");

@@ -1,7 +1,7 @@
 mod gltf_fixture;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_scene::{AlphaMode, GltfLoader, Material3D};
+use phi_scene::{AlphaMode, GltfLoader, MaterialFile};
 use serde_json::json;
 
 const FILE: &str = "assets/models/material.glb";
@@ -16,11 +16,11 @@ fn a_mask_material_preserves_its_cutoff() {
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server
-        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
         .unwrap();
     server.poll();
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
-    let materials = server.assets::<Material3D>();
+    let materials = server.assets::<MaterialFile>();
     let material = materials.get(handle).unwrap();
     assert_eq!(material.alpha_mode, AlphaMode::Mask);
     assert_eq!(material.alpha_cutoff, 0.25);
@@ -51,13 +51,13 @@ fn all_material_values_and_default_emissive_strength_load() {
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let explicit = server
-        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
         .unwrap();
     let implicit = server
-        .load::<Material3D>(&format!("{FILE}#Material1"))
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
         .unwrap();
     server.poll();
-    let materials = server.assets::<Material3D>();
+    let materials = server.assets::<MaterialFile>();
     let material = materials.get(explicit).unwrap();
     assert_eq!(material.albedo.to_array(), [0.2, 0.4, 0.6, 0.8]);
     assert_eq!(material.metallic, 0.3);
@@ -155,7 +155,7 @@ fn a_normal_map_quad_gets_tangents_and_texture_samplers() {
 
 #[test]
 fn version_fourteen_materials_get_opaque_defaults() {
-    let mut value = serde_json::to_value(Material3D::default()).unwrap();
+    let mut value = serde_json::to_value(MaterialFile::default()).unwrap();
     let fields = value.as_object_mut().unwrap();
     for key in ["alpha_mode", "alpha_cutoff", "double_sided"] {
         fields.remove(key);
@@ -165,7 +165,7 @@ fn version_fourteen_materials_get_opaque_defaults() {
         "entities": [{"mesh3d": {"shape": "cube", "material": value, "visible": true}}]
     }))
     .unwrap();
-    assert_eq!(scene.version, 16);
+    assert_eq!(scene.version, 18);
     let material = &scene.entities[0]
         .as_entity()
         .unwrap()
@@ -188,7 +188,7 @@ fn a_negative_gltf_alpha_cutoff_reports_the_material_path() {
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let path = format!("{FILE}#Material0");
-    let handle = server.load::<Material3D>(&path).unwrap();
+    let handle = server.load::<MaterialFile>(&path).unwrap();
     server.poll();
     assert!(matches!(
         server.handle_state(handle),
@@ -199,23 +199,29 @@ fn a_negative_gltf_alpha_cutoff_reports_the_material_path() {
 
 #[test]
 fn scene_and_wire_materials_refuse_negative_cutoffs_but_accept_values_above_one() {
-    let mut scene_value = serde_json::to_value(Material3D::default()).unwrap();
-    let mut wire_value =
-        serde_json::to_value(Material3D::default().map_color(phi_core::Color::to_array)).unwrap();
+    let mut scene_value = serde_json::to_value(MaterialFile::default()).unwrap();
+    let mut wire_value = serde_json::to_value(
+        MaterialFile::default()
+            .without_textures::<()>()
+            .map_color(phi_core::Color::to_array),
+    )
+    .unwrap();
     scene_value["alpha_cutoff"] = json!(-0.25);
     wire_value["alpha_cutoff"] = json!(-0.25);
-    assert!(serde_json::from_value::<Material3D>(scene_value.clone()).is_err());
-    assert!(serde_json::from_value::<Material3D<[f32; 4]>>(wire_value.clone()).is_err());
+    assert!(serde_json::from_value::<MaterialFile>(scene_value.clone()).is_err());
+    assert!(
+        serde_json::from_value::<phi_scene::Material<[f32; 4], ()>>(wire_value.clone()).is_err()
+    );
     scene_value["alpha_cutoff"] = json!(2.0);
     wire_value["alpha_cutoff"] = json!(2.0);
     assert_eq!(
-        serde_json::from_value::<Material3D>(scene_value)
+        serde_json::from_value::<MaterialFile>(scene_value)
             .unwrap()
             .alpha_cutoff,
         2.0
     );
     assert_eq!(
-        serde_json::from_value::<Material3D<[f32; 4]>>(wire_value)
+        serde_json::from_value::<phi_scene::Material<[f32; 4], ()>>(wire_value)
             .unwrap()
             .alpha_cutoff,
         2.0

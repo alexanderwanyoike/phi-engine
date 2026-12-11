@@ -28,6 +28,10 @@ mod render_level;
 mod render_plugin;
 mod render_settings;
 mod shadow_settings;
+mod skin_desc;
+mod skin_extract;
+mod skin_vertices;
+mod skinning_error;
 mod spot_cone;
 mod spot_light_desc;
 mod sprite_desc;
@@ -71,6 +75,9 @@ pub use render_settings::{ParseRenderPreferenceError, RenderPreference, RenderSe
 pub use shadow_settings::{
     InvalidShadowAtlasSize, InvalidShadowedLightLimit, ShadowAtlasSize, ShadowedLightLimit,
 };
+pub use skin_desc::SkinDesc;
+pub use skin_vertices::{skin_vertices, SkinnedVertices};
+pub use skinning_error::{SkinningError, SkinningWarnings};
 pub use spot_cone::SpotCone;
 pub use spot_light_desc::SpotLightDesc;
 pub use sprite_desc::SpriteDesc;

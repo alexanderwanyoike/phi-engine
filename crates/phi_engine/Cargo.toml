@@ -9,6 +9,7 @@ license.workspace = true
 phi_core.workspace = true
 phi_asset.workspace = true
 phi_scene.workspace = true
+phi_animation.workspace = true
 phi_input.workspace = true
 phi_ui.workspace = true
 phi_audio.workspace = true
@@ -60,3 +61,8 @@ test_hooks = []
 [[bench]]
 name = "hud_frame_time"
 harness = false
+
+[dev-dependencies]
+glam.workspace = true
+gltf-json = { version = "1.4.1", features = ["names"] }
+image = { workspace = true, features = ["png"] }

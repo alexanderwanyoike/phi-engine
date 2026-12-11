@@ -227,7 +227,14 @@ fn phi_types_lists_usable_asset_files_by_kind() {
     ] {
         let path = project.join(name);
         fs::create_dir_all(path.parent().expect("the asset folder")).unwrap();
-        fs::write(path, []).unwrap();
+        let bytes = match name {
+            "assets/models/z.glb" => {
+                glb::glb(serde_json::json!({"asset":{"version":"2.0"}}), Vec::new())
+            }
+            "assets/models/a.gltf" => br#"{"asset":{"version":"2.0"}}"#.to_vec(),
+            _ => Vec::new(),
+        };
+        fs::write(path, bytes).unwrap();
     }
     let output = phi_types(&project, &[]);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
@@ -246,5 +253,82 @@ fn phi_types_lists_usable_asset_files_by_kind() {
             "      | \"assets/sounds/step.wav\";\n",
         )),
         "{names}"
+    );
+}
+
+#[path = "../../phi_scene/tests/gltf_fixture/clip_name_model.rs"]
+mod clip_name_model;
+#[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
+mod glb;
+
+fn animated_glb() -> Vec<u8> {
+    let (root, bytes) = clip_name_model::model_with_clip_names(&[Some("Run"), Some("Idle"), None]);
+    glb::glb(root, bytes)
+}
+
+#[test]
+fn phi_types_lists_the_clip_names_of_each_model() {
+    let project = project("clip_names");
+    fs::create_dir_all(project.join("assets/models")).unwrap();
+    fs::write(project.join("assets/models/animated.glb"), animated_glb()).unwrap();
+    fs::write(
+        project.join("assets/models/still.gltf"),
+        br#"{"asset":{"version":"2.0"}}"#,
+    )
+    .unwrap();
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).unwrap();
+    assert!(names.contains("    clips: {"), "{names}");
+    assert!(names.contains("\"assets/models/animated.glb\":"), "{names}");
+    assert!(
+        names.contains("\"Animation2\"") && names.contains("\"Idle\"") && names.contains("\"Run\""),
+        "{names}"
+    );
+    assert!(
+        names.contains("\"assets/models/still.gltf\": never;"),
+        "{names}"
+    );
+}
+
+#[test]
+fn phi_types_reads_clip_names_without_opening_the_external_buffers() {
+    let project = project("external_clip_names");
+    fs::create_dir_all(project.join("assets/models")).unwrap();
+    let (mut model, _) =
+        clip_name_model::model_with_clip_names(&[Some("Wave"), Some("Wave"), Some("say \"hi\"")]);
+    model["buffers"][0]["uri"] = serde_json::json!("not-present.bin");
+    fs::write(
+        project.join("assets/models/external.gltf"),
+        serde_json::to_vec(&model).unwrap(),
+    )
+    .unwrap();
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let names = fs::read_to_string(project.join(NAMES_FILE)).unwrap();
+    let line = names
+        .lines()
+        .find(|line| line.contains(r#""assets/models/external.gltf":"#))
+        .unwrap();
+    assert_eq!(line.matches(r#""Wave""#).count(), 1, "{line}");
+    assert!(line.contains(r#""say \"hi\"""#), "{line}");
+}
+
+#[test]
+fn a_bad_model_does_not_replace_the_last_names_file() {
+    let project = project("bad_clip_names");
+    assert_eq!(phi_types(&project, &[]).status.code(), Some(0));
+    let previous = fs::read_to_string(project.join(NAMES_FILE)).unwrap();
+    fs::create_dir_all(project.join("assets/models")).unwrap();
+    fs::write(project.join("assets/models/bad.gltf"), b"not glTF").unwrap();
+    let result = phi_types(&project, &[]);
+    assert_eq!(result.status.code(), Some(1), "{result:?}");
+    assert!(
+        text(&result.stderr).contains("assets/models/bad.gltf"),
+        "{result:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(project.join(NAMES_FILE)).unwrap(),
+        previous
     );
 }

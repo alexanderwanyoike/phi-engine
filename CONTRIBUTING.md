@@ -93,7 +93,7 @@ cargo test --workspace --locked
 
 `yarn typecheck` also checks the type tests of the SDK in `tests/sdk-types/`. A line that the SDK types must refuse has a `// @ts-expect-error` comment with the reason. If the types accept that line, `tsc` gives an error, so the test fails. The package does not include these tests.
 
-Also run the browser tests before you push. They need the tools above, Bun, and Chromium for Playwright:
+Also run the browser tests before you push. They need the tools above, Bun, Chromium for Playwright, a headless graphics backend and cwebp. The animation fixture generates its desktop reference pictures and WebP preview before the web build:
 
 ```bash
 yarn playwright install chromium

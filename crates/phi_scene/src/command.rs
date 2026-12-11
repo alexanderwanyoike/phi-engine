@@ -10,11 +10,12 @@ use crate::components::{
     Sprite2D,
 };
 use crate::{
-    collider_command, despawn_tree, invertible_parent_transform_3d, set_parent,
-    set_world_position_2d, set_world_position_3d, spot_light_command, Body, BodyImpulse3D,
-    BodyImpulses3D, BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform,
-    PhysicsFields, ScenePhysicsError, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs,
-    Tonemap, WorldPosition,
+    animation_command, collider_command, despawn_tree, invertible_parent_transform_3d, set_parent,
+    set_world_position_2d, set_world_position_3d, spot_light_command, AnimationError,
+    AnimatorState, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, Collider2D, Collider3D,
+    Environment, EnvironmentPatch, KeepTransform, PhysicsFields, PlayAnimationArgs,
+    ScenePhysicsError, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, Tonemap,
+    WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -173,6 +174,7 @@ impl PostProcessPatch {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SceneCommand {
+    PlayAnimation(PlayAnimationArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
@@ -232,6 +234,7 @@ pub enum SceneCommand {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SceneCommandResult {
+    Animation(AnimatorState),
     Spawned { id: u64 },
     Updated { id: u64 },
     Despawned { id: u64 },
@@ -243,10 +246,26 @@ pub enum SceneCommandResult {
 
 #[derive(Debug, Error)]
 pub enum SceneError {
+    #[error(transparent)]
+    BoneAttachment(#[from] crate::BoneAttachmentError),
+    #[error("entity {entity} is under imported node {parent}, which is not a bone of its live model tree")]
+    UnrepresentableAttachmentParent { entity: u64, parent: u64 },
+    #[error("entity {0} needs a 3D transform to export its bone attachment")]
+    AttachmentWithoutTransform(u64),
+    #[error("model root {0} needs a name to export its bone attachments")]
+    UnnamedAttachmentModel(u64),
+    #[error("more than one sibling model is named {0}; cannot export its bone attachments")]
+    AmbiguousAttachmentModel(String),
+    #[error("model {model} has more than one node named {bone}; cannot export an attachment to a later match")]
+    AmbiguousExportBone { model: String, bone: String },
+    #[error(transparent)]
+    Animation(#[from] AnimationError),
     #[error("the world has no asset store for mesh {0}")]
     MeshAssetStore(String),
     #[error("mesh handle {0} has no path in the world asset store")]
     UnknownMeshHandle(u32),
+    #[error("image handle {0} has no path in the world asset store")]
+    UnknownImageHandle(u32),
     #[error("asset {0} is not ready")]
     AssetNotReady(String),
     #[error("the root rotation of model placement {0} must be finite and not zero")]
@@ -316,6 +335,7 @@ pub fn apply_scene_command(
     cmd: SceneCommand,
 ) -> Result<SceneCommandResult, SceneError> {
     match cmd {
+        SceneCommand::PlayAnimation(args) => animation_command::play(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
                 node.collider2d = collider

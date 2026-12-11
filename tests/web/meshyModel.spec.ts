@@ -74,10 +74,19 @@ test('Chrome captures the Meshy-sized model from the packaged GLB', async ({ pag
   await writeFile(test.info().outputPath('meshy-chrome.png'), picture);
   const { data, width, height } = await decodePng(page, picture);
   let warmPixels = 0;
+  let cyanPixels = 0;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i] > data[i + 1] + 20 && data[i] > data[i + 2] + 20) warmPixels += 1;
+    if (
+      data[i + 1] > 130 &&
+      data[i + 2] > 130 &&
+      data[i + 1] > data[i] + 45 &&
+      data[i + 2] > data[i] + 45
+    )
+      cyanPixels += 1;
   }
   expect(warmPixels).toBeGreaterThan(5_000);
+  expect(cyanPixels).toBeGreaterThan(500);
   const center = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
   expect(data[center + 2]).toBeGreaterThan(data[center]);
 });

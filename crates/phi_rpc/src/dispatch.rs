@@ -6,10 +6,10 @@ use phi_render::{
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
-    apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, Camera2D,
-    Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
-    SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs, SpawnMesh3DArgs,
-    SpawnSpotLightArgs, UpdateEntityArgs,
+    apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, snapshot_tree,
+    Camera2D, Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings,
+    ProjectPath, SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs,
+    SpawnMesh3DArgs, SpawnSpotLightArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -17,6 +17,7 @@ use serde_json::{json, Map, Value};
 use crate::capture_renderer::{CaptureError, CaptureRenderer};
 use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
+use crate::{validate_rpc_params, RpcErrorObject};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -175,6 +176,34 @@ impl RpcDispatcher {
         method: &str,
         params: Value,
     ) -> Result<Value, String> {
+        self.dispatch_with_code(app, method, params)
+            .map_err(|error| error.message)
+    }
+
+    /// Runs a request and preserves the wire error code.
+    pub fn dispatch_with_code(
+        &mut self,
+        app: &mut App,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, RpcErrorObject> {
+        validate_rpc_params(method, &params)?;
+        let params = object_params(params);
+        match method {
+            "animation.play" => crate::animation::play(&mut app.world, params),
+            "animation.state" => crate::animation::state(&app.world, params),
+            _ => self
+                .dispatch_validated(app, method, params)
+                .map_err(RpcErrorObject::server_error),
+        }
+    }
+
+    fn dispatch_validated(
+        &mut self,
+        app: &mut App,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, String> {
         match method {
             "engine.state" => {
                 let time = app
@@ -216,6 +245,10 @@ impl RpcDispatcher {
             "scene.list" => {
                 let entities = snapshot_entities(&app.world).map_err(|error| error.to_string())?;
                 Ok(json!({ "count": entities.len(), "entities": entities }))
+            }
+            "scene.tree" => {
+                serde_json::to_value(snapshot_tree(&app.world).map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())
             }
             "scene.spawn" => {
                 let spawn: SpawnEntityArgs = serde_json::from_value(params)
@@ -271,6 +304,18 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            "assets.inspect" => {
+                let path = params
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing string field 'path'".to_owned())?;
+                let report = self
+                    .project
+                    .inspect_model(path)
+                    .map_err(|error| error.to_string())?;
+                serde_json::to_value(report).map_err(|error| error.to_string())
+            }
             "scene.export" => {
                 let doc = export_scene(&app.world).map_err(|error| error.to_string())?;
                 serde_json::to_value(doc).map_err(|e| e.to_string())
@@ -290,6 +335,8 @@ impl RpcDispatcher {
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
                     .map_err(|error| error.to_string())?;
+                app.world
+                    .insert_resource(phi_scene::SceneSourcePath(path.to_owned()));
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
             }
             "render.post_process" => {
@@ -427,20 +474,19 @@ impl RpcDispatcher {
                 Ok(json!({ "input": InputSnapshot::of(&app.world, InputPhase::Frame) }))
             }
             "playtest.step" => {
-                let count = params.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
+                let count = params.get("count").and_then(Value::as_f64).unwrap_or(1.0) as u32;
                 let dt = params
                     .get("dt")
                     .and_then(|v| v.as_f64())
                     .unwrap_or(1.0 / 60.0) as f32;
-                let clamped = count.min(3600);
-                app.step_frames(clamped, dt);
+                app.step_frames(count, dt);
                 let time = app
                     .world
                     .get_resource::<Time>()
                     .copied()
                     .unwrap_or_default();
                 Ok(json!({
-                    "stepped": clamped,
+                    "stepped": count,
                     "frame": time.frame,
                     "elapsed_seconds": time.elapsed,
                     "entity_count": app.world.entity_count(),

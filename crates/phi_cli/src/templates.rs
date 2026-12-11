@@ -94,7 +94,10 @@ pub fn create(target: &Path, template: &str) -> Result<(), NewProjectError> {
         write_new_file(&path, &content)?;
     }
     let project = ProjectSources::read(target).map_err(NewProjectError::NamesFile)?;
-    if let Some(text) = project.names_text() {
+    if let Some(text) = project
+        .names_text(target)
+        .map_err(NewProjectError::NamesFile)?
+    {
         write_new_file(&target.join(NAMES_FILE), text.as_bytes())?;
     }
     Ok(())

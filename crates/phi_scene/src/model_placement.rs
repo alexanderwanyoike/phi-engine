@@ -1,11 +1,14 @@
+use std::collections::HashSet;
+
 use phi_core::{Entity, Name, Tag, World};
 
+use crate::imported_model_node::ImportedModelNode;
 use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
-    propagate_transforms, set_parent, HierarchyError, KeepTransform, ModelInstance,
-    ModelInstanceNode, SceneError,
+    propagate_transforms, set_parent, AnimationTarget, Animator, HierarchyError, KeepTransform,
+    ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D,
 };
 
 /// Places a ready model from the world asset store under an optional live parent. Gives its root.
@@ -33,9 +36,29 @@ pub(crate) fn spawn_prepared_model(
 ) -> Vec<Entity> {
     let nodes = model_placement_nodes(prepared, instance);
     let mut spawned = Vec::with_capacity(nodes.len());
+    let mut skins = Vec::new();
+    let mut bone_names = HashSet::new();
     for node in nodes {
         let parent = node.parent_index.map(|index| spawned[index]).or(parent);
         let entity = world.spawn();
+        if let Some(&model_root) = spawned.first() {
+            let bone_name = if node.source_node {
+                node.name.clone()
+            } else {
+                None
+            };
+            let first_name_match = bone_name
+                .as_ref()
+                .is_some_and(|name| bone_names.insert(name.clone()));
+            world.insert_component(
+                entity,
+                ImportedModelNode {
+                    model_root,
+                    bone_name,
+                    first_name_match,
+                },
+            );
+        }
         if let Some(name) = node.name {
             world.insert_component(entity, Name(name));
         }
@@ -43,14 +66,41 @@ pub(crate) fn spawn_prepared_model(
             world.insert_component(entity, Tag(tag));
         }
         world.insert_component(entity, node.transform);
+        if let Some(path) = node.animation_path {
+            world.insert_component(
+                entity,
+                AnimationTarget {
+                    animator: spawned[0],
+                    path,
+                    rest: node.transform,
+                },
+            );
+        }
         if let Some(mesh) = node.mesh {
             world.insert_component(entity, mesh);
+        }
+        if let Some(skin) = node.skin {
+            skins.push((entity, skin));
         }
         if let Some(parent) = parent {
             set_parent(world, entity, Some(parent), KeepTransform::Local)
                 .expect("a new entity under a live parent cannot fail");
         }
         spawned.push(entity);
+    }
+    for (entity, skin) in skins {
+        let joints = skin
+            .joint_indices
+            .iter()
+            .map(|&index| spawned[index])
+            .collect();
+        world.insert_component(
+            entity,
+            SkinnedMesh3D::new(skin.handle, spawned[0], joints, skin.binding),
+        );
+    }
+    if prepared.animated() {
+        world.insert_component(spawned[0], Animator::new(instance.model.clone()));
     }
     world.insert_component(
         spawned[0],

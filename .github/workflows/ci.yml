@@ -236,6 +236,9 @@ jobs:
       - name: Install Chromium for Playwright
         if: needs.changes.outputs.full == 'true'
         run: yarn playwright install --with-deps chromium
+      - name: Install desktop reference rendering tools
+        if: needs.changes.outputs.full == 'true'
+        run: sudo apt-get install -y mesa-vulkan-drivers webp
       - name: Build the web test projects and report download sizes
         if: needs.changes.outputs.full == 'true'
         shell: bash

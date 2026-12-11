@@ -59,7 +59,8 @@ fn the_sdk_package_has_the_engine_version() {
 }
 
 /// The names that each module gives at run time. Type names do not exist at run time.
-const MODULE_NAMES: [(&str, &[&str]); 9] = [
+const MODULE_NAMES: [(&str, &[&str]); 10] = [
+    ("phi-engine/animation", &["Animator"]),
     ("phi-engine/assets", &["Assets"]),
     ("phi-engine/audio", &["Audio"]),
     ("phi-engine/game", &["Game", "Time"]),

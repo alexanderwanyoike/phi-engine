@@ -1,11 +1,15 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
+//!   phi asset inspect <file> [--json]
 //!   phi --version | phi -V
 
+mod animation_rpc;
+mod asset_inspect;
+mod asset_report_text;
 mod names_file_error;
 mod new_project_error;
 mod package_name;
@@ -39,6 +43,7 @@ fn print_usage() {
          \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
          \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
          \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
+         \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
          \tphi --version | phi -V              Show the version of phi\n\
          \n\
          Run Options:\n\
@@ -52,7 +57,9 @@ fn print_usage() {
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
          \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
-         \tgraphics | set-graphics <json> | step <n> | mcp-bridge"
+         \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
+         \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop]\n\
+         \tclip-state <id>"
     );
 }
 
@@ -316,7 +323,11 @@ fn handle_rpc(args: &[String]) {
     };
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        rpc_request(cmd, rest.get(1).copied()).unwrap_or_else(|error| {
+        let request = match cmd {
+            "play-clip" | "clip-state" => animation_rpc::request(cmd, &rest[1..]),
+            _ => rpc_request(cmd, rest.get(1).copied()),
+        };
+        request.unwrap_or_else(|error| {
             eprintln!("{error}");
             print_usage();
             std::process::exit(1);
@@ -430,6 +441,12 @@ fn main() {
         "rpc" => handle_rpc(&args[1..]),
         "build" => handle_build(&args[1..]),
         "types" => handle_types(&args[1..]),
+        "asset" => {
+            if let Err(error) = asset_inspect::run(&args[1..]) {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
         "build-web-engine" => handle_build_web_engine(&args[1..]),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),

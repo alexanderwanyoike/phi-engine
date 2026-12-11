@@ -2,12 +2,12 @@ mod meshy_fixture;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::Vec3;
-use phi_scene::{GltfLoader, Image, Material3D, Mesh, Model};
+use phi_scene::{GltfLoader, Image, MaterialFile, Mesh, Model};
 
 const FILE: &str = "assets/models/meshy.glb";
 
 #[test]
-fn the_meshy_fixture_loads_its_mesh_tangents_and_three_textures() {
+fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
     let source = meshy_fixture::glb();
     let parsed = gltf::Gltf::from_slice(&source).unwrap();
     let primitive = parsed.meshes().next().unwrap().primitives().next().unwrap();
@@ -18,7 +18,7 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_three_textures() {
         gltf::accessor::DataType::U32
     );
     assert_eq!(parsed.meshes().count(), 1);
-    assert_eq!(parsed.textures().count(), 3);
+    assert_eq!(parsed.textures().count(), 4);
     assert!(primitive.get(&gltf::Semantic::Positions).is_some());
     assert!(primitive.get(&gltf::Semantic::Normals).is_some());
     assert!(primitive.get(&gltf::Semantic::TexCoords(0)).is_some());
@@ -30,6 +30,7 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_three_textures() {
         1
     );
     assert_eq!(material.normal_texture().unwrap().texture().index(), 2);
+    assert_eq!(material.emissive_texture().unwrap().texture().index(), 3);
     for image in parsed.images() {
         assert!(matches!(
             image.source(),
@@ -72,23 +73,41 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_three_textures() {
         assert_eq!(tangent[3].abs(), 1.0);
     }
 
-    for index in 0..3 {
+    for index in 0..4 {
         let handle = server
             .load::<Image>(&format!("{FILE}#Texture{index}"))
             .unwrap();
         let images = server.assets::<Image>();
-        let image = images.get(handle).expect("three ready embedded textures");
+        let image = images.get(handle).expect("four ready embedded textures");
         assert_eq!((image.width(), image.height()), (256, 256));
         let mips = image.mips().unwrap();
         assert_eq!(mips.len(), 9);
         assert_eq!(mips[0].len(), 256 * 256 * 4);
     }
     let material = server
-        .load::<Material3D>(&format!("{FILE}#Material0"))
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
         .unwrap();
-    let materials = server.assets::<Material3D>();
+    let materials = server.assets::<MaterialFile>();
     let material = materials.get(material).unwrap();
     assert!(material.emissive.to_array()[0] > 0.0);
+    assert_eq!(
+        material
+            .base_color_texture
+            .as_ref()
+            .unwrap()
+            .asset_path()
+            .to_string(),
+        format!("{FILE}#Texture0")
+    );
+    assert_eq!(
+        material
+            .emissive_texture
+            .as_ref()
+            .unwrap()
+            .asset_path()
+            .to_string(),
+        format!("{FILE}#Texture3")
+    );
     let models = server.assets::<Model>();
     assert_eq!(models.get(model).unwrap().nodes().len(), 1);
 }

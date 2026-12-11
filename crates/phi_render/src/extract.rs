@@ -4,15 +4,15 @@ use phi_core::{Entity, Mat4, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
-    GlobalTransform2D, GlobalTransform3D, Mesh3D, NotShadowCaster, NotShadowReceiver, PointLight,
-    PostProcessSettings, SpotLight, Sprite2D,
+    GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
+    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, GraphicsSettings,
-    MeshInstanceDesc, PointLightDesc, RenderAssets, SpotCone, SpotLightDesc, SpriteDesc, SunDesc,
-    UiFrameDesc,
+    skin_extract::append_skin, Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats,
+    FrameStatsOverlay, GraphicsSettings, MeshInstanceDesc, PointLightDesc, RenderAssets, SpotCone,
+    SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
@@ -39,8 +39,10 @@ impl FrameDesc {
         let camera_2d = resource_or_default::<Camera2D>(world);
         let camera_3d = resource_or_default::<Camera3D>(world);
         let sun = resource_or_default::<DirectionalLight>(world);
+        let assets = RenderAssets::extract(world);
+        let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
         Self {
-            assets: RenderAssets::extract(world),
+            assets,
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
@@ -65,7 +67,8 @@ impl FrameDesc {
             },
             point_lights: point_lights(world, transform_3d),
             spot_lights: spot_lights(world, transform_3d),
-            meshes: meshes(world, transform_3d),
+            meshes,
+            joint_matrices,
             sprites: sprites(world, transform_2d),
             ui: ui(world),
             debug_lines: world
@@ -136,22 +139,48 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
         .collect()
 }
 
-fn meshes(world: &World, transform: TransformLookup<GlobalTransform3D>) -> Vec<MeshInstanceDesc> {
-    world
+fn meshes(
+    world: &World,
+    transform: TransformLookup<GlobalTransform3D>,
+    assets: &RenderAssets,
+) -> (Vec<MeshInstanceDesc>, Vec<Mat4>) {
+    let mut joint_matrices = Vec::new();
+    let meshes = world
         .query::<Mesh3D>()
         .into_iter()
         .filter(|(_, mesh)| mesh.visible)
         .filter_map(|(entity, mesh)| {
             let GlobalTransform3D(affine) = transform(world, entity)?;
+            let skin = if let Some(component) = world.get_component::<SkinnedMesh3D>(entity) {
+                let MeshSource3D::Asset(handle) = mesh.source else {
+                    return None;
+                };
+                Some(append_skin(
+                    world,
+                    component,
+                    assets.meshes.get(handle)?,
+                    &assets.skins,
+                    transform,
+                    &mut joint_matrices,
+                )?)
+            } else {
+                None
+            };
             Some(MeshInstanceDesc {
                 mesh: mesh.source,
-                transform: Mat4::from(affine),
+                transform: if skin.is_some() {
+                    Mat4::IDENTITY
+                } else {
+                    Mat4::from(affine)
+                },
                 material: mesh.material,
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
                 not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
+                skin,
             })
         })
-        .collect()
+        .collect();
+    (meshes, joint_matrices)
 }
 
 fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {

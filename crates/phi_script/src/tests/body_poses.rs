@@ -42,6 +42,8 @@ fn step<'a>(
         live_ids: vec![1],
         sound_paths: None,
         asset_states: &[],
+        animation_models: None,
+        animator_updates: Vec::new(),
         new_entities,
         body_poses,
         physics_events: Vec::new(),
@@ -68,6 +70,7 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
         world_transform3d: None,
         name: None,
         tag: None,
+        animator: None,
         transform2d: None,
         sprite2d: None,
         transform3d: None,
@@ -120,6 +123,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
         world_transform3d: None,
         name: None,
         tag: None,
+        animator: None,
         transform2d: None,
         sprite2d: None,
         transform3d: Some(WireTransform3D {
@@ -133,13 +137,15 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
         }),
         mesh3d: Some(WireMesh3D {
             source: phi_scene::MeshFileSource::Shape(MeshShape3D::Cube),
-            material: phi_scene::Material3D {
+            material: phi_scene::Material {
                 albedo: [0.25, 0.3, 0.4, 1.0],
                 metallic: 0.0,
                 roughness: 0.5,
                 emissive: [0.0; 4],
                 emissive_strength: 0.0,
-                ..phi_scene::Material3D::default().map_color(phi_core::Color::to_array)
+                ..phi_scene::Material3D::default()
+                    .without_textures()
+                    .map_color(phi_core::Color::to_array)
             },
             visible: true,
         }),

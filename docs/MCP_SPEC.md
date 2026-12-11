@@ -11,14 +11,18 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | Tool Name | Purpose |
 | :--- | :--- |
 | `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
-| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings and optional physics components. |
+| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components and `animator` on model roots. |
+| `scene_get_tree` | New with skeletal animation. Lists the same entities (new RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
+| `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default) and `time` in seconds. Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
+| `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
 | `scene_update_entity` | Updates the transform, color, shape, or emissive intensity of an entity. Use `rotation3d: [x, y, z, w]` for a quaternion. The scalar `rotation` still sets the 2D angle or 3D yaw. |
 | `scene_set_shadow_markers` | Changes the mesh shadow markers on an entity (RPC method `scene.set_shadow_markers`). Give its `id` and a `patch` with `not_shadow_caster`, `not_shadow_receiver`, or both. `true` adds a marker and `false` removes it. An omitted key keeps its value. |
 | `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
-| `scene_export_json` | Exports the entire active scene as a scene file of version 16. It keeps physics data. Image sprites and loaded meshes export their project paths, not handle IDs. Model placements keep their changed root values. Each root has its children nested in `children`, in their order. |
+| `assets_inspect_file` | Gives the model report of a local glTF or GLB file (RPC method `assets.inspect`). Give `path` in `assets/`, with a `.glb` or `.gltf` extension (case-insensitive). The report has the skins, source node tree, meshes, animation clips and preparation warnings. The call does not load an entity or advance the game. |
+| `scene_export_json` | Exports the entire active scene as a scene file of version 18. It keeps physics data. Image sprites, material maps and loaded meshes export their project paths, not handle IDs. Model placements keep their changed root values. Each root has its children nested in `children`, in their order. Bone mounts export beside their model with `bone_attachment`. |
 | `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. An invalid physics field gives its JSON path. An invalid prefab placement also gives an error, and the active scene stays as it was. The call waits for the scene assets without stepping the game. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, `contrast`, `tonemap` and `vignette` (RPC method `render.post_process`). Tone map choices: `aces`, `pbr_neutral`, `tony_mc_mapface`. Use a finite vignette strength of zero or more. A missing value keeps its setting, and an unknown name is an error. |
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_light_intensity`, `sky_light_rotation` (radians about world X), `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. A missing value keeps its setting, and an unknown name is an error. The result gives all the environment. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
@@ -59,6 +63,48 @@ playtest_inject_input { "clear": true }                       the devices contro
 
 Each frame shows at most one change of an action. If the press and the release both come before one frame, the game shows the press in one frame and the release in the next frame, as for a quick tap of a key. Do not send `clear` between the press and the release, because `clear` also removes the changes that wait for the next frames. `ui_up`, `ui_down`, `ui_left` and `ui_right` move the focus. A modal menu, such as the Lampwarden title, gives the focus to its first button. A game of `phi run --rpc` also steps itself in its window, so its frames continue between the calls. Mouse movement goes to the next frame that the game runs. In headless mode, it goes to the first frame of `playtest_step_frames`.
 
+## Argument Validation
+
+The MCP tool list and the native RPC methods use the same input schemas. A game method must have a schema in the registry before the dispatcher can run it. Each tool sets `additionalProperties: false`. A call with an unlisted argument gives JSON-RPC error `-32602` with the argument and the accepted names. A value outside the schema's range gives the same error with the field and its allowed range. For example, `playtest_step_frames` accepts `count` from 1 to 3600; `frames` or `count: 12000` gives an error without advancing the game.
+
+Phi checks the schemas with the MIT-licensed [jsonschema](https://docs.rs/jsonschema/0.65.0/jsonschema/) crate without HTTP or file retrieval features.
+
+
+## Check a clip pose
+
+Start a headless game with `phi run <project> --mcp`. It steps only on request.
+
+1. Call `scene_list_entities` to get the ID of the model root with an `animator`.
+2. Call `animation_play_clip` with `{"id":7,"clip":"Bend","time":0.25,"speed":0}`.
+3. Call `render_capture_viewport` with `{"file_name":"bend-025.png"}`. Do not step the game.
+4. Play the same clip with another time and capture it again. Read the animator's clip clock with `animation_get_state`. Use `engine_get_state` to check that the game frame and elapsed time did not change.
+
+The state has `model`, `clip`, `from`, `time`, `length`, `speed`, `loop` and `finished`. An idle animator has null `clip` and `from`. If the source file has no loaded data, the call can wait up to 30 seconds without a game step. During or after a failed reload, the last good clips remain usable. If the requested clip is not available, the error gives the load state. A missing file or unknown clip gives an error. Invalid speed, crossfade or time gives `-32602`. Time must be from zero to the clip length.
+
+With a crossfade greater than 0, the capture shows the current blend of the clips. Start a different clip with zero crossfade to remove the outgoing clips before a pose check. A windowed game of `phi run --rpc` runs its own frames. Speed 0 holds the clip clock, but a script can play a clip between calls. Pause the game before a pose check. If a modal menu controls the input, close it first.
+
+1. Call `playtest_inject_input` with `{"actions":{"pause":true}}`.
+2. Run one frame with `playtest_step_frames` and `{"count":1}`.
+3. Call `playtest_inject_input` with `{"clear":true}`.
+
+For the CLI commands below, start a separate game with `phi run <project> --rpc`. Press Escape in the game window to pause it.
+
+```text
+phi rpc play-clip 7 Bend --time 0.25 --speed 0
+phi rpc capture bend-025.png
+phi rpc clip-state 7
+```
+
+`play-clip` also accepts `--from <file>`, `--crossfade <seconds>` and `--loop`.
+
+## Inspect a model file
+
+Use `phi asset inspect assets/models/character.glb` to read a model without a running game. Give `--json` for the full `ModelReport`. The tool `assets_inspect_file` takes `{"path":"assets/models/character.glb"}` and gives the same JSON as the CLI for the same path. It reads local model buffers but does not load images or make changes to the file.
+
+The report gives the glTF version, generator and default scene. It gives the skins, joints and skeleton root scales in local and world space. It gives the node names and parent indices, mesh primitives, vertex counts, skin labels, weight counts and clips. Each clip gives its length in seconds, key time count, fps, interpolation modes and horizontal root motion. The key time count excludes repeats. The fps is the inverse of the median time between these keys. Root motion is the distance in the file world XZ plane from the first to the last clip time. With skins, the report measures each root joint. With no skin, it measures each top animated bone with translation keys. It also checks the scale of that bone and its ancestors.
+
+Warnings show a local or inherited skeleton root scale other than 1, multiple skins, and corrected weights. They also show unnamed or duplicate clip names, root motion greater than 0.05 m, dense STEP samples and duplicate joint names. Dense STEP samples have three or more regularly spaced keys at about 24 fps or more. The gaps are within 10% of the median. They are different from sparse held poses. Phi gives these warnings but plays the original clip. A mesh or animation format that Phi does not support gives the same labelled error as the loader.
+
 ## Error Codes of the TCP Port
 
 These codes come from the port of `phi run --rpc`. The stdio MCP server keeps the connection open after an error.
@@ -69,6 +115,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server keeps th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
+| `-32602` | An argument does not satisfy the method schema or an animation parameter is outside its valid range. The request does not change the scene. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport

@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use glam::{Mat4, Vec3};
-use phi_render::{generate_primitive, FrameDesc, LightList, MeshData};
+use phi_render::{
+    generate_primitive, skin_vertices, FrameDesc, LightList, MeshData, SkinningError,
+    SkinningWarnings,
+};
 use phi_scene::{MeshShape3D, MeshSource3D};
 
 use crate::{
@@ -13,6 +16,7 @@ use crate::{
 pub(crate) struct Scene3d {
     depth: Vec<f32>,
     primitives: HashMap<MeshShape3D, MeshData>,
+    skin_warnings: SkinningWarnings,
 }
 
 impl Scene3d {
@@ -46,22 +50,28 @@ impl Scene3d {
             if mesh.material.is_masked_out() {
                 continue;
             }
-            let mirrored = mesh.transform.determinant() < 0.0;
+            let mirrored = mesh.mirrored();
             let normal_transform = mesh.transform.inverse().transpose();
+            let world_clip = |position: Vec3, normal: Vec3| ClipVertex {
+                clip: view_projection * position.extend(1.0),
+                position,
+                normal,
+            };
             let clip = |position: [f32; 3], normal: [f32; 3]| {
                 let position = mesh.transform.transform_point3(Vec3::from(position));
                 let normal = normal_transform
                     .transform_vector3(Vec3::from(normal))
                     .normalize_or_zero();
-                ClipVertex {
-                    clip: view_projection * position.extend(1.0),
-                    position,
-                    normal,
-                }
+                world_clip(position, normal)
             };
             let lighting = Lighting::new(frame, lights, &mesh.material);
             match mesh.mesh {
                 MeshSource3D::Shape(shape) => {
+                    if mesh.skin.is_some() {
+                        self.skin_warnings
+                            .warn_once(mesh.mesh, SkinningError::InvalidAttributes);
+                        continue;
+                    }
                     let primitive = self
                         .primitives
                         .entry(shape)
@@ -86,12 +96,31 @@ impl Scene3d {
                     let Some(asset) = frame.assets.meshes.get(handle) else {
                         continue;
                     };
-                    let vertices = asset
-                        .positions
-                        .iter()
-                        .zip(&asset.normals)
-                        .map(|(&position, &normal)| clip(position, normal))
-                        .collect::<Vec<_>>();
+                    let vertices = if let Some(skin) = mesh.skin {
+                        let posed = match skin
+                            .matrices(&frame.joint_matrices)
+                            .and_then(|joints| skin_vertices(asset, joints))
+                        {
+                            Ok(posed) => posed,
+                            Err(error) => {
+                                self.skin_warnings.warn_once(mesh.mesh, error);
+                                continue;
+                            }
+                        };
+                        posed
+                            .positions
+                            .into_iter()
+                            .zip(posed.normals)
+                            .map(|(position, normal)| world_clip(position, normal))
+                            .collect::<Vec<_>>()
+                    } else {
+                        asset
+                            .positions
+                            .iter()
+                            .zip(&asset.normals)
+                            .map(|(&position, &normal)| clip(position, normal))
+                            .collect::<Vec<_>>()
+                    };
                     for &triangle in asset.indices.as_chunks::<3>().0 {
                         draw_mesh_triangle(
                             scene,

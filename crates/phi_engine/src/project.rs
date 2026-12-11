@@ -36,6 +36,12 @@ pub const MANIFEST_FILE: &str = "phi.toml";
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
+    #[error("cannot read animation clip names in {path}: {source}")]
+    ClipNames {
+        path: String,
+        #[source]
+        source: phi_scene::GltfClipNamesError,
+    },
     #[error("failed to read the project file {path}: {source}")]
     Io {
         path: PathBuf,
@@ -442,6 +448,7 @@ impl LoadedProject {
             .insert_resource(self.manifest.physics.clone())
             .add_plugin(Physics3DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
+            .add_plugin(phi_animation::AnimationPlugin)
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
@@ -492,6 +499,9 @@ impl LoadedProject {
                 }
             },
         )?;
+        app.world.insert_resource(phi_scene::SceneSourcePath(
+            self.manifest.project.entry_scene.clone(),
+        ));
         Ok(())
     }
 }

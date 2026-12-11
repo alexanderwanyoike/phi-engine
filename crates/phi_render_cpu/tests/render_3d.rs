@@ -122,3 +122,53 @@ fn a_point_light_illuminates_the_middle_of_a_large_basic_plane() {
         "the floor beyond its range stays dark"
     );
 }
+
+#[path = "../../phi_scene/tests/gltf_fixture/posed_strip.rs"]
+mod posed_strip;
+
+#[test]
+fn basic_draws_the_strip_bent_by_its_bones() {
+    let mut renderer = CpuRenderer::new(240, 180).expect("CPU renderer");
+    renderer
+        .render(&FrameDesc::extract(&posed_strip::strip_world(true)), None)
+        .unwrap();
+    let reference = renderer.rgba().to_vec();
+    renderer
+        .render(&FrameDesc::extract(&posed_strip::strip_world(false)), None)
+        .unwrap();
+    let picture = renderer.rgba();
+    let illuminated = reference
+        .chunks_exact(4)
+        .filter(|pixel| pixel[1] > 160)
+        .count();
+    assert!(illuminated > 1000);
+    let differing_pixels = picture
+        .chunks_exact(4)
+        .zip(reference.chunks_exact(4))
+        .filter(|(actual, expected)| {
+            actual
+                .iter()
+                .zip(expected.iter())
+                .any(|(&actual, &expected)| actual.abs_diff(expected) > 3)
+        })
+        .count();
+    assert!(
+        differing_pixels <= 8,
+        "{differing_pixels} pixels differ from the hand-positioned reference"
+    );
+}
+
+#[test]
+fn a_reflected_joint_does_not_reverse_the_faces_of_other_joints() {
+    let mut frame = FrameDesc::extract(&posed_strip::strip_world(false));
+    frame.meshes[0].material.double_sided = false;
+    let mut renderer = CpuRenderer::new(240, 180).unwrap();
+    renderer.render(&frame, None).unwrap();
+    // The far tip is only influenced by joint 1.
+    let pixel = (90 * 240 + 78) * 4;
+    let expected = renderer.rgba()[pixel..pixel + 4].to_vec();
+    assert!(expected[1] > 160);
+    frame.joint_matrices[0] = phi_core::Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+    renderer.render(&frame, None).unwrap();
+    assert_eq!(&renderer.rgba()[pixel..pixel + 4], expected);
+}
