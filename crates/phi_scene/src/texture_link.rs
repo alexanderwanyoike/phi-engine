@@ -1,5 +1,7 @@
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
+use serde::de::{self, value::MapAccessDeserializer, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::fmt;
 
 use crate::{Image, RenderTextureId, RenderTextures, SceneError};
 
@@ -56,11 +58,46 @@ impl<'de> Deserialize<'de> for TexturePath {
 }
 
 /// Texture links in scene and prefab files use paths or project render texture names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
 pub enum TextureFileLink {
     Image(TexturePath),
     Render { render_texture: String },
+}
+
+impl<'de> Deserialize<'de> for TextureFileLink {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(TextureLinkVisitor)
+    }
+}
+
+struct TextureLinkVisitor;
+
+impl<'de> Visitor<'de> for TextureLinkVisitor {
+    type Value = TextureFileLink;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("an image path or an object with a render_texture name")
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        TexturePath::new(value)
+            .map(TextureFileLink::Image)
+            .map_err(E::custom)
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct RenderName {
+            render_texture: String,
+        }
+
+        let name = RenderName::deserialize(MapAccessDeserializer::new(map))?;
+        Ok(TextureFileLink::Render {
+            render_texture: name.render_texture,
+        })
+    }
 }
 
 impl From<TexturePath> for TextureFileLink {
