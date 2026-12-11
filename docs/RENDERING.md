@@ -471,13 +471,43 @@ fn surface(input: SurfaceInput) -> Surface {
 }
 ```
 
-The surface function runs after the built-in material applies its texture maps. A file with no surface function uses the default. The vertex and light hooks still use the defaults. Game bindings, other hooks and extra passes are not available yet.
+The surface function runs after the built-in material applies its texture maps. A file with no surface function uses the default. The vertex and light hooks still use the defaults.
 
 On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer. The material file is part of the visible mesh batch key. The shadow and AO pipelines still use the built-in hooks.
 
 A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
 
 When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
+
+### Material parameters
+
+The `.mat` file can set default parameter values in `params`. For example, a game shader can declare a colour and a texture.
+
+```wgsl
+struct Params { paint_tint: vec4<f32> }
+@group(3) @binding(10) var<uniform> params: Params;
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+@group(3) @binding(15) var paint_sampler: sampler;
+```
+
+Use the camelCase names of these parameters in the material file.
+
+```json
+{
+  "kind": "mesh",
+  "shader": "assets/shaders/paint.wesl",
+  "params": {
+    "paintTint": [0.25, 0.6, 0.35, 1.0],
+    "paintMap": "assets/images/paint.png"
+  }
+}
+```
+
+The uniform at binding 10 is optional. Use `f32`, `i32`, `u32`, `vec2<f32>`, `vec3<f32>` or `vec4<f32>` members. JSON vectors and colours are arrays. The four texture slots are bindings 11 to 14. Give each texture an image path or an object such as `{"render_texture": "monitor"}`. Use binding 15 for the linear repeat sampler.
+
+A missing value uses zero. A missing texture value samples transparent black. A wrong name or type gives an error with the material file and parameter name.
+
+A scene or prefab mesh can set `material.params` to override the defaults of its `material.file`. Each override applies to that mesh. The renderer shares the default uniform buffer across meshes and gives an override its own buffer and draw batch. A texture camera skips a mesh that samples the camera's own target through a parameter. On Basic, meshes use the built-in material values.
 
 ## Scene Environment
 
