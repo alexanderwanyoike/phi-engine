@@ -313,7 +313,10 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   /** Entities whose engine data a script got. flush compares them in each phase. */
   private readonly watchedEntities = new Set<RuntimeEntity>();
 
-  /** The position of each entity in `entities`, which is the order of the sync commands. */
+  /**
+   * The position of each entity in `entities`, which is the order of the sync commands and of
+   * the hook passes.
+   */
   private readonly creationOrder = new WeakMap<RuntimeEntity, number>();
 
   private nextCreationOrder = 0;
