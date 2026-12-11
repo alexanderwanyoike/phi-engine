@@ -115,13 +115,13 @@ impl MeshBatches {
         frame: &FrameDesc,
         store: &MeshStore,
         view: Mat4,
+        light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
     ) -> Self {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut transparent = Vec::new();
-        let light_lists = LightList::for_frame(frame);
-        for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
+        for (mesh, lights) in frame.meshes.iter().zip(light_lists) {
             let Some(gpu_mesh) = store.get(mesh.mesh) else {
                 continue;
             };

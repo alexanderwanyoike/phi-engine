@@ -30,6 +30,8 @@ pub struct SceneLoaded;
 #[derive(Debug, thiserror::Error)]
 pub enum ScenePrepareError {
     #[error(transparent)]
+    TextureCamera(#[from] crate::TextureCameraError),
+    #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
     #[error(transparent)]
     Prefab(#[from] PrefabPlacementError),
@@ -165,6 +167,16 @@ impl SceneDocument {
         validate_collision_layers(&self.entities, layers)
     }
 
+    /// Checks the camera targets and perspective settings.
+    pub fn validate_texture_cameras(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureCameraError> {
+        crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
+            crate::texture_camera_3d::validate_node(node, path, textures)
+        })
+    }
+
     /// Checks every prefab placement, including collision layers and effective root properties.
     pub fn check_prefabs(
         &self,
@@ -219,9 +231,17 @@ impl SceneDocument {
             .get_resource::<CollisionLayerNames>()
             .unwrap_or(&default_layers);
         self.validate_physics(layers)?;
+        let textures = world
+            .get_resource::<crate::RenderTextures>()
+            .cloned()
+            .unwrap_or_default();
+        self.validate_texture_cameras(&textures)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
         let mut prefabs = self.prepare_prefabs(library, layers)?;
+        for prefab in &prefabs {
+            prefab.validate_texture_cameras(&textures)?;
+        }
         let sprites = self
             .nodes()
             .filter_map(|(path, node)| match node {
@@ -248,6 +268,7 @@ impl SceneDocument {
             PreparedAttachments::for_scene(&self.entities, &models).map_err(SceneError::from)?;
         Ok(PreparedScene {
             doc: self,
+            textures,
             prefabs,
             images,
             meshes,
@@ -260,6 +281,7 @@ impl SceneDocument {
 /// A scene and the prefab library that passed its placement checks.
 pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
+    textures: crate::RenderTextures,
     prefabs: Vec<PreparedPrefab>,
     images: PreparedImages,
     meshes: PreparedMeshes,
@@ -270,6 +292,13 @@ pub struct PreparedScene<'a> {
 impl PreparedScene<'_> {
     /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
     pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
+        if world
+            .get_resource::<crate::RenderTextures>()
+            .unwrap_or(&crate::RenderTextures::default())
+            != &self.textures
+        {
+            return Err(crate::TextureCameraError::PreparedMismatch.into());
+        }
         self.images.check_target(world)?;
         self.meshes.check_target(world)?;
         self.models.check_target(world)?;

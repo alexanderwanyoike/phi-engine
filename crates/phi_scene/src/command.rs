@@ -247,6 +247,8 @@ pub enum SceneCommandResult {
 #[derive(Debug, Error)]
 pub enum SceneError {
     #[error(transparent)]
+    TextureCamera(#[from] crate::TextureCameraError),
+    #[error(transparent)]
     BoneAttachment(#[from] crate::BoneAttachmentError),
     #[error("entity {entity} is under imported node {parent}, which is not a bone of its live model tree")]
     UnrepresentableAttachmentParent { entity: u64, parent: u64 },
