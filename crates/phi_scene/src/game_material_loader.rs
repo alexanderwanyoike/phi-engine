@@ -1,4 +1,6 @@
-use phi_asset::{AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext};
+use phi_asset::{
+    AssetDependencies, AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext,
+};
 use serde::Deserialize;
 
 use crate::{GameMaterial, GameShaderSource, MaterialParams, TextureFileLink};
@@ -55,6 +57,23 @@ impl AssetLoader for GameMaterialLoader {
         Ok(vec![material_source(bytes, path)?.shader])
     }
 
+    fn discover_dependencies(
+        &self,
+        bytes: &[u8],
+        path: &AssetPath,
+    ) -> Result<AssetDependencies, AssetError> {
+        let source = material_source(bytes, path)?;
+        let links = source
+            .params
+            .values()
+            .filter_map(|value| value.texture()?.image_path().cloned())
+            .collect();
+        Ok(AssetDependencies {
+            bytes: vec![source.shader],
+            links,
+        })
+    }
+
     fn load(
         &self,
         bytes: &[u8],
@@ -69,6 +88,18 @@ impl AssetLoader for GameMaterialLoader {
             path: path.to_string(),
         })?;
         let shader = GameShaderSource::from_bytes(&path, bytes)?;
+        let params = params
+            .into_iter()
+            .map(|(name, value)| {
+                let value = value.try_map_texture(|link| match link {
+                    TextureFileLink::Image(path) => context
+                        .linked_asset(path.asset_path())
+                        .map(TextureFileLink::Image),
+                    TextureFileLink::Render(name) => Ok(TextureFileLink::Render(name)),
+                })?;
+                Ok((name, value))
+            })
+            .collect::<Result<_, AssetError>>()?;
         context.set_asset(GameMaterial::new(context.path().clone(), shader, params));
         Ok(())
     }

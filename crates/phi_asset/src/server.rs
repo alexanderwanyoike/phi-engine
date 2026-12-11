@@ -1,3 +1,4 @@
+mod links;
 mod reload;
 mod views;
 #[cfg(not(target_arch = "wasm32"))]
@@ -58,6 +59,7 @@ pub struct AssetServer {
     pending: BTreeMap<AssetPath, Job>,
     reads: BTreeSet<AssetPath>,
     dependencies: BTreeMap<AssetPath, BTreeSet<AssetPath>>,
+    asset_links: BTreeMap<AssetPath, Vec<AssetPath>>,
     reload_after: BTreeSet<AssetPath>,
     held: BTreeSet<AssetPath>,
     warnings: BTreeSet<(AssetPath, String)>,
@@ -82,6 +84,7 @@ impl AssetServer {
             pending: BTreeMap::new(),
             reads: BTreeSet::new(),
             dependencies: BTreeMap::new(),
+            asset_links: BTreeMap::new(),
             reload_after: BTreeSet::new(),
             held: BTreeSet::new(),
             warnings: BTreeSet::new(),
@@ -209,17 +212,6 @@ impl AssetServer {
         self.entries
             .iter()
             .filter_map(|(path, entry)| entry.load_error().map(|error| (path, error)))
-    }
-
-    pub fn hold(&mut self, paths: impl IntoIterator<Item = AssetPath>) {
-        for path in paths {
-            match self.request(&path, None) {
-                Ok(_) => {
-                    self.held.insert(path);
-                }
-                Err(error) => tracing::error!(%path, %error),
-            }
-        }
     }
 
     pub fn is_holding(&self) -> bool {
@@ -364,7 +356,16 @@ impl AssetServer {
         }
     }
 
-    fn on_dependencies(&mut self, path: AssetPath, job: DependencyJob) {
+    fn on_dependencies(&mut self, path: AssetPath, mut job: DependencyJob) {
+        if let Some(links) = job.links.take() {
+            match self.link_assets(&path, links) {
+                Ok(assets) => job.linked_assets = assets,
+                Err(error) => {
+                    self.fail_file(&path, error);
+                    return;
+                }
+            }
+        }
         self.dependencies.insert(
             path.clone(),
             job.missing
