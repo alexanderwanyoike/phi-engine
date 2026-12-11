@@ -1,4 +1,6 @@
 mod gltf_fixture;
+#[path = "gltf_fixture/vertex_colors.rs"]
+mod vertex_colors;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_scene::{AlphaMode, GltfLoader, MaterialFile};
@@ -151,6 +153,56 @@ fn a_normal_map_quad_gets_tangents_and_texture_samplers() {
     let image = images.get(default).unwrap();
     assert_eq!(image.sampler.wrap_u, ImageWrap::Repeat);
     assert_eq!(image.sampler.wrap_v, ImageWrap::Repeat);
+}
+
+#[test]
+fn tangent_frame_splits_keep_the_color_of_each_vertex() {
+    use phi_scene::Mesh;
+    let (mut root, mut bin) = normal_map_quad();
+    let uv_offset = root["bufferViews"][3]["byteOffset"].as_u64().unwrap() as usize;
+    bin[uv_offset + 24..uv_offset + 32].fill(0);
+    let colors = [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        [255, 255, 0, 0],
+    ];
+    vertex_colors::add_colors(
+        &mut root,
+        &mut bin,
+        &colors.into_iter().flatten().collect::<Vec<_>>(),
+        json!({"componentType": 5121, "count": 4, "type": "VEC4", "normalized": true}),
+    );
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let handle = server
+        .load::<Mesh>(&format!("{FILE}#Mesh0/Primitive0"))
+        .unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    let meshes = server.assets::<Mesh>();
+    let mesh = meshes.get(handle).unwrap();
+    let actual = mesh.colors.as_ref().unwrap();
+    assert!(
+        mesh.positions.len() > 4,
+        "The mirrored UV seam must split vertices"
+    );
+    assert_eq!(actual.len(), mesh.positions.len());
+    let source_positions = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 1.0, 0.0],
+    ];
+    for (position, color) in mesh.positions.iter().zip(actual) {
+        let index = source_positions.iter().position(|p| p == position).unwrap();
+        assert_eq!(
+            *color,
+            colors[index].map(|component| component as f32 / 255.0)
+        );
+    }
 }
 
 #[test]
