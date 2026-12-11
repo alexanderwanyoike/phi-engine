@@ -10,6 +10,7 @@ mod attachment_origin;
 mod bone_attachment;
 mod bone_path_id;
 mod bone_track;
+mod clip_plane;
 mod collider_command;
 mod command;
 mod components;
@@ -94,6 +95,7 @@ pub use animator_state::AnimatorState;
 pub use bone_attachment::BoneAttachment;
 pub use bone_path_id::BonePathId;
 pub use bone_track::BoneTrack;
+pub use clip_plane::{ClipPlane, ClipPlaneError};
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
