@@ -48,7 +48,8 @@ pub struct ScriptSession {
     prefab_snapshots: PrefabSnapshots,
     last_body_poses: HashMap<i64, WireBodyPose3D>,
     rejected_spawns: Vec<i64>,
-    /// The ids of the entities that left the world since the last accepted step, sorted.
+    /// The ids of the entities that left the world and of the refused spawns since the last
+    /// accepted step, sorted.
     dead_ids: Vec<i64>,
     asset_states: AssetStates,
     animation_catalog: AnimationCatalog,

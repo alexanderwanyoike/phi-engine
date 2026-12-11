@@ -205,7 +205,7 @@ interface StepInputWire {
   physics_events?: WirePhysicsEvent[];
   interpolated_poses: WireInterpolatedPose3D[];
   rejected_spawns: number[];
-  /** Entities that left the world without a script despawn, sorted by id. */
+  /** Entities that left the world without a script despawn and refused spawns, sorted by id. */
   dead_ids: number[];
   last_step_failed: boolean;
 }
