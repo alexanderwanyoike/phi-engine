@@ -1,8 +1,10 @@
-use phi_core::Entity;
-use phi_scene::{AnimationTarget, SetAnimationLayerArgs};
+use phi_core::{Entity, Name, Transform3D, Vec3};
+use phi_scene::{
+    set_parent, AnimationTarget, KeepTransform, PlayAnimationArgs, SetAnimationLayerArgs,
+};
 
 use super::rig::{Rig, RIG};
-use crate::support::spawn;
+use crate::support::{assert_position, spawn};
 
 fn message(rig: &mut Rig, args: SetAnimationLayerArgs) -> String {
     rig.set_layer(args).unwrap_err().to_string()
@@ -81,49 +83,76 @@ fn a_clip_with_no_track_for_the_bones_of_the_layer_is_refused() {
     assert!(rig.state().layers[0].clip.is_none());
 }
 
-#[test]
-fn a_model_on_a_bone_is_not_in_the_mask_and_its_bone_names_do_not_match() {
+/// A second rig on the arm stands in for a rifle with its own model and Animator. It has the
+/// same node names and paths as the rig.
+fn rig_with_rifle() -> (Rig, Entity) {
     let mut rig = Rig::new();
-    // A second rig on the arm stands in for a rifle with its own model and Animator.
     let rifle = spawn(&mut rig.app.world, RIG);
     let arm = rig.node("Arm");
-    phi_scene::set_parent(
-        &mut rig.app.world,
-        rifle,
-        Some(arm),
-        phi_scene::KeepTransform::Local,
-    )
-    .unwrap();
-    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
-        .unwrap();
-    rig.play(rig.on_layer("Aim", "upperBody")).unwrap();
-    let rifle_targets: Vec<Entity> = rig
+    set_parent(&mut rig.app.world, rifle, Some(arm), KeepTransform::Local).unwrap();
+    (rig, rifle)
+}
+
+fn pose_of(rig: &Rig, root: Entity, name: &str) -> Transform3D {
+    let node = rig
         .app
         .world
-        .query::<AnimationTarget>()
+        .query::<Name>()
         .into_iter()
-        .filter(|(_, target)| target.animator == rifle)
         .map(|(entity, _)| entity)
-        .collect();
-    assert!(!rifle_targets.is_empty());
-    let before: Vec<_> = rifle_targets
-        .iter()
-        .map(|&entity| {
-            *rig.app
-                .world
-                .get_component::<phi_core::Transform3D>(entity)
-                .unwrap()
+        .find(|&entity| {
+            rig.app.world.get_component::<Name>(entity).unwrap().0 == name
+                && rig
+                    .app
+                    .world
+                    .get_component::<AnimationTarget>(entity)
+                    .is_some_and(|target| target.animator == root)
         })
-        .collect();
+        .unwrap();
+    *rig.app.world.get_component::<Transform3D>(node).unwrap()
+}
+
+#[test]
+fn the_nodes_of_a_model_on_a_bone_do_not_put_their_paths_in_the_mask() {
+    let (mut rig, _) = rig_with_rifle();
+    let mut kick = Rig::new();
+    for rig in [&mut rig, &mut kick] {
+        rig.play(rig.args("Kick")).unwrap();
+    }
+    rig.set_layer(rig.layer("arm", &["Arm"], None)).unwrap();
+    rig.play(rig.on_layer("Walk", "arm")).unwrap();
     rig.write();
-    let after: Vec<_> = rifle_targets
-        .iter()
-        .map(|&entity| {
-            *rig.app
-                .world
-                .get_component::<phi_core::Transform3D>(entity)
-                .unwrap()
+    kick.write();
+
+    assert_eq!(rig.pose("Tip"), kick.pose("Tip"));
+    assert_eq!(rig.pose("Spine"), kick.pose("Spine"));
+    assert_position(rig.pose("Arm").position, Vec3::new(2.0, 0.0, 0.0));
+}
+
+#[test]
+fn a_bone_name_selects_a_node_of_the_model_of_the_animator() {
+    let (mut rig, rifle) = rig_with_rifle();
+    let id = rifle.to_u64();
+    let state = rig
+        .set_layer(SetAnimationLayerArgs {
+            id,
+            ..rig.layer("upperBody", &["Spine"], None)
         })
-        .collect();
-    assert_eq!(before, after);
+        .unwrap();
+    assert_eq!(state.layers[0].bones, ["Spine"]);
+    rig.play(PlayAnimationArgs {
+        id,
+        ..rig.on_layer("Walk", "upperBody")
+    })
+    .unwrap();
+    rig.write();
+
+    assert_eq!(
+        pose_of(&rig, rifle, "Tip"),
+        Transform3D::from_xyz(0.0, 1.0, 0.0)
+    );
+    assert_position(
+        pose_of(&rig, rifle, "Spine").position,
+        Vec3::new(0.0, 2.0, 0.0),
+    );
 }
