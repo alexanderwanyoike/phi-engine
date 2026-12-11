@@ -1,11 +1,14 @@
 use cosmic_text::{Color, SwashCache};
+use phi_asset::Assets;
 use phi_render::UiFrameDesc;
-use phi_ui::{ShapeKind, UiColor, UiFonts, UiShape};
+use phi_scene::{Image, TextureLink};
+use phi_ui::{ShapeKind, UiColor, UiFonts, UiGraphic, UiShape};
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
 use crate::{
+    cpu_images::CpuImages,
     paths::{polygon, rounded_rect},
-    CpuRenderError,
+    ui_image, ui_pixel, CpuRenderError,
 };
 
 pub(crate) fn draw(
@@ -13,11 +16,31 @@ pub(crate) fn draw(
     ui: &UiFrameDesc,
     mut fonts: Option<&mut UiFonts>,
     cache: &mut SwashCache,
+    assets: &Assets<Image>,
+    images: &mut CpuImages,
 ) -> Result<(), CpuRenderError> {
     let mut result = Ok(());
     for (layer, texts) in ui.layers() {
-        for shape in layer.shapes() {
-            draw_shape(picture, shape);
+        for graphic in &layer.graphics {
+            match graphic {
+                UiGraphic::Shape(shape) => draw_shape(picture, shape),
+                UiGraphic::Image(image) => match image.source {
+                    TextureLink::Image(handle) => {
+                        if let Some(region) = images.full_region(assets, handle)? {
+                            ui_image::draw_file(picture, image, region);
+                        }
+                    }
+                    TextureLink::Render(_) => draw_shape(
+                        picture,
+                        &UiShape {
+                            kind: ShapeKind::Rect,
+                            rect: image.rect,
+                            color: image.tint,
+                            corner_radius: 0.0,
+                        },
+                    ),
+                },
+            }
         }
         for area in &layer.texts {
             let Some(fonts) = fonts.as_deref_mut() else {
@@ -39,7 +62,13 @@ pub(crate) fn draw(
                         glyph_color,
                         |x, y, pixel| {
                             let alpha = pixel.a() as f32 / 255.0 * glyph_color.a() as f32 / 255.0;
-                            blend(picture, physical.x + x, physical.y + y, pixel, alpha);
+                            ui_pixel::blend(
+                                picture,
+                                physical.x + x,
+                                physical.y + y,
+                                [pixel.r(), pixel.g(), pixel.b()],
+                                alpha,
+                            );
                         },
                     );
                 }
@@ -122,17 +151,6 @@ fn draw_shape(picture: &mut Pixmap, shape: &UiShape) {
             Transform::identity(),
             None,
         );
-    }
-}
-
-fn blend(picture: &mut Pixmap, x: i32, y: i32, color: Color, alpha: f32) {
-    if x < 0 || y < 0 || x as u32 >= picture.width() || y as u32 >= picture.height() {
-        return;
-    }
-    let index = (y as usize * picture.width() as usize + x as usize) * 4;
-    let pixel = &mut picture.data_mut()[index..index + 4];
-    for (dst, source) in pixel.iter_mut().zip([color.r(), color.g(), color.b()]) {
-        *dst = (*dst as f32 * (1.0 - alpha) + source as f32 * alpha).round() as u8;
     }
 }
 

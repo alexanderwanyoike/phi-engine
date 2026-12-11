@@ -113,6 +113,8 @@ impl HdrPipeline {
             feedback: &mut self.texture_feedback,
         };
         let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
+        self.ui_pass
+            .prepare_images(device, queue, frame, &mut textures)?;
         self.pass_3d.retain_texture_views(&frame.views);
         let has_3d_view = frame
             .views

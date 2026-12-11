@@ -40,6 +40,8 @@ mod texture_2d_bindings;
 mod texture_feedback;
 mod texture_store;
 mod tonemap_bindings;
+mod ui_batch;
+mod ui_image_pass;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;

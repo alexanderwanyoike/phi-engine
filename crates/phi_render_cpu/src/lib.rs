@@ -17,7 +17,9 @@ mod rasterizer;
 mod scene_2d;
 mod scene_3d;
 mod sprite_placement;
+mod ui_image;
 mod ui_pass;
+mod ui_pixel;
 #[cfg(not(target_arch = "wasm32"))]
 mod windowed;
 

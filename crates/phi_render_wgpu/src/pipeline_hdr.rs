@@ -519,7 +519,7 @@ impl HdrPipeline {
         let fxaa_post_pipeline =
             (fxaa.format() != output_format).then(|| make_post_pipeline(fxaa.format()));
 
-        let ui_pass = UiPass::new(device, queue, output_format, &shaders);
+        let ui_pass = UiPass::new(device, queue, output_format, &shaders, &tonemap_bindings);
         let debug_lines = DebugLinePass::new(device, output_format, shaders.debug_lines);
 
         let targets = Self::create_targets(
