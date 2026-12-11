@@ -52,7 +52,8 @@ type Failure<'a> = (&'a PlayingClip, SamplingError);
 /// Mixes the clips of one playback over `below`, the pose of the bone under this playback.
 /// The outgoing clips take their greedy weights and the main clip the remainder, as in Bevy
 /// `AnimationTransitions`. `weight` scales them all, and `below` gets the rest, as in Godot
-/// `AnimationNodeBlend2`. A missing track samples as `below`. `None` if no clip is ready.
+/// `AnimationNodeBlend2`. A missing track samples as `below`. `None` if no clip is ready or
+/// the playback is empty. `below` once after a layer ends (see `Playback::has_ended`).
 fn sample_playback<'a>(
     playback: &'a Playback,
     target: &AnimationTarget,
