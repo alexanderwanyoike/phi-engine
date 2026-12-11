@@ -128,19 +128,18 @@ impl ScriptSession {
         }
         prepared.load(world).map_err(ScriptError::ScenePlacement)?;
         // Script ids never repeat, so after a failed end the scripts can still destroy the
-        // entities of the old scene by these ids.
-        let old_ids: Vec<i64> = if ended.is_err() {
-            self.js_to_world.keys().copied().collect()
+        // entities of the old scene by these ids. The ids that already wait stay in the lists.
+        if ended.is_err() {
+            self.dead_ids.extend(self.js_to_world.keys());
+            self.dead_ids.sort_unstable();
         } else {
-            Vec::new()
-        };
+            self.dead_ids.clear();
+            self.rejected_spawns.clear();
+        }
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
-        self.rejected_spawns.clear();
-        self.dead_ids = old_ids;
-        self.dead_ids.sort_unstable();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
         self.prefab_snapshots = PrefabSnapshots::default();
@@ -354,8 +353,8 @@ impl ScriptSession {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
                 _ => None,
             }));
-        // The scripts destroy a dead entity with its onDestroy and its children, which is what
-        // they did with a refused spawn when they compared all live ids.
+        // A refused spawn already has a script copy, so the scripts must destroy it with its
+        // onDestroy and its children.
         self.dead_ids.extend(
             spawn_ids.into_iter().filter(|id| {
                 !self.js_to_world.contains_key(id) && !self.rejected_spawns.contains(id)
