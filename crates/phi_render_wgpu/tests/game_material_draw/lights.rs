@@ -1,5 +1,6 @@
+use phi_core::Mat4;
 use phi_render::ShadowQuality;
-use phi_scene::{load_scene_into_world, PointLight, SceneDocument, SpotLight};
+use phi_scene::{load_scene_into_world, MeshSource3D, PointLight, SceneDocument, SpotLight};
 
 use super::*;
 
@@ -14,6 +15,80 @@ fn light(input: LightInput) -> LightOutput {
     return LightOutput(vec3<f32>(color.r * input.shadow, 0.0, 0.0), vec3<f32>(0.0, 0.0, color.b * input.shadow));
 }
 "#;
+
+#[test]
+fn a_game_light_hook_draws_bands_with_surface_color_and_material_values() {
+    const BANDS: &str = r#"
+import phi::material::hooks::{LightInput, LightOutput, Surface, SurfaceInput};
+
+struct Params { gain: f32 }
+@group(3) @binding(10) var<uniform> params: Params;
+
+fn surface(input: SurfaceInput) -> Surface {
+    var out = input.surface;
+    out.albedo = vec4<f32>(0.0, 1.0, 0.0, 1.0);
+    return out;
+}
+
+fn light(input: LightInput) -> LightOutput {
+    let band = select(0.15, 0.80, input.n_dot_l >= 0.8);
+    let diffuse = input.albedo * input.light_color * band * params.gain;
+    return LightOutput(diffuse, vec3<f32>(0.0));
+}
+"#;
+    let mut frame = FrameDesc::extract(&world_with_params(BANDS, json!({"gain":0.75})));
+    frame.sun.color = Color::WHITE;
+    frame.sun.direction = Vec3::NEG_Z;
+    frame.sun.intensity = 1.0;
+    frame.graphics.shadow_quality = ShadowQuality::Off;
+    frame.meshes.retain(|mesh| mesh.material.file.is_some());
+    let sphere = &mut frame.meshes[0];
+    sphere.mesh = MeshSource3D::Shape(MeshShape3D::Sphere);
+    sphere.transform = Mat4::from_scale(Vec3::splat(2.0));
+    sphere.material.emissive_strength = 0.0;
+
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        let [bright, bright_edge, dim, dim_edge] =
+            [0, 8, 38, 42].map(|x| sample(&pixels, WIDTH / 2 + x));
+        assert!(dim[1] > dim[0].saturating_add(30), "{level:?} {dim:?}");
+        assert!(dim[1] > dim[2].saturating_add(30), "{level:?} {dim:?}");
+        assert!(
+            bright[1] > dim[1].saturating_add(35),
+            "{level:?} {bright:?} {dim:?}"
+        );
+        assert!(bright[1].abs_diff(bright_edge[1]) <= 2, "{level:?}");
+        assert!(dim[1].abs_diff(dim_edge[1]) <= 2, "{level:?}");
+    }
+}
+
+#[test]
+fn an_invalid_light_body_draws_the_builtin_material_and_reports_its_source() {
+    let frame = FrameDesc::extract(&world(concat!(
+        "import phi::material::hooks::{LightInput, LightOutput};\n",
+        "\nfn light(input: LightInput) -> LightOutput {\n",
+        "    return input.light_color;\n}"
+    )));
+    let mut builtin = frame.clone();
+    for mesh in &mut builtin.meshes {
+        mesh.material.file = None;
+    }
+    let path = AssetPath::new(MATERIAL).unwrap();
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let actual = renderer.render_to_rgba8(&frame, None).unwrap();
+        let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
+        assert_eq!(actual, expected, "{level:?} built-in fallback differs");
+        let states = renderer.material_states();
+        let Some(MaterialState::Failed(error)) = states.get(&path) else {
+            panic!("expected a material error: {states:?}");
+        };
+        assert_eq!(error.file.to_string(), SHADER);
+        assert_eq!(error.function.as_deref(), Some("light"), "{error}");
+        assert_eq!(error.line.map(|line| line.get()), Some(3), "{error}");
+    }
+}
 
 #[test]
 fn a_game_light_hook_receives_each_light_and_its_attenuation() {

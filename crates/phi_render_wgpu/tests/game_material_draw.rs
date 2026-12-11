@@ -15,6 +15,7 @@ use phi_scene::{
     Camera3D, DirectionalLight, Environment, GameMaterial, GameMaterialLoader, Material3D, Mesh3D,
     MeshShape3D, PostProcessSettings,
 };
+use serde_json::{json, Value};
 
 const MATERIAL: &str = "assets/materials/green.mat";
 const SECOND_MATERIAL: &str = "assets/materials/another.mat";
@@ -33,12 +34,18 @@ const WIDTH: u32 = 320;
 const HEIGHT: u32 = 180;
 
 fn world(source: &str) -> World {
+    world_with_params(source, json!({}))
+}
+
+fn world_with_params(source: &str, params: Value) -> World {
     let reader = MemoryReader::default();
     for path in [MATERIAL, SECOND_MATERIAL] {
         reader
             .insert(
                 path,
-                format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#).into_bytes(),
+                json!({"kind":"mesh","shader":SHADER,"params":params})
+                    .to_string()
+                    .into_bytes(),
             )
             .unwrap();
     }
