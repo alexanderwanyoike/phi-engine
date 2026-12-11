@@ -53,6 +53,21 @@ fn a_material_file_loads_its_parameter_defaults() {
 }
 
 #[test]
+fn an_invalid_material_parameter_value_names_its_file_and_key() {
+    let mut app = app(json!({"kind": "mesh", "shader": SHADER, "params": {"paintTint": true}}));
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new(MATERIAL).unwrap();
+    let error = server
+        .wait_ready(&[path], std::time::Duration::from_secs(2))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(MATERIAL) && error.contains("paintTint"),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_held_material_loads_its_texture_parameter_as_an_image_asset() {
     let reader = MemoryReader::default();
     let mut bytes = Cursor::new(Vec::new());
