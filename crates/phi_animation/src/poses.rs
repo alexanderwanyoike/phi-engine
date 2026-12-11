@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use phi_core::{Entity, Transform3D, World};
-use phi_scene::{AnimationClip, AnimationTarget, Animator, BoneTrack, PlayingClip, RenderPose3D};
+use phi_scene::{
+    AnimationClip, AnimationTarget, Animator, BoneTrack, Playback, PlayingClip, RenderPose3D,
+};
 
 use crate::{
     clock::render_time, pose_blend::PoseBlend, pose_error::warn_once, sample_rotation, sample_vec3,
@@ -44,8 +46,8 @@ fn sample_playing(
     sample(clip.tracks.get(&target.path), target.rest, time)
 }
 
-fn sample_animator<'a>(
-    animator: &'a Animator,
+fn sample_playback<'a>(
+    playback: &'a Playback,
     main: &'a PlayingClip,
     clip: &AnimationClip,
     target: &AnimationTarget,
@@ -53,9 +55,9 @@ fn sample_animator<'a>(
     lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip>,
 ) -> Result<Transform3D, (&'a PlayingClip, SamplingError)> {
     let fades = if fraction.is_some() {
-        animator.render_fading()
+        playback.render_fading()
     } else {
-        animator.fading()
+        playback.fading()
     };
     let mut remaining = 1.0;
     let mut blend = PoseBlend::default();
@@ -100,13 +102,13 @@ fn collect(world: &World, fraction: Option<f32>) -> PoseBatch {
         let Some(animator) = world.get_component::<Animator>(target.animator) else {
             continue;
         };
-        let Some(main) = &animator.main else {
+        let Some(main) = &animator.base.main else {
             continue;
         };
         let Some(clip) = assets.get(main.clip) else {
             continue;
         };
-        match sample_animator(animator, main, clip, target, fraction, |playing| {
+        match sample_playback(&animator.base, main, clip, target, fraction, |playing| {
             assets.get(playing.clip).map(AsRef::as_ref)
         }) {
             Ok(pose) => batch.poses.push((target.animator, entity, pose)),

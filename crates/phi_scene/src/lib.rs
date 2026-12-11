@@ -43,6 +43,7 @@ mod model_placement_node;
 mod model_report;
 mod physics;
 mod play_animation_args;
+mod playback;
 mod playing_clip;
 mod prefab_component_override;
 mod prefab_document;
@@ -137,6 +138,7 @@ pub use physics::{
     PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use play_animation_args::PlayAnimationArgs;
+pub use playback::Playback;
 pub use playing_clip::PlayingClip;
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
