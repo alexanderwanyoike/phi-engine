@@ -122,14 +122,12 @@ fn close(actual: [f32; 4], expected: [f32; 4]) {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-#[test]
-fn a_texture_parameter_skips_feedback_and_samples_the_replacement_target() {
+fn attach_texture_parameter(world: &mut World, panel: Entity, shader: &str) {
     use phi_asset::{AssetPath, AssetServer, MemoryReader};
     use phi_scene::{GameMaterial, GameMaterialLoader};
 
     const MATERIAL: &str = "assets/materials/panel.mat";
     const SHADER: &str = "assets/shaders/panel.wesl";
-    let (mut world, source, result, panel) = scene();
     let reader = MemoryReader::default();
     reader
         .insert(
@@ -143,22 +141,7 @@ fn a_texture_parameter_skips_feedback_and_samples_the_replacement_target() {
             .into_bytes(),
         )
         .unwrap();
-    reader
-        .insert(
-            SHADER,
-            br#"
-import phi::material::hooks::{Surface, SurfaceInput};
-@group(3) @binding(11) var paint_map: texture_2d<f32>;
-@group(3) @binding(15) var paint_sampler: sampler;
-fn surface(input: SurfaceInput) -> Surface {
-    var out = input.surface;
-    out.emissive = 0.5 * textureSample(paint_map, paint_sampler, vec2<f32>(0.5)).rgb;
-    return out;
-}
-"#
-            .to_vec(),
-        )
-        .unwrap();
+    reader.insert(SHADER, shader.as_bytes().to_vec()).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GameMaterialLoader);
     let material = server.load::<GameMaterial>(MATERIAL).unwrap();
@@ -172,6 +155,26 @@ fn surface(input: SurfaceInput) -> Surface {
     let surface = &mut world.get_component_mut::<Mesh3D>(panel).unwrap().material;
     surface.file = Some(material);
     surface.emissive_texture = None;
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[test]
+fn a_texture_parameter_skips_feedback_and_samples_the_replacement_target() {
+    let (mut world, source, result, panel) = scene();
+    attach_texture_parameter(
+        &mut world,
+        panel,
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+@group(3) @binding(15) var paint_sampler: sampler;
+fn surface(input: SurfaceInput) -> Surface {
+    var out = input.surface;
+    out.emissive = 0.5 * textureSample(paint_map, paint_sampler, vec2<f32>(0.5)).rgb;
+    return out;
+}
+"#,
+    );
 
     let frame = FrameDesc::extract(&world);
     assert_eq!(
@@ -198,6 +201,31 @@ fn surface(input: SurfaceInput) -> Surface {
             center(&renderer.read_render_texture(result).unwrap()),
             [0.1, 0.3, 0.05, 1.0],
         );
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[test]
+fn an_unused_texture_parameter_does_not_hide_the_mesh_from_its_camera() {
+    for shader in [
+        "@group(3) @binding(11) var paint_map: texture_2d<f32>;",
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+fn surface(input: SurfaceInput) -> Surface { return input.surface; }
+"#,
+    ] {
+        let (mut world, source, _, panel) = scene();
+        attach_texture_parameter(&mut world, panel, shader);
+        let frame = FrameDesc::extract(&world);
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+            renderer.render_to_rgba8(&frame, None).unwrap();
+            close(
+                center(&renderer.read_render_texture(source).unwrap()),
+                [0.5, 0.5, 0.5, 1.0],
+            );
+        }
     }
 }
 
