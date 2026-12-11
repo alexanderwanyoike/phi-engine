@@ -141,6 +141,55 @@ mod tests {
         }
     }
 
+    fn calls_value_function(
+        module: &wgpu::naga::Module,
+        function: &wgpu::naga::Function,
+        name: &str,
+    ) -> bool {
+        function.expressions.iter().any(|(_, expression)| {
+            let wgpu::naga::Expression::CallResult(handle) = expression else {
+                return false;
+            };
+            let callee = &module.functions[*handle];
+            callee.name.as_deref().is_some_and(|n| n.ends_with(name))
+                || calls_value_function(module, callee, name)
+        })
+    }
+
+    #[test]
+    fn material_templates_call_defaults_through_the_hook_shim() {
+        use wgpu::naga::ShaderStage::Vertex;
+
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let shaders = EngineShaders::for_level(level).unwrap();
+            for source in shaders
+                .pbr3d
+                .into_iter()
+                .chain(shaders.shadow_depth)
+                .chain(shaders.ao_prepass.into_iter().flatten())
+            {
+                let module = wgpu::naga::front::wgsl::parse_str(source).unwrap();
+                for entry in &module.entry_points {
+                    for (hook, expected) in [
+                        ("vertex", entry.stage == Vertex),
+                        ("surface", entry.name == "fs_main"),
+                        ("light", entry.name == "fs_main"),
+                    ] {
+                        for prefix in ["hook", "default"] {
+                            let name = format!("{prefix}_{hook}");
+                            assert_eq!(
+                                calls_value_function(&module, &entry.function, &name),
+                                expected,
+                                "{level:?} {} calls {name}",
+                                entry.name,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn selects_the_shader_set_for_the_gpu_level() {
         let full = EngineShaders::for_level(RenderLevel::Full).unwrap();
