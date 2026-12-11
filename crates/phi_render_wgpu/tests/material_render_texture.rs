@@ -121,6 +121,82 @@ fn close(actual: [f32; 4], expected: [f32; 4]) {
     }
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[test]
+fn a_texture_parameter_skips_feedback_and_samples_the_replacement_target() {
+    use phi_asset::{AssetPath, AssetServer, MemoryReader};
+    use phi_scene::{GameMaterial, GameMaterialLoader};
+
+    const MATERIAL: &str = "assets/materials/panel.mat";
+    const SHADER: &str = "assets/shaders/panel.wesl";
+    let (mut world, source, result, panel) = scene();
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            MATERIAL,
+            serde_json::json!({
+                "kind": "mesh",
+                "shader": SHADER,
+                "params": {"paintMap": {"render_texture": "source"}}
+            })
+            .to_string()
+            .into_bytes(),
+        )
+        .unwrap();
+    reader
+        .insert(
+            SHADER,
+            br#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+@group(3) @binding(15) var paint_sampler: sampler;
+fn surface(input: SurfaceInput) -> Surface {
+    var out = input.surface;
+    out.emissive = 0.5 * textureSample(paint_map, paint_sampler, vec2<f32>(0.5)).rgb;
+    return out;
+}
+"#
+            .to_vec(),
+        )
+        .unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GameMaterialLoader);
+    let material = server.load::<GameMaterial>(MATERIAL).unwrap();
+    server
+        .wait_ready(
+            &[AssetPath::new(MATERIAL).unwrap()],
+            std::time::Duration::from_secs(2),
+        )
+        .unwrap();
+    world.insert_resource(server);
+    let panel = &mut world.get_component_mut::<Mesh3D>(panel).unwrap().material;
+    panel.file = Some(material);
+    panel.emissive_texture = None;
+
+    let frame = FrameDesc::extract(&world);
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+        close(
+            center(&renderer.read_render_texture(source).unwrap()),
+            [0.2, 0.6, 0.1, 1.0],
+        );
+        close(
+            center(&renderer.read_render_texture(result).unwrap()),
+            [0.1, 0.3, 0.05, 1.0],
+        );
+        renderer.resize(640, 360).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+        let replacement = renderer.read_render_texture(source).unwrap();
+        assert_eq!((replacement.width, replacement.height), (320, 180));
+        close(center(&replacement), [0.2, 0.6, 0.1, 1.0]);
+        close(
+            center(&renderer.read_render_texture(result).unwrap()),
+            [0.1, 0.3, 0.05, 1.0],
+        );
+    }
+}
+
 #[test]
 fn a_material_samples_a_render_texture_without_drawing_into_its_own_binding() {
     for level in [RenderLevel::Full, RenderLevel::Standard] {

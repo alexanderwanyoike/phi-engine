@@ -1,7 +1,7 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
 use phi_asset::AssetPath;
-use phi_render::RenderLevel;
+use phi_render::{MaterialParamSlot, MaterialUniformType, RenderLevel};
 use phi_render_wgpu::game_shader::{compose_game_shader, ShaderUse};
 use phi_scene::GameShaderSource;
 
@@ -52,6 +52,26 @@ fn surface(input: SurfaceInput) -> Surface {
                 .map(|binding| binding.binding)
                 .collect();
             assert_eq!(bindings, [0, 1, 2, 3, 10, 11, 15].into());
+            let layout = composed.material_layout();
+            assert_eq!(layout.uniform_size, 64);
+            assert!(layout.sampler);
+            assert_eq!(
+                layout.params.get("paintMap"),
+                Some(&MaterialParamSlot::Texture { binding: 11 })
+            );
+            for (name, offset, kind) in [
+                ("gain", 0, MaterialUniformType::F32),
+                ("shift", 4, MaterialUniformType::I32),
+                ("bands", 8, MaterialUniformType::U32),
+                ("uvOffset", 16, MaterialUniformType::Vec2),
+                ("emission", 32, MaterialUniformType::Vec3),
+                ("tint", 48, MaterialUniformType::Color),
+            ] {
+                assert_eq!(
+                    layout.params.get(name),
+                    Some(&MaterialParamSlot::Uniform { offset, kind })
+                );
+            }
         }
     }
 }

@@ -1,12 +1,14 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
+use std::io::Cursor;
+
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Color, Transform3D, Vec3};
 use phi_render::{FrameDesc, MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    load_scene_into_world, Camera3D, Environment, MaterialFile, PostProcessSettings, SceneDocument,
-    ScenePlugin,
+    load_scene_into_world, Camera3D, Environment, MaterialFile, PostProcessSettings, PrefabLibrary,
+    SceneDocument, ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -16,19 +18,9 @@ const WIDTH: u32 = 320;
 const HEIGHT: u32 = 180;
 
 fn frame(defaults: Value) -> FrameDesc {
-    let reader = MemoryReader::default();
-    reader
-        .insert(
-            MATERIAL,
-            json!({"kind":"mesh", "shader":SHADER, "params": defaults})
-                .to_string()
-                .into_bytes(),
-        )
-        .unwrap();
-    reader
-        .insert(
-            SHADER,
-            br#"
+    material_frame(
+        MemoryReader::default(),
+        r#"
 import phi::material::hooks::{Surface, SurfaceInput};
 struct Params { tint: vec4<f32>, gain: f32 }
 @group(3) @binding(10) var<uniform> params: Params;
@@ -38,27 +30,44 @@ fn surface(input: SurfaceInput) -> Surface {
     out.emissive = params.tint.rgb * params.gain;
     return out;
 }
-"#
-            .to_vec(),
+"#,
+        defaults,
+        json!({"tint":[0.0,1.0,0.0,1.0]}),
+    )
+}
+
+fn material_frame(
+    reader: MemoryReader,
+    shader: &str,
+    defaults: Value,
+    overrides: Value,
+) -> FrameDesc {
+    reader
+        .insert(
+            MATERIAL,
+            json!({"kind":"mesh", "shader":SHADER, "params": defaults})
+                .to_string()
+                .into_bytes(),
         )
         .unwrap();
+    reader.insert(SHADER, shader.as_bytes().to_vec()).unwrap();
+    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
+    material["file"] = json!(MATERIAL);
+    let mut instance = material.clone();
+    instance["params"] = overrides;
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version":20,
+        "entities":[
+            {"transform3d":Transform3D::from_xyz(-0.85,0.0,0.0),"mesh3d":{"shape":"cube","material":instance,"visible":true}},
+            {"transform3d":Transform3D::from_xyz(0.85,0.0,0.0),"mesh3d":{"shape":"cube","material":material,"visible":true}}
+        ]
+    })).unwrap();
     let mut app = App::new();
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    server.hold([AssetPath::new(MATERIAL).unwrap()]);
+    server.hold(scene.asset_paths(&PrefabLibrary::default()).unwrap());
     server.complete_held().unwrap();
-    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
-    material["file"] = json!(MATERIAL);
-    let mut green = material.clone();
-    green["params"] = json!({"tint":[0.0,1.0,0.0,1.0]});
-    let scene: SceneDocument = serde_json::from_value(json!({
-        "version":20,
-        "entities":[
-            {"transform3d":Transform3D::from_xyz(-0.85,0.0,0.0),"mesh3d":{"shape":"cube","material":green,"visible":true}},
-            {"transform3d":Transform3D::from_xyz(0.85,0.0,0.0),"mesh3d":{"shape":"cube","material":material,"visible":true}}
-        ]
-    })).unwrap();
     load_scene_into_world(&mut app.world, &scene).unwrap();
     app.insert_resource(Camera3D {
         position: Vec3::new(0.0, 0.0, 4.0),
@@ -123,5 +132,55 @@ fn a_material_error_names_an_invalid_default_parameter() {
         };
         assert_eq!(error.file, path);
         assert!(error.message.contains(name), "{error}");
+    }
+}
+
+fn write_texture(reader: &MemoryReader, path: &str, pixels: [u8; 8]) {
+    let mut bytes = Cursor::new(Vec::new());
+    let image = image::RgbaImage::from_raw(2, 1, pixels.to_vec()).unwrap();
+    image::DynamicImage::ImageRgba8(image)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    reader.insert(path, bytes.into_inner()).unwrap();
+}
+
+#[test]
+fn material_textures_repeat_and_filter_the_default_and_override_images() {
+    const SHARED: &str = "assets/images/shared.png";
+    const OVERRIDE: &str = "assets/images/override.png";
+    let reader = MemoryReader::default();
+    write_texture(&reader, SHARED, [255, 0, 0, 255, 0, 255, 0, 255]);
+    write_texture(&reader, OVERRIDE, [0, 0, 255, 255, 0, 255, 255, 255]);
+    let frame = material_frame(
+        reader,
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+@group(3) @binding(15) var paint_sampler: sampler;
+fn surface(input: SurfaceInput) -> Surface {
+    var out = input.surface;
+    out.albedo = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    out.emissive = 1.5 * textureSample(paint_map, paint_sampler, vec2<f32>(1.5, 0.5)).rgb;
+    return out;
+}
+"#,
+        json!({"paintMap": SHARED}),
+        json!({"paintMap": OVERRIDE}),
+    );
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        let [r, g, b] = sample(&pixels, WIDTH / 2 + 32);
+        assert!(
+            r > 140 && g > 140 && r.abs_diff(g) < 12 && b < 30,
+            "{level:?} default: {:?}",
+            [r, g, b]
+        );
+        let [r, g, b] = sample(&pixels, WIDTH / 2 - 32);
+        assert!(
+            r < 30 && g > 140 && b > g,
+            "{level:?} override: {:?}",
+            [r, g, b]
+        );
     }
 }
