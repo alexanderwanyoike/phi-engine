@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use phi_core::World;
+use phi_core::{EntityHashMap, World};
 use phi_input::InputSnapshot;
 use phi_ui::UiViewport;
 use serde_json::{Map, Value};
@@ -20,7 +20,7 @@ use crate::BundleStyle;
 fn gives_the_ids_of_removed_entities_in_id_order_and_forgets_them() {
     let mut world = World::new();
     let entities: Vec<_> = (0..4).map(|_| world.spawn()).collect();
-    let mut world_to_js: HashMap<_, _> = entities.iter().copied().zip([4, 1, 3, -2]).collect();
+    let mut world_to_js: EntityHashMap<_> = entities.iter().copied().zip([4, 1, 3, -2]).collect();
     let mut js_to_world: HashMap<_, _> = world_to_js.iter().map(|(&e, &id)| (id, e)).collect();
     world.despawn(entities[0]);
     world.despawn(entities[2]);
@@ -29,7 +29,7 @@ fn gives_the_ids_of_removed_entities_in_id_order_and_forgets_them() {
     let removed = forget_removed_entities(&world, &mut world_to_js, &mut js_to_world);
 
     assert_eq!(removed, vec![-2, 3, 4]);
-    assert_eq!(world_to_js, HashMap::from([(entities[1], 1)]));
+    assert_eq!(world_to_js, EntityHashMap::from_iter([(entities[1], 1)]));
     assert_eq!(js_to_world, HashMap::from([(1, entities[1])]));
     assert!(forget_removed_entities(&world, &mut world_to_js, &mut js_to_world).is_empty());
 }

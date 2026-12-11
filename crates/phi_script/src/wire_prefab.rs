@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use phi_core::{Entity, Quat, Vec2, Vec3, World};
+use phi_core::{Entity, EntityHashMap, Quat, Vec2, Vec3, World};
 use phi_scene::{
     descendants, spawn_prefab, ExpandedPrefabNode, PrefabInstanceNode, PrefabLibrary,
     Transform2DOverride, Transform3DOverride,
@@ -96,7 +96,7 @@ impl SpawnPrefabCommand {
         self,
         world: &mut World,
         js_to_world: &mut HashMap<i64, Entity>,
-        world_to_js: &mut HashMap<Entity, i64>,
+        world_to_js: &mut EntityHashMap<i64>,
         script_spawned: &mut Vec<Entity>,
         transforms: &mut TransformSync,
     ) -> Result<(), CommandError> {
