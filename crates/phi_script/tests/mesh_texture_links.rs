@@ -3,7 +3,7 @@ use std::path::Path;
 use phi_asset::AssetServer;
 use phi_core::{App, Name, Transform3D};
 use phi_scene::{
-    Image, Material3D, Mesh3D, MeshFileSource, MeshPath, MeshShape3D, MeshSource3D,
+    GameMaterial, Image, Material3D, Mesh3D, MeshFileSource, MeshPath, MeshShape3D, MeshSource3D,
     RenderTextureSize, RenderTextures, ScenePlugin, ScriptAttachment, ScriptComponents,
     TextureLink, TextureMapping,
 };
@@ -33,6 +33,9 @@ fn scripts_read_change_clear_and_spawn_material_texture_links() {
             .unwrap(),
     );
     let file = TextureLink::Image(server.load::<Image>("assets/base.png").unwrap());
+    let game_material = server
+        .load::<GameMaterial>("assets/materials/game.mat")
+        .unwrap();
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform3D::default());
     app.world.insert_component(
@@ -43,6 +46,7 @@ fn scripts_read_change_clear_and_spawn_material_texture_links() {
                 base_color_texture: Some(label),
                 emissive_texture: Some(view),
                 texture_mapping: TextureMapping::Screen,
+                file: Some(game_material),
                 ..Default::default()
             },
             visible: true,
@@ -69,6 +73,11 @@ fn scripts_read_change_clear_and_spawn_material_texture_links() {
         assert_eq!(mesh.material.base_color_texture, base);
         assert_eq!(mesh.material.emissive_texture, emissive);
         assert_eq!(mesh.material.texture_mapping, mapping);
+        assert_eq!(
+            mesh.material.file,
+            Some(game_material),
+            "script changed a material file it cannot see"
+        );
     }
     assert_eq!(
         app.world.get_component::<Mesh3D>(entity).unwrap().source,
@@ -88,4 +97,5 @@ fn scripts_read_change_clear_and_spawn_material_texture_links() {
     assert_eq!(material.base_color_texture, Some(view));
     assert_eq!(material.emissive_texture, Some(file));
     assert_eq!(material.texture_mapping, TextureMapping::Screen);
+    assert_eq!(material.file, None);
 }
