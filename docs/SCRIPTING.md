@@ -134,7 +134,7 @@ export class PlaceMarker extends Component {
 
 ### Local Transforms
 
-Each entity has its own `transform2d` and `transform3d`. If you set the transform of an entity to the transform of another entity, the entity gets a copy of its values. A later change to one transform does not move the other entity. Copy the values again in each frame if one entity must follow another.
+Each entity has its own `transform2d` and `transform3d`. If you set the transform of an entity to the transform of another entity, the entity gets a copy of the values of that transform. A later change to one transform does not move the other entity. To make one entity follow another, make it a child of the other entity (see [Entity Trees](#entity-trees)), or copy the values in each frame. If you set a transform to `null` or `undefined`, the setter throws a `TypeError`.
 
 The values of a transform are getters and setters on its class, so spread, `Object.assign` and `JSON.stringify` copy none of them. To copy a transform, give it to the constructor:
 
