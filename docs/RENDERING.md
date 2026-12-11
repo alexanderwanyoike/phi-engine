@@ -177,7 +177,7 @@ flowchart TD
     B --> U[Draw debug lines and interface]
 ```
 
-- Each view has its own scene, instance and joint buffers. Each texture target has depth that a camera clears before it draws.
+- Each view has its own camera and instance buffers. A 3D view also has joint buffers and clears the depth of the target.
 - Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
 - An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can lack sun shadows outside the main view cascades.
@@ -231,7 +231,47 @@ Lights do not change the emissive term. A black base colour does not remove PBR 
 
 A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
 
-Texture views draw sky and 3D meshes for now. The later cards add 2D views and agent capture tools.
+## 2D texture cameras
+
+Set `texture_camera2d` on an entity in a scene or prefab.
+
+```json
+{
+  "name": "MapCamera",
+  "transform2d": {
+    "position": [10, 0],
+    "rotation": 0,
+    "scale": [1, 1],
+    "z": 0
+  },
+  "texture_camera2d": {
+    "target": "portal-view",
+    "half_height": 8,
+    "order": 1,
+    "layers": ["default"],
+    "clear_color": {"r": 0.02, "g": 0.03, "b": 0.05, "a": 1}
+  }
+}
+```
+
+The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. The default clear colour is the same as for the main 2D camera. The 2D and 3D texture cameras share one order. They draw before the main view.
+
+A sprite can show the full render texture instead of an image file. These sprite fields go on an entity with a 2D transform:
+
+```json
+{
+  "shape": "quad",
+  "visible": true,
+  "color": {"r": 1, "g": 1, "b": 1, "a": 1},
+  "emissive": 1,
+  "image": {"render_texture": "portal-view"},
+  "filter": "smooth"
+}
+```
+
+The sprite colour and emissive multiplier change the sampled linear colour. Set the filter to `smooth` or `pixelated`. A sprite region can use an image file only. Basic draws the sprite colour and emissive multiplier without the texture.
+
+A 2D texture camera skips a sprite that shows its target. It gives the same error as a 3D camera. To prevent this error, put the sprite that shows the view on a layer that the texture camera does not draw.
 
 ## View layers
 
@@ -248,7 +288,7 @@ An entity in a scene or prefab can have one named `view_layer`. Without this fie
 { "model": "assets/models/portal.glb", "view_layer": "portal" }
 ```
 
-Set `"layers": ["default"]` on `camera2d`, `camera3d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
+Set `"layers": ["default"]` on `camera2d`, `camera3d`, `texture_camera2d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
 
 For example, the main camera can draw the portal layer while the texture camera draws only the default layer. Lights ignore layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. Layers do not hide the sky or the interface.
 
@@ -479,7 +519,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds texture cameras, view layers, material render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. `scene.export` writes version 19. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. `scene.export` writes version 19. A scene with a later version gives an error.
 
 #### Model nodes
 
