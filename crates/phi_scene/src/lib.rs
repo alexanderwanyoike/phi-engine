@@ -32,6 +32,7 @@ mod image_sampler;
 mod imported_model_node;
 mod interpolation;
 mod keyframes;
+mod layer_names;
 mod material_3d;
 mod mesh;
 mod mesh_component;
@@ -55,6 +56,8 @@ mod prepared_images;
 mod prepared_meshes;
 mod prepared_models;
 mod render_pose_3d;
+mod render_texture_size;
+mod render_textures;
 mod scene_document;
 mod scene_file;
 mod scene_json;
@@ -74,10 +77,12 @@ mod spot_light;
 mod spot_light_command;
 mod sprite;
 mod sprite_asset_error;
+mod texture_camera_3d;
 mod texture_link;
 mod tonemap;
 mod transform_2d_override;
 mod transform_3d_override;
+mod view_layer_names;
 mod world_transform;
 
 pub use animation_clip::AnimationClip;
@@ -116,6 +121,7 @@ pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use interpolation::Interpolation;
 pub use keyframes::Keyframes;
+pub use layer_names::{LayerNames, LayerNamesError};
 pub use material_3d::{AlphaMode, Material, MaterialFile};
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
@@ -146,6 +152,8 @@ pub use prefab_library::{PrefabLibrary, PrefabLibraryError};
 pub use prefab_placement::{spawn_prefab, PrefabPlacementError};
 pub use prepared_attachments::BoneAttachmentError;
 pub use render_pose_3d::RenderPose3D;
+pub use render_texture_size::{RenderTextureSize, RenderTextureSizeError};
+pub use render_textures::{RenderTextureId, RenderTextures, RenderTexturesError};
 pub use scene_document::{
     export_scene, load_scene_into_world, PreparedScene, SceneDocument, SceneLoaded,
     ScenePrepareError,
@@ -163,7 +171,11 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
 };
+pub use texture_camera_3d::{
+    CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile, TextureCameraError,
+};
 pub use texture_link::{TextureLink, TexturePath};
+pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
     render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,
@@ -206,6 +218,8 @@ impl Plugin for ScenePlugin {
         app.insert_resource(PostProcessSettings::default());
         app.insert_resource(CommandQueue::default());
         app.world.resource_or_default::<CollisionLayerNames>();
+        app.world.resource_or_default::<ViewLayerNames>();
+        app.world.resource_or_default::<RenderTextures>();
         app.add_system(Stage::PreUpdate, |world| {
             let commands = {
                 let Some(q) = world.get_resource_mut::<CommandQueue>() else {

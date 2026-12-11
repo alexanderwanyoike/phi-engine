@@ -20,6 +20,12 @@ use crate::{
 
 #[derive(Debug, Error)]
 pub enum PrefabPlacementError {
+    #[error("prefab {path}: {source}")]
+    TextureCamera {
+        path: String,
+        #[source]
+        source: crate::TextureCameraError,
+    },
     #[error("cannot place prefab {path}: {source}")]
     Lookup {
         path: String,
@@ -57,6 +63,18 @@ pub(crate) struct PreparedPrefab {
 }
 
 impl PreparedPrefab {
+    pub(crate) fn validate_texture_cameras(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), PrefabPlacementError> {
+        self.prefab
+            .validate_texture_cameras(textures)
+            .map_err(|source| PrefabPlacementError::TextureCamera {
+                path: self.path.as_str().to_owned(),
+                source,
+            })
+    }
+
     pub(crate) fn prepare_attachments(
         &mut self,
         models: &PreparedModels,
@@ -123,6 +141,11 @@ pub fn spawn_prefab(
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
     let mut prepared = prepare_prefab(library, instance, Some(layers))?;
+    prepared.validate_texture_cameras(
+        world
+            .get_resource::<crate::RenderTextures>()
+            .unwrap_or(&crate::RenderTextures::default()),
+    )?;
     let paths = prepared.asset_paths();
     let images = PreparedImages::new(world, prepared.sprite_files(), &paths)?;
     let meshes = PreparedMeshes::new(world, paths)?;

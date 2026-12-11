@@ -135,6 +135,57 @@ The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.c
 
 Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
 
+## 3D texture cameras
+
+Declare a render texture in `phi.toml`. Give an entity in a scene or prefab the `texture_camera3d` field.
+
+```toml
+[render_textures.portal-view]
+scale = 0.5
+```
+
+```json
+{
+  "name": "PortalCamera",
+  "transform3d": {
+    "position": [0, 1.5, 4],
+    "rotation": [0, 0, 0, 1],
+    "scale": [1, 1, 1]
+  },
+  "texture_camera3d": {
+    "target": "portal-view",
+    "order": 0,
+    "active": true,
+    "clear": "sky"
+  }
+}
+```
+
+The camera looks down its local -Z axis and has +Y up. Its position and direction come from the propagated world transform. The default perspective is 50 degrees with near and far distances of 0.1 and 200. The field of view must be above 0 and below 180 degrees. Set `fov_y_degrees`, `near` and `far` to change it. To clear to a colour instead of the sky, use `"clear": {"color": {"r": 0, "g": 0, "b": 0, "a": 1}}`. An unknown texture name gives an error with the file, entity and known names.
+
+The main view, texture views, sun cascades and Basic get the perspective from `Camera3DDesc::projection`.
+
+```mermaid
+flowchart TD
+    P[Prepare shared lights, meshes and images] --> S[Draw the shadow atlas for the main camera]
+    S --> K[Update the sky light]
+    K --> T[Draw active texture views in order]
+    T --> A[Draw the main view AO on Full]
+    A --> M[Draw the main view]
+    M --> B[Bloom and post-process]
+    B --> U[Draw debug lines and interface]
+```
+
+- Each view has its own scene, instance and joint buffers. Each texture target has depth that a camera clears before it draws.
+- Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
+- An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
+- Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can lack sun shadows outside the main view cascades.
+- Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
+- Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
+- Basic ignores texture views and draws only the main view. The main camera resources and their rendering do not change.
+
+Texture views draw sky and 3D meshes for now. The later cards add view layers, texture links, 2D views and agent capture tools.
+
 ## Frame Description
 
 The renderer does not read the ECS world. The extract step reads the world and writes one `FrameDesc` resource, and the renderer draws only that `FrameDesc`. Thus the tests, the editor and a later renderer with no GPU have one place to see what a frame shows.
@@ -151,7 +202,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -360,7 +411,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. `scene.export` writes version 18. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds texture cameras. Old scenes and prefabs have no texture cameras. `scene.export` writes version 19. A scene with a later version gives an error.
 
 #### Model nodes
 
