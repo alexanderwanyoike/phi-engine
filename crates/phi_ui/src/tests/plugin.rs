@@ -11,7 +11,7 @@ use crate::{
 
 fn first_shape(app: &App) -> Option<UiShape> {
     let draw_list = app.world.get_resource::<UiDrawList>()?;
-    draw_list.layers.first()?.shapes.first().copied()
+    draw_list.layers.first()?.shapes().next().copied()
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn the_plugin_updates_the_draw_list_after_the_tree_or_the_window_changed() {
 /// its filled part.
 fn filled_width(app: &App) -> Option<f32> {
     let draw_list = app.world.get_resource::<UiDrawList>()?;
-    Some(draw_list.layers.first()?.shapes.get(1)?.rect.width)
+    Some(draw_list.layers.first()?.shapes().nth(1)?.rect.width)
 }
 
 #[test]

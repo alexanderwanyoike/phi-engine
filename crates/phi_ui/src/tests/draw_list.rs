@@ -9,13 +9,14 @@ const OIL: UiColor = UiColor::hex(0xD98A4E);
 const TRACK: UiColor = UiColor::hex(0x3A3F42);
 const LIGHT: UiColor = UiColor::hex(0xF2EEE6);
 
-fn shape(kind: ShapeKind, rect: UiRect, color: UiColor, corner_radius: f32) -> UiShape {
+fn shape(kind: ShapeKind, rect: UiRect, color: UiColor, corner_radius: f32) -> crate::UiGraphic {
     UiShape {
         kind,
         rect,
         color,
         corner_radius,
     }
+    .into()
 }
 
 fn icon(shape: IconShape) -> ElementProps {
@@ -75,7 +76,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
             DrawLayer {
                 layer: ElementId(5),
                 order: -1,
-                shapes: vec![shape(
+                graphics: vec![shape(
                     ShapeKind::Circle,
                     UiRect::new(3736.0, 2056.0, 40.0, 40.0),
                     LIGHT,
@@ -86,7 +87,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
             DrawLayer {
                 layer: ElementId(1),
                 order: 1,
-                shapes: vec![
+                graphics: vec![
                     shape(
                         ShapeKind::Rect,
                         UiRect::new(64.0, 64.0, 280.0, 80.0),
@@ -134,7 +135,8 @@ fn fill_width(value: f32) -> f32 {
     ]);
     let layout = layout_of(&tree, 1920, 1080);
     let draw_list = UiDrawList::build(&tree, &layout, None);
-    draw_list.layers[0].shapes[1].rect.width
+    let width = draw_list.layers[0].shapes().nth(1).unwrap().rect.width;
+    width
 }
 
 #[test]

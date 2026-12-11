@@ -16,7 +16,7 @@ pub(crate) fn draw(
 ) -> Result<(), CpuRenderError> {
     let mut result = Ok(());
     for (layer, texts) in ui.layers() {
-        for shape in &layer.shapes {
+        for shape in layer.shapes() {
             draw_shape(picture, shape);
         }
         for area in &layer.texts {

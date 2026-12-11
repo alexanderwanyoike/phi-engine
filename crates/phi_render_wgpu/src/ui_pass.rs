@@ -147,7 +147,7 @@ impl UiPass {
         let mut layer_ranges = Vec::with_capacity(ui.layers().count());
         for (layer, _) in ui.layers() {
             let start = shapes.len();
-            shapes.extend(layer.shapes.iter().map(UiShapeInstance::from));
+            shapes.extend(layer.shapes().map(UiShapeInstance::from));
             layer_ranges.push(start..shapes.len());
         }
         let has_text = ui.layers().any(|(layer, _)| !layer.texts.is_empty());
