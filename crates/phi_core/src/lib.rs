@@ -2,12 +2,16 @@
 
 mod app;
 mod entity;
+mod hash;
 mod math;
 mod world;
 
 pub use app::{App, Plugin, Stage};
 pub use entity::Entity;
 pub use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
+pub use hash::{
+    EntityHash, EntityHashMap, EntityHashSet, EntityHasher, NoOpHash, NoOpHasher, TypeIdMap,
+};
 pub use math::{
     normalized_rotation, Color, Name, PauseReason, Tag, Time, Transform2D, Transform3D,
 };

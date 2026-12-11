@@ -1,10 +1,12 @@
+use std::hash::{Hash, Hasher};
+
 use serde::{Deserialize, Serialize};
 
 /// Generational entity identifier.
 ///
 /// Safe against use-after-despawn and trivially convertible to/from `u64`
 /// for scripting (TypeScript), RPC, and MCP tooling.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entity {
     pub index: u32,
     pub generation: u32,
@@ -22,5 +24,13 @@ impl Entity {
             index: (bits & 0xFFFF_FFFF) as u32,
             generation: (bits >> 32) as u32,
         }
+    }
+}
+
+impl Hash for Entity {
+    // One u64 write, which `EntityHasher` needs.
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(self.to_u64());
     }
 }
