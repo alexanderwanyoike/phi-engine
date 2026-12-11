@@ -110,7 +110,7 @@ A layer plays its own clip on a part of the body, over the base clip. Each name 
 
 `animation_stop_layer` with `{"id":7,"layer":"upperBody","crossfade":0.15}` fades the layer out to the pose below. With no crossfade, the next capture shows the pose below without a game step. A layer with no clip does not change the pose.
 
-The state, `scene_list_entities` and `scene_get_tree` give `layers` when the animator has a layer. Each layer has `name`, `bones` and `weight`, and the same clip fields as the base. An unknown bone or layer, a layer with no bones, a weight that is not from 0 to 1, and a clip with no track for the bones of the layer give `-32602`.
+The state, `scene_list_entities` and `scene_get_tree` give `layers` when the animator has a layer. Each layer has `name`, `bones` and `weight`, and the same clip fields as the base. An unknown bone or layer, a layer with no name or no bones, a weight that is not from 0 to 1, and a clip with no track for the bones of the layer give `-32602`.
 
 ```text
 phi rpc set-layer 7 upperBody --bones Spine01,Neck --weight 0.5
