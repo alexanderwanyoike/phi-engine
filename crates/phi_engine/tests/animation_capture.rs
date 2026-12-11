@@ -72,6 +72,7 @@ fn start(app: &mut App, speed: f32, time: Option<f32>) -> u64 {
             speed,
             looped: false,
             time,
+            layer: None,
         }),
     )
     .unwrap();
@@ -164,6 +165,7 @@ fn a_full_capture_in_the_middle_of_a_crossfade_matches_the_hand_pose() {
             speed: 0.0,
             looped: false,
             time: Some(0.0),
+            layer: None,
         }),
     )
     .unwrap();
@@ -182,6 +184,7 @@ fn a_full_capture_in_the_middle_of_a_crossfade_matches_the_hand_pose() {
             speed: 0.0,
             looped: false,
             time: Some(1.0),
+            layer: None,
         }),
     )
     .unwrap();
