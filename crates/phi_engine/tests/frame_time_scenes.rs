@@ -4,6 +4,7 @@
 #[path = "../benches/frame_time/scenes.rs"]
 mod scenes;
 
+use phi_engine::scene::GlobalTransform3D;
 use phi_engine::script::ScriptRuntime;
 use phi_engine::ReplayInput;
 
@@ -65,4 +66,33 @@ fn the_stress_scene_has_1000_entities_and_few_scripts() {
         scripted > 0 && scripted <= 50,
         "{scripted} scripted entities"
     );
+}
+
+#[test]
+fn the_checksum_shows_a_change_of_a_global_transform() {
+    let scene = scenes()
+        .into_iter()
+        .find(|scene| scene.name == "stress_1000")
+        .expect("the stress scene");
+    let mut app = (scene.app)();
+    ReplayInput::default()
+        .step_fixed(&mut app)
+        .expect("the bench assets finish loading");
+    let before = transform_checksum(&app.world);
+    let entity = app
+        .world
+        .entities()
+        .into_iter()
+        .find(|&entity| {
+            app.world
+                .get_component::<GlobalTransform3D>(entity)
+                .is_some()
+        })
+        .expect("an entity with a global transform");
+    let global = app
+        .world
+        .get_component_mut::<GlobalTransform3D>(entity)
+        .unwrap();
+    global.0.translation.x += 1.0;
+    assert_ne!(transform_checksum(&app.world), before);
 }
