@@ -24,6 +24,14 @@ fn capture_command_can_select_a_named_texture() {
         (vec![], json!({})),
         (vec!["main.png"], json!({"file_name":"main.png"})),
         (
+            vec!["--render-texture=--map"],
+            json!({"render_texture":"--map"}),
+        ),
+        (
+            vec!["--render-texture=map"],
+            json!({"render_texture":"map"}),
+        ),
+        (
             vec!["--render-texture", "map"],
             json!({"render_texture":"map"}),
         ),
@@ -44,6 +52,8 @@ fn capture_command_can_select_a_named_texture() {
     for args in [
         vec!["--render-texture"],
         vec!["--render-texture", ""],
+        vec!["--render-texture="],
+        vec!["--render-texture=map", "--render-texture", "other"],
         vec!["--render-texture", "--other"],
         vec!["--render-texture", "map", "--render-texture", "other"],
         vec!["map.png", "other.png"],
