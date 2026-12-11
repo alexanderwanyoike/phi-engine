@@ -10,6 +10,7 @@
 mod animation_rpc;
 mod asset_inspect;
 mod asset_report_text;
+mod capture_rpc;
 mod names_file_error;
 mod new_project_error;
 mod package_name;
@@ -56,7 +57,7 @@ fn print_usage() {
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
-         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
+         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
          \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
          \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop]\n\
          \tclip-state <id>"
@@ -248,11 +249,6 @@ fn rpc_request(
                 .map_err(|_| InvalidArguments)?;
             ("render.environment", json!({ "fog_density": density }))
         }
-        // Without a name, the server uses its default name.
-        "capture" => (
-            "render.capture",
-            arg.map_or(json!({}), |name| json!({ "file_name": name })),
-        ),
         "vsync" => {
             let vsync = match arg.ok_or(InvalidArguments)? {
                 "on" => true,
@@ -267,6 +263,7 @@ fn rpc_request(
             ("render.set_display", json!({ "window_mode": mode }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
+        "render-textures" if arg.is_none() => ("render.textures", json!({})),
         "graphics" if arg.is_none() => ("render.graphics", json!({})),
         "set-graphics" => {
             let patch: serde_json::Value =
@@ -306,6 +303,7 @@ fn rpc_command(
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
         "play-clip" | "clip-state" => animation_rpc::request(command, args),
+        "capture" => capture_rpc::request(args),
         _ => rpc_request(command, args.first().copied()),
     }
 }
