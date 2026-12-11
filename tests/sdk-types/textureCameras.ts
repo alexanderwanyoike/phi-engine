@@ -26,4 +26,4 @@ layer.name = 'unknown';
 // @ts-expect-error A clip plane needs a normal.
 camera.clipPlane = { point: Vector3.Zero };
 // @ts-expect-error Only a render texture can be a texture camera target.
-new TextureCamera2D({ target: 'assets/images/hero.png' });
+export const wrongTarget = new TextureCamera2D({ target: 'assets/images/hero.png' });

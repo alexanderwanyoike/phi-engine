@@ -8,7 +8,7 @@ Camera.set3D(Vector3.Zero, new Vector3(0, 0, -1), 60);
 
 const eye = Camera.main3D;
 export const rotation = Quaternion.lookRotation(eye.target.sub(eye.position), eye.up);
-export const halfHeight = Camera.main2D.halfHeight;
+export const { halfHeight } = Camera.main2D;
 
 // @ts-expect-error A misspelt layer is not in phi.toml.
 Camera.set2D(3, 4, { layers: ['poratl'] });
