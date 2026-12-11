@@ -170,6 +170,7 @@ fn flat_normal_generation_expands_the_colors_in_index_order() {
             .flat_map(f32::to_le_bytes)
             .collect::<Vec<_>>(),
     );
+    root["accessors"][0]["max"] = json!([1, 1, 1]);
     let colors = [
         [255, 0, 0, 255],
         [0, 255, 0, 255],
