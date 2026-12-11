@@ -1,4 +1,5 @@
 use phi_core::Vec3;
+use phi_render::srgb_byte;
 use phi_scene::PostProcessSettings;
 use tiny_skia::Pixmap;
 
@@ -55,14 +56,4 @@ fn tone_and_grade(hdr: Vec3, u: f32, v: f32, settings: &PostProcessSettings) -> 
         - (((u * 2.0 - 1.0).powi(2) + (v * 2.0 - 1.0).powi(2)) * settings.vignette))
         .clamp(0.0, 1.0);
     color * vignette
-}
-
-pub(crate) fn srgb_byte(linear: f32) -> u8 {
-    let linear = linear.clamp(0.0, 1.0);
-    let srgb = if linear <= 0.003_130_8 {
-        linear * 12.92
-    } else {
-        1.055 * linear.powf(1.0 / 2.4) - 0.055
-    };
-    (srgb * 255.0).round() as u8
 }

@@ -3,7 +3,9 @@ use phi_scene::ImageFilter;
 use phi_ui::UiImage;
 use tiny_skia::{Pixmap, Point};
 
-use crate::{linear_region::LinearRegion, post_process::srgb_byte, ui_pixel};
+use phi_render::srgb_byte;
+
+use crate::{linear_region::LinearRegion, ui_pixel};
 
 pub(crate) fn draw_file(picture: &mut Pixmap, image: &UiImage, region: &LinearRegion) {
     let rect = image.rect;
