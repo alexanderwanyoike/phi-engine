@@ -199,6 +199,10 @@ impl GameMaterialPipelines {
     }
 
     fn prepare_overrides(&mut self, device: &wgpu::Device, frame: &FrameDesc) {
+        if frame.material_params.is_empty() {
+            self.overrides.clear();
+            return;
+        }
         self.overrides.retain(|key, cached| {
             key.instance
                 .and_then(|entity| frame.material_params.get(&entity))
