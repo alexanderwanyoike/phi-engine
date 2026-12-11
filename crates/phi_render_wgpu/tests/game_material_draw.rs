@@ -5,7 +5,7 @@ mod variants;
 
 use std::time::Duration;
 
-use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_asset::{AssetError, AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
@@ -184,13 +184,76 @@ fn asset_load_errors_remain_visible_in_the_game_material_states() {
             .render_to_rgba8(&FrameDesc::extract(&world), None)
             .unwrap();
         let states = renderer.material_states();
-        let state = states.get(&path).expect("the material load failed");
-        let detail = format!("{state:?}");
         assert!(
-            detail.contains("Failed") && detail.contains(failed_file),
-            "{detail}"
+            matches!(
+                states.get(&path),
+                Some(MaterialState::LoadFailed(AssetError::Missing { path }
+                    | AssetError::Parse { path, .. })) if path == failed_file
+            ),
+            "{states:?}"
         );
     }
+}
+
+#[test]
+fn a_material_load_error_stays_until_a_retry_succeeds() {
+    let path = AssetPath::new(MATERIAL).unwrap();
+    let changed_files = [path.file().clone()];
+    let bytes = format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#).into_bytes();
+    let reader = MemoryReader::default();
+    reader.insert(MATERIAL, bytes.clone()).unwrap();
+    reader.insert(SHADER, GREEN.as_bytes().to_vec()).unwrap();
+    let mut server = AssetServer::new(reader.clone());
+    server.add_loader(GameMaterialLoader);
+    server.hold([path.clone()]);
+    server.complete_held().unwrap();
+    let mut world = World::new();
+    world.insert_resource(server);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    renderer
+        .render_to_rgba8(&FrameDesc::extract(&world), None)
+        .unwrap();
+    assert_eq!(
+        renderer.material_states().get(&path),
+        Some(&MaterialState::Ready)
+    );
+
+    reader.insert(MATERIAL, b"{".to_vec()).unwrap();
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload_changed(&changed_files);
+    server.complete_held().unwrap();
+    renderer
+        .render_to_rgba8(&FrameDesc::extract(&world), None)
+        .unwrap();
+    let states = renderer.material_states();
+    let failure = states.get(&path).unwrap();
+    assert!(matches!(
+        failure,
+        MaterialState::LoadFailed(AssetError::Parse { .. })
+    ));
+
+    reader.insert(MATERIAL, bytes).unwrap();
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload_changed(&changed_files);
+    assert_eq!(server.state(&path), Some(&LoadState::Loading));
+    renderer
+        .render_to_rgba8(&FrameDesc::extract(&world), None)
+        .unwrap();
+    assert_eq!(renderer.material_states().get(&path), Some(failure));
+
+    world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .complete_held()
+        .unwrap();
+    renderer
+        .render_to_rgba8(&FrameDesc::extract(&world), None)
+        .unwrap();
+    assert_eq!(
+        renderer.material_states().get(&path),
+        Some(&MaterialState::Ready)
+    );
 }
 
 #[test]
