@@ -376,7 +376,11 @@ impl LoadedProject {
         let prefabs = PrefabLibrary::new(prefabs)?;
         for (path, scene) in &scenes {
             scene
-                .check_prefabs(&prefabs, &manifest.physics.layers)
+                .check_prefabs(
+                    &prefabs,
+                    &manifest.physics.layers,
+                    &manifest.render_textures,
+                )
                 .map_err(|error| prefab_error(path, error))?;
         }
         let fonts = manifest

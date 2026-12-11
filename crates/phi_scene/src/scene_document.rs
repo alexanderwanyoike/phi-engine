@@ -190,24 +190,28 @@ impl SceneDocument {
         })
     }
 
-    /// Checks every prefab placement, including collision layers and effective root properties.
+    /// Checks every prefab placement, including collision layers and material render texture names.
     pub fn check_prefabs(
         &self,
         library: &PrefabLibrary,
         layers: &CollisionLayerNames,
+        textures: &crate::RenderTextures,
     ) -> Result<(), PrefabPlacementError> {
-        self.prepare_prefabs(library, layers).map(drop)
+        self.prepare_prefabs(library, layers, textures).map(drop)
     }
 
     fn prepare_prefabs(
         &self,
         library: &PrefabLibrary,
         layers: &CollisionLayerNames,
+        textures: &crate::RenderTextures,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
         for (_, node) in self.nodes() {
             if let SceneNode::Prefab(instance) = node {
-                prefabs.push(prepare_prefab(library, instance, Some(layers))?);
+                let prefab = prepare_prefab(library, instance, Some(layers))?;
+                prefab.validate_texture_links(textures)?;
+                prefabs.push(prefab);
             }
         }
         Ok(prefabs)
@@ -252,10 +256,9 @@ impl SceneDocument {
         self.validate_texture_links(&textures)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
-        let mut prefabs = self.prepare_prefabs(library, layers)?;
+        let mut prefabs = self.prepare_prefabs(library, layers, &textures)?;
         for prefab in &prefabs {
             prefab.validate_texture_cameras(&textures)?;
-            prefab.validate_texture_links(&textures)?;
         }
         let sprites = self
             .nodes()
