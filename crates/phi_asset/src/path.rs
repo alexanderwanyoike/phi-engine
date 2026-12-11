@@ -10,6 +10,8 @@ pub enum AssetKind {
     Model,
     Image,
     Sound,
+    Shader,
+    Material,
 }
 
 /// A project file with an optional labelled part.
@@ -60,6 +62,8 @@ impl AssetPath {
             "glb" | "gltf" => Ok(AssetKind::Model),
             "png" | "jpg" | "jpeg" => Ok(AssetKind::Image),
             "wav" | "ogg" => Ok(AssetKind::Sound),
+            "wesl" => Ok(AssetKind::Shader),
+            "mat" => Ok(AssetKind::Material),
             _ => Err(AssetPathError::UnknownExtension(self.to_string())),
         }
     }
@@ -90,7 +94,7 @@ impl fmt::Display for AssetPath {
 pub enum AssetPathError {
     #[error("{0}: use a relative path in assets/ with an optional label")]
     Invalid(String),
-    #[error("{0}: Phi supports .glb, .gltf, .png, .jpg, .jpeg, .wav and .ogg files")]
+    #[error("{0}: Phi supports .glb, .gltf, .png, .jpg, .jpeg, .wav, .ogg, .wesl and .mat files")]
     UnknownExtension(String),
     #[error("{0}: the asset has a different type")]
     WrongType(String),
