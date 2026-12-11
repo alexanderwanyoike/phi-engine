@@ -223,6 +223,11 @@ pub(crate) fn play(
     if !args.crossfade.is_finite() || args.crossfade < 0.0 {
         return Err(AnimationError::InvalidCrossfade(args.crossfade).into());
     }
+    let index = args
+        .layer
+        .as_deref()
+        .map(|name| layer_index(&next, name))
+        .transpose()?;
     let file = args.from.unwrap_or_else(|| next.model.clone());
     let (handle, clip, version) = resolve_clip(world, &file, &args.clip)?;
     if let Some(time) = args.time {
@@ -235,11 +240,6 @@ pub(crate) fn play(
             .into());
         }
     }
-    let index = args
-        .layer
-        .as_deref()
-        .map(|name| layer_index(&next, name))
-        .transpose()?;
     if let Some(index) = index {
         let layer = &next.layers[index];
         if !clip.tracks.keys().any(|&path| layer.mask().contains(path)) {
