@@ -2894,6 +2894,7 @@ name = "phi_rpc"
 version = "0.7.0"
 dependencies = [
  "getrandom 0.4.3",
+ "image",
  "jsonschema",
  "libc",
  "phi_animation",
