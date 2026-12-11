@@ -16,6 +16,7 @@ fn the_sun_normal_bias_uses_the_texel_diagonal() {
 #[test]
 fn the_sun_projection_contains_both_ends_of_the_camera_view() {
     let camera = Camera3DDesc {
+        layer_mask: Default::default(),
         position: Vec3::new(2.0, 1.0, 3.0),
         target: Vec3::new(2.0, 1.0, 2.0),
         up: Vec3::Y,

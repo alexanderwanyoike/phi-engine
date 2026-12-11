@@ -4,6 +4,17 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
+    #[error(
+        "render texture {name:?} has size {width} by {height}. The device limit per axis is {max}"
+    )]
+    RenderTextureSize {
+        name: String,
+        width: u32,
+        height: u32,
+        max: u32,
+    },
+    #[error("render texture ID {0} is not in this frame")]
+    UnknownRenderTexture(u16),
     #[error("primary GPU backend failed: {primary}; OpenGL failed: {standard}")]
     BackendFallback {
         primary: Box<RenderError>,

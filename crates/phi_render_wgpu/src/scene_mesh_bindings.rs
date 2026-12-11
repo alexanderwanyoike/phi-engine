@@ -9,15 +9,8 @@ pub(crate) struct SceneMeshBindings {
 }
 
 impl SceneMeshBindings {
-    pub(crate) fn new(
-        device: &wgpu::Device,
-        scene: &wgpu::Buffer,
-        lights: &wgpu::Buffer,
-        sky: &SkyLight,
-        joints: &JointBuffer,
-        level: RenderLevel,
-    ) -> Self {
-        let layouts = [false, true].map(|skinned| {
+    pub(crate) fn layouts(device: &wgpu::Device, level: RenderLevel) -> [wgpu::BindGroupLayout; 2] {
+        [false, true].map(|skinned| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("phi_scene3d_bgl"),
                 entries: &[
@@ -29,7 +22,17 @@ impl SceneMeshBindings {
                 .chain(skinned.then(|| JointBuffer::layout_entry(level)))
                 .collect::<Vec<_>>(),
             })
-        });
+        })
+    }
+
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        scene: &wgpu::Buffer,
+        lights: &wgpu::Buffer,
+        sky: &SkyLight,
+        joints: &JointBuffer,
+        layouts: [wgpu::BindGroupLayout; 2],
+    ) -> Self {
         let groups = [false, true].map(|skinned| {
             scene_group(
                 device,

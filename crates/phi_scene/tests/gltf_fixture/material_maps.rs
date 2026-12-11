@@ -1,7 +1,7 @@
 use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use serde_json::{json, Value};
 
-fn view(bin: &mut Vec<u8>, bytes: impl IntoIterator<Item = u8>) -> Value {
+pub fn view(bin: &mut Vec<u8>, bytes: impl IntoIterator<Item = u8>) -> Value {
     while !bin.len().is_multiple_of(4) {
         bin.push(0);
     }

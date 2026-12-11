@@ -1,11 +1,11 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
-use phi_core::Mat4;
+use phi_core::{Entity, Mat4};
 use phi_scene::{DebugLines, Environment, PostProcessSettings};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
-    RenderAssets, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    RenderAssets, RenderTextureDesc, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc, ViewDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -16,6 +16,11 @@ pub struct FrameDesc {
     pub assets: Arc<RenderAssets>,
     pub camera_2d: Camera2DDesc,
     pub camera_3d: Camera3DDesc,
+    /// Active texture views in draw order.
+    pub views: Vec<ViewDesc>,
+    pub render_textures: Vec<RenderTextureDesc>,
+    /// Names of texture cameras and entities that sample render textures, for draw errors.
+    pub texture_entity_names: HashMap<Entity, String>,
     pub environment: Environment,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.

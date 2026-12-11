@@ -16,6 +16,7 @@ pub(crate) fn style_of(props: &ElementProps, scale: f32) -> Style {
         ElementProps::Choice(choice) => control_style(choice.padding, scale),
         ElementProps::Bar(bar) => fixed_size(bar.width * scale, bar.height * scale),
         ElementProps::Icon(icon) => fixed_size(icon.size * scale, icon.size * scale),
+        ElementProps::Image(image) => fixed_size(image.width * scale, image.height * scale),
         ElementProps::Spacer(spacer) => Style {
             flex_basis: length(spacer.size * scale),
             flex_grow: if spacer.grow { 1.0 } else { 0.0 },

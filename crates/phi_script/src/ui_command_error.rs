@@ -16,6 +16,12 @@ pub enum UiCommandError {
         #[source]
         source: serde_json::Error,
     },
+    #[error("the scripts cannot set the image of element {id}: {source}")]
+    Image {
+        id: ElementId,
+        #[source]
+        source: Box<phi_scene::SceneError>,
+    },
     #[error(transparent)]
     Tree(#[from] UiTreeError),
     #[error(transparent)]

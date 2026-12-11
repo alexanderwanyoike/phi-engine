@@ -319,3 +319,32 @@ fn the_lock_file_is_private_when_it_exists_first() {
     let mode = fs::metadata(&lock).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+#[test]
+fn scene_load_names_the_file_and_entity_of_an_unknown_view_layer() {
+    let project = project("scene_view_layer");
+    fs::create_dir_all(project.join("scenes")).unwrap();
+    let path = "scenes/extra.scn";
+    for node in [
+        json!({"name":"Bad layer", "view_layer":"missing"}),
+        json!({"name":"Bad layer", "model":"assets/absent.glb", "view_layer":"missing"}),
+    ] {
+        fs::write(
+            project.join(path),
+            json!({"version":19, "entities":[node]}).to_string(),
+        )
+        .unwrap();
+        let mut app = App::new();
+        app.world
+            .insert_resource(phi_scene::ViewLayerNames::new(vec!["portal".to_owned()]).unwrap());
+        let old = app.world.spawn();
+        let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(&project));
+        let error = rpc
+            .dispatch(&mut app, "scene.load", json!({"path":path}))
+            .unwrap_err();
+        for word in [path, "Bad layer", "missing", "default", "portal"] {
+            assert!(error.contains(word), "{word:?} missing in {error}");
+        }
+        assert_eq!(app.world.entities(), [old]);
+    }
+}

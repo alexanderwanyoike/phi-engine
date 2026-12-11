@@ -91,14 +91,22 @@ impl CpuRenderer {
             scale,
             None,
         );
-        match ui_pass::draw(&mut self.picture, &frame.ui, fonts, &mut self.cache) {
+        match ui_pass::draw(
+            &mut self.picture,
+            &frame.ui,
+            fonts,
+            &mut self.cache,
+            &frame.assets.images,
+            &mut self.images,
+        ) {
             Ok(()) => self.ui_status.clear_text_error(),
-            Err(error) => {
+            Err(error @ (CpuRenderError::NoFonts | CpuRenderError::MissingText(_))) => {
                 let error = error.to_string();
                 if self.ui_status.report_text_error(&error) {
                     tracing::error!(%error, "The interface cannot draw its text");
                 }
             }
+            Err(error) => return Err(error),
         }
         Ok(())
     }

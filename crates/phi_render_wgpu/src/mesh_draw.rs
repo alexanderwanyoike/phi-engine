@@ -6,7 +6,7 @@ use phi_core::{Mat4, Vec3};
 use phi_render::{
     FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings, MAX_MESH_LIGHTS,
 };
-use phi_scene::{AlphaMode, MeshSource3D};
+use phi_scene::{AlphaMode, LayerMask, MeshSource3D, TextureMapping};
 
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::material_bindings::MaterialMaps;
@@ -49,6 +49,7 @@ impl MeshCull {
 pub(crate) struct MeshPass {
     pub(crate) cull: MeshCull,
     pub(crate) transparent: bool,
+    pub(crate) visible: bool,
     pub(crate) maps: MaterialMaps,
 }
 
@@ -69,7 +70,7 @@ pub(crate) struct MeshInstance3D {
     pbr_params: [f32; 4],
     light_indices: [u32; LIGHT_INDEX_WORDS],
     light_count: u32,
-    alpha_flags: [u32; 2],
+    material_flags: [u32; 3],
 }
 
 impl MeshInstance3D {
@@ -92,16 +93,22 @@ impl MeshInstance3D {
             ],
             light_indices: packed_light_indices(lights),
             light_count: lights.indices().len() as u32,
-            alpha_flags: [
+            material_flags: [
                 match material.alpha_mode {
                     AlphaMode::Opaque => 0,
                     AlphaMode::Mask => 1,
                     AlphaMode::Blend => 2,
                 },
                 u32::from(mirrored),
+                u32::from(material.texture_mapping == TextureMapping::Screen),
             ],
         }
     }
+}
+
+pub(crate) struct MeshViewFilter {
+    pub(crate) mask: LayerMask,
+    pub(crate) include_shadow_casters: bool,
 }
 
 pub(crate) struct MeshBatches {
@@ -115,13 +122,22 @@ impl MeshBatches {
         frame: &FrameDesc,
         store: &MeshStore,
         view: Mat4,
+        light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
+        filter: MeshViewFilter,
+        mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
+        let mut shadow_opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
+        let mut shadow_skinned = Vec::new();
         let mut transparent = Vec::new();
-        let light_lists = LightList::for_frame(frame);
-        for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
+        for (index, (mesh, lights)) in frame.meshes.iter().zip(light_lists).enumerate() {
+            let visible = filter.mask.includes(mesh.layer_bit);
+            let casts = mesh.casts_shadow();
+            if !(visible || filter.include_shadow_casters && casts) || !include(index, mesh) {
+                continue;
+            }
             let Some(gpu_mesh) = store.get(mesh.mesh) else {
                 continue;
             };
@@ -158,7 +174,11 @@ impl MeshBatches {
                     .z;
                 transparent.push((depth, mesh.mesh, cull, maps, instance, joints));
             } else {
-                let casts = mesh.casts_shadow();
+                let (opaque, skinned) = if visible {
+                    (&mut opaque, &mut skinned)
+                } else {
+                    (&mut shadow_opaque, &mut shadow_skinned)
+                };
                 if let Some(joints) = joints {
                     skinned.push((mesh.mesh, cull, maps, instance, casts, joints));
                 } else {
@@ -175,43 +195,55 @@ impl MeshBatches {
             ranges: Vec::new(),
             joints: Vec::new(),
         };
-        for ((mesh, cull, maps), instances) in opaque {
-            batches.append(
-                mesh,
-                MeshPass {
-                    cull,
-                    maps,
-                    transparent: false,
-                },
-                instances,
-                None,
-            );
-        }
-        for (mesh, cull, maps, instance, casts, joints) in skinned {
-            batches.append(
-                mesh,
-                MeshPass {
-                    cull,
-                    maps,
-                    transparent: false,
-                },
-                [(instance, casts)],
-                Some(joints),
-            );
-        }
-        // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
-        transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, mesh, cull, maps, instance, joints) in transparent {
-            batches.append(
-                mesh,
-                MeshPass {
-                    cull,
-                    maps,
-                    transparent: true,
-                },
-                [(instance, false)],
-                joints,
-            );
+        // The main view and its shadow-only draws share a buffer. Give visible meshes
+        // the instance space first. Texture views have no shadow-only draws.
+        for (visible, opaque, skinned) in [
+            (true, opaque, skinned),
+            (false, shadow_opaque, shadow_skinned),
+        ] {
+            for ((mesh, cull, maps), instances) in opaque {
+                batches.append(
+                    mesh,
+                    MeshPass {
+                        cull,
+                        maps,
+                        transparent: false,
+                        visible,
+                    },
+                    instances,
+                    None,
+                );
+            }
+            for (mesh, cull, maps, instance, casts, joints) in skinned {
+                batches.append(
+                    mesh,
+                    MeshPass {
+                        cull,
+                        maps,
+                        transparent: false,
+                        visible,
+                    },
+                    [(instance, casts)],
+                    Some(joints),
+                );
+            }
+            if visible {
+                // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
+                transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for (_, mesh, cull, maps, instance, joints) in transparent.drain(..) {
+                    batches.append(
+                        mesh,
+                        MeshPass {
+                            cull,
+                            maps,
+                            transparent: true,
+                            visible,
+                        },
+                        [(instance, false)],
+                        joints,
+                    );
+                }
+            }
         }
         batches
     }

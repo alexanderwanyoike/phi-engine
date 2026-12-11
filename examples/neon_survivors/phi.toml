@@ -7,6 +7,12 @@ scripts_entry = "scripts/index.ts"
 width = 1280
 height = 720
 
+[render]
+view_layers = ["minimap"]
+
+[render_textures.minimap]
+size = [256, 256]
+
 [post_process]
 bloom_enabled = true
 bloom_threshold = 0.85
