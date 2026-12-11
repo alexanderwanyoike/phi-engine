@@ -9,7 +9,7 @@ use crate::frame_textures::FrameTextures;
 use crate::texture_2d_bindings::Texture2DBindings;
 use crate::tonemap_bindings::TonemapBindings;
 use crate::ui_batch::UiImageInstance;
-use crate::{ImageColorSpace, RenderError};
+use crate::RenderError;
 
 pub(crate) struct UiImagePass {
     pipeline: wgpu::RenderPipeline,
@@ -90,19 +90,7 @@ impl UiImagePass {
                     UiGraphic::Shape(_) => None,
                 })
         };
-        for (link, _) in keys() {
-            if let TextureLink::Image(handle) = link {
-                textures.images.upload(
-                    device,
-                    queue,
-                    &frame.assets.images,
-                    handle,
-                    ImageColorSpace::Srgb,
-                )?;
-            }
-        }
-        self.bindings
-            .prepare(device, textures.images, textures.targets, keys())
+        self.bindings.prepare(device, queue, frame, textures, keys)
     }
 
     pub(crate) fn write_instances(

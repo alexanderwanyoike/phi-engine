@@ -4,7 +4,6 @@ use phi_core::Entity;
 use phi_render::{
     FrameDesc, Msaa, ViewCamera, ViewDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
 };
-use phi_scene::TextureLink;
 
 use crate::camera_2d_resources::Camera2DResources;
 use crate::engine_shaders::EngineShaders;
@@ -14,7 +13,7 @@ use crate::render_texture_targets;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
 use crate::texture_2d_bindings::Texture2DBindings;
-use crate::{ImageColorSpace, RenderError};
+use crate::RenderError;
 
 struct SpritePipelines {
     shapes: SampledPipeline,
@@ -147,19 +146,8 @@ impl SpritePass {
                 SpriteKind::Shape => None,
                 SpriteKind::Image(link, filter) => Some((link, filter)),
             });
-        for (link, _) in keys.clone() {
-            if let TextureLink::Image(handle) = link {
-                textures.images.upload(
-                    device,
-                    queue,
-                    &frame.assets.images,
-                    handle,
-                    ImageColorSpace::Srgb,
-                )?;
-            }
-        }
         self.bindings
-            .prepare(device, textures.images, textures.targets, keys)?;
+            .prepare(device, queue, frame, textures, || keys.clone())?;
         Ok(PreparedSprites {
             main,
             textures: batches,

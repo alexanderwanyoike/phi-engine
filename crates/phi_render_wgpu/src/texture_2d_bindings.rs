@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
+use phi_render::FrameDesc;
 use phi_scene::{ImageFilter, TextureLink};
 
+use crate::frame_textures::FrameTextures;
 use crate::render_texture_targets::RenderTextureTargets;
 use crate::{ImageColorSpace, RenderError, TextureStore};
 
@@ -78,17 +80,32 @@ impl Texture2DBindings {
         }
     }
 
-    pub(crate) fn prepare(
+    pub(crate) fn prepare<I: Iterator<Item = BindingKey>>(
         &mut self,
         device: &wgpu::Device,
-        textures: &TextureStore,
-        targets: &RenderTextureTargets,
-        keys: impl Iterator<Item = BindingKey>,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        frame_textures: &mut FrameTextures<'_>,
+        keys: impl Fn() -> I,
     ) -> Result<(), RenderError> {
+        let textures = &mut *frame_textures.images;
+        let targets = frame_textures.targets;
+        for (link, _) in keys() {
+            if let TextureLink::Image(handle) = link {
+                textures.upload(
+                    device,
+                    queue,
+                    &frame.assets.images,
+                    handle,
+                    ImageColorSpace::Srgb,
+                )?;
+            }
+        }
+        // Uploads can change the views of image files.
         self.groups.retain(|(link, _), binding| {
             matches!(texture_view(textures, targets, *link), Ok(Some(view)) if *view == binding.view)
         });
-        for (link, filter) in keys {
+        for (link, filter) in keys() {
             let Some(view) = texture_view(textures, targets, link)? else {
                 continue;
             };
