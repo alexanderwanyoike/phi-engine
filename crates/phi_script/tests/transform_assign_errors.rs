@@ -1,4 +1,4 @@
-//! A script that sets a transform to `undefined` gets an error, not an identity transform.
+//! A script that sets a transform to `undefined` or `null` gets an error, not an identity transform.
 
 use std::path::Path;
 
@@ -21,21 +21,24 @@ fn spawn(app: &mut App, component: &str) -> Entity {
 }
 
 #[test]
-fn setting_a_transform_to_undefined_throws_an_error_that_names_it() {
+fn setting_a_transform_to_undefined_or_null_throws_an_error_that_names_it() {
     let mut app = App::new();
     app.add_plugin(ScenePlugin)
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("tests/fixtures/transform_assign_errors/index.ts"),
         )));
-    let entities = [
-        spawn(&mut app, "ClearTransform3D"),
-        spawn(&mut app, "ClearTransform2D"),
+    let components = [
+        "ClearTransform3D",
+        "NullTransform3D",
+        "ClearTransform2D",
+        "NullTransform2D",
     ];
+    let entities = components.map(|component| spawn(&mut app, component));
     app.step_frames(2, 1.0 / 60.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.last_error(), None);
-    for entity in entities {
+    for (entity, component) in entities.into_iter().zip(components) {
         let x = app
             .world
             .get_component::<Transform2D>(entity)
@@ -44,7 +47,7 @@ fn setting_a_transform_to_undefined_throws_an_error_that_names_it() {
             .x;
         assert_eq!(
             x, 1.0,
-            "the set did not throw a TypeError that names the transform"
+            "{component}: the set did not throw a TypeError that names the call and value"
         );
     }
 }
