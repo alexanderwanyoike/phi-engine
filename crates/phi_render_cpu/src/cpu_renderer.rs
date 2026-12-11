@@ -1,8 +1,9 @@
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{io::Cursor, path::Path};
 
 use cosmic_text::SwashCache;
+use phi_asset::AssetPath;
 use phi_render::{CaptureCallback, FrameDesc, FrameStats, RenderInfo, RenderLevel, RgbaImage};
 use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
@@ -21,6 +22,7 @@ pub struct CpuRenderer {
     cache: SwashCache,
     stats: FrameStats,
     ui_status: UiStatus,
+    reported_materials: BTreeSet<AssetPath>,
 }
 
 impl CpuRenderer {
@@ -38,6 +40,7 @@ impl CpuRenderer {
                 adapter: "CPU".to_owned(),
             }),
             ui_status: UiStatus::default(),
+            reported_materials: BTreeSet::new(),
         })
     }
 
@@ -67,6 +70,18 @@ impl CpuRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), CpuRenderError> {
+        for mesh in &frame.meshes {
+            if let Some(material) = mesh
+                .material
+                .file
+                .and_then(|handle| frame.assets.materials.get(handle))
+            {
+                if !self.reported_materials.contains(material.path()) {
+                    tracing::info!("Basic draws {} with its built-in values", material.path());
+                    self.reported_materials.insert(material.path().clone());
+                }
+            }
+        }
         self.images.prepare(&frame.assets.images);
         if frame.meshes.is_empty() {
             scene_2d::draw(&mut self.scene, frame, &mut self.images)?;
