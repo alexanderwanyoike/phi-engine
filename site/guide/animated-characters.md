@@ -27,7 +27,7 @@ Check the file before you place it:
 phi asset inspect assets/models/character.glb
 ```
 
-The report gives the skins, bone tree, mesh counts, clip lengths, key counts, sampling rates, interpolation modes and horizontal root motion. It gives warnings for preparation problems, including root motion greater than 0.05 m. A file with too many joints or weights does not load. Phi normalizes weights that do not add up to 1.
+The report gives the skins, bone tree, mesh counts, clip lengths, key counts, sampling rates, interpolation modes and horizontal root motion. It gives warnings for preparation problems, including skeleton root motion greater than 0.05 m. Rigid animated meshes with no skin do not get skeleton preparation warnings. A file with too many joints or weights does not load. Phi normalizes weights that do not add up to 1.
 
 Run `phi types` after you add or change model files. The generated names let TypeScript check the model and clip names.
 
@@ -42,7 +42,7 @@ Put the model under an entity that has a script. For example, give a character e
 }
 ```
 
-Get the Animator of that model root with `get(Animator.of(modelPath))`. Use `play(clip, options)` to play a clip. Set `loop: true` to repeat it, `speed: 0` to hold it, or `time` to start at a specified time in seconds. Give a `crossfade` greater than 0 in seconds to blend a change of clip. Play the same active clip to keep its time. Play a finished clip that does not loop to start it at 0.
+Get the Animator of that model root with `get(Animator.of(modelPath))`. Use `play(clip, options)` to play a clip. Set `loop: true` to repeat it, `speed: 0` to hold it, or `time` to start at the given time in seconds. Give a `crossfade` greater than 0 in seconds to blend a change of clip. Play the same active clip to keep its time. Play a finished clip that does not loop to start it at 0. A positive crossfade blends from its end pose. For a clip that does not loop, check `finished` or call `play()` only once.
 
 The browser test project uses two models and holds different poses until the player presses Space. The same script runs on the desktop.
 

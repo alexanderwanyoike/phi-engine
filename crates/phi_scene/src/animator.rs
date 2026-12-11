@@ -59,15 +59,22 @@ impl Animator {
         }
 
         // Bevy AnimationTransitions::play starts the old main at its effective weight.
+        let matches_incoming =
+            |playing: &PlayingClip| playing.clip == incoming.clip && playing.name == incoming.name;
+        let replay = old.as_ref().is_some_and(matches_incoming);
         let mut remaining = 1.0;
+        let mut replay_weight = 0.0;
         for fade in self.fading.iter().rev() {
-            fade.take_weight(&mut remaining, 1.0);
+            let weight = fade.take_weight(&mut remaining, 1.0);
+            // Finished replays share the end pose. Do not drop its previous weight.
+            if replay && matches_incoming(&fade.playing) {
+                replay_weight += weight;
+            }
         }
-        self.fading.retain(|fade| {
-            fade.playing.clip != incoming.clip || fade.playing.name != incoming.name
-        });
-        if let Some(old) = old.filter(|_| remaining > 0.0) {
-            self.fading.push(FadingClip::new(old, remaining, seconds));
+        self.fading.retain(|fade| !matches_incoming(&fade.playing));
+        let weight = (remaining + replay_weight).min(1.0);
+        if let Some(old) = old.filter(|_| weight > 0.0) {
+            self.fading.push(FadingClip::new(old, weight, seconds));
         }
         for fade in &mut self.fading {
             fade.reset_weight_history();
