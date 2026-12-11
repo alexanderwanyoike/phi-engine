@@ -1,5 +1,5 @@
 use super::{animated_strip, differing_pixels, rigid_quarter_pose};
-use phi_core::App;
+use phi_core::{App, Name, Quat, Transform3D};
 use phi_mcp::McpServer;
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
@@ -221,4 +221,55 @@ fn rpc_and_mcp_return_invalid_params_for_wrong_layer_arguments() {
             before
         );
     }
+}
+
+#[test]
+fn rpc_stop_with_no_crossfade_shows_the_base_pose_without_a_step() {
+    let mut app = animated_strip();
+    let id = app.world.query::<Animator>()[0].0.to_u64();
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = rpc_for(folder.path());
+    let tip = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Tip")
+        .unwrap()
+        .0;
+    call(
+        &mut rpc,
+        &mut app,
+        "animation.set_layer",
+        json!({"id": id, "layer": "upperBody", "bones": ["Tip"]}),
+    );
+    call(
+        &mut rpc,
+        &mut app,
+        "animation.play",
+        json!({"id": id, "clip": "Idle", "time": 0, "speed": 0}),
+    );
+    call(
+        &mut rpc,
+        &mut app,
+        "animation.play",
+        json!({"id": id, "clip": "Bend", "layer": "upperBody", "time": 0.5, "speed": 0}),
+    );
+    let bent = app
+        .world
+        .get_component::<Transform3D>(tip)
+        .unwrap()
+        .rotation;
+    assert!(bent.abs_diff_eq(Quat::from_rotation_z(std::f32::consts::FRAC_PI_4), 0.00001));
+    call(
+        &mut rpc,
+        &mut app,
+        "animation.stop",
+        json!({"id": id, "layer": "upperBody", "crossfade": 0}),
+    );
+    let rest = app
+        .world
+        .get_component::<Transform3D>(tip)
+        .unwrap()
+        .rotation;
+    assert!(rest.abs_diff_eq(Quat::IDENTITY, 0.00001), "{rest}");
 }
