@@ -1,5 +1,5 @@
 use phi_core::{Color, Entity, Transform2D, Transform3D, Vec2, World};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{FrameDesc, RenderLevel, SPRITE_HOT_CORE_SCALE};
 use phi_render_wgpu::{HeadlessRenderer, RenderTextureReadback};
 use phi_scene::{
     set_parent, Camera2D, CameraClear, KeepTransform, PostProcessSettings, RenderTextureId,
@@ -148,13 +148,15 @@ fn a_parented_2d_camera_draws_its_layer_and_a_sprite_shows_the_view() {
         Color::WHITE,
         Some(TextureLink::Render(source)),
     );
+    // The analytic quad has the full inner-core mix at its centre.
+    let center_green = 0.8 * (1.0 + (SPRITE_HOT_CORE_SCALE - 1.0) * 0.45);
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(128, 96, Some(level)).unwrap();
         let frame = FrameDesc::extract(&world);
         let main = renderer.render_to_rgba8(&frame, None).unwrap();
         let target = renderer.read_render_texture(source).unwrap();
         assert_eq!((target.width, target.height), (64, 48));
-        close(center(&target), [0.0, 0.8, 0.0, 1.0]);
+        close(center(&target), [0.0, center_green, 0.0, 1.0]);
         close(pixel(&target, 1, 1), [0.0, 0.0, 0.4, 1.0]);
         let middle = (48 * 128 + 64) * 4;
         assert!(main[middle + 1] > main[middle] + 80);
@@ -165,7 +167,7 @@ fn a_parented_2d_camera_draws_its_layer_and_a_sprite_shows_the_view() {
         renderer.render_to_rgba8(&inactive, None).unwrap();
         close(
             center(&renderer.read_render_texture(source).unwrap()),
-            [0.0, 0.8, 0.0, 1.0],
+            [0.0, center_green, 0.0, 1.0],
         );
     }
 }
