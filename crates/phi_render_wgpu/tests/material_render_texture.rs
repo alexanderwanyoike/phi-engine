@@ -263,3 +263,59 @@ fn screen_mapping_uses_each_views_pixel_size_instead_of_mesh_uvs() {
         assert_ne!(screen, mesh, "{level:?}");
     }
 }
+
+#[test]
+fn a_view_sampling_a_later_camera_gets_its_previous_picture() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let (mut world, source, result, panel) = scene();
+        let camera = world
+            .query::<TextureCamera3D>()
+            .into_iter()
+            .find(|(_, camera)| camera.target == source)
+            .unwrap()
+            .0;
+        world
+            .get_component_mut::<TextureCamera3D>(camera)
+            .unwrap()
+            .order = 2;
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        close(
+            center(&renderer.read_render_texture(result).unwrap()),
+            [0.0, 0.0, 0.0, 1.0],
+        );
+
+        let cube = world
+            .query::<Mesh3D>()
+            .into_iter()
+            .find(|(entity, _)| *entity != panel)
+            .unwrap()
+            .0;
+        world
+            .get_component_mut::<Mesh3D>(cube)
+            .unwrap()
+            .material
+            .emissive = Color::rgb(0.6, 0.1, 0.2);
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        close(
+            center(&renderer.read_render_texture(source).unwrap()),
+            [0.6, 0.1, 0.2, 1.0],
+        );
+        close(
+            center(&renderer.read_render_texture(result).unwrap()),
+            [0.1, 0.3, 0.05, 1.0],
+        );
+
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        close(
+            center(&renderer.read_render_texture(result).unwrap()),
+            [0.3, 0.05, 0.1, 1.0],
+        );
+    }
+}
