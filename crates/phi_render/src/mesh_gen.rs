@@ -239,8 +239,17 @@ fn gen_sphere(sectors: u16, stacks: u16) -> MeshData {
             let x = phi.sin() * theta.cos();
             let y = phi.cos();
             let z = phi.sin() * theta.sin();
+            // f32 sine at PI and TAU is not zero. The shared pole and seam
+            // positions must be exact so the smooth normals join them.
+            let position = if i == 0 || i == stacks {
+                [0.0, y * 0.5, 0.0]
+            } else if j == sectors {
+                [phi.sin() * 0.5, y * 0.5, 0.0]
+            } else {
+                [x * 0.5, y * 0.5, z * 0.5]
+            };
             vertices.push(Vertex3D::for_primitive(
-                [x * 0.5, y * 0.5, z * 0.5],
+                position,
                 [x, y, z],
                 [u, v],
                 [-theta.sin(), 0.0, theta.cos(), 1.0],
@@ -258,6 +267,14 @@ fn gen_sphere(sectors: u16, stacks: u16) -> MeshData {
     MeshData { vertices, indices }
 }
 
+fn cylinder_ring_position(cosine: f32, sine: f32, last: bool) -> [f32; 2] {
+    if last {
+        [0.5, 0.0]
+    } else {
+        [cosine * 0.5, sine * 0.5]
+    }
+}
+
 fn gen_cylinder(segments: u16) -> MeshData {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -266,14 +283,15 @@ fn gen_cylinder(segments: u16) -> MeshData {
     for i in 0..=segments {
         let a = (i as f32 / segments as f32) * TAU;
         let (c, s) = (a.cos(), a.sin());
+        let [x, z] = cylinder_ring_position(c, s, i == segments);
         vertices.push(Vertex3D::for_primitive(
-            [c * 0.5, -0.5, s * 0.5],
+            [x, -0.5, z],
             [c, 0.0, s],
             [i as f32 / segments as f32, 1.0],
             [-s, 0.0, c, 1.0],
         ));
         vertices.push(Vertex3D::for_primitive(
-            [c * 0.5, 0.5, s * 0.5],
+            [x, 0.5, z],
             [c, 0.0, s],
             [i as f32 / segments as f32, 0.0],
             [-s, 0.0, c, 1.0],
@@ -296,8 +314,9 @@ fn gen_cylinder(segments: u16) -> MeshData {
         let ring_start = vertices.len() as u16;
         for i in 0..=segments {
             let a = (i as f32 / segments as f32) * TAU;
+            let [x, z] = cylinder_ring_position(a.cos(), a.sin(), i == segments);
             vertices.push(Vertex3D::for_primitive(
-                [a.cos() * 0.5, y, a.sin() * 0.5],
+                [x, y, z],
                 [0.0, ny, 0.0],
                 [a.cos() * 0.5 + 0.5, a.sin() * 0.5 + 0.5],
                 [1.0, 0.0, 0.0, -ny],
