@@ -8,6 +8,28 @@ pub(crate) struct MaterialReflectionError {
     pub(crate) message: String,
 }
 
+pub(crate) fn active_textures(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
+    let mut slots = [false; MaterialShaderLayout::TEXTURE_COUNT];
+    for (handle, variable) in module.global_variables.iter() {
+        let Some(binding) = variable.binding else {
+            continue;
+        };
+        if binding.group == MaterialShaderLayout::GROUP
+            && (MaterialShaderLayout::FIRST_TEXTURE_BINDING
+                ..=MaterialShaderLayout::LAST_TEXTURE_BINDING)
+                .contains(&binding.binding)
+        {
+            let index = (binding.binding - MaterialShaderLayout::FIRST_TEXTURE_BINDING) as usize;
+            slots[index] = (0..module.entry_points.len())
+                .any(|entry| !info.get_entry_point(entry)[handle].is_empty());
+        }
+    }
+    slots
+}
+
 pub(crate) fn material_layout<'a>(
     module: &naga::Module,
     source_name: impl Fn(&str) -> Option<&'a str>,

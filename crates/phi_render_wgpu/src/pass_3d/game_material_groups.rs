@@ -102,7 +102,7 @@ impl GameMaterialGroups {
                 if let MaterialParamSlot::Texture { binding } = *slot {
                     let index = (binding - MaterialShaderLayout::FIRST_TEXTURE_BINDING) as usize;
                     let (view, _) = sample_texture(
-                        data.params.packed.textures[index],
+                        data.textures[index],
                         textures.images,
                         textures.targets,
                         (&self.black, &self.sampler),

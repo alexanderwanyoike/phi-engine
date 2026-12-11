@@ -20,6 +20,7 @@ struct PipelineSet {
     texture: Option<MeshForwardPipelines>,
     parameters: MaterialShaderLayout,
     bind_layout: Option<wgpu::BindGroupLayout>,
+    active_textures: [[bool; MaterialShaderLayout::TEXTURE_COUNT]; 2],
 }
 
 struct CachedMaterial {
@@ -69,6 +70,7 @@ pub(super) struct MaterialBindingData<'a> {
     pub(super) layout: &'a wgpu::BindGroupLayout,
     pub(super) schema: &'a MaterialShaderLayout,
     pub(super) params: &'a GameMaterialGpuParams,
+    pub(super) textures: [Option<TextureLink>; MaterialShaderLayout::TEXTURE_COUNT],
 }
 
 // Bevy 0.20.0 ExtendedMaterial (MIT or Apache 2.0) informs the shared forward layout.
@@ -214,16 +216,13 @@ impl GameMaterialPipelines {
                     .is_some_and(|defaults| Arc::ptr_eq(defaults, &cached.defaults))
         });
         for mesh in &frame.meshes {
-            let (Some(file), Some(entity)) = (mesh.material.file, mesh.entity) else {
+            let Some(key) = GameMaterialKey::for_mesh(frame, mesh) else {
                 continue;
             };
-            let key = GameMaterialKey {
-                file,
-                instance: Some(entity),
-            };
+            let Some(entity) = key.instance else { continue };
             let (Some(values), Some(cached)) = (
                 frame.material_params.get(&entity),
-                self.materials.get(&file),
+                self.materials.get(&key.file),
             ) else {
                 continue;
             };
@@ -269,6 +268,7 @@ impl GameMaterialPipelines {
         let layouts = self
             .factory
             .layouts(device, bind_layout.as_ref().unwrap_or(&self.base_layout));
+        let active_textures = [rigid.active_textures(), skinned.active_textures()];
         let shaders = [rigid, skinned].map(|shader| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("phi_game_material_shader"),
@@ -293,6 +293,7 @@ impl GameMaterialPipelines {
             texture,
             parameters,
             bind_layout,
+            active_textures,
         })
     }
 
@@ -325,10 +326,17 @@ impl GameMaterialPipelines {
 
     pub(super) fn binding_data(&self, key: GameMaterialKey) -> Option<MaterialBindingData<'_>> {
         let (pipelines, params) = self.prepared(key)?;
+        let active = pipelines.active_textures[usize::from(key.skinned)];
         Some(MaterialBindingData {
             layout: pipelines.bind_layout.as_ref()?,
             schema: &pipelines.parameters,
             params,
+            // A declared slot that the shader cannot read must bind the fallback view.
+            textures: std::array::from_fn(|index| {
+                active[index]
+                    .then_some(params.packed.textures[index])
+                    .flatten()
+            }),
         })
     }
 
@@ -338,7 +346,7 @@ impl GameMaterialPipelines {
     ) -> [Option<TextureLink>; MaterialShaderLayout::TEXTURE_COUNT] {
         key.and_then(|key| self.binding_data(key))
             .map_or([None; MaterialShaderLayout::TEXTURE_COUNT], |data| {
-                data.params.packed.textures
+                data.textures
             })
     }
 }

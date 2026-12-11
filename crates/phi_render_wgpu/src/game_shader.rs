@@ -25,6 +25,7 @@ pub enum ShaderUse {
 pub struct ComposedShader {
     wgsl: String,
     material_layout: MaterialShaderLayout,
+    active_textures: [bool; MaterialShaderLayout::TEXTURE_COUNT],
 }
 
 impl ComposedShader {
@@ -34,6 +35,10 @@ impl ComposedShader {
 
     pub fn material_layout(&self) -> &MaterialShaderLayout {
         &self.material_layout
+    }
+
+    pub(crate) fn active_textures(&self) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
+        self.active_textures
     }
 }
 
@@ -155,7 +160,7 @@ pub fn compose_game_shader(
             .compile_module(&module_path("game", &["material"]))
             .map_err(|error| diagnostics.composition_error(error))?;
         let map = game.sourcemap.as_ref();
-        let module = checked_module(&game.to_string(), map, &diagnostics)?;
+        let (module, _) = checked_module(&game.to_string(), map, &diagnostics)?;
         compiler.options.keep_main = false;
         compiler.options.mangle_main = false;
         Some(material_layout(&module, map, &diagnostics)?)
@@ -169,7 +174,7 @@ pub fn compose_game_shader(
         .map_err(|error| diagnostics.composition_error(error))?;
     let wgsl = composed.to_string();
     let map = composed.sourcemap.as_ref();
-    let module = checked_module(&wgsl, map, &diagnostics)?;
+    let (module, info) = checked_module(&wgsl, map, &diagnostics)?;
     let material_layout = match layout {
         Some(layout) => layout,
         None => material_layout(&module, map, &diagnostics)?,
@@ -177,6 +182,7 @@ pub fn compose_game_shader(
     Ok(ComposedShader {
         wgsl,
         material_layout,
+        active_textures: crate::material_reflection::active_textures(&module, &info),
     })
 }
 
@@ -197,7 +203,7 @@ fn checked_module(
     wgsl: &str,
     map: Option<&BasicSourceMap>,
     diagnostics: &ShaderDiagnostics<'_>,
-) -> Result<naga::Module, ShaderError> {
+) -> Result<(naga::Module, naga::valid::ModuleInfo), ShaderError> {
     let module = naga::front::wgsl::parse_str(wgsl).map_err(|error| {
         diagnostics.validation_error(
             wgsl,
@@ -206,7 +212,7 @@ fn checked_module(
             error.message().to_owned(),
         )
     })?;
-    naga::valid::Validator::new(
+    let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::empty(),
     )
@@ -226,5 +232,5 @@ fn checked_module(
             message,
         )
     })?;
-    Ok(module)
+    Ok((module, info))
 }

@@ -118,6 +118,19 @@ pub(crate) fn solid_map(
 pub(crate) struct GameMaterialKey {
     pub(crate) file: Handle<GameMaterial>,
     pub(crate) instance: Option<Entity>,
+    pub(crate) skinned: bool,
+}
+
+impl GameMaterialKey {
+    pub(crate) fn for_mesh(frame: &FrameDesc, mesh: &MeshInstanceDesc) -> Option<Self> {
+        Some(Self {
+            file: mesh.material.file?,
+            instance: mesh
+                .entity
+                .filter(|entity| frame.material_params.contains_key(entity)),
+            skinned: mesh.skin.is_some(),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -128,18 +141,11 @@ pub(crate) struct DrawMaterial {
 
 impl DrawMaterial {
     pub(crate) fn for_mesh(frame: &FrameDesc, mesh: &MeshInstanceDesc, visible: bool) -> Self {
-        let game = visible
-            .then_some(mesh.material.file)
-            .flatten()
-            .map(|file| GameMaterialKey {
-                file,
-                instance: mesh
-                    .entity
-                    .filter(|entity| frame.material_params.contains_key(entity)),
-            });
         Self {
             maps: MaterialMaps::from(mesh.material),
-            game,
+            game: visible
+                .then(|| GameMaterialKey::for_mesh(frame, mesh))
+                .flatten(),
         }
     }
 }
