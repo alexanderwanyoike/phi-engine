@@ -53,11 +53,9 @@ fn vertex(input: Vertex) -> Vertex {
 fn a_vertex_error_in_the_shadow_variant_falls_back_in_every_pass() {
     const SOURCE: &str = r#"import phi::material::hooks::{Surface, SurfaceInput, Vertex};
 
+@if(shadow_depth)
 fn vertex(input: Vertex) -> Vertex {
-    @if(shadow_depth)
     return input.position;
-    @else
-    return input;
 }
 
 fn surface(input: SurfaceInput) -> Surface {
@@ -76,12 +74,15 @@ fn surface(input: SurfaceInput) -> Surface {
         HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
     let actual = renderer.render_to_rgba8(&game, None).unwrap();
     let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
-    assert_eq!(actual, expected);
+    assert!(
+        actual == expected,
+        "the invalid depth variant used the game material"
+    );
     let states = renderer.material_states();
     let Some(MaterialState::Failed(error)) = states.get(&path) else {
         panic!("expected a material error: {states:?}");
     };
     assert_eq!(error.file.to_string(), SHADER);
     assert_eq!(error.function.as_deref(), Some("vertex"), "{error}");
-    assert_eq!(error.line.map(|line| line.get()), Some(3), "{error}");
+    assert_eq!(error.line.map(|line| line.get()), Some(4), "{error}");
 }
