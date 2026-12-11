@@ -116,12 +116,14 @@ If the change affects the game interface or the scripts, also check the frame ti
 cargo bench --locked -p phi_engine --bench hud_frame_time
 ```
 
-If the change can make frames faster or slower, measure the frame time of the example games and of a stress scene of 1,000 entities. Run the bench on `dev` and on your branch, in turns, on the same computer and in the same power mode, at least three times each. Put the fps of both in the PR. The checksum is a hash of all transforms at the end. If it is not the same on both branches, the change made the games do something different:
+If the change can make frames faster or slower, measure the frame time with the bench. It runs the example games and a stress scene of 1,000 entities. Run it on `dev` and on your branch in turns, at least three times each. Use the same computer and the same power mode. Put the fps of both branches in the PR. Run the bench with these commands:
 
 ```bash
 cargo bench --locked -p phi_engine --bench frame_time
 cargo bench --locked -p phi_engine --bench frame_time -- stress_1000
 ```
+
+The checksum is a hash of all transforms at the end. If the checksums are different, the change made the games do something different.
 
 Also complete the checks in [AGENTS.md](AGENTS.md) that apply to the change. Use the feature as a user would. For a visual change, put screenshots of the result in the **Tested** section of the PR. Use image URLs that all reviewers can open.
 
