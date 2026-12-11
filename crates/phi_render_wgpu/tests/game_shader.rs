@@ -1,0 +1,100 @@
+#![cfg(not(target_arch = "wasm32"))]
+
+use phi_asset::AssetPath;
+use phi_render::RenderLevel;
+use phi_render_wgpu::game_shader::{compose_game_shader, ShaderUse};
+use phi_scene::GameShaderSource;
+
+const SHADER: &str = "assets/shaders/stone.wesl";
+const SURFACE: &str = r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+
+fn surface(input: SurfaceInput) -> Surface {
+    var s = input.surface;
+    s.albedo = vec4<f32>(0.125, 0.625, 0.375, 1.0);
+    return s;
+}
+"#;
+
+fn shader(source: &str) -> GameShaderSource {
+    GameShaderSource::from_bytes(&AssetPath::new(SHADER).unwrap(), source.as_bytes()).unwrap()
+}
+
+#[test]
+fn a_surface_hook_composes_for_both_gpu_levels_and_mesh_layouts() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        for skinned in [false, true] {
+            let composed =
+                compose_game_shader(&shader(SURFACE), ShaderUse::Forward { skinned }, level)
+                    .unwrap();
+            assert!(!composed.wgsl().is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_shader_without_a_surface_hook_uses_the_default() {
+    let composed = compose_game_shader(
+        &shader("// Use the default material hooks."),
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Standard,
+    )
+    .unwrap();
+    assert!(!composed.wgsl().is_empty());
+}
+
+#[test]
+fn a_shader_syntax_error_gives_the_game_file_and_line() {
+    let error = compose_game_shader(
+        &shader("// A comment.\nfn surface( {"),
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Full,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains(&format!("{SHADER}:2:")), "{error}");
+}
+
+#[test]
+fn a_surface_hook_with_the_wrong_signature_has_a_clear_error() {
+    let error = compose_game_shader(
+        &shader("fn surface(x: f32) -> f32 { return x; }"),
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Standard,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains(SHADER), "{error}");
+    assert!(
+        error.contains("fn surface") && error.contains("SurfaceInput") && error.contains("Surface"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_type_error_in_a_helper_gives_the_original_function() {
+    let source = r#"import phi::material::hooks::{Surface, SurfaceInput};
+
+fn paint(c: vec4<f32>) -> vec4<f32> {
+    return c + vec3<f32>(1.0);
+}
+
+fn surface(s: SurfaceInput) -> Surface {
+    var out = s.surface;
+    out.albedo = paint(out.albedo);
+    return out;
+}
+"#;
+    let error = compose_game_shader(
+        &shader(source),
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Full,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains(SHADER), "{error}");
+    assert!(
+        error.contains("fn paint") && error.contains("line 3"),
+        "{error}"
+    );
+}
