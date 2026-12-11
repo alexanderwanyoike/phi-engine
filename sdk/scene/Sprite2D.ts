@@ -1,3 +1,4 @@
+import { checkImagePath } from '../assets/checkImagePath';
 import type { ImagePath } from '../assets/ImagePath';
 import { Color } from '../math/Color';
 import { imageSize } from '../runtime/ImageSizes';
@@ -14,19 +15,7 @@ export type Sprite2DOptions = Partial<
 >;
 
 function checkedImage(path: unknown): string | null {
-  if (path === null) return null;
-  if (
-    typeof path !== 'string' ||
-    !path.startsWith('assets/') ||
-    !/\/[^/]+\.(png|jpg|jpeg)$/i.test(path) ||
-    ['#', ':', '\\', '\0'].some((character) => path.includes(character)) ||
-    path.split('/').some((part) => part === '' || part === '.' || part === '..')
-  ) {
-    throw new Error(
-      `Sprite2D.image needs a PNG or JPEG path, such as assets/images/hero.png. It got ${JSON.stringify(path)}.`,
-    );
-  }
-  return path;
+  return path === null ? null : checkImagePath('Sprite2D.image', path);
 }
 
 function checkRegion(region: ImageRegion, image: string | null, requireReady = true): ImageRegion {

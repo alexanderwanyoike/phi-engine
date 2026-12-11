@@ -1,6 +1,5 @@
 import { Element } from './Element';
 import { finiteColor } from './finiteColor';
-import { finiteNumber } from './finiteNumber';
 import { Color } from '../math/Color';
 import { copyTextureLink, wireTextureLink, type TextureLink } from '../render/TextureLink';
 import type { WireValue } from './WireValue';
@@ -15,11 +14,11 @@ export interface ImageOptions {
 }
 
 function positiveSize(property: string, value: number): number {
-  const size = finiteNumber(property, value);
-  if (size <= 0) {
-    throw new Error(`${property} needs a size above 0. It got ${size}.`);
+  const size = Math.fround(value);
+  if (!Number.isFinite(value) || !Number.isFinite(size) || size <= 0) {
+    throw new RangeError(`${property} needs a finite size above 0, such as 160. It got ${value}.`);
   }
-  return size;
+  return value;
 }
 
 /** An image file or a render texture in a box. */
