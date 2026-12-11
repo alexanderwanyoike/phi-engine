@@ -95,3 +95,19 @@ fn lists_texture_sizes_and_active_cameras_in_draw_order() {
         .unwrap_err();
     assert_eq!(error.code, INVALID_PARAMS);
 }
+
+#[test]
+fn an_empty_project_lists_no_textures_at_the_actual_headless_level() {
+    use phi_render::{RenderPreference, RenderSettings};
+
+    let mut app = App::new();
+    app.insert_resource(RenderSettings {
+        level: RenderPreference::Basic,
+    });
+    let mut rpc = RpcDispatcher::new(96, 64, ProjectFolder::new(std::env::temp_dir()));
+    assert_eq!(
+        rpc.dispatch(&mut app, "render.textures", json!({}))
+            .unwrap(),
+        json!({"level":"basic","textures":[]})
+    );
+}

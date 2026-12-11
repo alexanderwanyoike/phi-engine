@@ -67,3 +67,103 @@ fn capture_saves_the_named_texture_after_the_scene_tone_map() {
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }
+
+#[test]
+fn a_scaled_texture_capture_follows_the_window_without_changing_main_capture_size() {
+    use phi_render::{RenderInfo, RenderLevel};
+    use phi_ui::UiViewport;
+
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("scaled_texture_capture_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut app = App::new();
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Scale(0.5))].into()).unwrap();
+    let target = textures.get("view").unwrap().0;
+    app.insert_resource(textures)
+        .insert_resource(RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "window adapter".to_owned(),
+        })
+        .insert_resource(UiViewport::new(401, 201, 1.0));
+    let camera = app.world.spawn();
+    app.world.insert_component(camera, Transform2D::default());
+    app.world
+        .insert_component(camera, TextureCamera2D::new(target));
+    let mut rpc = RpcDispatcher::new(96, 64, ProjectFolder::new(&folder));
+    for (window, size) in [((401, 201), (201, 101)), ((321, 181), (161, 91))] {
+        app.world
+            .get_resource_mut::<UiViewport>()
+            .unwrap()
+            .resize(window.0, window.1, 1.0);
+        let list = rpc
+            .dispatch(&mut app, "render.textures", json!({}))
+            .unwrap();
+        let capture = rpc
+            .dispatch(
+                &mut app,
+                "render.capture",
+                json!({"file_name":"view.png","render_texture":"view"}),
+            )
+            .unwrap();
+        assert_eq!(list["level"], "standard");
+        assert_eq!(list["textures"][0]["width"], size.0);
+        assert_eq!(list["textures"][0]["height"], size.1);
+        assert_eq!(capture["width"], size.0);
+        assert_eq!(capture["height"], size.1);
+        assert_eq!(
+            image::image_dimensions(capture["saved_path"].as_str().unwrap()).unwrap(),
+            size
+        );
+    }
+    let main = rpc.dispatch(&mut app, "render.capture", json!({})).unwrap();
+    assert_eq!(main["width"], 96);
+    assert_eq!(main["height"], 64);
+    assert!(main.get("render_texture").is_none());
+    assert_eq!(
+        image::image_dimensions(main["saved_path"].as_str().unwrap()).unwrap(),
+        (96, 64)
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_wrong_texture_name_or_basic_capture_does_not_make_a_file() {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("texture_capture_errors_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut app = App::new();
+    let textures = RenderTextures::new(
+        [
+            ("map".to_owned(), RenderTextureSize::Pixels(64, 32)),
+            ("portal".to_owned(), RenderTextureSize::Scale(0.5)),
+        ]
+        .into(),
+    )
+    .unwrap();
+    app.insert_resource(textures)
+        .insert_resource(RenderSettings {
+            level: RenderPreference::Basic,
+        });
+    let mut rpc = RpcDispatcher::new(96, 64, ProjectFolder::new(&folder));
+    let unknown = rpc
+        .dispatch(
+            &mut app,
+            "render.capture",
+            json!({"render_texture":"missing"}),
+        )
+        .unwrap_err();
+    for name in ["missing", "map", "portal"] {
+        assert!(unknown.contains(name), "{unknown}");
+    }
+    let basic = rpc
+        .dispatch(&mut app, "render.capture", json!({"render_texture":"map"}))
+        .unwrap_err();
+    assert_eq!(basic, "Basic does not draw render textures");
+    let wrong = rpc
+        .dispatch_with_code(&mut app, "render.capture", json!({"render_texture":4}))
+        .unwrap_err();
+    assert_eq!(wrong.code, phi_rpc::INVALID_PARAMS);
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
