@@ -142,8 +142,15 @@ fn sample_animator<'a>(
 ) -> Result<Option<Transform3D>, Failure<'a>> {
     let mut pose = sample_playback(&animator.base, target, target.rest, 1.0, fraction, lookup)?;
     for layer in animator.layers() {
+        if !layer.mask().contains(target.path) {
+            continue;
+        }
         let weight = fraction.map_or(layer.weight(), |fraction| layer.render_weight(fraction));
-        if weight == 0.0 || !layer.mask().contains(target.path) {
+        if weight == 0.0 {
+            // With no base clip, the bone must not keep the last pose of the layer.
+            if pose.is_none() && (layer.playback.is_active() || layer.playback.has_ended()) {
+                pose = Some(target.rest);
+            }
             continue;
         }
         let below = pose.unwrap_or(target.rest);
