@@ -300,6 +300,16 @@ fn rpc_request(
     })
 }
 
+fn rpc_command(
+    command: &str,
+    args: &[&str],
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    match command {
+        "play-clip" | "clip-state" => animation_rpc::request(command, args),
+        _ => rpc_request(command, args.first().copied()),
+    }
+}
+
 /// Reads the session of the game that uses RPC for this project.
 fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
     // A different program can use the port of a game that stopped. Only a game holds the lock.
@@ -323,11 +333,7 @@ fn handle_rpc(args: &[String]) {
     };
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        let request = match cmd {
-            "play-clip" | "clip-state" => animation_rpc::request(cmd, &rest[1..]),
-            _ => rpc_request(cmd, rest.get(1).copied()),
-        };
-        request.unwrap_or_else(|error| {
+        rpc_command(cmd, &rest[1..]).unwrap_or_else(|error| {
             eprintln!("{error}");
             print_usage();
             std::process::exit(1);
