@@ -36,8 +36,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     println!(
-        "{:<20} {:>8} {:>10} {:>12} {:>9}  checksum",
-        "scene", "entities", "median fps", "90th pct fps", "median"
+        "{:<20} {:>8} {:>10} {:>10} {:>10}  checksum",
+        "scene", "entities", "median fps", "median", "90th pct"
     );
     for scene in scenes {
         if !only.is_empty() && !only.iter().any(|name| name == scene.name) {
@@ -58,12 +58,12 @@ fn main() -> ExitCode {
         frames.sort_unstable();
         let median = percentile(&frames, 0.5);
         println!(
-            "{:<20} {:>8} {:>10.0} {:>12.0} {:>9.2?}  {:016x}",
+            "{:<20} {:>8} {:>10.0} {:>10.2?} {:>10.2?}  {:016x}",
             scene.name,
             app.world.entities().len(),
             fps(median),
-            fps(percentile(&frames, 0.9)),
             median,
+            percentile(&frames, 0.9),
             transform_checksum(&app.world),
         );
     }
