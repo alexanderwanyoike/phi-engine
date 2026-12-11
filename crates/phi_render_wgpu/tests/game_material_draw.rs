@@ -156,6 +156,44 @@ fn surface( {",
 }
 
 #[test]
+fn asset_load_errors_remain_visible_in_the_game_material_states() {
+    let path = AssetPath::new(MATERIAL).unwrap();
+    let link = format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    for (material, shader, failed_file) in [
+        (None, None, MATERIAL),
+        (Some(b"{".as_slice()), None, MATERIAL),
+        (Some(link.as_bytes()), None, SHADER),
+        (Some(link.as_bytes()), Some(b"\xff".as_slice()), SHADER),
+    ] {
+        let reader = MemoryReader::default();
+        if let Some(bytes) = material {
+            reader.insert(MATERIAL, bytes.to_vec()).unwrap();
+        }
+        if let Some(bytes) = shader {
+            reader.insert(SHADER, bytes.to_vec()).unwrap();
+        }
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GameMaterialLoader);
+        server.hold([path.clone()]);
+        server.complete_held().unwrap();
+        let mut world = World::new();
+        world.insert_resource(server);
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        let states = renderer.material_states();
+        let state = states.get(&path).expect("the material load failed");
+        let detail = format!("{state:?}");
+        assert!(
+            detail.contains("Failed") && detail.contains(failed_file),
+            "{detail}"
+        );
+    }
+}
+
+#[test]
 fn basic_draws_the_builtin_values_and_reports_each_game_material_once() {
     use phi_render_cpu::CpuRenderer;
     use std::{
