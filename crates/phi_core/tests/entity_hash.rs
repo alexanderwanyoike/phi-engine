@@ -3,7 +3,7 @@
 use std::any::TypeId;
 use std::hash::BuildHasher;
 
-use phi_core::{Entity, EntityHash, EntityHashMap, TypeIdMap};
+use phi_core::{Entity, EntityHashMap, TypeIdMap};
 
 #[test]
 fn an_entity_hashes_to_its_bits_times_the_fibonacci_constant() {
@@ -12,7 +12,7 @@ fn an_entity_hashes_to_its_bits_times_the_fibonacci_constant() {
         generation: 3,
     };
     assert_eq!(
-        EntityHash.hash_one(entity),
+        EntityHashMap::<()>::default().hasher().hash_one(entity),
         entity.to_u64().wrapping_mul(0x9e37_79b9_0000_0001)
     );
 }

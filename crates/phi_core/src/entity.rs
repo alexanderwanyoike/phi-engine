@@ -28,7 +28,7 @@ impl Entity {
 }
 
 impl Hash for Entity {
-    // One u64 write, which `EntityHasher` needs.
+    // One u64 write, as in the `Entity` hash of Bevy, which `EntityHasher` needs.
     #[inline]
     fn hash<H: Hasher>(&self, state: &mut H) {
         state.write_u64(self.to_u64());

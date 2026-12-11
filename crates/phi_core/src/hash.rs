@@ -1,9 +1,10 @@
 //! Fast hashers for the maps of the world, from Bevy (MIT OR Apache-2.0):
-//! `EntityHash` from `bevy_ecs/src/entity/hash.rs` and `NoOpHash` from
-//! `bevy_platform/src/hash.rs`. See THIRD_PARTY.md.
+//! `EntityHash` from `bevy_ecs/src/entity/hash.rs`, `NoOpHash` from
+//! `bevy_platform/src/hash.rs` and `TypeIdMap` from `bevy_utils/src/map.rs`. See
+//! THIRD_PARTY.md. Other crates use only the maps, so that the hashers can change.
 
 use std::any::TypeId;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 
 use crate::Entity;
@@ -20,7 +21,8 @@ impl BuildHasher for EntityHash {
     }
 }
 
-/// A hash for [`Entity`] keys only. It panics for a key with other than one `u64` field.
+/// A hash for keys that write one `u64`, such as [`Entity`]. It panics on a byte write, and it
+/// keeps only the last `u64` write, so a key with two entities hashes badly.
 #[derive(Debug, Default)]
 pub struct EntityHasher {
     hash: u64,
@@ -39,7 +41,7 @@ impl Hasher for EntityHasher {
     #[inline]
     fn write_u64(&mut self, bits: u64) {
         // The high 32 bits are 1/phi for Fibonacci hashing, which spreads the index into the
-        // high bits that hashbrown uses for its SIMD probe. The low 32 bits keep the index, so
+        // high bits that hashbrown uses for its SIMD probe on 64-bit targets. The low 32 bits keep the index, so
         // entities that spawn together stay near each other in the table. The constant has a
         // modular inverse, so two entities never get one hash.
         const UPPER_PHI: u64 = 0x9e37_79b9_0000_0001;
@@ -83,9 +85,6 @@ impl Hasher for NoOpHasher {
 
 /// A map with [`Entity`] keys.
 pub type EntityHashMap<V> = HashMap<Entity, V, EntityHash>;
-
-/// A set of [`Entity`] values.
-pub type EntityHashSet = HashSet<Entity, EntityHash>;
 
 /// A map with [`TypeId`] keys.
 pub type TypeIdMap<V> = HashMap<TypeId, V, NoOpHash>;
