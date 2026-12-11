@@ -346,6 +346,9 @@ impl RpcDispatcher {
                     .get_resource::<phi_scene::RenderTextures>()
                     .unwrap_or(&textures);
                 document
+                    .validate_texture_cameras(textures)
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
                     .validate_texture_links(textures)
                     .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 document

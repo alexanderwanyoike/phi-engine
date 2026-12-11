@@ -193,7 +193,13 @@ impl Pass3D {
         };
         for view in &frame.views {
             let (width, height) = targets.get(view.target)?.size();
-            let projection = view.camera.projection(width as f32 / height as f32);
+            let projection = match view.projection(width as f32 / height as f32) {
+                Ok(projection) => projection,
+                Err(error) => {
+                    tracing::warn!(entity = ?view.entity, %error, "Skip texture camera");
+                    continue;
+                }
+            };
             let batches = MeshBatches::prepare(
                 frame,
                 &self.meshes,

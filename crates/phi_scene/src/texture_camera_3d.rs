@@ -2,7 +2,8 @@ use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Camera3D, LayerMask, RenderTextureId, RenderTextures, ViewLayerNames, ViewLayerSelection,
+    Camera3D, ClipPlane, ClipPlaneError, LayerMask, RenderTextureId, RenderTextures,
+    ViewLayerNames, ViewLayerSelection,
 };
 
 /// The contents of a texture view before it draws meshes.
@@ -43,6 +44,8 @@ pub struct TextureCamera<T, L = LayerMask> {
         skip_serializing_if = "crate::view_layer_selection::is_default"
     )]
     pub layers: L,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip_plane: Option<ClipPlane>,
 }
 
 /// An entity camera looks down its local -Z axis and draws into a named render texture.
@@ -77,13 +80,14 @@ impl<T, L> TextureCamera<T, L> {
             far: self.far,
             clear: self.clear,
             layers,
+            clip_plane: self.clip_plane,
         }
     }
 
-    /// Checks the perspective limits.
+    /// Checks the perspective limits and clip plane.
     ///
     /// # Errors
-    /// Gives an error for a non-finite or out-of-range field of view or clipping distance.
+    /// Gives an error for invalid perspective limits or an invalid clip plane.
     pub fn validate_projection(&self) -> Result<(), TextureCameraError> {
         if !(self.fov_y_degrees > 0.0 && self.fov_y_degrees < 180.0) {
             return Err(TextureCameraError::FieldOfView(self.fov_y_degrees));
@@ -97,6 +101,9 @@ impl<T, L> TextureCamera<T, L> {
                 near: self.near,
                 far: self.far,
             });
+        }
+        if let Some(plane) = self.clip_plane {
+            plane.unit_normal()?;
         }
         Ok(())
     }
@@ -114,6 +121,7 @@ impl TextureCamera3D {
             far: far(),
             clear: CameraClear::Sky,
             layers: LayerMask::default(),
+            clip_plane: None,
         }
     }
 
@@ -158,6 +166,8 @@ impl TextureCamera3DFile {
 pub enum TextureCameraError {
     #[error(transparent)]
     ViewLayer(#[from] crate::ViewLayerError),
+    #[error(transparent)]
+    ClipPlane(#[from] ClipPlaneError),
     #[error("unknown render texture {name:?}. Known names: {known:?}")]
     UnknownTarget { name: String, known: Vec<String> },
     #[error("render texture ID {0} has no project name")]

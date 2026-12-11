@@ -30,12 +30,16 @@ impl CameraProjection {
 }
 
 impl Camera3DDesc {
+    pub(crate) fn view(&self) -> Mat4 {
+        Mat4::look_at_rh(self.position, self.target, self.up)
+    }
+
     /// Calculates the perspective and frustum for the target aspect ratio.
     pub fn projection(&self, aspect: f32) -> CameraProjection {
         let aspect = aspect.max(0.1);
         let fov = self.fov_y_degrees.to_radians();
         CameraProjection {
-            view: Mat4::look_at_rh(self.position, self.target, self.up),
+            view: self.view(),
             projection: Mat4::perspective_rh(fov, aspect, self.near, self.far),
             aspect,
             tangent: (fov * 0.5).tan(),
