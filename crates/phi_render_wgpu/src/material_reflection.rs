@@ -1,35 +1,30 @@
 use std::collections::BTreeSet;
 
 use naga::{AddressSpace, ImageClass, ImageDimension, Scalar, ScalarKind, TypeInner, VectorSize};
-use phi_render::{MaterialParamSlot, MaterialShaderLayout, MaterialUniformType, ShaderError};
-use wesl::sourcemap::{BasicSourceMap, SourceMap};
+use phi_render::{MaterialParamSlot, MaterialShaderLayout, MaterialUniformType};
 
-use super::{engine_modules::module_path, ShaderDiagnostics};
+pub(crate) struct MaterialReflectionError {
+    pub(crate) declaration: String,
+    pub(crate) message: String,
+}
 
-pub(super) fn material_layout(
+pub(crate) fn material_layout<'a>(
     module: &naga::Module,
-    map: Option<&BasicSourceMap>,
-    diagnostics: &ShaderDiagnostics<'_>,
-) -> Result<MaterialShaderLayout, ShaderError> {
-    let game = module_path("game", &["material"]);
+    source_name: impl Fn(&str) -> Option<&'a str>,
+) -> Result<MaterialShaderLayout, MaterialReflectionError> {
     let mut layout = MaterialShaderLayout::default();
     let mut bindings = BTreeSet::new();
     for (_, variable) in module.global_variables.iter() {
         let Some(binding) = variable.binding else {
             continue;
         };
-        let Some(declaration) = variable
-            .name
-            .as_deref()
-            .and_then(|name| map.and_then(|map| map.item(name)))
-        else {
+        let Some(declaration) = variable.name.as_deref().and_then(&source_name) else {
             continue;
         };
-        if declaration.path != game {
-            continue;
-        }
-        let error =
-            |message: String| diagnostics.declaration_error(&declaration.name, None, message);
+        let error = |message| MaterialReflectionError {
+            declaration: declaration.to_owned(),
+            message,
+        };
         if binding.group != MaterialShaderLayout::GROUP {
             return Err(error("game bindings use group 3".to_owned()));
         }
@@ -78,7 +73,7 @@ pub(super) fn material_layout(
                 ) {
                     return Err(error(format!("binding {binding} needs texture_2d<f32>")));
                 }
-                let name = parameter_name(&declaration.name);
+                let name = parameter_name(declaration);
                 add_parameter(&mut layout, name, MaterialParamSlot::Texture { binding })
                     .map_err(error)?;
             }

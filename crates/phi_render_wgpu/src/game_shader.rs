@@ -2,14 +2,13 @@
 
 mod diagnostics;
 mod engine_modules;
-mod reflection;
 
 use std::{borrow::Cow, error::Error as _};
 
 pub use phi_render::ShaderError;
 use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
-use wesl::sourcemap::BasicSourceMap;
+use wesl::sourcemap::{BasicSourceMap, SourceMap};
 use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
 
 use diagnostics::{syntax_error, ShaderDiagnostics};
@@ -159,7 +158,7 @@ pub fn compose_game_shader(
         let module = checked_module(&game.to_string(), map, &diagnostics)?;
         compiler.options.keep_main = false;
         compiler.options.mangle_main = false;
-        Some(reflection::material_layout(&module, map, &diagnostics)?)
+        Some(material_layout(&module, map, &diagnostics)?)
     } else {
         None
     };
@@ -173,12 +172,25 @@ pub fn compose_game_shader(
     let module = checked_module(&wgsl, map, &diagnostics)?;
     let material_layout = match layout {
         Some(layout) => layout,
-        None => reflection::material_layout(&module, map, &diagnostics)?,
+        None => material_layout(&module, map, &diagnostics)?,
     };
     Ok(ComposedShader {
         wgsl,
         material_layout,
     })
+}
+
+fn material_layout(
+    module: &naga::Module,
+    map: Option<&BasicSourceMap>,
+    diagnostics: &ShaderDiagnostics<'_>,
+) -> Result<MaterialShaderLayout, ShaderError> {
+    let game = module_path("game", &["material"]);
+    crate::material_reflection::material_layout(module, |name| {
+        let declaration = map?.item(name)?;
+        (declaration.path == game).then_some(declaration.name.as_str())
+    })
+    .map_err(|error| diagnostics.declaration_error(&error.declaration, None, error.message))
 }
 
 fn checked_module(
