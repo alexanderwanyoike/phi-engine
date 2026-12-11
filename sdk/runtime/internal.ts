@@ -39,3 +39,4 @@ export const setTransformOwner = Symbol('setTransformOwner');
 export const markChanged = Symbol('markChanged');
 export const markEntityChanged = Symbol('markEntityChanged');
 export const watchEntity = Symbol('watchEntity');
+export const componentAttached = Symbol('componentAttached');

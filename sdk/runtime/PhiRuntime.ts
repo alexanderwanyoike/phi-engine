@@ -48,6 +48,7 @@ import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import {
   attachComponent,
+  componentAttached,
   componentName,
   markEntityChanged,
   markEntityDestroyed,
@@ -312,10 +313,19 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   /** Entities whose engine data a script got. flush compares them in each phase. */
   private readonly watchedEntities = new Set<RuntimeEntity>();
 
-  /** The position of each entity in `entities`, which is the order of the sync commands. */
+  /**
+   * The position of each entity in `entities`, which is the order of the sync commands and of
+   * the hook passes.
+   */
   private readonly creationOrder = new WeakMap<RuntimeEntity, number>();
 
   private nextCreationOrder = 0;
+
+  /**
+   * The entities with components, in creation order. The hook passes visit only these. An entity
+   * that left `entities` stays here until the next snapshot.
+   */
+  private scriptedEntities: RuntimeEntity[] = [];
 
   private pendingCommands: OutCommand[] = [];
 
@@ -1015,6 +1025,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     if (order === undefined) this.nextCreationOrder += 1;
     this.entities.set(entity.id, entity);
     this.changedEntities.add(entity);
+    if (entity.components.length > 0) this.insertScripted(entity);
   }
 
   [markEntityChanged](entity: RuntimeEntity): void {
@@ -1023,6 +1034,39 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   [watchEntity](entity: RuntimeEntity): void {
     this.watchedEntities.add(entity);
+  }
+
+  [componentAttached](entity: RuntimeEntity): void {
+    // An entity that is not in `entities` yet joins the list when the runtime adds it.
+    if (entity.components.length === 1 && this.entities.get(entity.id) === entity) {
+      this.insertScripted(entity);
+    }
+  }
+
+  /** The component list of each entity with components, in creation order. */
+  private hookSnapshot(): Map<RuntimeEntity, Component[]> {
+    this.scriptedEntities = this.scriptedEntities.filter(
+      (entity) => this.entities.get(entity.id) === entity,
+    );
+    return new Map(this.scriptedEntities.map((entity) => [entity, [...entity.components]]));
+  }
+
+  private insertScripted(entity: RuntimeEntity): void {
+    const order = this.creationIndex(entity);
+    let low = 0;
+    let high = this.scriptedEntities.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (this.creationIndex(this.scriptedEntities[middle]) <= order) low = middle + 1;
+      else high = middle;
+    }
+    this.scriptedEntities.splice(low, 0, entity);
+  }
+
+  private creationIndex(entity: RuntimeEntity): number {
+    const index = this.creationOrder.get(entity);
+    if (index === undefined) throw new Error(`Entity ${entity.id} has no creation order.`);
+    return index;
   }
 
   private destroyEntities(entities: Set<RuntimeEntity>, removedIds: number[] = []): void {
@@ -1134,6 +1178,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       this.destroyEntities(new Set(this.entities.values()));
     } finally {
       this.entities.clear();
+      this.scriptedEntities = [];
       this.sharedValues.clear();
       this.changedEntities.clear();
       this.watchedEntities.clear();
@@ -1302,9 +1347,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.
-    const active = new Map(
-      Array.from(this.entities.values(), (entity) => [entity, [...entity.components]]),
-    );
+    const active = this.hookSnapshot();
     for (const [entity, components] of active) {
       for (const comp of components) {
         if (!entity.isAlive) break;
