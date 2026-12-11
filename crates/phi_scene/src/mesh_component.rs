@@ -2,7 +2,10 @@ use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
 use phi_core::World;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{Material, Material3D, Mesh, MeshShape3D, SceneError, TextureLink, TexturePath};
+use crate::{
+    Material, Material3D, Mesh, MeshShape3D, RenderTextures, SceneError, TextureFileLink,
+    TextureLink,
+};
 
 /// Geometry of a live mesh component.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -144,7 +147,7 @@ pub struct MeshComponent<S, T = TextureLink> {
 pub type Mesh3D = MeshComponent<MeshSource3D>;
 
 /// Scene geometry names a path rather than a handle.
-pub type MeshFile = MeshComponent<MeshFileSource, TexturePath>;
+pub type MeshFile = MeshComponent<MeshFileSource, TextureFileLink>;
 
 impl Mesh3D {
     /// Makes a visible built-in mesh.
@@ -159,9 +162,15 @@ impl Mesh3D {
     pub(crate) fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
         let source = MeshFileSource::from_runtime(self.source, world)?;
         let server = world.get_resource::<AssetServer>();
-        let material = self
-            .material
-            .try_map_textures(|link| TexturePath::from_runtime(link, server))?;
+        let material = self.material.try_map_textures(|link| {
+            TextureFileLink::from_runtime(
+                link,
+                server,
+                world
+                    .get_resource::<RenderTextures>()
+                    .unwrap_or(&RenderTextures::default()),
+            )
+        })?;
         Ok(MeshFile {
             source,
             material,

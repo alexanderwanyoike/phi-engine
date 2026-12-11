@@ -127,7 +127,7 @@ impl PreparedAttachments {
                     model: attachment.model.clone(),
                 });
             }
-            let bone = model_placement_nodes(models.get(&instance.model), instance)
+            let bone = model_placement_nodes(models.get(&instance.model), instance, None)
                 .iter()
                 .position(|node| {
                     node.source_node && node.name.as_deref() == Some(attachment.bone.as_str())

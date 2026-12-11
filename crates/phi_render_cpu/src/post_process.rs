@@ -57,7 +57,7 @@ fn tone_and_grade(hdr: Vec3, u: f32, v: f32, settings: &PostProcessSettings) -> 
     color * vignette
 }
 
-fn srgb_byte(linear: f32) -> u8 {
+pub(crate) fn srgb_byte(linear: f32) -> u8 {
     let linear = linear.clamp(0.0, 1.0);
     let srgb = if linear <= 0.003_130_8 {
         linear * 12.92

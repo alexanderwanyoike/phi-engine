@@ -390,6 +390,8 @@ mesh.alphaMode = "blend";
 
 The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
 
+Scripts cannot read or change the material map links or texture mapping of a `Mesh3D`. A script change keeps the links and mapping if the mesh source stays the same. If a script changes the source, the engine removes the links and sets mesh mapping. It does not restore the old links or mapping when the script sets the old source again.
+
 Models placed in a scene or prefab file give the scripts the expanded entity tree. The model root has the optional name and tag from the file.
 
 ### Play animations
@@ -509,8 +511,8 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
-| `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap` and `PostProcessPatch` |
-| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
+| `phi-engine/render` | `Camera`, `Environment`, `PostProcess` and the types `Tonemap`, `PostProcessPatch`, `RenderTextureName`, `ViewLayerName` and `TextureLink` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 ### Image sprites
 
@@ -663,7 +665,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, and model clip names. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -693,6 +695,11 @@ declare module "phi-engine/game" {
     layers:
       | "props"
       | "world";
+    renderTextures:
+      | "portal-view";
+    viewLayers:
+      | "default"
+      | "portal";
     prefabs:
       | "prefabs/room.pfb";
     models:
@@ -761,6 +768,17 @@ export const heroMesh: MeshPath = "assets/models/hero.glb#Mesh0/Primitive0";
 // An ImagePath cannot take the step sound path.
 ```
 
+The names of render textures and view layers come from `[render_textures]` and `[render]` in `phi.toml`. The layer `default` is always present.
+
+```ts
+import type { RenderTextureName, ViewLayerName } from 'phi-engine/render';
+
+const portalTexture: RenderTextureName = 'portal-view';
+const portalLayer: ViewLayerName = 'portal';
+```
+
+A name that does not occur in the project gives a TypeScript error. Use a render texture name in an interface image. Set the view layers and texture cameras in scene and prefab files. Scripts cannot read or change the camera fields yet. A script change to the main camera position or lens keeps its layer mask. A scene sprite can show a named render texture. The current script sprite data does not expose this link. A change to its colour or other sprite fields keeps the link. A valid image path can replace it.
+
 Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
 
 ### Collision Layers
@@ -817,7 +835,7 @@ export class LevelMusic extends Component {
 
 ## Interface Elements
 
-`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon` and `Spacer` are the leaves.
+`phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon`, `Image` and `Spacer` are the leaves.
 
 ```ts
 import { Color } from "phi-engine/math";
@@ -852,6 +870,26 @@ export class StatusDisplay extends Component {
 - When the scripts reload, Rust removes all the elements that the scripts made.
 - The window title is the project name, and it does not change during a game. Show messages with `Text` elements.
 - The examples show their HUDs with these elements. See `StatusDisplay.ts` in Lampwarden, `PlayerHud.ts` in Neon Survivors and `CraftHud.ts` in Crystal Runner. Lampwarden also names the controls of `Input.lastDevice` in `ControlHelp.ts`, and shows a prompt with a bar that fills while the player holds the light button in `LightPrompt.ts`.
+
+### Images
+
+An `Image` shows an image file or a render texture. Its source is a `TextureLink` from `phi-engine/render`. Use an image path or an object with a `renderTexture` name.
+
+```ts
+import { Component } from "phi-engine/scene";
+import { Image, Layer } from "phi-engine/ui";
+
+export class MapDisplay extends Component {
+  override onStart(): void {
+    const map = new Image({ renderTexture: "minimap" }, { width: 224, height: 224 });
+    this.ui.add(new Layer({ anchor: "top-right" }, [map]));
+  }
+}
+```
+
+Declare `minimap` in `phi.toml` and set a texture camera to draw it. The Neon Survivors example uses this setup. To show a file, give an image path such as `"assets/images/hero.png"` instead. The image draws when the file is ready. Use `Assets.preload()` before a scene that must show the file at once.
+
+The width and height must be finite and above 0. The tint is a `Color` and defaults to white. Set `source`, `width`, `height` or `tint` to change the image. An unknown render texture name gives an error with the known names. On Basic, a render texture image draws only its tint.
 
 ### Buttons and Focus
 

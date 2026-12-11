@@ -211,16 +211,25 @@ impl RpcDispatcher {
                     .get_resource::<Time>()
                     .copied()
                     .unwrap_or_default();
+                let default_layers = phi_scene::ViewLayerNames::default();
+                let layers = app
+                    .world
+                    .get_resource::<phi_scene::ViewLayerNames>()
+                    .unwrap_or(&default_layers);
                 let camera2d = app
                     .world
                     .get_resource::<Camera2D>()
                     .copied()
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .to_file(layers)
+                    .map_err(|error| error.to_string())?;
                 let camera3d = app
                     .world
                     .get_resource::<Camera3D>()
                     .copied()
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .to_file(layers)
+                    .map_err(|error| error.to_string())?;
                 let post_process = app
                     .world
                     .get_resource::<PostProcessSettings>()
@@ -331,10 +340,39 @@ impl RpcDispatcher {
                     .project
                     .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
+                let textures = phi_scene::RenderTextures::default();
+                let textures = app
+                    .world
+                    .get_resource::<phi_scene::RenderTextures>()
+                    .unwrap_or(&textures);
+                document
+                    .validate_texture_cameras(textures)
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
+                    .validate_texture_links(textures)
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
+                    .check_prefabs(
+                        app.world
+                            .get_resource::<phi_scene::PrefabLibrary>()
+                            .unwrap_or(&phi_scene::PrefabLibrary::default()),
+                        app.world
+                            .get_resource::<phi_scene::CollisionLayerNames>()
+                            .unwrap_or(&phi_scene::CollisionLayerNames::default()),
+                        textures,
+                    )
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
+                    .validate_view_layers(
+                        app.world
+                            .get_resource::<phi_scene::ViewLayerNames>()
+                            .unwrap_or(&phi_scene::ViewLayerNames::default()),
+                    )
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
-                    .map_err(|error| error.to_string())?;
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 app.world
                     .insert_resource(phi_scene::SceneSourcePath(path.to_owned()));
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))

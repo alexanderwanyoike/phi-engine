@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::components::{
-    Camera2D, Camera3D, Material3D, Mesh3D, MeshShape3D, PointLight, PostProcessSettings, Shape2D,
-    Sprite2D,
+    Camera2D, Camera2DFile, Camera3D, Camera3DFile, Material3D, Mesh3D, MeshShape3D, PointLight,
+    PostProcessSettings, Shape2D, Sprite2D,
 };
 use crate::{
     animation_command, collider_command, despawn_tree, invertible_parent_transform_3d, set_parent,
@@ -240,12 +240,18 @@ pub enum SceneCommandResult {
     Despawned { id: u64 },
     PostProcessUpdated(PostProcessSettings),
     EnvironmentUpdated(Environment),
-    Camera2DUpdated(Camera2D),
-    Camera3DUpdated(Camera3D),
+    Camera2DUpdated(Camera2DFile),
+    Camera3DUpdated(Camera3DFile),
 }
 
 #[derive(Debug, Error)]
 pub enum SceneError {
+    #[error(transparent)]
+    TextureLink(#[from] crate::TextureLinkError),
+    #[error(transparent)]
+    TextureCamera(#[from] crate::TextureCameraError),
+    #[error(transparent)]
+    ViewLayer(#[from] crate::ViewLayerError),
     #[error(transparent)]
     BoneAttachment(#[from] crate::BoneAttachmentError),
     #[error("entity {entity} is under imported node {parent}, which is not a bone of its live model tree")]
@@ -627,7 +633,10 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::EnvironmentUpdated(*environment))
         }
         SceneCommand::SetCamera2D { x, y, half_height } => {
-            let cam = world.resource_or_default::<Camera2D>();
+            let mut cam = world
+                .get_resource::<Camera2D>()
+                .copied()
+                .unwrap_or_default();
             if let Some(x) = x {
                 cam.position.x = x;
             }
@@ -637,14 +646,23 @@ pub fn apply_scene_command(
             if let Some(hh) = half_height {
                 cam.half_height = hh.max(0.5);
             }
-            Ok(SceneCommandResult::Camera2DUpdated(*cam))
+            let file = cam.to_file(
+                world
+                    .get_resource::<crate::ViewLayerNames>()
+                    .unwrap_or(&crate::ViewLayerNames::default()),
+            )?;
+            world.insert_resource(cam);
+            Ok(SceneCommandResult::Camera2DUpdated(file))
         }
         SceneCommand::SetCamera3D {
             position,
             target,
             fov_y_degrees,
         } => {
-            let cam = world.resource_or_default::<Camera3D>();
+            let mut cam = world
+                .get_resource::<Camera3D>()
+                .copied()
+                .unwrap_or_default();
             if let Some(p) = position {
                 cam.position = Vec3::from_array(p);
             }
@@ -654,7 +672,13 @@ pub fn apply_scene_command(
             if let Some(fov) = fov_y_degrees {
                 cam.fov_y_degrees = fov.clamp(15.0, 110.0);
             }
-            Ok(SceneCommandResult::Camera3DUpdated(*cam))
+            let file = cam.to_file(
+                world
+                    .get_resource::<crate::ViewLayerNames>()
+                    .unwrap_or(&crate::ViewLayerNames::default()),
+            )?;
+            world.insert_resource(cam);
+            Ok(SceneCommandResult::Camera3DUpdated(file))
         }
     }
 }

@@ -178,3 +178,42 @@ fn a_child_of_a_moved_container_comes_after_its_parent() {
         .collect();
     assert_eq!(ops, ["remove", "create row", "create text"]);
 }
+
+#[test]
+fn image_sources_use_project_names_and_only_changed_values_are_sent() {
+    let host = host("ui_images");
+    let props = Map::new();
+    let created = step(&host, 1, vec![entity_with("InterfaceImages", &props)]);
+    let [RuntimeCommand::UiCreate(_), RuntimeCommand::UiCreate(image)] = created.as_slice() else {
+        panic!("expected a layer and an image: {created:?}");
+    };
+    assert_eq!(image.kind, "image");
+    assert_eq!(
+        image.props["source"],
+        serde_json::json!({"render_texture":"map"})
+    );
+    assert_eq!(image.props["width"], 80);
+    assert_eq!(image.props["height"], 40);
+    assert_eq!(image.props["tint"], serde_json::json!([1, 1, 1, 1]));
+    assert!(
+        step(&host, 2, Vec::new()).is_empty(),
+        "a source that changes back sends nothing"
+    );
+    let changed = step(&host, 3, Vec::new());
+    let [RuntimeCommand::UiUpdate { props, .. }] = changed.as_slice() else {
+        panic!("expected one update: {changed:?}");
+    };
+    assert_eq!(props.len(), 2);
+    assert_eq!(props["source"], "assets/panel.png");
+    assert_eq!(props["tint"], serde_json::json!([0.5, 1, 1, 1]));
+    let changed = step(&host, 4, Vec::new());
+    let [RuntimeCommand::UiUpdate { props, .. }] = changed.as_slice() else {
+        panic!("expected one update: {changed:?}");
+    };
+    assert_eq!(props.len(), 1);
+    assert_eq!(props["source"], serde_json::json!({"render_texture":"map"}));
+    assert!(
+        step(&host, 5, Vec::new()).is_empty(),
+        "the same name sends nothing"
+    );
+}

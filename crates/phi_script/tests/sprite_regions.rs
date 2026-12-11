@@ -47,7 +47,7 @@ fn start(component: &str) -> (App, phi_core::Entity) {
     app.world.insert_component(
         entity,
         Sprite2D {
-            image: Some(handle),
+            image: Some(phi_scene::TextureLink::Image(handle)),
             region: Some(FIRST),
             filter: ImageFilter::Pixelated,
             ..Default::default()
@@ -82,7 +82,7 @@ fn image_path(app: &App, sprite: &Sprite2D) -> String {
     app.world
         .get_resource::<AssetServer>()
         .unwrap()
-        .path(sprite.image.unwrap())
+        .path(sprite.image.unwrap().image_handle().unwrap())
         .unwrap()
         .to_string()
 }
@@ -178,7 +178,7 @@ fn a_scene_sprite_keeps_its_region_when_its_image_failed_to_load() {
     app.world
         .get_component_mut::<Sprite2D>(entity)
         .unwrap()
-        .image = Some(handle);
+        .image = Some(phi_scene::TextureLink::Image(handle));
     app.tick(1.0 / 60.0);
     assert_eq!(
         app.world
@@ -188,7 +188,7 @@ fn a_scene_sprite_keeps_its_region_when_its_image_failed_to_load() {
         None
     );
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
-    assert_eq!(sprite.image, Some(handle));
+    assert_eq!(sprite.image, Some(phi_scene::TextureLink::Image(handle)));
     assert_eq!(sprite.region, Some(FIRST));
     assert_eq!(sprite.emissive, 0.5);
 }
