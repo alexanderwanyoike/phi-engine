@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use crate::camera_2d_resources::Camera2DResources;
 use crate::engine_shaders::EngineShaders;
 use crate::tonemap_bindings::TonemapBindings;
 use phi_render::{
@@ -26,14 +27,6 @@ pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const STANDARD_BLOOM_MIP_COUNT: usize = 4;
 // Reserve space below the f16 maximum for rounding in the additive bloom chain.
 const HDR_BLOOM_SUM_LIMIT: f32 = 65000.0;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct Camera2DUniform {
-    view_pos: [f32; 2],
-    half_size: [f32; 2],
-    clear_color: [f32; 4],
-}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -159,8 +152,7 @@ pub struct HdrPipeline {
     texture_forward: Option<wgpu::BindGroup>,
     output_size: (u32, u32),
 
-    cam_buf: wgpu::Buffer,
-    cam_bg: wgpu::BindGroup,
+    camera_2d: Camera2DResources,
     pp_buf: wgpu::Buffer,
     tonemap_bindings: TonemapBindings,
 
@@ -247,38 +239,8 @@ impl HdrPipeline {
 
         let target_config = SceneTargetConfig::new(shaders.level, output_format);
 
-        let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("phi_camera_buf"),
-            contents: bytemuck::bytes_of(&Camera2DUniform {
-                view_pos: [0.0, 0.0],
-                half_size: [16.0, 9.0],
-                clear_color: [0.0; 4],
-            }),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-
-        let cam_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_cam_bgl"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-
-        let cam_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("phi_cam_bg"),
-            layout: &cam_bgl,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: cam_buf.as_entire_binding(),
-            }],
-        });
+        let cam_bgl = Camera2DResources::layout(device);
+        let camera_2d = Camera2DResources::new(device, &cam_bgl);
 
         let pp_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("phi_pp_buf"),
@@ -587,8 +549,7 @@ impl HdrPipeline {
             render_textures: crate::render_texture_targets::RenderTextureTargets::new(device),
             texture_forward,
             output_size: (width, height),
-            cam_buf,
-            cam_bg,
+            camera_2d,
             pp_buf,
             tonemap_bindings,
             bloom_bgl,

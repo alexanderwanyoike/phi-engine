@@ -1,12 +1,9 @@
-use phi_render::{FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS};
+use phi_render::{Camera2DDesc, FrameDesc, RenderLevel, BLOOM_FILTER_RADIUS};
 use phi_ui::UiFonts;
 
 use crate::{ui_target::UiTarget, RenderError};
 
-use super::{
-    BloomParams, Camera2DUniform, HdrPipeline, PostProcessUniform, SceneAttachments,
-    HDR_BLOOM_SUM_LIMIT,
-};
+use super::{BloomParams, HdrPipeline, PostProcessUniform, SceneAttachments, HDR_BLOOM_SUM_LIMIT};
 
 impl HdrPipeline {
     /// Draws the frame with the selected GPU level and the interface into `output_view`.
@@ -45,18 +42,13 @@ impl HdrPipeline {
         };
         let direct = standard && !bloom_enabled && self.target_config.format == scene_output_format;
 
-        let aspect = self.targets.width as f32 / self.targets.height.max(1) as f32;
-        let half_h = camera.half_height.max(0.5);
-        let half_w = half_h * aspect;
-
-        queue.write_buffer(
-            &self.cam_buf,
-            0,
-            bytemuck::bytes_of(&Camera2DUniform {
-                view_pos: [camera.position.x, camera.position.y],
-                half_size: [half_w, half_h],
-                clear_color: camera.clear_color.to_array(),
-            }),
+        self.camera_2d.write(
+            queue,
+            &Camera2DDesc {
+                half_height: camera.half_height.max(0.5),
+                ..*camera
+            },
+            (self.targets.width, self.targets.height),
         );
 
         let (threshold, knee) = if self.target_config.level == RenderLevel::Standard {
