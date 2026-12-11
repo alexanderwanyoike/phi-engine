@@ -275,6 +275,12 @@ The sprite colour and emissive multiplier change the sampled linear colour. Set 
 
 A 2D texture camera skips a sprite that shows its target. It gives the same error as a 3D camera. To prevent this error, put the sprite that shows the view on a layer that the texture camera does not draw.
 
+## Render texture captures
+
+Use RPC `render.textures` or MCP `render_textures` to list the declared textures and the cameras that draw into them. The list uses the same sizes and ordered views as the renderer. It also gives the active rendering level. Basic reports the textures but does not draw them.
+
+The optional `render_texture` argument of `render.capture` selects a named texture for the PNG. The separate capture renderer draws the frame, then reads the selected target in linear RGBA. Full reads the 16-bit float channels. Standard converts its sRGB bytes to linear colour. The capture uses the scene exposure and shared tone map, then encodes sRGB bytes. It does not apply bloom, grading, vignette or the interface. This is the same colour operation as an untinted interface image of the texture. Basic cannot capture a texture. See [the MCP capture commands](MCP_SPEC.md#capture-a-render-texture).
+
 ## View layers
 
 Declare extra layers in `phi.toml`:
