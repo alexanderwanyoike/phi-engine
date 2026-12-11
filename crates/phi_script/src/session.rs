@@ -28,6 +28,7 @@ use crate::transform_sync::TransformSync;
 use crate::wire_animation::AnimatorTargets;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_interpolated_pose::read_interpolated_poses;
+use crate::wire_main_views::WireMainViews;
 use crate::wire_physics_event::read_physics_events;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
@@ -188,6 +189,7 @@ impl ScriptSession {
             &self.accepted_animation_targets,
             self.last_step_failed,
         )?;
+        let views = WireMainViews::from_world(world)?;
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
@@ -254,6 +256,7 @@ impl ScriptSession {
                     || Cow::Owned(CollisionLayerNames::default().names().to_vec()),
                     |layers| Cow::Borrowed(layers.names()),
                 ),
+                views,
                 sound_paths: world
                     .get_resource::<SoundPaths>()
                     .filter(|_| sound_paths_revision.is_some())

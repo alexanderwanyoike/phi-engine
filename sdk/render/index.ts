@@ -15,3 +15,5 @@ export { TextureCamera3D, type TextureCamera3DOptions } from './TextureCamera3D'
 export type { ClipPlane } from './ClipPlane';
 export { ViewLayer } from './ViewLayer';
 export type { ViewLayerSelection } from './ViewLayerSelection';
+export type { MainCamera2D, Camera2DOptions } from './MainCamera2D';
+export type { MainCamera3D, Camera3DOptions } from './MainCamera3D';

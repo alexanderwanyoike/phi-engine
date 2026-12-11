@@ -62,6 +62,7 @@ fn step(
         ui_events: Vec::new(),
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
+        views: Default::default(),
         sound_paths: None,
         new_entities: entities,
         image_sizes: Default::default(),

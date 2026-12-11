@@ -1,3 +1,6 @@
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
+import type { MainViewsWire } from './MainViewsWire';
+import { syncViewNames } from './ViewNames';
 import type {
   AnimationModelWire,
   AnimatorUpdateWire,
@@ -130,6 +133,7 @@ interface StepInputWire {
   ui_events: UiEventWire[];
   can_quit: boolean;
   collision_layers: readonly string[];
+  views: MainViewsWire;
   sound_paths?: string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
@@ -606,20 +610,28 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingCommands.push({ op: 'stop_sound', id });
   }
 
-  setCamera2D(x: number, y: number, halfHeight?: number): void {
-    this.pendingCommands.push({ op: 'set_camera_2d', x, y, half_height: halfHeight ?? null });
+  setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void {
+    this.pendingCommands.push({
+      op: 'set_camera_2d',
+      x,
+      y,
+      half_height: halfHeight ?? null,
+      layers: layers ?? null,
+    });
   }
 
   setCamera3D(
     pos: [number, number, number],
     target: [number, number, number],
     fovDegrees?: number,
+    layers?: ViewLayerSelection,
   ): void {
     this.pendingCommands.push({
       op: 'set_camera_3d',
       position: pos,
       target,
       fov_y_degrees: fovDegrees ?? null,
+      layers: layers ?? null,
     });
   }
 
@@ -1053,6 +1065,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
+    syncViewNames(payload.views.view_layers, payload.views.render_textures);
+    runtimeCamera.sync(payload.views);
     syncImageSizes(payload.image_sizes);
     assetBridge.sync(payload.asset_states);
     assetBridge.syncAnimationModels(payload.animation_models);

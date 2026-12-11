@@ -161,6 +161,7 @@ fn camera_layers_round_trip_as_names_and_camera_moves_keep_the_masks() {
             x: Some(1.0),
             y: None,
             half_height: None,
+            layers: None,
         },
     )
     .unwrap();
@@ -174,6 +175,7 @@ fn camera_layers_round_trip_as_names_and_camera_moves_keep_the_masks() {
             position: Some([1.0, 2.0, 3.0]),
             target: None,
             fov_y_degrees: None,
+            layers: None,
         },
     )
     .unwrap();

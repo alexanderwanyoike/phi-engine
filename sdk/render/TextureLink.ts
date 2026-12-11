@@ -1,5 +1,6 @@
 import { checkImagePath } from '../assets/checkImagePath';
 import type { ImagePath } from '../assets/ImagePath';
+import { checkRenderTextureName } from '../runtime/ViewNames';
 import type { RenderTextureName } from './RenderTextureName';
 
 /** An image file or a render texture of this project. */
@@ -28,6 +29,7 @@ export function copyTextureLink(
     return source;
   }
   if (typeof source === 'object' && source !== null && nonemptyString(source.renderTexture)) {
+    checkRenderTextureName(property, source.renderTexture);
     return Object.freeze({ renderTexture: source.renderTexture });
   }
   throw new Error(

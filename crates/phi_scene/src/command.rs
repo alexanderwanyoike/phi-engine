@@ -223,11 +223,15 @@ pub enum SceneCommand {
         x: Option<f32>,
         y: Option<f32>,
         half_height: Option<f32>,
+        #[serde(default)]
+        layers: Option<crate::ViewLayerSelection>,
     },
     SetCamera3D {
         position: Option<[f32; 3]>,
         target: Option<[f32; 3]>,
         fov_y_degrees: Option<f32>,
+        #[serde(default)]
+        layers: Option<crate::ViewLayerSelection>,
     },
 }
 
@@ -632,7 +636,12 @@ pub fn apply_scene_command(
             patch.apply(environment);
             Ok(SceneCommandResult::EnvironmentUpdated(*environment))
         }
-        SceneCommand::SetCamera2D { x, y, half_height } => {
+        SceneCommand::SetCamera2D {
+            x,
+            y,
+            half_height,
+            layers,
+        } => {
             let mut cam = world
                 .get_resource::<Camera2D>()
                 .copied()
@@ -646,11 +655,14 @@ pub fn apply_scene_command(
             if let Some(hh) = half_height {
                 cam.half_height = hh.max(0.5);
             }
-            let file = cam.to_file(
-                world
-                    .get_resource::<crate::ViewLayerNames>()
-                    .unwrap_or(&crate::ViewLayerNames::default()),
-            )?;
+            let default_names = crate::ViewLayerNames::default();
+            let names = world
+                .get_resource::<crate::ViewLayerNames>()
+                .unwrap_or(&default_names);
+            if let Some(layers) = layers {
+                cam.layers = names.mask(&layers)?;
+            }
+            let file = cam.to_file(names)?;
             world.insert_resource(cam);
             Ok(SceneCommandResult::Camera2DUpdated(file))
         }
@@ -658,6 +670,7 @@ pub fn apply_scene_command(
             position,
             target,
             fov_y_degrees,
+            layers,
         } => {
             let mut cam = world
                 .get_resource::<Camera3D>()
@@ -672,11 +685,14 @@ pub fn apply_scene_command(
             if let Some(fov) = fov_y_degrees {
                 cam.fov_y_degrees = fov.clamp(15.0, 110.0);
             }
-            let file = cam.to_file(
-                world
-                    .get_resource::<crate::ViewLayerNames>()
-                    .unwrap_or(&crate::ViewLayerNames::default()),
-            )?;
+            let default_names = crate::ViewLayerNames::default();
+            let names = world
+                .get_resource::<crate::ViewLayerNames>()
+                .unwrap_or(&default_names);
+            if let Some(layers) = layers {
+                cam.layers = names.mask(&layers)?;
+            }
+            let file = cam.to_file(names)?;
             world.insert_resource(cam);
             Ok(SceneCommandResult::Camera3DUpdated(file))
         }

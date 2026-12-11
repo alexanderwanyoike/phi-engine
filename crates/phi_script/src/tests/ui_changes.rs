@@ -54,6 +54,10 @@ fn step_with(
         sound_paths: None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
+        views: crate::wire_main_views::WireMainViews {
+            render_textures: vec!["map".to_owned()],
+            ..Default::default()
+        },
         live_ids: vec![1],
         new_entities,
         image_sizes: Default::default(),

@@ -157,6 +157,7 @@ fn invalid_sprite_commands_leave_the_sprite_and_apply_later_commands() {
                     x: index as f32,
                     y: 1.0,
                     half_height: None,
+                    layers: None,
                 },
             ],
         );

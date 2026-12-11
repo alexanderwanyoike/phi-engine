@@ -1,4 +1,4 @@
-import { cameraName } from './CameraValues';
+import { checkViewLayerName } from '../runtime/ViewNames';
 import type { ViewLayerName } from './ViewLayerName';
 
 /** The single view layer of an entity. */
@@ -8,7 +8,7 @@ export class ViewLayer {
   private currentName: ViewLayerName;
 
   constructor(name: ViewLayerName) {
-    cameraName('ViewLayer.name', name, 'default');
+    checkViewLayerName('ViewLayer.name', name);
     this.currentName = name;
   }
 
@@ -17,7 +17,7 @@ export class ViewLayer {
   }
 
   set name(value: ViewLayerName) {
-    cameraName('ViewLayer.name', value, 'default');
+    checkViewLayerName('ViewLayer.name', value);
     this.currentName = value;
   }
 }

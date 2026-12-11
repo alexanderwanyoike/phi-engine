@@ -1,4 +1,5 @@
-import { cameraLayers, cameraName } from './CameraValues';
+import { cameraLayers } from './CameraValues';
+import { checkRenderTextureName } from '../runtime/ViewNames';
 import type { RenderTextureName } from './RenderTextureName';
 import type { ViewLayerSelection } from './ViewLayerSelection';
 
@@ -18,7 +19,7 @@ export class TextureCameraState {
     private readonly kind: string,
     init: TextureCameraOptions,
   ) {
-    cameraName(`${kind}.target`, init.target, 'map');
+    checkRenderTextureName(`${kind}.target`, init.target);
     this.targetValue = init.target;
     this.order = init.order ?? 0;
     this.active = init.active ?? true;
@@ -30,7 +31,7 @@ export class TextureCameraState {
   }
 
   set target(value: RenderTextureName) {
-    cameraName(`${this.kind}.target`, value, 'map');
+    checkRenderTextureName(`${this.kind}.target`, value);
     this.targetValue = value;
   }
 

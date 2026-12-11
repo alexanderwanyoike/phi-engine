@@ -7,13 +7,13 @@ use phi_core::{
     Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
 };
 use phi_input::{Cursor, CursorMode, InputSnapshot};
-#[cfg(test)]
-use phi_scene::Sprite2D;
 use phi_scene::{
-    ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
-    EnvironmentPatch, PhysicsFields, PostProcessPatch, SceneCommand, SceneError, SceneLibrary,
-    ScriptComponents, ShadowMarkerPatch, Tonemap, WorldPosition,
+    ancestors, apply_scene_command, descendants, despawn_tree, EnvironmentPatch, PhysicsFields,
+    PostProcessPatch, SceneCommand, SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch,
+    Tonemap, ViewLayerSelection, WorldPosition,
 };
+#[cfg(test)]
+use phi_scene::{Camera2D, Sprite2D};
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -32,6 +32,7 @@ use crate::ui_command_error::UiCommandError;
 use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
+use crate::wire_main_views::WireMainViews;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
@@ -92,6 +93,7 @@ pub struct StepPayload<'a> {
     /// The host can close the game, so `Game.quit()` works.
     pub can_quit: bool,
     pub collision_layers: Cow<'a, [String]>,
+    pub views: WireMainViews,
     /// The current project sound paths until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound_paths: Option<&'a BTreeSet<String>>,
@@ -180,6 +182,8 @@ pub enum RuntimeCommand {
         y: f32,
         #[serde(default)]
         half_height: Option<f32>,
+        #[serde(default)]
+        layers: Option<ViewLayerSelection>,
     },
     #[serde(rename = "set_camera_3d")]
     SetCamera3d {
@@ -187,6 +191,8 @@ pub enum RuntimeCommand {
         target: [f32; 3],
         #[serde(default)]
         fov_y_degrees: Option<f32>,
+        #[serde(default)]
+        layers: Option<ViewLayerSelection>,
     },
     SetPostProcess {
         #[serde(default)]
@@ -590,24 +596,45 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
-            RuntimeCommand::SetCamera2d { x, y, half_height } => {
-                let cam = world.resource_or_default::<Camera2D>();
-                cam.position = Vec2::new(x, y);
-                if let Some(hh) = half_height {
-                    cam.half_height = hh.max(0.5);
-                }
+            RuntimeCommand::SetCamera2d {
+                x,
+                y,
+                half_height,
+                layers,
+            } => {
+                errors.extend(
+                    apply_scene_command(
+                        world,
+                        SceneCommand::SetCamera2D {
+                            x: Some(x),
+                            y: Some(y),
+                            half_height,
+                            layers,
+                        },
+                    )
+                    .err()
+                    .map(CommandError::from),
+                );
             }
             RuntimeCommand::SetCamera3d {
                 position,
                 target,
                 fov_y_degrees,
+                layers,
             } => {
-                let cam = world.resource_or_default::<Camera3D>();
-                cam.position = Vec3::from_array(position);
-                cam.target = Vec3::from_array(target);
-                if let Some(fov) = fov_y_degrees {
-                    cam.fov_y_degrees = fov.clamp(15.0, 110.0);
-                }
+                errors.extend(
+                    apply_scene_command(
+                        world,
+                        SceneCommand::SetCamera3D {
+                            position: Some(position),
+                            target: Some(target),
+                            fov_y_degrees,
+                            layers,
+                        },
+                    )
+                    .err()
+                    .map(CommandError::from),
+                );
             }
             RuntimeCommand::SetPostProcess {
                 bloom_intensity,
