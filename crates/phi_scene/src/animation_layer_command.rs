@@ -32,34 +32,36 @@ pub(crate) fn set_layer(
         .layers
         .iter()
         .position(|layer| layer.name == args.layer);
-    let bones = match (args.bones, index) {
-        (Some(bones), _) if !bones.is_empty() => Some(bones),
-        (None, Some(_)) => None,
-        _ => return Err(AnimationError::NoLayerBones(args.layer).into()),
+    let model = next.model.to_string();
+    let with_mask = |bones: Vec<String>| {
+        if bones.is_empty() {
+            return Err(AnimationError::NoLayerBones(args.layer.clone()));
+        }
+        let mask = mask(world, entity, &args.layer, &bones, &model)?;
+        Ok((bones, mask))
     };
-    let mask = bones
-        .as_ref()
-        .map(|bones| mask(world, entity, &args.layer, bones, &next.model.to_string()))
-        .transpose()?;
-    let layer = match index {
-        Some(index) => &mut next.layers[index],
+    match index {
+        Some(index) => {
+            let bones = args.bones.map(with_mask).transpose()?;
+            let layer = &mut next.layers[index];
+            if let Some((bones, mask)) = bones {
+                layer.bones = bones;
+                layer.mask = mask;
+            }
+            if let Some(weight) = args.weight {
+                layer.weight = weight;
+            }
+        }
         None => {
+            let (bones, mask) = with_mask(args.bones.unwrap_or_default())?;
             next.layers.push(AnimationLayer {
                 name: args.layer,
-                bones: Vec::new(),
-                mask: BoneMask::default(),
-                weight: 1.0,
+                bones,
+                mask,
+                weight: args.weight.unwrap_or(1.0),
                 playback: Playback::default(),
             });
-            next.layers.last_mut().expect("a layer was just added")
         }
-    };
-    if let (Some(bones), Some(mask)) = (bones, mask) {
-        layer.bones = bones;
-        layer.mask = mask;
-    }
-    if let Some(weight) = args.weight {
-        layer.weight = weight;
     }
     world.insert_component(entity, next);
     Ok(SceneCommandResult::Animation(animator_state(
