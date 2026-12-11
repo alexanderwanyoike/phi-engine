@@ -326,3 +326,31 @@ fn starting_a_fade_between_fixed_steps_preserves_the_outgoing_clock_lag() {
     fixture.app.tick(0.0);
     assert_position(shown_position(&fixture), before);
 }
+
+#[test]
+fn replaying_an_ended_clip_fades_from_its_end_pose() {
+    let mut fixture = Fixture::new();
+    hold_move(&mut fixture);
+    assert!(fixture.state().finished);
+
+    let state = fixture
+        .play(PlayAnimationArgs {
+            crossfade: 0.2,
+            speed: 0.0,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    assert_eq!(state.time, 0.0);
+    let fades = animator(&fixture).fading();
+    assert_eq!(fades.len(), 1);
+    assert_eq!(fades[0].playing.time, 1.0);
+    assert_eq!(fades[0].weight(), 1.0);
+
+    write_poses(&mut fixture.app.world).unwrap();
+    assert_position(fixture.pose().position, Vec3::new(2.0, 1.0, 0.0));
+    fixture.app.step_frames(6, 1.0 / 60.0);
+    assert_position(fixture.pose().position, Vec3::new(1.0, 1.0, 0.0));
+    fixture.app.step_frames(6, 1.0 / 60.0);
+    assert_position(fixture.pose().position, Vec3::Y);
+    assert!(animator(&fixture).fading().is_empty());
+}
