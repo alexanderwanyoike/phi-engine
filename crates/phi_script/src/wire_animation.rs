@@ -1,11 +1,9 @@
-use std::collections::HashMap;
-
 use phi_asset::AssetServer;
-use phi_core::{Entity, World};
+use phi_core::{Entity, EntityHashMap, World};
 use phi_scene::{animator_state, AnimationTarget, Animator, AnimatorState, BonePathId, SceneError};
 use serde::Serialize;
 
-pub(crate) type AnimatorTargets = HashMap<Entity, Vec<BonePathId>>;
+pub(crate) type AnimatorTargets = EntityHashMap<Vec<BonePathId>>;
 
 fn target_ids(paths: &[BonePathId]) -> Vec<String> {
     paths.iter().map(ToString::to_string).collect()
@@ -78,11 +76,11 @@ pub(crate) struct AnimatorUpdates {
 
 pub(crate) fn read_animator_updates(
     world: &World,
-    ids: &HashMap<Entity, i64>,
+    ids: &EntityHashMap<i64>,
     accepted: &AnimatorTargets,
     retry: bool,
 ) -> Result<AnimatorUpdates, SceneError> {
-    let mut grouped = AnimatorTargets::new();
+    let mut grouped = AnimatorTargets::default();
     for (_, target) in world.query::<AnimationTarget>() {
         grouped
             .entry(target.animator)
@@ -90,7 +88,7 @@ pub(crate) fn read_animator_updates(
             .push(target.path);
     }
     let mut updates = Vec::new();
-    let mut targets = AnimatorTargets::new();
+    let mut targets = AnimatorTargets::default();
     for (entity, _) in world.query::<Animator>() {
         let Some(&id) = ids.get(&entity) else {
             continue;
