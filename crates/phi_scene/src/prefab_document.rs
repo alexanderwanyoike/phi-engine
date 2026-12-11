@@ -142,6 +142,14 @@ impl PrefabDocument {
         })
     }
 
+    /// Checks the view layer names in this prefab.
+    pub fn validate_view_layers(
+        &self,
+        layers: &crate::ViewLayerNames,
+    ) -> Result<(), crate::ViewLayerError> {
+        self.visit_entities(|node, path| crate::view_layer::validate_node(node, path, layers))
+    }
+
     fn validate_fields(&self) -> Result<(), ScenePhysicsError> {
         self.visit_entities(|entity, path| {
             if self.version < PHYSICS_SCENE_VERSION {

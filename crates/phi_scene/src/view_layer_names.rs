@@ -1,6 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::layer_names::{LayerNames, LayerNamesError};
+use crate::{ViewLayer, ViewLayerError};
 
 /// The view layer names of a project. Layer 0 is always named default.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -46,6 +47,28 @@ impl ViewLayerNames {
     /// Gives the bit of a known layer.
     pub fn bit(&self, name: &str) -> Option<u32> {
         self.0.bit(name)
+    }
+
+    /// Gives the layer with this project name.
+    /// # Errors
+    /// Returns an error for an unknown name.
+    pub fn layer(&self, name: &str) -> Result<ViewLayer, ViewLayerError> {
+        self.bit(name)
+            .map(|bit| ViewLayer(bit.trailing_zeros() as u8))
+            .ok_or_else(|| ViewLayerError::UnknownName {
+                name: name.to_owned(),
+                known: self.names().to_vec(),
+            })
+    }
+
+    /// Gives the project name of a layer.
+    /// # Errors
+    /// Returns an error if the layer is not in this project.
+    pub fn name(&self, layer: ViewLayer) -> Result<&str, ViewLayerError> {
+        self.names()
+            .get(usize::from(layer.0))
+            .map(String::as_str)
+            .ok_or(ViewLayerError::UnknownIndex(layer.0))
     }
 
     /// Gives the mask of the named layers.

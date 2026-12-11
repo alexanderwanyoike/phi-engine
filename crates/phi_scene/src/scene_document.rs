@@ -32,6 +32,8 @@ pub enum ScenePrepareError {
     #[error(transparent)]
     TextureCamera(#[from] crate::TextureCameraError),
     #[error(transparent)]
+    ViewLayer(#[from] crate::ViewLayerError),
+    #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
     #[error(transparent)]
     Prefab(#[from] PrefabPlacementError),
@@ -45,6 +47,7 @@ impl From<SceneError> for ScenePrepareError {
     fn from(error: SceneError) -> Self {
         match error {
             SceneError::SpriteAsset(source) => Self::Sprite(source),
+            SceneError::ViewLayer(source) => Self::ViewLayer(source),
             source => Self::Assets(source),
         }
     }
@@ -177,6 +180,16 @@ impl SceneDocument {
         })
     }
 
+    /// Checks the view layer names in this scene.
+    pub fn validate_view_layers(
+        &self,
+        layers: &crate::ViewLayerNames,
+    ) -> Result<(), crate::ViewLayerError> {
+        crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
+            crate::view_layer::validate_node(node, path, layers)
+        })
+    }
+
     /// Checks every prefab placement, including collision layers and effective root properties.
     pub fn check_prefabs(
         &self,
@@ -236,11 +249,17 @@ impl SceneDocument {
             .cloned()
             .unwrap_or_default();
         self.validate_texture_cameras(&textures)?;
+        let view_layers = world
+            .get_resource::<crate::ViewLayerNames>()
+            .cloned()
+            .unwrap_or_default();
+        self.validate_view_layers(&view_layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
         let mut prefabs = self.prepare_prefabs(library, layers)?;
         for prefab in &prefabs {
             prefab.validate_texture_cameras(&textures)?;
+            prefab.validate_view_layers(&view_layers)?;
         }
         let sprites = self
             .nodes()
@@ -269,6 +288,7 @@ impl SceneDocument {
         Ok(PreparedScene {
             doc: self,
             textures,
+            view_layers,
             prefabs,
             images,
             meshes,
@@ -282,6 +302,7 @@ impl SceneDocument {
 pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
     textures: crate::RenderTextures,
+    view_layers: crate::ViewLayerNames,
     prefabs: Vec<PreparedPrefab>,
     images: PreparedImages,
     meshes: PreparedMeshes,
@@ -298,6 +319,13 @@ impl PreparedScene<'_> {
             != &self.textures
         {
             return Err(crate::TextureCameraError::PreparedMismatch.into());
+        }
+        if world
+            .get_resource::<crate::ViewLayerNames>()
+            .unwrap_or(&crate::ViewLayerNames::default())
+            != &self.view_layers
+        {
+            return Err(crate::ViewLayerError::PreparedMismatch.into());
         }
         self.images.check_target(world)?;
         self.meshes.check_target(world)?;

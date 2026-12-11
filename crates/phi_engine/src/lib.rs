@@ -189,7 +189,7 @@ pub mod prelude {
         NotShadowReceiver, PointLight, PostProcessPatch, PostProcessSettings, RenderTextureId,
         RenderTextureSize, RenderTextures, SceneCommand, SceneDocument, ScenePlugin,
         ScriptAttachment, ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
-        TextureLink, TexturePath, Tonemap, ViewLayerNames,
+        TextureLink, TexturePath, Tonemap, ViewLayer, ViewLayerNames,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }

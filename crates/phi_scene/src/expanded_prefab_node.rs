@@ -98,6 +98,7 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
     EntityNode {
         name: entity.name.clone(),
         tag: entity.tag.clone(),
+        view_layer: entity.view_layer.clone(),
         transform2d: entity.transform2d,
         sprite2d: entity.sprite2d.clone(),
         transform3d: entity.transform3d,

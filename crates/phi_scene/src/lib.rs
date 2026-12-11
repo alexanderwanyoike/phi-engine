@@ -82,6 +82,7 @@ mod texture_link;
 mod tonemap;
 mod transform_2d_override;
 mod transform_3d_override;
+mod view_layer;
 mod view_layer_names;
 mod world_transform;
 
@@ -175,6 +176,7 @@ pub use texture_camera_3d::{
     CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile, TextureCameraError,
 };
 pub use texture_link::{TextureLink, TexturePath};
+pub use view_layer::{ViewLayer, ViewLayerError};
 pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
