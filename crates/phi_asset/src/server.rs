@@ -283,7 +283,7 @@ impl AssetServer {
             }
             for (path, result) in completions {
                 match result {
-                    Completion::Dependencies(Ok(job)) => self.on_dependencies(path, job),
+                    Completion::Dependencies(Ok(job)) => self.on_dependencies(path, job, &mut done),
                     Completion::Loaded(result) => {
                         done.insert(path, result);
                     }
@@ -347,7 +347,7 @@ impl AssetServer {
                 Ok(bytes) => {
                     job.missing.remove(path);
                     job.received.insert(path.clone(), bytes.clone());
-                    self.on_dependencies(file, job);
+                    self.on_dependencies(file, job, done);
                 }
                 Err(error) => {
                     done.insert(file, Err(error.clone().at(path)));
@@ -356,12 +356,17 @@ impl AssetServer {
         }
     }
 
-    fn on_dependencies(&mut self, path: AssetPath, mut job: DependencyJob) {
+    fn on_dependencies(
+        &mut self,
+        path: AssetPath,
+        mut job: DependencyJob,
+        done: &mut BTreeMap<AssetPath, Result<LoadContext, AssetError>>,
+    ) {
         if let Some(links) = job.links.take() {
             match self.link_assets(&path, links) {
                 Ok(assets) => job.linked_assets = assets,
                 Err(error) => {
-                    self.fail_file(&path, error);
+                    done.insert(path, Err(error));
                     return;
                 }
             }
