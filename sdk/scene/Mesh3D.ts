@@ -62,32 +62,32 @@ export class Mesh3D {
     this.source = value;
   }
 
-  private baseColorLink: TextureLink | null = null;
+  private baseColorLink: TextureLink<'material'> | null = null;
 
-  private emissiveLink: TextureLink | null = null;
+  private emissiveLink: TextureLink<'material'> | null = null;
 
   private mapping: TextureMapping = 'mesh';
 
-  get baseColorTexture(): TextureLink | null {
+  get baseColorTexture(): TextureLink<'material'> | null {
     return this.baseColorLink;
   }
 
-  set baseColorTexture(value: TextureLink | null) {
+  set baseColorTexture(value: TextureLink<'material'> | null) {
     this.baseColorLink =
       value === null
         ? null
-        : copyTextureLink('Mesh3D.baseColorTexture', value, checkMaterialTexturePath);
+        : copyTextureLink<'material'>('Mesh3D.baseColorTexture', value, checkMaterialTexturePath);
   }
 
-  get emissiveTexture(): TextureLink | null {
+  get emissiveTexture(): TextureLink<'material'> | null {
     return this.emissiveLink;
   }
 
-  set emissiveTexture(value: TextureLink | null) {
+  set emissiveTexture(value: TextureLink<'material'> | null) {
     this.emissiveLink =
       value === null
         ? null
-        : copyTextureLink('Mesh3D.emissiveTexture', value, checkMaterialTexturePath);
+        : copyTextureLink<'material'>('Mesh3D.emissiveTexture', value, checkMaterialTexturePath);
   }
 
   get textureMapping(): TextureMapping {

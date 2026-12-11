@@ -14,7 +14,7 @@ export function spriteToWire(sprite: Sprite2D): SpriteWire {
     emissive: sprite.emissive,
     shape: sprite.shape,
     visible: sprite.visible,
-    image: sprite.image === null ? null : wireTextureLink(sprite.image),
+    image: sprite.image === null ? null : wireTextureLink<'image'>(sprite.image),
     region: sprite.region,
     filter: sprite.filter,
   };
@@ -24,6 +24,6 @@ export function spriteFromWire(wire: SpriteWire): Sprite2D {
   return Sprite2D[fromSpriteSnapshot]({
     ...wire,
     color: new Color(...wire.color),
-    image: wire.image === null ? null : textureLinkFromWire(wire.image),
+    image: wire.image === null ? null : textureLinkFromWire<'image'>(wire.image),
   });
 }

@@ -329,7 +329,7 @@ export class EntityValues {
     }
   }
 
-  private readTextureLink(link: TextureLink | null): void {
+  private readTextureLink(link: TextureLink<'material'> | null): void {
     if (typeof link === 'object' && link !== null) {
       this.read(true);
       this.read(link.renderTexture);

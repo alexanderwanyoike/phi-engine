@@ -16,8 +16,9 @@ export function serializeMesh3D(mesh: Mesh3D) {
     double_sided: mesh.doubleSided,
     visible: mesh.visible,
     base_color_texture:
-      mesh.baseColorTexture === null ? null : wireTextureLink(mesh.baseColorTexture),
-    emissive_texture: mesh.emissiveTexture === null ? null : wireTextureLink(mesh.emissiveTexture),
+      mesh.baseColorTexture === null ? null : wireTextureLink<'material'>(mesh.baseColorTexture),
+    emissive_texture:
+      mesh.emissiveTexture === null ? null : wireTextureLink<'material'>(mesh.emissiveTexture),
     texture_mapping: mesh.textureMapping,
   };
 }
@@ -28,8 +29,8 @@ export type MeshWire = MeshSourceWire &
   Omit<MeshFields, TextureFields> &
   Partial<Pick<MeshFields, TextureFields>>;
 
-function readTexture(link: TextureLinkWire | null | undefined) {
-  return link === null || link === undefined ? null : textureLinkFromWire(link);
+function readTexture(link: TextureLinkWire<'material'> | null | undefined) {
+  return link === null || link === undefined ? null : textureLinkFromWire<'material'>(link);
 }
 
 export function deserializeMesh3D(mesh: MeshWire): Mesh3D {

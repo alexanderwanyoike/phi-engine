@@ -33,18 +33,18 @@ export class Image extends Element {
 
   constructor(source: TextureLink, options: ImageOptions) {
     super('image');
-    this.sourceValue = copyTextureLink('Image.source', source);
+    this.sourceValue = copyTextureLink<'image'>('Image.source', source);
     this.widthValue = positiveSize('Image.width', options.width);
     this.heightValue = positiveSize('Image.height', options.height);
     this.tintValue = finiteColor('Image.tint', options.tint ?? Color.White);
   }
 
   get source(): TextureLink {
-    return copyTextureLink('Image.source', this.sourceValue);
+    return copyTextureLink<'image'>('Image.source', this.sourceValue);
   }
 
   set source(value: TextureLink) {
-    this.sourceValue = copyTextureLink('Image.source', value);
+    this.sourceValue = copyTextureLink<'image'>('Image.source', value);
     this.changed();
   }
 
@@ -79,7 +79,7 @@ export class Image extends Element {
   /** @internal */
   wireProps(): Record<string, WireValue> {
     return {
-      source: wireTextureLink(this.sourceValue),
+      source: wireTextureLink<'image'>(this.sourceValue),
       width: this.widthValue,
       height: this.heightValue,
       tint: this.tintValue.toArray(),

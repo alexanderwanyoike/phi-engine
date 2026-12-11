@@ -98,7 +98,7 @@ export class Sprite2D {
   }
 
   set image(source: SpriteImage) {
-    const checked = source === null ? null : copyTextureLink('Sprite2D.image', source);
+    const checked = source === null ? null : copyTextureLink<'image'>('Sprite2D.image', source);
     if (checked !== null && this.shape !== 'quad') {
       throw new Error(
         `Sprite2D.image needs shape quad. It got ${this.shape} for ${JSON.stringify(checked)}.`,
