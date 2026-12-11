@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
+
 use phi_asset::{
     AssetDependencies, AssetError, AssetKind, AssetLoader, AssetPath, DependencyBytes, LoadContext,
 };
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::{GameMaterial, GameShaderSource, MaterialParams, TextureFileLink};
 
@@ -20,7 +23,7 @@ struct MaterialFields {
     _kind: MaterialKind,
     shader: String,
     #[serde(default)]
-    params: MaterialParams<TextureFileLink>,
+    params: BTreeMap<String, Value>,
 }
 
 struct MaterialSource {
@@ -42,10 +45,17 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
             "shader needs a WESL file in assets/, such as assets/shaders/stone.wesl. It is {shader}"
         )));
     }
-    Ok(MaterialSource {
-        shader,
-        params: fields.params,
-    })
+    let params = fields
+        .params
+        .into_iter()
+        .map(|(name, raw)| {
+            let value = serde_json::from_value(raw).map_err(|cause| {
+                error(format!("invalid value for parameter '{name}' ({cause})"))
+            })?;
+            Ok((name, value))
+        })
+        .collect::<Result<_, AssetError>>()?;
+    Ok(MaterialSource { shader, params })
 }
 
 impl AssetLoader for GameMaterialLoader {
