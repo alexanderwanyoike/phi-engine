@@ -309,3 +309,18 @@ fn the_last_fade_out_step_with_no_base_clip_puts_the_bones_back_at_rest() {
     rig.app.step_frames(1, STEP);
     assert_eq!(rig.pose("Arm"), Transform3D::from_xyz(1.0, 0.0, 0.0));
 }
+
+#[test]
+fn the_shown_pose_is_at_rest_between_a_zero_stop_and_the_next_step_with_no_base_clip() {
+    let mut rig = Rig::new();
+    rig.app
+        .world
+        .insert_resource(PhysicsInterpolationEnabled(true));
+    rig.set_layer(rig.layer("upperBody", &["Spine"], None))
+        .unwrap();
+    aim(&mut rig, 0.0);
+    rig.app.tick(STEP);
+    stop(&mut rig, 0.0);
+    rig.app.tick(STEP / 2.0);
+    assert_position(rig.shown("Arm"), Vec3::X);
+}
