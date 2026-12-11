@@ -93,6 +93,8 @@ pub enum RootPropertyError {
     Sprite(#[from] SpriteAssetError),
     #[error(".{0} is not a property of this component")]
     UnknownProperty(String),
+    #[error(".{0} must be a JSON object")]
+    ExpectedObject(String),
     #[error(".{0} must be a finite engine number")]
     NonFiniteNumber(String),
     #[error(".{path}: {source}")]
@@ -135,10 +137,17 @@ fn with_properties<T: Serialize + DeserializeOwned>(
 }
 
 fn validate_property(base: &Value, value: &Value, path: &str) -> Result<(), RootPropertyError> {
-    if let (Value::Object(base), Value::Object(value)) = (base, value) {
+    if let Value::Object(base_fields) = base {
+        let Value::Object(value) = value else {
+            // A named texture is one variant of a link, not a fixed set of component fields.
+            if serde_json::from_value::<crate::RenderTextureName>(base.clone()).is_ok() {
+                return Ok(());
+            }
+            return Err(RootPropertyError::ExpectedObject(path.to_owned()));
+        };
         for (field, value) in value {
             let path = format!("{path}.{field}");
-            let Some(base) = base.get(field) else {
+            let Some(base) = base_fields.get(field) else {
                 return Err(RootPropertyError::UnknownProperty(path));
             };
             validate_property(base, value, &path)?;
