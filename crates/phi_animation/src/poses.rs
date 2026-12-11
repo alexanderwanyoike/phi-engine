@@ -73,6 +73,15 @@ fn sample_playback<'a>(
     } else {
         playback.fading()
     };
+    // A sum of equal poses can change their last bits, so a bone that no clip moves keeps `below`.
+    let moves = |clip: &AnimationClip| clip.tracks.contains_key(&target.path);
+    if !moves(clip)
+        && !fades
+            .iter()
+            .any(|fade| lookup(&fade.playing).is_some_and(moves))
+    {
+        return Ok(Some(below));
+    }
     let mut remaining = 1.0;
     let mut blend = PoseBlend::default();
     for fade in fades.iter().rev() {
