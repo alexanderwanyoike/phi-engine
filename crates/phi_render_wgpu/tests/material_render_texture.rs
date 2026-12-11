@@ -213,3 +213,53 @@ fn the_base_colour_map_uses_linear_render_texture_colour_with_the_material_facto
         );
     }
 }
+
+#[test]
+fn screen_mapping_uses_each_views_pixel_size_instead_of_mesh_uvs() {
+    use phi_scene::TextureMapping;
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let (mut world, source, result, panel) = scene();
+        world
+            .get_component_mut::<Mesh3D>(panel)
+            .unwrap()
+            .material
+            .texture_mapping = TextureMapping::Screen;
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        let screen = renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        let input = renderer.read_render_texture(source).unwrap();
+        let output = renderer.read_render_texture(result).unwrap();
+
+        // Both points lie on the panel. The first is in the green cube's projection;
+        // the second is outside it. The views have different pixel sizes.
+        let image_pixel = |texture: &RenderTextureReadback, u: f32, v: f32| {
+            texture.pixels[((v * texture.height as f32) as u32 * texture.width
+                + (u * texture.width as f32) as u32) as usize]
+        };
+        let direct = image_pixel(&input, 0.5, 0.39);
+        assert!(direct[1] > 0.5, "{direct:?}");
+        close(
+            image_pixel(&output, 0.5, 0.39),
+            [direct[0] * 0.5, direct[1] * 0.5, direct[2] * 0.5, 1.0],
+        );
+        close(image_pixel(&output, 0.5, 0.31), [0.0, 0.0, 0.0, 1.0]);
+        let pixel = |bytes: &[u8], u: f32, v: f32| {
+            let i = (((v * 180.0) as usize * 320) + (u * 320.0) as usize) * 4;
+            [bytes[i], bytes[i + 1], bytes[i + 2]]
+        };
+        let colour = pixel(&screen, 0.5, 0.39);
+        assert!(colour[1] > colour[0] + 20, "{level:?}: {colour:?}");
+        assert!(pixel(&screen, 0.5, 0.31)[1] < 10);
+
+        world
+            .get_component_mut::<Mesh3D>(panel)
+            .unwrap()
+            .material
+            .texture_mapping = TextureMapping::Mesh;
+        let mesh = renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        assert_ne!(screen, mesh, "{level:?}");
+    }
+}
