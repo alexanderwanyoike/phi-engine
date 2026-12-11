@@ -1,5 +1,5 @@
-use phi_core::Vec3;
-use phi_scene::{PlayAnimationArgs, StopAnimationArgs};
+use phi_core::{Quat, Vec3};
+use phi_scene::{PhysicsInterpolationEnabled, PlayAnimationArgs, StopAnimationArgs};
 
 use super::rig::Rig;
 use crate::support::assert_position;
@@ -137,7 +137,7 @@ fn the_shown_pose_mixes_the_fade_between_two_fixed_steps() {
     let mut rig = walking();
     rig.app
         .world
-        .insert_resource(phi_scene::PhysicsInterpolationEnabled(true));
+        .insert_resource(PhysicsInterpolationEnabled(true));
     aim(&mut rig, 0.2);
     rig.app.step_frames(6, STEP);
     rig.app.tick(STEP / 2.0);
@@ -151,7 +151,7 @@ fn the_shown_pose_mixes_the_layer_weight_between_two_fixed_steps() {
     let mut rig = walking();
     rig.app
         .world
-        .insert_resource(phi_scene::PhysicsInterpolationEnabled(true));
+        .insert_resource(PhysicsInterpolationEnabled(true));
     rig.set_layer(rig.layer("upperBody", &["Spine"], Some(0.0)))
         .unwrap();
     aim(&mut rig, 0.0);
@@ -198,4 +198,73 @@ fn a_stop_needs_a_crossfade_of_zero_or_more() {
         );
         assert_eq!(rig.state().layers[0].clip.as_deref(), Some("Aim"));
     }
+}
+
+#[test]
+fn another_clip_during_a_fade_out_shares_the_weight_with_nothing() {
+    let mut rig = walking();
+    aim(&mut rig, 0.0);
+    stop(&mut rig, 0.2);
+    rig.app.step_frames(6, STEP);
+    rig.play(PlayAnimationArgs {
+        crossfade: 0.2,
+        ..rig.on_layer("Bend", "upperBody")
+    })
+    .unwrap();
+    rig.write();
+    // Nothing takes 0.5, Aim 0.25 and Bend 0.25. Bend has no arm position track.
+    let arm = rig.pose("Arm");
+    assert_position(arm.position, arm_at(0.25));
+    assert!(!arm.rotation.abs_diff_eq(Quat::IDENTITY, 0.01));
+}
+
+#[test]
+fn a_stop_on_an_empty_layer_changes_nothing() {
+    let mut walk = walking();
+    let mut rig = walking();
+    let before = rig.state();
+    stop(&mut rig, 0.2);
+    assert_eq!(rig.state(), before);
+    rig.app.tick(STEP);
+    walk.app.tick(STEP);
+    assert_eq!(rig.pose("Arm"), walk.pose("Arm"));
+}
+
+#[test]
+fn a_second_stop_during_a_fade_out_keeps_the_fade() {
+    let mut rig = walking();
+    aim(&mut rig, 0.0);
+    stop(&mut rig, 0.2);
+    rig.app.step_frames(6, STEP);
+    stop(&mut rig, 0.2);
+    rig.write();
+    assert_position(rig.pose("Arm").position, arm_at(0.5));
+    rig.app.step_frames(3, STEP);
+    assert_position(rig.pose("Arm").position, arm_at(0.25));
+}
+
+#[test]
+fn a_stop_with_no_crossfade_during_a_fade_out_removes_the_clip_at_once() {
+    let mut walk = walking();
+    let mut rig = walking();
+    aim(&mut rig, 0.0);
+    stop(&mut rig, 0.2);
+    rig.app.step_frames(6, STEP);
+    stop(&mut rig, 0.0);
+    rig.write();
+    walk.write();
+    assert_eq!(rig.pose("Arm"), walk.pose("Arm"));
+}
+
+#[test]
+fn the_shown_pose_has_no_clip_of_the_layer_after_the_fade_out() {
+    let mut rig = walking();
+    rig.app
+        .world
+        .insert_resource(PhysicsInterpolationEnabled(true));
+    aim(&mut rig, 0.0);
+    stop(&mut rig, 0.2);
+    rig.app.step_frames(13, STEP);
+    rig.app.tick(STEP / 2.0);
+    assert_position(rig.shown("Arm"), arm_at(0.0));
 }
