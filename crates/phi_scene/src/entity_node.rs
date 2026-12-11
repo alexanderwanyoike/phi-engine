@@ -74,13 +74,9 @@ impl EntityNode {
                 _ => None,
             }))
             .chain(self.mesh3d.iter().flat_map(|mesh| {
-                [
-                    mesh.material.base_color_texture.as_ref(),
-                    mesh.material.emissive_texture.as_ref(),
-                ]
-                .into_iter()
-                .flatten()
-                .filter_map(|link| link.image_path().cloned())
+                mesh.material
+                    .texture_links()
+                    .filter_map(|(_, link)| link.image_path().cloned())
             }))
     }
 

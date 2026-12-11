@@ -81,6 +81,16 @@ pub type Material3D<C = Color> = Material<C, TextureLink>;
 pub type MaterialFile = Material<Color, TextureFileLink>;
 
 impl<C, T> Material<C, T> {
+    /// Each present map with its file field name.
+    pub fn texture_links(&self) -> impl Iterator<Item = (&'static str, &T)> {
+        [
+            ("base_color_texture", self.base_color_texture.as_ref()),
+            ("emissive_texture", self.emissive_texture.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(|(field, link)| link.map(|link| (field, link)))
+    }
+
     /// Converts the colour factors and keeps the other material values.
     pub fn map_color<U>(self, convert: impl FnMut(C) -> U) -> Material<U, T> {
         self.try_map(convert, Ok::<_, Infallible>)
@@ -151,13 +161,17 @@ impl<T> Default for Material<Color, T> {
 impl Material3D {
     /// The render textures sampled by the two maps.
     pub fn render_texture_links(&self) -> impl Iterator<Item = crate::RenderTextureId> + '_ {
-        [self.base_color_texture, self.emissive_texture]
-            .into_iter()
-            .flatten()
-            .filter_map(|link| match link {
-                TextureLink::Image(_) => None,
-                TextureLink::Render(id) => Some(id),
-            })
+        self.texture_links().filter_map(|(_, link)| match *link {
+            TextureLink::Image(_) => None,
+            TextureLink::Render(id) => Some(id),
+        })
+    }
+
+    /// Keeps the maps and mapping of an unchanged mesh source during a factor update.
+    pub fn keep_textures_from(&mut self, previous: &Self) {
+        self.base_color_texture = previous.base_color_texture;
+        self.emissive_texture = previous.emissive_texture;
+        self.texture_mapping = previous.texture_mapping;
     }
 
     /// The implicit material of a glTF primitive with no material index.

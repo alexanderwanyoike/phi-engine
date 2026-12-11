@@ -174,7 +174,9 @@ pub use snapshot::{
 pub use texture_camera_3d::{
     CameraClear, TextureCamera, TextureCamera3D, TextureCamera3DFile, TextureCameraError,
 };
-pub use texture_link::{TextureFileLink, TextureLink, TextureLinkError, TexturePath};
+pub use texture_link::{
+    RenderTextureName, TextureFileLink, TextureLink, TextureLinkError, TexturePath,
+};
 pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,

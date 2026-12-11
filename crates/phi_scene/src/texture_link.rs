@@ -62,7 +62,14 @@ impl<'de> Deserialize<'de> for TexturePath {
 #[serde(untagged)]
 pub enum TextureFileLink {
     Image(TexturePath),
-    Render { render_texture: String },
+    Render(RenderTextureName),
+}
+
+/// A reference to a named render texture in a file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenderTextureName {
+    pub render_texture: String,
 }
 
 impl<'de> Deserialize<'de> for TextureFileLink {
@@ -87,16 +94,7 @@ impl<'de> Visitor<'de> for TextureLinkVisitor {
     }
 
     fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct RenderName {
-            render_texture: String,
-        }
-
-        let name = RenderName::deserialize(MapAccessDeserializer::new(map))?;
-        Ok(TextureFileLink::Render {
-            render_texture: name.render_texture,
-        })
+        RenderTextureName::deserialize(MapAccessDeserializer::new(map)).map(TextureFileLink::Render)
     }
 }
 
@@ -111,7 +109,7 @@ impl TextureFileLink {
     pub fn image_path(&self) -> Option<&AssetPath> {
         match self {
             Self::Image(path) => Some(path.asset_path()),
-            Self::Render { .. } => None,
+            Self::Render(_) => None,
         }
     }
 
@@ -138,7 +136,7 @@ impl TextureFileLink {
     ) -> Result<TextureLink, SceneError> {
         match self {
             Self::Image(path) => Ok(TextureLink::Image(image(path.asset_path())?)),
-            Self::Render { render_texture } => Ok(Self::resolve_render(render_texture, textures)?),
+            Self::Render(name) => Ok(Self::resolve_render(&name.render_texture, textures)?),
         }
     }
 
@@ -158,9 +156,9 @@ impl TextureFileLink {
                 let (name, _) = textures
                     .by_id(id)
                     .ok_or(TextureLinkError::UnknownId(id.index()))?;
-                Ok(Self::Render {
+                Ok(Self::Render(RenderTextureName {
                     render_texture: name.to_owned(),
-                })
+                }))
             }
         }
     }
@@ -187,18 +185,15 @@ pub(crate) fn validate_material_node(
     textures: &RenderTextures,
 ) -> Result<(), TextureLinkError> {
     if let Some(mesh) = &node.mesh3d {
-        for (field, link) in [
-            ("base_color_texture", &mesh.material.base_color_texture),
-            ("emissive_texture", &mesh.material.emissive_texture),
-        ] {
-            if let Some(TextureFileLink::Render { render_texture }) = link {
-                TextureFileLink::resolve_render(render_texture, textures).map_err(|source| {
-                    TextureLinkError::Node {
+        for (field, link) in mesh.material.texture_links() {
+            if let TextureFileLink::Render(name) = link {
+                TextureFileLink::resolve_render(&name.render_texture, textures).map_err(
+                    |source| TextureLinkError::Node {
                         entity: node.name.clone().unwrap_or_else(|| path.to_owned()),
                         path: format!("{path}.mesh3d.material.{field}"),
                         source: Box::new(source),
-                    }
-                })?;
+                    },
+                )?;
             }
         }
     }

@@ -518,12 +518,7 @@ pub fn apply_runtime_commands(
                             Ok(mesh) => mesh.map(|mut mesh| {
                                 if let Some(previous) = world.get_component::<Mesh3D>(entity) {
                                     if previous.source == mesh.source {
-                                        mesh.material.base_color_texture =
-                                            previous.material.base_color_texture;
-                                        mesh.material.emissive_texture =
-                                            previous.material.emissive_texture;
-                                        mesh.material.texture_mapping =
-                                            previous.material.texture_mapping;
+                                        mesh.material.keep_textures_from(&previous.material);
                                     }
                                 }
                                 mesh
