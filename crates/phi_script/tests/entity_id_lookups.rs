@@ -1,9 +1,11 @@
-//! Tests that the desktop script engine finds entity ids in a Map or Set in constant time.
+//! Tests that the desktop script engine finds entity ids in a Set no slower than keys that
+//! hash well. Maps and Sets share one hash, so this also covers Maps.
 //!
 //! The runtime keeps entities, values and hook lists in Maps and Sets keyed by entity id, and
-//! reads them for each entity in each phase. Before quickjs-ng fixed its Map hash, all integer
-//! keys under 2^20 and all ids of generation 1 went to one hash bucket, so each lookup read
-//! the whole table and one phase cost O(N^2).
+//! reads them for each entity in each phase. An id is `generation << 32 | index`, so QuickJS
+//! keeps it as a float64. The hash of quickjs-ng 0.8 took its bucket bits from `index >> 12`
+//! only, so all ids with an index under 4096 went to one bucket. Each lookup then read the
+//! whole chain, and one phase cost O(N^2) for a game of a few thousand entities.
 #![cfg(not(target_arch = "wasm32"))]
 
 use phi_core::Entity;
