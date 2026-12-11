@@ -281,6 +281,10 @@ Use RPC `render.textures` or MCP `render_textures` to list the declared textures
 
 The optional `render_texture` argument of `render.capture` selects a named texture for the PNG. The separate capture renderer draws the frame, then reads the selected target in linear RGBA. Full reads the 16-bit float channels. Standard converts its sRGB bytes to linear colour. The capture uses the scene exposure and shared tone map, then encodes sRGB bytes. It does not apply bloom, grading, vignette or the interface. This is the same colour operation as an untinted interface image of the texture. Basic cannot capture a texture. See [the MCP capture commands](MCP_SPEC.md#capture-a-render-texture).
 
+### Browser portal test
+
+The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
+
 ## View layers
 
 Declare extra layers in `phi.toml`:

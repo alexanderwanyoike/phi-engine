@@ -73,6 +73,49 @@ Run `phi types` to update the project name types. Give an entity or model a `vie
 
 With a running game that uses `--rpc`, list its textures with `phi rpc render-textures`. To save the minimap, use `phi rpc capture minimap.png --render-texture minimap`. The PNG goes in `.phi/captures/`. Basic does not draw render textures and cannot capture them.
 
+### Show a second view
+
+Use the `portal-view` texture from the project settings above. Add a texture camera and a surface to your scene's `entities` list:
+
+```json
+[
+  {
+    "name": "Portal camera",
+    "transform3d": {
+      "position": [0, 0, 6],
+      "rotation": [0, 0, 0, 1],
+      "scale": [1, 1, 1]
+    },
+    "texture_camera3d": { "target": "portal-view", "layers": ["default"] }
+  },
+  {
+    "name": "Portal surface",
+    "transform3d": {
+      "position": [0, 0, 0],
+      "rotation": [0, 0, 0, 1],
+      "scale": [4, 2, 0.1]
+    },
+    "view_layer": "portal",
+    "mesh3d": {
+      "shape": "cube",
+      "material": {
+        "albedo": { "r": 0, "g": 0, "b": 0, "a": 1 },
+        "emissive": { "r": 1, "g": 1, "b": 1, "a": 1 },
+        "emissive_strength": 1,
+        "emissive_texture": { "render_texture": "portal-view" },
+        "texture_mapping": "screen"
+      }
+    }
+  }
+]
+```
+
+The camera draws down its local negative Z axis. Move it to the destination. The layer mask hides the portal surface from its own camera. Screen mapping makes the view match the main camera's screen coordinates. For a fixed display, use mesh mapping instead.
+
+A moving portal must turn and move its texture camera with the main camera. Set its clip plane at the far portal to hide objects behind that plane. The [portal script](https://github.com/alexanderwanyoike/phi-engine/blob/dev/tests/web/fixtures/portal/scripts/index.ts) shows the camera transform and the clip plane.
+
+For a 2D map, use a texture camera on a 2D entity. Set a sprite or interface image to the texture name. See the [Neon Survivors minimap](https://github.com/alexanderwanyoike/phi-engine/tree/dev/examples/neon_survivors). Full and Standard draw the second view. Basic draws the surface colour or image tint instead.
+
 ## Edit the scene
 
 The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts. The `entities` and `children` lists accept entities and prefab placements.
