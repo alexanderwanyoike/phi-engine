@@ -139,11 +139,11 @@ fn an_error_names_the_active_declaration_when_a_hook_depends_on_the_level() {
         ("fn surface() {}", "fn surface must be fn surface"),
         (
             "fn surface(s: SurfaceInput) -> Surface { return s.uv; }",
-            "line 3",
+            "line 5",
         ),
     ] {
         let source = shader(&format!(
-            "import phi::material::hooks::{{Surface, SurfaceInput}};\n@if(full_level) fn surface(s: SurfaceInput) -> Surface {{ return s.surface; }}\n@else {standard_hook}"
+            "import phi::material::hooks::{{Surface, SurfaceInput}};\n@if(full_level)\nfn surface(s: SurfaceInput) -> Surface {{ return s.surface; }}\n@else // fn surface\n{standard_hook}"
         ));
         let error = compose_game_shader(
             &source,
@@ -152,7 +152,7 @@ fn an_error_names_the_active_declaration_when_a_hook_depends_on_the_level() {
         )
         .unwrap_err();
         assert!(error.to_string().contains(expected), "{error}");
-        assert_eq!(error.line.map(|line| line.get()), Some(3), "{error}");
+        assert_eq!(error.line.map(|line| line.get()), Some(5), "{error}");
     }
 }
 
