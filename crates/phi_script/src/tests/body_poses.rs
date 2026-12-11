@@ -144,6 +144,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
                     ..phi_scene::Material3D::default()
                         .without_textures()
                         .map_color(phi_core::Color::to_array)
+                        .with_file(None)
                 },
                 visible: true,
             }),

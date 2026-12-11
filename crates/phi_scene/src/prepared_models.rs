@@ -75,6 +75,7 @@ impl PreparedModel {
                             .try_map_textures(|path| {
                                 path.resolve(&textures, |path| ready_handle::<Image>(server, path))
                             })?
+                            .with_file(None)
                     }
                     None => Material3D::gltf_default(),
                 };

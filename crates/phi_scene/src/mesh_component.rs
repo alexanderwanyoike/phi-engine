@@ -3,8 +3,8 @@ use phi_core::World;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
-    Material, Material3D, Mesh, MeshShape3D, RenderTextures, SceneError, TextureFileLink,
-    TextureLink,
+    GameMaterial, Material, Material3D, MaterialPath, Mesh, MeshShape3D, RenderTextures,
+    SceneError, TextureFileLink, TextureLink,
 };
 
 /// Geometry of a live mesh component.
@@ -136,10 +136,10 @@ impl MeshFileSource {
 
 /// A mesh component has the same material and visibility in a file and at runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct MeshComponent<S, T = TextureLink> {
+pub struct MeshComponent<S, T = TextureLink, F = Handle<GameMaterial>> {
     #[serde(flatten)]
     pub source: S,
-    pub material: Material<phi_core::Color, T>,
+    pub material: Material<phi_core::Color, T, F>,
     pub visible: bool,
 }
 
@@ -147,7 +147,7 @@ pub struct MeshComponent<S, T = TextureLink> {
 pub type Mesh3D = MeshComponent<MeshSource3D>;
 
 /// Scene geometry names a path rather than a handle.
-pub type MeshFile = MeshComponent<MeshFileSource, TextureFileLink>;
+pub type MeshFile = MeshComponent<MeshFileSource, TextureFileLink, MaterialPath>;
 
 impl Mesh3D {
     /// Makes a visible built-in mesh.
@@ -165,15 +165,18 @@ impl Mesh3D {
     pub fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
         let source = MeshFileSource::from_runtime(self.source, world)?;
         let server = world.get_resource::<AssetServer>();
-        let material = self.material.try_map_textures(|link| {
-            TextureFileLink::from_runtime(
-                link,
-                server,
-                world
-                    .get_resource::<RenderTextures>()
-                    .unwrap_or(&RenderTextures::default()),
-            )
-        })?;
+        let material = self
+            .material
+            .try_map_textures(|link| {
+                TextureFileLink::from_runtime(
+                    link,
+                    server,
+                    world
+                        .get_resource::<RenderTextures>()
+                        .unwrap_or(&RenderTextures::default()),
+                )
+            })?
+            .try_map_file(|handle| MaterialPath::from_runtime(handle, server))?;
         Ok(MeshFile {
             source,
             material,

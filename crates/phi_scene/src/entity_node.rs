@@ -79,6 +79,12 @@ impl EntityNode {
                 MeshFileSource::Asset(path) => Some(path.asset_path().clone()),
                 _ => None,
             }))
+            .chain(self.mesh3d.as_ref().and_then(|mesh| {
+                mesh.material
+                    .file
+                    .as_ref()
+                    .map(|path| path.asset_path().clone())
+            }))
             .chain(self.mesh3d.iter().flat_map(|mesh| {
                 mesh.material
                     .texture_links()

@@ -16,7 +16,7 @@ fn a_full_capture_shows_the_box_on_the_moving_tip_bone() {
     let offset = Vec3::new(0.0, 1.15, 0.25);
     let scale = Vec3::splat(0.28);
     let box_material = Material3D::emissive(Color::rgb(1.0, 0.1, 0.03), 2.0);
-    let box_file: MaterialFile = box_material.without_textures();
+    let box_file: MaterialFile = box_material.without_textures().with_file(None);
     scene.entities.push(
         serde_json::from_value(json!({
             "name": "Mount",

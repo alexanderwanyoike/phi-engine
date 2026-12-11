@@ -24,7 +24,8 @@ impl WireMesh3D {
                 .clone()
                 .try_map_textures(|link| Ok::<_, Infallible>(WireTextureLink::from_file(link)))
                 .unwrap_or_else(|never| match never {})
-                .map_color(Color::to_array),
+                .map_color(Color::to_array)
+                .with_file(None),
             visible: mesh.visible,
         }
     }
@@ -39,7 +40,8 @@ impl WireMesh3D {
             material: self
                 .material
                 .try_map_textures(|link| link.into_file::<TexturePath>()?.load(world))?
-                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a)),
+                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a))
+                .with_file(None),
             visible: self.visible,
         })
     }

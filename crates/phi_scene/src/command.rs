@@ -272,6 +272,10 @@ pub enum SceneError {
     Animation(#[from] AnimationError),
     #[error("the world has no asset store for mesh {0}")]
     MeshAssetStore(String),
+    #[error("the world has no asset store for material {0}")]
+    MaterialAssetStore(String),
+    #[error("the world has no path for material handle {0}")]
+    UnknownMaterialHandle(u32),
     #[error("mesh handle {0} has no path in the world asset store")]
     UnknownMeshHandle(u32),
     #[error("image handle {0} has no path in the world asset store")]
@@ -284,6 +288,8 @@ pub enum SceneError {
     PreparedModelMismatch(String),
     #[error("the prepared mesh {0} does not belong to this world")]
     PreparedMeshMismatch(String),
+    #[error("the prepared material {0} is from a different asset store")]
+    PreparedMaterialMismatch(String),
     #[error(transparent)]
     MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]
