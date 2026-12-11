@@ -108,7 +108,10 @@ fn a_non_image_material_path_is_refused() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("emissive_texture"), "{error}");
-    assert!(error.contains("assets/model.glb#Mesh0/Primitive0"), "{error}");
+    assert!(
+        error.contains("assets/model.glb#Mesh0/Primitive0"),
+        "{error}"
+    );
 }
 
 #[test]
