@@ -319,3 +319,35 @@ fn a_view_sampling_a_later_camera_gets_its_previous_picture() {
         );
     }
 }
+
+#[test]
+fn the_emissive_map_adds_its_colour_independent_of_the_surface_lighting() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let (mut world, source, result, panel) = scene();
+        world.insert_resource(DirectionalLight {
+            direction: Vec3::NEG_Z,
+            intensity: 2.0,
+            color: Color::WHITE,
+            ..Default::default()
+        });
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        let [r, g, b, _] = center(&renderer.read_render_texture(source).unwrap());
+        let with_emissive = center(&renderer.read_render_texture(result).unwrap());
+
+        world
+            .get_component_mut::<Mesh3D>(panel)
+            .unwrap()
+            .material
+            .emissive_strength = 0.0;
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        let reflection = center(&renderer.read_render_texture(result).unwrap());
+        assert!(reflection[0] > 0.02, "{level:?}: {reflection:?}");
+        let emitted = std::array::from_fn(|i| with_emissive[i] - reflection[i]);
+        close(emitted, [r * 0.5, g * 0.5, b * 0.5, 0.0]);
+    }
+}
