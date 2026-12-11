@@ -477,6 +477,50 @@ mod tests {
     }
 
     #[test]
+    fn render_textures_command_uses_the_rpc_method() {
+        assert_eq!(
+            rpc_command("render-textures", &[]).unwrap(),
+            ("render.textures", json!({}))
+        );
+        assert!(rpc_command("render-textures", &["extra"]).is_err());
+    }
+
+    #[test]
+    fn capture_command_can_select_a_named_texture() {
+        for (args, params) in [
+            (vec![], json!({})),
+            (vec!["main.png"], json!({"file_name":"main.png"})),
+            (
+                vec!["--render-texture", "map"],
+                json!({"render_texture":"map"}),
+            ),
+            (
+                vec!["map.png", "--render-texture", "map"],
+                json!({"file_name":"map.png","render_texture":"map"}),
+            ),
+            (
+                vec!["--render-texture", "map", "map.png"],
+                json!({"file_name":"map.png","render_texture":"map"}),
+            ),
+        ] {
+            assert_eq!(
+                rpc_command("capture", &args).unwrap(),
+                ("render.capture", params)
+            );
+        }
+        for args in [
+            vec!["--render-texture"],
+            vec!["--render-texture", ""],
+            vec!["--render-texture", "--other"],
+            vec!["--render-texture", "map", "--render-texture", "other"],
+            vec!["map.png", "other.png"],
+            vec!["--other", "map"],
+        ] {
+            assert!(rpc_command("capture", &args).is_err(), "{args:?}");
+        }
+    }
+
+    #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]).unwrap();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
