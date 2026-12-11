@@ -403,3 +403,22 @@ fn a_script_changes_an_interface_image_between_a_render_texture_and_an_image_fil
     run(&mut app, 1);
     assert_eq!(image(&app).source, TextureLink::Render(target));
 }
+
+#[test]
+fn a_wrong_interface_image_value_gives_an_error_at_the_script_call() {
+    for (component, parts) in [
+        (
+            "BrokenImageSource",
+            ["Image.source", "assets/panel.wav", "assets/images/hero.png"],
+        ),
+        ("BrokenImageSize", ["Image.width", "0", "such as 160"]),
+    ] {
+        let mut app = start("ui_image_invalid");
+        add(&mut app, component, serde_json::json!({}));
+        app.tick(FRAME);
+        let error = last_error(&app).expect("the call must give an error");
+        for part in parts {
+            assert!(error.contains(part), "{part:?} missing from {error}");
+        }
+    }
+}
