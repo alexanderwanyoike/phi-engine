@@ -4,8 +4,8 @@ use std::io::Cursor;
 use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::App;
 use phi_scene::{
-    export_scene, load_scene_into_world, MaterialFile, PrefabDocument, PrefabLibrary,
-    SceneDocument, ScenePlugin,
+    export_scene, load_scene_into_world, GameMaterial, MaterialFile, MaterialParamValue,
+    PrefabDocument, PrefabLibrary, SceneDocument, ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -46,10 +46,21 @@ fn a_material_file_loads_its_parameter_defaults() {
         "params": {"gain": 2.5, "tint": [0.4, 0.3, 0.2, 1.0]}
     }));
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let handle = server.load::<GameMaterial>(MATERIAL).unwrap();
     let path = AssetPath::new(MATERIAL).unwrap();
     server
         .wait_ready(&[path], std::time::Duration::from_secs(2))
         .unwrap();
+    let assets = server.assets::<GameMaterial>();
+    let params = assets.get(handle).unwrap().params();
+    assert_eq!(
+        params["gain"],
+        MaterialParamValue::Number(serde_json::Number::from_f64(2.5).unwrap())
+    );
+    assert_eq!(
+        params["tint"],
+        MaterialParamValue::Color([0.4, 0.3, 0.2, 1.0])
+    );
 }
 
 #[test]
@@ -110,7 +121,9 @@ fn per_mesh_parameters_round_trip_through_scenes_and_prefabs() {
     app.insert_resource(library);
     load_scene_into_world(&mut app.world, &document).unwrap();
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
-    for entity in exported["entities"].as_array().unwrap() {
+    let entities = exported["entities"].as_array().unwrap();
+    assert_eq!(entities.len(), 2);
+    for entity in entities {
         assert_eq!(entity["mesh3d"]["material"]["params"], values);
     }
 }
