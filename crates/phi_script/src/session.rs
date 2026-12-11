@@ -127,12 +127,20 @@ impl ScriptSession {
             std::mem::take(&mut self.ui).remove_all(tree);
         }
         prepared.load(world).map_err(ScriptError::ScenePlacement)?;
+        // Script ids never repeat, so after a failed end the scripts can still destroy the
+        // entities of the old scene by these ids.
+        let old_ids: Vec<i64> = if ended.is_err() {
+            self.js_to_world.keys().copied().collect()
+        } else {
+            Vec::new()
+        };
         self.js_to_world.clear();
         self.world_to_js.clear();
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
         self.rejected_spawns.clear();
-        self.dead_ids.clear();
+        self.dead_ids = old_ids;
+        self.dead_ids.sort_unstable();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
         self.prefab_snapshots = PrefabSnapshots::default();
