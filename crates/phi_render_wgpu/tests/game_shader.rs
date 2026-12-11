@@ -134,6 +134,50 @@ fn surface(s: Input) -> Output {
 }
 
 #[test]
+fn an_error_names_the_active_declaration_when_a_hook_depends_on_the_level() {
+    for (standard_hook, expected) in [
+        ("fn surface() {}", "fn surface must be fn surface"),
+        (
+            "fn surface(s: SurfaceInput) -> Surface { return s.uv; }",
+            "line 3",
+        ),
+    ] {
+        let source = shader(&format!(
+            "import phi::material::hooks::{{Surface, SurfaceInput}};\n@if(full_level) fn surface(s: SurfaceInput) -> Surface {{ return s.surface; }}\n@else {standard_hook}"
+        ));
+        let error = compose_game_shader(
+            &source,
+            ShaderUse::Forward { skinned: false },
+            RenderLevel::Standard,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains(expected), "{error}");
+        assert_eq!(error.line.map(|line| line.get()), Some(3), "{error}");
+    }
+}
+
+#[test]
+fn an_invalid_shader_constant_gives_its_source_line() {
+    let error = compose_game_shader(
+        &shader(
+            r#"import phi::material::hooks::{Surface, SurfaceInput};
+const shade = missing;
+fn surface(s: SurfaceInput) -> Surface {
+    var out = s.surface;
+    out.albedo = vec4<f32>(shade);
+    return out;
+}"#,
+        ),
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Standard,
+    )
+    .unwrap_err();
+    assert_eq!(error.line.map(|line| line.get()), Some(2), "{error}");
+    assert!(error.function.is_none(), "{error}");
+    assert!(error.message.contains("missing"), "{error}");
+}
+
+#[test]
 fn unsupported_hooks_and_bindings_give_clear_errors() {
     for (source, expected) in [
         ("fn light() {}", "fn light is not supported"),
