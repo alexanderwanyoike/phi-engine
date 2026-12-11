@@ -66,17 +66,65 @@ export class Transform2D {
     return { x, y, scaleX, scaleY, rotation, z };
   }
 
-  public x = 0;
+  #x = 0;
 
-  public y = 0;
+  #y = 0;
 
-  public rotation = 0;
+  #rotation = 0;
 
-  public scaleX = 1;
+  #scaleX = 1;
 
-  public scaleY = 1;
+  #scaleY = 1;
 
-  public z = 0;
+  #z = 0;
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    this.#x = value;
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    this.#y = value;
+  }
+
+  get rotation(): number {
+    return this.#rotation;
+  }
+
+  set rotation(value: number) {
+    this.#rotation = value;
+  }
+
+  get scaleX(): number {
+    return this.#scaleX;
+  }
+
+  set scaleX(value: number) {
+    this.#scaleX = value;
+  }
+
+  get scaleY(): number {
+    return this.#scaleY;
+  }
+
+  set scaleY(value: number) {
+    this.#scaleY = value;
+  }
+
+  get z(): number {
+    return this.#z;
+  }
+
+  set z(value: number) {
+    this.#z = value;
+  }
 
   constructor(init?: Transform2DOptions) {
     applyTransform2DValues(this, Transform2D[readTransformOptions](init, 'new Transform2D'));

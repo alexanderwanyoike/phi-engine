@@ -91,19 +91,67 @@ export class Transform3D {
     return { x, y, z, scaleX, scaleY, scaleZ, rotation };
   }
 
-  public x = 0;
+  #x = 0;
 
-  public y = 0;
+  #y = 0;
 
-  public z = 0;
+  #z = 0;
 
-  public scaleX = 1;
+  #scaleX = 1;
 
-  public scaleY = 1;
+  #scaleY = 1;
 
-  public scaleZ = 1;
+  #scaleZ = 1;
 
   #rotation = Quaternion.Identity;
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    this.#x = value;
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    this.#y = value;
+  }
+
+  get z(): number {
+    return this.#z;
+  }
+
+  set z(value: number) {
+    this.#z = value;
+  }
+
+  get scaleX(): number {
+    return this.#scaleX;
+  }
+
+  set scaleX(value: number) {
+    this.#scaleX = value;
+  }
+
+  get scaleY(): number {
+    return this.#scaleY;
+  }
+
+  set scaleY(value: number) {
+    this.#scaleY = value;
+  }
+
+  get scaleZ(): number {
+    return this.#scaleZ;
+  }
+
+  set scaleZ(value: number) {
+    this.#scaleZ = value;
+  }
 
   constructor(init?: Transform3DOptions) {
     this.rotation = Quaternion.Identity;
