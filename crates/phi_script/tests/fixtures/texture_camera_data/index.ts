@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'phi-engine/math';
-import { TextureCamera2D, TextureCamera3D, ViewLayer } from 'phi-engine/render';
+import { TextureCamera2D, TextureCamera3D, ViewLayer, type RenderTextureName, type ViewLayerName } from 'phi-engine/render';
 import { Component, registerComponents } from 'phi-engine/scene';
 
 function refuses(call: () => void, property: string): void {
@@ -23,6 +23,10 @@ class Lens3D extends Component {
       lens.layers.join(',') !== 'default,portal' || lens.clear !== 'sky' || lens.clipPlane !== null) {
       throw new Error('The 3D texture camera fields did not reach the script.');
     }
+    refuses(() => { lens.target = 'missing' as RenderTextureName; }, 'TextureCamera3D.target');
+    refuses(() => { layer.name = 'missing' as ViewLayerName; }, 'ViewLayer.name');
+    refuses(() => { lens.layers = ['missing' as ViewLayerName]; }, 'TextureCamera3D.layers');
+    refuses(() => { lens.layers = new Array<ViewLayerName>(1); lens.layers = ['default', 'portal']; }, 'TextureCamera3D.layers');
     refuses(() => { lens.near = 0; }, 'TextureCamera3D.near');
     refuses(() => { lens.far = 0.01; }, 'TextureCamera3D.far');
     refuses(() => { lens.fovDegrees = 180; }, 'TextureCamera3D.fovDegrees');
