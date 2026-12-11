@@ -475,7 +475,7 @@ The surface function runs after the built-in material applies its texture maps. 
 
 On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer. The material file is part of the visible mesh batch key. The shadow and AO pipelines still use the built-in hooks.
 
-If the shader has a syntax or type error, the renderer uses the built-in material for that mesh and logs the error. The message gives the game file and the original line or function. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state of each material. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
+A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
 
 When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
 
