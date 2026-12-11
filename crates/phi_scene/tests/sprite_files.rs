@@ -85,7 +85,7 @@ fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     );
     assert_eq!(sprite.filter, ImageFilter::Pixelated);
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
-    assert_eq!(exported["version"], 19);
+    assert_eq!(exported["version"], 20);
     assert_eq!(exported["entities"][0]["sprite2d"], node);
 }
 

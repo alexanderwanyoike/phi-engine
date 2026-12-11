@@ -1,0 +1,95 @@
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_core::App;
+use phi_scene::{
+    export_scene, load_scene_into_world, MaterialFile, PrefabDocument, PrefabLibrary,
+    SceneDocument, ScenePlugin,
+};
+use serde_json::{json, Value};
+
+const MATERIAL: &str = "assets/materials/stone.mat";
+const SHADER: &str = "assets/shaders/stone.wesl";
+const PREFAB: &str = "prefabs/stone.pfb";
+
+fn mesh() -> Value {
+    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
+    material["file"] = json!(MATERIAL);
+    json!({"shape": "cube", "material": material, "visible": true})
+}
+
+fn app() -> App {
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            MATERIAL,
+            format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#).into_bytes(),
+        )
+        .unwrap();
+    reader
+        .insert(
+            SHADER,
+            b"fn surface(s: SurfaceInput) -> Surface { return s.surface; }".to_vec(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let paths = [AssetPath::new(MATERIAL).unwrap()];
+    server.hold(paths.clone());
+    server.wait_ready(&paths, Duration::from_secs(2)).unwrap();
+    app
+}
+
+#[test]
+fn a_scene_resolves_and_exports_a_game_material_file() {
+    let document: SceneDocument = serde_json::from_value(json!({
+        "version":19, "entities":[{"name":"stone","mesh3d":mesh()}]
+    }))
+    .unwrap();
+    assert_eq!(
+        document.asset_paths(&PrefabLibrary::default()).unwrap(),
+        [AssetPath::new(MATERIAL).unwrap()].into_iter().collect()
+    );
+    let mut app = app();
+    load_scene_into_world(&mut app.world, &document).unwrap();
+    let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+    assert_eq!(exported["entities"][0]["mesh3d"], mesh());
+    assert_eq!(exported["version"], 20);
+}
+
+#[test]
+fn a_prefab_resolves_its_game_material_file() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version":20, "root":{"mesh3d":mesh()}
+    }))
+    .unwrap();
+    let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap();
+    let document: SceneDocument = serde_json::from_value(json!({
+        "version":20, "entities":[{"prefab":PREFAB}]
+    }))
+    .unwrap();
+    assert_eq!(
+        document.asset_paths(&library).unwrap(),
+        [AssetPath::new(MATERIAL).unwrap()].into_iter().collect()
+    );
+    let mut app = app();
+    app.insert_resource(library);
+    load_scene_into_world(&mut app.world, &document).unwrap();
+    let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+    assert_eq!(exported["entities"][0]["mesh3d"], mesh());
+}
+
+#[test]
+fn version_nineteen_materials_keep_the_builtin_shader() {
+    let document: SceneDocument = serde_json::from_value(json!({
+        "version":19, "entities":[{"mesh3d":{"shape":"cube","material":MaterialFile::default(),"visible":true}}]
+    })).unwrap();
+    let encoded = serde_json::to_value(document).unwrap();
+    assert_eq!(encoded["version"], 20);
+    assert!(encoded["entities"][0]["mesh3d"]["material"]
+        .get("file")
+        .is_none());
+}
