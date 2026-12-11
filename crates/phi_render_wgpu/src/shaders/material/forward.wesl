@@ -3,8 +3,8 @@ import super::super::mesh_vertex::MeshVertexIn;
 import super::super::ibl_sampling::ibl_light;
 import super::super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 import super::mesh::{InstanceIn, VertexOut, mesh_vertex, scene};
-import super::hooks::{Surface, SurfaceInput};
-import super::builtin_hooks::hook_surface;
+import super::hooks::{Surface, SurfaceInput, LightInput, F_Schlick_vec};
+import super::builtin_hooks::{hook_surface, hook_light};
 import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, material_uv, alpha, face_normal};
 
 struct LocalLightGpu {
@@ -26,86 +26,29 @@ fn vs_main(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     return mesh_vertex(v, inst);
 }
 
-const PI: f32 = 3.14159265;
-
-// Bevy 0.18.1, pbr_lighting.wgsl (MIT or Apache 2.0). These Filament-based
-// functions use alpha roughness, not the material's perceptual roughness.
-// Fd_Burley takes scalar arguments instead of Bevy's lighting structures.
-// See THIRD_PARTY.md.
-fn D_GGX(roughness: f32, NdotH: f32) -> f32 {
-    let oneMinusNdotHSquared = 1.0 - NdotH * NdotH;
-    let a = NdotH * roughness;
-    let k = roughness / (oneMinusNdotHSquared + a * a);
-    let d = k * k * (1.0 / PI);
-    return d;
-}
-
-
-fn V_SmithGGXCorrelated(roughness: f32, NdotV: f32, NdotL: f32) -> f32 {
-    let a2 = roughness * roughness;
-    let lambdaV = NdotL * sqrt((NdotV - a2 * NdotV) * NdotV + a2);
-    let lambdaL = NdotV * sqrt((NdotL - a2 * NdotL) * NdotL + a2);
-    let v = 0.5 / (lambdaV + lambdaL);
-    return v;
-}
-
-
-fn F_Schlick_vec(f0: vec3<f32>, f90: f32, VdotH: f32) -> vec3<f32> {
-    // not using mix to keep the vec3 and float versions identical
-    return f0 + (f90 - f0) * pow(1.0 - VdotH, 5.0);
-}
-
-
-fn F_Schlick(f0: f32, f90: f32, VdotH: f32) -> f32 {
-    // not using mix to keep the vec3 and float versions identical
-    return f0 + (f90 - f0) * pow(1.0 - VdotH, 5.0);
-}
-
-
-fn perceptualRoughnessToRoughness(perceptualRoughness: f32) -> f32 {
-    // clamp perceptual roughness to prevent precision problems
-    // According to Filament design 0.089 is recommended for mobile
-    // Filament uses 0.045 for non-mobile
-    let clampedPerceptualRoughness = clamp(perceptualRoughness, 0.089, 1.0);
-    return clampedPerceptualRoughness * clampedPerceptualRoughness;
-}
-
-
-fn Fd_Burley(roughness: f32, NdotV: f32, NdotL: f32, LdotH: f32) -> f32 {
-    let f90 = 0.5 + 2.0 * roughness * LdotH * LdotH;
-    let lightScatter = F_Schlick(1.0, f90, NdotL);
-    let viewScatter = F_Schlick(1.0, f90, NdotV);
-    return lightScatter * viewScatter * (1.0 / PI);
-}
-
-fn eval_pbr_light(
-    n: vec3<f32>,
-    v: vec3<f32>,
-    l: vec3<f32>,
-    radiance: vec3<f32>,
-    albedo: vec3<f32>,
-    metallic: f32,
-    roughness: f32,
-    f0: vec3<f32>,
+fn direct_light(
+    surface: Surface,
+    view: vec3<f32>,
+    light: vec3<f32>,
+    light_color: vec3<f32>,
+    attenuation: f32,
+    shadow: f32,
+    is_sun: bool,
 ) -> vec3<f32> {
-    let n_dot_l = clamp(dot(n, l), 0.0, 1.0);
-    if (n_dot_l <= 0.0001) {
-        return vec3<f32>(0.0);
-    }
-    let h = normalize(v + l);
-    let n_dot_v = clamp(dot(n, v), 0.0001, 1.0);
-    let n_dot_h = clamp(dot(n, h), 0.0, 1.0);
-    let l_dot_h = clamp(dot(l, h), 0.0, 1.0);
-    let alpha = perceptualRoughnessToRoughness(roughness);
-
-    let d = D_GGX(alpha, n_dot_h);
-    let visibility = V_SmithGGXCorrelated(alpha, n_dot_v, n_dot_l);
-    let f90 = clamp(dot(f0, vec3<f32>(50.0 * 0.33)), 0.0, 1.0);
-    let f = F_Schlick_vec(f0, f90, l_dot_h);
-
-    let spec = d * visibility * f;
-    let diffuse = albedo * (1.0 - metallic) * Fd_Burley(alpha, n_dot_v, n_dot_l, l_dot_h);
-    return (diffuse + spec) * radiance * n_dot_l;
+    let output = hook_light(LightInput(
+        surface.normal,
+        view,
+        light,
+        light_color,
+        attenuation,
+        shadow,
+        clamp(dot(surface.normal, light), 0.0, 1.0),
+        is_sun,
+        surface.albedo.rgb,
+        surface.metallic,
+        surface.roughness,
+    ));
+    return output.diffuse + output.specular;
 }
 
 @fragment
@@ -140,7 +83,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
-    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, surface.albedo.rgb, metallic, roughness, f0);
+    var lo = direct_light(surface, v, sun_l, sun_radiance, 1.0, sun_shadow, true);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -171,7 +114,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
                     spot_attenuation = angular * angular;
                 }
             }
-            let radiance = pl.color_intensity.rgb * pl.color_intensity.w * attenuation * spot_attenuation;
+            let light_color = pl.color_intensity.rgb * pl.color_intensity.w;
             var visibility = 1.0;
             if in.pbr.z < 0.5 {
                 if pl.spot_direction.w > 0.0 {
@@ -180,7 +123,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
                     visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
                 }
             }
-            lo += visibility * eval_pbr_light(n, v, l, radiance, surface.albedo.rgb, metallic, roughness, f0);
+            lo += direct_light(surface, v, l, light_color, attenuation * spot_attenuation, visibility, false);
         }
     }
 
