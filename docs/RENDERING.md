@@ -156,6 +156,7 @@ scale = 0.5
     "target": "portal-view",
     "order": 0,
     "active": true,
+    "layers": ["default"],
     "clear": "sky"
   }
 }
@@ -182,9 +183,30 @@ flowchart TD
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can lack sun shadows outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
-- Basic ignores texture views and draws only the main view. The main camera resources and their rendering do not change.
+- Basic ignores texture views and draws only the main view.
 
-Texture views draw sky and 3D meshes for now. The later cards add view layers, texture links, 2D views and agent capture tools.
+Texture views draw sky and 3D meshes for now. The later cards add texture links, 2D views and agent capture tools.
+
+## View layers
+
+Declare extra layers in `phi.toml`:
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+```
+
+An entity in a scene or prefab can have one named `view_layer`. Without this field it is on `default`. A model placement gives the layer to every mesh that the engine makes from that model.
+
+```json
+{ "model": "assets/models/portal.glb", "view_layer": "portal" }
+```
+
+Set `"layers": ["default"]` on `camera2d`, `camera3d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
+
+For example, the main camera can draw the portal layer while the texture camera draws only the default layer. Lights ignore layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. Layers do not hide the sky or the interface.
+
+Unknown layer names give a load error with the file, field and known names. For an entity, the error also gives its name.
 
 ## Frame Description
 

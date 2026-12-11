@@ -775,7 +775,7 @@ const portalTexture: RenderTextureName = 'portal-view';
 const portalLayer: ViewLayerName = 'portal';
 ```
 
-A name that does not occur in the project gives a TypeScript error. These types declare names only. They do not make cameras or textures.
+A name that does not occur in the project gives a TypeScript error. These types declare names only. Set the view layers and texture cameras in the scene and prefab files. Scripts cannot read or change these fields yet. A script change to the main camera position or lens keeps its layer mask.
 
 Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
 
