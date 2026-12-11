@@ -471,9 +471,9 @@ fn surface(input: SurfaceInput) -> Surface {
 }
 ```
 
-The surface function runs after the built-in material applies its texture maps. A file with no surface function uses the default. The vertex hook uses the default.
+The surface function runs after the built-in material applies its texture maps. A file with no surface function uses the default.
 
-On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer. The material file is part of the visible mesh batch key. The shadow and AO pipelines still use the built-in hooks.
+On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer.
 
 A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
 
@@ -524,6 +524,26 @@ fn light(input: LightInput) -> LightOutput {
 ```
 
 `light_color` includes the light intensity. `attenuation` includes distance and cone falloff and is one for the sun. `shadow` goes from zero in full shadow to one in full light. `is_sun` identifies the sun. The forward pass adds the diffuse and specular outputs, then applies the other lighting and fog.
+
+### Game vertex hooks on the desktop
+
+A game material can supply `vertex` independently of `surface` and `light`. Phi calls it after it applies the mesh transform or skin pose. It runs in the forward and shadow passes on Full and Standard. On Full it also runs in the ambient occlusion prepass. A mesh can use the hook to cast a shadow on a layer that the active camera does not draw.
+
+```wgsl
+import phi::material::hooks::Vertex;
+import phi::view::clip;
+
+fn vertex(input: Vertex) -> Vertex {
+    var out = input;
+    out.position += vec3<f32>(0.25, 0.0, 0.0);
+    out.clip = clip(out.position);
+    return out;
+}
+```
+
+Call `clip(world_position)` to project a changed world position into the current view. In a shadow draw the current view is one tile of the shadow atlas. Call `pixel_offset(clip_position, direction, pixels)` to move the projected position in pixels. Positive X moves right and positive Y moves down. For a distance in pixels, use a unit direction. The helper keeps the clip depth and W value.
+
+The vertex hook can read the same material parameters as the surface and light hooks. A vertex texture read uses an explicit mip level. Phi prepares all affected pipelines when it loads the material. If a variant fails, all passes for the material use the built-in hooks. Shadow and AO draws use the game vertex hook and the built-in depth rules.
 
 ## Scene Environment
 
