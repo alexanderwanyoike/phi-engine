@@ -79,9 +79,10 @@ fn the_outgoing_clip_keeps_its_own_speed_and_clock() {
         .unwrap();
     fixture.app.step_frames(3, 1.0 / 60.0);
     let fade = &animator(&fixture).base.fading()[0];
-    assert_eq!(fade.playing.as_ref().unwrap().speed, 2.0);
-    assert!(fade.playing.as_ref().unwrap().looped);
-    assert!((fade.playing.as_ref().unwrap().time - 0.35).abs() < 0.00001);
+    let playing = fade.playing.as_ref().unwrap();
+    assert_eq!(playing.speed, 2.0);
+    assert!(playing.looped);
+    assert!((playing.time - 0.35).abs() < 0.00001);
     assert!((fade.weight() - 0.75).abs() < 0.00001);
     assert_eq!(fixture.state().time, 0.1);
     assert_position(fixture.pose().position, Vec3::new(0.525, 1.0, 0.0));
