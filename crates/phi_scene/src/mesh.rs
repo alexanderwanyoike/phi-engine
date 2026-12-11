@@ -8,6 +8,7 @@ pub struct Mesh {
     pub uv0: Option<Vec<[f32; 2]>>,
     pub uv1: Option<Vec<[f32; 2]>>,
     pub tangents: Option<Vec<[f32; 4]>>,
+    /// Linear RGBA from glTF COLOR_0, if present.
     pub colors: Option<Vec<[f32; 4]>>,
     pub indices: Vec<u32>,
     pub joints: Option<Vec<[u16; 4]>>,

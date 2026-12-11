@@ -16,7 +16,7 @@ Milestones (M1 to M5) group the features. Each milestone has a goal, exit criter
   - Website and guide (M1).
   - Pro look (M3). The game sets graphics options, scenes have spot lights, and lit materials use the Bevy light formulas. Scene file version 5 adds a choice of ACES, Khronos PBR Neutral or TonyMcMapface on all three render levels. Scene file version 6 adds a vignette strength on all three levels.
   - Render to texture (in progress). Base colour and emissive maps draw on Full and Standard. glTF materials, scene and prefab files use the same image links. Basic draws the material factors. Projects declare render texture names and size rules, and view layers with typed script names. Scene version 19 adds 2D and 3D texture cameras. Texture cameras draw linear colour into their targets on Full and Standard. A sprite or an interface image can show a render texture. The Neon Survivors HUD shows a minimap. Material maps can sample named render textures with mesh UVs or screen coordinates. The renderer skips a draw if its material or sprite samples the target of its camera. A 3D texture camera can clip at a world-space plane. Basic skips the texture views. View layers filter meshes and sprites on all render levels. Each texture camera has its own layer mask. Script protocol 31 gives scripts typed view data, material and sprite links and main camera snapshots. Scripts can set the main camera layer mask. Agents can list the render textures and capture one with its scene tone map. Chrome on WebGL2 compares the portal centre and object colours with desktop Standard captures.
-  - Materials and shaders. Full and Standard use one material template with default vertex, surface and light hooks. Shadow and AO passes share the vertex hook.
+  - Materials and shaders. Full and Standard use one material template with default vertex, surface and light hooks. Shadow and AO passes share the vertex hook. Meshes give the hook smooth normals and vertex colours within the WebGL2 attribute limit.
 - **Next:** Game assets and Editor core (M2), and the remaining Pro look cards (M3).
 - **Parked:** Multiplayer (M5), until the owner changes its phase.
 
@@ -65,7 +65,7 @@ Exit criteria:
 | Feature | State |
 | --- | --- |
 | Renderer foundation | In development |
-| Materials and shaders | Built-in material templates and default hooks complete. |
+| Materials and shaders | Built-in material templates, default hooks, smooth normals and vertex colours complete. |
 | Game assets | Asset store, typed handles, held scene loads, web asset packaging, PNG/JPEG decode and GPU texture uploads, desktop and browser sound files, glTF model decoding, script preloads and desktop asset reload complete. Scripts set sprite images. Image sprites draw on Full, Standard and Basic. Scene and script prefab model placement complete. Meshy-sized model verification complete. Remaining agent APIs to do. |
 | Editor core | To do |
 

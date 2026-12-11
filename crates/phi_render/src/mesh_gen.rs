@@ -15,8 +15,10 @@ pub struct Vertex3D {
     pub position: [f32; 3],
     pub normal: [f32; 3],
     pub uv0: [f32; 2],
+    /// Octahedral coordinates of the smooth normal in mesh space.
     pub smooth_normal_oct: [f32; 2],
     pub tangent: [f32; 4],
+    /// Linear RGBA, white when the mesh has no colour attribute.
     pub color: [f32; 4],
 }
 
