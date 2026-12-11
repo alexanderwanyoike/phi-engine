@@ -169,11 +169,15 @@ fn surface(input: SurfaceInput) -> Surface {
         )
         .unwrap();
     world.insert_resource(server);
-    let panel = &mut world.get_component_mut::<Mesh3D>(panel).unwrap().material;
-    panel.file = Some(material);
-    panel.emissive_texture = None;
+    let surface = &mut world.get_component_mut::<Mesh3D>(panel).unwrap().material;
+    surface.file = Some(material);
+    surface.emissive_texture = None;
 
     let frame = FrameDesc::extract(&world);
+    assert_eq!(
+        frame.texture_entity_names.get(&panel).map(String::as_str),
+        Some("Panel")
+    );
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
         renderer.render_to_rgba8(&frame, None).unwrap();
