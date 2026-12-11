@@ -1,7 +1,7 @@
 use std::any::{Any, TypeId};
-use std::collections::HashMap;
 
 use crate::entity::Entity;
+use crate::hash::{EntityHashMap, TypeIdMap};
 use crate::math::Time;
 
 trait AnyComponentMap {
@@ -11,13 +11,13 @@ trait AnyComponentMap {
 }
 
 struct ComponentMap<T: 'static> {
-    data: HashMap<Entity, T>,
+    data: EntityHashMap<T>,
 }
 
 impl<T: 'static> Default for ComponentMap<T> {
     fn default() -> Self {
         Self {
-            data: HashMap::new(),
+            data: EntityHashMap::default(),
         }
     }
 }
@@ -72,9 +72,9 @@ pub struct World {
     alive: Vec<bool>,
     free_list: Vec<u32>,
     live_count: usize,
-    components: HashMap<TypeId, Box<dyn AnyComponentMap>>,
-    resources: HashMap<TypeId, Box<dyn Any>>,
-    events: HashMap<TypeId, Box<dyn AnyEventQueue>>,
+    components: TypeIdMap<Box<dyn AnyComponentMap>>,
+    resources: TypeIdMap<Box<dyn Any>>,
+    events: TypeIdMap<Box<dyn AnyEventQueue>>,
 }
 
 impl Default for World {
@@ -90,9 +90,9 @@ impl World {
             alive: Vec::new(),
             free_list: Vec::new(),
             live_count: 0,
-            components: HashMap::new(),
-            resources: HashMap::new(),
-            events: HashMap::new(),
+            components: TypeIdMap::default(),
+            resources: TypeIdMap::default(),
+            events: TypeIdMap::default(),
         };
         world.insert_resource(Time::default());
         world
