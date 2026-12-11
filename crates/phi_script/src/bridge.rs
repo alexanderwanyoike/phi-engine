@@ -136,8 +136,9 @@ pub struct StepPayload<'a> {
     pub physics_events: Vec<WirePhysicsEvent>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
-    /// All the entities in the world, so that the scripts can find the removed ones.
-    pub live_ids: Vec<i64>,
+    /// The entities that left the world without a script despawn, such as those that another
+    /// tool removed, since the last step that the scripts accepted.
+    pub dead_ids: &'a [i64],
     /// The last step failed, so the world may not have its changes.
     pub last_step_failed: bool,
 }
@@ -367,14 +368,6 @@ pub fn serialize_world_entities<'a>(
         });
     }
     Ok(out)
-}
-
-pub fn live_script_ids(world: &World, world_to_js: &HashMap<Entity, i64>) -> Vec<i64> {
-    world
-        .entities()
-        .iter()
-        .filter_map(|entity| world_to_js.get(entity).copied())
-        .collect()
 }
 
 pub(crate) fn script_parent(

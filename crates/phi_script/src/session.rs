@@ -12,14 +12,13 @@ use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::animation_catalog::AnimationCatalog;
 use crate::asset_states::AssetStates;
-use crate::bridge::{
-    apply_runtime_commands, live_script_ids, serialize_world_entities, StepPayload,
-};
+use crate::bridge::{apply_runtime_commands, serialize_world_entities, StepPayload};
 use crate::command_error::CommandError;
 use crate::image_sizes::image_sizes;
 use crate::physics_calls::PhysicsCallContext;
 use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
+use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
 use crate::script_phase::ScriptPhase;
 use crate::script_sounds::ScriptSounds;
@@ -49,6 +48,8 @@ pub struct ScriptSession {
     prefab_snapshots: PrefabSnapshots,
     last_body_poses: HashMap<i64, WireBodyPose3D>,
     rejected_spawns: Vec<i64>,
+    /// The ids of the entities that left the world since the last accepted step, sorted.
+    dead_ids: Vec<i64>,
     asset_states: AssetStates,
     animation_catalog: AnimationCatalog,
     accepted_animation_targets: AnimatorTargets,
@@ -71,6 +72,7 @@ impl ScriptSession {
             prefab_snapshots: PrefabSnapshots::default(),
             last_body_poses: HashMap::new(),
             rejected_spawns: Vec::new(),
+            dead_ids: Vec::new(),
             asset_states: AssetStates::default(),
             animation_catalog: AnimationCatalog::default(),
             accepted_animation_targets: AnimatorTargets::new(),
@@ -130,6 +132,7 @@ impl ScriptSession {
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
         self.rejected_spawns.clear();
+        self.dead_ids.clear();
         self.script_spawned.clear();
         self.transforms = TransformSync::default();
         self.prefab_snapshots = PrefabSnapshots::default();
@@ -185,7 +188,13 @@ impl ScriptSession {
         }
         let current_body_poses;
         let (cmds_result, context, transforms) = {
-            let (new_entities, transforms, live_ids) = {
+            let (new_entities, transforms) = {
+                self.dead_ids.extend(forget_removed_entities(
+                    world,
+                    &mut self.world_to_js,
+                    &mut self.js_to_world,
+                ));
+                self.dead_ids.sort_unstable();
                 let mut new_entities = match serialize_world_entities(
                     world,
                     &mut self.world_to_js,
@@ -212,8 +221,7 @@ impl ScriptSession {
                     entity.world_transform2d = value.transform2d;
                     entity.world_transform3d = value.transform3d;
                 }
-                let live_ids = live_script_ids(world, &self.world_to_js);
-                (new_entities, transforms, live_ids)
+                (new_entities, transforms)
             };
             current_body_poses = read_body_poses(world, &self.world_to_js);
             let body_poses = current_body_poses
@@ -260,7 +268,7 @@ impl ScriptSession {
                 stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
-                live_ids,
+                dead_ids: &self.dead_ids,
                 body_poses,
                 physics_events: if phase == ScriptPhase::Physics {
                     read_physics_events(world, &self.world_to_js)
@@ -298,6 +306,7 @@ impl ScriptSession {
                 return Err(error);
             }
         };
+        self.dead_ids.clear();
         self.asset_states.accept(asset_snapshot);
         self.animation_catalog.accept(animation_snapshot);
         self.accepted_animation_targets = animator_snapshot.targets;
