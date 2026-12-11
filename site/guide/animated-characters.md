@@ -42,7 +42,7 @@ Put the model under an entity that has a script. For example, give a character e
 }
 ```
 
-Get the Animator of that model root with `get(Animator.of(modelPath))`. Use `play(clip, options)` to play a clip. Set `loop: true` to repeat it, `speed: 0` to hold it, or `time` to start at a specified time in seconds. Give a `crossfade` greater than 0 in seconds to blend a change of clip. Play the same active clip to keep its time. Play a finished clip that does not loop to start it at 0.
+Get the Animator of that model root with `get(Animator.of(modelPath))`. Use `play(clip, options)` to play a clip. Set `loop: true` to repeat it, `speed: 0` to hold it, or `time` to start at a specified time in seconds. Give a `crossfade` greater than 0 in seconds to blend a change of clip. Play the same active clip to keep its time. Play a finished clip that does not loop to start it at 0. A positive crossfade blends from its end pose. For a clip that does not loop, check `finished` or call `play()` only once.
 
 The browser test project uses two models and holds different poses until the player presses Space. The same script runs on the desktop.
 

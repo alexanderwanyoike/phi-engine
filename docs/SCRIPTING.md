@@ -425,7 +425,7 @@ TypeScript checks the clip name against the model given to `Animator.of()`. If `
 | `loop` | false | Wrap at the end of the clip |
 | `time` | Unset | Start at a time in seconds, from zero to the clip length |
 
-Repeated play of a clip that still plays keeps its time unless the call gives a time. It can change the speed and loop flag each fixed step. A clip that does not loop holds its end pose and reports `finished`. Play that clip again to start it at 0 seconds. A positive crossfade blends from the end pose. Speed and fade time must be finite and 0 or more. Clip time must be finite and in the range from 0 to the clip length. An incorrect value gives an error at the call. An unknown clip name or a file with no loaded data also gives an error.
+For a clip that does not loop, check `finished` or call `play()` only once. Repeated play of a clip that still plays keeps its time unless the call gives a time. It can change the speed and loop flag each fixed step. A clip that does not loop holds its end pose and reports `finished`. Play that clip again to start it at 0 seconds. A positive crossfade blends from the end pose. Speed and fade time must be finite and 0 or more. Clip time must be finite and in the range from 0 to the clip length. An incorrect value gives an error at the call. An unknown clip name or a file with no loaded data also gives an error.
 
 Read the current state with `model`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished`. The getters read the data from the start of the current script phase. A successful `play()` updates the same local object at once. Rust advances the clock in the fixed simulation step.
 
