@@ -56,7 +56,10 @@ impl UiTree {
                 .into_iter()
                 .collect(),
             ElementProps::Bar(bar) => vec![(bar.fill, bar.track, LARGE_MINIMUM)],
-            ElementProps::Layer(_) | ElementProps::Icon(_) | ElementProps::Spacer(_) => Vec::new(),
+            ElementProps::Layer(_)
+            | ElementProps::Icon(_)
+            | ElementProps::Image(_)
+            | ElementProps::Spacer(_) => Vec::new(),
         };
         for (front, back, minimum) in pairs {
             let ratio = front.contrast_ratio(back);

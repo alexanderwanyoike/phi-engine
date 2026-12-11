@@ -1,8 +1,8 @@
 use phi_core::{App, Time, Vec2};
 use phi_input::{InputPhase, InputSnapshot, InputState};
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings,
-    RenderInfo, RenderLevel, RenderPreference, RenderSettings,
+    DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo,
+    RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
@@ -19,12 +19,8 @@ use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
 use crate::{validate_rpc_params, RpcErrorObject};
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CaptureArgs {
-    #[serde(default = "default_capture_name")]
-    file_name: String,
-}
+mod capture;
+mod render_textures;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,10 +33,6 @@ struct RenderLevelArgs {
 struct ShadowMarkerArgs {
     id: u64,
     patch: Map<String, Value>,
-}
-
-fn default_capture_name() -> String {
-    "viewport.png".to_string()
 }
 
 /// A request with no params can still use the default of each value.
@@ -105,11 +97,11 @@ impl RpcDispatcher {
         Ok(&mut self.renderer.insert(entry).1)
     }
 
-    fn capture_png(
+    fn capture_png<T>(
         &mut self,
         preference: RenderPreference,
-        mut draw: impl FnMut(&mut CaptureRenderer) -> Result<Vec<u8>, CaptureError>,
-    ) -> Result<Vec<u8>, String> {
+        mut draw: impl FnMut(&mut CaptureRenderer) -> Result<T, CaptureError>,
+    ) -> Result<T, String> {
         let result = match draw(self.ensure_renderer(preference)?) {
             Err(error @ CaptureError::Gpu(RenderError::DeviceLost(_))) => {
                 tracing::warn!(%error, "Capture lost its GPU device; rebuilding the renderer");
@@ -135,8 +127,26 @@ impl RpcDispatcher {
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
         let current = app.world.resource_or_default::<RenderSettings>().level;
         let requested = args.level.unwrap_or(current);
-        let info = match app.world.get_resource::<RenderInfo>() {
-            Some(info) if !self.owns_render_info => info.clone(),
+        let info = self.render_info(app, requested)?;
+        app.world.resource_or_default::<RenderSettings>().level = requested;
+        Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+    }
+
+    fn window_render_info<'a>(&self, app: &'a App) -> Option<&'a RenderInfo> {
+        if self.owns_render_info {
+            None
+        } else {
+            app.world.get_resource::<RenderInfo>()
+        }
+    }
+
+    fn render_info(
+        &mut self,
+        app: &mut App,
+        requested: RenderPreference,
+    ) -> Result<RenderInfo, String> {
+        Ok(match self.window_render_info(app) {
+            Some(info) => info.clone(),
             _ => {
                 let renderer = self.ensure_renderer(requested)?;
                 let info = renderer.info();
@@ -145,14 +155,12 @@ impl RpcDispatcher {
                 self.owns_render_info = true;
                 info
             }
-        };
-        app.world.resource_or_default::<RenderSettings>().level = requested;
-        Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+        })
     }
 
     fn render_stats(&mut self, app: &mut App) -> Result<Value, String> {
-        let stats = match app.world.get_resource::<RenderInfo>() {
-            Some(info) if !self.owns_render_info => app
+        let stats = match self.window_render_info(app) {
+            Some(info) => app
                 .world
                 .get_resource::<FrameStats>()
                 .cloned()
@@ -211,16 +219,25 @@ impl RpcDispatcher {
                     .get_resource::<Time>()
                     .copied()
                     .unwrap_or_default();
+                let default_layers = phi_scene::ViewLayerNames::default();
+                let layers = app
+                    .world
+                    .get_resource::<phi_scene::ViewLayerNames>()
+                    .unwrap_or(&default_layers);
                 let camera2d = app
                     .world
                     .get_resource::<Camera2D>()
                     .copied()
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .to_file(layers)
+                    .map_err(|error| error.to_string())?;
                 let camera3d = app
                     .world
                     .get_resource::<Camera3D>()
                     .copied()
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .to_file(layers)
+                    .map_err(|error| error.to_string())?;
                 let post_process = app
                     .world
                     .get_resource::<PostProcessSettings>()
@@ -331,10 +348,39 @@ impl RpcDispatcher {
                     .project
                     .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
+                let textures = phi_scene::RenderTextures::default();
+                let textures = app
+                    .world
+                    .get_resource::<phi_scene::RenderTextures>()
+                    .unwrap_or(&textures);
+                document
+                    .validate_texture_cameras(textures)
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
+                    .validate_texture_links(textures)
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
+                    .check_prefabs(
+                        app.world
+                            .get_resource::<phi_scene::PrefabLibrary>()
+                            .unwrap_or(&phi_scene::PrefabLibrary::default()),
+                        app.world
+                            .get_resource::<phi_scene::CollisionLayerNames>()
+                            .unwrap_or(&phi_scene::CollisionLayerNames::default()),
+                        textures,
+                    )
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
+                document
+                    .validate_view_layers(
+                        app.world
+                            .get_resource::<phi_scene::ViewLayerNames>()
+                            .unwrap_or(&phi_scene::ViewLayerNames::default()),
+                    )
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
-                    .map_err(|error| error.to_string())?;
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 app.world
                     .insert_resource(phi_scene::SceneSourcePath(path.to_owned()));
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
@@ -387,6 +433,7 @@ impl RpcDispatcher {
                     .map_err(|error| format!("invalid render level: {error}"))?;
                 self.render_level(app, args)
             }
+            "render.textures" => self.render_textures(app),
             "render.stats" => {
                 if !object_params(params)
                     .as_object()
@@ -396,44 +443,7 @@ impl RpcDispatcher {
                 }
                 self.render_stats(app)
             }
-            "render.capture" => {
-                let params = object_params(params);
-                let args: CaptureArgs = serde_json::from_value(params)
-                    .map_err(|e| format!("invalid capture args: {e}"))?;
-                let mut preference = app.world.resource_or_default::<RenderSettings>().level;
-                let is_headless =
-                    self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
-                if !is_headless
-                    && app
-                        .world
-                        .get_resource::<RenderInfo>()
-                        .is_some_and(|info| info.level == RenderLevel::Basic)
-                {
-                    preference = RenderPreference::Basic;
-                }
-                let png = self.capture_png(preference, |renderer| {
-                    with_current_frame(&mut app.world, |frame, fonts| {
-                        renderer.render_to_png_bytes(frame, fonts)
-                    })
-                })?;
-                let renderer = self.ensure_renderer(preference)?;
-                let (width, height) = renderer.dimensions();
-                if is_headless {
-                    app.world.insert_resource(renderer.info());
-                    app.world.insert_resource(renderer.frame_stats());
-                    self.owns_render_info = true;
-                }
-                let out_path = self
-                    .project
-                    .save_capture(&args.file_name, &png)
-                    .map_err(|e| e.to_string())?;
-                Ok(json!({
-                    "saved_path": out_path,
-                    "width": width,
-                    "height": height,
-                    "entity_count": app.world.entity_count(),
-                }))
-            }
+            "render.capture" => self.capture(app, params),
             "playtest.input" => {
                 let mouse_delta = params
                     .get("mouse_delta")
@@ -595,7 +605,7 @@ mod tests {
 
         let mut attempts = 0;
         let error = dispatcher
-            .capture_png(RenderPreference::Auto, |_| {
+            .capture_png::<Vec<u8>>(RenderPreference::Auto, |_| {
                 attempts += 1;
                 Err(CaptureError::Gpu(RenderError::DeviceLost(
                     "second reset".to_string(),
@@ -622,7 +632,7 @@ mod tests {
             let message = failure.to_string();
             let mut failure = Some(failure);
             let error = dispatcher
-                .capture_png(RenderPreference::Auto, |_| {
+                .capture_png::<Vec<u8>>(RenderPreference::Auto, |_| {
                     Err(failure
                         .take()
                         .expect("a fatal error must not retry the frame")

@@ -11,7 +11,7 @@ use crate::{
 fn last_shape(app: &App) -> UiShape {
     let draw_list = app.world.get_resource::<UiDrawList>().unwrap();
     let layer = draw_list.layers.last().expect("the menu draws");
-    *layer.shapes.last().expect("the menu has shapes")
+    *layer.shapes().last().expect("the menu has shapes")
 }
 
 fn rect_of(app: &App, id: u32) -> UiRect {
@@ -66,8 +66,7 @@ fn no_button_has_a_ring_without_the_focus() {
     let app = app_with(menu(false, 2));
     let draw_list = app.world.get_resource::<UiDrawList>().unwrap();
     let outlines = draw_list.layers[0]
-        .shapes
-        .iter()
+        .shapes()
         .filter(|shape| matches!(shape.kind, ShapeKind::Outline { .. }))
         .count();
     assert_eq!(outlines, 0);
@@ -91,7 +90,7 @@ fn a_button_that_a_script_disables_loses_its_ring_in_the_same_frame() {
     let rings = draw_list
         .layers
         .iter()
-        .flat_map(|layer| &layer.shapes)
+        .flat_map(|layer| layer.shapes())
         .filter(|shape| matches!(shape.kind, ShapeKind::Outline { .. }))
         .count();
     assert_eq!(rings, 0);

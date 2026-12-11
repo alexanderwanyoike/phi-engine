@@ -54,7 +54,7 @@ impl HdrPipeline {
                 .as_ref()
                 .expect("Standard background pipeline");
             rpass.set_pipeline(background.for_samples(self.attachments.samples));
-            rpass.set_bind_group(0, &self.cam_bg, &[]);
+            rpass.set_bind_group(0, &self.camera_2d.group, &[]);
             if self.target_config.level == phi_render::RenderLevel::Standard {
                 rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
             }
@@ -113,7 +113,7 @@ impl HdrPipeline {
             .then_some(&self.tonemap_bindings.group);
         self.sprites.draw(
             rpass,
-            &self.cam_bg,
+            &self.camera_2d.group,
             forward,
             sprites,
             self.attachments.samples,

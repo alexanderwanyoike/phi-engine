@@ -10,11 +10,14 @@ use phi_core::App;
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
-use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin, RenderSettings};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_render::RenderSettings;
+use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
-    PrefabLibraryError, PrefabPlacementError, SceneDocument, SceneError, SceneFileError,
-    SceneLibrary, SceneLoadError, ScenePhysicsError, ScenePlugin, ScenePrepareError,
+    PrefabLibraryError, PrefabPlacementError, RenderTextures, SceneDocument, SceneError,
+    SceneFileError, SceneLibrary, SceneLoadError, ScenePhysicsError, ScenePlugin,
+    ScenePrepareError,
 };
 use phi_script::{ScriptPlugin, ScriptSource};
 use phi_ui::{UiFontError, UiFonts, UiPlugin};
@@ -28,6 +31,7 @@ use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_watch::ProjectWatch;
 use crate::window::WindowConfig;
+use crate::ProjectRenderSettings;
 
 /// The name of the manifest file of a project.
 pub const MANIFEST_FILE: &str = "phi.toml";
@@ -36,6 +40,24 @@ pub const MANIFEST_FILE: &str = "phi.toml";
 // The live_tools feature adds variants.
 #[non_exhaustive]
 pub enum ProjectError {
+    #[error("invalid texture link in {path}: {source}")]
+    TextureLink {
+        path: String,
+        #[source]
+        source: phi_scene::TextureLinkError,
+    },
+    #[error("invalid texture camera in {path}: {source}")]
+    TextureCamera {
+        path: String,
+        #[source]
+        source: phi_scene::TextureCameraError,
+    },
+    #[error("invalid view layer in {path}: {source}")]
+    ViewLayer {
+        path: String,
+        #[source]
+        source: phi_scene::ViewLayerError,
+    },
     #[error("cannot read animation clip names in {path}: {source}")]
     ClipNames {
         path: String,
@@ -188,7 +210,9 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub display: DisplaySettings,
     #[serde(default)]
-    pub render: RenderSettings,
+    pub render: ProjectRenderSettings,
+    #[serde(default)]
+    pub render_textures: RenderTextures,
     #[serde(default)]
     pub graphics: GraphicsSettings,
     #[serde(default)]
@@ -303,6 +327,24 @@ impl LoadedProject {
             .collect::<Result<_, _>>()?;
         for (path, scene) in &scenes {
             scene
+                .validate_texture_cameras(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureCamera {
+                    path: path.clone(),
+                    source,
+                })?;
+            scene
+                .validate_texture_links(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureLink {
+                    path: path.clone(),
+                    source,
+                })?;
+            scene
+                .validate_view_layers(&manifest.render.view_layers)
+                .map_err(|source| ProjectError::ViewLayer {
+                    path: path.clone(),
+                    source,
+                })?;
+            scene
                 .validate_physics(&manifest.physics.layers)
                 .map_err(|source| SceneLoadError::Physics {
                     path: PathBuf::from(path),
@@ -325,6 +367,24 @@ impl LoadedProject {
             .collect::<Result<_, _>>()?;
         for (path, prefab) in &prefabs {
             prefab
+                .validate_texture_cameras(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureCamera {
+                    path: path.clone(),
+                    source,
+                })?;
+            prefab
+                .validate_texture_links(&manifest.render_textures)
+                .map_err(|source| ProjectError::TextureLink {
+                    path: path.clone(),
+                    source,
+                })?;
+            prefab
+                .validate_view_layers(&manifest.render.view_layers)
+                .map_err(|source| ProjectError::ViewLayer {
+                    path: path.clone(),
+                    source,
+                })?;
+            prefab
                 .validate_physics(&manifest.physics.layers)
                 .map_err(|source| ProjectError::PrefabPhysics {
                     path: path.clone(),
@@ -334,7 +394,11 @@ impl LoadedProject {
         let prefabs = PrefabLibrary::new(prefabs)?;
         for (path, scene) in &scenes {
             scene
-                .check_prefabs(&prefabs, &manifest.physics.layers)
+                .check_prefabs(
+                    &prefabs,
+                    &manifest.physics.layers,
+                    &manifest.render_textures,
+                )
                 .map_err(|error| prefab_error(path, error))?;
         }
         let fonts = manifest
@@ -453,7 +517,9 @@ impl LoadedProject {
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
             .insert_resource(self.manifest.display)
-            .insert_resource(self.manifest.render)
+            .insert_resource(self.manifest.render.settings())
+            .insert_resource(self.manifest.render.view_layers.clone())
+            .insert_resource(self.manifest.render_textures.clone())
             .insert_resource(self.manifest.graphics);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.project_dir {
@@ -482,6 +548,18 @@ impl LoadedProject {
     fn load_entry_scene(&self, app: &mut App) -> Result<(), ProjectError> {
         load_scene_into_world(&mut app.world, self.entry_scene()?).map_err(
             |error| match error {
+                ScenePrepareError::TextureLink(source) => ProjectError::TextureLink {
+                    path: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
+                ScenePrepareError::TextureCamera(source) => ProjectError::TextureCamera {
+                    path: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
+                ScenePrepareError::ViewLayer(source) => ProjectError::ViewLayer {
+                    path: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
                 ScenePrepareError::Physics(source) => ProjectError::from(SceneLoadError::Physics {
                     path: PathBuf::from(&self.manifest.project.entry_scene),
                     source,

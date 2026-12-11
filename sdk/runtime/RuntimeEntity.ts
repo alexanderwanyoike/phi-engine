@@ -1,3 +1,6 @@
+import type { TextureCamera2D } from '../render/TextureCamera2D';
+import type { TextureCamera3D } from '../render/TextureCamera3D';
+import type { ViewLayer } from '../render/ViewLayer';
 import { Animator } from '../animation/Animator';
 import type { AnimatorKey } from '../animation/AnimatorKey';
 import type { ModelPath } from '../assets/ModelPath';
@@ -70,6 +73,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
   #transform3d: Transform3D;
 
   public readonly [internal.engineData]: {
+    textureCamera2d: TextureCamera2D | null;
+    textureCamera3d: TextureCamera3D | null;
+    viewLayer: ViewLayer | null;
     sprite2d: Sprite2D | null;
     mesh3d: Mesh3D | null;
     pointLight: PointLight | null;
@@ -79,6 +85,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
     collider3d: Collider3D | null;
     characterBody: CharacterBody2D | CharacterBody3D | null;
   } = {
+    textureCamera2d: null,
+    textureCamera3d: null,
+    viewLayer: null,
     sprite2d: null,
     mesh3d: null,
     pointLight: null,
@@ -322,8 +331,22 @@ export class RuntimeEntity implements Entity, TransformOwner {
   }
 
   #engineDataOf(type: EngineDataClass<EngineData>): EngineData | null {
-    const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
-      this[internal.engineData];
+    const {
+      textureCamera2d,
+      textureCamera3d,
+      viewLayer,
+      sprite2d,
+      mesh3d,
+      pointLight,
+      spotLight,
+      body,
+      collider2d,
+      collider3d,
+      characterBody,
+    } = this[internal.engineData];
+    if (textureCamera2d instanceof type) return textureCamera2d;
+    if (textureCamera3d instanceof type) return textureCamera3d;
+    if (viewLayer instanceof type) return viewLayer;
     if (sprite2d instanceof type) return sprite2d;
     if (mesh3d instanceof type) return mesh3d;
     if (pointLight instanceof type) return pointLight;

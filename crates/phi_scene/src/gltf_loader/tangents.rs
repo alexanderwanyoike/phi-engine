@@ -86,6 +86,9 @@ pub(super) fn generate(mesh: &mut Mesh, coord: u32) -> Result<(), String> {
                         if let Some(uv) = &mut mesh.uv1 {
                             uv.push(uv[i]);
                         }
+                        if let Some(colors) = &mut mesh.colors {
+                            colors.push(colors[i]);
+                        }
                         if let Some(joints) = &mut mesh.joints {
                             joints.push(joints[i]);
                         }
