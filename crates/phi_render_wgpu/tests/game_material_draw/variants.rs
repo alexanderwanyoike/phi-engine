@@ -75,3 +75,41 @@ fn surface(s: SurfaceInput) -> Surface {
         "{error}"
     );
 }
+
+#[test]
+fn materials_that_share_a_shader_reuse_its_forward_pipelines() {
+    let mut world = world(GREEN);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    renderer
+        .render_to_rgba8(&FrameDesc::extract(&world), None)
+        .unwrap();
+    let created = renderer.frame_stats().pipelines_made_during_play;
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new(SECOND_MATERIAL).unwrap();
+    let second = server.load::<GameMaterial>(SECOND_MATERIAL).unwrap();
+    server
+        .wait_ready(&[path.clone()], Duration::from_secs(2))
+        .unwrap();
+    let entity = world
+        .query::<Mesh3D>()
+        .into_iter()
+        .find(|(_, mesh)| mesh.material.file.is_none())
+        .unwrap()
+        .0;
+    world
+        .get_component_mut::<Mesh3D>(entity)
+        .unwrap()
+        .material
+        .file = Some(second);
+    let pixels = renderer
+        .render_to_rgba8(&FrameDesc::extract(&world), None)
+        .unwrap();
+    let right = sample(&pixels, WIDTH / 2 + 32);
+    assert!(right[1] > right[0].saturating_add(60), "{right:?}");
+    assert_eq!(
+        renderer.material_states().get(&path),
+        Some(&MaterialState::Ready)
+    );
+    assert_eq!(renderer.frame_stats().pipelines_made_during_play, created);
+}

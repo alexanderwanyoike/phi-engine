@@ -15,6 +15,7 @@ use phi_scene::{
 };
 
 const MATERIAL: &str = "assets/materials/green.mat";
+const SECOND_MATERIAL: &str = "assets/materials/another.mat";
 const SHADER: &str = "assets/shaders/green.wesl";
 const GREEN: &str = r#"
 import phi::material::hooks::{Surface, SurfaceInput};
@@ -31,12 +32,14 @@ const HEIGHT: u32 = 180;
 
 fn world(source: &str) -> World {
     let reader = MemoryReader::default();
-    reader
-        .insert(
-            MATERIAL,
-            format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#).into_bytes(),
-        )
-        .unwrap();
+    for path in [MATERIAL, SECOND_MATERIAL] {
+        reader
+            .insert(
+                path,
+                format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#).into_bytes(),
+            )
+            .unwrap();
+    }
     reader.insert(SHADER, source.as_bytes().to_vec()).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GameMaterialLoader);
