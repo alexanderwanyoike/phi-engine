@@ -49,6 +49,14 @@ pub(crate) fn validate_node(
                     source.at(format!("entity {entity:?} at {path}.view_layer"))
                 })?;
             }
+            if let Some(camera) = &node.texture_camera3d {
+                layers.mask(&camera.layers).map_err(|source| {
+                    let entity = node.name.as_deref().unwrap_or(path);
+                    source.at(format!(
+                        "entity {entity:?} at {path}.texture_camera3d.layers"
+                    ))
+                })?;
+            }
         }
         SceneNode::Model(node) => {
             node.resolve_view_layer(layers, path)?;

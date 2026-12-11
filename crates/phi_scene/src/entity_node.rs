@@ -163,6 +163,9 @@ impl EntityNode {
                         world
                             .get_resource::<RenderTextures>()
                             .unwrap_or(&RenderTextures::default()),
+                        world
+                            .get_resource::<ViewLayerNames>()
+                            .unwrap_or(&ViewLayerNames::default()),
                     )
                 })
                 .transpose()?,
@@ -225,6 +228,9 @@ impl EntityNode {
                     world
                         .get_resource::<RenderTextures>()
                         .expect("a prepared texture camera has render textures"),
+                    world
+                        .get_resource::<ViewLayerNames>()
+                        .unwrap_or(&ViewLayerNames::default()),
                 )
                 .expect("the prepared camera target is valid");
             world.insert_component(entity, camera);

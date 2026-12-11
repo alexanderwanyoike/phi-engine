@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::layer_names::{LayerNames, LayerNamesError};
-use crate::{ViewLayer, ViewLayerError};
+use crate::{LayerMask, ViewLayer, ViewLayerError, ViewLayerSelection};
 
 /// The view layer names of a project. Layer 0 is always named default.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -55,10 +55,7 @@ impl ViewLayerNames {
     pub fn layer(&self, name: &str) -> Result<ViewLayer, ViewLayerError> {
         self.bit(name)
             .map(|bit| ViewLayer(bit.trailing_zeros() as u8))
-            .ok_or_else(|| ViewLayerError::UnknownName {
-                name: name.to_owned(),
-                known: self.names().to_vec(),
-            })
+            .ok_or_else(|| self.unknown_name(name))
     }
 
     /// Gives the project name of a layer.
@@ -69,6 +66,41 @@ impl ViewLayerNames {
             .get(usize::from(layer.0))
             .map(String::as_str)
             .ok_or(ViewLayerError::UnknownIndex(layer.0))
+    }
+
+    /// Converts camera layer names to a project-local mask.
+    /// # Errors
+    /// Returns an error for an unknown layer name.
+    pub fn mask(&self, selection: &ViewLayerSelection) -> Result<LayerMask, ViewLayerError> {
+        match selection {
+            ViewLayerSelection::All => Ok(LayerMask::ALL),
+            ViewLayerSelection::Names(names) => self
+                .bits(names)
+                .map(LayerMask)
+                .map_err(|name| self.unknown_name(name)),
+        }
+    }
+
+    /// Gives the names of a camera mask in project order.
+    /// # Errors
+    /// Returns an error if a selected bit has no project name.
+    pub fn selection(&self, mask: LayerMask) -> Result<ViewLayerSelection, ViewLayerError> {
+        if mask == LayerMask::ALL {
+            return Ok(ViewLayerSelection::All);
+        }
+        let names = (0..32)
+            .map(ViewLayer)
+            .filter(|layer| mask.includes(layer.bit()))
+            .map(|layer| self.name(layer).map(str::to_owned))
+            .collect::<Result<_, _>>()?;
+        Ok(ViewLayerSelection::Names(names))
+    }
+
+    fn unknown_name(&self, name: &str) -> ViewLayerError {
+        ViewLayerError::UnknownName {
+            name: name.to_owned(),
+            known: self.names().to_vec(),
+        }
     }
 
     /// Gives the mask of the named layers.

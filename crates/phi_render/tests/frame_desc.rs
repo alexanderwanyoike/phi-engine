@@ -21,6 +21,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         position: Vec2::new(3.0, -2.0),
         half_height: 7.0,
         clear_color: Color::rgb(0.1, 0.2, 0.3),
+        layers: Default::default(),
     };
     let camera_3d = Camera3D {
         position: Vec3::new(1.0, 2.0, 3.0),
@@ -29,6 +30,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         fov_y_degrees: 50.0,
         near: 0.2,
         far: 300.0,
+        layers: Default::default(),
     };
     let sun = DirectionalLight {
         direction: Vec3::new(0.0, -1.0, 0.0),

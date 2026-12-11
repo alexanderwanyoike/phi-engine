@@ -211,16 +211,25 @@ impl RpcDispatcher {
                     .get_resource::<Time>()
                     .copied()
                     .unwrap_or_default();
+                let default_layers = phi_scene::ViewLayerNames::default();
+                let layers = app
+                    .world
+                    .get_resource::<phi_scene::ViewLayerNames>()
+                    .unwrap_or(&default_layers);
                 let camera2d = app
                     .world
                     .get_resource::<Camera2D>()
                     .copied()
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .to_file(layers)
+                    .map_err(|error| error.to_string())?;
                 let camera3d = app
                     .world
                     .get_resource::<Camera3D>()
                     .copied()
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .to_file(layers)
+                    .map_err(|error| error.to_string())?;
                 let post_process = app
                     .world
                     .get_resource::<PostProcessSettings>()

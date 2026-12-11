@@ -184,12 +184,12 @@ pub mod prelude {
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
-        Camera2D, Camera3D, DirectionalLight, Material3D, MaterialFile, Mesh, Mesh3D, MeshFile,
-        MeshFileSource, MeshPath, MeshShape3D, MeshSource3D, Model, NotShadowCaster,
+        Camera2D, Camera3D, DirectionalLight, LayerMask, Material3D, MaterialFile, Mesh, Mesh3D,
+        MeshFile, MeshFileSource, MeshPath, MeshShape3D, MeshSource3D, Model, NotShadowCaster,
         NotShadowReceiver, PointLight, PostProcessPatch, PostProcessSettings, RenderTextureId,
         RenderTextureSize, RenderTextures, SceneCommand, SceneDocument, ScenePlugin,
         ScriptAttachment, ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
-        TextureLink, TexturePath, Tonemap, ViewLayer, ViewLayerNames,
+        TextureLink, TexturePath, Tonemap, ViewLayer, ViewLayerNames, ViewLayerSelection,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }
