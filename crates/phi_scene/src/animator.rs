@@ -28,6 +28,10 @@ impl Animator {
         &self.layers
     }
 
+    pub fn layers_mut(&mut self) -> &mut [AnimationLayer] {
+        &mut self.layers
+    }
+
     /// The base, then each layer from the bottom to the top.
     pub fn playbacks_mut(&mut self) -> impl Iterator<Item = &mut Playback> {
         std::iter::once(&mut self.base)

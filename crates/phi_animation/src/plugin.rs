@@ -28,7 +28,7 @@ fn advance_clips(world: &mut World) {
     let active: Vec<_> = world
         .query::<Animator>()
         .into_iter()
-        .filter(|(_, animator)| animator.is_playing())
+        .filter(|(_, animator)| animator.is_playing() || !animator.layers().is_empty())
         .map(|(entity, _)| entity)
         .collect();
     for entity in active {
@@ -37,6 +37,9 @@ fn advance_clips(world: &mut World) {
                 advance_playback(playback, dt, |playing| {
                     assets.get(playing.clip).map(|clip| clip.length)
                 });
+            }
+            for layer in animator.layers_mut() {
+                layer.record_step_weight();
             }
         }
     }

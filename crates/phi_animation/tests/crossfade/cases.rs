@@ -79,9 +79,9 @@ fn the_outgoing_clip_keeps_its_own_speed_and_clock() {
         .unwrap();
     fixture.app.step_frames(3, 1.0 / 60.0);
     let fade = &animator(&fixture).base.fading()[0];
-    assert_eq!(fade.playing.speed, 2.0);
-    assert!(fade.playing.looped);
-    assert!((fade.playing.time - 0.35).abs() < 0.00001);
+    assert_eq!(fade.playing.as_ref().unwrap().speed, 2.0);
+    assert!(fade.playing.as_ref().unwrap().looped);
+    assert!((fade.playing.as_ref().unwrap().time - 0.35).abs() < 0.00001);
     assert!((fade.weight() - 0.75).abs() < 0.00001);
     assert_eq!(fixture.state().time, 0.1);
     assert_position(fixture.pose().position, Vec3::new(0.525, 1.0, 0.0));
@@ -167,8 +167,8 @@ fn interrupted_crossfades_assign_the_newest_outgoing_layer_first() {
         .unwrap();
     let fading = animator(&fixture).base.fading();
     assert_eq!(fading.len(), 2);
-    assert_eq!(fading[0].playing.name, "Move");
-    assert_eq!(fading[1].playing.name, "Turn");
+    assert_eq!(fading[0].playing.as_ref().unwrap().name, "Move");
+    assert_eq!(fading[1].playing.as_ref().unwrap().name, "Turn");
     assert!((fading[0].weight() - 0.5).abs() < 0.00001);
     assert!((fading[1].weight() - 0.5).abs() < 0.00001);
     write_poses(&mut fixture.app.world).unwrap();
@@ -234,7 +234,14 @@ fn playing_a_fading_clip_again_removes_the_old_layer_and_zero_clears_all_layers(
         .unwrap();
     assert_eq!(fixture.state().time, 0.0);
     assert_eq!(animator(&fixture).base.fading().len(), 1);
-    assert_eq!(animator(&fixture).base.fading()[0].playing.name, "Turn");
+    assert_eq!(
+        animator(&fixture).base.fading()[0]
+            .playing
+            .as_ref()
+            .unwrap()
+            .name,
+        "Turn"
+    );
     fixture.play(fixture.args("Still")).unwrap();
     assert!(animator(&fixture).base.fading().is_empty());
     assert!(animator(&fixture).base.render_fading().is_empty());

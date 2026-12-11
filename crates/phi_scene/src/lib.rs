@@ -80,6 +80,7 @@ mod spot_light;
 mod spot_light_command;
 mod sprite;
 mod sprite_asset_error;
+mod stop_animation_args;
 mod texture_link;
 mod tonemap;
 mod transform_2d_override;
@@ -174,6 +175,7 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
 };
+pub use stop_animation_args::StopAnimationArgs;
 pub use texture_link::{TextureLink, TexturePath};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,

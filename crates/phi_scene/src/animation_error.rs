@@ -62,6 +62,8 @@ pub enum AnimationError {
     UnknownLayer { layer: String, available: String },
     #[error("Animator.play found no track of {clip} that moves a bone of the layer {layer}.")]
     NoLayerTrack { clip: String, layer: String },
+    #[error("The layer {layer} needs a crossfade of 0 seconds or more, such as 0.15. It got {crossfade}.")]
+    InvalidStopCrossfade { layer: String, crossfade: f32 },
     #[error("animation clip {0} is not ready")]
     ClipNotReady(String),
 }
