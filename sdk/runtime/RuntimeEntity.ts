@@ -126,6 +126,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
   }
 
   set transform2d(value: Transform2D) {
+    // new Transform2D(undefined) is the identity, which would hide the mistake.
+    if (value === undefined)
+      throw new TypeError(`entity.transform2d needs a Transform2D, not undefined.`);
     const owner = value instanceof Transform2D ? value[internal.transformOwner] : undefined;
     const own = owner === null || owner === this ? value : new Transform2D(value);
     this.#transform2d = adopt(this, this.#transform2d, own);
@@ -137,6 +140,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
   }
 
   set transform3d(value: Transform3D) {
+    // new Transform3D(undefined) is the identity, which would hide the mistake.
+    if (value === undefined)
+      throw new TypeError(`entity.transform3d needs a Transform3D, not undefined.`);
     const owner = value instanceof Transform3D ? value[internal.transformOwner] : undefined;
     const own = owner === null || owner === this ? value : new Transform3D(value);
     this.#transform3d = adopt(this, this.#transform3d, own);
