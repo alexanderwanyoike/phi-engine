@@ -522,6 +522,25 @@ fn scripts_continue_after_another_tool_corrects_a_rejected_entity() {
 }
 
 #[test]
+fn scripts_lose_an_entity_that_another_tool_removes_while_the_steps_fail() {
+    let (mut app, counter) = start_with("rejected_entity", "ItemCounter");
+    let item = add_item(&mut app);
+    run(&mut app);
+    assert_eq!(position(&app, counter).x, 1.0);
+
+    let rejected = app.world.spawn();
+    app.world.insert_component(rejected, script("StrictSpeed"));
+    set_speed(&mut app, rejected, -1);
+    app.world.despawn(item);
+    app.step_frames(2, 1.0 / 60.0);
+    expect_error(&app);
+
+    set_speed(&mut app, rejected, 1);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(position(&app, counter).x, 0.0);
+}
+
+#[test]
 fn a_script_error_does_not_send_accepted_changes_again() {
     let (mut app, entity) = start_with("script_error", "MoveInFixedUpdate");
     let thrower = app.world.spawn();
