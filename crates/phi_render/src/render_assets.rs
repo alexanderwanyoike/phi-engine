@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use phi_asset::{AssetError, AssetKind, AssetPath, AssetServer, Assets, LoadState};
+use phi_asset::{AssetError, AssetKind, AssetPath, AssetServer, Assets};
 use phi_core::World;
 use phi_scene::{GameMaterial, Image, Mesh, Skin};
 
@@ -22,13 +22,9 @@ impl RenderAssets {
         let server = world.get_resource::<AssetServer>();
         let material_load_errors = server
             .into_iter()
-            .flat_map(AssetServer::states)
-            .filter_map(|(path, state)| match state {
-                LoadState::Failed(error) if path.kind() == Ok(AssetKind::Material) => {
-                    Some((path.clone(), error.clone()))
-                }
-                _ => None,
-            })
+            .flat_map(AssetServer::load_errors)
+            .filter(|(path, _)| path.kind() == Ok(AssetKind::Material) && path.label().is_none())
+            .map(|(path, error)| (path.clone(), error.clone()))
             .collect();
         match (previous, server) {
             (Some(previous), Some(server)) => {

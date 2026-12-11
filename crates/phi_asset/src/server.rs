@@ -19,6 +19,28 @@ struct Entry {
     kind: Option<TypeId>,
     state: LoadState,
     data: Option<(u32, AssetData)>,
+    retry_error: Option<Box<AssetError>>,
+}
+
+impl Entry {
+    fn begin_load(&mut self) {
+        if let LoadState::Failed(error) = std::mem::replace(&mut self.state, LoadState::Loading) {
+            self.retry_error = Some(Box::new(error));
+        }
+    }
+
+    fn fail(&mut self, error: AssetError) {
+        self.retry_error = None;
+        self.state = LoadState::Failed(error);
+    }
+
+    fn load_error(&self) -> Option<&AssetError> {
+        match &self.state {
+            LoadState::Loading => self.retry_error.as_deref(),
+            LoadState::Ready => None,
+            LoadState::Failed(error) => Some(error),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,6 +145,7 @@ impl AssetServer {
                 kind: None,
                 state: LoadState::Loading,
                 data: None,
+                retry_error: None,
             },
         );
         Ok(id)
@@ -172,19 +195,20 @@ impl AssetServer {
     }
 
     pub fn list(&self) -> Vec<AssetListing> {
-        self.states()
-            .map(|(path, state)| AssetListing {
+        self.entries
+            .iter()
+            .map(|(path, entry)| AssetListing {
                 path: path.clone(),
-                state: state.clone(),
+                state: entry.state.clone(),
             })
             .collect()
     }
 
-    /// The current states of requested paths, including failed files with no decoded value.
-    pub fn states(&self) -> impl Iterator<Item = (&AssetPath, &LoadState)> {
+    /// Each failed path and its error, including errors from loads now in retry.
+    pub fn load_errors(&self) -> impl Iterator<Item = (&AssetPath, &AssetError)> {
         self.entries
             .iter()
-            .map(|(path, entry)| (path, &entry.state))
+            .filter_map(|(path, entry)| entry.load_error().map(|error| (path, error)))
     }
 
     pub fn hold(&mut self, paths: impl IntoIterator<Item = AssetPath>) {
@@ -218,7 +242,7 @@ impl AssetServer {
         };
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {
-                entry.state = LoadState::Loading;
+                entry.begin_load();
             }
         }
         self.pending.insert(file.clone(), Job::Reading(loader));
@@ -401,7 +425,7 @@ impl AssetServer {
                         path: path.to_string(),
                     };
                     tracing::error!(%path, %error);
-                    entry.state = LoadState::Failed(error);
+                    entry.fail(error);
                     continue;
                 }
                 entry.kind = Some(kind);
@@ -410,6 +434,7 @@ impl AssetServer {
                     .as_ref()
                     .map_or(1, |(version, _)| version.saturating_add(1));
                 entry.data = Some((version, data));
+                entry.retry_error = None;
                 entry.state = LoadState::Ready;
             } else {
                 self.fail(&path, unknown_label_error(&path, known.clone()));
@@ -432,7 +457,7 @@ impl AssetServer {
         tracing::error!(path = %file, %error);
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {
-                entry.state = LoadState::Failed(error.clone());
+                entry.fail(error.clone());
             }
         }
     }
@@ -440,7 +465,7 @@ impl AssetServer {
     fn fail(&mut self, path: &AssetPath, error: AssetError) {
         tracing::error!(%path, %error);
         if let Some(entry) = self.entries.get_mut(path) {
-            entry.state = LoadState::Failed(error);
+            entry.fail(error);
         }
     }
 }
