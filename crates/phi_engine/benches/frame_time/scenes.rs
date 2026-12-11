@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use phi_core::{App, Transform2D, Transform3D, World};
 use phi_engine::LoadedProject;
 use phi_input::GamepadBackend;
+use phi_scene::{GlobalTransform2D, GlobalTransform3D};
 use phi_script::ScriptSource;
 use serde_json::{json, Value};
 
@@ -44,28 +45,31 @@ pub fn scenes() -> Vec<BenchScene> {
     ]
 }
 
-/// A checksum of all 2D and 3D transforms, in the order of the entity index.
+/// A checksum of the local and global 2D and 3D transforms of all entities. The global ones
+/// show a change of the transform propagation, which the local ones cannot show.
 pub fn transform_checksum(world: &World) -> u64 {
     let mut entities = world.entities();
     entities.sort_unstable_by_key(|entity| (entity.index, entity.generation));
     // FNV-1a is stable across Rust versions, unlike the hasher of the standard library.
     let mut hash = Fnv1a::default();
+    let mut write = |values: &[f32]| values.iter().for_each(|v| hash.write_u32(v.to_bits()));
     for entity in entities {
         if let Some(t) = world.get_component::<Transform3D>(entity) {
-            let values = t
-                .position
-                .to_array()
-                .into_iter()
-                .chain(t.rotation.to_array());
-            values
-                .chain(t.scale.to_array())
-                .for_each(|v| hash.write_u32(v.to_bits()));
+            write(&t.position.to_array());
+            write(&t.rotation.to_array());
+            write(&t.scale.to_array());
         }
         if let Some(t) = world.get_component::<Transform2D>(entity) {
-            let values = t.position.to_array().into_iter().chain([t.rotation, t.z]);
-            values
-                .chain(t.scale.to_array())
-                .for_each(|v| hash.write_u32(v.to_bits()));
+            write(&t.position.to_array());
+            write(&[t.rotation, t.z]);
+            write(&t.scale.to_array());
+        }
+        if let Some(global) = world.get_component::<GlobalTransform3D>(entity) {
+            write(&global.0.to_cols_array());
+        }
+        if let Some(global) = world.get_component::<GlobalTransform2D>(entity) {
+            write(&global.affine.to_cols_array());
+            write(&[global.z]);
         }
     }
     hash.finish()
