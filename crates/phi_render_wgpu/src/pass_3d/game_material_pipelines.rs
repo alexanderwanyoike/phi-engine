@@ -16,12 +16,12 @@ struct PipelineSet {
 struct CachedMaterial {
     asset: Arc<GameMaterial>,
     version: u32,
-    pipelines: Result<PipelineSet, ShaderError>,
+    pipelines: Result<Arc<PipelineSet>, ShaderError>,
 }
 
 // Bevy 0.20.0 ExtendedMaterial (MIT or Apache 2.0) informs the shared forward layout.
 // See THIRD_PARTY.md.
-/// The cache warms all forward variants before draw, once for each loaded asset version.
+/// The cache warms all forward variants before draw. Materials with the same shader share them.
 pub(super) struct GameMaterialPipelines {
     factory: ForwardMeshFactory,
     main_format: wgpu::TextureFormat,
@@ -65,7 +65,12 @@ impl GameMaterialPipelines {
                 continue;
             }
             changed = true;
-            let pipelines = self.make(device, asset);
+            let pipelines = self
+                .materials
+                .values()
+                .find(|cached| cached.asset.shader() == asset.shader())
+                .map(|cached| cached.pipelines.clone())
+                .unwrap_or_else(|| self.make(device, asset).map(Arc::new));
             if let Err(error) = &pipelines {
                 tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
             }
