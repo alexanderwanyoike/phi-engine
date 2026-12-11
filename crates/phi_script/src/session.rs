@@ -324,6 +324,11 @@ impl ScriptSession {
         self.last_body_poses
             .extend(current_body_poses.into_iter().map(|pose| (pose.id, pose)));
         self.rejected_spawns.clear();
+        let spawn_ids: Vec<i64> = cmds
+            .iter()
+            .flat_map(|cmd| cmd.spawn_ids())
+            .copied()
+            .collect();
         let mut errors = apply_runtime_commands(
             world,
             &mut self.js_to_world,
@@ -341,6 +346,14 @@ impl ScriptSession {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
                 _ => None,
             }));
+        // The scripts destroy a dead entity with its onDestroy and its children, which is what
+        // they did with a refused spawn when they compared all live ids.
+        self.dead_ids.extend(
+            spawn_ids.into_iter().filter(|id| {
+                !self.js_to_world.contains_key(id) && !self.rejected_spawns.contains(id)
+            }),
+        );
+        self.dead_ids.sort_unstable();
         if phase != ScriptPhase::EndScene {
             if let Some(mut change) = world.remove_resource::<SceneChange>() {
                 match change.request_assets(world) {

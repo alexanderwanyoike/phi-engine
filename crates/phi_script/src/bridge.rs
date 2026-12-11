@@ -137,7 +137,8 @@ pub struct StepPayload<'a> {
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
     /// The entities that left the world without a script despawn, such as those that another
-    /// tool removed, since the last step that the scripts accepted.
+    /// tool removed, and the spawns that Rust refused for a reason other than physics, since
+    /// the last step that the scripts accepted.
     pub dead_ids: &'a [i64],
     /// The last step failed, so the world may not have its changes.
     pub last_step_failed: bool,
@@ -280,6 +281,17 @@ pub enum RuntimeCommand {
     LifecycleError {
         message: String,
     },
+}
+
+impl RuntimeCommand {
+    /// The script ids of the entities that this command spawns.
+    pub(crate) fn spawn_ids(&self) -> &[i64] {
+        match self {
+            Self::Spawn { local_id, .. } => std::slice::from_ref(local_id),
+            Self::SpawnPrefab(command) => command.local_ids(),
+            _ => &[],
+        }
+    }
 }
 
 /// Gives each new entity an ID in tree order. Returns the data of IDs after `last_accepted_id`.
