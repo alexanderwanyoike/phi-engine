@@ -1,9 +1,11 @@
 //! The wgpu backend for the Full and Standard rendering levels.
 
 mod ambient_occlusion;
+mod camera_2d_resources;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
+mod frame_textures;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu_fallback;
@@ -23,18 +25,23 @@ mod present_mode;
 mod readback;
 mod render_caps;
 mod render_error;
+mod render_texture_readback;
+mod render_texture_targets;
 mod sampled_pipeline;
 mod scene_mesh_bindings;
 mod skin_vertex;
 mod sky_light;
 mod sprite_batch;
-mod sprite_bindings;
 mod sprite_pass;
 mod surface_formats;
 mod surface_frame;
 mod surface_frame_error;
+mod texture_2d_bindings;
+mod texture_feedback;
 mod texture_store;
 mod tonemap_bindings;
+mod ui_batch;
+mod ui_image_pass;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
@@ -50,6 +57,7 @@ pub use phi_render::{LightList, MAX_FRAME_LIGHTS, MAX_MESH_LIGHTS};
 pub use pipeline_hdr::HdrPipeline;
 pub use render_caps::RenderCaps;
 pub use render_error::RenderError;
+pub use render_texture_readback::RenderTextureReadback;
 pub use surface_frame_error::SurfaceFrameError;
 pub use texture_store::TextureStore;
 pub use windowed::WindowedRenderer;

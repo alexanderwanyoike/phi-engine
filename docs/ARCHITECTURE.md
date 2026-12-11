@@ -16,7 +16,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_scene` | `phi_core`, `phi_asset` |
 | `phi_animation` | `phi_core`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
-| `phi_ui` | `phi_core`, `phi_input` |
+| `phi_ui` | `phi_core`, `phi_input`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -92,7 +92,7 @@ The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip lev
 
 `ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
 A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.
-The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`. A labelled material stores its base colour and emissive texture paths. Model placement resolves those paths to the typed image handles of the target asset store.
+The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`. A labelled material stores its base colour and emissive texture paths. When the engine places a model, it uses those paths to get typed image handles from the target asset store.
 The loader reads external buffers and images as dependencies. It decodes buffer and image data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent. MikkTSpace makes tangents when a normal texture needs them.
 Only triangle lists load. Morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
@@ -130,8 +130,9 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 
 * `load_scene_into_world` checks the scene physics and replaces the scene in the `World`. Scene version 8 adds prefab placements. Version 13 adds sprite image paths, pixel regions and sampling filters. File paths resolve to image handles before a scene replaces the current world. Each root and child is a `SceneNode` that holds an entity, a prefab placement or a model placement. The loader links them with `set_parent` and sends `SceneLoaded` after all entities load. `SceneDocument` upgrades older scene files. See [Scene File Versions](RENDERING.md#scene-file-versions).
 * The loader checks all prefab paths and root properties before it removes the old scene. Placement overrides can change the fields of an existing Body, Collider2D, Collider3D or CharacterBody on the root. The loader checks the resulting physics fields and layer names before placement. It then places the prefab entities in depth-first order and marks each instance root with `PrefabInstance`.
-* The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends `SceneCommand::SetPostProcess` for `PostProcess` changes.
+* The bridge of `phi_script` spawns, changes and removes the entities of the scripts in the `World`. It sends scene commands for main camera and post-process changes.
 * Script protocol 30 adds `play_animation`, the animator state (with its model path) in entity data, and a ready clip catalog that changes with asset versions. Live target path IDs travel with each animator when the targets change. Spawned prefabs give their model roots the same idle animator data and target IDs in the script mirror.
+* Script protocol 31 sends texture cameras, view layers and texture links. The shared `WireRenderData` fields serve entity snapshots, prefab nodes, spawn and sync commands. The script bridge checks the target and layer names before it changes entity data. The `views` step data gives scripts the two main cameras and the project view names. Main camera commands use the existing scene command bus with the optional layer selection.
 * Since script protocol 29, the wire sends sprite image paths, regions and filters in entity data, spawn and sync commands. Each step supplies the decoded image dimensions in `image_sizes`. The SDK uses these dimensions to check new regions.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
@@ -179,6 +180,31 @@ Rapier uses a symmetric collision rule. The mask of each collider must include a
 Sensors enable all active collision types and collision events. Rapier's `ChannelEventCollector` gives the events of each fixed step. Phi keeps old collider handles until Rapier gives the exit events, maps them to live entities, and sorts by kind and entity index. `PhysicsEvents` holds the resulting events. The script plugin calls its physics phase in `FixedPostUpdate` only when that resource has events. It sends each event to the two entities. A scene load clears the event resource and the collector.
 See [ADR 0013](adr/0013-rapier-physics.md) for the Rapier version and the determinism settings.
 
+## Render texture and view layer declarations
+
+The project manifest can declare render textures and view layers in `phi.toml`.
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+
+[render_textures.portal-view]
+scale = 1.0
+
+[render_textures.minimap]
+size = [256, 256]
+```
+
+A render texture has one size rule. Set a window fraction from 0.1 to 2 or two positive pixel dimensions. The default scale is 1. A texture cannot have both rules. `RenderTextures` in `phi_scene` assigns project-local IDs in sorted name order.
+
+`LayerNames` checks the names of both collision and view layers. `ViewLayerNames` reserves bit 0 for `default` and assigns the next bits in manifest order. A project can add up to 31 unique view layer names.
+
+The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera2D` or `TextureCamera3D` component draws into a named texture. Scene and prefab files use project names to get texture IDs and view layer masks. A material map or sprite image can hold an image handle or a render texture ID. The prepared scene checks that the texture settings and view layer names did not change before it loads.
+
+A `ViewLayer` stores one project-local layer index. A model placement gives its layer to each imported mesh. An entity without this component uses `default`. The file cameras use `ViewLayerSelection` and the live cameras use `LayerMask`. Each file and live camera share the same definition of their other fields.
+
+`FrameDesc` extracts active views in camera order and entity ID order. It carries the texture size rules so the renderer can apply them to the actual output size. The extract step gives each mesh and sprite its layer bit and each camera its mask. Each view draws only meshes or sprites with a bit in its mask. Lights ignore view layers. The GPU renderer keeps hidden shadow casters in the main buffers for the shared shadow atlas. Visible meshes get buffer space first. Material and sprite groups bind image or render texture views. A change in a texture view replaces its cached group. After the layer filter, a texture view skips meshes and sprites that sample its target. The extract step supplies the entity names for this error. The GPU renderer uses separate camera and instance buffers for each view. The `ViewCamera` type selects the 2D or 3D pass in one draw loop. A 3D texture camera can have a world `ClipPlane`. The extract step makes a camera-space `ViewClipPlane`. `TextureView3D::projection` applies the plane to the shared perspective with depth from 0 to 1. Invalid planes skip their view. See [3D texture cameras](RENDERING.md#3d-texture-cameras), [2D texture cameras](RENDERING.md#2d-texture-cameras) and [View layers](RENDERING.md#view-layers).
+
 ## The Entity Tree (`phi_scene`)
 
 An entity can have a parent and children, in 2D and 3D. [ADR 0012](adr/0012-entity-tree-and-prefabs.md) records the design. The tree is scene data, so it is in `phi_scene` and not in `phi_core`.
@@ -213,14 +239,15 @@ The desktop and the browser must give the same bits for each transform, so the w
 
 ## Game Interface (`phi_ui`)
 
-`phi_ui` depends on `phi_core`, on `phi_input` for the UI actions, on `taffy` (MIT) for layout, on `cosmic-text` (MIT or Apache 2.0) for text, on `serde` for the element properties of the script commands and on `thiserror`. It does not use `wgpu`, so all its tests run without a GPU.
+`phi_ui` depends on `phi_core`, `phi_input` for UI actions and `phi_scene` for texture links. It uses `taffy` (MIT) for layout and `cosmic-text` (MIT or Apache 2.0) for text. `serde` reads the element properties of script commands. It does not use `wgpu`, so all its tests run without a GPU.
 
 * **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
 * **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.
 * **`UiFonts`**: The resource that holds the one `cosmic_text::FontSystem` of the interface, with the bundled Hanken Grotesk fonts and the fonts in `phi.toml`. The project loader of `phi_engine` makes it from `phi.toml` and adds `UiPlugin`. A font file that cannot be used stops the project (see [RENDERING.md](RENDERING.md), "Interface Text").
 * **`UiLayout`**: In `PostUpdate`, `taffy` lays out the rows and columns of each visible layer in physical pixels. A measure function gives each text element the size of its text, and the layout keeps the shaped text in an `Arc`. Phi then puts each layer at its anchor. Layout runs only after a change that can move or resize an element (a new element, a new text, a new size or a hidden layer), or after the window size or the text scale changed. A new value or colour, such as the fill of a bar, or a new draw order, makes only a new draw list.
 * **Controls**: `button`, `toggle`, `slider` and `choice` elements hold their label as children. A toggle, a slider and a choice also have a value part after the label: the box of a toggle, the track of a slider, and the arrows and the selected option of a choice. The layout gives the value part a taffy node of its own, and `UiLayout::part()` gives its rectangle. A choice gets the width of its widest option, so it does not change its size when the player selects another option. The layout keeps the shaped selected option as the text of the choice element. `UiTree` refuses a slider with a wrong range or value and a choice with no options or a wrong selection.
-* **`UiDrawList`**: The shapes and the text areas of each visible layer in physical pixels, from the lowest draw order to the highest. The interface passes of `phi_render_wgpu` and `phi_render_cpu` draw it after the tonemap (see [RENDERING.md](RENDERING.md)).
+* **`UiDrawList`**: The graphics and text areas of each visible layer in physical pixels, from the lowest draw order to the highest. `UiGraphic` holds a shape or an image in draw order. The GPU and Basic renderers draw each layer's graphics before its text.
+* **Images**: An `ImageProps` has a texture link, a width, a height and a tint. The tree stores the live `TextureLink`. Script commands use the same properties with a file path or a project render texture name. `ScriptUi` checks the source before it changes the tree. A new source or tint changes only the draw list. The image pass draws after the scene tone map (see [RENDERING.md](RENDERING.md#interface-pass)).
 * **`UiStatus`**: The last text error of the renderer, such as a glyph atlas that cannot become larger. The renderer keeps it because it does not write to the world. Read it with `HeadlessRenderer::ui_status()` or `CpuRenderer::ui_status()`. A frame that draws all its text clears it.
 * **`UiFocus`**: In `PreUpdate`, after the input of the frame, it moves the focus with the UI actions and the mouse, and puts the press and change events in `UiEvents` for the scripts. Left and right change a focused slider or choice. A change event has the new value, and the element keeps its old value until the scripts set it. It uses the layout of the last frame, which is the picture that the player sees. A visible modal layer keeps the focus and holds back the game actions. At startup it binds each UI action that the game does not bind. Add `UiPlugin` after `InputPlugin`, because the systems of a stage run in the order that the plugins add them, and the focus must read the input after `InputPlugin` reads the devices. The `pause` action pauses and resumes the game while no modal layer is visible.
 * **Checks**: `UiLayout::overflow_report()` finds elements outside the screen. `UiTree::contrast_report()` finds text, bars and controls with less contrast than WCAG requires.

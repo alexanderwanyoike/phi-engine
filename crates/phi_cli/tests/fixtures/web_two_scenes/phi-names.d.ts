@@ -19,6 +19,9 @@ declare module "phi-engine/game" {
       | "scenes/second.scn";
     layers:
       | "default";
+    renderTextures: never;
+    viewLayers:
+      | "default";
     prefabs:
       | "prefabs/props/marker.pfb";
     models: never;

@@ -18,6 +18,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "sprite2d",
             "sprite_image",
             "ui_shapes",
+            "ui_image",
         ]
         .into_iter()
         .chain((!full).then_some("background2d"))

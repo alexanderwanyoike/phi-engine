@@ -1,6 +1,6 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
-import { Bar, Column, type ContainerOptions, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { Bar, Column, type ContainerOptions, Image, Layer, Row, Text, Theme } from 'phi-engine/ui';
 import { PlayerController } from './PlayerController';
 
 const HEALTHY = new Color(0.18, 0.88, 0.65);
@@ -48,6 +48,16 @@ export class PlayerHud extends Component {
           new Row(LINE, [this.health, this.healthText]),
           new Row(LINE, [this.experience, this.levelText]),
           new Row(LINE, [this.dash, new Text('Dash')]),
+        ]),
+      ]),
+    );
+    this.ui.add(
+      new Layer({ anchor: 'top-right' }, [
+        new Column({ padding: 8, background: Theme.panel }, [
+          new Image(
+            { renderTexture: 'minimap' },
+            { width: 224, height: 224, tint: new Color(0.8, 0.84, 0.88, 0.9) },
+          ),
         ]),
       ]),
     );

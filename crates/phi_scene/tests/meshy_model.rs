@@ -95,7 +95,8 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
             .base_color_texture
             .as_ref()
             .unwrap()
-            .asset_path()
+            .image_path()
+            .unwrap()
             .to_string(),
         format!("{FILE}#Texture0")
     );
@@ -104,7 +105,8 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
             .emissive_texture
             .as_ref()
             .unwrap()
-            .asset_path()
+            .image_path()
+            .unwrap()
             .to_string(),
         format!("{FILE}#Texture3")
     );

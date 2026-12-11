@@ -68,7 +68,10 @@ fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert_eq!(
-        server.path(sprite.image.unwrap()).unwrap().to_string(),
+        server
+            .path(sprite.image.unwrap().image_handle().unwrap())
+            .unwrap()
+            .to_string(),
         PATH
     );
     assert_eq!(
@@ -82,7 +85,7 @@ fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     );
     assert_eq!(sprite.filter, ImageFilter::Pixelated);
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
-    assert_eq!(exported["version"], 18);
+    assert_eq!(exported["version"], 19);
     assert_eq!(exported["entities"][0]["sprite2d"], node);
 }
 
@@ -140,7 +143,10 @@ fn a_prefab_image_override_is_included_in_the_hold_and_resolved() {
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert_eq!(
-        server.path(sprite.image.unwrap()).unwrap().to_string(),
+        server
+            .path(sprite.image.unwrap().image_handle().unwrap())
+            .unwrap()
+            .to_string(),
         OTHER
     );
 }
@@ -182,7 +188,7 @@ fn a_corrupt_image_keeps_its_handle_and_does_not_stop_scene_placement() {
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert!(matches!(
-        server.handle_state(sprite.image.unwrap()),
+        server.handle_state(sprite.image.unwrap().image_handle().unwrap()),
         Some(LoadState::Failed(_))
     ));
 }
@@ -266,4 +272,104 @@ fn an_image_not_prepared_for_placement_leaves_the_current_scene() {
         "{error}"
     );
     assert_eq!(app.world.entities(), [old]);
+}
+
+fn render_sprite(name: &str) -> Value {
+    let mut value = sprite(PATH, 1, "quad");
+    value.as_object_mut().unwrap().remove("region");
+    value["image"] = json!({"render_texture": name});
+    value
+}
+
+fn render_textures() -> phi_scene::RenderTextures {
+    use phi_scene::RenderTextureSize;
+    phi_scene::RenderTextures::new(
+        [
+            ("view".to_owned(), RenderTextureSize::Scale(0.5)),
+            ("fixed".to_owned(), RenderTextureSize::Pixels(64, 64)),
+        ]
+        .into(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn scene_and_prefab_sprites_round_trip_named_render_textures_without_asset_paths() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version":19,"root":{"name":"Prefab screen","sprite2d":render_sprite("fixed")}
+    }))
+    .unwrap();
+    let library = PrefabLibrary::new([("prefabs/screen.pfb".to_owned(), prefab)].into()).unwrap();
+    let doc: SceneDocument = serde_json::from_value(json!({
+        "version":19,"entities":[
+            {"name":"Screen","sprite2d":render_sprite("view")},
+            {"prefab":"prefabs/screen.pfb"}
+        ]
+    }))
+    .unwrap();
+    assert!(doc.asset_paths(&library).unwrap().is_empty());
+    let mut world = phi_core::World::new();
+    world.insert_resource(library);
+    world.insert_resource(render_textures());
+    load_scene_into_world(&mut world, &doc).unwrap();
+    let export = serde_json::to_value(export_scene(&world).unwrap()).unwrap();
+    assert_eq!(export["entities"][0]["sprite2d"], render_sprite("view"));
+    assert_eq!(export["entities"][1]["sprite2d"], render_sprite("fixed"));
+}
+
+#[test]
+fn render_texture_sprites_cannot_have_pixel_regions() {
+    for name in ["view", "fixed"] {
+        let mut node = render_sprite(name);
+        node["region"] = json!({"x":0,"y":0,"width":1,"height":1});
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version":19,"entities":[{"sprite2d":node}]
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("sprite2d") && error.contains("region") && error.contains("image file"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn a_missing_sprite_render_texture_name_does_not_replace_the_world() {
+    let doc: SceneDocument = serde_json::from_value(json!({
+        "version":19,"entities":[{"name":"Screen","sprite2d":render_sprite("missing")}]
+    }))
+    .unwrap();
+    let mut world = phi_core::World::new();
+    world.insert_resource(render_textures());
+    let old = world.spawn();
+    let error = load_scene_into_world(&mut world, &doc)
+        .unwrap_err()
+        .to_string();
+    for value in ["Screen", "sprite2d.image", "missing", "view", "fixed"] {
+        assert!(error.contains(value), "{value:?} missing from {error}");
+    }
+    assert_eq!(world.entities(), vec![old]);
+}
+
+#[test]
+fn a_prefab_render_texture_sprite_can_override_its_image_with_a_file() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version":19,"root":{"sprite2d":render_sprite("view")}
+    }))
+    .unwrap();
+    let library = PrefabLibrary::new([("prefabs/screen.pfb".to_owned(), prefab)].into()).unwrap();
+    let doc:SceneDocument=serde_json::from_value(json!({
+        "version":19,"entities":[{"prefab":"prefabs/screen.pfb","props":{"Sprite2D":{"image":OTHER}}}]
+    })).unwrap();
+    assert_eq!(
+        doc.asset_paths(&library).unwrap(),
+        [AssetPath::new(OTHER).unwrap()].into()
+    );
+    let mut app = app();
+    app.insert_resource(library)
+        .insert_resource(render_textures());
+    load_scene_into_world(&mut app.world, &doc).unwrap();
+    let export = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+    assert_eq!(export["entities"][0]["sprite2d"]["image"], OTHER);
 }

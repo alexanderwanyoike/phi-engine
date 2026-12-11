@@ -1,37 +1,43 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
-use phi_asset::Handle;
-use phi_scene::{Image, ImageFilter};
+use phi_render::FrameDesc;
+use phi_scene::{ImageFilter, TextureLink};
 
-use crate::sprite_batch::{SpriteKind, SpriteRun};
-use crate::{ImageColorSpace, ImageTexture, TextureStore};
+use crate::frame_textures::FrameTextures;
+use crate::render_texture_targets::RenderTextureTargets;
+use crate::{ImageColorSpace, RenderError, TextureStore};
 
-type BindingKey = (Handle<Image>, ImageFilter);
+type BindingKey = (TextureLink, ImageFilter);
 
-struct SpriteBinding {
+struct TextureBinding {
     group: wgpu::BindGroup,
-    image: Arc<Image>,
-    version: u32,
+    view: wgpu::TextureView,
 }
 
-impl SpriteBinding {
-    fn matches(&self, texture: &ImageTexture) -> bool {
-        self.version == texture.version && Arc::ptr_eq(&self.image, &texture.image)
+fn texture_view<'a>(
+    textures: &'a TextureStore,
+    targets: &'a RenderTextureTargets,
+    link: TextureLink,
+) -> Result<Option<&'a wgpu::TextureView>, RenderError> {
+    match link {
+        TextureLink::Image(handle) => Ok(textures
+            .get(handle, ImageColorSpace::Srgb)
+            .map(|texture| &texture.view)),
+        TextureLink::Render(id) => Ok(Some(&targets.get(id)?.view)),
     }
 }
 
-pub(crate) struct SpriteBindings {
+pub(crate) struct Texture2DBindings {
     pub(crate) layout: wgpu::BindGroupLayout,
     nearest: wgpu::Sampler,
     smooth: wgpu::Sampler,
-    groups: BTreeMap<BindingKey, SpriteBinding>,
+    groups: BTreeMap<BindingKey, TextureBinding>,
 }
 
-impl SpriteBindings {
+impl Texture2DBindings {
     pub(crate) fn new(device: &wgpu::Device) -> Self {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sprite_image_layout"),
+            label: Some("phi_texture_2d_layout"),
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
@@ -74,25 +80,36 @@ impl SpriteBindings {
         }
     }
 
-    pub(crate) fn prepare(
+    pub(crate) fn prepare<I: Iterator<Item = BindingKey>>(
         &mut self,
         device: &wgpu::Device,
-        textures: &TextureStore,
-        runs: &[SpriteRun],
-    ) {
-        self.groups.retain(|(handle, _), binding| {
-            textures
-                .get(*handle, ImageColorSpace::Srgb)
-                .is_some_and(|texture| binding.matches(texture))
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        frame_textures: &mut FrameTextures<'_>,
+        keys: impl Fn() -> I,
+    ) -> Result<(), RenderError> {
+        let textures = &mut *frame_textures.images;
+        let targets = frame_textures.targets;
+        for (link, _) in keys() {
+            if let TextureLink::Image(handle) = link {
+                textures.upload(
+                    device,
+                    queue,
+                    &frame.assets.images,
+                    handle,
+                    ImageColorSpace::Srgb,
+                )?;
+            }
+        }
+        // Uploads can change the views of image files.
+        self.groups.retain(|(link, _), binding| {
+            matches!(texture_view(textures, targets, *link), Ok(Some(view)) if *view == binding.view)
         });
-        for run in runs {
-            let SpriteKind::Image(handle, filter) = run.kind else {
+        for (link, filter) in keys() {
+            let Some(view) = texture_view(textures, targets, link)? else {
                 continue;
             };
-            let Some(texture) = textures.get(handle, ImageColorSpace::Srgb) else {
-                continue;
-            };
-            let key = (handle, filter);
+            let key = (link, filter);
             if self.groups.contains_key(&key) {
                 continue;
             }
@@ -101,12 +118,12 @@ impl SpriteBindings {
                 ImageFilter::Pixelated => &self.nearest,
             };
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("phi_sprite_image"),
+                label: Some("phi_texture_2d"),
                 layout: &self.layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&texture.view),
+                        resource: wgpu::BindingResource::TextureView(view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -116,22 +133,18 @@ impl SpriteBindings {
             });
             self.groups.insert(
                 key,
-                SpriteBinding {
+                TextureBinding {
                     group,
-                    image: texture.image.clone(),
-                    version: texture.version,
+                    view: view.clone(),
                 },
             );
         }
+        Ok(())
     }
 
-    pub(crate) fn get(
-        &self,
-        handle: Handle<Image>,
-        filter: ImageFilter,
-    ) -> Option<&wgpu::BindGroup> {
+    pub(crate) fn get(&self, link: TextureLink, filter: ImageFilter) -> Option<&wgpu::BindGroup> {
         self.groups
-            .get(&(handle, filter))
+            .get(&(link, filter))
             .map(|binding| &binding.group)
     }
 }
