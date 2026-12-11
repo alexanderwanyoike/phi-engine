@@ -293,7 +293,7 @@ mod tests {
             "entities": [{"name": "Hero", "children": [{"name": "Mesh"}]}]
         });
         let mut expected = scene.clone();
-        expected["version"] = serde_json::json!(19);
+        expected["version"] = serde_json::json!(SCENE_VERSION);
         upgrade_scene(&mut scene).unwrap();
         assert_eq!(scene, expected);
     }
