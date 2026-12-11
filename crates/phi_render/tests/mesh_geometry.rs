@@ -25,3 +25,30 @@ fn built_in_vertices_have_texture_coordinates_and_an_orthonormal_tangent() {
         }
     }
 }
+
+#[test]
+fn cube_vertices_pack_angle_weighted_smooth_normals_and_white_colors() {
+    let mesh = generate_primitive(MeshShape3D::Cube);
+    for (position, expected_oct) in [
+        ([0.5, 0.5, 0.5], [1.0 / 3.0, 1.0 / 3.0]),
+        ([0.5, 0.5, -0.5], [2.0 / 3.0, 2.0 / 3.0]),
+    ] {
+        let corners: Vec<_> = mesh
+            .vertices
+            .iter()
+            .filter(|v| v.position == position)
+            .collect();
+        assert_eq!(corners.len(), 3);
+        for vertex in corners {
+            let words: &[f32] = bytemuck::cast_slice(std::slice::from_ref(vertex));
+            assert_eq!(words.len(), 18);
+            assert_eq!(&words[3..6], &vertex.normal);
+            assert_eq!(&words[6..8], &vertex.uv0);
+            for (actual, expected) in words[8..10].iter().zip(expected_oct) {
+                assert!((actual - expected).abs() < 1e-6);
+            }
+            assert_eq!(&words[10..14], &vertex.tangent);
+            assert_eq!(&words[14..18], &[1.0; 4]);
+        }
+    }
+}
