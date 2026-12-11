@@ -33,9 +33,13 @@ fn image(source: TextureLink, rect: UiRect, tint: UiColor) -> UiGraphic {
 }
 
 fn frame() -> FrameDesc {
+    frame_with_file_color(FILE_COLOR)
+}
+
+fn frame_with_file_color(file_color: [u8; 4]) -> FrameDesc {
     let mut png = Vec::new();
     PngEncoder::new(&mut png)
-        .write_image(&FILE_COLOR, 1, 1, ExtendedColorType::Rgba8)
+        .write_image(&file_color, 1, 1, ExtendedColorType::Rgba8)
         .unwrap();
     let reader = MemoryReader::default();
     reader.insert(PATH, png).unwrap();
@@ -160,4 +164,40 @@ fn basic_interface_draws_image_files_and_uses_the_tint_for_render_textures() {
     close(pixel(renderer.rgba(), SIZE, 16, 16), FILE_COLOR);
     close(pixel(renderer.rgba(), SIZE, 48, 16), [128, 255, 255, 255]);
     close(pixel(renderer.rgba(), SIZE, 4, 4), [0, 255, 0, 255]);
+}
+
+#[test]
+fn image_file_alpha_and_tint_alpha_both_affect_the_interface_blend() {
+    let mut frame = frame_with_file_color([128, 64, 192, 128]);
+    let graphics = &mut frame.ui.draw_list.layers[0].graphics;
+    graphics[0] = shape(UiRect::new(0.0, 0.0, 32.0, 32.0), UiColor::hex(0));
+    let UiGraphic::Image(ref mut image) = graphics[1] else {
+        panic!("expected image");
+    };
+    image.tint = UiColor::from([1.0, 1.0, 1.0, 0.5]);
+    let opacity = 128.0 / 255.0 * 0.5;
+    let color = Color::from_srgba(128.0 / 255.0, 64.0 / 255.0, 192.0 / 255.0, 1.0);
+    let expected = [
+        srgb(color.r * opacity),
+        srgb(color.g * opacity),
+        srgb(color.b * opacity),
+        255,
+    ];
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(level)).unwrap();
+        let rgba = renderer.render_to_rgba8(&frame, None).unwrap();
+        close(pixel(&rgba, SIZE, 16, 16), expected);
+    }
+    let mut basic = phi_render_cpu::CpuRenderer::new(SIZE, SIZE).unwrap();
+    basic.render(&frame, None).unwrap();
+    // Basic blends interface colours in its 8-bit picture, as it does for text and shapes.
+    close(
+        pixel(basic.rgba(), SIZE, 16, 16),
+        [
+            (128.0 * opacity).round() as u8,
+            (64.0 * opacity).round() as u8,
+            (192.0 * opacity).round() as u8,
+            255,
+        ],
+    );
 }

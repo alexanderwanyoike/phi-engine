@@ -342,3 +342,64 @@ fn a_change_that_a_new_range_refuses_does_not_stop_the_scripts() {
         assert_eq!(transform.position.y, 1.0, "the choice keeps its selection");
     }
 }
+
+#[test]
+fn a_script_changes_an_interface_image_between_a_render_texture_and_an_image_file() {
+    use phi_asset::{AssetPath, AssetServer, MemoryReader};
+    use phi_scene::{Image, RenderTextureSize, RenderTextures, TextureLink};
+    use phi_ui::{ImageProps, UiColor, UiDrawList, UiGraphic};
+
+    fn image(app: &App) -> ImageProps {
+        let tree = app.world.get_resource::<UiTree>().unwrap();
+        tree.layers()
+            .flat_map(|(layer, _)| tree.children(layer))
+            .find_map(|id| match tree.get(*id)?.props {
+                ElementProps::Image(image) => Some(image),
+                _ => None,
+            })
+            .expect("the script made an image")
+    }
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            "assets/panel.png",
+            include_bytes!("fixtures/sprite_regions/sheet.png").to_vec(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    let textures =
+        RenderTextures::new([("map".to_owned(), RenderTextureSize::Pixels(64, 32))].into())
+            .unwrap();
+    let target = textures.get("map").unwrap().0;
+    app.insert_resource(textures)
+        .insert_resource(AssetServer::new(reader))
+        .add_plugin(InputPlugin::default())
+        .add_plugin(UiPlugin)
+        .add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(fixture_file(
+            "ui_images",
+        ))));
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new("assets/panel.png").unwrap();
+    let handle = server.load::<Image>("assets/panel.png").unwrap();
+    server.wait_ready(&[path], Duration::from_secs(2)).unwrap();
+    add(&mut app, "InterfaceImages", serde_json::json!({}));
+    run(&mut app, 1);
+    let initial = image(&app);
+    assert_eq!(initial.source, TextureLink::Render(target));
+    assert_eq!((initial.width, initial.height), (80.0, 40.0));
+    assert_eq!(initial.tint, UiColor::hex(0xFFFFFF));
+    assert!(app.world.get_resource::<UiDrawList>().unwrap().layers[0]
+        .graphics
+        .iter()
+        .any(|graphic| {
+            matches!(graphic, UiGraphic::Image(image) if image.source == initial.source)
+        }));
+    run(&mut app, 1);
+    assert_eq!(image(&app), initial);
+    run(&mut app, 1);
+    assert_eq!(image(&app).source, TextureLink::Image(handle));
+    assert_eq!(image(&app).tint, UiColor::from([0.5, 1.0, 1.0, 1.0]));
+    run(&mut app, 1);
+    assert_eq!(image(&app).source, TextureLink::Render(target));
+}
