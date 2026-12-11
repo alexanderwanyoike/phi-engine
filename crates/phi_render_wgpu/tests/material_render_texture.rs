@@ -214,6 +214,15 @@ import phi::material::hooks::{Surface, SurfaceInput};
 @group(3) @binding(11) var paint_map: texture_2d<f32>;
 fn surface(input: SurfaceInput) -> Surface { return input.surface; }
 "#,
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+fn surface(input: SurfaceInput) -> Surface { return input.surface; }
+@fragment
+fn preview() -> @location(0) vec4<f32> {
+    return textureLoad(paint_map, vec2<i32>(0), 0);
+}
+"#,
     ] {
         let (mut world, source, _, panel) = scene();
         attach_texture_parameter(&mut world, panel, shader);
