@@ -8,6 +8,9 @@ use phi_scene::{
 };
 use serde_json::json;
 
+#[path = "support/texture_capture.rs"]
+mod texture_capture;
+
 fn cube_view() -> (World, RenderTextureId) {
     let mut world = World::new();
     let textures =
@@ -266,26 +269,7 @@ fn a_sky_camera_draws_even_when_the_scene_has_no_meshes() {
 }
 
 fn save_picture(texture: &RenderTextureReadback, name: &str) {
-    let Some(dir) = std::env::var_os("PHI_TEXTURE_CAMERA_CAPTURE_DIR") else {
-        return;
-    };
-    let to_srgb = |value: f32| {
-        let value = value.clamp(0.0, 1.0);
-        let srgb = if value <= 0.0031308 {
-            value * 12.92
-        } else {
-            1.055 * value.powf(1.0 / 2.4) - 0.055
-        };
-        (srgb * 255.0).round() as u8
-    };
-    let picture = image::RgbaImage::from_fn(texture.width, texture.height, |x, y| {
-        let [r, g, b, a] = texture.pixels[(y * texture.width + x) as usize];
-        image::Rgba([
-            to_srgb(r),
-            to_srgb(g),
-            to_srgb(b),
-            (a.clamp(0.0, 1.0) * 255.0).round() as u8,
-        ])
-    });
-    picture.save(std::path::Path::new(&dir).join(name)).unwrap();
+    if let Some(dir) = std::env::var_os("PHI_TEXTURE_CAMERA_CAPTURE_DIR") {
+        texture_capture::save(texture, &std::path::Path::new(&dir).join(name));
+    }
 }
