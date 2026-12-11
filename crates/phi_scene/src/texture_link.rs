@@ -1,4 +1,5 @@
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
+use phi_core::World;
 use serde::de::{
     self,
     value::{MapAccessDeserializer, StrDeserializer},
@@ -174,6 +175,26 @@ impl<P: AsRef<AssetPath>> TextureFileLink<P> {
         }
     }
 
+    /// Starts an image load or finds the named render texture in this world.
+    /// # Errors
+    /// Returns an error if the asset request or render texture name is invalid.
+    pub fn load(&self, world: &mut World) -> Result<TextureLink, TextureLinkError> {
+        match self {
+            Self::Image(path) => Ok(TextureLink::Image(
+                world
+                    .resource_or_default::<AssetServer>()
+                    .load::<Image>(&path.as_ref().to_string())?,
+            )),
+            Self::Render(name) => Ok(TextureLink::Render(
+                name.resolve(
+                    world
+                        .get_resource::<RenderTextures>()
+                        .unwrap_or(&RenderTextures::default()),
+                )?,
+            )),
+        }
+    }
+
     pub(crate) fn resolve(
         &self,
         textures: &RenderTextures,
@@ -187,7 +208,10 @@ impl<P: AsRef<AssetPath>> TextureFileLink<P> {
 }
 
 impl<P: for<'a> TryFrom<&'a str, Error = AssetPathError>> TextureFileLink<P> {
-    pub(crate) fn from_runtime(
+    /// Gives a file link from a live texture in the same world.
+    /// # Errors
+    /// Returns an error if the handle or target ID has no valid path or name.
+    pub fn from_runtime(
         link: TextureLink,
         server: Option<&AssetServer>,
         textures: &RenderTextures,
@@ -206,6 +230,8 @@ impl<P: for<'a> TryFrom<&'a str, Error = AssetPathError>> TextureFileLink<P> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TextureLinkError {
+    #[error(transparent)]
+    Path(#[from] AssetPathError),
     #[error("unknown render texture {name:?}. Known names: {known:?}")]
     UnknownName { name: String, known: Vec<String> },
     #[error("render texture ID {0} has no project name")]

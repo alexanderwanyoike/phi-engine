@@ -174,30 +174,22 @@ impl SpriteFile {
     ) -> Result<Sprite2D, SpriteAssetError> {
         self.validate()?;
         let region = self.region;
-        self.try_map_image(|link| match link {
-            TextureFileLink::Render(name) => Ok(TextureLink::Render(
-                name.resolve(
-                    world
-                        .get_resource::<RenderTextures>()
-                        .unwrap_or(&RenderTextures::default()),
-                )?,
-            )),
-            TextureFileLink::Image(image) => {
-                let path = image.asset_path().to_string();
+        self.try_map_image(|link| {
+            let loaded = link.load(world)?;
+            if let (TextureFileLink::Image(path), TextureLink::Image(handle), Some(region)) =
+                (&link, loaded, region)
+            {
                 let server = world.resource_or_default::<AssetServer>();
-                let handle = server.load::<Image>(&path)?;
-                let link = TextureLink::Image(handle);
-                if let Some(region) = region {
-                    if let Some(image) = server.assets::<Image>().get(handle) {
-                        region.check_bounds(&path, image)?;
-                    } else if !previous.is_some_and(|sprite| {
-                        sprite.image == Some(link) && sprite.region == Some(region)
-                    }) {
-                        return Err(SpriteAssetError::NotReady(path));
-                    }
+                let path = path.asset_path().to_string();
+                if let Some(image) = server.assets::<Image>().get(handle) {
+                    region.check_bounds(&path, image)?;
+                } else if !previous.is_some_and(|sprite| {
+                    sprite.image == Some(loaded) && sprite.region == Some(region)
+                }) {
+                    return Err(SpriteAssetError::NotReady(path));
                 }
-                Ok(link)
             }
+            Ok(loaded)
         })
     }
 }

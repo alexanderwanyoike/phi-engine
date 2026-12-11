@@ -1,7 +1,7 @@
 use phi_asset::{AssetKind, AssetPath, AssetPathError};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// A PNG or JPEG file named by a sprite in a scene or prefab.
+/// A PNG or JPEG file used by a sprite or interface image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImagePath(AssetPath);
 

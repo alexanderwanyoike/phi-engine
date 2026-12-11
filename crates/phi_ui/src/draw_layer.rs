@@ -11,8 +11,9 @@ pub struct DrawLayer {
 
 impl DrawLayer {
     pub fn shapes(&self) -> impl Iterator<Item = &UiShape> {
-        self.graphics.iter().map(|graphic| match graphic {
-            UiGraphic::Shape(shape) => shape,
+        self.graphics.iter().filter_map(|graphic| match graphic {
+            UiGraphic::Shape(shape) => Some(shape),
+            UiGraphic::Image(_) => None,
         })
     }
 

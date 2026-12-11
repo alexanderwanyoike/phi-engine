@@ -2967,6 +2967,7 @@ dependencies = [
  "cosmic-text",
  "phi_core",
  "phi_input",
+ "phi_scene",
  "serde",
  "taffy",
  "thiserror 2.0.21",

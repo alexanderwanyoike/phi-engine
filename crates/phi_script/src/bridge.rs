@@ -763,12 +763,10 @@ pub fn apply_runtime_commands(
                 }
             }
             RuntimeCommand::UiCreate(create) => {
-                let tree = world.resource_or_default::<UiTree>();
-                errors.extend(ui.create(tree, create).err().map(CommandError::from));
+                errors.extend(ui.create(world, create).err().map(CommandError::from));
             }
             RuntimeCommand::UiUpdate { id, props } => {
-                let tree = world.resource_or_default::<UiTree>();
-                errors.extend(ui.update(tree, id, props).err().map(CommandError::from));
+                errors.extend(ui.update(world, id, props).err().map(CommandError::from));
             }
             RuntimeCommand::UiRemove { id } => {
                 let tree = world.resource_or_default::<UiTree>();

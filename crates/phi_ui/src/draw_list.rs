@@ -139,6 +139,13 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
         ElementProps::Icon(icon) => {
             layer.push_shape(flat(shape_kind(icon.shape), rect, icon.color))
         }
+        ElementProps::Image(image) => {
+            layer.graphics.push(crate::UiGraphic::Image(crate::UiImage {
+                source: image.source,
+                rect,
+                tint: image.tint,
+            }))
+        }
         ElementProps::Text(text) => layer.texts.push(UiTextArea {
             element: id,
             rect,

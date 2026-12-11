@@ -43,6 +43,9 @@ pub enum SpriteAssetError {
 
 impl From<crate::TextureLinkError> for SpriteAssetError {
     fn from(error: crate::TextureLinkError) -> Self {
-        Self::TextureLink(Box::new(error))
+        match error {
+            crate::TextureLinkError::Path(path) => Self::Path(path),
+            other => Self::TextureLink(Box::new(other)),
+        }
     }
 }
