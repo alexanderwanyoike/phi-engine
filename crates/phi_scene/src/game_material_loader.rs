@@ -64,7 +64,7 @@ impl AssetLoader for GameMaterialLoader {
     }
 
     fn dependencies(&self, bytes: &[u8], path: &AssetPath) -> Result<Vec<AssetPath>, AssetError> {
-        Ok(vec![material_source(bytes, path)?.shader])
+        Ok(self.discover_dependencies(bytes, path)?.bytes)
     }
 
     fn discover_dependencies(
