@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, num::NonZeroUsize};
 
 use phi_asset::AssetPath;
 
@@ -7,8 +7,8 @@ use phi_asset::AssetPath;
 pub struct ShaderError {
     pub file: AssetPath,
     pub function: Option<String>,
-    pub line: Option<usize>,
-    pub column: Option<usize>,
+    pub line: Option<NonZeroUsize>,
+    pub column: Option<NonZeroUsize>,
     pub message: String,
 }
 

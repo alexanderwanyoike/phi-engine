@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::{num::NonZeroUsize, ops::Range};
 
 use phi_render::ShaderError;
 use phi_scene::GameShaderSource;
@@ -27,8 +27,8 @@ pub(super) fn syntax_error(
 ) -> ShaderError {
     let (line, column) = line_column(shader.source(), offset);
     ShaderError {
-        line: Some(line),
-        column: Some(column),
+        line: NonZeroUsize::new(line),
+        column: NonZeroUsize::new(column),
         ..ShaderError::at_file(shader.path(), message)
     }
 }
@@ -49,7 +49,7 @@ fn function_error(shader: &GameShaderSource, function: &str, message: String) ->
         });
     ShaderError {
         function: Some(function.to_owned()),
-        line,
+        line: line.and_then(NonZeroUsize::new),
         ..ShaderError::at_file(shader.path(), message)
     }
 }
