@@ -72,11 +72,16 @@ export class Transform2D {
     return { x, y, scaleX, scaleY, rotation, z };
   }
 
+  // An own property would be copied by Object.assign and spread, so the owner is private.
+  #owner: TransformOwner | null = null;
+
   /** The entity that this transform belongs to, or null. */
-  [transformOwner]: TransformOwner | null = null;
+  get [transformOwner](): TransformOwner | null {
+    return this.#owner;
+  }
 
   [setTransformOwner](owner: TransformOwner | null): void {
-    this[transformOwner] = owner;
+    this.#owner = owner;
   }
 
   #x = 0;
@@ -96,7 +101,7 @@ export class Transform2D {
   }
 
   set x(value: number) {
-    if (value !== this.#x) this[transformOwner]?.[markChanged]();
+    if (value !== this.#x) this.#owner?.[markChanged]();
     this.#x = value;
   }
 
@@ -105,7 +110,7 @@ export class Transform2D {
   }
 
   set y(value: number) {
-    if (value !== this.#y) this[transformOwner]?.[markChanged]();
+    if (value !== this.#y) this.#owner?.[markChanged]();
     this.#y = value;
   }
 
@@ -114,7 +119,7 @@ export class Transform2D {
   }
 
   set rotation(value: number) {
-    if (value !== this.#rotation) this[transformOwner]?.[markChanged]();
+    if (value !== this.#rotation) this.#owner?.[markChanged]();
     this.#rotation = value;
   }
 
@@ -123,7 +128,7 @@ export class Transform2D {
   }
 
   set scaleX(value: number) {
-    if (value !== this.#scaleX) this[transformOwner]?.[markChanged]();
+    if (value !== this.#scaleX) this.#owner?.[markChanged]();
     this.#scaleX = value;
   }
 
@@ -132,7 +137,7 @@ export class Transform2D {
   }
 
   set scaleY(value: number) {
-    if (value !== this.#scaleY) this[transformOwner]?.[markChanged]();
+    if (value !== this.#scaleY) this.#owner?.[markChanged]();
     this.#scaleY = value;
   }
 
@@ -141,7 +146,7 @@ export class Transform2D {
   }
 
   set z(value: number) {
-    if (value !== this.#z) this[transformOwner]?.[markChanged]();
+    if (value !== this.#z) this.#owner?.[markChanged]();
     this.#z = value;
   }
 
