@@ -5,7 +5,7 @@ use crate::{FadingClip, PlayingClip};
 pub struct Playback {
     pub main: Option<PlayingClip>,
     fading: Vec<FadingClip>,
-    /// The previous fixed step's outgoing layers, including those that reached zero.
+    /// The previous fixed step's outgoing clips, including those that reached zero.
     render_fading: Vec<FadingClip>,
 }
 
@@ -18,14 +18,14 @@ impl Playback {
         &self.render_fading
     }
 
-    /// Advances the outgoing layers and records the complete last step for rendering.
+    /// Advances the outgoing clips and records the complete last step for rendering.
     /// The caller advances each outgoing clip's clock using its current asset length.
     pub fn advance_fades(&mut self, dt: f32, mut advance_clip: impl FnMut(&mut PlayingClip)) {
         for fade in &mut self.fading {
             advance_clip(&mut fade.playing);
             fade.advance_weight(dt);
         }
-        // Render interpolation still needs the layers that reached zero in this step.
+        // Render interpolation still needs the clips that reached zero in this step.
         self.render_fading.clone_from(&self.fading);
         self.fading.retain(|fade| fade.weight() > 0.0);
     }
