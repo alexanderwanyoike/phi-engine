@@ -154,7 +154,7 @@ fn stress_scene() -> String {
             entity
         })
         .collect();
-    json!({ "version": 7, "entities": entities }).to_string()
+    json!({ "version": 18, "entities": entities }).to_string()
 }
 
 /// The 64-bit FNV-1a hash.
