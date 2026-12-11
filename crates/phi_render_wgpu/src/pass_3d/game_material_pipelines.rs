@@ -1,0 +1,118 @@
+use std::{collections::HashMap, sync::Arc};
+
+use phi_asset::{Assets, Handle};
+use phi_render::{RenderLevel, ShaderError};
+use phi_scene::GameMaterial;
+
+use crate::game_shader::{compose_game_shader, ShaderUse};
+
+use super::forward_mesh::{ForwardMeshFactory, MeshForwardPipelines};
+
+struct PipelineSet {
+    main: MeshForwardPipelines,
+    texture: Option<MeshForwardPipelines>,
+}
+
+struct CachedMaterial {
+    asset: Arc<GameMaterial>,
+    version: u32,
+    pipelines: Result<PipelineSet, ShaderError>,
+}
+
+/// The cache warms all forward variants before draw, once for each loaded asset version.
+pub(super) struct GameMaterialPipelines {
+    factory: ForwardMeshFactory,
+    main_format: wgpu::TextureFormat,
+    texture_format: wgpu::TextureFormat,
+    msaa4_available: bool,
+    level: RenderLevel,
+    materials: HashMap<Handle<GameMaterial>, CachedMaterial>,
+}
+
+impl GameMaterialPipelines {
+    pub(super) fn new(
+        factory: ForwardMeshFactory,
+        main_format: wgpu::TextureFormat,
+        texture_format: wgpu::TextureFormat,
+        msaa4_available: bool,
+        level: RenderLevel,
+    ) -> Self {
+        Self {
+            factory,
+            main_format,
+            texture_format,
+            msaa4_available,
+            level,
+            materials: HashMap::new(),
+        }
+    }
+
+    pub(super) fn prepare(&mut self, device: &wgpu::Device, assets: &Assets<GameMaterial>) {
+        self.materials.retain(|&handle, cached| {
+            assets.version(handle) == Some(cached.version)
+                && assets
+                    .get(handle)
+                    .is_some_and(|asset| Arc::ptr_eq(asset, &cached.asset))
+        });
+        for (handle, version, asset) in assets.iter() {
+            if self.materials.contains_key(&handle) {
+                continue;
+            }
+            let pipelines = self.make(device, asset);
+            if let Err(error) = &pipelines {
+                tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
+            }
+            self.materials.insert(
+                handle,
+                CachedMaterial {
+                    asset: asset.clone(),
+                    version,
+                    pipelines,
+                },
+            );
+        }
+    }
+
+    fn make(
+        &self,
+        device: &wgpu::Device,
+        asset: &GameMaterial,
+    ) -> Result<PipelineSet, ShaderError> {
+        let source = asset.shader();
+        let rigid = compose_game_shader(source, ShaderUse::Forward { skinned: false }, self.level)?;
+        let skinned =
+            compose_game_shader(source, ShaderUse::Forward { skinned: true }, self.level)?;
+        // The composer checks WGSL. wgpu also checks the device limits and pipeline layout.
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let shaders = [rigid, skinned].map(|shader| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("phi_game_material_shader"),
+                source: wgpu::ShaderSource::Wgsl(shader.wgsl().into()),
+            })
+        });
+        let main = self
+            .factory
+            .make(device, &shaders, self.main_format, self.msaa4_available);
+        let texture = (self.texture_format != self.main_format).then(|| {
+            self.factory
+                .make(device, &shaders, self.texture_format, false)
+        });
+        if let Some(error) = pollster::block_on(scope.pop()) {
+            return Err(ShaderError::at_file(source.path(), error.to_string()));
+        }
+        Ok(PipelineSet { main, texture })
+    }
+
+    pub(super) fn get(
+        &self,
+        file: Option<Handle<GameMaterial>>,
+        texture: bool,
+    ) -> Option<&MeshForwardPipelines> {
+        let pipelines = self.materials.get(&file?)?.pipelines.as_ref().ok()?;
+        Some(if texture {
+            pipelines.texture.as_ref().unwrap_or(&pipelines.main)
+        } else {
+            &pipelines.main
+        })
+    }
+}

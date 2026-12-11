@@ -12,9 +12,10 @@ use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
 use crate::{ImageColorSpace, RenderError};
+use phi_asset::Handle;
 use phi_core::Entity;
 use phi_render::Msaa;
-use phi_scene::{CameraClear, TextureLink};
+use phi_scene::{CameraClear, GameMaterial, TextureLink};
 use std::collections::HashMap;
 use view_resources::ViewResources;
 
@@ -54,6 +55,8 @@ pub struct Pass3D {
     sky_bg: wgpu::BindGroup,
     pipelines: ForwardPipelines,
     texture_pipelines: Option<ForwardPipelines>,
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    game_materials: game_material_pipelines::GameMaterialPipelines,
     sky_light: SkyLight,
 
     main: ViewResources,
@@ -71,6 +74,8 @@ pub struct Pass3D {
 
 mod constructor;
 mod forward_mesh;
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+mod game_material_pipelines;
 mod view_resources;
 
 struct ForwardPipelines {
@@ -96,12 +101,36 @@ struct ViewDraw<'a> {
     forward: Option<&'a wgpu::BindGroup>,
     samples: Msaa,
     sky: bool,
+    texture: bool,
 }
 
 impl Pass3D {
     #[cfg(test)]
     pub(crate) fn texture_view_count(&self) -> usize {
         self.views.len()
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn prepare_game_materials(&mut self, device: &wgpu::Device, frame: &FrameDesc) {
+        self.game_materials.prepare(device, &frame.assets.materials);
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    fn material_pipelines(
+        &self,
+        file: Option<Handle<GameMaterial>>,
+        texture: bool,
+    ) -> Option<&forward_mesh::MeshForwardPipelines> {
+        self.game_materials.get(file, texture)
+    }
+
+    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+    fn material_pipelines(
+        &self,
+        _file: Option<Handle<GameMaterial>>,
+        _texture: bool,
+    ) -> Option<&forward_mesh::MeshForwardPipelines> {
+        None
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
@@ -300,6 +329,7 @@ impl Pass3D {
                 forward: forward_bg,
                 samples,
                 sky: true,
+                texture: false,
             },
         );
     }
@@ -320,6 +350,7 @@ impl Pass3D {
                 forward,
                 samples: Msaa::Off,
                 sky: view.clear == CameraClear::Sky,
+                texture: true,
             },
         );
     }
@@ -344,9 +375,12 @@ impl Pass3D {
         rpass.set_bind_group(2, view.lighting, &[]);
         rpass.set_vertex_buffer(1, view.buffers.instance_buf.slice(..));
         for draw in draw_ranges.iter().filter(|draw| draw.pass.visible) {
+            let pbr = self
+                .material_pipelines(draw.pass.file, view.texture)
+                .unwrap_or(&view.pipelines.pbr);
             rpass.set_pipeline(
-                view.pipelines.pbr[usize::from(draw.joint_offset.is_some())]
-                    [usize::from(draw.pass.transparent)][draw.pass.cull as usize]
+                pbr[usize::from(draw.joint_offset.is_some())][usize::from(draw.pass.transparent)]
+                    [draw.pass.cull as usize]
                     .for_samples(view.samples),
             );
             view.buffers.scene_bindings.bind(rpass, draw.joint_offset);

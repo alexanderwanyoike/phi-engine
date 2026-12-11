@@ -115,6 +115,8 @@ impl HdrPipeline {
         let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
         self.ui_pass
             .prepare_images(device, queue, frame, &mut textures)?;
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        self.pass_3d.prepare_game_materials(device, frame);
         self.pass_3d.retain_texture_views(&frame.views);
         let has_3d_view = frame
             .views

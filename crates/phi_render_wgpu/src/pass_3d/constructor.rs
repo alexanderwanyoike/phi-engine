@@ -171,6 +171,14 @@ impl Pass3D {
             sky_bg,
             pipelines,
             texture_pipelines,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            game_materials: super::game_material_pipelines::GameMaterialPipelines::new(
+                mesh_factory,
+                scene_format,
+                texture_format,
+                msaa4_available,
+                shaders.level,
+            ),
             sky_light,
             main,
             views: Default::default(),
