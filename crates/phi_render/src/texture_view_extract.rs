@@ -1,7 +1,7 @@
 use phi_core::{Entity, Vec3, World};
 use phi_scene::{GlobalTransform3D, RenderTextures, TextureCamera3D};
 
-use crate::{Camera3DDesc, RenderTextureDesc, ViewDesc};
+use crate::{Camera3DDesc, RenderTextureDesc, ViewClipPlane, ViewDesc};
 
 pub(crate) fn texture_views(
     world: &World,
@@ -23,19 +23,32 @@ pub(crate) fn texture_views(
             if forward.cross(up).length_squared() < f32::EPSILON {
                 return None;
             }
+            let description = Camera3DDesc {
+                position,
+                target: position + forward,
+                up,
+                fov_y_degrees: camera.fov_y_degrees,
+                near: camera.near,
+                far: camera.far,
+            };
+            let clip_plane = match camera
+                .clip_plane
+                .map(|plane| ViewClipPlane::from_world(plane, &description))
+                .transpose()
+            {
+                Ok(plane) => plane,
+                Err(error) => {
+                    tracing::warn!(?entity, %error, "Skip texture camera");
+                    return None;
+                }
+            };
             Some(ViewDesc {
                 entity,
                 target: camera.target,
                 order: camera.order,
-                camera: Camera3DDesc {
-                    position,
-                    target: position + forward,
-                    up,
-                    fov_y_degrees: camera.fov_y_degrees,
-                    near: camera.near,
-                    far: camera.far,
-                },
+                camera: description,
                 clear: camera.clear,
+                clip_plane,
             })
         })
         .collect();
