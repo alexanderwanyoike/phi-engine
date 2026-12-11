@@ -60,3 +60,68 @@ fn cube_vertices_pack_angle_weighted_smooth_normals_and_white_colors() {
         }
     }
 }
+
+#[test]
+fn sphere_smooth_normals_join_the_uv_seam() {
+    let sphere = generate_primitive(MeshShape3D::Sphere);
+    let width = sphere
+        .vertices
+        .iter()
+        .position(|v| v.uv0[0] == 1.0)
+        .unwrap()
+        + 1;
+    for ring in sphere.vertices.chunks_exact(width) {
+        assert_eq!(
+            ring[0].smooth_normal_oct,
+            ring[width - 1].smooth_normal_oct,
+            "ring at v={}",
+            ring[0].uv0[1]
+        );
+    }
+}
+
+#[test]
+fn sphere_smooth_normals_point_outward_at_both_poles() {
+    let sphere = generate_primitive(MeshShape3D::Sphere);
+    for y in [-0.5, 0.5] {
+        let pole: Vec<_> = sphere
+            .vertices
+            .iter()
+            .filter(|vertex| vertex.position[1] == y)
+            .collect();
+        assert!(pole.len() > 1);
+        for vertex in &pole {
+            assert!(
+                vertex.smooth_normal_oct[0].abs() < 1e-6,
+                "{y}: {:?}",
+                vertex.smooth_normal_oct
+            );
+            assert!(
+                (vertex.smooth_normal_oct[1] - 2.0 * y).abs() < 1e-6,
+                "{y}: {:?}",
+                vertex.smooth_normal_oct
+            );
+            assert_eq!(vertex.smooth_normal_oct, pole[0].smooth_normal_oct);
+        }
+    }
+}
+
+#[test]
+fn cylinder_smooth_normals_join_the_side_and_cap_uv_seams() {
+    let cylinder = generate_primitive(MeshShape3D::Cylinder);
+    for y in [-0.5, 0.5] {
+        let seam: Vec<_> = cylinder
+            .vertices
+            .iter()
+            .filter(|v| {
+                v.position[1] == y
+                    && (v.position[0] - 0.5).abs() < 1e-6
+                    && v.position[2].abs() < 1e-6
+            })
+            .collect();
+        assert_eq!(seam.len(), 4);
+        for vertex in &seam[1..] {
+            assert_eq!(vertex.smooth_normal_oct, seam[0].smooth_normal_oct);
+        }
+    }
+}
