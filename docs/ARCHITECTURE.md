@@ -74,7 +74,7 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 ## Core Concepts (`phi_core`)
 
 * **`Entity`**: A small generational ID (`index: u32, generation: u32`). It prevents stale handles.
-* **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**.
+* **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**. Its maps use the fast hashers of `EntityHashMap` and `TypeIdMap`, from Bevy.
 * **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.
 
