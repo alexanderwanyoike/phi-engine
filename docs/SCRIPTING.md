@@ -1043,7 +1043,7 @@ body.floorMaxAngle = Math.PI / 4;
 
 A step height of zero disables automatic steps. A snap length of zero disables ground snap. Ground snap can follow a small drop while the player moves down or along the floor. It does not apply during a jump.
 
-The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a surface. The entity position and velocity change before the call returns.
+The call moves the current script position, including a teleport earlier in the step. It removes the part of the velocity into a wall or a ceiling. When the move touches the floor and the velocity does not point up, the call sets `velocity.y` to 0 and keeps the horizontal velocity, as Godot does. The entity position and velocity change before the call returns.
 
 `isOnFloor()`, `isOnWall()` and `isOnCeiling()` give the result of the last call. `getFloorNormal()` and `getWallNormal()` give the surface normals, or a zero vector. Use `getSlideCollisionCount()` and `getSlideCollision(index)` to read the hits. Each hit has the entity, point and normal. A bad index gives `null`.
 
