@@ -200,7 +200,7 @@ Set the optional `clip_plane` field of a `texture_camera3d` in a scene or prefab
 
 The point and normal are in world space. The normal points into the part of the world to draw. Its length does not change the plane. The point and normal must be finite, and the normal must not be zero.
 
-A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane tilts to meet the opposite corner of the original view. The camera must be on the clipped side of the plane.
+A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane can tilt. It still meets the opposite far corner of the original view. The camera must be on the clipped side of the plane.
 
 Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
 
