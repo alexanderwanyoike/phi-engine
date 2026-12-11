@@ -1,9 +1,12 @@
+import { TextureCamera2D } from '../render/TextureCamera2D';
+import type { TextureCamera3D } from '../render/TextureCamera3D';
 import { MeshSource } from './MeshSource';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
+import type { TextureLink } from '../render/TextureLink';
 import type { Color } from '../math/Color';
 import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
@@ -50,8 +53,19 @@ export class EntityValues {
 
   /** Stores the current values. Returns true if one is different from the last call. */
   update(entity: RuntimeEntity, layers: readonly string[]): boolean {
-    const { sprite2d, mesh3d, pointLight, spotLight, body, collider2d, collider3d, characterBody } =
-      entity[engineData];
+    const {
+      textureCamera2d,
+      textureCamera3d,
+      viewLayer,
+      sprite2d,
+      mesh3d,
+      pointLight,
+      spotLight,
+      body,
+      collider2d,
+      collider3d,
+      characterBody,
+    } = entity[engineData];
     if (collider2d) validateColliderLayers(collider2d, 'Collider2D', layers);
     if (collider3d) validateColliderLayers(collider3d, 'Collider3D', layers);
     this.index = 0;
@@ -59,6 +73,9 @@ export class EntityValues {
     this.readSprite2D(sprite2d);
     this.readTransform3D(entity);
     this.readMesh3D(mesh3d);
+    this.readTextureCamera(textureCamera2d);
+    this.readTextureCamera(textureCamera3d);
+    this.read(viewLayer?.name ?? null);
     this.readPointLight(pointLight);
     this.readSpotLight(spotLight);
     this.readBody(body);
@@ -103,7 +120,7 @@ export class EntityValues {
     this.read(s.emissive);
     this.read(s.shape);
     this.read(s.visible);
-    this.read(s.image);
+    this.readTextureLink(s.image);
     const { region } = s;
     this.read(region !== null);
     if (region !== null) {
@@ -172,6 +189,9 @@ export class EntityValues {
     this.read(m.alphaCutoff);
     this.read(m.doubleSided);
     this.read(m.visible);
+    this.readTextureLink(m.baseColorTexture);
+    this.readTextureLink(m.emissiveTexture);
+    this.read(m.textureMapping);
   }
 
   private readPointLight(p: PointLight | null): void {
@@ -274,6 +294,49 @@ export class EntityValues {
     this.read(character.safeMargin);
     this.read(character.maxStepHeight);
     this.read(character.minStepWidth);
+  }
+
+  private readTextureCamera(camera: TextureCamera2D | TextureCamera3D | null): void {
+    this.read(camera !== null);
+    if (!camera) return;
+    this.read(camera.target);
+    this.read(camera.order);
+    this.read(camera.active);
+    this.read(camera.layers === 'all');
+    if (camera.layers !== 'all') {
+      this.read(camera.layers.length);
+      camera.layers.forEach((name) => this.read(name));
+    }
+    if (camera instanceof TextureCamera2D) {
+      this.read(camera.halfHeight);
+      this.readColor(camera.clearColor);
+    } else {
+      this.read(camera.fovDegrees);
+      this.read(camera.near);
+      this.read(camera.far);
+      const { clear, clipPlane } = camera;
+      this.read(clear === 'sky');
+      if (clear !== 'sky') this.readColor(clear);
+      this.read(clipPlane !== null);
+      if (clipPlane) {
+        this.read(clipPlane.point.x);
+        this.read(clipPlane.point.y);
+        this.read(clipPlane.point.z);
+        this.read(clipPlane.normal.x);
+        this.read(clipPlane.normal.y);
+        this.read(clipPlane.normal.z);
+      }
+    }
+  }
+
+  private readTextureLink(link: TextureLink<'material'> | null): void {
+    if (typeof link === 'object' && link !== null) {
+      this.read(true);
+      this.read(link.renderTexture);
+    } else {
+      this.read(false);
+      this.read(link);
+    }
   }
 
   private readColor({ r, g, b, a }: Color): void {

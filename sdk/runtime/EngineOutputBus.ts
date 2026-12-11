@@ -1,3 +1,4 @@
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import type { PlayAnimationWire } from './AnimationWire';
 import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
@@ -40,11 +41,12 @@ export interface EngineOutputBus {
   ): ShapeHit | null;
   intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[];
   applyImpulse(id: number, impulse: [number, number, number]): void;
-  setCamera2D(x: number, y: number, halfHeight?: number): void;
+  setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void;
   setCamera3D(
     pos: [number, number, number],
     target: [number, number, number],
     fovDegrees?: number,
+    layers?: ViewLayerSelection,
   ): void;
   setPostProcess(patch: PostProcessPatch): void;
   setEnvironment(patch: SkyLightPatch): void;

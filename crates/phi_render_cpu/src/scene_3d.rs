@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 use phi_render::{
     generate_primitive, skin_vertices, FrameDesc, LightList, MeshData, SkinningError,
     SkinningWarnings,
@@ -36,18 +36,11 @@ impl Scene3d {
 
         let camera = frame.camera_3d;
         let aspect = scene.width as f32 / scene.height as f32;
-        let projection = Mat4::perspective_rh(
-            camera.fov_y_degrees.to_radians(),
-            aspect.max(0.1),
-            camera.near,
-            camera.far,
-        );
-        let view = Mat4::look_at_rh(camera.position, camera.target, camera.up);
-        let view_projection = projection * view;
+        let view_projection = camera.view_projection(aspect);
         let light_lists = LightList::for_frame(frame);
 
         for (mesh, lights) in frame.meshes.iter().zip(&light_lists) {
-            if mesh.material.is_masked_out() {
+            if !camera.layer_mask.includes(mesh.layer_bit) || mesh.material.is_masked_out() {
                 continue;
             }
             let mirrored = mesh.mirrored();

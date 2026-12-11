@@ -111,6 +111,36 @@ fn a_desktop_project_loads_prefabs_from_subfolders_by_project_path() {
 }
 
 #[test]
+fn a_desktop_project_starts_with_a_missing_game_material() {
+    const MATERIAL: &str = "assets/materials/missing.mat";
+    let manifest = format!("{MANIFEST}scripts_entry = 'scripts/index.js'\n");
+    let project = project("missing-game-material", &manifest, &["scenes/main.scn"]);
+    fs::create_dir_all(project.join("scripts")).unwrap();
+    fs::write(project.join("scripts/index.js"), "").unwrap();
+    let mut material = serde_json::to_value(phi_scene::MaterialFile::default()).unwrap();
+    material["file"] = serde_json::json!(MATERIAL);
+    fs::write(
+        project.join("scenes/main.scn"),
+        serde_json::json!({
+            "version":20,
+            "entities":[{"mesh3d":{"shape":"cube","material":material,"visible":true}}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let app = phi_engine::LoadedProject::load(&project)
+        .unwrap()
+        .build_app(true)
+        .unwrap();
+    let server = app.world.get_resource::<phi_asset::AssetServer>().unwrap();
+    assert!(matches!(
+        server.state(&phi_asset::AssetPath::new(MATERIAL).unwrap()),
+        Some(phi_asset::LoadState::Failed(phi_asset::AssetError::Missing { path })) if path == MATERIAL
+    ));
+}
+
+#[test]
 fn a_project_without_a_prefabs_folder_has_an_empty_library() {
     let manifest = format!("{MANIFEST}scripts_entry = 'scripts/index.js'\n");
     let project = project("no-prefab-folder", &manifest, &["scenes/main.scn"]);

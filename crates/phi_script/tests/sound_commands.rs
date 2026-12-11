@@ -129,7 +129,7 @@ fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 30;
+        r#"globalThis.__phiProtocolVersion = 31;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
@@ -180,7 +180,7 @@ globalThis.__phiStep = () => {
 
     fs::write(
         &entry,
-        "globalThis.__phiProtocolVersion = 30; globalThis.__phiStep = () => '[]';",
+        "globalThis.__phiProtocolVersion = 31; globalThis.__phiStep = () => '[]';",
     )
     .unwrap();
     File::options()
@@ -208,7 +208,7 @@ fn a_bad_sound_command_does_not_stop_the_other_commands() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 30;
+        r#"globalThis.__phiProtocolVersion = 31;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';

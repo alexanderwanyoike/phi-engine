@@ -52,6 +52,73 @@ Light all five lamps at the same time to bring the dawn. Go back to the fire to 
 
 An axis gives a number from -1 to 1. Set `invert_gamepad_axis = true` to reverse only its gamepad stick value, for example when forward is negative Z. An action is on or off. You choose the names, and your scripts use the same names.
 
+### Render texture and view layer settings
+
+Declare render texture names and extra view layers in `phi.toml`:
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+
+[render_textures.portal-view]
+scale = 1.0
+
+[render_textures.minimap]
+size = [256, 256]
+```
+
+A texture uses either a window fraction (`scale`, from 0.1 to 2) or a fixed pixel size (`size`). If you set neither, the scale is 1. Do not put `default` in `view_layers`. It is always the first layer. There can be up to 31 extra layers.
+
+Run `phi types` to update the project name types. Give an entity or model a `view_layer` in its scene or prefab file, such as `"portal"`. A camera with `"layers": ["default"]` draws only entities on the default layer. Without a layer list, the camera draws all layers. Scripts can set camera and layer data with `get(TextureCamera2D)`, `get(TextureCamera3D)` or `get(ViewLayer)`. See [view layers](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#view-layers).
+
+With a running game that uses `--rpc`, list its textures with `phi rpc render-textures`. To save the minimap, use `phi rpc capture minimap.png --render-texture minimap`. The PNG goes in `.phi/captures/`. Basic does not draw render textures and cannot capture them.
+
+### Show a second view
+
+Use the `portal-view` texture from the project settings above. Add a texture camera and a surface to your scene's `entities` list:
+
+```json
+[
+  {
+    "name": "Portal camera",
+    "transform3d": {
+      "position": [0, 0, 6],
+      "rotation": [0, 0, 0, 1],
+      "scale": [1, 1, 1]
+    },
+    "texture_camera3d": { "target": "portal-view", "layers": ["default"] }
+  },
+  {
+    "name": "Portal surface",
+    "transform3d": {
+      "position": [0, 0, 0],
+      "rotation": [0, 0, 0, 1],
+      "scale": [4, 2, 0.1]
+    },
+    "view_layer": "portal",
+    "mesh3d": {
+      "shape": "cube",
+      "visible": true,
+      "material": {
+        "albedo": { "r": 0, "g": 0, "b": 0, "a": 1 },
+        "metallic": 0,
+        "roughness": 1,
+        "emissive": { "r": 1, "g": 1, "b": 1, "a": 1 },
+        "emissive_strength": 1,
+        "emissive_texture": { "render_texture": "portal-view" },
+        "texture_mapping": "screen"
+      }
+    }
+  }
+]
+```
+
+The camera draws down its local negative Z axis. Move it to the destination. The layer mask hides the portal surface from its own camera. Screen mapping makes the view match the main camera's screen coordinates. For a fixed display, use mesh mapping instead.
+
+A moving portal must turn and move its texture camera with the main camera. Set its clip plane at the far portal to hide objects behind that plane. The [portal script](https://github.com/alexanderwanyoike/phi-engine/blob/dev/tests/web/fixtures/portal/scripts/index.ts) shows the camera transform and the clip plane.
+
+For a 2D map, use a texture camera on a 2D entity. Set a sprite or interface image to the texture name. See the [Neon Survivors minimap](https://github.com/alexanderwanyoike/phi-engine/tree/dev/examples/neon_survivors). Full and Standard draw the second view. Basic draws the surface colour or image tint instead.
+
 ## Edit the scene
 
 The scene file is a JSON file with the `.scn` extension. It contains the camera, sun, colour settings and entities. An entity can have a transform, a mesh, a light and scripts. The `entities` and `children` lists accept entities and prefab placements.

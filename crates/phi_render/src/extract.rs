@@ -1,11 +1,11 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
-use phi_core::{Entity, Mat4, Time, Transform2D, Vec2, Vec3, World};
+use phi_core::{Entity, Mat4, Name, Time, Transform2D, Vec2, Vec3, World};
 use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
     GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
-    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D,
+    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -41,12 +41,27 @@ impl FrameDesc {
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
+        let material_params = meshes
+            .iter()
+            .filter_map(|mesh| {
+                let entity = mesh.entity?;
+                let file = mesh.material.file?;
+                let params = world
+                    .get_component::<phi_scene::MeshMaterialParams>(entity)?
+                    .for_file(Some(file))?;
+                (!params.is_empty()).then(|| (entity, params.clone()))
+            })
+            .collect();
+        let views = crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
+        let sprites = sprites(world, transform_2d);
+        let texture_entity_names = texture_entity_names(world, &views, &meshes, &sprites);
         Self {
             assets,
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
                 clear_color: camera_2d.clear_color,
+                layer_mask: camera_2d.layers,
             },
             camera_3d: Camera3DDesc {
                 position: camera_3d.position,
@@ -55,7 +70,11 @@ impl FrameDesc {
                 fov_y_degrees: camera_3d.fov_y_degrees,
                 near: camera_3d.near,
                 far: camera_3d.far,
+                layer_mask: camera_3d.layers,
             },
+            views,
+            texture_entity_names,
+            render_textures: crate::texture_view_extract::render_textures(world),
             environment: resource_or_default::<Environment>(world),
             sun: SunDesc {
                 direction: sun.direction,
@@ -68,8 +87,9 @@ impl FrameDesc {
             point_lights: point_lights(world, transform_3d),
             spot_lights: spot_lights(world, transform_3d),
             meshes,
+            material_params,
             joint_matrices,
-            sprites: sprites(world, transform_2d),
+            sprites,
             ui: ui(world),
             debug_lines: world
                 .get_resource::<DebugLines>()
@@ -167,6 +187,7 @@ fn meshes(
                 None
             };
             Some(MeshInstanceDesc {
+                entity: Some(entity),
                 mesh: mesh.source,
                 transform: if skin.is_some() {
                     Mat4::IDENTITY
@@ -177,10 +198,56 @@ fn meshes(
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
                 not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
                 skin,
+                layer_bit: layer_bit(world, entity),
             })
         })
         .collect();
     (meshes, joint_matrices)
+}
+
+fn texture_entity_names(
+    world: &World,
+    views: &[crate::ViewDesc],
+    meshes: &[MeshInstanceDesc],
+    sprites: &[SpriteDesc],
+) -> HashMap<Entity, String> {
+    if views.is_empty() {
+        return HashMap::new();
+    }
+    views
+        .iter()
+        .map(|view| view.entity)
+        .chain(meshes.iter().filter_map(|mesh| {
+            let has_texture = mesh.material.render_texture_links().next().is_some()
+                || mesh.material.file.is_some();
+            has_texture.then_some(mesh.entity).flatten()
+        }))
+        .chain(sprites.iter().filter_map(|sprite| {
+            matches!(sprite.image, Some(phi_scene::TextureLink::Render(_)))
+                .then_some(sprite.entity)
+                .flatten()
+        }))
+        .map(|entity| {
+            let mut path: Vec<_> = std::iter::once(entity)
+                .chain(ancestors(world, entity))
+                .map(|part| {
+                    world
+                        .get_component::<Name>(part)
+                        .map_or_else(|| part.to_u64().to_string(), |name| name.0.clone())
+                })
+                .collect();
+            path.reverse();
+            (entity, path.join("/"))
+        })
+        .collect()
+}
+
+fn layer_bit(world: &World, entity: Entity) -> u32 {
+    world
+        .get_component::<ViewLayer>(entity)
+        .copied()
+        .unwrap_or_default()
+        .bit()
 }
 
 fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {
@@ -193,6 +260,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
             Some((
                 entity.to_u64(),
                 SpriteDesc {
+                    entity: Some(entity),
                     transform: sprite_transform(world, entity, global),
                     shape: sprite.shape,
                     color: sprite.color,
@@ -200,6 +268,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     image: sprite.image,
                     region: sprite.region,
                     filter: sprite.filter,
+                    layer_bit: layer_bit(world, entity),
                 },
             ))
         })

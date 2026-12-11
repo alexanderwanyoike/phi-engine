@@ -25,10 +25,7 @@ fn wire_entity(id: i64, parent: Option<i64>, name: &str) -> WireEntity<'_> {
         world_transform3d: None,
         transform2d: None,
         transform3d: Some(WireTransform3D::from(&Transform3D::default())),
-        sprite2d: None,
-        mesh3d: None,
-        point_light: None,
-        spot_light: None,
+        render: Default::default(),
         physics: Default::default(),
         scripts: Vec::new(),
     }
@@ -65,6 +62,7 @@ fn step(
         ui_events: Vec::new(),
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
+        views: Default::default(),
         sound_paths: None,
         new_entities: entities,
         image_sizes: Default::default(),
@@ -143,6 +141,7 @@ fn only_the_animator_data_contains_the_model_in_entity_and_prefab_wire_data() {
     world.insert_component(
         root,
         ModelInstance {
+            view_layer: None,
             path: path.clone(),
             hidden: false,
         },

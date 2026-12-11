@@ -1,7 +1,9 @@
 use phi_core::{Entity, Name, Tag, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
-use crate::{ModelPath, SceneError, Transform3DOverride};
+use crate::{
+    ModelPath, SceneError, Transform3DOverride, ViewLayer, ViewLayerError, ViewLayerNames,
+};
 
 /// A model placement in a scene or prefab file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -14,11 +16,29 @@ pub struct ModelInstanceNode {
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<Transform3DOverride>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_layer: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
 }
 
 impl ModelInstanceNode {
+    pub(crate) fn resolve_view_layer(
+        &self,
+        layers: &ViewLayerNames,
+        path: &str,
+    ) -> Result<Option<ViewLayer>, ViewLayerError> {
+        self.view_layer
+            .as_deref()
+            .map(|name| {
+                layers.layer(name).map_err(|source| {
+                    let entity = self.name.as_deref().unwrap_or(path);
+                    source.at(format!("model {entity:?} at {path}.view_layer"))
+                })
+            })
+            .transpose()
+    }
+
     pub(crate) fn check_transform(&self) -> Result<(), SceneError> {
         if self
             .transform3d
@@ -34,12 +54,17 @@ impl ModelInstanceNode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelInstance {
     pub path: ModelPath,
+    pub view_layer: Option<ViewLayer>,
     pub hidden: bool,
 }
 
 impl ModelInstance {
-    pub(crate) fn to_node(&self, world: &World, root: Entity) -> ModelInstanceNode {
-        ModelInstanceNode {
+    pub(crate) fn to_node(
+        &self,
+        world: &World,
+        root: Entity,
+    ) -> Result<ModelInstanceNode, ViewLayerError> {
+        Ok(ModelInstanceNode {
             model: self.path.clone(),
             name: world.get_component::<Name>(root).map(|name| name.0.clone()),
             tag: world.get_component::<Tag>(root).map(|tag| tag.0.clone()),
@@ -50,7 +75,17 @@ impl ModelInstance {
                     scale: Some(transform.scale),
                 }
             }),
+            view_layer: self
+                .view_layer
+                .map(|layer| {
+                    world
+                        .get_resource::<ViewLayerNames>()
+                        .unwrap_or(&ViewLayerNames::default())
+                        .name(layer)
+                        .map(str::to_owned)
+                })
+                .transpose()?,
             hidden: self.hidden,
-        }
+        })
     }
 }

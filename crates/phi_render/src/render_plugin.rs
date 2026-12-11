@@ -2,7 +2,7 @@ use phi_core::{App, Plugin, Stage};
 use phi_scene::ScenePlugin;
 
 use crate::extract::extract_frame;
-use crate::{FrameDesc, FrameStatsOverlay};
+use crate::{FrameDesc, FrameStatsOverlay, MaterialStates};
 
 /// Adds the extract step, a `PostUpdate` system that writes the `FrameDesc` resource of each
 /// frame. Add it after the plugins whose `PostUpdate` systems change what the frame shows,
@@ -22,6 +22,7 @@ impl Plugin for RenderPlugin {
             FrameDesc::extract
         };
         app.insert_resource(FrameStatsOverlay::default())
+            .insert_resource(MaterialStates::default())
             .add_system(Stage::PostUpdate, move |world| {
                 extract_frame(world, extract)
             });

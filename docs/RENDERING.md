@@ -35,7 +35,9 @@ Example sprite in a scene:
 
 A scene file gives either a built-in `shape` or a glTF `mesh` path on a `mesh3d` component. The path names one primitive, for example `assets/models/crate.glb#Mesh0/Primitive0`. The other fields of the component do not change.
 
-Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0 and tangent. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
+Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0, smooth normal, tangent and colour. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
+
+Mesh preparation for the GPU calculates smooth normals when it makes the vertex buffer. The built-in shapes use the same calculation. Sphere poles and closed rings use exact shared positions. It adds face normals for each exact position with weights equal to the corner angles, then makes each sum a unit normal. Positive and negative zero give the same position. If a group has no direction, it uses the first vertex normal or the positive Y axis. The original vertex normals do not change. The two octahedral coordinates of the smooth normal share location 11 with UV0. Location 10 holds the linear RGBA vertex colour. The [glTF colour attribute](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes) supplies the colour. A mesh with no colour attribute gets white. The instance flags at location 13 hold the alpha mode, mirror flag, screen mapping flag and light count. This layout fits the 16 attributes of WebGL2, including the two skin attributes.
 
 Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of a rigid mesh. A mesh that is not ready does not draw.
 
@@ -47,9 +49,9 @@ The maximum joint count for a skin on every level is 256. Full requires a dynami
 
 The rigid and skinned shader variants use one vertex step, `mesh_world` in `shaders/mesh_vertex.wesl`. It transforms positions and normals in the forward, shadow and AO passes. The renderers use the sign of the model root world matrix to choose the front face of a skinned mesh, since its own instance transform is identity. The pipelines are created at warm-up.
 
-The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths, for example `assets/surface.png`, or labelled glTF textures such as `assets/crate.glb#Texture0`. The live mesh stores typed image handles. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the corresponding map is omitted. Full and Standard sample both maps in sRGB and multiply the linear material factors by the sampled colours. Basic ignores the maps and draws the factors.
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths such as `assets/surface.png` or labelled glTF textures such as `assets/crate.glb#Texture0`. A render texture name uses an object such as `{"render_texture": "portal-view"}`. The live mesh stores a typed image handle or render texture ID. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the loader skips their maps. Full and Standard sample both maps and multiply the linear material factors by the sampled colours. Image file maps use sRGB. A render texture gives linear colour on both GPU levels. Basic ignores the maps and draws the factors.
 
-The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version replaces the cached material bind group. The Pro look texture cards add the remaining material texture maps.
+The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version or a change in render texture size replaces the cached material bind group. The Pro look texture cards add the other material texture maps.
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
@@ -109,9 +111,9 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
                                 │
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
-│ Stage 5: Interface Pass (sRGB output, no tonemap, no bloom)    │
-│   Draws the shapes and then the text of each `UiDrawList`      │
-│   layer over the picture                                       │
+│ Stage 5: Interface Pass (sRGB, after scene tone map)          │
+│   Draws the graphics and text of each `UiDrawList` layer       │
+│   over the picture                                             │
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -133,7 +135,178 @@ With bloom on, the scene pass writes to a sampleable 8-bit texture before color 
 
 The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects. With the composite pass, grading runs after sprites blend, not inside each fragment. This can change translucent colors when bloom is switched on, even if the scene has no bright area. Full keeps the wider HDR range and stronger bloom.
 
-Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
+Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom. An interface image applies the tone map only to its render texture source.
+
+## 3D texture cameras
+
+Declare a render texture in `phi.toml`. Give an entity in a scene or prefab the `texture_camera3d` field.
+
+```toml
+[render_textures.portal-view]
+scale = 0.5
+```
+
+```json
+{
+  "name": "PortalCamera",
+  "transform3d": {
+    "position": [0, 1.5, 4],
+    "rotation": [0, 0, 0, 1],
+    "scale": [1, 1, 1]
+  },
+  "texture_camera3d": {
+    "target": "portal-view",
+    "order": 0,
+    "active": true,
+    "layers": ["default"],
+    "clear": "sky"
+  }
+}
+```
+
+The camera looks down its local -Z axis and has +Y up. Its position and direction come from the propagated world transform. The default perspective is 50 degrees with near and far distances of 0.1 and 200. The field of view must be above 0 and below 180 degrees. Set `fov_y_degrees`, `near` and `far` to change it. To clear to a colour instead of the sky, use `"clear": {"color": {"r": 0, "g": 0, "b": 0, "a": 1}}`. An unknown texture name gives an error with the file, entity and known names.
+
+The main view, texture views, sun cascades and Basic get the perspective from `Camera3DDesc::projection`.
+
+```mermaid
+flowchart TD
+    P[Prepare shared lights, meshes and images] --> S[Draw the shadow atlas for the main camera]
+    S --> K[Update the sky light]
+    K --> T[Draw active texture views in order]
+    T --> A[Draw the main view AO on Full]
+    A --> M[Draw the main view]
+    M --> B[Bloom and post-process]
+    B --> U[Draw debug lines and interface]
+```
+
+- Each view has its own camera and instance buffers. A 3D view also has joint buffers and clears the depth of the target.
+- Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
+- An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
+- Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can lack sun shadows outside the main view cascades.
+- Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
+- Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
+- Basic ignores texture views and draws only the main view.
+
+### Clip a texture view at a plane
+
+Set the optional `clip_plane` field of a `texture_camera3d` in a scene or prefab:
+
+```json
+{
+  "target": "portal-view",
+  "clip_plane": {
+    "point": [0, 0, 1],
+    "normal": [0, 0, -1]
+  }
+}
+```
+
+The point and normal are in world space. The normal points into the part of the world to draw. Its length does not change the plane. The point and normal must be finite, and the normal must not be zero.
+
+A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane can tilt. It still meets the opposite far corner of the original view. The camera must be on the clipped side of the plane.
+
+Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
+
+Use `get(TextureCamera3D)` or `get(TextureCamera2D)` in a script to change a texture camera. The same names select the target and view layers. Main camera changes can also set layers. See [Texture cameras and view layers](SCRIPTING.md#texture-cameras-and-view-layers).
+
+### Show a render texture on a mesh
+
+Use a named texture in either material map. For example, these fields on a cube show the camera view in the emissive term.
+
+```json
+{
+  "shape": "cube",
+  "visible": true,
+  "material": {
+    "albedo": {"r": 0, "g": 0, "b": 0, "a": 1},
+    "metallic": 0,
+    "roughness": 1,
+    "emissive": {"r": 1, "g": 1, "b": 1, "a": 1},
+    "emissive_strength": 1,
+    "emissive_texture": {"render_texture": "portal-view"},
+    "texture_mapping": "screen"
+  }
+}
+```
+
+The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh. Use `screen` to sample both maps at the fragment pixel position divided by the size of the view that draws the mesh. The texture and the view can have different sizes. Render textures use a linear filter and clamp at the edges.
+
+Lights do not change the emissive term. A black base colour does not remove PBR specular reflections. Use an unlit surface shader when a portal must show only the camera view. The materials and shaders cards add these shaders.
+
+A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
+
+## 2D texture cameras
+
+Set `texture_camera2d` on an entity in a scene or prefab.
+
+```json
+{
+  "name": "MapCamera",
+  "transform2d": {
+    "position": [10, 0],
+    "rotation": 0,
+    "scale": [1, 1],
+    "z": 0
+  },
+  "texture_camera2d": {
+    "target": "portal-view",
+    "half_height": 8,
+    "order": 1,
+    "layers": ["default"],
+    "clear_color": {"r": 0.02, "g": 0.03, "b": 0.05, "a": 1}
+  }
+}
+```
+
+The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. The default clear colour is the same as for the main 2D camera. The 2D and 3D texture cameras share one order. They draw before the main view.
+
+A sprite can show the full render texture instead of an image file. These sprite fields go on an entity with a 2D transform:
+
+```json
+{
+  "shape": "quad",
+  "visible": true,
+  "color": {"r": 1, "g": 1, "b": 1, "a": 1},
+  "emissive": 1,
+  "image": {"render_texture": "portal-view"},
+  "filter": "smooth"
+}
+```
+
+The sprite colour and emissive multiplier change the sampled linear colour. Set the filter to `smooth` or `pixelated`. A sprite region can use an image file only. Basic draws the sprite colour and emissive multiplier without the texture.
+
+A 2D texture camera skips a sprite that shows its target. It gives the same error as a 3D camera. To prevent this error, put the sprite that shows the view on a layer that the texture camera does not draw.
+
+## Render texture captures
+
+Use RPC `render.textures` or MCP `render_textures` to list the declared textures and the cameras that draw into them. The list uses the same sizes and ordered views as the renderer. It also gives the active rendering level. Basic reports the textures but does not draw them.
+
+The optional `render_texture` argument of `render.capture` selects a named texture for the PNG. The separate capture renderer draws the frame, then reads the selected target in linear RGBA. Full reads the 16-bit float channels. Standard converts its sRGB bytes to linear colour. The capture uses the scene exposure and shared tone map, then encodes sRGB bytes. It does not apply bloom, grading, vignette or the interface. This is the same colour operation as an untinted interface image of the texture. Basic cannot capture a texture. See [the MCP capture commands](MCP_SPEC.md#capture-a-render-texture).
+
+### Browser portal test
+
+The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
+
+## View layers
+
+Declare extra layers in `phi.toml`:
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+```
+
+An entity in a scene or prefab can have one named `view_layer`. Without this field it is on `default`. A model placement gives the layer to every mesh that the engine makes from that model.
+
+```json
+{ "model": "assets/models/portal.glb", "view_layer": "portal" }
+```
+
+Set `"layers": ["default"]` on `camera2d`, `camera3d`, `texture_camera2d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
+
+For example, the main camera can draw the portal layer while the texture camera draws only the default layer. Lights ignore layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. Layers do not hide the sky or the interface.
+
+Unknown layer names give a load error with the file, field and known names. For an entity, the error also gives its name.
 
 ## Frame Description
 
@@ -151,7 +324,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -186,7 +359,7 @@ CI builds `phi_render` and `phi_render_cpu` separately and rejects GPU, glyphon 
 
 ## Basic: Software Rendering
 
-The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, scene tone map, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
+The Basic renderer draws 2D and 3D scenes from `FrameDesc` with no graphics device. It draws the scene at half the output width and height, rounded up. [tiny-skia](https://github.com/RazrFalcon/tiny-skia) gives the sprite coverage and interface shape paths. The scene uses linear HDR colors, the sprite halo and hot core, and the same five-level soft-knee bloom, scene tone map, color grading and vignette as the Full shader. The bloom filter uses output pixel spacing and starts with a target at half the output width and height. It shares the Full mip count and filter radius. The renderer scales the scene up with bilinear filtering before drawing the interface at the physical output size. The interface takes the shaped text from the frame and draws its glyphs with the same font system and swash. Basic blends interface shapes, images and glyphs in sRGB. The GPU blends them in linear light, which can make translucent areas and edges brighter.
 
 On the desktop, [softbuffer](https://github.com/rust-windowing/softbuffer) presents the pixels directly to the window. Basic uses the host frame limit and window modes. When vsync is on, the host also limits redraws to the monitor refresh rate. The host uses 60 Hz when the monitor does not report a rate. This follows the [SDL timed fallback for software vsync](https://github.com/libsdl-org/SDL/blob/release-3.2.0/src/render/SDL_render.c#L4673-L4749). The Basic adapter is reported as CPU, including the F3 stats overlay.
 
@@ -202,7 +375,7 @@ The rasterizer starts from the Phi CPU renderer spike. Interpolation of world po
 
 The shader sources in `crates/phi_render_wgpu/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
 
-The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
+The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler composes engine shaders at build time. On the desktop, the `shader-composer` feature also lets the renderer compose game materials. The web dependency check refuses the composer as a runtime dependency of `phi_web`.
 
 The workspace needs Rust 1.97.1 or newer.
 
@@ -216,7 +389,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface shapes. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. A game material needs its own forward pipelines when the renderer gets its asset.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -239,14 +412,14 @@ flowchart LR
     F[FrameDesc meshes and local lights] --> L[LightList::for_frame on the CPU]
     L --> I[Light indices in each mesh instance]
     F --> U[Light uniform with up to 256 point and spot lights]
-    I --> S[Light loop in pbr3d.wesl]
+    I --> S[Light loop in material/forward.wesl]
     U --> S
 ```
 
 - **Reach**: the CPU makes a box around each mesh from the box of its built-in or loaded mesh and its transform. A light is in the list of a mesh when it is nearer to that box than its range. For a point light, the range is its radius, but at least 0.5 (`PointLightDesc::range`). For a spot light, its range is the maximum distance along the cone. The shader uses the same range. Godot tests the box of the light against the box of the object. Phi tests the sphere of the light, so fewer lights go into each list. For a spot light, Phi also tests the bounding sphere of the mesh box against the outer cone. A mesh that is fully behind the light or outside the cone cannot use a place in the bounded list. The sphere can include space outside the box, so it can retain a light that reaches that space.
 - **Intensity 0**: a light with intensity 0 is in no list. Thus a game can turn a light off with intensity 0, and the light costs nothing.
 - **Limits**: the 3D pass sends the first 256 local lights of the frame to the GPU (`MAX_FRAME_LIGHTS`), with point lights before spot lights. They use a separate 16 KiB uniform buffer, the guaranteed WebGL2 limit. A mesh gets the first 16 lights that reach it, in the order of the frame (`MAX_MESH_LIGHTS`). Godot also keeps the first lights of each object, 8 by default.
-- **GPU data**: each mesh instance has its light count and 16 light indices of 8 bits in one `vec4<u32>`. The fragment shader gets them as flat values (`pbr3d.wesl` gives the sampling).
+- **GPU data**: each mesh instance has 16 light indices of 8 bits in one `vec4<u32>`. The fourth material flag holds the light count. The fragment shader gets them as flat values (`material/forward.wesl` gives the sampling).
 - **Look**: a scene with 16 point lights or fewer looks the same as with the pass that sent the first 16 lights to each mesh, because a light that does not reach a mesh gives it no light. The tests in `crates/phi_render/tests/light_list.rs` check the lists with no GPU.
 
 ### Spot lights
@@ -259,7 +432,82 @@ Scene files store the component as `spot_light`. Scripts and RPC can create and 
 
 ## Lit Materials
 
-Full and Standard share the direct-light formulas in `pbr3d.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
+Full and Standard share the direct-light formulas in `material/hooks.wesl`: GGX distribution, height-correlated Smith visibility, Schlick Fresnel and Burley diffuse from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_lighting.wgsl). The shader clamps perceptual roughness to 0.089 before it squares it for these formulas. The ambient light and the fixed light-list loop do not change. The direct light keeps the existing energy model; procedural image-based light uses Bevy's analytic F_AB and multiscatter compensation. Basic keeps Lambert lighting, including diffuse light on metals.
+
+### Material templates
+
+Cargo composes `material/forward.wesl` and `material/depth.wesl` for Full and Standard with WESL. Each has a variant for skinned meshes. Full also has a depth and normal variant for the AO prepass.
+
+- `material/hooks.wesl` defines the vertex, surface and light types and their default functions. `material/builtin_hooks.wesl` calls the defaults.
+- The forward, shadow and AO passes call the same vertex hook after skinning. `Vertex` gives the world position, normal, smooth normal, UV, colour and clip position. The shared vertex function decodes the smooth normal and transforms both normals with the same world or blended joint matrix. The vertex colour and UV come from the mesh. The default surface does not apply the vertex colour to the material, so the built-in look stays the same.
+- The forward pass applies the maps and gives the surface hook the material values, world data, mesh UV, vertex colour and screen coordinates. The screen coordinates are pixel coordinates divided by the view size. Time is game time in seconds. The default surface hook returns the material values without changes.
+- Each light that reaches the surface has one call to the light hook. Its input has the light colour times intensity, distance and cone falloff, shadow visibility and the normal-light dot product. The default hook calculates the diffuse and specular terms with these factors. The forward pass adds both terms, then adds indirect light, emissive light and fog as before.
+- The shadow and AO passes do not call the surface hook. The AO pass still tests the base colour map and alpha cutoff.
+
+The built-in material uses these templates on both GPU levels. Basic keeps its existing CPU material.
+
+### Game surface shaders on the desktop
+
+A game can put a material in `assets/materials/green.mat`:
+
+```json
+{
+  "kind": "mesh",
+  "shader": "assets/shaders/green.wesl"
+}
+```
+
+The `.mat` file names a WESL file in the assets folder. The file has no part label. The mesh in a scene or prefab can set `material.file` to `"assets/materials/green.mat"`. It keeps its material factors and maps. A mesh with no file uses the built-in material.
+
+The game file can import the surface types and supply a function:
+
+```wgsl
+import phi::material::hooks::{Surface, SurfaceInput};
+
+fn surface(input: SurfaceInput) -> Surface {
+    var s = input.surface;
+    s.albedo = vec4<f32>(0.1, 0.6, 0.3, 1.0);
+    return s;
+}
+```
+
+The surface function runs after the built-in material applies its texture maps. A file with no surface function uses the default. The vertex and light hooks still use the defaults.
+
+On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer. The material file is part of the visible mesh batch key. The shadow and AO pipelines still use the built-in hooks.
+
+A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
+
+When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
+
+### Material parameters
+
+The `.mat` file can set default parameter values in `params`. For example, a game shader can declare a colour and a texture.
+
+```wgsl
+struct Params { paint_tint: vec4<f32> }
+@group(3) @binding(10) var<uniform> params: Params;
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+@group(3) @binding(15) var paint_sampler: sampler;
+```
+
+Use the camelCase names of these parameters in the material file.
+
+```json
+{
+  "kind": "mesh",
+  "shader": "assets/shaders/paint.wesl",
+  "params": {
+    "paintTint": [0.25, 0.6, 0.35, 1.0],
+    "paintMap": "assets/images/paint.png"
+  }
+}
+```
+
+The uniform at binding 10 is optional. Use `f32`, `i32`, `u32`, `vec2<f32>`, `vec3<f32>` or `vec4<f32>` members. JSON vectors and colours are arrays. The four texture slots are bindings 11 to 14. Give each texture an image path or an object such as `{"render_texture": "monitor"}`. Use binding 15 for the linear repeat sampler.
+
+A missing value uses zero. A missing texture value samples transparent black. A wrong name or type gives an error with the material file and parameter name.
+
+A scene or prefab mesh can set `material.params` to override the defaults of its `material.file`. Each override applies to that mesh. The renderer shares the default uniform buffer across meshes and gives an override its own buffer and draw batch. A texture camera skips a mesh that samples the camera's own target through a parameter. A texture slot unused by the mesh shader binds the black fallback. On Basic, meshes use the built-in material values.
 
 ## Scene Environment
 
@@ -292,9 +540,9 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 ```
 
 - **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
-- **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
+- **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
 - **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
-- **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
+- **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
 - **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment.
 
 ```mermaid
@@ -305,7 +553,7 @@ flowchart LR
     X --> D[Environment in FrameDesc]
     D --> SKY[sky3d.wesl: sky and glow]
     D --> IBL[Procedural sky cubes]
-    IBL --> PBR[pbr3d.wesl: indirect light and fog]
+    IBL --> PBR[material/forward.wesl: indirect light and fog]
     D --> PBR
 ```
 
@@ -360,7 +608,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. `scene.export` writes version 18. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. `scene.export` writes version 20. A scene with a later version gives an error.
 
 #### Model nodes
 
@@ -399,14 +647,17 @@ Give the model node the name `body`. The first node named `Tip` in the model tre
 
 `ui_pass.rs` draws the interface draw list of the `FrameDesc` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
 
-- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no shapes and no text, the pass does not start.
-- **Layers**: the pass draws the layers in the order of the draw list. Each layer is one instanced draw of its shapes, and then the text of that layer. Thus a later layer covers the shapes and the text of an earlier layer.
+- **Load, not clear**: the pass loads the output picture and draws over it. If the draw list has no graphics and no text, the pass does not start.
+- **Layers**: the pass draws the layers in the order of the draw list. Each layer draws its shapes and images in graphic order, then its text. Adjacent graphics with the same pipeline and texture use one instanced draw. A later layer covers the graphics and text of an earlier layer.
 - **Shapes**: `shaders/ui_shapes.wesl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
-- **Buffer**: all the shapes of a frame go into one instance vertex buffer. When a frame has more shapes than the buffer holds, the pass makes a larger buffer with the next power of two. The pass has no shape limit. `phi_ui` limits the number of elements.
+- **Images**: `ui_image.wesl` draws an image file or a named render texture in its box. Both GPU levels sample image files as sRGB and render textures as linear colour. The image shader applies the scene exposure and selected tone map to a render texture. It then multiplies the result by the linear tint. The file image skips the tone map. Neither source uses scene grading, bloom or FXAA.
+- **Bindings**: `Texture2DBindings` shares the texture binding code with sprites. The interface uses a smooth filter with edge clamping. A new image version or resized render texture replaces the binding. The image pipeline uses the screen group 0, the shared tone map group 1 and the texture group 2.
+- **Buffers**: shapes and images have separate instance buffers. The pass increases their capacity to the next power of two when they are too small. `phi_ui` limits the number of elements.
+- **Basic**: image files use the original image colours with the tint. A render texture image draws its tint as a rectangle without the texture.
 - **Colors**: interface colors are sRGB values, as in CSS. `UiColor::to_linear` changes them to linear values, and the sRGB output changes them back. Thus `#D98A4E` in the draw list is `#D98A4E` in the picture. The GPU blends in linear values, so a color that is not opaque and the soft edges of a shape blend in linear light. CSS blends in sRGB values, so these pixels are a little different from a browser.
 - **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from the frame, which shares the buffers of `UiLayout::text`, and the `FontSystem` from the `UiFonts` that the renderer gets with the frame (see "Interface Text" below).
 - **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
-- **WebGL2**: the pass uses one uniform buffer and one instance vertex buffer. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each layer through the vertex buffer offset.
+- **WebGL2**: the pass uses uniform buffers, sampled textures and instance vertex buffers. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each draw through the vertex buffer offset.
 
 ### Interface Text
 

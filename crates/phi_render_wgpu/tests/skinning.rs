@@ -286,6 +286,8 @@ fn transparent_skins_sort_by_posed_depth_with_rigid_meshes() {
     material.alpha_mode = phi_scene::AlphaMode::Blend;
     material.double_sided = true;
     let rigid = phi_render::MeshInstanceDesc {
+        entity: None,
+        layer_bit: 1,
         mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Plane),
         transform: phi_core::Mat4::from_scale_rotation_translation(
             Vec3::splat(2.0),
@@ -353,5 +355,70 @@ fn invalid_skin_data_skips_only_that_skin_on_all_levels() {
             let actual = renderer.render_to_rgba8(frame, None).unwrap();
             assert_eq!(actual, expected, "{level:?} healthy skin differs");
         }
+    }
+}
+
+#[cfg(feature = "shader-composer")]
+#[test]
+fn a_game_surface_shader_draws_an_imported_skinned_mesh() {
+    use phi_asset::{AssetPath, AssetServer, MemoryReader};
+    use phi_scene::{GameMaterial, GameMaterialLoader};
+    use std::time::Duration;
+
+    const MATERIAL: &str = "assets/materials/strip.mat";
+    const SHADER: &str = "assets/shaders/strip.wesl";
+    let reader = MemoryReader::default();
+    let (root, bytes) = posed_strip::mesh::skinned_mesh();
+    reader
+        .insert(posed_strip::STRIP_PATH, posed_strip::glb::glb(root, bytes))
+        .unwrap();
+    reader
+        .insert(
+            MATERIAL,
+            format!(r#"{{"kind":"mesh","shader":"{SHADER}"}}"#).into_bytes(),
+        )
+        .unwrap();
+    reader
+        .insert(
+            SHADER,
+            br#"
+import phi::material::hooks::{Surface, SurfaceInput};
+fn surface(input: SurfaceInput) -> Surface {
+    var s = input.surface;
+    s.albedo = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    s.emissive = vec3<f32>(0.0, 1.5, 0.0);
+    return s;
+}
+"#
+            .to_vec(),
+        )
+        .unwrap();
+    let mut world = posed_strip::strip_world_from_reader(reader);
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    server.add_loader(GameMaterialLoader);
+    let file = server.load::<GameMaterial>(MATERIAL).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    let mesh = world.query::<Mesh3D>()[0].0;
+    let material = &mut world.get_component_mut::<Mesh3D>(mesh).unwrap().material;
+    *material = Material3D {
+        double_sided: true,
+        file: Some(file),
+        ..Material3D::emissive(Color::rgb(1.0, 0.0, 0.0), 1.5)
+    };
+    let frame = FrameDesc::extract(&world);
+    assert!(frame.meshes[0].skin.is_some());
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(
+            pixels
+                .chunks_exact(4)
+                .filter(|pixel| foreground(pixel))
+                .count()
+                > 1000,
+            "{level:?} did not use the game shader on the skinned mesh"
+        );
     }
 }

@@ -153,7 +153,7 @@ mod tests {
             .map(|index| DrawLayer {
                 layer: ElementId(index as u32),
                 order: index,
-                shapes: Vec::new(),
+                graphics: Vec::new(),
                 texts: Vec::new(),
             })
             .collect();

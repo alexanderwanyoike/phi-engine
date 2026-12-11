@@ -1,7 +1,7 @@
 use phi_asset::{AssetKind, AssetPath, AssetPathError};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// A PNG or JPEG file named by a sprite in a scene or prefab.
+/// A PNG or JPEG file used by a sprite or interface image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImagePath(AssetPath);
 
@@ -16,6 +16,20 @@ impl ImagePath {
 
     pub fn asset_path(&self) -> &AssetPath {
         &self.0
+    }
+}
+
+impl AsRef<AssetPath> for ImagePath {
+    fn as_ref(&self) -> &AssetPath {
+        self.asset_path()
+    }
+}
+
+impl TryFrom<&str> for ImagePath {
+    type Error = AssetPathError;
+
+    fn try_from(path: &str) -> Result<Self, Self::Error> {
+        Self::new(path)
     }
 }
 
