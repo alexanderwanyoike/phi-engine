@@ -1,4 +1,5 @@
-import super::super::mesh_vertex::{MeshVertexIn, mesh_world, skin_in};
+import super::super::mesh_vertex::MeshVertexIn;
+import super::vertex::material_vertex;
 
 struct Scene3DUniform {
     view_proj: mat4x4<f32>,
@@ -10,7 +11,7 @@ struct Scene3DUniform {
     fog_color: vec4<f32>,
     fog_params: vec4<f32>, // x: density
     sky_light: vec4<f32>, // intensity, sin, cos, last mip
-    view_size: vec4<f32>, // xy: view width and height
+    view_size_time: vec4<f32>, // xy: view width and height, z: game time in seconds
 };
 
 @group(0) @binding(0)
@@ -42,23 +43,25 @@ struct VertexOut {
     @location(6) @interpolate(flat, either) light_count: u32,
     @location(7) @interpolate(flat, either) material_flags: vec3<u32>,
     @location(8) uv: vec2<f32>,
+    @location(9) color: vec4<f32>,
 };
 
 
 fn mesh_vertex(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     let model = mat4x4<f32>(inst.model_0, inst.model_1, inst.model_2, inst.model_3);
-    let world = mesh_world(v.position, v.normal, model, skin_in(v));
+    let vertex = material_vertex(v, model, scene.view_proj);
 
     var out: VertexOut;
-    out.clip_pos = scene.view_proj * vec4<f32>(world.position, 1.0);
-    out.world_pos = world.position;
-    out.world_normal = world.normal;
+    out.clip_pos = vertex.clip;
+    out.world_pos = vertex.position;
+    out.world_normal = vertex.normal;
     out.albedo = inst.albedo;
     out.emissive = inst.emissive_str.rgb * inst.emissive_str.w;
     out.pbr = inst.pbr_params;
     out.material_flags = inst.material_flags;
     out.light_indices = inst.light_indices;
     out.light_count = inst.light_count;
-    out.uv = v.uv;
+    out.uv = vertex.uv;
+    out.color = vertex.color;
     return out;
 }

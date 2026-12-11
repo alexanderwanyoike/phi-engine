@@ -3,6 +3,8 @@ import super::super::mesh_vertex::MeshVertexIn;
 import super::super::ibl_sampling::ibl_light;
 import super::super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 import super::mesh::{InstanceIn, VertexOut, mesh_vertex, scene};
+import super::hooks::{Surface, SurfaceInput};
+import super::builtin_hooks::hook_surface;
 import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, material_uv, alpha, face_normal};
 
 struct LocalLightGpu {
@@ -113,12 +115,23 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let uv = material_uv(in);
     let base = in.albedo * textureSample(base_color_texture, base_color_sampler, uv);
     let emissive = in.emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
-    let coverage = alpha(in, base.a);
-    let n = face_normal(in, front_facing);
+    let normal = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
-    let metallic = clamp(in.pbr.x, 0.0, 1.0);
-    let roughness = clamp(in.pbr.y, 0.06, 1.0);
-    let f0 = mix(vec3<f32>(0.04), base.rgb, metallic);
+    let surface = hook_surface(SurfaceInput(
+        in.world_pos,
+        normal,
+        v,
+        in.uv,
+        in.color,
+        in.clip_pos.xy / scene.view_size_time.xy,
+        scene.view_size_time.z,
+        Surface(base, emissive, normal, clamp(in.pbr.x, 0.0, 1.0), clamp(in.pbr.y, 0.06, 1.0)),
+    ));
+    let coverage = alpha(in, surface.albedo.a);
+    let n = surface.normal;
+    let metallic = surface.metallic;
+    let roughness = surface.roughness;
+    let f0 = mix(vec3<f32>(0.04), surface.albedo.rgb, metallic);
 
     // 1. Directional Sunlight
     let sun_l = normalize(-scene.sun_dir_intensity.xyz);
@@ -127,7 +140,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
-    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
+    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, surface.albedo.rgb, metallic, roughness, f0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -167,14 +180,14 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
                     visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
                 }
             }
-            lo += visibility * eval_pbr_light(n, v, l, radiance, base.rgb, metallic, roughness, f0);
+            lo += visibility * eval_pbr_light(n, v, l, radiance, surface.albedo.rgb, metallic, roughness, f0);
         }
     }
 
     // 3. Stylized Hemisphere Ambient + Rim Specular Reflection (UE4-inspired look on potatoes!)
     let hemi_t = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
     let hemi_ambient = mix(scene.ground_ambient.rgb, scene.sky_ambient.rgb, hemi_t);
-    let ambient_diffuse = hemi_ambient * base.rgb * (1.0 - metallic * 0.65);
+    let ambient_diffuse = hemi_ambient * surface.albedo.rgb * (1.0 - metallic * 0.65);
 
     let r_dir = reflect(-v, n);
     let env_t = clamp(r_dir.y * 0.5 + 0.5, 0.0, 1.0);
@@ -182,7 +195,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let fresnel_env = F_Schlick_vec(f0, 1.0, clamp(dot(n, v), 0.0, 1.0));
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
-    let sky_light = ibl_light(n, v, base.rgb, f0, metallic, roughness, scene.sky_light);
+    let sky_light = ibl_light(n, v, surface.albedo.rgb, f0, metallic, roughness, scene.sky_light);
     @if(full_level)
     var indirect_visibility = 1.0;
     @if(full_level)
@@ -190,9 +203,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
         indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
     }
     @if(full_level)
-    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + emissive;
+    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + surface.emissive;
     @if(!full_level)
-    var color = ambient_diffuse + ambient_spec + sky_light + lo + emissive;
+    var color = ambient_diffuse + ambient_spec + sky_light + lo + surface.emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
