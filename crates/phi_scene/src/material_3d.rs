@@ -1,3 +1,5 @@
+use std::convert::{identity, Infallible};
+
 use phi_core::Color;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -63,19 +65,9 @@ pub type MaterialFile = Material<Color, TexturePath>;
 
 impl<C, T> Material<C, T> {
     /// Converts the colour factors and keeps the other material values.
-    pub fn map_color<U>(self, mut convert: impl FnMut(C) -> U) -> Material<U, T> {
-        Material {
-            albedo: convert(self.albedo),
-            metallic: self.metallic,
-            roughness: self.roughness,
-            emissive: convert(self.emissive),
-            emissive_strength: self.emissive_strength,
-            alpha_mode: self.alpha_mode,
-            alpha_cutoff: self.alpha_cutoff,
-            double_sided: self.double_sided,
-            base_color_texture: self.base_color_texture,
-            emissive_texture: self.emissive_texture,
-        }
+    pub fn map_color<U>(self, convert: impl FnMut(C) -> U) -> Material<U, T> {
+        self.try_map(convert, Ok::<_, Infallible>)
+            .unwrap_or_else(|never| match never {})
     }
 
     /// Converts each present texture link and keeps the factor values.
@@ -86,34 +78,32 @@ impl<C, T> Material<C, T> {
         self,
         mut convert: impl FnMut(T) -> Result<U, E>,
     ) -> Result<Material<C, U>, E> {
-        Ok(Material {
-            albedo: self.albedo,
-            metallic: self.metallic,
-            roughness: self.roughness,
-            emissive: self.emissive,
-            emissive_strength: self.emissive_strength,
-            alpha_mode: self.alpha_mode,
-            alpha_cutoff: self.alpha_cutoff,
-            double_sided: self.double_sided,
-            base_color_texture: self.base_color_texture.map(&mut convert).transpose()?,
-            emissive_texture: self.emissive_texture.map(convert).transpose()?,
-        })
+        self.try_map(identity, |link| link.map(&mut convert).transpose())
     }
 
     /// Keeps only the material factors.
     pub fn without_textures<U>(self) -> Material<C, U> {
-        Material {
-            albedo: self.albedo,
+        self.try_map(identity, |_| Ok::<_, Infallible>(None))
+            .unwrap_or_else(|never| match never {})
+    }
+
+    fn try_map<U, V, E>(
+        self,
+        mut color: impl FnMut(C) -> U,
+        mut texture: impl FnMut(Option<T>) -> Result<Option<V>, E>,
+    ) -> Result<Material<U, V>, E> {
+        Ok(Material {
+            albedo: color(self.albedo),
             metallic: self.metallic,
             roughness: self.roughness,
-            emissive: self.emissive,
+            emissive: color(self.emissive),
             emissive_strength: self.emissive_strength,
             alpha_mode: self.alpha_mode,
             alpha_cutoff: self.alpha_cutoff,
             double_sided: self.double_sided,
-            base_color_texture: None,
-            emissive_texture: None,
-        }
+            base_color_texture: texture(self.base_color_texture)?,
+            emissive_texture: texture(self.emissive_texture)?,
+        })
     }
 }
 
