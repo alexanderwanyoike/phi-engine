@@ -286,3 +286,41 @@ fn scene_and_prefab_image_files_draw_both_maps_on_each_gpu_level() {
         }
     }
 }
+
+#[test]
+fn mid_grey_maps_use_srgb_on_both_gpu_levels() {
+    let grey = [188, 188, 188, 255, 188, 188, 188, 255];
+    // The sRGB transfer function for a channel of 188/255 gives 0.5028865.
+    let linear_grey = Color::rgb(0.5028865, 0.5028865, 0.5028865);
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        for map in [Map::Base, Map::Emissive] {
+            let mut frame =
+                FrameDesc::extract(&world_from_file(map_reader(grey, grey), map, false));
+            let material = &mut frame.meshes[0].material;
+            match map {
+                Map::Base => material.albedo = Color::WHITE,
+                Map::Emissive => material.emissive = Color::WHITE,
+            }
+            let mapped = renderer.render_to_rgba8(&frame, None).unwrap();
+            let material = &mut frame.meshes[0].material;
+            material.base_color_texture = None;
+            material.emissive_texture = None;
+            match map {
+                Map::Base => material.albedo = linear_grey,
+                Map::Emissive => material.emissive = linear_grey,
+            }
+            let factor_only = renderer.render_to_rgba8(&frame, None).unwrap();
+            let actual = sample(&mapped, WIDTH / 2);
+            let expected = sample(&factor_only, WIDTH / 2);
+            assert!(
+                actual
+                    .iter()
+                    .zip(expected)
+                    .all(|(&a, b)| a.abs_diff(b) <= 1),
+                "{level:?} {map:?} sRGB: {actual:?} != {expected:?}"
+            );
+        }
+    }
+}
