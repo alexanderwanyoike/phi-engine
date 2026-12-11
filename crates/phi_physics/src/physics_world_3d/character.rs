@@ -80,6 +80,7 @@ impl PhysicsWorld3D {
             collisions: Vec::new(),
         };
         let floor_threshold = floor_dot(settings.floor_max_angle);
+        let mut floor_contact = false;
         let movement = controller.move_shape(
             request.fixed_dt,
             &pipeline,
@@ -90,6 +91,7 @@ impl PhysicsWorld3D {
                 let normal = Vec3::from_array(collision.hit.normal1.to_array());
                 if normal.y >= floor_threshold {
                     output.floor_normal = Some(normal);
+                    floor_contact = true;
                 } else if normal.y <= -floor_threshold {
                     output.on_ceiling = true;
                 } else {
@@ -118,9 +120,16 @@ impl PhysicsWorld3D {
                 output.floor_normal = Some(floor.normal);
                 // Ground prediction can precede actual contact. Only a contact removes velocity.
                 if floor.distance <= contact_distance {
+                    floor_contact = true;
                     slide_velocity(&mut output.velocity, floor.normal);
                 }
             }
+        }
+        // As Godot's move_and_slide (MIT), a move that touches the floor and did not go up keeps
+        // no vertical velocity. A slide on the floor can otherwise leave a small upward speed,
+        // which turns off the floor check of the next step.
+        if floor_contact && request.velocity.y <= 0.0 {
+            output.velocity.y = 0.0;
         }
         let character = self
             .bodies
