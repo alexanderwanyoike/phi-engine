@@ -22,6 +22,10 @@ mod environment_patch;
 mod expanded_prefab_node;
 mod export_siblings;
 mod fading_clip;
+mod game_material;
+mod game_material_loader;
+mod game_shader_loader;
+mod game_shader_source;
 mod gltf_clip_names;
 mod gltf_loader;
 mod hierarchy;
@@ -116,6 +120,10 @@ pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use expanded_prefab_node::ExpandedPrefabNode;
 pub use fading_clip::FadingClip;
+pub use game_material::GameMaterial;
+pub use game_material_loader::GameMaterialLoader;
+pub use game_shader_loader::GameShaderLoader;
+pub use game_shader_source::GameShaderSource;
 pub use gltf_clip_names::{gltf_clip_names, GltfClipNamesError};
 pub use gltf_loader::{inspect_gltf, inspect_gltf_with_reader, GltfLoader};
 pub use hierarchy::{
@@ -222,6 +230,12 @@ impl Plugin for ScenePlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(GltfLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(GameShaderLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(GameMaterialLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());
