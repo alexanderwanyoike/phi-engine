@@ -1,10 +1,13 @@
 use std::convert::Infallible;
 
-use phi_asset::{AssetServer, Handle};
+use phi_asset::AssetServer;
 use phi_core::{Color, World};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Image, ImagePath, Shape2D, SpriteAssetError};
+use crate::{
+    Image, ImagePath, RenderTextures, SceneError, Shape2D, SpriteAssetError, TextureFileLink,
+    TextureLink,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,11 +73,10 @@ pub struct Sprite<I> {
     pub filter: ImageFilter,
 }
 
-/// Runtime sprite. When set directly by a Rust plugin, `image` must be a handle
-/// to a PNG or JPEG path in the same world's asset server, without a label.
-/// The scene export relies on this invariant.
-pub type Sprite2D = Sprite<Handle<Image>>;
-pub type SpriteFile = Sprite<ImagePath>;
+/// A live sprite uses an image handle or render texture ID from the same world.
+pub type Sprite2D = Sprite<TextureLink>;
+/// A file sprite uses an image file path or project render texture name.
+pub type SpriteFile = Sprite<TextureFileLink<ImagePath>>;
 
 impl<I> Default for Sprite<I> {
     fn default() -> Self {
@@ -91,13 +93,16 @@ impl<I> Default for Sprite<I> {
 }
 
 impl<I> Sprite<I> {
-    pub fn validate(&self) -> Result<(), SpriteAssetError> {
+    fn validate_fields(&self, render_link: bool) -> Result<(), SpriteAssetError> {
         if self.image.is_some() && self.shape != Shape2D::Quad {
             return Err(SpriteAssetError::ImageShape);
         }
         if let Some(region) = self.region {
             if self.image.is_none() {
                 return Err(SpriteAssetError::RegionWithoutImage);
+            }
+            if render_link {
+                return Err(SpriteAssetError::RenderTextureRegion);
             }
             if region.width == 0 || region.height == 0 {
                 return Err(SpriteAssetError::EmptyRegion);
@@ -125,6 +130,10 @@ impl<I> Sprite<I> {
 }
 
 impl Sprite2D {
+    pub fn validate(&self) -> Result<(), SpriteAssetError> {
+        self.validate_fields(matches!(self.image, Some(TextureLink::Render(_))))
+    }
+
     pub fn neon(color: Color, emissive: f32, shape: Shape2D) -> Self {
         Self {
             color,
@@ -134,19 +143,28 @@ impl Sprite2D {
         }
     }
 
-    /// Gives the file paths of a runtime sprite. Its image handle must belong to this world.
-    pub fn to_file(self, world: &World) -> SpriteFile {
-        self.map_image(|handle| {
-            let path = world
-                .get_resource::<AssetServer>()
-                .and_then(|server| server.path(handle))
-                .expect("a sprite image handle belongs to the world asset server");
-            ImagePath::new(&path.to_string()).expect("a sprite image names an image file")
+    /// Gives the file links of a runtime sprite.
+    ///
+    /// # Errors
+    /// Returns an error if the link has no valid name in this world.
+    pub fn to_file(self, world: &World) -> Result<SpriteFile, SceneError> {
+        self.try_map_image(|link| {
+            TextureFileLink::from_runtime(
+                link,
+                world.get_resource::<AssetServer>(),
+                world
+                    .get_resource::<RenderTextures>()
+                    .unwrap_or(&RenderTextures::default()),
+            )
         })
     }
 }
 
 impl SpriteFile {
+    pub fn validate(&self) -> Result<(), SpriteAssetError> {
+        self.validate_fields(matches!(self.image, Some(TextureFileLink::Render(_))))
+    }
+
     /// Starts a free load if necessary. A new region needs decoded image dimensions.
     /// Keeps the old region of an existing sprite when its image is unavailable.
     pub fn load(
@@ -156,20 +174,30 @@ impl SpriteFile {
     ) -> Result<Sprite2D, SpriteAssetError> {
         self.validate()?;
         let region = self.region;
-        self.try_map_image(|image| {
-            let path = image.asset_path().to_string();
-            let server = world.resource_or_default::<AssetServer>();
-            let handle = server.load::<Image>(&path)?;
-            if let Some(region) = region {
-                if let Some(image) = server.assets::<Image>().get(handle) {
-                    region.check_bounds(&path, image)?;
-                } else if !previous.is_some_and(|sprite| {
-                    sprite.image == Some(handle) && sprite.region == Some(region)
-                }) {
-                    return Err(SpriteAssetError::NotReady(path));
+        self.try_map_image(|link| match link {
+            TextureFileLink::Render(name) => Ok(TextureLink::Render(
+                name.resolve(
+                    world
+                        .get_resource::<RenderTextures>()
+                        .unwrap_or(&RenderTextures::default()),
+                )?,
+            )),
+            TextureFileLink::Image(image) => {
+                let path = image.asset_path().to_string();
+                let server = world.resource_or_default::<AssetServer>();
+                let handle = server.load::<Image>(&path)?;
+                let link = TextureLink::Image(handle);
+                if let Some(region) = region {
+                    if let Some(image) = server.assets::<Image>().get(handle) {
+                        region.check_bounds(&path, image)?;
+                    } else if !previous.is_some_and(|sprite| {
+                        sprite.image == Some(link) && sprite.region == Some(region)
+                    }) {
+                        return Err(SpriteAssetError::NotReady(path));
+                    }
                 }
+                Ok(link)
             }
-            Ok(handle)
         })
     }
 }

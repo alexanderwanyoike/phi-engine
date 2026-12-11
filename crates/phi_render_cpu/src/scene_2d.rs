@@ -44,7 +44,10 @@ pub(crate) fn draw_sprites(
         else {
             continue;
         };
-        if sprite.image.is_some() {
+        if sprite
+            .image
+            .is_some_and(|link| link.image_handle().is_some())
+        {
             if let Some(region) = images.region(&frame.assets.images, sprite)? {
                 image_sprite::draw(scene, sprite, &placement, region)?;
             }

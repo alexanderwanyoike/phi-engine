@@ -20,7 +20,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
     world.insert_component(
         entity,
         Sprite2D {
-            image: Some(handle),
+            image: Some(phi_scene::TextureLink::Image(handle)),
             region: Some(region),
             filter: ImageFilter::Pixelated,
             ..Default::default()
@@ -37,7 +37,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
     };
     apply_entity_components(&mut world, entity, None, Some(wire), None, None).unwrap();
     let before = *world.get_component::<Sprite2D>(entity).unwrap();
-    assert_eq!(before.image, Some(handle));
+    assert_eq!(before.image, Some(phi_scene::TextureLink::Image(handle)));
     assert_eq!(before.region, Some(region));
     assert_eq!(before.filter, ImageFilter::Pixelated);
     assert_eq!(before.color, Color::rgba(0.5, 0.7, 0.8, 1.0));
@@ -83,7 +83,7 @@ fn invalid_sprite_commands_leave_the_sprite_and_apply_later_commands() {
     world.insert_resource(server);
     let entity = world.spawn();
     let before = Sprite2D {
-        image: Some(handle),
+        image: Some(phi_scene::TextureLink::Image(handle)),
         ..Default::default()
     };
     world.insert_component(entity, before);

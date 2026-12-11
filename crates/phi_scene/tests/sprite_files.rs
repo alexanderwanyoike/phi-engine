@@ -68,7 +68,10 @@ fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert_eq!(
-        server.path(sprite.image.unwrap()).unwrap().to_string(),
+        server
+            .path(sprite.image.unwrap().image_handle().unwrap())
+            .unwrap()
+            .to_string(),
         PATH
     );
     assert_eq!(
@@ -140,7 +143,10 @@ fn a_prefab_image_override_is_included_in_the_hold_and_resolved() {
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert_eq!(
-        server.path(sprite.image.unwrap()).unwrap().to_string(),
+        server
+            .path(sprite.image.unwrap().image_handle().unwrap())
+            .unwrap()
+            .to_string(),
         OTHER
     );
 }
@@ -182,7 +188,7 @@ fn a_corrupt_image_keeps_its_handle_and_does_not_stop_scene_placement() {
     let sprite = app.world.get_component::<Sprite2D>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert!(matches!(
-        server.handle_state(sprite.image.unwrap()),
+        server.handle_state(sprite.image.unwrap().image_handle().unwrap()),
         Some(LoadState::Failed(_))
     ));
 }

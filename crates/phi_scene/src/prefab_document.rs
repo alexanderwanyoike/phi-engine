@@ -142,13 +142,13 @@ impl PrefabDocument {
         })
     }
 
-    /// Checks the names of render textures used by materials.
+    /// Checks the names of render textures used by materials and sprites.
     pub fn validate_texture_links(
         &self,
         textures: &crate::RenderTextures,
     ) -> Result<(), crate::TextureLinkError> {
         self.visit_entities(|node, path| {
-            crate::texture_link::validate_material_node(node, path, textures)
+            crate::texture_link::validate_texture_node(node, path, textures)
         })
     }
 

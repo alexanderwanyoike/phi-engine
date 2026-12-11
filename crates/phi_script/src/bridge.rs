@@ -320,7 +320,8 @@ pub fn serialize_world_entities<'a>(
             .map(WireTransform2D::from);
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
-            .map(|sprite| WireSprite2D::from_world(*sprite, world));
+            .map(|sprite| WireSprite2D::from_world(*sprite, world))
+            .transpose()?;
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);

@@ -1,6 +1,5 @@
-use phi_asset::Handle;
 use phi_core::{Color, Transform2D};
-use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
+use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D, TextureLink};
 
 /// A visible 2D shape of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -10,7 +9,7 @@ pub struct SpriteDesc {
     pub color: Color,
     /// The multiplier of the colour. A value above 1 makes the shape glow.
     pub emissive: f32,
-    pub image: Option<Handle<Image>>,
+    pub image: Option<TextureLink>,
     pub region: Option<ImageRegion>,
     pub filter: ImageFilter,
     /// The bit of the sprite entity's view layer.

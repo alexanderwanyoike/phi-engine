@@ -67,7 +67,7 @@ impl SpriteBatch {
         {
             let (kind, uv_rect) = match sprite.image {
                 None => (SpriteKind::Shape, [0.0, 0.0, 1.0, 1.0]),
-                Some(handle) => {
+                Some(phi_scene::TextureLink::Image(handle)) => {
                     let Some(image) = frame.assets.images.get(handle) else {
                         continue;
                     };
@@ -84,6 +84,7 @@ impl SpriteBatch {
                     ];
                     (SpriteKind::Image(handle, sprite.filter), uv)
                 }
+                Some(phi_scene::TextureLink::Render(_)) => continue,
             };
             let index = batch.instances.len() as u32;
             batch.instances.push(SpriteInstance::new(sprite, uv_rect));

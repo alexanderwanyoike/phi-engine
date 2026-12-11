@@ -97,7 +97,7 @@ impl PreparedPrefab {
         };
         self.prefab.validate_texture_links(textures).map_err(at)?;
         if let Some(root) = &self.root {
-            crate::texture_link::validate_material_node(root, "root", textures).map_err(at)?;
+            crate::texture_link::validate_texture_node(root, "root", textures).map_err(at)?;
         }
         Ok(())
     }

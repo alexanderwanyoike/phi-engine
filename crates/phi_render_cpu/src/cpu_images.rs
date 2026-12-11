@@ -44,7 +44,7 @@ impl CpuImages {
         assets: &Assets<Image>,
         sprite: &SpriteDesc,
     ) -> Result<Option<&LinearRegion>, CpuRenderError> {
-        let Some(handle) = sprite.image else {
+        let Some(handle) = sprite.image.and_then(phi_scene::TextureLink::image_handle) else {
             return Ok(None);
         };
         let (Some(image), Some(version)) = (assets.get(handle), assets.version(handle)) else {
@@ -112,7 +112,7 @@ mod tests {
             shape: Shape2D::Quad,
             color: Color::WHITE,
             emissive: 1.0,
-            image: Some(handle),
+            image: Some(phi_scene::TextureLink::Image(handle)),
             region: None,
             filter: ImageFilter::Smooth,
         };

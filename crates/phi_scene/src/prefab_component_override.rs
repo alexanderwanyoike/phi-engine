@@ -93,8 +93,6 @@ pub enum RootPropertyError {
     Sprite(#[from] SpriteAssetError),
     #[error(".{0} is not a property of this component")]
     UnknownProperty(String),
-    #[error(".{0} must be a JSON object")]
-    ExpectedObject(String),
     #[error(".{0} must be a finite engine number")]
     NonFiniteNumber(String),
     #[error(".{path}: {source}")]
@@ -137,10 +135,7 @@ fn with_properties<T: Serialize + DeserializeOwned>(
 }
 
 fn validate_property(base: &Value, value: &Value, path: &str) -> Result<(), RootPropertyError> {
-    if let Value::Object(base) = base {
-        let Value::Object(value) = value else {
-            return Err(RootPropertyError::ExpectedObject(path.to_owned()));
-        };
+    if let (Value::Object(base), Value::Object(value)) = (base, value) {
         for (field, value) in value {
             let path = format!("{path}.{field}");
             let Some(base) = base.get(field) else {

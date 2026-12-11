@@ -9,11 +9,21 @@ use std::{fmt, marker::PhantomData};
 
 use crate::{Image, RenderTextureId, RenderTextures, SceneError};
 
-/// A texture used by a live material in the same asset store.
+/// A texture used by a live material or sprite in the same world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TextureLink {
     Image(Handle<Image>),
     Render(RenderTextureId),
+}
+
+impl TextureLink {
+    /// The asset handle of an image link.
+    pub fn image_handle(self) -> Option<Handle<Image>> {
+        match self {
+            Self::Image(handle) => Some(handle),
+            Self::Render(_) => None,
+        }
+    }
 }
 
 /// An image file or a texture label in a glTF model.
@@ -209,20 +219,29 @@ pub enum TextureLinkError {
     },
 }
 
-pub(crate) fn validate_material_node(
+pub(crate) fn validate_texture_node(
     node: &crate::EntityNode,
     path: &str,
     textures: &RenderTextures,
 ) -> Result<(), TextureLinkError> {
+    let check = |field: String, name: &RenderTextureName| {
+        name.resolve(textures)
+            .map(|_| ())
+            .map_err(|source| TextureLinkError::Node {
+                entity: node.name.clone().unwrap_or_else(|| path.to_owned()),
+                path: format!("{path}.{field}"),
+                source: Box::new(source),
+            })
+    };
+    if let Some(sprite) = &node.sprite2d {
+        if let Some(TextureFileLink::Render(name)) = &sprite.image {
+            check("sprite2d.image".to_owned(), name)?;
+        }
+    }
     if let Some(mesh) = &node.mesh3d {
         for (field, link) in mesh.material.texture_links() {
             if let TextureFileLink::Render(name) = link {
-                name.resolve(textures)
-                    .map_err(|source| TextureLinkError::Node {
-                        entity: node.name.clone().unwrap_or_else(|| path.to_owned()),
-                        path: format!("{path}.mesh3d.material.{field}"),
-                        source: Box::new(source),
-                    })?;
+                check(format!("mesh3d.material.{field}"), name)?;
             }
         }
     }

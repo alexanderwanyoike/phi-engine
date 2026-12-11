@@ -69,7 +69,8 @@ impl EntityNode {
         self.sprite2d
             .as_ref()
             .and_then(|sprite| sprite.image.as_ref())
-            .map(|path| path.asset_path().clone())
+            .and_then(|link| link.image_path())
+            .cloned()
             .into_iter()
             .chain(self.mesh3d.as_ref().and_then(|mesh| match &mesh.source {
                 MeshFileSource::Asset(path) => Some(path.asset_path().clone()),
@@ -150,7 +151,8 @@ impl EntityNode {
             sprite2d: world
                 .get_component::<Sprite2D>(entity)
                 .copied()
-                .map(|sprite| sprite.to_file(world)),
+                .map(|sprite| sprite.to_file(world))
+                .transpose()?,
             transform3d: world.get_component::<Transform3D>(entity).copied(),
             texture_camera3d: world
                 .get_component::<TextureCamera3D>(entity)
@@ -213,7 +215,13 @@ impl EntityNode {
             world.insert_component(entity, transform);
         }
         if let Some(sprite) = &self.sprite2d {
-            world.insert_component(entity, images.resolve(sprite));
+            let sprite = images.resolve(
+                sprite,
+                world
+                    .get_resource::<RenderTextures>()
+                    .unwrap_or(&RenderTextures::default()),
+            );
+            world.insert_component(entity, sprite);
         }
         if let Some(transform) = self.transform3d {
             world.insert_component(entity, transform);
