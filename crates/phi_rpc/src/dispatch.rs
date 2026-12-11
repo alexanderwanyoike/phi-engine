@@ -340,10 +340,17 @@ impl RpcDispatcher {
                     .project
                     .read_scene(&project_path)
                     .map_err(|e| e.to_string())?;
+                document
+                    .validate_view_layers(
+                        app.world
+                            .get_resource::<phi_scene::ViewLayerNames>()
+                            .unwrap_or(&phi_scene::ViewLayerNames::default()),
+                    )
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;
                 let entities = load_scene_into_world(&mut app.world, &document)
-                    .map_err(|error| error.to_string())?;
+                    .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 app.world
                     .insert_resource(phi_scene::SceneSourcePath(path.to_owned()));
                 Ok(json!({ "loaded_entities": entities.len(), "path": path }))
