@@ -115,6 +115,33 @@ mod tests {
     }
 
     #[test]
+    fn material_depth_template_has_shadow_and_ao_variants() {
+        use wgpu::naga::ShaderStage::{Fragment, Vertex};
+
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let shaders = EngineShaders::for_level(level).unwrap();
+            for source in shaders.shadow_depth {
+                assert_eq!(entry_points(source), [("vs_main".into(), Vertex)]);
+            }
+            match level {
+                RenderLevel::Full => {
+                    for source in shaders.ao_prepass.unwrap() {
+                        assert_eq!(
+                            entry_points(source),
+                            [
+                                ("vs_main".into(), Vertex),
+                                ("fs_ao_prepass".into(), Fragment)
+                            ],
+                        );
+                    }
+                }
+                RenderLevel::Standard => assert!(shaders.ao_prepass.is_none()),
+                RenderLevel::Basic => unreachable!(),
+            }
+        }
+    }
+
+    #[test]
     fn selects_the_shader_set_for_the_gpu_level() {
         let full = EngineShaders::for_level(RenderLevel::Full).unwrap();
         let standard = EngineShaders::for_level(RenderLevel::Standard).unwrap();
