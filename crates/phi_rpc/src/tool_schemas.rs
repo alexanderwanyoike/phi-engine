@@ -313,6 +313,16 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         },
         {
+            "name": "render_textures",
+            "rpcMethod": "render.textures",
+            "description": "List the render textures, their sizes in pixels, cameras in draw order and whether they draw at the current level.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_capture_viewport",
             "rpcMethod": "render.capture",
             "description": "Render the live scene to a PNG file in the project's .phi/captures folder.",

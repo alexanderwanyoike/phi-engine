@@ -19,6 +19,8 @@ use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
 use crate::{validate_rpc_params, RpcErrorObject};
 
+mod render_textures;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CaptureArgs {
@@ -135,7 +137,17 @@ impl RpcDispatcher {
     fn render_level(&mut self, app: &mut App, args: RenderLevelArgs) -> Result<Value, String> {
         let current = app.world.resource_or_default::<RenderSettings>().level;
         let requested = args.level.unwrap_or(current);
-        let info = match app.world.get_resource::<RenderInfo>() {
+        let info = self.render_info(app, requested)?;
+        app.world.resource_or_default::<RenderSettings>().level = requested;
+        Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+    }
+
+    fn render_info(
+        &mut self,
+        app: &mut App,
+        requested: RenderPreference,
+    ) -> Result<RenderInfo, String> {
+        Ok(match app.world.get_resource::<RenderInfo>() {
             Some(info) if !self.owns_render_info => info.clone(),
             _ => {
                 let renderer = self.ensure_renderer(requested)?;
@@ -145,9 +157,7 @@ impl RpcDispatcher {
                 self.owns_render_info = true;
                 info
             }
-        };
-        app.world.resource_or_default::<RenderSettings>().level = requested;
-        Ok(json!({ "level": info.level, "adapter": info.adapter, "requested": requested }))
+        })
     }
 
     fn render_stats(&mut self, app: &mut App) -> Result<Value, String> {
@@ -425,6 +435,7 @@ impl RpcDispatcher {
                     .map_err(|error| format!("invalid render level: {error}"))?;
                 self.render_level(app, args)
             }
+            "render.textures" => self.render_textures(app),
             "render.stats" => {
                 if !object_params(params)
                     .as_object()
