@@ -13,6 +13,8 @@ pub struct SpriteDesc {
     pub image: Option<Handle<Image>>,
     pub region: Option<ImageRegion>,
     pub filter: ImageFilter,
+    /// The bit of the sprite entity's view layer.
+    pub layer_bit: u32,
 }
 
 impl SpriteDesc {

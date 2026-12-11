@@ -1,7 +1,9 @@
 use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
-use crate::{Camera3D, RenderTextureId, RenderTextures};
+use crate::{
+    Camera3D, LayerMask, RenderTextureId, RenderTextures, ViewLayerNames, ViewLayerSelection,
+};
 
 /// The contents of a texture view before it draws meshes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -15,8 +17,14 @@ pub enum CameraClear {
 /// The shared camera fields. The file uses a name and the live camera uses a project-local ID.
 /// Target, order and active follow Bevy 0.20.0 Camera (MIT or Apache 2.0). See THIRD_PARTY.md.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TextureCamera<T> {
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "T: Serialize, L: Serialize + Default + PartialEq",
+        deserialize = "T: Deserialize<'de>, L: Deserialize<'de> + Default"
+    )
+)]
+pub struct TextureCamera<T, L = LayerMask> {
     pub target: T,
     #[serde(default)]
     pub order: i32,
@@ -30,12 +38,17 @@ pub struct TextureCamera<T> {
     pub far: f32,
     #[serde(default)]
     pub clear: CameraClear,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::view_layer_selection::is_default"
+    )]
+    pub layers: L,
 }
 
 /// An entity camera looks down its local -Z axis and draws into a named render texture.
 pub type TextureCamera3D = TextureCamera<RenderTextureId>;
 /// The camera in a scene or prefab file.
-pub type TextureCamera3DFile = TextureCamera<String>;
+pub type TextureCamera3DFile = TextureCamera<String, ViewLayerSelection>;
 
 const fn active() -> bool {
     true
@@ -53,8 +66,8 @@ fn far() -> f32 {
     Camera3D::default().far
 }
 
-impl<T> TextureCamera<T> {
-    fn with_target<U>(&self, target: U) -> TextureCamera<U> {
+impl<T, L> TextureCamera<T, L> {
+    fn with_fields<U, M>(&self, target: U, layers: M) -> TextureCamera<U, M> {
         TextureCamera {
             target,
             order: self.order,
@@ -63,6 +76,7 @@ impl<T> TextureCamera<T> {
             near: self.near,
             far: self.far,
             clear: self.clear,
+            layers,
         }
     }
 
@@ -99,17 +113,19 @@ impl TextureCamera3D {
             near: near(),
             far: far(),
             clear: CameraClear::Sky,
+            layers: LayerMask::default(),
         }
     }
 
     pub(crate) fn to_file(
         self,
         textures: &RenderTextures,
+        layers: &ViewLayerNames,
     ) -> Result<TextureCamera3DFile, TextureCameraError> {
         let (name, _) = textures
             .by_id(self.target)
             .ok_or(TextureCameraError::UnknownId(self.target.index()))?;
-        Ok(self.with_target(name.to_owned()))
+        Ok(self.with_fields(name.to_owned(), layers.selection(self.layers)?))
     }
 }
 
@@ -117,7 +133,12 @@ impl TextureCamera3DFile {
     pub(crate) fn resolve(
         &self,
         textures: &RenderTextures,
+        layers: &ViewLayerNames,
     ) -> Result<TextureCamera3D, TextureCameraError> {
+        Ok(self.with_fields(self.target_id(textures)?, layers.mask(&self.layers)?))
+    }
+
+    fn target_id(&self, textures: &RenderTextures) -> Result<RenderTextureId, TextureCameraError> {
         let (id, _) =
             textures
                 .get(&self.target)
@@ -129,12 +150,14 @@ impl TextureCamera3DFile {
                         .collect(),
                 })?;
         self.validate_projection()?;
-        Ok(self.with_target(id))
+        Ok(id)
     }
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum TextureCameraError {
+    #[error(transparent)]
+    ViewLayer(#[from] crate::ViewLayerError),
     #[error("unknown render texture {name:?}. Known names: {known:?}")]
     UnknownTarget { name: String, known: Vec<String> },
     #[error("render texture ID {0} has no project name")]
@@ -161,7 +184,7 @@ pub(crate) fn validate_node(
 ) -> Result<(), TextureCameraError> {
     if let Some(camera) = &node.texture_camera3d {
         camera
-            .resolve(textures)
+            .target_id(textures)
             .map_err(|source| TextureCameraError::Node {
                 entity: node.name.clone().unwrap_or_else(|| path.to_owned()),
                 path: path.to_owned(),

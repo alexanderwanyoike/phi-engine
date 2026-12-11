@@ -116,6 +116,9 @@ impl ScriptSession {
             phi_scene::ScenePrepareError::TextureCamera(source) => {
                 ScriptError::ScenePlacement(source.into())
             }
+            phi_scene::ScenePrepareError::ViewLayer(source) => {
+                ScriptError::ScenePlacement(source.into())
+            }
             phi_scene::ScenePrepareError::Physics(source) => ScriptError::ScenePhysics(source),
             phi_scene::ScenePrepareError::Prefab(source) => ScriptError::PrefabPlacement(source),
             phi_scene::ScenePrepareError::Assets(source) => ScriptError::ScenePlacement(source),

@@ -1,4 +1,5 @@
 use phi_core::{Color, Vec2};
+use phi_scene::LayerMask;
 
 /// The 2D view of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -8,4 +9,5 @@ pub struct Camera2DDesc {
     pub half_height: f32,
     /// The background of a frame with no meshes.
     pub clear_color: Color,
+    pub layer_mask: LayerMask,
 }

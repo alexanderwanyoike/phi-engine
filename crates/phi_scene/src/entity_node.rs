@@ -9,7 +9,7 @@ use crate::prepared_meshes::PreparedMeshes;
 use crate::{
     Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
     MeshFileSource, NotShadowCaster, NotShadowReceiver, RenderTextures, SceneError, SceneNode,
-    SpotLight, SpriteFile, TextureCamera3D, TextureCamera3DFile,
+    SpotLight, SpriteFile, TextureCamera3D, TextureCamera3DFile, ViewLayer, ViewLayerNames,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -24,6 +24,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_layer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<Transform2D>,
     #[serde(
@@ -107,6 +109,7 @@ impl<Child> EntityNode<Child> {
         Ok(EntityNode {
             name: self.name,
             tag: self.tag,
+            view_layer: self.view_layer,
             transform2d: self.transform2d,
             sprite2d: self.sprite2d,
             transform3d: self.transform3d,
@@ -133,6 +136,16 @@ impl EntityNode {
         Ok(Self {
             name: world.get_component::<Name>(entity).map(|n| n.0.clone()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.clone()),
+            view_layer: world
+                .get_component::<ViewLayer>(entity)
+                .map(|&layer| {
+                    world
+                        .get_resource::<ViewLayerNames>()
+                        .unwrap_or(&ViewLayerNames::default())
+                        .name(layer)
+                        .map(str::to_owned)
+                })
+                .transpose()?,
             transform2d: world.get_component::<Transform2D>(entity).copied(),
             sprite2d: world
                 .get_component::<Sprite2D>(entity)
@@ -146,6 +159,9 @@ impl EntityNode {
                         world
                             .get_resource::<RenderTextures>()
                             .unwrap_or(&RenderTextures::default()),
+                        world
+                            .get_resource::<ViewLayerNames>()
+                            .unwrap_or(&ViewLayerNames::default()),
                     )
                 })
                 .transpose()?,
@@ -185,6 +201,14 @@ impl EntityNode {
         if let Some(tag) = &self.tag {
             world.insert_component(entity, Tag(tag.clone()));
         }
+        if let Some(name) = &self.view_layer {
+            let layer = world
+                .get_resource::<ViewLayerNames>()
+                .unwrap_or(&ViewLayerNames::default())
+                .layer(name)
+                .expect("the prepared view layer name is valid");
+            world.insert_component(entity, layer);
+        }
         if let Some(transform) = self.transform2d {
             world.insert_component(entity, transform);
         }
@@ -200,6 +224,9 @@ impl EntityNode {
                     world
                         .get_resource::<RenderTextures>()
                         .expect("a prepared texture camera has render textures"),
+                    world
+                        .get_resource::<ViewLayerNames>()
+                        .unwrap_or(&ViewLayerNames::default()),
                 )
                 .expect("the prepared camera target is valid");
             world.insert_component(entity, camera);
@@ -249,6 +276,7 @@ impl Default for EntityNode {
         Self {
             name: None,
             tag: None,
+            view_layer: None,
             transform2d: None,
             sprite2d: None,
             transform3d: None,

@@ -19,8 +19,8 @@ use view_resources::ViewResources;
 use crate::local_light_gpu::LocalLightGpu;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-use crate::mesh_draw::MeshBatches;
 pub(crate) use crate::mesh_draw::MeshDrawRange;
+use crate::mesh_draw::{MeshBatches, MeshViewFilter};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -170,6 +170,10 @@ impl Pass3D {
             view,
             &light_lists,
             &mut self.skin_warnings,
+            MeshViewFilter {
+                mask: cam.layer_mask,
+                include_shadow_casters: self.shadows.slot_count() > 0,
+            },
             |_, _| true,
         );
         if self.main.upload(
@@ -196,6 +200,10 @@ impl Pass3D {
                 projection.view,
                 &light_lists,
                 &mut self.skin_warnings,
+                MeshViewFilter {
+                    mask: view.camera.layer_mask,
+                    include_shadow_casters: false,
+                },
                 |index, mesh| !self.feedback.skip_mesh(frame, view, index, mesh),
             );
             let buffers = self.views.entry(view.entity).or_insert_with(|| {
@@ -230,7 +238,8 @@ impl Pass3D {
         let ranges = prepared
             .main
             .iter()
-            .chain(prepared.textures.iter().flat_map(|view| &view.ranges));
+            .chain(prepared.textures.iter().flat_map(|view| &view.ranges))
+            .filter(|draw| draw.pass.visible);
         for range in ranges.clone() {
             for link in [range.pass.maps.base, range.pass.maps.emissive]
                 .into_iter()
@@ -313,7 +322,7 @@ impl Pass3D {
         }
         rpass.set_bind_group(2, view.lighting, &[]);
         rpass.set_vertex_buffer(1, view.buffers.instance_buf.slice(..));
-        for draw in draw_ranges {
+        for draw in draw_ranges.iter().filter(|draw| draw.pass.visible) {
             rpass.set_pipeline(
                 view.pipelines.pbr[usize::from(draw.joint_offset.is_some())]
                     [usize::from(draw.pass.transparent)][draw.pass.cull as usize]
@@ -350,7 +359,10 @@ impl Pass3D {
         if let Some(ao) = &self.ao {
             if let Some(mut pass) = ao.begin(encoder) {
                 pass.set_vertex_buffer(1, self.main.instance_buf.slice(..));
-                for draw in ranges.iter().filter(|draw| !draw.pass.transparent) {
+                for draw in ranges
+                    .iter()
+                    .filter(|draw| draw.pass.visible && !draw.pass.transparent)
+                {
                     if let Some(pipeline) =
                         ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())
                     {

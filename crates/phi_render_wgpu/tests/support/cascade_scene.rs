@@ -21,6 +21,7 @@ pub fn frame() -> FrameDesc {
     };
     frame.meshes.push(MeshInstanceDesc {
         entity: None,
+        layer_bit: 1,
         mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Plane),
         transform: Mat4::from_translation(Vec3::new(0.0, 0.0, -90.0))
             * Mat4::from_scale(Vec3::new(50.0, 1.0, 200.0)),
@@ -42,6 +43,7 @@ pub fn frame() -> FrameDesc {
     ] {
         frame.meshes.push(MeshInstanceDesc {
             entity: None,
+            layer_bit: 1,
             mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Cube),
             transform: Mat4::from_translation(Vec3::new(0.0, 3.0, z))
                 * Mat4::from_scale(Vec3::new(3.0, 6.0, length)),

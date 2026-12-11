@@ -26,6 +26,7 @@ fn frame() -> FrameDesc {
 fn layer(color: Color, mode: AlphaMode, alpha: f32, z: f32) -> MeshInstanceDesc {
     MeshInstanceDesc {
         entity: None,
+        layer_bit: 1,
         mesh: MeshSource3D::Shape(MeshShape3D::Plane),
         transform: Mat4::from_scale_rotation_translation(
             Vec3::splat(2.0),

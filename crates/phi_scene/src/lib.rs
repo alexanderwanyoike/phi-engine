@@ -82,7 +82,9 @@ mod texture_link;
 mod tonemap;
 mod transform_2d_override;
 mod transform_3d_override;
+mod view_layer;
 mod view_layer_names;
+mod view_layer_selection;
 mod world_transform;
 
 pub use animation_clip::AnimationClip;
@@ -99,8 +101,9 @@ pub use command::{
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,
 };
 pub use components::{
-    Camera2D, Camera3D, DirectionalLight, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D, Sprite2D,
+    Camera2D, Camera2DFile, Camera3D, Camera3DFile, DirectionalLight, Material3D, Mesh3D,
+    MeshShape3D, PointLight, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D,
+    Sprite2D,
 };
 pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
@@ -177,7 +180,9 @@ pub use texture_camera_3d::{
 pub use texture_link::{
     RenderTextureName, TextureFileLink, TextureLink, TextureLinkError, TexturePath,
 };
+pub use view_layer::{ViewLayer, ViewLayerError};
 pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
+pub use view_layer_selection::{LayerMask, ViewLayerSelection};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
     render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,

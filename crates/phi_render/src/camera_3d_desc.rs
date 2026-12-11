@@ -1,4 +1,5 @@
 use phi_core::{Mat4, Vec3};
+use phi_scene::LayerMask;
 
 /// The 3D view of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -9,6 +10,7 @@ pub struct Camera3DDesc {
     pub fov_y_degrees: f32,
     pub near: f32,
     pub far: f32,
+    pub layer_mask: LayerMask,
 }
 
 /// The view and projection matrices and the corresponding frustum dimensions.

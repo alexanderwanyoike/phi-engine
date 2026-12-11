@@ -21,6 +21,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         position: Vec2::new(3.0, -2.0),
         half_height: 7.0,
         clear_color: Color::rgb(0.1, 0.2, 0.3),
+        layers: Default::default(),
     };
     let camera_3d = Camera3D {
         position: Vec3::new(1.0, 2.0, 3.0),
@@ -29,6 +30,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         fov_y_degrees: 50.0,
         near: 0.2,
         far: 300.0,
+        layers: Default::default(),
     };
     let sun = DirectionalLight {
         direction: Vec3::new(0.0, -1.0, 0.0),
@@ -70,6 +72,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     assert_eq!(
         frame.camera_2d,
         Camera2DDesc {
+            layer_mask: Default::default(),
             position: camera_2d.position,
             half_height: camera_2d.half_height,
             clear_color: camera_2d.clear_color,
@@ -78,6 +81,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     assert_eq!(
         frame.camera_3d,
         Camera3DDesc {
+            layer_mask: Default::default(),
             position: camera_3d.position,
             target: camera_3d.target,
             up: camera_3d.up,
@@ -168,6 +172,7 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
     let frame = FrameDesc::extract(&world);
 
     let desc = |transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+        layer_bit: 1,
         transform,
         shape: sprite.shape,
         color: sprite.color,
@@ -238,6 +243,7 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
         frame.meshes,
         vec![MeshInstanceDesc {
             entity: Some(shown),
+            layer_bit: 1,
             mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Cylinder),
             transform: transform.matrix(),
             material: mesh.material,

@@ -52,6 +52,12 @@ pub enum ProjectError {
         #[source]
         source: phi_scene::TextureCameraError,
     },
+    #[error("invalid view layer in {path}: {source}")]
+    ViewLayer {
+        path: String,
+        #[source]
+        source: phi_scene::ViewLayerError,
+    },
     #[error("cannot read animation clip names in {path}: {source}")]
     ClipNames {
         path: String,
@@ -333,6 +339,12 @@ impl LoadedProject {
                     source,
                 })?;
             scene
+                .validate_view_layers(&manifest.render.view_layers)
+                .map_err(|source| ProjectError::ViewLayer {
+                    path: path.clone(),
+                    source,
+                })?;
+            scene
                 .validate_physics(&manifest.physics.layers)
                 .map_err(|source| SceneLoadError::Physics {
                     path: PathBuf::from(path),
@@ -363,6 +375,12 @@ impl LoadedProject {
             prefab
                 .validate_texture_links(&manifest.render_textures)
                 .map_err(|source| ProjectError::TextureLink {
+                    path: path.clone(),
+                    source,
+                })?;
+            prefab
+                .validate_view_layers(&manifest.render.view_layers)
+                .map_err(|source| ProjectError::ViewLayer {
                     path: path.clone(),
                     source,
                 })?;
@@ -535,6 +553,10 @@ impl LoadedProject {
                     source,
                 },
                 ScenePrepareError::TextureCamera(source) => ProjectError::TextureCamera {
+                    path: self.manifest.project.entry_scene.clone(),
+                    source,
+                },
+                ScenePrepareError::ViewLayer(source) => ProjectError::ViewLayer {
                     path: self.manifest.project.entry_scene.clone(),
                     source,
                 },

@@ -5,7 +5,7 @@ use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
     GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
-    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D,
+    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
@@ -49,6 +49,7 @@ impl FrameDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
                 clear_color: camera_2d.clear_color,
+                layer_mask: camera_2d.layers,
             },
             camera_3d: Camera3DDesc {
                 position: camera_3d.position,
@@ -57,6 +58,7 @@ impl FrameDesc {
                 fov_y_degrees: camera_3d.fov_y_degrees,
                 near: camera_3d.near,
                 far: camera_3d.far,
+                layer_mask: camera_3d.layers,
             },
             views,
             texture_entity_names,
@@ -183,6 +185,7 @@ fn meshes(
                 not_shadow_caster: world.get_component::<NotShadowCaster>(entity).is_some(),
                 not_shadow_receiver: world.get_component::<NotShadowReceiver>(entity).is_some(),
                 skin,
+                layer_bit: layer_bit(world, entity),
             })
         })
         .collect();
@@ -216,6 +219,14 @@ fn texture_entity_names(
         .collect()
 }
 
+fn layer_bit(world: &World, entity: Entity) -> u32 {
+    world
+        .get_component::<ViewLayer>(entity)
+        .copied()
+        .unwrap_or_default()
+        .bit()
+}
+
 fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<SpriteDesc> {
     let mut sprites: Vec<_> = world
         .query::<Sprite2D>()
@@ -233,6 +244,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
                     image: sprite.image,
                     region: sprite.region,
                     filter: sprite.filter,
+                    layer_bit: layer_bit(world, entity),
                 },
             ))
         })

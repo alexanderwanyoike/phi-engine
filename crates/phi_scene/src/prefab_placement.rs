@@ -32,6 +32,12 @@ pub enum PrefabPlacementError {
         #[source]
         source: crate::TextureCameraError,
     },
+    #[error("prefab {path}: {source}")]
+    ViewLayer {
+        path: String,
+        #[source]
+        source: crate::ViewLayerError,
+    },
     #[error("cannot place prefab {path}: {source}")]
     Lookup {
         path: String,
@@ -94,6 +100,18 @@ impl PreparedPrefab {
             crate::texture_link::validate_material_node(root, "root", textures).map_err(at)?;
         }
         Ok(())
+    }
+
+    pub(crate) fn validate_view_layers(
+        &self,
+        layers: &crate::ViewLayerNames,
+    ) -> Result<(), PrefabPlacementError> {
+        self.prefab
+            .validate_view_layers(layers)
+            .map_err(|source| PrefabPlacementError::ViewLayer {
+                path: self.path.as_str().to_owned(),
+                source,
+            })
     }
 
     pub(crate) fn prepare_attachments(
@@ -171,6 +189,11 @@ pub fn spawn_prefab(
         world
             .get_resource::<crate::RenderTextures>()
             .unwrap_or(&crate::RenderTextures::default()),
+    )?;
+    prepared.validate_view_layers(
+        world
+            .get_resource::<crate::ViewLayerNames>()
+            .unwrap_or(&crate::ViewLayerNames::default()),
     )?;
     let paths = prepared.asset_paths();
     let images = PreparedImages::new(world, prepared.sprite_files(), &paths)?;
