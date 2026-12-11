@@ -71,6 +71,16 @@ fn a_play_on_an_unknown_layer_names_the_layers() {
 }
 
 #[test]
+fn an_unknown_layer_comes_before_an_unknown_clip() {
+    let mut rig = Rig::new();
+    let error = rig.play(rig.on_layer("Fire", "upperBody")).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "The Animator has no layer upperBody. It has no layers."
+    );
+}
+
+#[test]
 fn a_clip_with_no_track_for_the_bones_of_the_layer_is_refused() {
     let mut rig = Rig::new();
     rig.set_layer(rig.layer("upperBody", &["Spine"], None))
