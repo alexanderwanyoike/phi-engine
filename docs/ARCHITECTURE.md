@@ -92,7 +92,7 @@ The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip lev
 
 `ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
 A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.
-The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`. A labelled material stores its base colour and emissive texture paths. Model placement resolves those paths to the typed image handles of the target asset store.
+The store exposes the default model at the file path. Explicit scene labels use `#Scene0`. Mesh labels use `#Mesh0/Primitive0`. Material labels use `#Material0`, and image labels use `#Texture0`. A labelled material stores its base colour and emissive texture paths. When the engine places a model, it uses those paths to get typed image handles from the target asset store.
 The loader reads external buffers and images as dependencies. It decodes buffer and image data URIs without a file read.
 Mesh indices are 32-bit. The loader calculates flat normals when normals are absent. MikkTSpace makes tangents when a normal texture needs them.
 Only triangle lists load. Morph targets, cameras and unsupported optional extensions give warnings. Unsupported required extensions prevent the load.
