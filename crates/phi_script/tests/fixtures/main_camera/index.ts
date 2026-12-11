@@ -26,7 +26,7 @@ class MainCameraProbe extends Component {
       }
       throw new Error(`${property} accepted invalid options.`);
     };
-    for (const options of ['bad', true, [], null]) {
+    for (const options of ['bad', true, [], null, new Date(), { wrong: 50 }]) {
       refuses(() => Camera.set2D(99, 99, options as unknown as Camera2DOptions), 'Camera.set2D');
       refuses(() => Camera.set3D(Vector3.Zero, Vector3.Up, options as unknown as Camera3DOptions), 'Camera.set3D');
     }

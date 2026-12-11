@@ -1,6 +1,6 @@
 import { Color, Vector3 } from 'phi-engine/math';
-import { TextureCamera2D, TextureCamera3D, ViewLayer, type RenderTextureName, type ViewLayerName, type TextureCamera2DOptions, type TextureCamera3DOptions } from 'phi-engine/render';
-import { Component, registerComponents } from 'phi-engine/scene';
+import { TextureCamera2D, TextureCamera3D, ViewLayer, type RenderTextureName, type ViewLayerName, type TextureCamera2DOptions, type TextureCamera3DOptions, type ClipPlane } from 'phi-engine/render';
+import { Component, registerComponents, type EntityBlueprint } from 'phi-engine/scene';
 
 function refuses(call: () => void, property: string): void {
   try {
@@ -35,6 +35,12 @@ class Lens3D extends Component {
     refuses(() => { lens.fovDegrees = 180; }, 'TextureCamera3D.fovDegrees');
     refuses(() => { lens.order = 2 ** 31; }, 'TextureCamera3D.order');
     refuses(() => { lens.clipPlane = { point: new Vector3(0, 0, 1), normal: Vector3.Zero }; }, 'TextureCamera3D.clipPlane');
+    for (const value of [null, false, 0, []]) {
+      for (const [field, kind] of [['textureCamera2d', 'TextureCamera2D'], ['textureCamera3d', 'TextureCamera3D'], ['viewLayer', 'ViewLayer']]) {
+        refuses(() => this.scene.spawn({ name: 'WrongView', [field]: value } as unknown as EntityBlueprint), kind);
+      }
+    }
+    refuses(() => { lens.clipPlane = undefined as unknown as ClipPlane; }, 'TextureCamera3D.clipPlane');
     refuses(() => { lens.clear = new Color(1e40, 0, 0); }, 'TextureCamera3D.clear');
     lens.target = 'map';
     lens.order = -10;

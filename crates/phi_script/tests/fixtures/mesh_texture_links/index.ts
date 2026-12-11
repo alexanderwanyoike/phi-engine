@@ -1,5 +1,5 @@
 import type { TextureLink } from 'phi-engine/render';
-import { Component, Mesh3D, registerComponents } from 'phi-engine/scene';
+import { Component, Mesh3D, registerComponents, type TextureMapping } from 'phi-engine/scene';
 
 class MeshTextureLinks extends Component {
   private updates = 0;
@@ -8,12 +8,19 @@ class MeshTextureLinks extends Component {
     const mesh = this.get(Mesh3D);
     if (
       !mesh ||
-      String(mesh.baseColorTexture) !== 'assets/models/triangle.glb#Texture0' ||
+      mesh.baseColorTexture !== 'assets/models/triangle.glb#Texture0' ||
       typeof mesh.emissiveTexture !== 'object' ||
       mesh.emissiveTexture?.renderTexture !== 'view' ||
       mesh.textureMapping !== 'screen'
     ) {
       throw new Error('The material texture links did not reach the script.');
+    }
+    try {
+      new Mesh3D({ textureMapping: null as unknown as TextureMapping });
+      throw new Error('The mesh accepted null texture mapping.');
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes('Mesh3D.textureMapping') ||
+          !error.message.includes('null') || !error.message.includes('such as')) throw error;
     }
     mesh.roughness = 0.75;
     mesh.baseColorTexture = mesh.baseColorTexture;
