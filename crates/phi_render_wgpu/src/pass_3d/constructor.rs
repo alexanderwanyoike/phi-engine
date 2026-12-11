@@ -166,6 +166,12 @@ impl Pass3D {
             (texture_format != scene_format).then(|| make_forward(texture_format, false));
 
         let meshes = MeshStore::new(device);
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let vertex_factory = super::game_vertex_pipelines::GameVertexFactory {
+            shadow: shadows.depth_layouts().clone(),
+            ao: crate::ambient_occlusion::available(shaders.level, &device.limits())
+                .then(|| main.scene_bindings.layouts.clone()),
+        };
 
         Self {
             sky_buf,
@@ -175,6 +181,7 @@ impl Pass3D {
             #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
             game_materials: super::game_material_pipelines::GameMaterialPipelines::new(
                 mesh_factory,
+                vertex_factory,
                 materials.layout.clone(),
                 scene_format,
                 texture_format,

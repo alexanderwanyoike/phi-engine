@@ -14,6 +14,13 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
+struct ShadowViewUniform {
+    view_proj: [[f32; 4]; 4],
+    size: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
 struct CascadeUniform {
     clip_from_world: [[f32; 4]; 4],
     atlas_origin: [f32; 2],
@@ -96,16 +103,18 @@ impl ShadowPass {
         let depth_layouts = [false, true].map(|skinned| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("phi_shadow_depth_layout"),
-                entries: &[uniform_entry::<[[f32; 4]; 4]>(wgpu::ShaderStages::VERTEX)]
-                    .into_iter()
-                    .chain(skinned.then(|| JointBuffer::layout_entry(level)))
-                    .collect::<Vec<_>>(),
+                entries: &[uniform_entry::<ShadowViewUniform>(
+                    wgpu::ShaderStages::VERTEX,
+                )]
+                .into_iter()
+                .chain(skinned.then(|| JointBuffer::layout_entry(level)))
+                .collect::<Vec<_>>(),
             })
         });
         let depth_buffers = std::array::from_fn(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("phi_shadow_depth_uniform"),
-                size: std::mem::size_of::<[[f32; 4]; 4]>() as u64,
+                size: std::mem::size_of::<ShadowViewUniform>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             })
@@ -118,39 +127,14 @@ impl ShadowPass {
                 skinned.then_some(joints),
             )
         });
-        let depth_pipelines = [0, 1].map(|variant| {
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shaders = sources.map(|source| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("phi_shadow_depth_shader"),
-                source: wgpu::ShaderSource::Wgsl(sources[variant].into()),
-            });
-            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("phi_shadow_depth_pipeline_layout"),
-                bind_group_layouts: &[Some(&depth_layouts[variant])],
-                immediate_size: 0,
-            });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("phi_shadow_depth_pipeline"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &vertices[..2 + variant],
-                    compilation_options: Default::default(),
-                },
-                fragment: None,
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: None,
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             })
         });
+        let depth_pipelines =
+            make_depth_pipelines(device, &shaders, &depth_layouts, vertices, None);
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("phi_shadow_compare"),
@@ -222,12 +206,7 @@ impl ShadowPass {
                         far: depth.end,
                         padding: [0.0; 2],
                     };
-                    queue.write_buffer(
-                        &self.depth_buffers[index],
-                        0,
-                        bytemuck::bytes_of(&clip_from_world),
-                    );
-                    self.slots.push(slot);
+                    self.write_view(queue, slot, clip_from_world);
                 }
                 uniform.cascade_count = self.slots.len() as u32;
             }
@@ -294,18 +273,27 @@ impl ShadowPass {
         projection: phi_core::Mat4,
     ) -> LocalMapUniform {
         let clip_from_world = projection.to_cols_array_2d();
-        queue.write_buffer(
-            &self.depth_buffers[self.slots.len()],
-            0,
-            bytemuck::bytes_of(&clip_from_world),
-        );
-        self.slots.push(slot);
+        self.write_view(queue, slot, clip_from_world);
         LocalMapUniform {
             clip_from_world,
             atlas_origin: slot.origin.map(|coordinate| coordinate as f32),
             slot_side: slot.side as f32,
             padding: 0.0,
         }
+    }
+
+    fn write_view(&mut self, queue: &wgpu::Queue, slot: ShadowSlot, view_proj: [[f32; 4]; 4]) {
+        let side = slot.side as f32;
+        let uniform = ShadowViewUniform {
+            view_proj,
+            size: [side, side, 0.0, 0.0],
+        };
+        queue.write_buffer(
+            &self.depth_buffers[self.slots.len()],
+            0,
+            bytemuck::bytes_of(&uniform),
+        );
+        self.slots.push(slot);
     }
 
     pub(crate) fn begin<'a>(
@@ -352,13 +340,19 @@ impl ShadowPass {
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
         offset: Option<u32>,
+        pipeline: Option<&wgpu::RenderPipeline>,
     ) {
         let variant = usize::from(offset.is_some());
-        pass.set_pipeline(&self.depth_pipelines[variant]);
+        pass.set_pipeline(pipeline.unwrap_or(&self.depth_pipelines[variant]));
         match offset {
             Some(offset) => pass.set_bind_group(0, &self.depth_groups[variant][index], &[offset]),
             None => pass.set_bind_group(0, &self.depth_groups[variant][index], &[]),
         }
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn depth_layouts(&self) -> &[wgpu::BindGroupLayout; 2] {
+        &self.depth_layouts
     }
 
     pub(crate) fn replace_skin_groups(&mut self, device: &wgpu::Device, joints: &JointBuffer) {
@@ -419,6 +413,49 @@ impl ShadowPass {
             self.size = size;
         }
     }
+}
+
+pub(crate) fn make_depth_pipelines(
+    device: &wgpu::Device,
+    shaders: &[wgpu::ShaderModule; 2],
+    depth_layouts: &[wgpu::BindGroupLayout; 2],
+    vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+    material: Option<&wgpu::BindGroupLayout>,
+) -> [wgpu::RenderPipeline; 2] {
+    [0, 1].map(|variant| {
+        let groups = [Some(&depth_layouts[variant]), None, None, material];
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_shadow_depth_pipeline_layout"),
+            bind_group_layouts: if material.is_some() {
+                &groups
+            } else {
+                &groups[..1]
+            },
+            immediate_size: 0,
+        });
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("phi_shadow_depth_pipeline"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shaders[variant],
+                entry_point: Some("vs_main"),
+                buffers: &vertices[..2 + variant],
+                compilation_options: Default::default(),
+            },
+            fragment: None,
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    })
 }
 
 fn depth_groups(

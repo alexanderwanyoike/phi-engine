@@ -9,10 +9,15 @@ use phi_scene::{GameMaterial, MaterialParams, TextureLink};
 
 use crate::game_shader::{compose_game_shader, ShaderUse};
 use crate::material_bindings::GameMaterialKey;
+use crate::mesh_draw::MeshCull;
 
 use super::forward_mesh::{ForwardMeshFactory, MeshForwardPipelines};
 use super::game_material_values::{
     material_bind_group_layout, GameMaterialGpuParams, PackedMaterialParams,
+};
+use super::{
+    game_vertex_pipelines::{GameVertexFactory, GameVertexPipelines},
+    DepthPass,
 };
 
 struct PipelineSet {
@@ -21,6 +26,7 @@ struct PipelineSet {
     parameters: MaterialShaderLayout,
     bind_layout: Option<wgpu::BindGroupLayout>,
     active_textures: [[bool; MaterialShaderLayout::TEXTURE_COUNT]; 2],
+    vertex: Option<GameVertexPipelines>,
 }
 
 struct CachedMaterial {
@@ -75,9 +81,10 @@ pub(super) struct MaterialBindingData<'a> {
 
 // Bevy 0.20.0 ExtendedMaterial (MIT or Apache 2.0) informs the shared forward layout.
 // See THIRD_PARTY.md.
-/// The cache warms all forward variants before draw. Materials with the same shader share them.
+/// Warm forward and vertex depth variants before draw. Materials with the same shader share them.
 pub(super) struct GameMaterialPipelines {
     factory: ForwardMeshFactory,
+    vertex_factory: GameVertexFactory,
     base_layout: wgpu::BindGroupLayout,
     main_format: wgpu::TextureFormat,
     texture_format: wgpu::TextureFormat,
@@ -93,6 +100,7 @@ pub(super) struct GameMaterialPipelines {
 impl GameMaterialPipelines {
     pub(super) fn new(
         factory: ForwardMeshFactory,
+        vertex_factory: GameVertexFactory,
         base_layout: wgpu::BindGroupLayout,
         main_format: wgpu::TextureFormat,
         texture_format: wgpu::TextureFormat,
@@ -101,6 +109,7 @@ impl GameMaterialPipelines {
     ) -> Self {
         Self {
             factory,
+            vertex_factory,
             base_layout,
             main_format,
             texture_format,
@@ -262,6 +271,9 @@ impl GameMaterialPipelines {
                 "parameter bindings must match on rigid and skinned meshes",
             ));
         }
+        let vertex_shaders = (rigid.has_vertex_hook() || skinned.has_vertex_hook())
+            .then(|| self.vertex_factory.compose(source, self.level, &parameters))
+            .transpose()?;
         // The composer checks WGSL. wgpu also checks the device limits and pipeline layout.
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let bind_layout = material_bind_group_layout(device, &parameters);
@@ -285,6 +297,10 @@ impl GameMaterialPipelines {
         let texture = (self.texture_format != self.main_format).then(|| {
             ForwardMeshFactory::make(device, &layouts, &shaders, self.texture_format, false)
         });
+        let vertex = vertex_shaders.map(|shaders| {
+            self.vertex_factory
+                .make(device, shaders, bind_layout.as_ref(), &self.base_layout)
+        });
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(ShaderError::at_file(source.path(), error.to_string()));
         }
@@ -294,6 +310,7 @@ impl GameMaterialPipelines {
             parameters,
             bind_layout,
             active_textures,
+            vertex,
         })
     }
 
@@ -324,9 +341,29 @@ impl GameMaterialPipelines {
         })
     }
 
-    pub(super) fn binding_data(&self, key: GameMaterialKey) -> Option<MaterialBindingData<'_>> {
+    pub(super) fn depth_pipeline(
+        &self,
+        key: GameMaterialKey,
+        pass: DepthPass,
+        cull: MeshCull,
+    ) -> Option<&wgpu::RenderPipeline> {
+        let (pipelines, _) = self.prepared(key)?;
+        pipelines.vertex.as_ref()?.pipeline(pass, key.skinned, cull)
+    }
+
+    pub(super) fn binding_data(
+        &self,
+        key: GameMaterialKey,
+        pass: Option<DepthPass>,
+    ) -> Option<MaterialBindingData<'_>> {
         let (pipelines, params) = self.prepared(key)?;
-        let active = pipelines.active_textures[usize::from(key.skinned)];
+        let active = match pass {
+            Some(pass) => pipelines
+                .vertex
+                .as_ref()?
+                .active_textures(pass, key.skinned)?,
+            None => pipelines.active_textures[usize::from(key.skinned)],
+        };
         Some(MaterialBindingData {
             layout: pipelines.bind_layout.as_ref()?,
             schema: &pipelines.parameters,
@@ -343,8 +380,9 @@ impl GameMaterialPipelines {
     pub(super) fn texture_links(
         &self,
         key: Option<GameMaterialKey>,
+        pass: Option<DepthPass>,
     ) -> [Option<TextureLink>; MaterialShaderLayout::TEXTURE_COUNT] {
-        key.and_then(|key| self.binding_data(key))
+        key.and_then(|key| self.binding_data(key, pass))
             .map_or([None; MaterialShaderLayout::TEXTURE_COUNT], |data| {
                 data.textures
             })

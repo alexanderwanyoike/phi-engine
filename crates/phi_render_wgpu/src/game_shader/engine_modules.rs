@@ -9,6 +9,10 @@ use wesl::{
 
 const MODULES: &[(&[&str], &str)] = &[
     (
+        &["material", "depth"],
+        include_str!("../shaders/material/depth.wesl"),
+    ),
+    (
         &["material", "forward"],
         include_str!("../shaders/material/forward.wesl"),
     ),
@@ -53,6 +57,7 @@ const MODULES: &[(&[&str], &str)] = &[
         &["shadow_uniform"],
         include_str!("../shaders/shadow_uniform.wesl"),
     ),
+    (&["view"], include_str!("../shaders/view.wesl")),
 ];
 
 pub(super) fn module_path(package: &str, components: &[&str]) -> ModulePath {

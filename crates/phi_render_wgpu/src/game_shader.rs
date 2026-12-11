@@ -6,6 +6,7 @@ mod hooks;
 
 use std::error::Error as _;
 
+pub use crate::pass_3d::DepthPass;
 pub use phi_render::ShaderError;
 use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
@@ -16,10 +17,11 @@ use diagnostics::{syntax_error, ShaderDiagnostics};
 use engine_modules::{module_path, ShaderResolver};
 use hooks::{GameHook, GameHooks};
 
-/// A forward mesh shader uses the rigid or skinned vertex layout.
+/// The mesh pipeline and its vertex layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderUse {
     Forward { skinned: bool },
+    Depth { pass: DepthPass, skinned: bool },
 }
 
 /// Validated WGSL that can make a mesh render pipeline.
@@ -28,6 +30,7 @@ pub struct ComposedShader {
     wgsl: String,
     material_layout: MaterialShaderLayout,
     active_textures: [bool; MaterialShaderLayout::TEXTURE_COUNT],
+    has_vertex_hook: bool,
 }
 
 impl ComposedShader {
@@ -41,6 +44,10 @@ impl ComposedShader {
 
     pub(crate) fn active_textures(&self) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
         self.active_textures
+    }
+
+    pub(crate) fn has_vertex_hook(&self) -> bool {
+        self.has_vertex_hook
     }
 }
 
@@ -65,9 +72,9 @@ fn active_syntax(
 }
 
 fn game_hooks(
-    shader: &GameShaderSource,
     syntax: &TranslationUnit,
     diagnostics: &ShaderDiagnostics<'_>,
+    use_: ShaderUse,
 ) -> Result<GameHooks, ShaderError> {
     let mut hooks = GameHooks::default();
     for declaration in &syntax.global_declarations {
@@ -76,15 +83,13 @@ fn game_hooks(
         };
         let name = function.ident.name();
         if let Some(hook) = GameHook::named(name.as_str()) {
+            if matches!(use_, ShaderUse::Depth { .. }) && !matches!(hook, GameHook::Vertex) {
+                continue;
+            }
             if function.parameters.len() != 1 || function.return_type.is_none() {
                 return Err(diagnostics.signature_error(hook));
             }
             hooks.enable(hook);
-        } else if name.as_str() == "vertex" {
-            return Err(ShaderError::at_file(
-                shader.path(),
-                "fn vertex is not supported yet. A game material can give surface and light hooks",
-            ));
         }
     }
     Ok(hooks)
@@ -116,16 +121,31 @@ pub fn compose_game_shader(
             "Basic uses the built-in material",
         ));
     }
-    let ShaderUse::Forward { skinned } = use_;
+    let (skinned, template, fragment, shadow_depth) = match use_ {
+        ShaderUse::Forward { skinned } => (
+            skinned,
+            "forward",
+            Some(crate::pass_3d::MESH_FORWARD_FRAGMENT),
+            false,
+        ),
+        ShaderUse::Depth {
+            pass: DepthPass::Shadow,
+            skinned,
+        } => (skinned, "depth", None, true),
+        ShaderUse::Depth {
+            pass: DepthPass::AmbientOcclusion,
+            skinned,
+        } => (skinned, "depth", Some("fs_ao_prepass"), false),
+    };
     let mut features = wesl::Features::new();
     features.set("full_level", level == RenderLevel::Full);
     features.set("skinned", skinned);
-    features.set("shadow_depth", false);
+    features.set("shadow_depth", shadow_depth);
 
     let syntax = active_syntax(shader, &features)?;
     let diagnostics = ShaderDiagnostics::new(shader, &syntax);
     wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
-    let hooks = game_hooks(shader, &syntax, &diagnostics)?;
+    let hooks = game_hooks(&syntax, &diagnostics, use_)?;
     let resolver = ShaderResolver::new(shader, hooks.shim());
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
@@ -150,7 +170,7 @@ pub fn compose_game_shader(
     // Parameter declarations are part of the file schema even when a hook does not use them.
     compiler.options.strip = !bindings || hooks.is_empty();
     let composed = compiler
-        .compile_module(&module_path("phi", &["material", "forward"]))
+        .compile_module(&module_path("phi", &["material", template]))
         .map_err(|error| diagnostics.composition_error(error))?;
     let wgsl = composed.to_string();
     let map = composed.sourcemap.as_ref();
@@ -162,7 +182,10 @@ pub fn compose_game_shader(
     Ok(ComposedShader {
         wgsl,
         material_layout,
-        active_textures: crate::material_reflection::active_forward_textures(&module, &info),
+        active_textures: crate::material_reflection::active_material_textures(
+            &module, &info, fragment,
+        ),
+        has_vertex_hook: hooks.vertex,
     })
 }
 

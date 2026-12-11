@@ -3,16 +3,17 @@ use std::collections::BTreeSet;
 use naga::{AddressSpace, ImageClass, ImageDimension, Scalar, ScalarKind, TypeInner, VectorSize};
 use phi_render::{MaterialParamSlot, MaterialShaderLayout, MaterialUniformType};
 
-use crate::pass_3d::{MESH_FORWARD_FRAGMENT, MESH_FORWARD_VERTEX};
+use crate::pass_3d::MESH_FORWARD_VERTEX;
 
 pub(crate) struct MaterialReflectionError {
     pub(crate) declaration: String,
     pub(crate) message: String,
 }
 
-pub(crate) fn active_forward_textures(
+pub(crate) fn active_material_textures(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
+    fragment: Option<&str>,
 ) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
     let mut slots = [false; MaterialShaderLayout::TEXTURE_COUNT];
     for (handle, variable) in module.global_variables.iter() {
@@ -30,11 +31,12 @@ pub(crate) fn active_forward_textures(
                 .iter()
                 .enumerate()
                 .any(|(index, entry)| {
-                    matches!(
-                        (entry.stage, entry.name.as_str()),
-                        (naga::ShaderStage::Vertex, MESH_FORWARD_VERTEX)
-                            | (naga::ShaderStage::Fragment, MESH_FORWARD_FRAGMENT)
-                    ) && !info.get_entry_point(index)[handle].is_empty()
+                    let selected = match entry.stage {
+                        naga::ShaderStage::Vertex => entry.name == MESH_FORWARD_VERTEX,
+                        naga::ShaderStage::Fragment => fragment == Some(entry.name.as_str()),
+                        _ => false,
+                    };
+                    selected && !info.get_entry_point(index)[handle].is_empty()
                 });
         }
     }

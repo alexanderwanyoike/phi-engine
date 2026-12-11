@@ -8,7 +8,10 @@ use crate::material_bindings::{
 };
 use crate::RenderError;
 
-use super::game_material_pipelines::{GameMaterialPipelines, MaterialBindingData};
+use super::{
+    game_material_pipelines::{GameMaterialPipelines, MaterialBindingData},
+    DepthPass,
+};
 
 type ParameterViews<T> = [Option<T>; MaterialShaderLayout::TEXTURE_COUNT];
 
@@ -45,7 +48,7 @@ impl GameMaterialGroup {
 }
 
 pub(super) struct GameMaterialGroups {
-    groups: HashMap<DrawMaterial, GameMaterialGroup>,
+    groups: HashMap<(DrawMaterial, Option<DepthPass>), GameMaterialGroup>,
     black: wgpu::TextureView,
     sampler: wgpu::Sampler,
 }
@@ -75,14 +78,15 @@ impl GameMaterialGroups {
         textures: &FrameTextures<'_>,
         base: &MaterialBindings,
         game: &GameMaterialPipelines,
-        materials: impl Iterator<Item = DrawMaterial>,
+        materials: impl Iterator<Item = (DrawMaterial, Option<DepthPass>)>,
     ) -> Result<(), RenderError> {
         let mut used = HashSet::new();
-        for material in materials {
-            let Some(data) = material.game.and_then(|key| game.binding_data(key)) else {
+        for (material, pass) in materials {
+            let Some(data) = material.game.and_then(|key| game.binding_data(key, pass)) else {
                 continue;
             };
-            if !used.insert(material) {
+            let key = (material, pass);
+            if !used.insert(key) {
                 continue;
             }
             let base_map = sample_texture(
@@ -112,7 +116,7 @@ impl GameMaterialGroups {
             }
             if self
                 .groups
-                .get(&material)
+                .get(&key)
                 .is_some_and(|cached| cached.matches(&data, [base_map, emissive_map], &views))
             {
                 continue;
@@ -142,7 +146,7 @@ impl GameMaterialGroups {
                 entries: &entries,
             });
             self.groups.insert(
-                material,
+                key,
                 GameMaterialGroup {
                     group,
                     layout: data.layout.clone(),
@@ -157,7 +161,11 @@ impl GameMaterialGroups {
         Ok(())
     }
 
-    pub(super) fn get(&self, material: DrawMaterial) -> Option<&wgpu::BindGroup> {
-        self.groups.get(&material).map(|group| &group.group)
+    pub(super) fn get(
+        &self,
+        material: DrawMaterial,
+        pass: Option<DepthPass>,
+    ) -> Option<&wgpu::BindGroup> {
+        self.groups.get(&(material, pass)).map(|group| &group.group)
     }
 }

@@ -142,10 +142,19 @@ pub(crate) struct DrawMaterial {
 impl DrawMaterial {
     pub(crate) fn for_mesh(frame: &FrameDesc, mesh: &MeshInstanceDesc, visible: bool) -> Self {
         Self {
-            maps: MaterialMaps::from(mesh.material),
-            game: visible
-                .then(|| GameMaterialKey::for_mesh(frame, mesh))
-                .flatten(),
+            maps: if visible {
+                mesh.material.into()
+            } else {
+                MaterialMaps::default()
+            },
+            game: GameMaterialKey::for_mesh(frame, mesh),
+        }
+    }
+
+    pub(crate) fn for_shadow(self) -> Self {
+        Self {
+            maps: MaterialMaps::default(),
+            ..self
         }
     }
 }

@@ -33,7 +33,7 @@ pub(super) fn material_bind_group_layout(
 ) -> Option<wgpu::BindGroupLayout> {
     let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
+        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
         ty,
         count: None,
     };

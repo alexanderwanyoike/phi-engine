@@ -1,21 +1,6 @@
 import super::super::mesh_vertex::MeshVertexIn;
+import super::super::view::clip_from_world;
 import super::vertex::material_vertex;
-
-struct Scene3DUniform {
-    view_proj: mat4x4<f32>,
-    camera_pos: vec4<f32>,
-    sun_dir_intensity: vec4<f32>, // xyz direction (pointing toward scene), w intensity
-    sun_color: vec4<f32>,
-    sky_ambient: vec4<f32>,
-    ground_ambient: vec4<f32>,
-    fog_color: vec4<f32>,
-    fog_params: vec4<f32>, // x: density
-    sky_light: vec4<f32>, // intensity, sin, cos, last mip
-    view_size_time: vec4<f32>, // xy: view width and height, z: game time in seconds
-};
-
-@group(0) @binding(0)
-var<uniform> scene: Scene3DUniform;
 
 struct InstanceIn {
     @location(2) model_0: vec4<f32>,
@@ -47,7 +32,7 @@ struct VertexOut {
 
 fn mesh_vertex(v: MeshVertexIn, inst: InstanceIn) -> VertexOut {
     let model = mat4x4<f32>(inst.model_0, inst.model_1, inst.model_2, inst.model_3);
-    let vertex = material_vertex(v, model, scene.view_proj);
+    let vertex = material_vertex(v, model, clip_from_world());
 
     var out: VertexOut;
     out.clip_pos = vertex.clip;

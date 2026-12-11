@@ -1,7 +1,8 @@
 use crate::mesh_store::MeshStore;
 use bytemuck::{Pod, Zeroable};
 use phi_render::{
-    FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc, MAX_FRAME_LIGHTS,
+    FrameDesc, LightList, MaterialShaderLayout, RenderLevel, SkinningWarnings, ViewCamera,
+    ViewDesc, MAX_FRAME_LIGHTS,
 };
 
 use crate::ambient_occlusion::AoPass;
@@ -23,6 +24,14 @@ use crate::local_light_gpu::LocalLightGpu;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub(crate) const MESH_FORWARD_VERTEX: &str = "vs_main";
 pub(crate) const MESH_FORWARD_FRAGMENT: &str = "fs_main";
+
+/// The view and outputs of a mesh depth shader.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DepthPass {
+    Shadow,
+    AmbientOcclusion,
+}
+
 pub(crate) use crate::mesh_draw::MeshDrawRange;
 use crate::mesh_draw::{MeshBatches, MeshViewFilter};
 
@@ -84,6 +93,8 @@ mod game_material_groups;
 mod game_material_pipelines;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 mod game_material_values;
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+mod game_vertex_pipelines;
 mod view_resources;
 
 struct ForwardPipelines {
@@ -236,7 +247,8 @@ impl Pass3D {
                 |index, mesh| {
                     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
                     let extra = game_materials.texture_links(
-                        crate::material_bindings::DrawMaterial::for_mesh(frame, mesh, true).game,
+                        crate::material_bindings::GameMaterialKey::for_mesh(frame, mesh),
+                        None,
                     );
                     #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
                     let extra = [];
@@ -283,23 +295,48 @@ impl Pass3D {
             .iter()
             .chain(prepared.textures.values().flat_map(|view| &view.ranges))
             .filter(|draw| draw.pass.visible);
-        for range in ranges.clone() {
-            let material = range.pass.material;
-            for link in [material.maps.base, material.maps.emissive]
+        let forward = ranges.clone().map(|draw| (draw.pass.material, None));
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let materials = forward.chain(
+            prepared
+                .main
+                .iter()
+                .filter(|draw| draw.pass.material.game.is_some())
+                .flat_map(|draw| {
+                    let material = draw.pass.material;
+                    [
+                        (self.shadows.slot_count() > 0 && !draw.casters.is_empty())
+                            .then(|| (material.for_shadow(), Some(DepthPass::Shadow))),
+                        (self.ao.as_ref().is_some_and(AoPass::is_active)
+                            && draw.pass.visible
+                            && !draw.pass.transparent)
+                            .then_some((material, Some(DepthPass::AmbientOcclusion))),
+                    ]
+                    .into_iter()
+                    .flatten()
+                }),
+        );
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+        let materials = forward;
+        for (material, pass) in materials.clone() {
+            let maps = if pass.is_some() {
+                [None; 2]
+            } else {
+                [material.maps.base, material.maps.emissive]
+            };
+            for link in maps
                 .into_iter()
-                .chain(self.material_texture_links(material.game))
-                .flatten()
+                .chain(self.material_texture_links(material.game, pass))
             {
-                let TextureLink::Image(handle) = link else {
-                    continue;
-                };
-                textures.images.upload(
-                    device,
-                    queue,
-                    &frame.assets.images,
-                    handle,
-                    ImageColorSpace::Srgb,
-                )?;
+                if let Some(TextureLink::Image(handle)) = link {
+                    textures.images.upload(
+                        device,
+                        queue,
+                        &frame.assets.images,
+                        handle,
+                        ImageColorSpace::Srgb,
+                    )?;
+                }
             }
         }
         #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
@@ -308,7 +345,7 @@ impl Pass3D {
             textures,
             &self.materials,
             &self.game_materials,
-            ranges.clone().map(|draw| draw.pass.material),
+            materials,
         )?;
         self.materials.prepare(
             device,
@@ -406,7 +443,20 @@ impl Pass3D {
                 self.shadows.set_slot(&mut pass, index);
                 pass.set_vertex_buffer(1, self.main.instance_buf.slice(..));
                 for draw in draw_ranges.iter().filter(|draw| !draw.casters.is_empty()) {
-                    self.shadows.bind_draw(&mut pass, index, draw.joint_offset);
+                    let game = self.vertex_draw(
+                        draw.pass.material.for_shadow(),
+                        DepthPass::Shadow,
+                        draw.pass.cull,
+                    );
+                    self.shadows.bind_draw(
+                        &mut pass,
+                        index,
+                        draw.joint_offset,
+                        game.as_ref().map(|game| game.pipeline),
+                    );
+                    if let Some(group) = game.and_then(|game| game.material) {
+                        pass.set_bind_group(MaterialShaderLayout::GROUP, group, &[]);
+                    }
                     self.draw_mesh(&mut pass, draw, &draw.casters);
                 }
             }
@@ -425,12 +475,21 @@ impl Pass3D {
                     .iter()
                     .filter(|draw| draw.pass.visible && !draw.pass.transparent)
                 {
-                    if let Some(pipeline) =
+                    if let Some(default) =
                         ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())
                     {
-                        pass.set_pipeline(pipeline);
+                        let game = self.vertex_draw(
+                            draw.pass.material,
+                            DepthPass::AmbientOcclusion,
+                            draw.pass.cull,
+                        );
+                        pass.set_pipeline(game.as_ref().map_or(default, |game| game.pipeline));
                         self.main.scene_bindings.bind(&mut pass, draw.joint_offset);
-                        self.materials.bind(&mut pass, draw.pass.material.maps);
+                        if let Some(group) = game.and_then(|game| game.material) {
+                            pass.set_bind_group(MaterialShaderLayout::GROUP, group, &[]);
+                        } else {
+                            self.materials.bind(&mut pass, draw.pass.material.maps);
+                        }
                         self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
                     }
                 }

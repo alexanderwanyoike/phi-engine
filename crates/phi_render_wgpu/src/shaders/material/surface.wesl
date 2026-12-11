@@ -1,4 +1,5 @@
-import super::mesh::{VertexOut, scene};
+import super::super::view::scene;
+import super::mesh::VertexOut;
 
 @group(3) @binding(0) var base_color_texture: texture_2d<f32>;
 @group(3) @binding(1) var base_color_sampler: sampler;
