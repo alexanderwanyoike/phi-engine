@@ -402,6 +402,8 @@ The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeE
 
 The `baseColorTexture` and `emissiveTexture` properties take a `TextureLink<'material'>` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
+A scene mesh can have a game material file. Scripts cannot read or change that path in protocol 31. A script change to the mesh factors, maps or source keeps its material file.
+
 ```ts
 import { Color } from 'phi-engine/math';
 import { Component, Mesh3D } from 'phi-engine/scene';

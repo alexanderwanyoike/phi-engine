@@ -375,7 +375,7 @@ The rasterizer starts from the Phi CPU renderer spike. Interpolation of world po
 
 The shader sources in `crates/phi_render_wgpu/src/shaders` use WESL ([ADR 0008](adr/0008-wesl-shader-composer.md)). Cargo runs `build.rs` when the shader sources change. WESL composes each pass for the Full and Standard levels. The `full_level` flag selects the level. Naga parses and validates each result before the build can finish.
 
-The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler is a build dependency only. The web dependency check refuses it as a runtime dependency of `phi_web`.
+The levels share the shading and color-grading functions. WESL includes the tone map in the Standard scene shaders and in the Full post-process shader. The renderer selects the generated WGSL of the active GPU level. The WESL compiler composes engine shaders at build time. On the desktop, the `shader-composer` feature also lets the renderer compose game materials. The web dependency check refuses the composer as a runtime dependency of `phi_web`.
 
 The workspace needs Rust 1.97.1 or newer.
 
@@ -389,7 +389,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes on that renderer, so a scene change or a change to bloom does not need a new pipeline.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. A game material needs its own forward pipelines when the renderer gets its asset.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -444,7 +444,40 @@ Cargo composes `material/forward.wesl` and `material/depth.wesl` for Full and St
 - Each light that reaches the surface has one call to the light hook. Its input has the light colour times intensity, distance and cone falloff, shadow visibility and the normal-light dot product. The default hook calculates the diffuse and specular terms with these factors. The forward pass adds both terms, then adds indirect light, emissive light and fog as before.
 - The shadow and AO passes do not call the surface hook. The AO pass still tests the base colour map and alpha cutoff.
 
-The built-in material uses these templates on both GPU levels. Basic keeps its existing CPU material. No game shader files load yet.
+The built-in material uses these templates on both GPU levels. Basic keeps its existing CPU material.
+
+### Game surface shaders on the desktop
+
+A game can put a material in `assets/materials/green.mat`:
+
+```json
+{
+  "kind": "mesh",
+  "shader": "assets/shaders/green.wesl"
+}
+```
+
+The `.mat` file names a WESL file in the assets folder. The file has no part label. The mesh in a scene or prefab can set `material.file` to `"assets/materials/green.mat"`. It keeps its material factors and maps. A mesh with no file uses the built-in material.
+
+The game file can import the surface types and supply a function:
+
+```wgsl
+import phi::material::hooks::{Surface, SurfaceInput};
+
+fn surface(input: SurfaceInput) -> Surface {
+    var s = input.surface;
+    s.albedo = vec4<f32>(0.1, 0.6, 0.3, 1.0);
+    return s;
+}
+```
+
+The surface function runs after the built-in material applies its texture maps. A file with no surface function uses the default. The vertex and light hooks still use the defaults. Game bindings, other hooks and extra passes are not available yet.
+
+On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer. The material file is part of the visible mesh batch key. The shadow and AO pipelines still use the built-in hooks.
+
+If the shader has a syntax or type error, the renderer uses the built-in material for that mesh and logs the error. The message gives the game file and the original line or function. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state of each material. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
+
+When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
 
 ## Scene Environment
 
@@ -545,7 +578,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. `scene.export` writes version 19. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds the optional mesh material file path. Older scenes keep the built-in material. `scene.export` writes version 20. A scene with a later version gives an error.
 
 #### Model nodes
 

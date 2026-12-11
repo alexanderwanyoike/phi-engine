@@ -19,6 +19,8 @@ struct CachedMaterial {
     pipelines: Result<PipelineSet, ShaderError>,
 }
 
+// Bevy 0.20.0 ExtendedMaterial (MIT or Apache 2.0) informs the shared forward layout.
+// See THIRD_PARTY.md.
 /// The cache warms all forward variants before draw, once for each loaded asset version.
 pub(super) struct GameMaterialPipelines {
     factory: ForwardMeshFactory,
