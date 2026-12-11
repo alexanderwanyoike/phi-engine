@@ -211,12 +211,16 @@ fn texture_entity_names(
     meshes: &[MeshInstanceDesc],
     sprites: &[SpriteDesc],
 ) -> HashMap<Entity, String> {
+    if views.is_empty() {
+        return HashMap::new();
+    }
     views
         .iter()
         .map(|view| view.entity)
         .chain(meshes.iter().filter_map(|mesh| {
-            mesh.material.render_texture_links().next()?;
-            mesh.entity
+            let has_texture = mesh.material.render_texture_links().next().is_some()
+                || mesh.material.file.is_some();
+            has_texture.then_some(mesh.entity).flatten()
         }))
         .chain(sprites.iter().filter_map(|sprite| {
             matches!(sprite.image, Some(phi_scene::TextureLink::Render(_)))
