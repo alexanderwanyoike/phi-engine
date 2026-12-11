@@ -1,11 +1,17 @@
 use phi_core::{Entity, Vec3, World};
-use phi_scene::{GlobalTransform3D, RenderTextures, TextureCamera3D};
+use phi_scene::{
+    GlobalTransform2D, GlobalTransform3D, RenderTextures, TextureCamera2D, TextureCamera3D,
+};
 
-use crate::{Camera3DDesc, RenderTextureDesc, ViewClipPlane, ViewDesc};
+use crate::{
+    Camera2DDesc, Camera3DDesc, RenderTextureDesc, TextureView3D, ViewCamera, ViewClipPlane,
+    ViewDesc,
+};
 
 pub(crate) fn texture_views(
     world: &World,
-    transform: fn(&World, Entity) -> Option<GlobalTransform3D>,
+    transform_2d: fn(&World, Entity) -> Option<GlobalTransform2D>,
+    transform_3d: fn(&World, Entity) -> Option<GlobalTransform3D>,
 ) -> Vec<ViewDesc> {
     let mut views: Vec<_> = world
         .query::<TextureCamera3D>()
@@ -16,7 +22,7 @@ pub(crate) fn texture_views(
                 tracing::warn!(?entity, %error, "Skip texture camera");
                 return None;
             }
-            let GlobalTransform3D(affine) = transform(world, entity)?;
+            let GlobalTransform3D(affine) = transform_3d(world, entity)?;
             let position = affine.translation.into();
             let forward = affine.transform_vector3(Vec3::NEG_Z).try_normalize()?;
             let up = affine.transform_vector3(Vec3::Y).try_normalize()?;
@@ -47,12 +53,38 @@ pub(crate) fn texture_views(
                 entity,
                 target: camera.target,
                 order: camera.order,
-                camera: description,
-                clear: camera.clear,
-                clip_plane,
+                camera: ViewCamera::ThreeD(TextureView3D {
+                    camera: description,
+                    clear: camera.clear,
+                    clip_plane,
+                }),
             })
         })
         .collect();
+    views.extend(
+        world
+            .query::<TextureCamera2D>()
+            .into_iter()
+            .filter(|(_, camera)| camera.active)
+            .filter_map(|(entity, camera)| {
+                if let Err(error) = camera.validate_projection() {
+                    tracing::warn!(?entity, %error, "Skip texture camera");
+                    return None;
+                }
+                let position = transform_2d(world, entity)?.affine.translation;
+                Some(ViewDesc {
+                    entity,
+                    target: camera.target,
+                    order: camera.order,
+                    camera: ViewCamera::TwoD(Camera2DDesc {
+                        position,
+                        half_height: camera.half_height,
+                        clear_color: camera.clear_color,
+                        layer_mask: camera.layers,
+                    }),
+                })
+            }),
+    );
     views.sort_by_key(|view| (view.order, view.entity.to_u64()));
     views
 }

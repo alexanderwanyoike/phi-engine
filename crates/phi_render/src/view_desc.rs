@@ -1,20 +1,33 @@
 use phi_core::Entity;
 use phi_scene::{CameraClear, RenderTextureId, RenderTextureSize};
 
-use crate::{Camera3DDesc, CameraProjection, ClipProjectionError, ViewClipPlane};
+use crate::{Camera2DDesc, Camera3DDesc, CameraProjection, ClipProjectionError, ViewClipPlane};
 
-/// One active 3D texture view, after the extract step.
+/// One active texture view, after the extract step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewDesc {
     pub entity: Entity,
     pub target: RenderTextureId,
     pub order: i32,
+    pub camera: ViewCamera,
+}
+
+/// The draw type and camera data for one texture view.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ViewCamera {
+    TwoD(Camera2DDesc),
+    ThreeD(TextureView3D),
+}
+
+/// The perspective and clear settings of a 3D texture view.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextureView3D {
     pub camera: Camera3DDesc,
     pub clear: CameraClear,
     pub clip_plane: Option<ViewClipPlane>,
 }
 
-impl ViewDesc {
+impl TextureView3D {
     /// Calculates the perspective for the target, with the optional oblique near plane.
     ///
     /// # Errors

@@ -1,6 +1,8 @@
 use crate::mesh_store::MeshStore;
 use bytemuck::{Pod, Zeroable};
-use phi_render::{FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewDesc, MAX_FRAME_LIGHTS};
+use phi_render::{
+    FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc, MAX_FRAME_LIGHTS,
+};
 
 use crate::ambient_occlusion::AoPass;
 use crate::lighting_bindings::LightingBindings;
@@ -83,7 +85,9 @@ pub(crate) struct PreparedViews {
 }
 
 pub(crate) struct PreparedTextureView {
-    pub(crate) view: ViewDesc,
+    pub(crate) entity: Entity,
+    pub(crate) target: phi_scene::RenderTextureId,
+    pub(crate) clear: CameraClear,
     ranges: Vec<MeshDrawRange>,
 }
 
@@ -103,8 +107,11 @@ impl Pass3D {
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
-        self.views
-            .retain(|entity, _| views.iter().any(|view| view.entity == *entity));
+        self.views.retain(|entity, _| {
+            views
+                .iter()
+                .any(|view| view.entity == *entity && matches!(view.camera, ViewCamera::ThreeD(_)))
+        });
     }
 
     pub(crate) fn prepare(
@@ -192,8 +199,11 @@ impl Pass3D {
             textures: Vec::with_capacity(frame.views.len()),
         };
         for view in &frame.views {
+            let ViewCamera::ThreeD(camera) = view.camera else {
+                continue;
+            };
             let (width, height) = targets.get(view.target)?.size();
-            let projection = match view.projection(width as f32 / height as f32) {
+            let projection = match camera.projection(width as f32 / height as f32) {
                 Ok(projection) => projection,
                 Err(error) => {
                     tracing::warn!(entity = ?view.entity, %error, "Skip texture camera");
@@ -207,7 +217,7 @@ impl Pass3D {
                 &light_lists,
                 &mut self.skin_warnings,
                 MeshViewFilter {
-                    mask: view.camera.layer_mask,
+                    mask: camera.camera.layer_mask,
                     include_shadow_casters: false,
                 },
                 |index, mesh| !self.feedback.skip_mesh(frame, view, index, mesh),
@@ -223,7 +233,7 @@ impl Pass3D {
             });
             let uniform = Scene3DUniform {
                 view_proj: projection.view_projection().to_cols_array_2d(),
-                camera_pos: view.camera.position.extend(1.0).to_array(),
+                camera_pos: camera.camera.position.extend(1.0).to_array(),
                 view_size: [width as f32, height as f32, 0.0, 0.0],
                 ..uniform
             };
@@ -236,7 +246,9 @@ impl Pass3D {
                 &batches,
             );
             prepared.textures.push(PreparedTextureView {
-                view: *view,
+                entity: view.entity,
+                target: view.target,
+                clear: camera.clear,
                 ranges: batches.ranges,
             });
         }
@@ -299,12 +311,12 @@ impl Pass3D {
             rpass,
             &view.ranges,
             ViewDraw {
-                buffers: &self.views[&view.view.entity],
+                buffers: &self.views[&view.entity],
                 pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
                 lighting: &self.lighting.texture_group,
                 forward,
                 samples: Msaa::Off,
-                sky: view.view.clear == CameraClear::Sky,
+                sky: view.clear == CameraClear::Sky,
             },
         );
     }

@@ -90,6 +90,6 @@ pub use tonemap::{map_tone, PBR_NEUTRAL_LICENSE, TONY_LUT_BYTES, TONY_LUT_LICENS
 pub use ui_frame_desc::UiFrameDesc;
 pub use ui_overlay_desc::UiOverlayDesc;
 pub use view_clip_plane::{ClipProjectionError, ViewClipPlane};
-pub use view_desc::{RenderTextureDesc, ViewDesc};
+pub use view_desc::{RenderTextureDesc, TextureView3D, ViewCamera, ViewDesc};
 pub use window_mode::WindowMode;
 pub use with_frame::{with_current_frame, with_frame};

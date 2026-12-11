@@ -1,5 +1,5 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, Vec4, World};
-use phi_render::FrameDesc;
+use phi_render::{FrameDesc, TextureView3D, ViewCamera};
 use phi_scene::{
     set_parent, ClipPlane, KeepTransform, RenderTextureSize, RenderTextures, TextureCamera3D,
 };
@@ -23,11 +23,18 @@ fn camera(plane: Option<ClipPlane>) -> (World, Entity) {
     (world, entity)
 }
 
+fn three_d(frame: &FrameDesc) -> TextureView3D {
+    let ViewCamera::ThreeD(view) = frame.views[0].camera else {
+        panic!("expected a 3D view");
+    };
+    view
+}
+
 #[test]
 fn a_view_without_a_clip_plane_keeps_the_original_projection() {
     let (world, _) = camera(None);
     let frame = FrameDesc::extract(&world);
-    let view = &frame.views[0];
+    let view = three_d(&frame);
     assert_eq!(view.projection(1.5).unwrap(), view.camera.projection(1.5));
 }
 
@@ -50,7 +57,7 @@ fn a_world_plane_maps_to_depth_zero_and_keeps_the_opposite_far_corner() {
     );
     set_parent(&mut world, entity, Some(parent), KeepTransform::Local).unwrap();
     let frame = FrameDesc::extract(&world);
-    let view = &frame.views[0];
+    let view = three_d(&frame);
 
     for aspect in [0.5, 1.5, 2.0] {
         let base = view.camera.projection(aspect);
@@ -100,7 +107,7 @@ fn a_plane_beyond_the_far_distance_cannot_make_an_oblique_projection() {
         .unwrap()
         .far = 10.0;
     let frame = FrameDesc::extract(&world);
-    assert!(frame.views[0].projection(1.5).is_err());
+    assert!(three_d(&frame).projection(1.5).is_err());
 }
 
 #[test]
@@ -110,7 +117,7 @@ fn an_axis_aligned_plane_moves_the_near_distance() {
         normal: Vec3::NEG_Z,
     }));
     let frame = FrameDesc::extract(&world);
-    let view = &frame.views[0];
+    let view = three_d(&frame);
     let expected = phi_core::Mat4::perspective_rh(
         view.camera.fov_y_degrees.to_radians(),
         1.5,

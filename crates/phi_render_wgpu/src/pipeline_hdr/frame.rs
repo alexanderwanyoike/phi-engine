@@ -143,8 +143,8 @@ impl HdrPipeline {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
             self.pass_3d.update_sky_light(&mut encoder);
             for view in &views.textures {
-                let target = self.render_textures.get(view.view.target)?;
-                let clear = match view.view.clear {
+                let target = self.render_textures.get(view.target)?;
+                let clear = match view.clear {
                     phi_scene::CameraClear::Sky => wgpu::Color::BLACK,
                     phi_scene::CameraClear::Color(color) => wgpu::Color {
                         r: color.r as f64,

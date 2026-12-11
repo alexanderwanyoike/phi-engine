@@ -41,7 +41,7 @@ impl FrameDesc {
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
-        let views = crate::texture_view_extract::texture_views(world, transform_3d);
+        let views = crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
         let texture_entity_names = texture_entity_names(world, &views, &meshes);
         Self {
             assets,

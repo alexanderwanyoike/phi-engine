@@ -1,5 +1,5 @@
 use phi_core::{Entity, Quat, Transform3D, Vec3, World};
-use phi_render::FrameDesc;
+use phi_render::{FrameDesc, ViewCamera};
 use phi_scene::{set_parent, KeepTransform, RenderTextureSize, RenderTextures, TextureCamera3D};
 
 #[test]
@@ -53,6 +53,9 @@ fn texture_views_take_world_transforms_and_draw_in_camera_order() {
     );
     let view = &frame.views[0];
     assert_eq!(view.target, target);
+    let ViewCamera::ThreeD(view) = view.camera else {
+        panic!("expected a 3D view");
+    };
     assert!((view.camera.position - Vec3::new(6.0, 3.0, 2.0)).length() < 0.0001);
     assert!((view.camera.target - view.camera.position + Vec3::X).length() < 0.0001);
     assert!((view.camera.up - Vec3::Y).length() < 0.0001);
