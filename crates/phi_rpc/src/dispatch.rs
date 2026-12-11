@@ -1,8 +1,8 @@
 use phi_core::{App, Time, Vec2};
 use phi_input::{InputPhase, InputSnapshot, InputState};
 use phi_render::{
-    with_current_frame, DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings,
-    RenderInfo, RenderLevel, RenderPreference, RenderSettings,
+    DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo,
+    RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
@@ -19,14 +19,8 @@ use crate::graphics_status::GraphicsStatus;
 use crate::project_folder::ProjectFolder;
 use crate::{validate_rpc_params, RpcErrorObject};
 
+mod capture;
 mod render_textures;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CaptureArgs {
-    #[serde(default = "default_capture_name")]
-    file_name: String,
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -39,10 +33,6 @@ struct RenderLevelArgs {
 struct ShadowMarkerArgs {
     id: u64,
     patch: Map<String, Value>,
-}
-
-fn default_capture_name() -> String {
-    "viewport.png".to_string()
 }
 
 /// A request with no params can still use the default of each value.
@@ -445,44 +435,7 @@ impl RpcDispatcher {
                 }
                 self.render_stats(app)
             }
-            "render.capture" => {
-                let params = object_params(params);
-                let args: CaptureArgs = serde_json::from_value(params)
-                    .map_err(|e| format!("invalid capture args: {e}"))?;
-                let mut preference = app.world.resource_or_default::<RenderSettings>().level;
-                let is_headless =
-                    self.owns_render_info || app.world.get_resource::<RenderInfo>().is_none();
-                if !is_headless
-                    && app
-                        .world
-                        .get_resource::<RenderInfo>()
-                        .is_some_and(|info| info.level == RenderLevel::Basic)
-                {
-                    preference = RenderPreference::Basic;
-                }
-                let png = self.capture_png(preference, |renderer| {
-                    with_current_frame(&mut app.world, |frame, fonts| {
-                        renderer.render_to_png_bytes(frame, fonts)
-                    })
-                })?;
-                let renderer = self.ensure_renderer(preference)?;
-                let (width, height) = renderer.dimensions();
-                if is_headless {
-                    app.world.insert_resource(renderer.info());
-                    app.world.insert_resource(renderer.frame_stats());
-                    self.owns_render_info = true;
-                }
-                let out_path = self
-                    .project
-                    .save_capture(&args.file_name, &png)
-                    .map_err(|e| e.to_string())?;
-                Ok(json!({
-                    "saved_path": out_path,
-                    "width": width,
-                    "height": height,
-                    "entity_count": app.world.entity_count(),
-                }))
-            }
+            "render.capture" => self.capture(app, params),
             "playtest.input" => {
                 let mouse_delta = params
                     .get("mouse_delta")
