@@ -6,7 +6,8 @@ use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 
 use phi_core::{App, Transform2D, Transform3D, World};
-use phi_engine::LoadedProject;
+use phi_engine::script::ScriptRuntime;
+use phi_engine::{LoadedProject, ReplayInput};
 use phi_input::GamepadBackend;
 use phi_scene::{GlobalTransform2D, GlobalTransform3D};
 use phi_script::ScriptSource;
@@ -73,6 +74,15 @@ pub fn transform_checksum(world: &World) -> u64 {
         }
     }
     hash.finish()
+}
+
+/// Runs one fixed frame and fails on a script error, so a broken scene cannot give a fast time.
+pub fn step(app: &mut App, controls: &ReplayInput) {
+    controls
+        .step_fixed(app)
+        .expect("the bench assets finish loading");
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
 }
 
 fn root() -> PathBuf {

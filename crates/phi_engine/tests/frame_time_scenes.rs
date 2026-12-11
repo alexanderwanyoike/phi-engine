@@ -5,10 +5,9 @@
 mod scenes;
 
 use phi_engine::scene::GlobalTransform3D;
-use phi_engine::script::ScriptRuntime;
 use phi_engine::ReplayInput;
 
-use scenes::{scenes, transform_checksum};
+use scenes::{scenes, step, transform_checksum};
 
 const FRAMES: usize = 30;
 
@@ -16,12 +15,8 @@ fn run(app: fn() -> phi_engine::core::App) -> (u64, usize) {
     let mut app = app();
     let controls = ReplayInput::default();
     for _ in 0..FRAMES {
-        controls
-            .step_fixed(&mut app)
-            .expect("the bench assets finish loading");
+        step(&mut app, &controls);
     }
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert_eq!(runtime.first_error(), None);
     (transform_checksum(&app.world), app.world.entities().len())
 }
 
@@ -75,9 +70,7 @@ fn the_checksum_shows_a_change_of_a_global_transform() {
         .find(|scene| scene.name == "stress_1000")
         .expect("the stress scene");
     let mut app = (scene.app)();
-    ReplayInput::default()
-        .step_fixed(&mut app)
-        .expect("the bench assets finish loading");
+    step(&mut app, &ReplayInput::default());
     let before = transform_checksum(&app.world);
     let entity = app
         .world

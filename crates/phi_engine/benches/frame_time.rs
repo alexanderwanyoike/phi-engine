@@ -12,10 +12,9 @@ mod scenes;
 
 use std::time::{Duration, Instant};
 
-use phi_engine::script::ScriptRuntime;
 use phi_engine::ReplayInput;
 
-use scenes::{scenes, transform_checksum};
+use scenes::{scenes, step, transform_checksum};
 
 /// Lets the scripts start and the first spawns happen before the measurement.
 const WARM_UP_FRAMES: usize = 120;
@@ -58,18 +57,6 @@ fn main() {
             transform_checksum(&app.world),
         );
     }
-}
-
-fn step(app: &mut phi_engine::core::App, controls: &ReplayInput) {
-    controls
-        .step_fixed(app)
-        .expect("the bench assets finish loading");
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert!(
-        runtime.first_error().is_none(),
-        "{:?}",
-        runtime.first_error()
-    );
 }
 
 fn fps(frame: Duration) -> f64 {
