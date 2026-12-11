@@ -96,3 +96,27 @@ fn a_prepared_entity_layer_cannot_be_loaded_against_different_names() {
     assert!(prepared.load(&mut world).is_err());
     assert!(world.is_alive(entity));
 }
+
+#[test]
+fn unknown_model_view_layers_name_the_model_and_file_before_asset_load() {
+    let model = json!({"model":"assets/body.glb","name":"Model","view_layer":"missing"});
+    let err = load(
+        json!({"version":19,"entities":[model.clone()]}),
+        BTreeMap::new(),
+    )
+    .unwrap_err()
+    .to_string();
+    for word in ["scenes/main.scn", "Model", "missing", "portal", "default"] {
+        assert!(err.contains(word), "{word:?} missing in {err}");
+    }
+    let prefab = json!({"version":19,"root":model});
+    let err = load(
+        json!({"version":19}),
+        [("prefabs/body.pfb".to_owned(), prefab.to_string())].into(),
+    )
+    .unwrap_err()
+    .to_string();
+    for word in ["prefabs/body.pfb", "Model", "missing", "portal", "default"] {
+        assert!(err.contains(word), "{word:?} missing in {err}");
+    }
+}
