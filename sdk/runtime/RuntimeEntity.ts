@@ -10,6 +10,7 @@ import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
+import { describeTransformValue } from './transformCoordinates';
 import { worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
@@ -35,26 +36,41 @@ import { Transform3D } from '../scene/Transform3D';
 import type { EntityWorld } from './EntityWorld';
 import * as internal from './internal';
 import { errorText } from './scriptErrors';
+import type { TransformOwner } from './TransformOwner';
+
+/**
+ * Makes `value` the transform of `owner`. A transform marks one entity, so the setters give an
+ * entity a copy of the transform of another entity.
+ */
+function adopt<T extends Transform2D | Transform3D>(
+  owner: TransformOwner,
+  old: T | null,
+  value: T,
+): T {
+  old?.[internal.setTransformOwner](null);
+  value[internal.setTransformOwner](owner);
+  return value;
+}
 
 function isEngineCoordinate(value: number): boolean {
   return Number.isFinite(value) && Number.isFinite(Math.fround(value));
 }
 
 /** An entity with the engine members that the runtime uses and game code does not see. */
-export class RuntimeEntity implements Entity {
+export class RuntimeEntity implements Entity, TransformOwner {
   public readonly id: number;
 
   public name: string;
 
   public tag: string;
 
-  public transform2d: Transform2D;
-
   public hasTransform2d: boolean;
 
-  public transform3d: Transform3D;
-
   public hasTransform3d: boolean;
+
+  #transform2d: Transform2D;
+
+  #transform3d: Transform3D;
 
   public readonly [internal.engineData]: {
     textureCamera2d: TextureCamera2D | null;
@@ -108,11 +124,49 @@ export class RuntimeEntity implements Entity {
     this.id = id;
     this.name = name;
     this.tag = tag;
-    this.transform2d = new Transform2D();
-    this.hasTransform2d = false;
-    this.transform3d = new Transform3D();
-    this.hasTransform3d = false;
     this.world = world;
+    this.#transform2d = adopt(this, null, new Transform2D());
+    this.hasTransform2d = false;
+    this.#transform3d = adopt(this, null, new Transform3D());
+    this.hasTransform3d = false;
+  }
+
+  get transform2d(): Transform2D {
+    return this.#transform2d;
+  }
+
+  set transform2d(value: Transform2D) {
+    // new Transform2D(undefined) is the identity, which would hide the mistake.
+    if (value == null) {
+      throw new TypeError(
+        `entity.transform2d needs a Transform2D, such as new Transform2D({ x: 1 }). It got ${describeTransformValue(value)}.`,
+      );
+    }
+    const owner = value instanceof Transform2D ? value[internal.transformOwner] : undefined;
+    const own = owner === null || owner === this ? value : new Transform2D(value);
+    this.#transform2d = adopt(this, this.#transform2d, own);
+    this[internal.markChanged]();
+  }
+
+  get transform3d(): Transform3D {
+    return this.#transform3d;
+  }
+
+  set transform3d(value: Transform3D) {
+    // new Transform3D(undefined) is the identity, which would hide the mistake.
+    if (value == null) {
+      throw new TypeError(
+        `entity.transform3d needs a Transform3D, such as new Transform3D({ x: 1 }). It got ${describeTransformValue(value)}.`,
+      );
+    }
+    const owner = value instanceof Transform3D ? value[internal.transformOwner] : undefined;
+    const own = owner === null || owner === this ? value : new Transform3D(value);
+    this.#transform3d = adopt(this, this.#transform3d, own);
+    this[internal.markChanged]();
+  }
+
+  [internal.markChanged](): void {
+    this.world[internal.markEntityChanged](this);
   }
 
   get isAlive(): boolean {
@@ -270,6 +324,13 @@ export class RuntimeEntity implements Entity {
       }
       return animator;
     }
+    const data = this.#engineDataOf(type);
+    // The script can change the data at any time, so flush compares it from now on.
+    if (data) this.world[internal.watchEntity](this);
+    return data;
+  }
+
+  #engineDataOf(type: EngineDataClass<EngineData>): EngineData | null {
     const {
       textureCamera2d,
       textureCamera3d,
