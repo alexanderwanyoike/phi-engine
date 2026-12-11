@@ -286,6 +286,8 @@ fn transparent_skins_sort_by_posed_depth_with_rigid_meshes() {
     material.alpha_mode = phi_scene::AlphaMode::Blend;
     material.double_sided = true;
     let rigid = phi_render::MeshInstanceDesc {
+        entity: None,
+        layer_bit: 1,
         mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Plane),
         transform: phi_core::Mat4::from_scale_rotation_translation(
             Vec3::splat(2.0),

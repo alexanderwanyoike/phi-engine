@@ -10,7 +10,7 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 
 | Tool Name | Purpose |
 | :--- | :--- |
-| `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. |
+| `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. Each camera state gives its named `layers` list if it does not draw all layers. |
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components and `animator` on model roots. |
 | `scene_get_tree` | New with skeletal animation. Lists the same entities (new RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
 | `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default) and `time` in seconds. Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
@@ -22,8 +22,8 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_set_shadow_markers` | Changes the mesh shadow markers on an entity (RPC method `scene.set_shadow_markers`). Give its `id` and a `patch` with `not_shadow_caster`, `not_shadow_receiver`, or both. `true` adds a marker and `false` removes it. An omitted key keeps its value. |
 | `scene_despawn_entity` | Removes an entity, all its descendants and the link from its parent, by ID (`phi_scene::despawn_tree`). |
 | `assets_inspect_file` | Gives the model report of a local glTF or GLB file (RPC method `assets.inspect`). Give `path` in `assets/`, with a `.glb` or `.gltf` extension (case-insensitive). The report has the skins, source node tree, meshes, animation clips and preparation warnings. The call does not load an entity or advance the game. |
-| `scene_export_json` | Exports the entire active scene as a scene file of version 18. It keeps physics data. Image sprites, material maps and loaded meshes export their project paths, not handle IDs. Model placements keep their changed root values. Each root has its children nested in `children`, in their order. Bone mounts export beside their model with `bone_attachment`. |
-| `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. An invalid physics field gives its JSON path. An invalid prefab placement also gives an error, and the active scene stays as it was. The call waits for the scene assets without stepping the game. |
+| `scene_export_json` | Exports the entire active scene as a scene file of version 19. It keeps physics data. Image sprites, material maps and loaded meshes export their project paths, not handle IDs. Model placements keep their changed root values. Each root has its children nested in `children`, in their order. Bone mounts export beside their model with `bone_attachment`. Texture cameras export their target names. Material and sprite render texture links export their project names. Entities and models export view layer names, and cameras export their layer lists. |
+| `scene_load_file` | Loads a scene file of the project into the world (RPC method `scene.load`). `path` is a relative path in the project, without `..`, to a `.scn` file. A path with another extension is an error. For a `.scene.json` path, the error tells you to rename the file to `.scn`. An invalid physics field gives its JSON path. An unknown scene view layer gives the file, field and known names before the asset wait. An invalid prefab placement also gives an error, and the active scene stays as it was. The call waits for the scene assets without stepping the game. |
 | `render_set_post_process` | Live-tunes `bloom_enabled`, `bloom_threshold`, `bloom_intensity`, `saturation`, `vibrance`, `exposure`, `contrast`, `tonemap` and `vignette` (RPC method `render.post_process`). Tone map choices: `aces`, `pbr_neutral`, `tony_mc_mapface`. Use a finite vignette strength of zero or more. A missing value keeps its setting, and an unknown name is an error. |
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_light_intensity`, `sky_light_rotation` (radians about world X), `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. A missing value keeps its setting, and an unknown name is an error. The result gives all the environment. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
 | `render_level` | Gives the active rendering level, adapter name and requested maximum (RPC method `render.level`). An optional `level` of `auto`, `full`, `standard` or `basic` requests a maximum. Another query gives the active level after the device starts. Basic uses the CPU renderer on the desktop and in headless MCP. |
@@ -31,7 +31,8 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `render_set_display` | Changes the display settings of the game window while the game runs (RPC method `render.set_display`). `vsync` is `true` or `false`. `frame_limit` is the largest number of frames in each second, 20 or more, and `0` removes the limit. `window_mode` is `windowed`, `borderless` or `fullscreen`. A missing value keeps its setting, and an unknown name is an error. The result gives all the display settings. The settings are not part of the scene, so this tool uses no `SceneCommand`. A game of `phi run --mcp` has no window, so the settings have no effect there. |
 | `render_graphics` | Reads the requested graphics settings (RPC method `render.graphics`). Gives `msaa4_available`, `effective_msaa`, `effective_fxaa`, `ambient_occlusion_available` and `effective_ambient_occlusion` for the active renderer. These values are null before a renderer starts. Takes no parameters. CLI: `phi rpc graphics`. |
 | `render_set_graphics` | Changes the graphics settings (RPC method `render.set_graphics`). Accepts the fields of the [graphics table](RENDERING.md#graphics-settings). A missing field keeps its value. Invalid values leave all settings unchanged. Returns the requested and effective settings, as `render.graphics` does. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. MSAA, FXAA, shadow quality and atlas size take effect on Full and Standard. Screen-space ambient occlusion takes effect on Full with at least five storage textures per shader stage. |
-| `render_capture_viewport` | Renders the live scene to a PNG file and gives its path and dimensions. Basic captures use the CPU renderer. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
+| `render_textures` | Lists project render textures (RPC method `render.textures`). It gives their pixel sizes, active cameras in draw order and whether they draw at the current level. Takes no parameters. |
+| `render_capture_viewport` | Renders the live scene to a PNG file and gives its path and dimensions (RPC method `render.capture`). Give the optional `render_texture` name to capture that texture instead. Basic main view captures use the CPU renderer. The optional `file_name` (letters, digits, `-` and `_`, then `.png`; default `viewport.png`) names a file in `<project>/.phi/captures/`. Other paths are not permitted. The result gives the absolute path. |
 | `playtest_inject_input` | Sets synthetic input for actions, axes and mouse movement. `actions` maps an action name to `true` (pressed) or `false` (released). `axes` maps an axis name to a value from -1 to 1. `mouse_delta` contains `[dx, dy]` in pixels, with positive y down. Phi adds it once to the next frame. `clear: true` first removes synthetic actions and axes. It does not remove mouse movement that waits for the next frame. The names are those of `[input]` in `phi.toml` and the UI actions `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept`, `ui_back` and `pause`. A synthetic value replaces the devices for its action or axis until `clear`. The game reads the input in the next frame, so the result gives the input of the last frame. The result is `{"input": {...}}` with the input in the frame view. `step` gives the last fixed step. Each button that was pressed has a record in `actions` or `keys`. The record contains `down`, `pressed`, `released`, `pressed_step` and `released_step`. The result also gives `axes`, `mouse_ndc` and `last_device`. `cursor_mode` gives the requested mode. `cursor_state` gives the actual state. `mouse_delta` gives the movement in the last frame. `step_mouse_delta` gives the movement in the last fixed step. Mouse movement is in pixels, with positive y down. See "Input in Each Phase" in [SCRIPTING.md](SCRIPTING.md#input-in-each-phase). |
 | `playtest_step_frames` | Steps the engine simulation deterministically by `N` frames at a fixed `dt` (default `1/60s`). |
 
@@ -96,6 +97,29 @@ phi rpc clip-state 7
 ```
 
 `play-clip` also accepts `--from <file>`, `--crossfade <seconds>` and `--loop`.
+
+## Capture a render texture
+
+Call `render_textures` with no arguments. The response gives the active `level` and a `textures` list in name order. Each item has its `name`, `width` and `height` in pixels. Its `cameras` list gives each active camera's entity `id`, `name` (entity path), `order` and `kind` (`2d` or `3d`). The list follows camera draw order. A camera with an invalid projection is not in the list. The `drawn` value is true on Full and Standard if a camera draws into the texture. Basic lists the cameras but gives false for `drawn`.
+
+For example, the Neon Survivors project has a `minimap` texture. Call `render_capture_viewport` with these arguments:
+
+```json
+{ "render_texture": "minimap", "file_name": "minimap.png" }
+```
+
+The result includes `render_texture`, its pixel dimensions and the absolute `saved_path`. The capture draws the current frame and reads the named texture. It applies the scene exposure and tone map, not bloom, grading, vignette or interface elements. An unknown name gives the known names. On Basic the tool gives the error "Basic does not draw render textures". These errors do not save a file.
+
+From the CLI, start Neon Survivors with `phi run examples/neon_survivors --rpc`. In another terminal:
+
+```sh
+phi rpc --project examples/neon_survivors render-textures
+phi rpc --project examples/neon_survivors capture minimap.png --render-texture minimap
+```
+
+Use `--render-texture=<name>` if the name starts with two hyphens.
+
+A scaled texture uses the current positive window size for the list and capture. If the window has no positive size, it uses the project window size. Headless MCP uses the project window size, with a minimum of 16 pixels on each axis. The main viewport capture keeps that minimum size. Without `render_texture`, capture gives the main viewport as before.
 
 ## Inspect a model file
 

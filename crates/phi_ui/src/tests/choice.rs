@@ -52,8 +52,7 @@ fn focused_menu(selected: usize) -> App {
 fn arrows(tree: &UiTree, layout: &UiLayout) -> Vec<(ShapeKind, crate::UiRect)> {
     let draw_list = UiDrawList::build(tree, layout, None);
     draw_list.layers[0]
-        .shapes
-        .iter()
+        .shapes()
         .filter(|shape| matches!(shape.kind, ShapeKind::ArrowLeft | ShapeKind::ArrowRight))
         .map(|shape| (shape.kind, shape.rect))
         .collect()

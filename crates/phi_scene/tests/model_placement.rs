@@ -150,7 +150,7 @@ fn export_keeps_the_model_path_and_the_changed_root_values() {
     world.insert_component(root, Transform3D::from_xyz(4.0, 1.0, -2.0));
     let exported = export_scene(&world).unwrap();
     let json = serde_json::to_value(&exported).unwrap();
-    assert_eq!(json["version"], 18);
+    assert_eq!(json["version"], 19);
     let node = &json["entities"][0];
     assert_eq!(node["model"], FILE);
     assert_eq!(node["name"], "Changed");
@@ -308,4 +308,82 @@ fn a_prepared_model_must_match_the_target_asset_store() {
     let error = prepared.load(&mut target).unwrap_err();
     assert!(matches!(error, phi_scene::SceneError::PreparedModelMismatch(path) if path == FILE));
     assert_eq!(target.entities(), vec![kept]);
+}
+
+#[test]
+fn a_view_layer_on_a_model_applies_to_each_of_its_mesh_entities() {
+    use phi_scene::{Mesh3D, ViewLayer, ViewLayerNames};
+
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 19,
+        "entities": [{"model": FILE, "name": "Assembly", "view_layer": "portal"}]
+    }))
+    .unwrap();
+    let mut world = model_world();
+    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+    let portal = names.layer("portal").unwrap();
+    world.insert_resource(names);
+    let entities = load_scene_into_world(&mut world, &scene).unwrap();
+    assert_eq!(world.query::<Mesh3D>().len(), 3);
+    for entity in entities {
+        let layer = world.get_component::<ViewLayer>(entity);
+        if world.get_component::<Mesh3D>(entity).is_some() {
+            assert_eq!(layer, Some(&portal));
+        } else {
+            assert!(layer.is_none());
+        }
+    }
+    let exported = serde_json::to_value(phi_scene::export_scene(&world).unwrap()).unwrap();
+    assert_eq!(exported["entities"][0]["view_layer"], "portal");
+}
+
+#[test]
+fn a_model_in_a_prefab_keeps_its_view_layer_on_each_expanded_mesh() {
+    use phi_scene::{
+        spawn_prefab, Mesh3D, PrefabDocument, PrefabLibrary, ViewLayer, ViewLayerNames,
+    };
+
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version":19,
+        "root":{"model":FILE,"name":"Assembly","view_layer":"portal"}
+    }))
+    .unwrap();
+    let mut world = model_world();
+    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+    let portal = names.layer("portal").unwrap();
+    world.insert_resource(names);
+    let expanded = prefab.expanded_nodes(&mut world).unwrap();
+    assert_eq!(
+        expanded
+            .iter()
+            .filter(|node| node.entity.mesh3d.is_some()
+                && node.entity.view_layer.as_deref() == Some("portal"))
+            .count(),
+        3
+    );
+    let library = PrefabLibrary::new([("prefabs/assembly.pfb".to_owned(), prefab)].into()).unwrap();
+    let instance = serde_json::from_value(json!({"prefab":"prefabs/assembly.pfb"})).unwrap();
+    spawn_prefab(&mut world, &library, &instance, None).unwrap();
+    assert_eq!(world.query::<Mesh3D>().len(), 3);
+    for (mesh, _) in world.query::<Mesh3D>() {
+        assert_eq!(world.get_component::<ViewLayer>(mesh), Some(&portal));
+    }
+}
+
+#[test]
+fn an_unknown_model_view_layer_does_not_spawn_a_model() {
+    use phi_scene::{spawn_model, ModelInstanceNode};
+
+    let mut world = model_world();
+    let entity = world.spawn();
+    let instance: ModelInstanceNode =
+        serde_json::from_value(json!({"model":FILE,"name":"Assembly","view_layer":"missing"}))
+            .unwrap();
+    let error = spawn_model(&mut world, &instance, None)
+        .unwrap_err()
+        .to_string();
+    for word in ["Assembly", "missing", "default"] {
+        assert!(error.contains(word), "{word:?} missing in {error}");
+    }
+    assert_eq!(world.entities(), [entity]);
 }

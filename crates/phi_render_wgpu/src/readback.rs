@@ -6,13 +6,14 @@ type Shared<T> = std::rc::Rc<T>;
 #[cfg(not(target_arch = "wasm32"))]
 type Shared<T> = std::sync::Arc<T>;
 
-/// A copy of a texture with 4 bytes for each pixel, in a buffer that the CPU can map.
+/// A copy of a texture in a buffer that the CPU can map.
 pub(crate) struct Readback {
     buffer: wgpu::Buffer,
     format: wgpu::TextureFormat,
     width: u32,
     height: u32,
     padded_bytes_per_row: u32,
+    bytes_per_pixel: u32,
 }
 
 impl Readback {
@@ -24,12 +25,35 @@ impl Readback {
         encoder: &mut wgpu::CommandEncoder,
         texture: &wgpu::Texture,
     ) -> Self {
+        Self::copy_pixels(device, encoder, texture, Self::BYTES_PER_PIXEL)
+    }
+
+    /// Copies a render texture in its native RGBA format.
+    pub(crate) fn copy_linear(
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+    ) -> Result<Self, RenderError> {
+        let bytes_per_pixel = match texture.format() {
+            wgpu::TextureFormat::Rgba16Float => 8,
+            wgpu::TextureFormat::Rgba8UnormSrgb => 4,
+            format => return Err(RenderError::ReadbackFormat(format)),
+        };
+        Ok(Self::copy_pixels(device, encoder, texture, bytes_per_pixel))
+    }
+
+    fn copy_pixels(
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+        bytes_per_pixel: u32,
+    ) -> Self {
         let (width, height) = (texture.width(), texture.height());
         let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let padded_bytes_per_row = (width * Self::BYTES_PER_PIXEL).div_ceil(align) * align;
+        let padded_bytes_per_row = (width * bytes_per_pixel).div_ceil(align) * align;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_readback_staging"),
-            size: u64::from(padded_bytes_per_row * height),
+            size: u64::from(padded_bytes_per_row) * u64::from(height),
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
@@ -60,12 +84,21 @@ impl Readback {
             width,
             height,
             padded_bytes_per_row,
+            bytes_per_pixel,
         }
     }
 
     /// Maps the buffer, and gives `done` the RGBA pixels, row by row, when the GPU has done the
     /// copy. The device gives the result when a poll or a submit finds the copy done.
     pub(crate) fn read(
+        self,
+        done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
+    ) {
+        let format = self.format;
+        self.read_raw(move |result| done(result.and_then(|pixels| rgba_pixels(format, pixels))));
+    }
+
+    pub(crate) fn read_raw(
         self,
         done: impl FnOnce(Result<Vec<u8>, RenderError>) + wgpu::WasmNotSend + 'static,
     ) {
@@ -85,7 +118,7 @@ impl Readback {
 
     /// The RGBA pixels, row by row, without the padding of the rows. The buffer must be mapped.
     fn pixels(&self) -> Result<Vec<u8>, RenderError> {
-        let row_bytes = (self.width * Self::BYTES_PER_PIXEL) as usize;
+        let row_bytes = (self.width * self.bytes_per_pixel) as usize;
         let mapped = self.buffer.slice(..).get_mapped_range()?;
         let pixels = mapped
             .chunks(self.padded_bytes_per_row as usize)
@@ -95,7 +128,7 @@ impl Readback {
             .collect();
         drop(mapped);
         self.buffer.unmap();
-        rgba_pixels(self.format, pixels)
+        Ok(pixels)
     }
 }
 
