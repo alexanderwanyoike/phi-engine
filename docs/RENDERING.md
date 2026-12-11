@@ -47,9 +47,9 @@ The maximum joint count for a skin on every level is 256. Full requires a dynami
 
 The rigid and skinned shader variants use one vertex step, `mesh_world` in `shaders/mesh_vertex.wesl`. It transforms positions and normals in the forward, shadow and AO passes. The renderers use the sign of the model root world matrix to choose the front face of a skinned mesh, since its own instance transform is identity. The pipelines are created at warm-up.
 
-The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths, for example `assets/surface.png`, or labelled glTF textures such as `assets/crate.glb#Texture0`. The live mesh stores typed image handles. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the corresponding map is omitted. Full and Standard sample both maps in sRGB and multiply the linear material factors by the sampled colours. Basic ignores the maps and draws the factors.
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths such as `assets/surface.png` or labelled glTF textures such as `assets/crate.glb#Texture0`. A render texture name uses an object such as `{"render_texture": "portal-view"}`. The live mesh stores a typed image handle or render texture ID. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the loader skips their maps. Full and Standard sample both maps and multiply the linear material factors by the sampled colours. Image file maps use sRGB. A render texture gives linear colour on both GPU levels. Basic ignores the maps and draws the factors.
 
-The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version replaces the cached material bind group. The Pro look texture cards add the remaining material texture maps.
+The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version or a change in render texture size replaces the cached material bind group. The Pro look texture cards add the other material texture maps.
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
@@ -135,6 +135,165 @@ The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.c
 
 Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom.
 
+## 3D texture cameras
+
+Declare a render texture in `phi.toml`. Give an entity in a scene or prefab the `texture_camera3d` field.
+
+```toml
+[render_textures.portal-view]
+scale = 0.5
+```
+
+```json
+{
+  "name": "PortalCamera",
+  "transform3d": {
+    "position": [0, 1.5, 4],
+    "rotation": [0, 0, 0, 1],
+    "scale": [1, 1, 1]
+  },
+  "texture_camera3d": {
+    "target": "portal-view",
+    "order": 0,
+    "active": true,
+    "layers": ["default"],
+    "clear": "sky"
+  }
+}
+```
+
+The camera looks down its local -Z axis and has +Y up. Its position and direction come from the propagated world transform. The default perspective is 50 degrees with near and far distances of 0.1 and 200. The field of view must be above 0 and below 180 degrees. Set `fov_y_degrees`, `near` and `far` to change it. To clear to a colour instead of the sky, use `"clear": {"color": {"r": 0, "g": 0, "b": 0, "a": 1}}`. An unknown texture name gives an error with the file, entity and known names.
+
+The main view, texture views, sun cascades and Basic get the perspective from `Camera3DDesc::projection`.
+
+```mermaid
+flowchart TD
+    P[Prepare shared lights, meshes and images] --> S[Draw the shadow atlas for the main camera]
+    S --> K[Update the sky light]
+    K --> T[Draw active texture views in order]
+    T --> A[Draw the main view AO on Full]
+    A --> M[Draw the main view]
+    M --> B[Bloom and post-process]
+    B --> U[Draw debug lines and interface]
+```
+
+- Each view has its own camera and instance buffers. A 3D view also has joint buffers and clears the depth of the target.
+- Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
+- An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
+- Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can lack sun shadows outside the main view cascades.
+- Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
+- Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
+- Basic ignores texture views and draws only the main view.
+
+### Clip a texture view at a plane
+
+Set the optional `clip_plane` field of a `texture_camera3d` in a scene or prefab:
+
+```json
+{
+  "target": "portal-view",
+  "clip_plane": {
+    "point": [0, 0, 1],
+    "normal": [0, 0, -1]
+  }
+}
+```
+
+The point and normal are in world space. The normal points into the part of the world to draw. Its length does not change the plane. The point and normal must be finite, and the normal must not be zero.
+
+A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane can tilt. It still meets the opposite far corner of the original view. The camera must be on the clipped side of the plane.
+
+Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
+
+### Show a render texture on a mesh
+
+Use a named texture in either material map. For example, these fields on a cube show the camera view in the emissive term.
+
+```json
+{
+  "shape": "cube",
+  "visible": true,
+  "material": {
+    "albedo": {"r": 0, "g": 0, "b": 0, "a": 1},
+    "metallic": 0,
+    "roughness": 1,
+    "emissive": {"r": 1, "g": 1, "b": 1, "a": 1},
+    "emissive_strength": 1,
+    "emissive_texture": {"render_texture": "portal-view"},
+    "texture_mapping": "screen"
+  }
+}
+```
+
+The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh. Use `screen` to sample both maps at the fragment pixel position divided by the size of the view that draws the mesh. The texture and the view can have different sizes. Render textures use a linear filter and clamp at the edges.
+
+Lights do not change the emissive term. A black base colour does not remove PBR specular reflections. Use an unlit surface shader when a portal must show only the camera view. The materials and shaders cards add these shaders.
+
+A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
+
+## 2D texture cameras
+
+Set `texture_camera2d` on an entity in a scene or prefab.
+
+```json
+{
+  "name": "MapCamera",
+  "transform2d": {
+    "position": [10, 0],
+    "rotation": 0,
+    "scale": [1, 1],
+    "z": 0
+  },
+  "texture_camera2d": {
+    "target": "portal-view",
+    "half_height": 8,
+    "order": 1,
+    "layers": ["default"],
+    "clear_color": {"r": 0.02, "g": 0.03, "b": 0.05, "a": 1}
+  }
+}
+```
+
+The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. The default clear colour is the same as for the main 2D camera. The 2D and 3D texture cameras share one order. They draw before the main view.
+
+A sprite can show the full render texture instead of an image file. These sprite fields go on an entity with a 2D transform:
+
+```json
+{
+  "shape": "quad",
+  "visible": true,
+  "color": {"r": 1, "g": 1, "b": 1, "a": 1},
+  "emissive": 1,
+  "image": {"render_texture": "portal-view"},
+  "filter": "smooth"
+}
+```
+
+The sprite colour and emissive multiplier change the sampled linear colour. Set the filter to `smooth` or `pixelated`. A sprite region can use an image file only. Basic draws the sprite colour and emissive multiplier without the texture.
+
+A 2D texture camera skips a sprite that shows its target. It gives the same error as a 3D camera. To prevent this error, put the sprite that shows the view on a layer that the texture camera does not draw.
+
+## View layers
+
+Declare extra layers in `phi.toml`:
+
+```toml
+[render]
+view_layers = ["portal", "minimap"]
+```
+
+An entity in a scene or prefab can have one named `view_layer`. Without this field it is on `default`. A model placement gives the layer to every mesh that the engine makes from that model.
+
+```json
+{ "model": "assets/models/portal.glb", "view_layer": "portal" }
+```
+
+Set `"layers": ["default"]` on `camera2d`, `camera3d`, `texture_camera2d` or `texture_camera3d` to draw only the default layer. The value `"all"` and a missing field both draw all layers. An empty list draws no meshes or sprites. All three render levels apply the main camera masks. A texture camera on Full or Standard applies its own mask.
+
+For example, the main camera can draw the portal layer while the texture camera draws only the default layer. Lights ignore layers, and the GPU views share one shadow atlas. A hidden mesh can still cast a shadow. Layers do not hide the sky or the interface.
+
+Unknown layer names give a load error with the file, field and known names. For an entity, the error also gives its name.
+
 ## Frame Description
 
 The renderer does not read the ECS world. The extract step reads the world and writes one `FrameDesc` resource, and the renderer draws only that `FrameDesc`. Thus the tests, the editor and a later renderer with no GPU have one place to see what a frame shows.
@@ -151,7 +310,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the 3D scene.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -360,7 +519,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. `scene.export` writes version 18. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. `scene.export` writes version 19. A scene with a later version gives an error.
 
 #### Model nodes
 

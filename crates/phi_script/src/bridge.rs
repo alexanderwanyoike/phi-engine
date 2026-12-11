@@ -320,7 +320,8 @@ pub fn serialize_world_entities<'a>(
             .map(WireTransform2D::from);
         let sprite2d = world
             .get_component::<Sprite2D>(entity)
-            .map(|sprite| WireSprite2D::from_world(*sprite, world));
+            .map(|sprite| WireSprite2D::from_world(*sprite, world))
+            .transpose()?;
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);
@@ -518,10 +519,7 @@ pub fn apply_runtime_commands(
                             Ok(mesh) => mesh.map(|mut mesh| {
                                 if let Some(previous) = world.get_component::<Mesh3D>(entity) {
                                     if previous.source == mesh.source {
-                                        mesh.material.base_color_texture =
-                                            previous.material.base_color_texture;
-                                        mesh.material.emissive_texture =
-                                            previous.material.emissive_texture;
+                                        mesh.material.keep_textures_from(&previous.material);
                                     }
                                 }
                                 mesh

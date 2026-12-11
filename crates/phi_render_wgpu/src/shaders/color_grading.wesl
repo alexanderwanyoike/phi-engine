@@ -9,7 +9,7 @@ struct PostProcessUniform {
     tonemap: u32,
     target_size: vec2<f32>,
     vignette: f32,
-    _pad_tail: u32,
+    raw_scene: u32,
 };
 
 // ACES filmic curve, Narkowicz approximation.

@@ -1,65 +1,106 @@
-use phi_render::{FrameDesc, Msaa, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
+use std::collections::HashMap;
 
+use phi_core::Entity;
+use phi_render::{
+    FrameDesc, Msaa, ViewCamera, ViewDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
+};
+use phi_scene::TextureLink;
+
+use crate::camera_2d_resources::Camera2DResources;
 use crate::engine_shaders::EngineShaders;
+use crate::frame_textures::FrameTextures;
+use crate::pipeline_hdr::scene_bind_groups;
+use crate::render_texture_targets;
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
 use crate::sprite_bindings::SpriteBindings;
-use crate::{ImageColorSpace, RenderError, TextureStore};
+use crate::{ImageColorSpace, RenderError};
 
-pub(crate) struct SpritePass {
+struct SpritePipelines {
     shapes: SampledPipeline,
     images: SampledPipeline,
+}
+
+struct TextureSpriteView {
+    camera: Camera2DResources,
+    instances: wgpu::Buffer,
+}
+
+pub(crate) struct PreparedSprites {
+    pub(crate) main: SpriteBatch,
+    pub(crate) textures: HashMap<Entity, SpriteBatch>,
+}
+
+struct SpriteDraw<'a> {
+    pipelines: &'a SpritePipelines,
+    instances: &'a wgpu::Buffer,
+    camera: &'a wgpu::BindGroup,
+    forward: Option<&'a wgpu::BindGroup>,
+    samples: Msaa,
+}
+
+pub(crate) struct SpritePass {
+    main: SpritePipelines,
+    texture_pipelines: Option<SpritePipelines>,
     bindings: SpriteBindings,
     instances: wgpu::Buffer,
+    camera_layout: wgpu::BindGroupLayout,
+    views: HashMap<Entity, TextureSpriteView>,
 }
 
 impl SpritePass {
     pub(crate) fn new(
         device: &wgpu::Device,
         shaders: &EngineShaders,
-        scene_layout: &wgpu::PipelineLayout,
-        scene_groups: Vec<Option<&wgpu::BindGroupLayout>>,
+        camera_layout: &wgpu::BindGroupLayout,
+        forward_layout: Option<&wgpu::BindGroupLayout>,
         format: wgpu::TextureFormat,
         depth: Option<wgpu::DepthStencilState>,
         msaa4_available: bool,
     ) -> Self {
         let bindings = SpriteBindings::new(device);
-        let mut groups = scene_groups;
+        let mut groups = scene_bind_groups(camera_layout, forward_layout);
+        let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_sprite_scene_layout"),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
         groups.push(Some(&bindings.layout));
         let image_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_image_sprite_pipeline_layout"),
             bind_group_layouts: &groups,
             immediate_size: 0,
         });
-        let shapes = pipeline(
-            device,
-            shaders.sprite2d,
-            scene_layout,
-            format,
-            depth.clone(),
-            true,
-            msaa4_available,
-        );
-        let images = pipeline(
-            device,
-            shaders.sprite_image,
-            &image_layout,
-            format,
-            depth,
-            false,
-            msaa4_available,
-        );
-        let instances = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_sprite_instances"),
-            size: (MAX_SPRITES * std::mem::size_of::<SpriteInstance>()) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let pipelines = |format, depth: Option<wgpu::DepthStencilState>, msaa| SpritePipelines {
+            shapes: pipeline(
+                device,
+                shaders.sprite2d,
+                &scene_layout,
+                format,
+                depth.clone(),
+                true,
+                msaa,
+            ),
+            images: pipeline(
+                device,
+                shaders.sprite_image,
+                &image_layout,
+                format,
+                depth,
+                false,
+                msaa,
+            ),
+        };
+        let texture_format = render_texture_targets::format(shaders.level);
+        let texture_pipelines = (format != texture_format || depth.is_some())
+            .then(|| pipelines(texture_format, None, false));
         Self {
-            shapes,
-            images,
+            main: pipelines(format, depth, msaa4_available),
+            texture_pipelines,
             bindings,
-            instances,
+            instances: instance_buffer(device),
+            camera_layout: camera_layout.clone(),
+            views: HashMap::new(),
         }
     }
 
@@ -68,12 +109,43 @@ impl SpritePass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
-        textures: &mut TextureStore,
-    ) -> Result<SpriteBatch, RenderError> {
-        let batch = SpriteBatch::new(frame);
-        for run in &batch.runs {
-            if let SpriteKind::Image(handle, _) = run.kind {
-                textures.upload(
+        textures: &mut FrameTextures<'_>,
+    ) -> Result<PreparedSprites, RenderError> {
+        self.views.retain(|entity, _| {
+            frame
+                .views
+                .iter()
+                .any(|view| view.entity == *entity && matches!(view.camera, ViewCamera::TwoD(_)))
+        });
+        let main = SpriteBatch::new(frame, frame.camera_2d.layer_mask, |_, _| true);
+        write_instances(queue, &self.instances, &main);
+        let mut batches = HashMap::new();
+        for view in &frame.views {
+            let ViewCamera::TwoD(camera) = view.camera else {
+                continue;
+            };
+            let size = textures.targets.get(view.target)?.size();
+            let batch = SpriteBatch::new(frame, camera.layer_mask, |index, sprite| {
+                !textures.feedback.skip_sprite(frame, view, index, sprite)
+            });
+            let resources = self
+                .views
+                .entry(view.entity)
+                .or_insert_with(|| TextureSpriteView {
+                    camera: Camera2DResources::new(device, &self.camera_layout),
+                    instances: instance_buffer(device),
+                });
+            resources.camera.write(queue, &camera, size);
+            write_instances(queue, &resources.instances, &batch);
+            batches.insert(view.entity, batch);
+        }
+        let runs = main
+            .runs
+            .iter()
+            .chain(batches.values().flat_map(|batch| &batch.runs));
+        for run in runs.clone() {
+            if let SpriteKind::Image(TextureLink::Image(handle), _) = run.kind {
+                textures.images.upload(
                     device,
                     queue,
                     &frame.assets.images,
@@ -82,11 +154,12 @@ impl SpritePass {
                 )?;
             }
         }
-        if !batch.is_empty() {
-            queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&batch.instances));
-        }
-        self.bindings.prepare(device, textures, &batch.runs);
-        Ok(batch)
+        self.bindings
+            .prepare(device, textures.images, textures.targets, runs)?;
+        Ok(PreparedSprites {
+            main,
+            textures: batches,
+        })
     }
 
     pub(crate) fn draw(
@@ -97,27 +170,84 @@ impl SpritePass {
         batch: &SpriteBatch,
         samples: Msaa,
     ) {
+        self.draw_batch(
+            rpass,
+            batch,
+            SpriteDraw {
+                pipelines: &self.main,
+                instances: &self.instances,
+                camera,
+                forward,
+                samples,
+            },
+        );
+    }
+
+    pub(crate) fn draw_texture(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        view: &ViewDesc,
+        forward: Option<&wgpu::BindGroup>,
+        batch: &SpriteBatch,
+    ) {
+        let resources = &self.views[&view.entity];
+        self.draw_batch(
+            rpass,
+            batch,
+            SpriteDraw {
+                pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.main),
+                instances: &resources.instances,
+                camera: &resources.camera.group,
+                forward,
+                samples: Msaa::Off,
+            },
+        );
+    }
+
+    fn draw_batch(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        batch: &SpriteBatch,
+        draw: SpriteDraw<'_>,
+    ) {
         if batch.is_empty() {
             return;
         }
-        rpass.set_vertex_buffer(0, self.instances.slice(..));
+        rpass.set_vertex_buffer(0, draw.instances.slice(..));
         for run in &batch.runs {
             match run.kind {
-                SpriteKind::Shape => rpass.set_pipeline(self.shapes.for_samples(samples)),
-                SpriteKind::Image(handle, filter) => {
-                    let Some(group) = self.bindings.get(handle, filter) else {
+                SpriteKind::Shape => {
+                    rpass.set_pipeline(draw.pipelines.shapes.for_samples(draw.samples))
+                }
+                SpriteKind::Image(link, filter) => {
+                    let Some(group) = self.bindings.get(link, filter) else {
                         continue;
                     };
-                    rpass.set_pipeline(self.images.for_samples(samples));
-                    rpass.set_bind_group(if forward.is_some() { 2 } else { 1 }, group, &[]);
+                    rpass.set_pipeline(draw.pipelines.images.for_samples(draw.samples));
+                    rpass.set_bind_group(if draw.forward.is_some() { 2 } else { 1 }, group, &[]);
                 }
             }
-            rpass.set_bind_group(0, camera, &[]);
-            if let Some(forward) = forward {
+            rpass.set_bind_group(0, draw.camera, &[]);
+            if let Some(forward) = draw.forward {
                 rpass.set_bind_group(1, forward, &[]);
             }
             rpass.draw(0..6, run.instances.clone());
         }
+    }
+}
+
+fn instance_buffer(device: &wgpu::Device) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("phi_sprite_instances"),
+        size: (MAX_SPRITES * std::mem::size_of::<SpriteInstance>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+fn write_instances(queue: &wgpu::Queue, buffer: &wgpu::Buffer, batch: &SpriteBatch) {
+    if !batch.is_empty() {
+        queue.write_buffer(buffer, 0, bytemuck::cast_slice(&batch.instances));
     }
 }
 

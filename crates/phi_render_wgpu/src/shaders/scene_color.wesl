@@ -16,6 +16,9 @@ fn scene_color(rgb: vec3<f32>, alpha: f32, position: vec2<f32>) -> vec4<f32> {
     // format conversion so that a bright specular highlight cannot become infinity.
     return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(65504.0)), alpha);
     @else {
+        if (forward_pp.raw_scene != 0u) {
+            return vec4<f32>(rgb, alpha);
+        }
         let color = tone_map(rgb * forward_pp.exposure, forward_pp.tonemap);
         if (forward_pp.grade_in_scene == 0u) {
             return vec4<f32>(color, alpha);

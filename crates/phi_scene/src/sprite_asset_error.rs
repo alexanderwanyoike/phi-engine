@@ -3,6 +3,10 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum SpriteAssetError {
+    #[error("a sprite region needs an image file, not a render texture")]
+    RenderTextureRegion,
+    #[error(transparent)]
+    TextureLink(Box<crate::TextureLinkError>),
     #[error("a sprite with an image must have shape quad")]
     ImageShape,
     #[error("a sprite region needs an image")]
@@ -35,4 +39,10 @@ pub enum SpriteAssetError {
     PreparedImageMismatch(String),
     #[error(transparent)]
     Path(#[from] AssetPathError),
+}
+
+impl From<crate::TextureLinkError> for SpriteAssetError {
+    fn from(error: crate::TextureLinkError) -> Self {
+        Self::TextureLink(Box::new(error))
+    }
 }
