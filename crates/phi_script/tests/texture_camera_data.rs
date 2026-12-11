@@ -145,3 +145,73 @@ fn scripts_read_and_change_texture_cameras_and_layers_and_spawn_new_ones() {
         }
     );
 }
+
+#[test]
+fn a_spawned_prefab_gives_the_script_its_view_data_in_the_same_step() {
+    use phi_scene::{PrefabDocument, PrefabLibrary};
+    use serde_json::json;
+
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/texture_camera_data/index.ts"),
+        )));
+    let targets = RenderTextures::new(
+        [
+            ("portal-view".to_owned(), RenderTextureSize::Pixels(64, 64)),
+            ("map".to_owned(), RenderTextureSize::Pixels(64, 64)),
+        ]
+        .into(),
+    )
+    .unwrap();
+    let map = targets.get("map").unwrap().0;
+    let portal = targets.get("portal-view").unwrap().0;
+    let names = ViewLayerNames::new(vec!["portal".to_owned(), "minimap".to_owned()]).unwrap();
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 19,
+        "root": {
+            "name": "ViewPrefab",
+            "transform3d": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+            "view_layer": "portal",
+            "texture_camera3d": {"target": "portal-view"},
+            "children": [{
+                "name": "MapLens",
+                "transform2d": {"position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0},
+                "texture_camera2d": {"target": "map", "layers": ["default"]}
+            }]
+        }
+    }))
+    .unwrap();
+    app.insert_resource(targets)
+        .insert_resource(names.clone())
+        .insert_resource(
+            PrefabLibrary::new([("prefabs/view.pfb".to_owned(), prefab)].into()).unwrap(),
+        );
+    add(&mut app, "ViewPrefabProbe");
+    app.step_frames(1, 1.0 / 60.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    let root = find(&app, "ViewPrefab");
+    let child = find(&app, "MapLens");
+    assert_eq!(
+        *app.world.get_component::<ViewLayer>(root).unwrap(),
+        ViewLayer::default()
+    );
+    let lens = app.world.get_component::<TextureCamera3D>(root).unwrap();
+    assert_eq!(lens.target, portal);
+    assert_eq!(
+        lens.layers,
+        names
+            .mask(&ViewLayerSelection::Names(vec!["minimap".to_owned()]))
+            .unwrap()
+    );
+    let lens = app.world.get_component::<TextureCamera2D>(child).unwrap();
+    assert_eq!(lens.target, map);
+    assert_eq!(lens.half_height, 24.0);
+}

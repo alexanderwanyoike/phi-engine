@@ -71,4 +71,22 @@ class Lens2D extends Component {
   }
 }
 
-registerComponents({ Lens3D, Lens2D });
+
+class ViewPrefabProbe extends Component {
+  override onStart(): void {
+    const root = this.scene.spawnPrefab('prefabs/view.pfb');
+    const lens = root.get(TextureCamera3D);
+    const layer = root.get(ViewLayer);
+    const child = root.findChild('MapLens');
+    const map = child?.get(TextureCamera2D);
+    if (!lens || lens.target !== 'portal-view' || !layer || layer.name !== 'portal' ||
+        !map || map.target !== 'map' || map.layers === 'all' || map.layers.join(',') !== 'default') {
+      throw new Error('The view data of a new prefab did not reach the script.');
+    }
+    lens.layers = ['minimap'];
+    layer.name = 'default';
+    map.halfHeight = 24;
+  }
+}
+
+registerComponents({ Lens3D, Lens2D, ViewPrefabProbe });
