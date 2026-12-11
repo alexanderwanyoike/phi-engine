@@ -13,3 +13,6 @@ mesh.emissiveTexture = { renderTexture: 'map' };
 // @ts-expect-error Without phi-names.d.ts, no layer name is valid.
 Camera.set2D(0, 0, { layers: ['default'] });
 Camera.set2D(0, 0, { layers: 'all' });
+
+// @ts-expect-error A model label still needs a model in the names file.
+mesh.baseColorTexture = 'assets/models/hero.glb#Texture0';
