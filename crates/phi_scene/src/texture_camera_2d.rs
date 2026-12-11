@@ -8,6 +8,7 @@ use crate::{
 };
 
 /// A 2D view uses a file name or live target ID and the entity's world position.
+/// Target, order and active follow Bevy 0.20.0 Camera (MIT or Apache 2.0). See THIRD_PARTY.md.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(
     deny_unknown_fields,
