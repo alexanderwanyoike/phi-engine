@@ -54,7 +54,7 @@ fn step_with(
         sound_paths: None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
-        live_ids: vec![1],
+        dead_ids: &[],
         new_entities,
         image_sizes: Default::default(),
         prefabs: None,

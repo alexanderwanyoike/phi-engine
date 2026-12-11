@@ -9,6 +9,7 @@ export class RejectedPhysicsSpawn extends Component {
       name: "Rejected",
       transform3d: {},
       collider3d: { layers: ["default"] },
+      children: [{ name: "RejectedChild", transform3d: {} }],
     });
   }
 
@@ -16,7 +17,9 @@ export class RejectedPhysicsSpawn extends Component {
     const witness = this.scene.findByName("Witness");
     if (witness) {
       witness.transform3d.x = Number(this.scene.findByName("Rejected") !== null);
-      witness.transform3d.y = Number(this.rejected?.isAlive === true);
+      witness.transform3d.y =
+        Number(this.rejected?.isAlive === true) +
+        Number(this.scene.findByName("RejectedChild") !== null);
       witness.transform3d.z = 1;
     }
   }

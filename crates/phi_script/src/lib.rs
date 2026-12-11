@@ -28,6 +28,7 @@ mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod quit_control;
+mod removed_entities;
 mod scene_change;
 mod script_phase;
 mod script_rotation;

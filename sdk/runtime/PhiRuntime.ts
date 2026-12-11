@@ -205,8 +205,8 @@ interface StepInputWire {
   physics_events?: WirePhysicsEvent[];
   interpolated_poses: WireInterpolatedPose3D[];
   rejected_spawns: number[];
-  /** All the entities in the world. */
-  live_ids: number[];
+  /** Entities that left the world without a script despawn and refused spawns, sorted by id. */
+  dead_ids: number[];
   last_step_failed: boolean;
 }
 
@@ -326,6 +326,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
    * that left `entities` stays here until the next snapshot.
    */
   private scriptedEntities: RuntimeEntity[] = [];
+
+  /** The ids that the world of Rust has. Rust sends only the changes, so the runtime keeps the set. */
+  private readonly rustIds = new Set<number>();
 
   private pendingCommands: OutCommand[] = [];
 
@@ -1126,12 +1129,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   /** Removes the entities that another tool removed from the world. */
-  private removeMissingEntities(liveIds: Set<number>, removedIds: number[]): void {
-    const missing = new Set<RuntimeEntity>();
-    for (const entity of this.entities.values()) {
-      if ((entity.id > 0 || this.acceptedLocalIds.has(entity.id)) && !liveIds.has(entity.id))
-        missing.add(entity);
+  private removeMissingEntities(removedIds: number[], deadIds: number[]): void {
+    const gone: RuntimeEntity[] = [];
+    for (const id of [...removedIds, ...deadIds]) {
+      const entity = this.entities.get(id);
+      if (entity && (id > 0 || this.acceptedLocalIds.has(id)) && !this.rustIds.has(id))
+        gone.push(entity);
     }
+    // The destruction order of separate trees follows the order of this set.
+    gone.sort((a, b) => this.creationIndex(a) - this.creationIndex(b));
+    const missing = new Set(gone);
     if (!missing.size) return;
     const pendingIds = new Set(this.pendingSpawns.flatMap(spawnIds));
     const pending = [...missing];
@@ -1139,7 +1146,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const entity = pending.pop();
       if (entity) {
         for (const child of entity.children) {
-          if (!liveIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
+          if (!this.rustIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
             missing.add(child);
             pending.push(child);
           }
@@ -1173,12 +1180,26 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.destroyEntities(missing, removedIds);
   }
 
+  /** Applies the changes to the ids of the world of Rust since the last step. */
+  private syncRustIds(payload: StepInputWire): void {
+    if (!payload.last_step_failed) {
+      for (const command of this.pendingSpawns) {
+        for (const id of spawnIds(command)) this.rustIds.add(id);
+      }
+    }
+    for (const id of payload.rejected_spawns) this.rustIds.delete(id);
+    for (const { id } of payload.new_entities) this.rustIds.add(id);
+    for (const id of payload.removed_ids) this.rustIds.delete(id);
+    for (const id of payload.dead_ids) this.rustIds.delete(id);
+  }
+
   private endScene(): void {
     try {
       this.destroyEntities(new Set(this.entities.values()));
     } finally {
       this.entities.clear();
       this.scriptedEntities = [];
+      this.rustIds.clear();
       this.sharedValues.clear();
       this.changedEntities.clear();
       this.watchedEntities.clear();
@@ -1286,8 +1307,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingInterpolationResets.clear();
     this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
     this.collisionLayers = payload.collision_layers;
+    this.syncRustIds(payload);
     for (const id of this.destroyedDuringPhase.keys()) {
-      if (!payload.live_ids.includes(id)) this.destroyedDuringPhase.delete(id);
+      if (!this.rustIds.has(id)) this.destroyedDuringPhase.delete(id);
     }
     runtimeTime.sync(
       payload.elapsed,
@@ -1332,7 +1354,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.syncPhaseTransforms(payload);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
-      this.removeMissingEntities(new Set(payload.live_ids), payload.removed_ids);
+      this.removeMissingEntities(payload.removed_ids, payload.dead_ids);
     } finally {
       // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
       for (const update of payload.world_transforms) {

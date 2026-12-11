@@ -81,7 +81,7 @@ fn step(
         physics_events: Vec::new(),
         interpolated_poses: Vec::new(),
         rejected_spawns: rejected,
-        live_ids: vec![1, 2],
+        dead_ids: &[],
         last_step_failed: false,
     })
     .unwrap()

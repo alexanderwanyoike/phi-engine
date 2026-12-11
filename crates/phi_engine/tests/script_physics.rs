@@ -205,7 +205,7 @@ fn a_rejected_physics_spawn_is_removed_from_the_script_scene() {
         .world
         .query::<Name>()
         .into_iter()
-        .any(|(_, name)| name.0 == "Rejected"));
+        .any(|(_, name)| name.0 == "Rejected" || name.0 == "RejectedChild"));
     let witness = position(&app, "Witness");
     assert_eq!(
         witness.z, 1.0,
@@ -214,7 +214,7 @@ fn a_rejected_physics_spawn_is_removed_from_the_script_scene() {
     assert_eq!(
         [witness.x, witness.y],
         [0.0, 0.0],
-        "a rejected spawn must not remain live in the script scene"
+        "a rejected spawn and the child that Rust then refuses must not remain live in the script scene"
     );
 }
 
