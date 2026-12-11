@@ -222,7 +222,9 @@ fn a_material_load_error_stays_until_a_retry_succeeds() {
     reader.insert(MATERIAL, b"{".to_vec()).unwrap();
     let server = world.get_resource_mut::<AssetServer>().unwrap();
     server.reload_changed(&changed_files);
-    server.complete_held().unwrap();
+    assert!(server
+        .wait_ready(std::slice::from_ref(&path), Duration::from_secs(2))
+        .is_err());
     renderer
         .render_to_rgba8(&FrameDesc::extract(&world), None)
         .unwrap();
@@ -245,7 +247,7 @@ fn a_material_load_error_stays_until_a_retry_succeeds() {
     world
         .get_resource_mut::<AssetServer>()
         .unwrap()
-        .complete_held()
+        .wait_ready(std::slice::from_ref(&path), Duration::from_secs(2))
         .unwrap();
     renderer
         .render_to_rgba8(&FrameDesc::extract(&world), None)
