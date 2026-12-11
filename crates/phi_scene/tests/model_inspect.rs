@@ -4,6 +4,8 @@ mod animation;
 mod clip_only;
 #[path = "gltf_fixture/glb.rs"]
 mod glb;
+#[path = "gltf_fixture/material_maps.rs"]
+mod material_maps;
 #[path = "gltf_fixture/skinned_mesh.rs"]
 mod skin;
 #[path = "gltf_fixture/inspection.rs"]
@@ -245,4 +247,46 @@ fn a_skeleton_inherits_a_nonunit_world_scale_from_its_parent() {
         .warnings
         .iter()
         .any(|warning| warning.contains("skeleton root Armature has a world scale of 0.01")));
+}
+
+#[test]
+fn a_rigid_animated_mesh_has_no_clip_only_skeleton_warnings() {
+    let (mut root, mut bin) = material_maps::textured_quad();
+    root["nodes"][0]["name"] = json!("Door");
+    root["nodes"][0]["scale"] = json!([0.5, 0.5, 0.5]);
+    let clip = animation::add_animation(&mut root, Some("Open"));
+    animation::add_track(
+        &mut root,
+        &mut bin,
+        clip,
+        animation::Track {
+            node: 0,
+            property: "rotation",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.0]],
+        },
+    );
+    animation::add_track(
+        &mut root,
+        &mut bin,
+        clip,
+        animation::Track {
+            node: 0,
+            property: "translation",
+            interpolation: "LINEAR",
+            times: &[0.0, 1.0],
+            values: &[[0.0; 3], [1.0, 0.0, 0.0]],
+        },
+    );
+    let report = inspect_gltf(&glb::glb(root, bin), FILE).unwrap();
+    assert!(report.skins.is_empty());
+    assert_eq!(report.clips[0].name, "Open");
+    let warnings = report.warnings.join("\n");
+    assert!(!warnings.contains("Clip-only skeleton"), "{warnings}");
+    assert!(
+        !warnings.contains("Make locomotion clips in place"),
+        "{warnings}"
+    );
+    assert!(report.clips[0].root_motion.is_empty());
 }
