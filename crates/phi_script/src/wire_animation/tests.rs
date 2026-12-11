@@ -25,10 +25,7 @@ fn wire_entity(id: i64, parent: Option<i64>, name: &str) -> WireEntity<'_> {
         world_transform3d: None,
         transform2d: None,
         transform3d: Some(WireTransform3D::from(&Transform3D::default())),
-        sprite2d: None,
-        mesh3d: None,
-        point_light: None,
-        spot_light: None,
+        render: Default::default(),
         physics: Default::default(),
         scripts: Vec::new(),
     }

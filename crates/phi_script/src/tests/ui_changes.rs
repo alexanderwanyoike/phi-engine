@@ -96,11 +96,8 @@ fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEnt
         tag: None,
         animator: None,
         transform2d: None,
-        sprite2d: None,
         transform3d: None,
-        mesh3d: None,
-        point_light: None,
-        spot_light: None,
+        render: Default::default(),
         physics: crate::wire_physics_data::WirePhysicsData {
             body: None,
             collider2d: None,

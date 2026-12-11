@@ -1,21 +1,25 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+#[cfg(test)]
+use phi_core::Color;
 use phi_core::{
-    Color, Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
+    Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
 };
 use phi_input::{Cursor, CursorMode, InputSnapshot};
+#[cfg(test)]
+use phi_scene::Sprite2D;
 use phi_scene::{
     ancestors, apply_scene_command, descendants, despawn_tree, Camera2D, Camera3D,
-    EnvironmentPatch, Mesh3D, PhysicsFields, PointLight, PostProcessPatch, SceneCommand,
-    SceneError, SceneLibrary, ScriptComponents, ShadowMarkerPatch, SpotLight, Sprite2D,
-    SpriteAssetError, Tonemap, WorldPosition,
+    EnvironmentPatch, PhysicsFields, PostProcessPatch, SceneCommand, SceneError, SceneLibrary,
+    ScriptComponents, ShadowMarkerPatch, Tonemap, WorldPosition,
 };
 use phi_ui::{ElementId, UiEvent, UiTree, UiViewport};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::command_error::CommandError;
+#[cfg(test)]
 pub use crate::mesh_wire::WireMesh3D;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
@@ -31,35 +35,13 @@ use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::{SpawnPrefabCommand, WirePrefabs};
+use crate::wire_render_data::apply_spot_light;
+pub use crate::wire_render_data::WireRenderData;
+#[cfg(test)]
 pub use crate::wire_sprite2d::WireSprite2D;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use crate::wire_viewport::WireViewport;
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WirePointLight {
-    pub color: [f32; 4],
-    pub intensity: f32,
-    pub radius: f32,
-    pub shadows: bool,
-    pub shadow_depth_bias: f32,
-    pub shadow_normal_bias: f32,
-}
-
-pub type WireSpotLight = SpotLight<[f32; 4]>;
-
-impl From<&PointLight> for WirePointLight {
-    fn from(light: &PointLight) -> Self {
-        Self {
-            color: light.color.to_array(),
-            intensity: light.intensity,
-            radius: light.radius,
-            shadows: light.shadows,
-            shadow_depth_bias: light.shadow_depth_bias,
-            shadow_normal_bias: light.shadow_normal_bias,
-        }
-    }
-}
 
 #[derive(Debug, Serialize)]
 pub struct WireScriptAttachment<'a> {
@@ -82,15 +64,9 @@ pub struct WireEntity<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sprite2d: Option<WireSprite2D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub transform3d: Option<WireTransform3D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mesh3d: Option<WireMesh3D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub point_light: Option<WirePointLight>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub spot_light: Option<WireSpotLight>,
+    #[serde(flatten)]
+    pub render: WireRenderData,
     #[serde(flatten)]
     pub(crate) physics: WirePhysicsData<'a>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -156,15 +132,9 @@ pub enum RuntimeCommand {
         #[serde(default)]
         transform2d: Option<WireTransform2D>,
         #[serde(default)]
-        sprite2d: Option<WireSprite2D>,
-        #[serde(default)]
         transform3d: Option<WireTransform3D>,
-        #[serde(default)]
-        mesh3d: Option<WireMesh3D>,
-        #[serde(default)]
-        point_light: Option<WirePointLight>,
-        #[serde(default)]
-        spot_light: Option<WireSpotLight>,
+        #[serde(flatten)]
+        render: WireRenderData,
         #[serde(flatten)]
         physics: PhysicsFields,
     },
@@ -174,15 +144,9 @@ pub enum RuntimeCommand {
         #[serde(default)]
         transform2d: Option<WireTransform2D>,
         #[serde(default)]
-        sprite2d: Option<WireSprite2D>,
-        #[serde(default)]
         transform3d: Option<WireTransform3D>,
-        #[serde(default)]
-        mesh3d: Option<WireMesh3D>,
-        #[serde(default)]
-        point_light: Option<WirePointLight>,
-        #[serde(default)]
-        spot_light: Option<WireSpotLight>,
+        #[serde(flatten)]
+        render: WireRenderData,
         #[serde(flatten)]
         physics: PhysicsFields,
     },
@@ -318,20 +282,9 @@ pub fn serialize_world_entities<'a>(
         let transform2d = world
             .get_component::<Transform2D>(entity)
             .map(WireTransform2D::from);
-        let sprite2d = world
-            .get_component::<Sprite2D>(entity)
-            .map(|sprite| WireSprite2D::from_world(*sprite, world))
-            .transpose()?;
         let transform3d = world
             .get_component::<Transform3D>(entity)
             .map(WireTransform3D::from);
-        let mesh3d = world
-            .get_component::<Mesh3D>(entity)
-            .map(|mesh| WireMesh3D::from_component(mesh, world))
-            .transpose()?;
-        let point_light = world
-            .get_component::<PointLight>(entity)
-            .map(WirePointLight::from);
         let scripts = world
             .get_component::<ScriptComponents>(entity)
             .map(|sc| {
@@ -356,13 +309,8 @@ pub fn serialize_world_entities<'a>(
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             animator: WireAnimatorData::read_new(world, entity)?,
             transform2d,
-            sprite2d,
             transform3d,
-            mesh3d,
-            point_light,
-            spot_light: world
-                .get_component::<SpotLight>(entity)
-                .map(|light| light.normalized().map_color(|color| color.to_array())),
+            render: WireRenderData::from_world(world, entity)?,
             physics: WirePhysicsData::from_world(world, entity),
             scripts,
         });
@@ -426,11 +374,8 @@ pub fn apply_runtime_commands(
                 name,
                 tag,
                 transform2d,
-                sprite2d,
                 transform3d,
-                mesh3d,
-                point_light,
-                spot_light,
+                mut render,
                 physics,
             } => {
                 let parent_entity = match script_parent(world, js_to_world, parent) {
@@ -440,7 +385,7 @@ pub fn apply_runtime_commands(
                         continue;
                     }
                 };
-                let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                let mesh3d = match render.resolve_mesh(world) {
                     Ok(mesh) => mesh,
                     Err(error) => {
                         errors.push(error.into());
@@ -454,14 +399,8 @@ pub fn apply_runtime_commands(
                 if let Some(t) = tag {
                     world.insert_component(entity, Tag(t));
                 }
-                if let Err(error) = apply_entity_components(
-                    world,
-                    entity,
-                    transform2d,
-                    sprite2d,
-                    mesh3d,
-                    point_light,
-                ) {
+                let spot_light = render.spot_light.take();
+                if let Err(error) = render.apply(world, entity, transform2d, mesh3d) {
                     world.despawn(entity);
                     errors.push(error.into());
                     continue;
@@ -506,30 +445,21 @@ pub fn apply_runtime_commands(
             RuntimeCommand::SyncEntity {
                 id,
                 transform2d,
-                sprite2d,
                 transform3d,
-                mesh3d,
-                point_light,
-                spot_light,
+                mut render,
                 physics,
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        let mesh3d = match mesh3d.map(|mesh| mesh.resolve(world)).transpose() {
+                        let mesh3d = match render.resolve_mesh(world) {
                             Ok(mesh) => mesh,
                             Err(error) => {
                                 errors.push(error.into());
                                 continue;
                             }
                         };
-                        match apply_entity_components(
-                            world,
-                            entity,
-                            transform2d,
-                            sprite2d,
-                            mesh3d,
-                            point_light,
-                        ) {
+                        let spot_light = render.spot_light.take();
+                        match render.apply(world, entity, transform2d, mesh3d) {
                             Ok(()) => {
                                 if let Some(t) = transform3d {
                                     let error = apply_transform3d(world, entity, id, t).err();
@@ -791,65 +721,6 @@ fn apply_physics_fields(
             fields: Box::new(fields),
         },
     )?;
-    Ok(())
-}
-
-fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
-    if let Some(light) = light {
-        world.insert_component(
-            entity,
-            light
-                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a))
-                .normalized(),
-        );
-    }
-}
-
-fn apply_entity_components(
-    world: &mut World,
-    entity: Entity,
-    transform2d: Option<WireTransform2D>,
-    sprite2d: Option<WireSprite2D>,
-    mesh3d: Option<Mesh3D>,
-    point_light: Option<WirePointLight>,
-) -> Result<(), SpriteAssetError> {
-    let sprite = sprite2d
-        .map(|sprite| sprite.load(world, entity))
-        .transpose()
-        .map_err(|source| SpriteAssetError::Entity {
-            entity: entity.to_u64(),
-            source: Box::new(source),
-        })?;
-    if let Some(t) = transform2d {
-        world.insert_component(
-            entity,
-            Transform2D {
-                position: Vec2::new(t.x, t.y),
-                rotation: t.rotation,
-                scale: Vec2::new(t.scale_x, t.scale_y),
-                z: t.z,
-            },
-        );
-    }
-    if let Some(sprite) = sprite {
-        world.insert_component(entity, sprite);
-    }
-    if let Some(mesh) = mesh3d {
-        world.insert_component(entity, mesh);
-    }
-    if let Some(p) = point_light {
-        world.insert_component(
-            entity,
-            PointLight {
-                color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
-                intensity: p.intensity,
-                radius: p.radius,
-                shadows: p.shadows,
-                shadow_depth_bias: p.shadow_depth_bias,
-                shadow_normal_bias: p.shadow_normal_bias,
-            },
-        );
-    }
     Ok(())
 }
 

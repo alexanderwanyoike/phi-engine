@@ -50,6 +50,7 @@ mod wire_interpolated_pose;
 mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
+mod wire_render_data;
 mod wire_sprite2d;
 mod wire_texture_link;
 mod wire_transforms;
