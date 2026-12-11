@@ -4,6 +4,8 @@
 mod lights;
 #[path = "game_material_draw/variants.rs"]
 mod variants;
+#[path = "game_material_draw/vertices.rs"]
+mod vertices;
 
 use std::time::Duration;
 

@@ -2,7 +2,7 @@
 
 use phi_asset::AssetPath;
 use phi_render::RenderLevel;
-use phi_render_wgpu::game_shader::{compose_game_shader, ShaderUse};
+use phi_render_wgpu::game_shader::{compose_game_shader, DepthPass, ShaderUse};
 use phi_scene::GameShaderSource;
 
 const SHADER: &str = "assets/shaders/stone.wesl";
@@ -232,9 +232,9 @@ fn surface(s: SurfaceInput) -> Surface {
 }
 
 #[test]
-fn unsupported_hooks_and_bindings_give_clear_errors() {
+fn invalid_hook_signatures_and_bindings_give_clear_errors() {
     for (source, expected) in [
-        ("fn vertex() {}", "fn vertex is not supported"),
+        ("fn vertex() {}", "fn vertex(in: Vertex) -> Vertex"),
         (
             "@group(3) @binding(10) var<uniform> value: f32;",
             "binding 10 needs a uniform struct",
@@ -251,5 +251,48 @@ fn unsupported_hooks_and_bindings_give_clear_errors() {
             error.contains(SHADER) && error.contains(expected),
             "{error}"
         );
+    }
+}
+
+#[test]
+fn depth_variants_compose_a_vertex_hook_and_skip_the_color_hooks() {
+    let source = shader(
+        r#"
+import phi::material::hooks::Vertex;
+import phi::view::{clip, pixel_offset};
+
+fn vertex(input: Vertex) -> Vertex {
+    var out = input;
+    out.clip = pixel_offset(clip(out.position), vec2<f32>(1.0, 0.0), 2.0);
+    return out;
+}
+
+fn surface() {}
+fn light() {}
+"#,
+    );
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        for skinned in [false, true] {
+            compose_game_shader(
+                &source,
+                ShaderUse::Depth {
+                    pass: DepthPass::Shadow,
+                    skinned,
+                },
+                level,
+            )
+            .unwrap();
+            if level == RenderLevel::Full {
+                compose_game_shader(
+                    &source,
+                    ShaderUse::Depth {
+                        pass: DepthPass::AmbientOcclusion,
+                        skinned,
+                    },
+                    level,
+                )
+                .unwrap();
+            }
+        }
     }
 }
