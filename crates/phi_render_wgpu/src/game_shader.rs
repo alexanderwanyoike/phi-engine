@@ -31,11 +31,19 @@ impl ComposedShader {
     }
 }
 
-fn surface_hook(shader: &GameShaderSource) -> Result<bool, ShaderError> {
-    let syntax = shader
+fn surface_hook(shader: &GameShaderSource, features: &wesl::Features) -> Result<bool, ShaderError> {
+    let mut syntax = shader
         .source()
         .parse::<TranslationUnit>()
         .map_err(|error| syntax_error(shader, error.span.start, error.to_string()))?;
+    // The shim must select the same declarations as the composed template.
+    wesl::pass::condcomp(&mut syntax, features).map_err(|error| {
+        let diagnostic = wesl::error::Diagnostic::from(error);
+        match diagnostic.detail.span {
+            Some(span) => syntax_error(shader, span.start, diagnostic.error.to_string()),
+            None => ShaderError::at_file(shader.path(), diagnostic.to_string()),
+        }
+    })?;
     let mut surface = false;
     for declaration in &syntax.global_declarations {
         match declaration.node() {
@@ -104,16 +112,16 @@ pub fn compose_game_shader(
             "Basic uses the built-in material",
         ));
     }
-    let has_surface = surface_hook(shader)?;
+    let ShaderUse::Forward { skinned } = use_;
+    let mut features = wesl::Features::new();
+    features.set("full_level", level == RenderLevel::Full);
+    features.set("skinned", skinned);
+    features.set("shadow_depth", false);
+
+    let has_surface = surface_hook(shader, &features)?;
     let resolver = ShaderResolver::new(shader, shim(has_surface));
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
-    let ShaderUse::Forward { skinned } = use_;
-    compiler
-        .options
-        .features
-        .set("full_level", level == RenderLevel::Full);
-    compiler.options.features.set("skinned", skinned);
-    compiler.options.features.set("shadow_depth", false);
+    compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.
     compiler.options.visibility = false;
     let composed = compiler
