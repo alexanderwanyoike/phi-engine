@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use crate::gltf_clip_names::{read_root, GltfClipNamesError};
 
-/// The node names that a layer can use as bones, each name one time, in depth-first order from
+/// The node names that a layer can use as bones, each non-empty name one time, in depth-first
+/// order from
 /// the default scene. A node with no name gets the name that the model loader gives it. `None`
 /// if the model has no skin and no clip, because then it gets no Animator.
 ///
@@ -30,7 +31,7 @@ pub fn gltf_bone_names(bytes: &[u8]) -> Result<Option<Vec<String>>, GltfClipName
             .get(index)
             .ok_or(GltfClipNamesError::NodeTree(index))?;
         let name = node.name.clone().unwrap_or_else(|| format!("Node{index}"));
-        if seen.insert(name.clone()) {
+        if !name.is_empty() && seen.insert(name.clone()) {
             names.push(name);
         }
         if let Some(children) = &node.children {
