@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -59,8 +59,10 @@ fn print_usage() {
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
          \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
          \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
-         \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop]\n\
-         \tclip-state <id>"
+         \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
+         \tclip-state <id>\n\
+         \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
+         \tstop-layer <id> <layer> [--crossfade <s>]"
     );
 }
 
