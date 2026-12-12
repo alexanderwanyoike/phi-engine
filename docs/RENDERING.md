@@ -545,7 +545,7 @@ Call `clip(world_position)` to project a changed world position into the current
 
 The vertex hook can read the same material parameters as the surface and light hooks. A vertex texture read uses an explicit mip level. Phi prepares all affected pipelines when it loads the material. If a variant fails, all passes for the material use the built-in hooks. Shadow and AO draws use the game vertex hook and the built-in depth rules.
 
-A render texture sampled by the vertex hook uses the picture at the start of the frame. All affected passes use that copy. A surface or light hook that shares the binding also uses the copy. Render textures used only by surface or light hooks follow the usual texture view order.
+A render texture sampled by the vertex hook uses the picture at the start of the frame. A surface or light hook in the same draw also uses the copy if it shares that texture binding. A draw that uses the binding only in a surface or light hook follows the usual texture view order.
 
 ## Scene Environment
 
