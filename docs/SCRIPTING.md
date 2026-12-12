@@ -483,7 +483,7 @@ export class LukoFire extends Component {
 
 The script that plays `Run` on the base does not change. It does not know about the layer.
 
-- `layer(name)` gives the layer. TypeScript accepts only the names of the declaration. The engine gets the declared layers in the order of the declaration, up to the layer that you ask for. The last layer is on top.
+- `layer(name)` gives the layer. TypeScript accepts only the names of the declaration. The engine gets the declared layers in the order of the declaration, up to the layer that you ask for. The last layer is on top. Declare all the layers of a model in one `Animator.of()`, because the order of two declarations depends on which script calls `get()` first. The engine does not remove a layer, so a reload that removes or moves a layer in the declaration keeps the old order until the scene loads again.
 - `play(clip, options)` on a layer has the same options and checks as `Animator.play`. The first clip of a layer fades in over the pose below by the crossfade.
 - `stop({ crossfade })` fades the layer out to the pose below. The default crossfade is 0, which removes the clip at once.
 - `weight` is from 0 to 1, and a new layer has a weight of 1. A weight of 0.5 gives a half mix of the layer clip and the pose below.
@@ -560,7 +560,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `ClipName` and `PlayOptions` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `ClipName`, `LayerOptions` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
