@@ -124,4 +124,56 @@ class LayerRebind extends Component {
   }
 }
 
-registerComponents({ LayerPose, LayerStop, LayerErrors, LayerRebind });
+class LayerOrder extends Component {
+  override onStart(): void {
+    const ordered = Animator.of(model, {
+      layers: { low: { bones: ['Root'] }, high: { bones: ['Tip'] } },
+    });
+    const animator = this.entity.findChild('body')?.get(ordered);
+    if (!animator) throw new Error('Expected an animator.');
+    animator.layer('high');
+    this.transform3d.x = 6;
+  }
+}
+
+class LayerRepeat extends Component {
+  private steps = 0;
+
+  override onStart(): void {
+    this.entity.findChild('body')?.get(Strip)?.layer('arm').play('Lift', { loop: true });
+  }
+
+  override onFixedUpdate(): void {
+    const arm = this.entity.findChild('body')?.get(Strip)?.layer('arm');
+    const expected = this.steps / 60;
+    if (!arm || Math.abs(arm.time - expected) > 0.00001) {
+      throw new Error(`Expected layer time ${expected}, got ${arm?.time}.`);
+    }
+    arm.play('Lift', { loop: true });
+    if (Math.abs(arm.time - expected) > 0.00001) throw new Error('A repeated play reset the time.');
+    this.steps += 1;
+    this.transform3d.x = this.steps;
+  }
+}
+
+class LayerFadeOut extends Component {
+  override onStart(): void {
+    const animator = this.entity.findChild('body')?.get(Strip);
+    if (!animator) throw new Error('Expected an animator.');
+    animator.play('Run', { time: 0.5, speed: 0 });
+    const arm = animator.layer('arm');
+    arm.play('Lift', { speed: 0 });
+    arm.stop({ crossfade: 0.15 });
+    this.transform3d.x = 7;
+  }
+}
+
+registerComponents({
+  LayerPose,
+  LayerStop,
+  LayerErrors,
+  LayerRebind,
+  LayerOrder,
+  LayerRepeat,
+  LayerFadeOut,
+});

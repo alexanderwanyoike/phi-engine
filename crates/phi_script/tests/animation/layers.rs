@@ -134,3 +134,50 @@ fn the_first_layer_call_gives_the_engine_layer_the_declared_bones() {
     assert_eq!(state.layers[0].bones, ["Tip"]);
     assert_eq!(state.layers[0].weight, 0.25);
 }
+
+#[test]
+fn the_engine_gets_the_declared_layers_in_the_order_of_the_declaration() {
+    let (mut app, actor, root) = start_layers("LayerOrder");
+    app.tick(1.0 / 60.0);
+    no_errors(&app);
+    assert_eq!(actor_x(&app, actor), 6.0);
+    let state = animator_state(&app.world, root.to_u64()).unwrap();
+    let names: Vec<_> = state
+        .layers
+        .iter()
+        .map(|layer| layer.name.as_str())
+        .collect();
+    assert_eq!(names, ["low", "high"]);
+}
+
+#[test]
+fn a_repeated_play_on_a_layer_keeps_its_clip_time() {
+    let (mut app, actor, root) = start_layers("LayerRepeat");
+    app.tick(0.0);
+    app.step_frames(3, 1.0 / 60.0);
+    no_errors(&app);
+    assert_eq!(actor_x(&app, actor), 3.0);
+    let state = animator_state(&app.world, root.to_u64()).unwrap();
+    assert!((state.layers[0].time - 3.0 / 60.0).abs() < 0.00001);
+}
+
+#[test]
+fn a_layer_stop_with_a_crossfade_fades_back_to_the_base_clip() {
+    let (mut app, actor, root) = start_layers("LayerFadeOut");
+    app.tick(1.0 / 60.0);
+    no_errors(&app);
+    assert_eq!(actor_x(&app, actor), 7.0);
+    assert_eq!(
+        animator_state(&app.world, root.to_u64()).unwrap().layers[0].clip,
+        None
+    );
+    let fading = tip(&app);
+    assert!(fading.y > 1.0 && fading.y < 3.0, "{fading}");
+    app.step_frames(12, 1.0 / 60.0);
+    no_errors(&app);
+    assert!(
+        tip(&app).abs_diff_eq(Vec3::new(1.0, 1.0, 0.0), 0.00001),
+        "{}",
+        tip(&app)
+    );
+}
