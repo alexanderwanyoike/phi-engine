@@ -483,7 +483,7 @@ export class LukoFire extends Component {
 
 The script that plays `Run` on the base does not change. It does not know about the layer.
 
-- TypeScript checks each bone against the model: `BoneName<M>` in `phi-engine/animation` gives the bone names of model path `M` from `phi-names.d.ts`.
+- TypeScript checks each bone against the model. `BoneName<M>` in `phi-engine/animation` gives the bone names of model path `M` from `phi-names.d.ts`.
 - `layer(name)` gives the layer. TypeScript accepts only the names of the declaration. The engine gets the declared layers in the order of the declaration, up to the layer that you ask for. The last layer is on top. Declare all the layers of a model in one `Animator.of()`, because the order of two declarations depends on which script calls `get()` first. The engine does not remove a layer, so a reload that removes or moves a layer in the declaration keeps the old order until the scene loads again.
 - `play(clip, options)` on a layer has the same options and checks as `Animator.play`. The first clip of a layer fades in over the pose below by the crossfade.
 - `stop({ crossfade })` fades the layer out to the pose below. The default crossfade is 0, which removes the clip at once.
