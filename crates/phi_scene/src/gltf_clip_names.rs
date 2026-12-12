@@ -10,6 +10,8 @@ pub enum GltfClipNamesError {
     Container(#[from] gltf::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    #[error("Node{0} is missing, has more than one parent or is in a cycle")]
+    NodeTree(usize),
 }
 
 /// Lists the clip names in file order without decoding any buffer data.

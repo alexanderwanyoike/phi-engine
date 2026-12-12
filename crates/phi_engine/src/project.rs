@@ -42,6 +42,12 @@ pub enum ProjectError {
         #[source]
         source: phi_scene::GltfClipNamesError,
     },
+    #[error("cannot read the bone names in {path}: {source}")]
+    BoneNames {
+        path: String,
+        #[source]
+        source: phi_scene::GltfClipNamesError,
+    },
     #[error("failed to read the project file {path}: {source}")]
     Io {
         path: PathBuf,
