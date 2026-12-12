@@ -109,7 +109,7 @@ flowchart LR
 
 ## Implementation note (2026-12-11)
 
-Desktop mesh shaders use the `shader-composer` feature of `phi_render_wgpu`. The composer uses virtual modules for the engine and the game file. A generated shim selects the surface and light functions. Each game function replaces its own default. The resolver gives the hook types one module identity for both sources.
+Desktop mesh shaders use the `shader-composer` feature of `phi_render_wgpu`. The composer uses virtual modules for the engine and the game file. A generated shim selects the vertex, surface and light functions. Each game function replaces its own default. The depth templates use the vertex function with the active view. The resolver gives the hook types one module identity for both sources.
 
 A WESL parse error gives the original file, line and column. For a Naga error, Phi finds the enclosing declaration in the composed WGSL. The WESL source map gives its original function and module, so Phi can show the line of that function in the game file. This meets the game error rule in decision 4 without a change to WESL. The desktop catches pipeline validation errors and uses the built-in material. Web game composition and last-good reload are later cards.
 
