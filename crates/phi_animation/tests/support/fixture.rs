@@ -107,6 +107,7 @@ pub fn play_args(root: Entity, name: &str) -> PlayAnimationArgs {
         speed: 1.0,
         looped: false,
         time: None,
+        layer: None,
     }
 }
 

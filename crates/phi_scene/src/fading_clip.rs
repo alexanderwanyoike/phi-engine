@@ -35,8 +35,8 @@ impl FadingClip {
         self.last_weight_step = 0.0;
     }
 
-    /// Greedy layer weight, as in Bevy's AnimationTransitions: the newest outgoing
-    /// clip takes its weighted share first, before the older layers.
+    /// Greedy clip weight, as in Bevy's AnimationTransitions: the newest outgoing
+    /// clip takes its weighted share first, before the older outgoing clips.
     pub fn take_weight(&self, remaining: &mut f32, fraction: f32) -> f32 {
         let raw = (self.weight() + (1.0 - fraction) * self.last_weight_step).clamp(0.0, 1.0);
         let weight = raw * *remaining;

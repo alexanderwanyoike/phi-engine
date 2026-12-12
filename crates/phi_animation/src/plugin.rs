@@ -2,7 +2,7 @@ use phi_core::{App, Plugin, Stage, Time, World};
 use phi_scene::{AnimationClip, Animator, PhysicsInterpolationEnabled};
 
 use crate::{
-    clock::advance,
+    clock::advance_playback,
     poses::{clear_render_poses, update_poses},
 };
 
@@ -28,23 +28,17 @@ fn advance_clips(world: &mut World) {
     let active: Vec<_> = world
         .query::<Animator>()
         .into_iter()
-        .filter(|(_, animator)| animator.main.is_some())
+        .filter(|(_, animator)| animator.is_playing())
         .map(|(entity, _)| entity)
         .collect();
     for entity in active {
-        let Some(animator) = world.get_component_mut::<Animator>(entity) else {
-            continue;
-        };
-        if let Some(main) = &mut animator.main {
-            if let Some(clip) = assets.get(main.clip) {
-                advance(main, clip.length, dt);
+        if let Some(animator) = world.get_component_mut::<Animator>(entity) {
+            for playback in animator.playbacks_mut() {
+                advance_playback(playback, dt, |playing| {
+                    assets.get(playing.clip).map(|clip| clip.length)
+                });
             }
         }
-        animator.advance_fades(dt, |playing| {
-            if let Some(clip) = assets.get(playing.clip) {
-                advance(playing, clip.length, dt);
-            }
-        });
     }
     update_poses(world, None);
 }

@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use phi_core::{Entity, Transform3D, World};
-use phi_scene::{AnimationClip, AnimationTarget, Animator, BoneTrack, PlayingClip, RenderPose3D};
+use phi_scene::{
+    AnimationClip, AnimationTarget, Animator, BoneTrack, Playback, PlayingClip, RenderPose3D,
+};
 
 use crate::{
     clock::render_time, pose_blend::PoseBlend, pose_error::warn_once, sample_rotation, sample_vec3,
@@ -36,52 +38,106 @@ fn sample_playing(
     playing: &PlayingClip,
     clip: &AnimationClip,
     target: &AnimationTarget,
+    below: Transform3D,
     fraction: Option<f32>,
 ) -> Result<Transform3D, SamplingError> {
     let time = fraction.map_or(playing.time.min(clip.length), |fraction| {
         render_time(playing, clip.length, fraction)
     });
-    sample(clip.tracks.get(&target.path), target.rest, time)
+    sample(clip.tracks.get(&target.path), below, time)
 }
 
-fn sample_animator<'a>(
-    animator: &'a Animator,
-    main: &'a PlayingClip,
-    clip: &AnimationClip,
+type Failure<'a> = (&'a PlayingClip, SamplingError);
+
+/// Mixes the clips of one playback over `below`, the pose of the bone under this playback.
+/// The outgoing clips take their greedy weights and the main clip the remainder, as in Bevy
+/// `AnimationTransitions`. `weight` scales them all, and `below` gets the rest, as in Godot
+/// `AnimationNodeBlend2`. A missing track samples as `below`. `None` if no clip is ready.
+fn sample_playback<'a>(
+    playback: &'a Playback,
     target: &AnimationTarget,
+    below: Transform3D,
+    weight: f32,
     fraction: Option<f32>,
     lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip>,
-) -> Result<Transform3D, (&'a PlayingClip, SamplingError)> {
-    let fades = if fraction.is_some() {
-        animator.render_fading()
-    } else {
-        animator.fading()
+) -> Result<Option<Transform3D>, Failure<'a>> {
+    let Some((main, clip)) = playback
+        .main
+        .as_ref()
+        .and_then(|main| Some((main, lookup(main)?)))
+    else {
+        return Ok(None);
     };
+    let fades = if fraction.is_some() {
+        playback.render_fading()
+    } else {
+        playback.fading()
+    };
+    // A sum of equal poses can change their last bits, so a bone that no clip moves keeps `below`.
+    let moves = |clip: &AnimationClip| clip.tracks.contains_key(&target.path);
+    if !moves(clip)
+        && !fades
+            .iter()
+            .any(|fade| lookup(&fade.playing).is_some_and(moves))
+    {
+        return Ok(Some(below));
+    }
     let mut remaining = 1.0;
     let mut blend = PoseBlend::default();
     for fade in fades.iter().rev() {
         let Some(clip) = lookup(&fade.playing) else {
             continue;
         };
-        let weight = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0));
-        if weight > 0.0 {
+        let fade_weight = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0)) * weight;
+        if fade_weight > 0.0 {
             blend.add(
-                sample_playing(&fade.playing, clip, target, fraction)
+                sample_playing(&fade.playing, clip, target, below, fraction)
                     .map_err(|source| (&fade.playing, source))?,
-                weight,
+                fade_weight,
             );
         }
     }
-    if remaining == 1.0 {
-        return sample_playing(main, clip, target, fraction).map_err(|source| (main, source));
+    let main_pose = |below| {
+        sample_playing(main, clip, target, below, fraction).map_err(|source| (main, source))
+    };
+    if remaining == 1.0 && weight == 1.0 {
+        return main_pose(below).map(Some);
     }
     if remaining > 0.0 {
-        blend.add(
-            sample_playing(main, clip, target, fraction).map_err(|source| (main, source))?,
-            remaining,
-        );
+        blend.add(main_pose(below)?, remaining * weight);
     }
-    blend.finish().map_err(|source| (main, source))
+    if weight < 1.0 {
+        blend.add(below, 1.0 - weight);
+    }
+    blend.finish().map(Some).map_err(|source| (main, source))
+}
+
+/// The base pose, then each layer whose bones include this target, from the bottom to the top.
+/// With no base clip, a bone of a layer starts from its rest pose. `None` keeps the transform.
+fn sample_animator<'a>(
+    animator: &'a Animator,
+    target: &AnimationTarget,
+    fraction: Option<f32>,
+    lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip> + Copy,
+) -> Result<Option<Transform3D>, Failure<'a>> {
+    let mut pose = sample_playback(&animator.base, target, target.rest, 1.0, fraction, lookup)?;
+    for layer in animator.layers() {
+        if layer.weight() == 0.0 || !layer.mask().contains(target.path) {
+            continue;
+        }
+        let below = pose.unwrap_or(target.rest);
+        if let Some(layer_pose) = sample_playback(
+            &layer.playback,
+            target,
+            below,
+            layer.weight(),
+            fraction,
+            lookup,
+        )? {
+            pose = Some(layer_pose);
+        }
+    }
+    Ok(pose)
 }
 
 #[derive(Default)]
@@ -100,16 +156,11 @@ fn collect(world: &World, fraction: Option<f32>) -> PoseBatch {
         let Some(animator) = world.get_component::<Animator>(target.animator) else {
             continue;
         };
-        let Some(main) = &animator.main else {
-            continue;
-        };
-        let Some(clip) = assets.get(main.clip) else {
-            continue;
-        };
-        match sample_animator(animator, main, clip, target, fraction, |playing| {
+        match sample_animator(animator, target, fraction, |playing| {
             assets.get(playing.clip).map(AsRef::as_ref)
         }) {
-            Ok(pose) => batch.poses.push((target.animator, entity, pose)),
+            Ok(Some(pose)) => batch.poses.push((target.animator, entity, pose)),
+            Ok(None) => {}
             Err((playing, source)) => {
                 batch.failures.insert(
                     target.animator.to_u64(),

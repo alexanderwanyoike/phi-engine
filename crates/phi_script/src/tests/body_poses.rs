@@ -39,7 +39,7 @@ fn step<'a>(
         stale_tree: false,
         removed_ids: &[],
         parent_updates: &[],
-        live_ids: vec![1],
+        dead_ids: &[],
         sound_paths: None,
         asset_states: &[],
         animation_models: None,

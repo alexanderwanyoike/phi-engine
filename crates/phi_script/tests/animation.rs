@@ -316,7 +316,7 @@ fn malformed_animation_commands_do_not_stop_the_rest_of_the_step() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("animation_commands");
     std::fs::create_dir_all(&folder).unwrap();
     let entry = folder.join("index.js");
-    std::fs::write(&entry, r#"globalThis.__phiProtocolVersion = 30;
+    std::fs::write(&entry, r#"globalThis.__phiProtocolVersion = 31;
 let started = false;
 globalThis.__phiStep = (json) => {
   if (started) return '[]';
@@ -432,6 +432,7 @@ fn scene_end_callbacks_see_the_current_animation_snapshot() {
             speed: 0.0,
             looped: false,
             time: Some(0.8),
+            layer: None,
         }),
     )
     .unwrap();
@@ -467,6 +468,7 @@ fn rust_refuses_a_repeated_play_when_its_last_bound_target_was_removed() {
             speed: 2.0,
             looped: true,
             time: None,
+            layer: None,
         }),
     )
     .unwrap_err()
