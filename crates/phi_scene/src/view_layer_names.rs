@@ -1,0 +1,70 @@
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::layer_names::{LayerNames, LayerNamesError};
+
+/// The view layer names of a project. Layer 0 is always named default.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ViewLayerNames(LayerNames);
+
+#[derive(Debug, thiserror::Error)]
+pub enum ViewLayerNamesError {
+    #[error("render.view_layers can have at most 31 names in addition to default")]
+    Count,
+    #[error("render.view_layers has an empty name")]
+    EmptyName,
+    #[error("duplicate render.view_layers name {0:?}")]
+    Duplicate(String),
+    #[error("default is a reserved view layer name; do not put it in render.view_layers")]
+    DefaultReserved,
+}
+
+impl ViewLayerNames {
+    /// Adds the given layer names after the default layer, in the given order.
+    ///
+    /// # Errors
+    /// Returns an error for invalid, reserved, duplicate or too many names.
+    pub fn new(names: Vec<String>) -> Result<Self, ViewLayerNamesError> {
+        if names.iter().any(|name| name == "default") {
+            return Err(ViewLayerNamesError::DefaultReserved);
+        }
+        // Bevy 0.20.0 RenderLayers (MIT or Apache-2.0) reserves layer 0 for the default.
+        let names = std::iter::once("default".to_owned()).chain(names).collect();
+        LayerNames::new(names)
+            .map(Self)
+            .map_err(|error| match error {
+                LayerNamesError::Count => ViewLayerNamesError::Count,
+                LayerNamesError::EmptyName => ViewLayerNamesError::EmptyName,
+                LayerNamesError::Duplicate(name) => ViewLayerNamesError::Duplicate(name),
+            })
+    }
+
+    /// Gives the names in bit order, including default.
+    pub fn names(&self) -> &[String] {
+        self.0.names()
+    }
+
+    /// Gives the bit of a known layer.
+    pub fn bit(&self, name: &str) -> Option<u32> {
+        self.0.bit(name)
+    }
+
+    /// Gives the mask of the named layers.
+    ///
+    /// # Errors
+    /// Returns the first unknown name.
+    pub fn bits<'a>(&self, names: &'a [String]) -> Result<u32, &'a str> {
+        self.0.bits(names)
+    }
+}
+
+impl Serialize for ViewLayerNames {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.names()[1..].serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for ViewLayerNames {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(Vec::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    }
+}

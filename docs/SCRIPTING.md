@@ -673,7 +673,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, and model clip names. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -703,6 +703,11 @@ declare module "phi-engine/game" {
     layers:
       | "props"
       | "world";
+    renderTextures:
+      | "portal-view";
+    viewLayers:
+      | "default"
+      | "portal";
     prefabs:
       | "prefabs/room.pfb";
     models:
@@ -770,6 +775,17 @@ export const step: SoundPath = "assets/sounds/step.wav";
 export const heroMesh: MeshPath = "assets/models/hero.glb#Mesh0/Primitive0";
 // An ImagePath cannot take the step sound path.
 ```
+
+The names of render textures and view layers come from `[render_textures]` and `[render]` in `phi.toml`. The layer `default` is always present.
+
+```ts
+import type { RenderTextureName, ViewLayerName } from 'phi-engine/render';
+
+const portalTexture: RenderTextureName = 'portal-view';
+const portalLayer: ViewLayerName = 'portal';
+```
+
+A name that does not occur in the project gives a TypeScript error. These types declare names only. They do not make cameras or textures.
 
 Without `phi-names.d.ts`, each name type is `never`. TypeScript rejects each name. Run `phi types` to write the file. Entity names and tags stay `string`, because the scripts make them while the game runs.
 
