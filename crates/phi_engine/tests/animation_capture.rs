@@ -229,6 +229,7 @@ fn a_full_capture_in_the_middle_of_a_crossfade_matches_the_hand_pose() {
 
 /// Counts the pixels where a channel differs by more than the noise of two GPU renders.
 fn differing_pixels(expected: &[u8], actual: &[u8]) -> usize {
+    assert_eq!(expected.len(), actual.len(), "the captures differ in size");
     expected
         .chunks_exact(4)
         .zip(actual.chunks_exact(4))
@@ -340,7 +341,6 @@ fn rpc_play_then_capture_shows_the_exact_quarter_clip_pose_without_a_step() {
             > 1000
     );
     let different = differing_pixels(&expected, &actual);
-    assert_eq!(actual.len(), expected.len());
     assert!(
         different <= 32,
         "quarter pose differs at {different} pixels"
