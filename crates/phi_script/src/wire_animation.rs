@@ -41,10 +41,19 @@ fn clip_label(world: &World, playback: &Playback) -> Option<String> {
 
 impl WireAnimatorData {
     pub(crate) fn idle(state: &AnimatorState, paths: &[BonePathId]) -> Self {
+        let mut state = state.clone();
+        // An idle animator plays no clip, so its layers have no clip label.
+        let layers = std::mem::take(&mut state.layers)
+            .into_iter()
+            .map(|state| WireLayer {
+                state,
+                clip_label: None,
+            })
+            .collect();
         Self {
-            state: state.clone(),
+            state,
             clip_label: None,
-            layers: Vec::new(),
+            layers,
             targets: Some(target_ids(paths)),
         }
     }
