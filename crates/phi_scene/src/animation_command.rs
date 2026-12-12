@@ -332,7 +332,7 @@ pub(crate) fn play(
                 bound_version: version,
                 bound_targets,
             };
-            playback.begin_transition(old, &main, args.crossfade);
+            playback.begin_transition(old, Some(&main), args.crossfade);
             main
         }
     };
@@ -342,7 +342,7 @@ pub(crate) fn play(
     Ok(SceneCommandResult::Animation(state))
 }
 
-fn layer_index(animator: &Animator, name: &str) -> Result<usize, AnimationError> {
+pub(crate) fn layer_index(animator: &Animator, name: &str) -> Result<usize, AnimationError> {
     animator
         .layers
         .iter()

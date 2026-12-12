@@ -3,14 +3,15 @@ use crate::PlayingClip;
 /// A previously active clip whose weight falls in simulation seconds.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FadingClip {
-    pub playing: PlayingClip,
+    /// `None` is nothing, the pose below a layer: a layer fades in from it at its first clip.
+    pub playing: Option<PlayingClip>,
     last_weight_step: f32,
     fall_per_second: f64,
     seconds_left: f64,
 }
 
 impl FadingClip {
-    pub(crate) fn new(playing: PlayingClip, weight: f32, seconds: f32) -> Self {
+    pub(crate) fn new(playing: Option<PlayingClip>, weight: f32, seconds: f32) -> Self {
         let duration = f64::from(seconds);
         Self {
             playing,
