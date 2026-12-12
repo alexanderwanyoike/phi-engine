@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use phi_core::{Entity, Transform2D, World};
+use phi_core::{Entity, EntityHashMap, Transform2D, World};
 use phi_scene::{
     Camera2D, Mesh3D, RenderTextureSize, RenderTextures, Sprite2D, TextureCamera3D, ViewLayer,
     ViewLayerNames, ViewLayerSelection,
@@ -17,7 +17,7 @@ fn apply(world: &mut World, entity: Entity, commands: Vec<RuntimeCommand>) -> Ve
     apply_runtime_commands(
         world,
         &mut HashMap::from([(1, entity)]),
-        &mut HashMap::from([(entity, 1)]),
+        &mut EntityHashMap::from_iter([(entity, 1)]),
         &mut Vec::new(),
         CommandEffects {
             ui: &mut ScriptUi::default(),
