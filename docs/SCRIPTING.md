@@ -760,6 +760,9 @@ declare module "phi-engine/game" {
     clips: {
       "assets/models/hero.glb": "Idle" | "Walk";
     };
+    bones: {
+      "assets/models/hero.glb": "Armature" | "Hips" | "Spine" | "Head";
+    };
   }
 }
 ```
@@ -770,7 +773,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
