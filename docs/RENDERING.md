@@ -389,7 +389,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. A game material needs its own forward pipelines when the renderer gets its asset.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. The renderer warms the forward pipelines when it receives a game material. A vertex hook also needs shadow pipelines and, on Full, ambient occlusion pipelines.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -544,6 +544,8 @@ fn vertex(input: Vertex) -> Vertex {
 Call `clip(world_position)` to project a changed world position into the current view. In a shadow draw the current view is one tile of the shadow atlas. Call `pixel_offset(clip_position, direction, pixels)` to move the projected position in pixels. Positive X moves right and positive Y moves down. For a distance in pixels, use a unit direction. The helper keeps the clip depth and W value.
 
 The vertex hook can read the same material parameters as the surface and light hooks. A vertex texture read uses an explicit mip level. Phi prepares all affected pipelines when it loads the material. If a variant fails, all passes for the material use the built-in hooks. Shadow and AO draws use the game vertex hook and the built-in depth rules.
+
+A render texture sampled by the vertex hook uses the picture at the start of the frame. All affected passes use that copy. A surface or light hook that shares the binding also uses the copy. Render textures used only by surface or light hooks follow the usual texture view order.
 
 ## Scene Environment
 
@@ -804,7 +806,9 @@ window_mode = "borderless" # windowed, borderless or fullscreen
 
 ## Sun Shadows
 
-A scene turns on sun shadows with `directional_light.shadows`. The default is false. Full and Standard draw the visible meshes into a `Depth32Float` shadow atlas before the 3D scene pass. The atlas reserves part of its area for local lights.
+A scene turns on sun shadows with `directional_light.shadows`. The default is false. Full and Standard draw shadow casters into a `Depth32Float` shadow atlas before the 3D scene pass. A caster can be on a layer that the camera does not draw. The atlas reserves part of its area for local lights.
+
+Phi fits each sun cascade to the camera and mesh bounds before it runs vertex hooks. A vertex can move outside that volume and clip its shadow.
 
 Full draws four sun cascades, and Standard draws two, including on WebGL2. Each cascade covers part of the camera view with its own orthographic projection. The first range is 0.1 to 10 world units from the camera. The remaining far bounds grow by a constant ratio up to 150 units. Adjacent maps overlap over 20 percent of the previous far bound. The renderer blends both samples in that range.
 
