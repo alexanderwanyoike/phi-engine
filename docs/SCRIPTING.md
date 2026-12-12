@@ -483,6 +483,7 @@ export class LukoFire extends Component {
 
 The script that plays `Run` on the base does not change. It does not know about the layer.
 
+- TypeScript checks each bone against the model: `BoneName<M>` in `phi-engine/animation` gives the bone names of model path `M` from `phi-names.d.ts`.
 - `layer(name)` gives the layer. TypeScript accepts only the names of the declaration. The engine gets the declared layers in the order of the declaration, up to the layer that you ask for. The last layer is on top. Declare all the layers of a model in one `Animator.of()`, because the order of two declarations depends on which script calls `get()` first. The engine does not remove a layer, so a reload that removes or moves a layer in the declaration keeps the old order until the scene loads again.
 - `play(clip, options)` on a layer has the same options and checks as `Animator.play`. The first clip of a layer fades in over the pose below by the crossfade.
 - `stop({ crossfade })` fades the layer out to the pose below. The default crossfade is 0, which removes the clip at once.
@@ -560,7 +561,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `ClipName`, `LayerOptions` and `PlayOptions` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
@@ -718,7 +719,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
+Phi writes `phi-names.d.ts` in the project folder. The file holds the names that the game defines: the actions and axes of `phi.toml`, the engine actions (`pause` and the `ui_` actions), the collision layers, the prefab and asset paths, the clip names of each model, the bone names of each model with an Animator, and the scene files in the folder of the entry scene. It adds them to the `GameNames` interface of `phi-engine/game` by module augmentation. The `include` of the `tsconfig.json` of the game must list the file, and the game repository commits it.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -769,7 +770,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. A model file change updates the map. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
