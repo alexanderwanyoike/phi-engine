@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use phi_core::{Entity, World};
+use phi_core::{EntityHashMap, World};
 use phi_scene::{PhysicsEventKind, PhysicsEvents};
 use serde::Serialize;
 
@@ -13,7 +11,7 @@ pub struct WirePhysicsEvent {
 
 pub(crate) fn read_physics_events(
     world: &World,
-    ids: &HashMap<Entity, i64>,
+    ids: &EntityHashMap<i64>,
 ) -> Vec<WirePhysicsEvent> {
     let Some(events) = world.get_resource::<PhysicsEvents>() else {
         return Vec::new();

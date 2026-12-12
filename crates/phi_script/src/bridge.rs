@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 #[cfg(test)]
 use phi_core::Color;
 use phi_core::{
-    Entity, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2, Vec3, World,
+    Entity, EntityHashMap, Name, PauseReason, Quat, Tag, Time, Transform2D, Transform3D, Vec2,
+    Vec3, World,
 };
 use phi_input::{Cursor, CursorMode, InputSnapshot};
 use phi_scene::{
@@ -268,7 +269,7 @@ impl RuntimeCommand {
 /// Entities that scripts add have IDs below zero, so this does not include them.
 pub fn serialize_world_entities<'a>(
     world: &'a World,
-    world_to_js: &mut HashMap<Entity, i64>,
+    world_to_js: &mut EntityHashMap<i64>,
     js_to_world: &mut HashMap<i64, Entity>,
     next_world_js_id: &mut i64,
     last_accepted_id: i64,
@@ -362,7 +363,7 @@ pub(crate) struct CommandEffects<'a> {
 pub fn apply_runtime_commands(
     world: &mut World,
     js_to_world: &mut HashMap<i64, Entity>,
-    world_to_js: &mut HashMap<Entity, i64>,
+    world_to_js: &mut EntityHashMap<i64>,
     script_spawned: &mut Vec<Entity>,
     effects: CommandEffects<'_>,
     cmds: Vec<RuntimeCommand>,
@@ -793,7 +794,7 @@ mod tests {
     fn a_spawn_with_an_unknown_collider_layer_does_not_make_an_entity() {
         let mut world = World::new();
         let mut js_to_world = HashMap::new();
-        let mut world_to_js = HashMap::new();
+        let mut world_to_js = EntityHashMap::default();
         let mut spawned = Vec::new();
         let command: RuntimeCommand = serde_json::from_value(serde_json::json!({
             "op": "spawn",
@@ -839,7 +840,7 @@ mod tests {
         let errors = apply_runtime_commands(
             &mut world,
             &mut HashMap::from([(1, entity)]),
-            &mut HashMap::from([(entity, 1)]),
+            &mut EntityHashMap::from_iter([(entity, 1)]),
             &mut Vec::new(),
             CommandEffects {
                 ui: &mut ScriptUi::default(),
@@ -863,7 +864,7 @@ mod tests {
         set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
         set_parent(&mut world, grandchild, Some(child), KeepTransform::Local).unwrap();
         let mut js_to_world = HashMap::from([(1, root), (2, child), (3, grandchild)]);
-        let mut world_to_js = HashMap::from([(root, 1), (child, 2), (grandchild, 3)]);
+        let mut world_to_js = EntityHashMap::from_iter([(root, 1), (child, 2), (grandchild, 3)]);
 
         let errors = apply_runtime_commands(
             &mut world,
@@ -894,7 +895,7 @@ mod tests {
         let child = world.spawn();
         set_parent(&mut world, sibling, Some(parent), KeepTransform::Local).unwrap();
         set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
-        let mut world_to_js = HashMap::new();
+        let mut world_to_js = EntityHashMap::default();
         let mut js_to_world = HashMap::new();
         let mut next_id = 1;
 
@@ -925,7 +926,7 @@ mod tests {
         let [root, first, second] = [world.spawn(), world.spawn(), world.spawn()];
         set_parent(&mut world, first, Some(root), KeepTransform::Local).unwrap();
         set_parent(&mut world, second, Some(root), KeepTransform::Local).unwrap();
-        let mut world_to_js = HashMap::new();
+        let mut world_to_js = EntityHashMap::default();
         let mut js_to_world = HashMap::new();
         let mut next_id = 1;
         let mut send = |world: &World| -> Vec<i64> {
@@ -944,7 +945,7 @@ mod tests {
     #[test]
     fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
         let mut world = World::new();
-        let mut world_to_js = HashMap::new();
+        let mut world_to_js = EntityHashMap::default();
         let mut js_to_world = HashMap::new();
         let mut next_id = 1;
         let mut send = |world: &World, last_accepted_id: i64| -> Vec<i64> {

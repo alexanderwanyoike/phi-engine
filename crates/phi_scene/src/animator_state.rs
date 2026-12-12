@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::AnimationLayerState;
+
 /// Read-only snapshot of the model's active animation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimatorState {
@@ -12,6 +14,9 @@ pub struct AnimatorState {
     #[serde(rename = "loop")]
     pub looped: bool,
     pub finished: bool,
+    /// From the bottom to the top.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<AnimationLayerState>,
 }
 
 impl AnimatorState {
@@ -25,6 +30,7 @@ impl AnimatorState {
             speed: 1.0,
             looped: false,
             finished: false,
+            layers: Vec::new(),
         }
     }
 }

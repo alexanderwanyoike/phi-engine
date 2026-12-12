@@ -5,11 +5,11 @@ use phi_asset::{AssetServer, Handle, LoadState};
 use phi_core::{Entity, World};
 
 use crate::{
-    AnimationClip, AnimationError, AnimationTarget, Animator, AnimatorState, Model, ModelPath,
-    PlayAnimationArgs, PlayingClip, SceneCommandResult, SceneError,
+    AnimationClip, AnimationError, AnimationLayerState, AnimationTarget, Animator, AnimatorState,
+    Model, ModelPath, PlayAnimationArgs, Playback, PlayingClip, SceneCommandResult, SceneError,
 };
 
-fn animator(world: &World, id: u64) -> Result<(Entity, &Animator), SceneError> {
+pub(crate) fn animator(world: &World, id: u64) -> Result<(Entity, &Animator), SceneError> {
     let entity = Entity::from_u64(id);
     if !world.is_alive(entity) {
         return Err(SceneError::EntityNotFound(id));
@@ -20,13 +20,35 @@ fn animator(world: &World, id: u64) -> Result<(Entity, &Animator), SceneError> {
     Ok((entity, animator))
 }
 
-fn state(animator: &Animator, length: f32) -> AnimatorState {
-    let Some(main) = &animator.main else {
-        return AnimatorState::idle(&animator.model);
+/// The clip, time and length of one playback, as the state reports them.
+struct ClipState {
+    clip: Option<String>,
+    from: Option<String>,
+    time: f32,
+    length: f32,
+    speed: f32,
+    looped: bool,
+    finished: bool,
+}
+
+fn clip_state(world: &World, playback: &Playback) -> Result<ClipState, SceneError> {
+    let Some(main) = &playback.main else {
+        return Ok(ClipState {
+            clip: None,
+            from: None,
+            time: 0.0,
+            length: 0.0,
+            speed: 1.0,
+            looped: false,
+            finished: false,
+        });
     };
+    let length = AnimationClip::assets(world)
+        .get(main.clip)
+        .ok_or_else(|| AnimationError::ClipNotReady(main.name.clone()))?
+        .length;
     let time = main.time.min(length);
-    AnimatorState {
-        model: animator.model.to_string(),
+    Ok(ClipState {
         clip: Some(main.name.clone()),
         from: Some(main.file.to_string()),
         time,
@@ -34,25 +56,52 @@ fn state(animator: &Animator, length: f32) -> AnimatorState {
         speed: main.speed,
         looped: main.looped,
         finished: !main.looped && time >= length,
-    }
+    })
 }
 
 /// Reads the animator's simulation clock, not the interpolated render pose.
 ///
 /// # Errors
-/// Returns an error if the entity has no animator or its active clip is unavailable.
+/// Returns an error if the entity has no animator or one of its active clips is unavailable.
 pub fn animator_state(world: &World, id: u64) -> Result<AnimatorState, SceneError> {
     let (_, animator) = animator(world, id)?;
-    let length = match &animator.main {
-        None => 0.0,
-        Some(main) => {
-            AnimationClip::assets(world)
-                .get(main.clip)
-                .ok_or_else(|| AnimationError::ClipNotReady(main.name.clone()))?
-                .length
-        }
-    };
-    Ok(state(animator, length))
+    state_of(world, animator)
+}
+
+/// A command reads the state of its new animator before it changes the world, so a clip that
+/// is not ready gives an error and changes nothing.
+pub(crate) fn state_of(world: &World, animator: &Animator) -> Result<AnimatorState, SceneError> {
+    let layers = animator
+        .layers()
+        .iter()
+        .map(|layer| {
+            let clip = clip_state(world, &layer.playback)?;
+            Ok(AnimationLayerState {
+                name: layer.name().to_owned(),
+                bones: layer.bones().to_vec(),
+                weight: layer.weight(),
+                clip: clip.clip,
+                from: clip.from,
+                time: clip.time,
+                length: clip.length,
+                speed: clip.speed,
+                looped: clip.looped,
+                finished: clip.finished,
+            })
+        })
+        .collect::<Result<_, SceneError>>()?;
+    let base = clip_state(world, &animator.base)?;
+    Ok(AnimatorState {
+        model: animator.model.to_string(),
+        clip: base.clip,
+        from: base.from,
+        time: base.time,
+        length: base.length,
+        speed: base.speed,
+        looped: base.looped,
+        finished: base.finished,
+        layers,
+    })
 }
 
 fn resolve_clip(
@@ -180,6 +229,11 @@ pub(crate) fn play(
     if !args.crossfade.is_finite() || args.crossfade < 0.0 {
         return Err(AnimationError::InvalidCrossfade(args.crossfade).into());
     }
+    let index = args
+        .layer
+        .as_deref()
+        .map(|name| layer_index(&next, name))
+        .transpose()?;
     let file = args.from.unwrap_or_else(|| next.model.clone());
     let (handle, clip, version) = resolve_clip(world, &file, &args.clip)?;
     if let Some(time) = args.time {
@@ -192,11 +246,31 @@ pub(crate) fn play(
             .into());
         }
     }
-    let repeated = next
+    if let Some(index) = index {
+        let layer = &next.layers[index];
+        if !clip.tracks.keys().any(|&path| layer.mask().contains(path)) {
+            return Err(AnimationError::NoLayerTrack {
+                clip: args.clip,
+                layer: layer.name.clone(),
+            }
+            .into());
+        }
+    }
+    let Animator {
+        model,
+        base,
+        layers,
+        warned_partial_bindings,
+    } = &mut next;
+    let playback = match index {
+        None => base,
+        Some(index) => &mut layers[index].playback,
+    };
+    let repeated = playback
         .main
         .as_ref()
         .is_some_and(|main| main.clip == handle && main.name == args.clip);
-    let bound_targets = match next.main.as_mut() {
+    let bound_targets = match playback.main.as_mut() {
         Some(main)
             if repeated
                 && main.bound_version == version
@@ -211,20 +285,18 @@ pub(crate) fn play(
             std::mem::take(&mut main.bound_targets)
         }
         _ => {
-            let binding = validate_binding(world, entity, &next.model, &file, &clip)?;
+            let binding = validate_binding(world, entity, model, &file, &clip)?;
             if !binding.missing.is_empty()
-                && next
-                    .warned_partial_bindings
-                    .insert((handle, args.clip.clone()))
+                && warned_partial_bindings.insert((handle, args.clip.clone()))
             {
                 let count = binding.missing.len();
                 let paths = &binding.missing[..count.min(3)];
-                tracing::warn!(clip = %clip.name, model = %next.model, %file, count, ?paths, "animation has unmatched tracks");
+                tracing::warn!(clip = %clip.name, %model, %file, count, ?paths, "animation has unmatched tracks");
             }
             binding.matching
         }
     };
-    let main = match next.main.take() {
+    let main = match playback.main.take() {
         Some(mut main) if repeated => {
             // Godot 4.7 AnimationPlayer restarts the same clip at its end (MIT).
             let default_time = if !main.looped && main.time >= clip.length {
@@ -260,12 +332,30 @@ pub(crate) fn play(
                 bound_version: version,
                 bound_targets,
             };
-            next.begin_transition(old, &main, args.crossfade);
+            playback.begin_transition(old, &main, args.crossfade);
             main
         }
     };
-    next.main = Some(main);
-    let result = state(&next, clip.length);
+    playback.main = Some(main);
+    let state = state_of(world, &next)?;
     world.insert_component(entity, next);
-    Ok(SceneCommandResult::Animation(result))
+    Ok(SceneCommandResult::Animation(state))
+}
+
+fn layer_index(animator: &Animator, name: &str) -> Result<usize, AnimationError> {
+    animator
+        .layers
+        .iter()
+        .position(|layer| layer.name == name)
+        .ok_or_else(|| {
+            let names: Vec<_> = animator.layers.iter().map(|layer| layer.name()).collect();
+            AnimationError::UnknownLayer {
+                layer: name.to_owned(),
+                available: if names.is_empty() {
+                    "It has no layers.".to_owned()
+                } else {
+                    format!("It has {}.", names.join(", "))
+                },
+            }
+        })
 }
