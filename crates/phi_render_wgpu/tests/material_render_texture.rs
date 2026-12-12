@@ -7,6 +7,10 @@ use phi_scene::{
     TextureLink,
 };
 
+#[cfg(all(target_os = "linux", feature = "shader-composer"))]
+#[path = "material_render_texture/vertex_memory.rs"]
+mod vertex_memory;
+
 fn target(world: &mut World, name: &str, order: i32, position: Vec3) -> Entity {
     let id = world
         .get_resource::<RenderTextures>()
