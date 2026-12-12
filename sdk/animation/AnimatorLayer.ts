@@ -49,7 +49,7 @@ export class AnimatorLayer<M extends ModelPath = ModelPath> {
   }
 
   set weight(value: number) {
-    this.#checkLive('Animator.layer');
+    this.#checkLive('AnimatorLayer.weight');
     if (typeof value !== 'number' || !(value >= 0 && value <= 1)) {
       throw new RangeError(
         `The layer ${this.#name} needs a weight from 0 to 1, such as 0.5. It got ${String(value)}.`,
