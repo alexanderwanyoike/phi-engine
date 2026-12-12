@@ -2,10 +2,12 @@ use std::{sync::Arc, time::Duration};
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::Mat4;
-use phi_render::RenderAssets;
+use phi_render::{RenderAssets, RenderTextureDesc, ViewCamera, ViewDesc};
 use phi_scene::{
-    GameMaterial, GameMaterialLoader, MeshSource3D, ViewLayerNames, ViewLayerSelection,
+    GameMaterial, GameMaterialLoader, MeshSource3D, RenderTextureSize, RenderTextures,
+    ViewLayerNames, ViewLayerSelection,
 };
+use serde_json::{json, Value};
 
 use super::*;
 
@@ -33,18 +35,24 @@ fn displaced_frames() -> (FrameDesc, FrameDesc) {
         .find(|mesh| matches!(mesh.mesh, MeshSource3D::Asset(_)))
         .unwrap();
     reference_strip.transform = Mat4::from_translation(Vec3::X * 0.75) * reference_strip.transform;
+    (
+        reference,
+        frame_with_vertex_material(SOURCE, json!({"shift": 0.75})),
+    )
+}
 
+fn frame_with_vertex_material(source: &str, params: Value) -> FrameDesc {
+    const SHADER: &str = "assets/shaders/move.wesl";
     let reader = MemoryReader::default();
     reader
         .insert(
             MATERIAL,
-            br#"{"kind":"mesh","shader":"assets/shaders/move.wesl","params":{"shift":0.75}}"#
-                .to_vec(),
+            json!({"kind": "mesh", "shader": SHADER, "params": params})
+                .to_string()
+                .into_bytes(),
         )
         .unwrap();
-    reader
-        .insert("assets/shaders/move.wesl", SOURCE.as_bytes().to_vec())
-        .unwrap();
+    reader.insert(SHADER, source.as_bytes().to_vec()).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GameMaterialLoader);
     let file = server.load::<GameMaterial>(MATERIAL).unwrap();
@@ -65,7 +73,75 @@ fn displaced_frames() -> (FrameDesc, FrameDesc) {
         .unwrap()
         .material
         .file = Some(file);
-    (reference, game)
+    game
+}
+
+#[test]
+fn a_changing_render_texture_moves_the_mesh_and_its_shadow_together() {
+    const SOURCE: &str = r#"
+import phi::material::hooks::Vertex;
+import phi::view::clip;
+
+@group(3) @binding(11) var height_map: texture_2d<f32>;
+
+fn vertex(input: Vertex) -> Vertex {
+    var out = input;
+    let height = textureLoad(height_map, vec2<i32>(0), 0).r;
+    out.position.x += height * 0.75;
+    out.clip = clip(out.position);
+    return out;
+}
+"#;
+    let mut stationary = FrameDesc::extract(&lit_world(true));
+    stationary.graphics.shadow_quality = ShadowQuality::High;
+    stationary.graphics.ambient_occlusion = AmbientOcclusion::High;
+    let mut displaced = stationary.clone();
+    let strip = displaced
+        .meshes
+        .iter_mut()
+        .find(|mesh| matches!(mesh.mesh, MeshSource3D::Asset(_)))
+        .unwrap();
+    strip.transform = Mat4::from_translation(Vec3::X * 0.75) * strip.transform;
+
+    let mut game =
+        frame_with_vertex_material(SOURCE, json!({"heightMap": {"render_texture": "height"}}));
+    game.graphics = stationary.graphics;
+    let size = RenderTextureSize::Pixels(16, 16);
+    let targets = RenderTextures::new([("height".to_owned(), size)].into()).unwrap();
+    let target = targets.get("height").unwrap().0;
+    game.render_textures.push(RenderTextureDesc {
+        id: target,
+        name: "height".to_owned(),
+        size,
+    });
+    game.views.push(ViewDesc {
+        entity: World::new().spawn(),
+        target,
+        order: 0,
+        camera: ViewCamera::TwoD(game.camera_2d),
+    });
+
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let stationary = renderer.render_to_rgba8(&stationary, None).unwrap();
+        let displaced = renderer.render_to_rgba8(&displaced, None).unwrap();
+        assert!(different_pixels(&stationary, &displaced, 12) > 100);
+        for (clear, expected) in [(Color::WHITE, &stationary), (Color::BLACK, &displaced)] {
+            let mut camera = game.camera_2d;
+            camera.clear_color = clear;
+            game.views[0].camera = ViewCamera::TwoD(camera);
+            let actual = renderer.render_to_rgba8(&game, None).unwrap();
+            let difference = different_pixels(expected, &actual, 12);
+            assert!(
+                difference <= 60,
+                "{level:?} displacement differs at {difference} pixels"
+            );
+            assert_eq!(
+                renderer.read_render_texture(target).unwrap().pixels[0][0],
+                clear.r
+            );
+        }
+    }
 }
 
 #[test]
