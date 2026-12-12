@@ -1,4 +1,4 @@
-import { Animator, type ClipName, type PlayOptions } from 'phi-engine/animation';
+import { Animator, type BoneName, type ClipName, type PlayOptions } from 'phi-engine/animation';
 import type { ModelPath } from 'phi-engine/assets';
 import type { Component, Entity } from 'phi-engine/scene';
 
@@ -94,3 +94,12 @@ if (upperBody) {
 }
 // @ts-expect-error The bones of a layer are a list.
 Animator.of(model, { layers: { upperBody: { bones: 'Spine01' } } });
+// @ts-expect-error A misspelt bone name.
+Animator.of(model, { layers: { upperBody: { bones: ['Spine9'] } } });
+// @ts-expect-error Hand is a bone of the NPC model.
+Animator.of(model, { layers: { upperBody: { bones: ['Hand'] } } });
+Animator.of(npc, { layers: { hand: { bones: ['Hand'] } } });
+export const anyModel = Animator.of(genericPath, { layers: { hand: { bones: ['Hand', 'Neck'] } } });
+export const boneName: BoneName<typeof model> = 'Spine01';
+// @ts-expect-error BoneName gives only the bones of the model.
+export const wrongBone: BoneName<typeof model> = 'Root';

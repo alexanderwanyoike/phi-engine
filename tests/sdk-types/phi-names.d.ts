@@ -31,6 +31,10 @@ declare module "phi-engine/game" {
       "assets/models/npc.glb": "Wave";
       "assets/models/still.glb": never;
     };
+    bones: {
+      "assets/models/hero.glb": "Hips" | "Spine02" | "Spine01" | "Neck";
+      "assets/models/npc.glb": "Root" | "Hand";
+    };
     images:
       | "assets/images/hero.png";
     sounds:
