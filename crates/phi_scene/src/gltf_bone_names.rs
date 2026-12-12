@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
+use crate::gltf_clip_names::{read_root, GltfClipNamesError};
+
 /// The name of a glTF node, with `Node` and its index for a node with no name.
 pub(crate) fn node_name(index: usize, name: Option<&str>) -> String {
     name.map_or_else(|| format!("Node{index}"), str::to_owned)
 }
-
-use crate::gltf_clip_names::{read_root, GltfClipNamesError};
 
 /// The node names that a layer can use as bones, each non-empty name one time, in depth-first
 /// order from the default scene. A node with no name gets the name that the model loader gives

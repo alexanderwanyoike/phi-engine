@@ -91,12 +91,6 @@ fn the_names_are_the_bone_names_that_the_loaded_model_accepts() {
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
     let models = server.assets::<Model>();
     let model = models.get(handle).unwrap();
-    let mut accepted: Vec<String> = Vec::new();
-    for node in model.nodes() {
-        if !node.name.is_empty() && !accepted.contains(&node.name) {
-            accepted.push(node.name.clone());
-        }
-    }
-    assert_eq!(names, accepted);
+    assert_eq!(names, model.bone_names());
     assert_eq!(names, ["Armature", "Root", "Tip", "Node3"]);
 }

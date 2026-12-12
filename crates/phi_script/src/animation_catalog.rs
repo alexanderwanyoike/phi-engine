@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use phi_asset::AssetServer;
 use phi_core::World;
@@ -89,13 +89,7 @@ impl AnimationCatalog {
                             })
                         })
                         .collect();
-                    let mut seen = BTreeSet::new();
-                    let bones = model
-                        .nodes()
-                        .iter()
-                        .filter(|node| !node.name.is_empty() && seen.insert(node.name.as_str()))
-                        .map(|node| node.name.clone())
-                        .collect();
+                    let bones = model.bone_names();
                     (path.to_string(), WireAnimationModel { clips, bones })
                 })
                 .collect()
