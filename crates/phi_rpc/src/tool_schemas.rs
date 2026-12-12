@@ -325,11 +325,15 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         }
     ]);
-    // The animation tools follow the scene tree tool.
-    tools
+    let tools_list = tools
         .as_array_mut()
-        .expect("the tool definitions are an array")
-        .splice(3..3, animation_tool_definitions());
+        .expect("the tool definitions are an array");
+    let after_tree = tools_list
+        .iter()
+        .position(|tool| tool["name"] == "scene_get_tree")
+        .expect("the scene tree tool is in the list")
+        + 1;
+    tools_list.splice(after_tree..after_tree, animation_tool_definitions());
     tools
 }
 
