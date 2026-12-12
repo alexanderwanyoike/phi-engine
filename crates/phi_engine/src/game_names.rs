@@ -129,31 +129,42 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
-        if self.clips.is_empty() {
-            text.push_str("    clips: Record<never, never>;\n");
-        } else {
-            text.push_str("    clips: {\n");
-            for (model, clips) in &self.clips {
-                text.push_str("      ");
-                text.push_str(&serde_json::Value::from(model.as_str()).to_string());
-                text.push_str(": ");
-                if clips.is_empty() {
-                    text.push_str("never");
-                } else {
-                    for (index, clip) in clips.iter().enumerate() {
-                        if index != 0 {
-                            text.push_str(" | ");
-                        }
-                        text.push_str(&serde_json::Value::from(clip.as_str()).to_string());
-                    }
-                }
-                text.push_str(";\n");
-            }
-            text.push_str("    };\n");
-        }
+        push_model_names(&mut text, "clips", &self.clips);
         text.push_str(FOOTER);
         text
     }
+}
+
+/// Writes a map from each model path to a union of its names.
+fn push_model_names<'a, N>(text: &mut String, kind: &str, models: &'a BTreeMap<String, N>)
+where
+    &'a N: IntoIterator<Item = &'a String>,
+{
+    text.push_str("    ");
+    text.push_str(kind);
+    if models.is_empty() {
+        text.push_str(": Record<never, never>;\n");
+        return;
+    }
+    text.push_str(": {\n");
+    for (model, names) in models {
+        text.push_str("      ");
+        text.push_str(&serde_json::Value::from(model.as_str()).to_string());
+        text.push_str(": ");
+        let mut empty = true;
+        for name in names {
+            if !empty {
+                text.push_str(" | ");
+            }
+            empty = false;
+            text.push_str(&serde_json::Value::from(name.as_str()).to_string());
+        }
+        if empty {
+            text.push_str("never");
+        }
+        text.push_str(";\n");
+    }
+    text.push_str("    };\n");
 }
 
 #[cfg(test)]
