@@ -3,11 +3,11 @@ use std::collections::BTreeSet;
 use phi_core::{Entity, World};
 
 use crate::{
-    animation_command::{animator, state_of},
+    animation_command::{animator, layer_index, state_of},
     descendants,
     imported_model_node::ImportedModelNode,
     AnimationError, AnimationLayer, AnimationTarget, BoneMask, Playback, SceneCommandResult,
-    SceneError, SetAnimationLayerArgs,
+    SceneError, SetAnimationLayerArgs, StopAnimationArgs,
 };
 
 pub(crate) fn set_layer(
@@ -54,15 +54,37 @@ pub(crate) fn set_layer(
         }
         None => {
             let (bones, mask) = with_mask(args.bones.unwrap_or_default())?;
+            let weight = args.weight.unwrap_or(1.0);
             next.layers.push(AnimationLayer {
                 name: args.layer,
                 bones,
                 mask,
-                weight: args.weight.unwrap_or(1.0),
-                playback: Playback::default(),
+                weight,
+                step_weights: [weight; 2],
+                playback: Playback::layer(),
             });
         }
     }
+    let state = state_of(world, &next)?;
+    world.insert_component(entity, next);
+    Ok(SceneCommandResult::Animation(state))
+}
+
+pub(crate) fn stop(
+    world: &mut World,
+    args: StopAnimationArgs,
+) -> Result<SceneCommandResult, SceneError> {
+    let (entity, current) = animator(world, args.id)?;
+    if !args.crossfade.is_finite() || args.crossfade < 0.0 {
+        return Err(AnimationError::InvalidStopCrossfade {
+            layer: args.layer,
+            crossfade: args.crossfade,
+        }
+        .into());
+    }
+    let mut next = current.clone();
+    let index = layer_index(&next, &args.layer)?;
+    next.layers[index].playback.stop(args.crossfade);
     let state = state_of(world, &next)?;
     world.insert_component(entity, next);
     Ok(SceneCommandResult::Animation(state))

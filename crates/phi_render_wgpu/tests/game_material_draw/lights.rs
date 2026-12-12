@@ -87,6 +87,12 @@ fn an_invalid_light_body_draws_the_builtin_material_and_reports_its_source() {
         assert_eq!(error.file.to_string(), SHADER);
         assert_eq!(error.function.as_deref(), Some("light"), "{error}");
         assert_eq!(error.line.map(|line| line.get()), Some(3), "{error}");
+        assert!(
+            error
+                .message
+                .contains("does not match the declared return type"),
+            "{error}"
+        );
     }
 }
 

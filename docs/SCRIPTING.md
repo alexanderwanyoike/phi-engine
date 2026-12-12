@@ -402,7 +402,7 @@ The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeE
 
 The `baseColorTexture` and `emissiveTexture` properties take a `TextureLink<'material'>` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
-A scene mesh can have a game material file and parameter overrides. The scene file sets these values in protocol 31. A script change to the mesh factors, maps or source keeps the file and its overrides.
+A scene file can set a game material and parameter overrides for a mesh. Script changes to the mesh factors, maps or source keep those values.
 
 ```ts
 import { Color } from 'phi-engine/math';
@@ -1128,7 +1128,7 @@ Protocol 30 sends an animator state with the model path on each new animated mod
 
 ### Render view data
 
-Protocol 31 sends texture cameras, view layer names and material and sprite texture links in the entity and prefab snapshots. The spawn and sync commands use the same fields. Rust finds the project target IDs and masks before it changes an entity. An invalid target or view layer refuses the command and keeps the previous data.
+Protocol 32 sends texture cameras, view layer names and material and sprite texture links in the entity and prefab snapshots. The spawn and sync commands use the same fields. Rust finds the project target IDs and masks before it changes an entity. An invalid target or view layer refuses the command and keeps the previous data.
 
 Each step sends the two main cameras and the project view names in `views`. Scripts check the names during the phase. Main camera commands use the scene command bus and accept an optional layer selection.
 

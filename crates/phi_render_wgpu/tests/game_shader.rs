@@ -88,10 +88,8 @@ fn a_wrong_light_signature_names_the_active_function() {
         assert_eq!(error.file.to_string(), SHADER, "{error}");
         assert_eq!(error.function.as_deref(), Some("light"), "{error}");
         assert_eq!(error.line.map(|line| line.get()), Some(5), "{error}");
-        assert!(
-            error
-                .message
-                .contains("fn light(in: LightInput) -> LightOutput"),
+        assert_eq!(
+            error.message, "fn light must be fn light(in: LightInput) -> LightOutput",
             "{error}"
         );
     }

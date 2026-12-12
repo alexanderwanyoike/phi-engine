@@ -34,6 +34,14 @@ impl Animator {
             .chain(self.layers.iter_mut().map(|layer| &mut layer.playback))
     }
 
+    /// Called after a fixed step writes its poses.
+    pub fn end_fixed_step(&mut self) {
+        for layer in &mut self.layers {
+            layer.record_step_weight();
+            layer.playback.clear_ended();
+        }
+    }
+
     pub fn is_playing(&self) -> bool {
         self.base.is_active() || self.layers.iter().any(|layer| layer.playback.is_active())
     }

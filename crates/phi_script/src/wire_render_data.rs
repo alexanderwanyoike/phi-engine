@@ -121,7 +121,7 @@ impl WireRenderData {
             world.insert_component(entity, sprite);
         }
         if let Some(mut mesh) = mesh3d {
-            // Protocol 31 does not carry material files.
+            // Scene data owns the game material in this protocol.
             mesh.material.file = world
                 .get_component::<Mesh3D>(entity)
                 .and_then(|previous| previous.material.file);
