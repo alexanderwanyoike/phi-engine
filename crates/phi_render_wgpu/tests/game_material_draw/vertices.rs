@@ -64,25 +64,58 @@ fn surface(input: SurfaceInput) -> Surface {
     return out;
 }
 "#;
-    let game = FrameDesc::extract(&world(SOURCE));
+    let mut world = world(SOURCE);
+    let camera = world.get_resource_mut::<Camera3D>().unwrap();
+    camera.position = Vec3::new(1.5, 2.5, 4.5);
+    let sun = world.get_resource_mut::<DirectionalLight>().unwrap();
+    sun.direction = Vec3::new(0.6, -1.0, -2.0);
+    sun.intensity = 3.0;
+    sun.shadows = true;
+    let floor = world.spawn();
+    world.insert_component(
+        floor,
+        Transform3D::from_xyz(0.0, -0.51, 0.0).with_scale(Vec3::new(8.0, 1.0, 8.0)),
+    );
+    world.insert_component(
+        floor,
+        Mesh3D::new(MeshShape3D::Plane, Material3D::pbr(Color::WHITE, 0.0, 0.8)),
+    );
+    let mut game = FrameDesc::extract(&world);
+    game.graphics.shadow_quality = ShadowQuality::High;
+    game.graphics.ambient_occlusion = AmbientOcclusion::High;
     let mut builtin = game.clone();
     for mesh in &mut builtin.meshes {
         mesh.material.file = None;
     }
     let path = AssetPath::new(MATERIAL).unwrap();
-    let mut renderer =
-        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
-    let actual = renderer.render_to_rgba8(&game, None).unwrap();
-    let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
-    assert!(
-        actual == expected,
-        "the invalid depth variant used the game material"
-    );
-    let states = renderer.material_states();
-    let Some(MaterialState::Failed(error)) = states.get(&path) else {
-        panic!("expected a material error: {states:?}");
-    };
-    assert_eq!(error.file.to_string(), SHADER);
-    assert_eq!(error.function.as_deref(), Some("vertex"), "{error}");
-    assert_eq!(error.line.map(|line| line.get()), Some(4), "{error}");
+    let mut no_depth = builtin.clone();
+    no_depth.graphics.shadow_quality = ShadowQuality::Off;
+    no_depth.graphics.ambient_occlusion = AmbientOcclusion::Off;
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
+        let without_depth = renderer.render_to_rgba8(&no_depth, None).unwrap();
+        assert!(
+            expected != without_depth,
+            "{level:?} reference has depth effects"
+        );
+        let actual = renderer.render_to_rgba8(&game, None).unwrap();
+        assert!(
+            actual == expected,
+            "{level:?} invalid depth variant used the game material"
+        );
+        let states = renderer.material_states();
+        let Some(MaterialState::Failed(error)) = states.get(&path) else {
+            panic!("expected a material error: {states:?}");
+        };
+        assert_eq!(error.file.to_string(), SHADER);
+        assert_eq!(error.function.as_deref(), Some("vertex"), "{error}");
+        assert_eq!(error.line.map(|line| line.get()), Some(4), "{error}");
+        assert!(
+            error
+                .message
+                .contains("does not match the declared return type"),
+            "{error}"
+        );
+    }
 }
