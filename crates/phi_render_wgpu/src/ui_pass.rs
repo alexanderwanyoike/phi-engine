@@ -1,4 +1,9 @@
 use crate::engine_shaders::EngineShaders;
+use crate::frame_textures::FrameTextures;
+use crate::tonemap_bindings::TonemapBindings;
+use crate::ui_batch::{UiBatches, UiRunKind};
+use crate::ui_image_pass::UiImagePass;
+use crate::RenderError;
 use phi_ui::UiFonts;
 
 use crate::ui_screen_uniform::UiScreenUniform;
@@ -6,17 +11,18 @@ use crate::ui_shape_instance::UiShapeInstance;
 use crate::ui_target::UiTarget;
 use crate::ui_text::UiText;
 use crate::ui_text_error::UiTextError;
-use phi_render::UiFrameDesc;
+use phi_render::{FrameDesc, UiFrameDesc};
 
 const FIRST_CAPACITY: usize = 64;
 
-/// Draws the `UiDrawList` over the tonemapped picture, layer by layer: the shapes of a layer, then its text.
+/// Draws the `UiDrawList` over the tonemapped picture, layer by layer: the graphics of a layer, then its text.
 pub(crate) struct UiPass {
     pipeline: wgpu::RenderPipeline,
     screen_buf: wgpu::Buffer,
     screen_bg: wgpu::BindGroup,
     shape_buf: wgpu::Buffer,
     text: UiText,
+    images: UiImagePass,
 }
 
 impl UiPass {
@@ -25,6 +31,7 @@ impl UiPass {
         queue: &wgpu::Queue,
         output_format: wgpu::TextureFormat,
         shaders: &EngineShaders,
+        tonemap: &TonemapBindings,
     ) -> Self {
         let screen_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_ui_screen"),
@@ -99,6 +106,7 @@ impl UiPass {
             screen_bg,
             shape_buf: Self::create_shape_buf(device, FIRST_CAPACITY),
             text: UiText::new(device, queue, output_format),
+            images: UiImagePass::new(device, shaders, output_format, &screen_bgl, tonemap),
         }
     }
 
@@ -111,8 +119,18 @@ impl UiPass {
         })
     }
 
+    pub(crate) fn prepare_images(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        textures: &mut FrameTextures<'_>,
+    ) -> Result<(), RenderError> {
+        self.images.prepare(device, queue, frame, textures)
+    }
+
     /// Records the pass into `encoder`. It loads the target and draws over it. The text needs
-    /// the fonts. Without them the pass draws only the shapes, and text in the draw list is an
+    /// the fonts. Without them the pass draws only graphics, and text in the draw list is an
     /// error.
     pub(crate) fn render(
         &mut self,
@@ -143,22 +161,19 @@ impl UiPass {
         ui: &UiFrameDesc,
         target: UiTarget<'_>,
     ) -> Result<(), glyphon::RenderError> {
-        let mut shapes = Vec::new();
-        let mut layer_ranges = Vec::with_capacity(ui.layers().count());
-        for (layer, _) in ui.layers() {
-            let start = shapes.len();
-            shapes.extend(layer.shapes.iter().map(UiShapeInstance::from));
-            layer_ranges.push(start..shapes.len());
-        }
+        let batch = UiBatches::new(ui);
         let has_text = ui.layers().any(|(layer, _)| !layer.texts.is_empty());
-        if shapes.is_empty() && !has_text {
+        if batch.is_empty() && !has_text {
             return Ok(());
         }
         let capacity = self.shape_buf.size() as usize / std::mem::size_of::<UiShapeInstance>();
-        if shapes.len() > capacity {
-            self.shape_buf = Self::create_shape_buf(device, shapes.len().next_power_of_two());
+        if batch.shapes.len() > capacity {
+            self.shape_buf = Self::create_shape_buf(device, batch.shapes.len().next_power_of_two());
         }
-        queue.write_buffer(&self.shape_buf, 0, bytemuck::cast_slice(&shapes));
+        if !batch.shapes.is_empty() {
+            queue.write_buffer(&self.shape_buf, 0, bytemuck::cast_slice(&batch.shapes));
+        }
+        self.images.write_instances(device, queue, &batch.images);
         queue.write_buffer(
             &self.screen_buf,
             0,
@@ -182,13 +197,20 @@ impl UiPass {
             multiview_mask: None,
         });
         let mut result = Ok(());
-        for (layer, range) in layer_ranges.into_iter().enumerate() {
-            if !range.is_empty() {
-                // The text of the layer before changed the pipeline, so each layer sets it again.
-                rpass.set_pipeline(&self.pipeline);
-                rpass.set_bind_group(0, &self.screen_bg, &[]);
-                rpass.set_vertex_buffer(0, self.shape_buf.slice(..));
-                rpass.draw(0..6, range.start as u32..range.end as u32);
+        for (layer, runs) in batch.layers.into_iter().enumerate() {
+            for run in runs {
+                match run.kind {
+                    UiRunKind::Shapes => {
+                        rpass.set_pipeline(&self.pipeline);
+                        rpass.set_bind_group(0, &self.screen_bg, &[]);
+                        rpass.set_vertex_buffer(0, self.shape_buf.slice(..));
+                        rpass.draw(0..6, run.instances);
+                    }
+                    UiRunKind::Image(link) => {
+                        self.images
+                            .draw(&mut rpass, &self.screen_bg, link, run.instances)
+                    }
+                }
             }
             result = result.and(self.text.render(layer, &mut rpass));
         }

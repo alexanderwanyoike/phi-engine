@@ -2,7 +2,7 @@ use phi_asset::{AssetPath, AssetPathError};
 use phi_core::Color;
 
 use crate::material_3d::{check_cutoff, InvalidAlphaCutoff};
-use crate::{AlphaMode, MaterialFile, TexturePath};
+use crate::{AlphaMode, MaterialFile, TextureFileLink, TextureMapping, TexturePath};
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum MaterialError {
@@ -35,17 +35,20 @@ pub(super) fn read(
         double_sided: material.double_sided(),
         base_color_texture: texture_path(path, pbr.base_color_texture())?,
         emissive_texture: texture_path(path, material.emissive_texture())?,
+        texture_mapping: TextureMapping::Mesh,
+        file: None,
+        params: None,
     })
 }
 
 fn texture_path(
     path: &AssetPath,
     info: Option<gltf::texture::Info<'_>>,
-) -> Result<Option<TexturePath>, AssetPathError> {
+) -> Result<Option<TextureFileLink>, AssetPathError> {
     info.filter(|info| info.tex_coord() == 0)
         .map(|info| {
             let labelled = path.with_label(&format!("Texture{}", info.texture().index()))?;
-            TexturePath::new(&labelled.to_string())
+            TexturePath::new(&labelled.to_string()).map(TextureFileLink::from)
         })
         .transpose()
 }

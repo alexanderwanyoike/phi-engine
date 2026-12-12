@@ -44,6 +44,7 @@ rust-embed = { version = "8.14", features = ["debug-embed", "include-exclude"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 bytemuck = { version = "1", features = ["derive"] }
+half = "2.7.1"
 # No default features, so that the web build can leave out webgpu. A crate that uses wgpu on the desktop must add features = ["default"].
 # The web build keeps std and parking_lot, so that it works as with wgpu 23, which always had them.
 wgpu = { version = "30", default-features = false, features = ["wgsl", "std", "parking_lot"] }
@@ -72,6 +73,7 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
 glyphon = "0.12"
 naga = { version = "30", features = ["wgsl-in"] }
 wesl = "0.6"
+wgsl-parse = "0.6"
 
 phi_core = { path = "crates/phi_core" }
 phi_asset = { path = "crates/phi_asset" }

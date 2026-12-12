@@ -66,7 +66,7 @@ fn a_toggle_that_is_on_draws_a_check_mark_in_its_box_and_one_that_is_off_does_no
 
     let draw_list = UiDrawList::build(&tree, &layout, None);
 
-    let shapes = &draw_list.layers[0].shapes;
+    let shapes: Vec<_> = draw_list.layers[0].shapes().collect();
     let in_part = |id: u32| {
         let part = part_of(&layout, id);
         shapes
@@ -98,7 +98,7 @@ fn the_focused_toggle_has_the_focus_ring() {
         "the modal layer focuses the first toggle"
     );
     let draw_list = app.world.get_resource::<UiDrawList>().unwrap();
-    let ring = draw_list.layers[0].shapes.last().unwrap();
+    let ring = draw_list.layers[0].shapes().last().unwrap();
     assert_eq!(ring.kind, ShapeKind::Outline { width: 3.0 });
     assert_eq!(ring.corner_radius, 14.0);
 }

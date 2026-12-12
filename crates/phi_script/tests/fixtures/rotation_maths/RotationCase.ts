@@ -54,6 +54,12 @@ export class RotationCase extends Component {
         return quaternionResult(quaternion(n, 0).slerp(quaternion(n, 4), n[8]));
       case "rotate":
         return quaternion(n, 0).rotate(vector(n, 4)).toArray();
+      case "inverse":
+        return quaternionResult(quaternion(n, 0).inverse());
+      case "inverseRotate": {
+        const turn = quaternion(n, 0);
+        return turn.inverse().rotate(turn.rotate(vector(n, 4))).toArray();
+      }
       case "identity":
         return quaternionResult(Quaternion.Identity);
       default:

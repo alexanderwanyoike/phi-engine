@@ -195,3 +195,53 @@ fn the_text_scale_command_sets_a_scale_from_1_to_2_and_refuses_other_scales() {
     let viewport = bridge.world.get_resource::<UiViewport>().unwrap();
     assert_eq!(viewport.text_scale, 1.5);
 }
+
+#[test]
+fn interface_images_use_named_sources_and_reject_invalid_updates() {
+    use phi_scene::{RenderTextureSize, RenderTextures};
+
+    let mut bridge = Bridge::default();
+    bridge.world.insert_resource(
+        RenderTextures::new([("map".to_owned(), RenderTextureSize::Pixels(64, 32))].into())
+            .unwrap(),
+    );
+    let create = |id, source| {
+        json!({
+            "op": "ui_create", "id": id, "parent": 1, "owner": 1, "kind": "image",
+            "props": {"source":source,"width":120,"height":60,"tint":[1,1,1,1]},
+        })
+    };
+    let errors = bridge.apply(json!([
+        layer(1),
+        create(2, json!({"render_texture":"map"})),
+        create(3, json!("assets/icon.png")),
+    ]));
+    assert!(errors.is_empty(), "{errors:?}");
+    for id in [2, 3] {
+        assert_eq!(
+            bridge
+                .tree()
+                .get(ElementId(id))
+                .unwrap()
+                .props
+                .kind()
+                .to_string(),
+            "image"
+        );
+    }
+    let old = bridge.tree().get(ElementId(2)).unwrap().props.clone();
+    for (changes, expected) in [
+        (json!({"source":{"render_texture":"missing"}}), "missing"),
+        (json!({"source":"assets/icon.wav"}), "icon.wav"),
+        (json!({"width":0}), "positive"),
+    ] {
+        let errors = bridge.apply(json!([{"op":"ui_update","id":2,"props":changes}]));
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains(expected), "{errors:?}");
+        assert_eq!(bridge.tree().get(ElementId(2)).unwrap().props, old);
+    }
+    assert!(bridge
+        .apply(json!([{"op":"ui_update","id":2,"props":{"tint":[0.5,0.5,0.5,1]}}]))
+        .is_empty());
+    assert_ne!(bridge.tree().get(ElementId(2)).unwrap().props, old);
+}

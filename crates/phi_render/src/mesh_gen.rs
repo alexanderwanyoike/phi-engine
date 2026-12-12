@@ -4,6 +4,8 @@ use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
 use phi_scene::{Mesh, MeshShape3D};
 
+use crate::smooth_normals::encode_smooth_normals;
+
 const PYRAMID_TOP: f32 = 0.65;
 
 /// A vertex of a primitive in mesh space.
@@ -13,12 +15,38 @@ pub struct Vertex3D {
     pub position: [f32; 3],
     pub normal: [f32; 3],
     pub uv0: [f32; 2],
+    /// Octahedral coordinates of the smooth normal in mesh space.
+    pub smooth_normal_oct: [f32; 2],
     pub tangent: [f32; 4],
+    /// Linear RGBA, white when the mesh has no colour attribute.
+    pub color: [f32; 4],
 }
 
 impl Vertex3D {
+    fn for_primitive(
+        position: [f32; 3],
+        normal: [f32; 3],
+        uv0: [f32; 2],
+        tangent: [f32; 4],
+    ) -> Self {
+        Self {
+            position,
+            normal,
+            uv0,
+            smooth_normal_oct: [0.0; 2],
+            tangent,
+            color: [1.0; 4],
+        }
+    }
+
     /// Builds the shared vertex layout from the attributes of a loaded mesh.
     pub fn from_mesh(mesh: &Mesh) -> Vec<Self> {
+        let smooth_normals = encode_smooth_normals(
+            mesh.positions.len(),
+            &mesh.indices,
+            |index| mesh.positions[index],
+            |index| mesh.normals[index],
+        );
         mesh.positions
             .iter()
             .zip(&mesh.normals)
@@ -38,7 +66,12 @@ impl Vertex3D {
                     position,
                     normal,
                     uv0: mesh.uv0.as_ref().map_or([0.0; 2], |values| values[index]),
+                    smooth_normal_oct: smooth_normals[index],
                     tangent,
+                    color: mesh
+                        .colors
+                        .as_ref()
+                        .map_or([1.0; 4], |values| values[index]),
                 }
             })
             .collect()
@@ -65,13 +98,23 @@ pub fn primitive_bounds(shape: MeshShape3D) -> (Vec3, Vec3) {
 
 /// Generates the indexed triangle mesh for a built-in shape.
 pub fn generate_primitive(shape: MeshShape3D) -> MeshData {
-    match shape {
+    let mut mesh = match shape {
         MeshShape3D::Cube => gen_cube(),
         MeshShape3D::Sphere => gen_sphere(24, 16),
         MeshShape3D::Plane => gen_plane(),
         MeshShape3D::Cylinder => gen_cylinder(24),
         MeshShape3D::Pyramid => gen_pyramid(),
+    };
+    let smooth_normals = encode_smooth_normals(
+        mesh.vertices.len(),
+        &mesh.indices,
+        |index| mesh.vertices[index].position,
+        |index| mesh.vertices[index].normal,
+    );
+    for (vertex, smooth) in mesh.vertices.iter_mut().zip(smooth_normals) {
+        vertex.smooth_normal_oct = smooth;
     }
+    mesh
 }
 
 fn gen_cube() -> MeshData {
@@ -146,12 +189,7 @@ fn gen_cube() -> MeshData {
             .into_iter()
             .zip([[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]])
         {
-            vertices.push(Vertex3D {
-                position: pos,
-                normal,
-                uv0,
-                tangent,
-            });
+            vertices.push(Vertex3D::for_primitive(pos, normal, uv0, tangent));
         }
         indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
@@ -160,30 +198,30 @@ fn gen_cube() -> MeshData {
 
 fn gen_plane() -> MeshData {
     let vertices = vec![
-        Vertex3D {
-            position: [-0.5, 0.0, 0.5],
-            normal: [0.0, 1.0, 0.0],
-            uv0: [0.0, 1.0],
-            tangent: [1.0, 0.0, 0.0, -1.0],
-        },
-        Vertex3D {
-            position: [0.5, 0.0, 0.5],
-            normal: [0.0, 1.0, 0.0],
-            uv0: [1.0, 1.0],
-            tangent: [1.0, 0.0, 0.0, -1.0],
-        },
-        Vertex3D {
-            position: [0.5, 0.0, -0.5],
-            normal: [0.0, 1.0, 0.0],
-            uv0: [1.0, 0.0],
-            tangent: [1.0, 0.0, 0.0, -1.0],
-        },
-        Vertex3D {
-            position: [-0.5, 0.0, -0.5],
-            normal: [0.0, 1.0, 0.0],
-            uv0: [0.0, 0.0],
-            tangent: [1.0, 0.0, 0.0, -1.0],
-        },
+        Vertex3D::for_primitive(
+            [-0.5, 0.0, 0.5],
+            [0.0, 1.0, 0.0],
+            [0.0, 1.0],
+            [1.0, 0.0, 0.0, -1.0],
+        ),
+        Vertex3D::for_primitive(
+            [0.5, 0.0, 0.5],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0],
+            [1.0, 0.0, 0.0, -1.0],
+        ),
+        Vertex3D::for_primitive(
+            [0.5, 0.0, -0.5],
+            [0.0, 1.0, 0.0],
+            [1.0, 0.0],
+            [1.0, 0.0, 0.0, -1.0],
+        ),
+        Vertex3D::for_primitive(
+            [-0.5, 0.0, -0.5],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0],
+            [1.0, 0.0, 0.0, -1.0],
+        ),
     ];
     let indices = vec![0, 1, 2, 0, 2, 3];
     MeshData { vertices, indices }
@@ -201,12 +239,21 @@ fn gen_sphere(sectors: u16, stacks: u16) -> MeshData {
             let x = phi.sin() * theta.cos();
             let y = phi.cos();
             let z = phi.sin() * theta.sin();
-            vertices.push(Vertex3D {
-                position: [x * 0.5, y * 0.5, z * 0.5],
-                normal: [x, y, z],
-                uv0: [u, v],
-                tangent: [-theta.sin(), 0.0, theta.cos(), 1.0],
-            });
+            // f32 sine at PI and TAU is not zero. The shared pole and seam
+            // positions must be exact so the smooth normals join them.
+            let position = if i == 0 || i == stacks {
+                [0.0, y * 0.5, 0.0]
+            } else if j == sectors {
+                [phi.sin() * 0.5, y * 0.5, 0.0]
+            } else {
+                [x * 0.5, y * 0.5, z * 0.5]
+            };
+            vertices.push(Vertex3D::for_primitive(
+                position,
+                [x, y, z],
+                [u, v],
+                [-theta.sin(), 0.0, theta.cos(), 1.0],
+            ));
         }
     }
     let stride = sectors + 1;
@@ -220,6 +267,14 @@ fn gen_sphere(sectors: u16, stacks: u16) -> MeshData {
     MeshData { vertices, indices }
 }
 
+fn cylinder_ring_position(cosine: f32, sine: f32, last: bool) -> [f32; 2] {
+    if last {
+        [0.5, 0.0]
+    } else {
+        [cosine * 0.5, sine * 0.5]
+    }
+}
+
 fn gen_cylinder(segments: u16) -> MeshData {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -228,18 +283,19 @@ fn gen_cylinder(segments: u16) -> MeshData {
     for i in 0..=segments {
         let a = (i as f32 / segments as f32) * TAU;
         let (c, s) = (a.cos(), a.sin());
-        vertices.push(Vertex3D {
-            position: [c * 0.5, -0.5, s * 0.5],
-            normal: [c, 0.0, s],
-            uv0: [i as f32 / segments as f32, 1.0],
-            tangent: [-s, 0.0, c, 1.0],
-        });
-        vertices.push(Vertex3D {
-            position: [c * 0.5, 0.5, s * 0.5],
-            normal: [c, 0.0, s],
-            uv0: [i as f32 / segments as f32, 0.0],
-            tangent: [-s, 0.0, c, 1.0],
-        });
+        let [x, z] = cylinder_ring_position(c, s, i == segments);
+        vertices.push(Vertex3D::for_primitive(
+            [x, -0.5, z],
+            [c, 0.0, s],
+            [i as f32 / segments as f32, 1.0],
+            [-s, 0.0, c, 1.0],
+        ));
+        vertices.push(Vertex3D::for_primitive(
+            [x, 0.5, z],
+            [c, 0.0, s],
+            [i as f32 / segments as f32, 0.0],
+            [-s, 0.0, c, 1.0],
+        ));
     }
     for i in 0..segments {
         let base = i * 2;
@@ -249,21 +305,22 @@ fn gen_cylinder(segments: u16) -> MeshData {
     // Top & bottom caps
     for (y, ny, flip) in [(0.5f32, 1.0f32, false), (-0.5f32, -1.0f32, true)] {
         let center = vertices.len() as u16;
-        vertices.push(Vertex3D {
-            position: [0.0, y, 0.0],
-            normal: [0.0, ny, 0.0],
-            uv0: [0.5, 0.5],
-            tangent: [1.0, 0.0, 0.0, -ny],
-        });
+        vertices.push(Vertex3D::for_primitive(
+            [0.0, y, 0.0],
+            [0.0, ny, 0.0],
+            [0.5, 0.5],
+            [1.0, 0.0, 0.0, -ny],
+        ));
         let ring_start = vertices.len() as u16;
         for i in 0..=segments {
             let a = (i as f32 / segments as f32) * TAU;
-            vertices.push(Vertex3D {
-                position: [a.cos() * 0.5, y, a.sin() * 0.5],
-                normal: [0.0, ny, 0.0],
-                uv0: [a.cos() * 0.5 + 0.5, a.sin() * 0.5 + 0.5],
-                tangent: [1.0, 0.0, 0.0, -ny],
-            });
+            let [x, z] = cylinder_ring_position(a.cos(), a.sin(), i == segments);
+            vertices.push(Vertex3D::for_primitive(
+                [x, y, z],
+                [0.0, ny, 0.0],
+                [a.cos() * 0.5 + 0.5, a.sin() * 0.5 + 0.5],
+                [1.0, 0.0, 0.0, -ny],
+            ));
         }
         for i in 0..segments {
             if flip {
@@ -303,12 +360,12 @@ fn gen_pyramid() -> MeshData {
             )
         };
         for (p, uv0) in corners.into_iter().zip(uvs) {
-            verts.push(Vertex3D {
-                position: p.to_array(),
-                normal: n.to_array(),
+            verts.push(Vertex3D::for_primitive(
+                p.to_array(),
+                n.to_array(),
                 uv0,
                 tangent,
-            });
+            ));
         }
         idxs.extend_from_slice(&[base, base + 1, base + 2]);
     };

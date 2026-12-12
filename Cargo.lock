@@ -2870,6 +2870,7 @@ dependencies = [
  "glam 0.29.3",
  "gltf-json",
  "glyphon",
+ "half",
  "image",
  "naga",
  "phi_asset",
@@ -2882,9 +2883,11 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "tracing-subscriber",
  "web-time",
  "wesl",
  "wgpu",
+ "wgsl-parse",
  "winit",
 ]
 
@@ -2893,6 +2896,7 @@ name = "phi_rpc"
 version = "0.7.2"
 dependencies = [
  "getrandom 0.4.3",
+ "image",
  "jsonschema",
  "libc",
  "phi_animation",
@@ -2966,6 +2970,7 @@ dependencies = [
  "cosmic-text",
  "phi_core",
  "phi_input",
+ "phi_scene",
  "serde",
  "taffy",
  "thiserror 2.0.21",

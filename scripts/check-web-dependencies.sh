@@ -8,7 +8,7 @@ set -euo pipefail
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
-forbidden=(phi_rpc phi_mcp phi_net rquickjs wesl rayon symphonia)
+forbidden=(phi_rpc phi_mcp phi_net rquickjs wesl wgsl-parse rayon symphonia)
 
 found=0
 desktop_audio="$(cargo tree --locked -p phi_audio -e normal --prefix none --format '{p}')"

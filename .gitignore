@@ -15,6 +15,7 @@ dist/
 /tests/web/page/template-2d/
 /tests/web/page/meshy-build/
 /tests/web/page/animation-build/
+/tests/web/page/portal-build/
 /tests/web/page/hooks/
 /tests/web/test-results/
 

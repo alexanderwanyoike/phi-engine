@@ -1,6 +1,8 @@
 use phi_core::{Color, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::{LayerMask, ViewLayerError, ViewLayerNames, ViewLayerSelection};
+
 /// Analytical SDF shapes rendered cleanly at any resolution with HDR emissive bloom support.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -37,39 +39,96 @@ pub use crate::material_3d::Material3D;
 
 pub use crate::mesh_component::Mesh3D;
 
-/// Active 2D orthographic camera resource.
+/// The shared orthographic camera fields.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Camera2D {
+#[serde(bound(
+    serialize = "L: Serialize + Default + PartialEq",
+    deserialize = "L: Deserialize<'de> + Default"
+))]
+pub struct Camera2DData<L> {
     pub position: Vec2,
     /// Half-height of the visible world in world units.
     pub half_height: f32,
     pub clear_color: Color,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::view_layer_selection::is_default"
+    )]
+    pub layers: L,
 }
 
-impl Default for Camera2D {
+/// Active 2D orthographic camera resource.
+pub type Camera2D = Camera2DData<LayerMask>;
+/// The main 2D camera in a scene file.
+pub type Camera2DFile = Camera2DData<ViewLayerSelection>;
+
+impl<L: Default> Default for Camera2DData<L> {
     fn default() -> Self {
         Self {
             position: Vec2::ZERO,
             half_height: 12.0,
             clear_color: Color::DEEP_VOID,
+            layers: L::default(),
         }
     }
 }
 
-/// Active 3D perspective camera resource (used whenever 3D meshes exist in the world).
+impl<L> Camera2DData<L> {
+    fn with_layers<M>(&self, layers: M) -> Camera2DData<M> {
+        Camera2DData {
+            position: self.position,
+            half_height: self.half_height,
+            clear_color: self.clear_color,
+            layers,
+        }
+    }
+}
+
+impl Camera2DFile {
+    pub(crate) fn resolve(&self, names: &ViewLayerNames) -> Result<Camera2D, ViewLayerError> {
+        Ok(self.with_layers(names.mask(&self.layers)?))
+    }
+}
+
+impl Camera2D {
+    /// Gives the camera's file fields with project layer names.
+    /// # Errors
+    /// Returns an error if a layer bit has no project name.
+    pub fn to_file(self, names: &ViewLayerNames) -> Result<Camera2DFile, ViewLayerError> {
+        Ok(self.with_layers(names.selection(self.layers)?))
+    }
+}
+
+/// The shared perspective camera fields.
 /// Unknown fields are an error, so that a version 2 scene with the old sky colours here fails.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Camera3D {
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "L: Serialize + Default + PartialEq",
+        deserialize = "L: Deserialize<'de> + Default"
+    )
+)]
+pub struct Camera3DData<L> {
     pub position: Vec3,
     pub target: Vec3,
     pub up: Vec3,
     pub fov_y_degrees: f32,
     pub near: f32,
     pub far: f32,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::view_layer_selection::is_default"
+    )]
+    pub layers: L,
 }
 
-impl Default for Camera3D {
+/// Active 3D perspective camera resource (used whenever 3D meshes exist in the world).
+pub type Camera3D = Camera3DData<LayerMask>;
+/// The main 3D camera in a scene file.
+pub type Camera3DFile = Camera3DData<ViewLayerSelection>;
+
+impl<L: Default> Default for Camera3DData<L> {
     fn default() -> Self {
         Self {
             position: Vec3::new(11.0, 7.5, 13.0),
@@ -78,7 +137,37 @@ impl Default for Camera3D {
             fov_y_degrees: 50.0,
             near: 0.1,
             far: 200.0,
+            layers: L::default(),
         }
+    }
+}
+
+impl<L> Camera3DData<L> {
+    fn with_layers<M>(&self, layers: M) -> Camera3DData<M> {
+        Camera3DData {
+            position: self.position,
+            target: self.target,
+            up: self.up,
+            fov_y_degrees: self.fov_y_degrees,
+            near: self.near,
+            far: self.far,
+            layers,
+        }
+    }
+}
+
+impl Camera3DFile {
+    pub(crate) fn resolve(&self, names: &ViewLayerNames) -> Result<Camera3D, ViewLayerError> {
+        Ok(self.with_layers(names.mask(&self.layers)?))
+    }
+}
+
+impl Camera3D {
+    /// Gives the camera's file fields with project layer names.
+    /// # Errors
+    /// Returns an error if a layer bit has no project name.
+    pub fn to_file(self, names: &ViewLayerNames) -> Result<Camera3DFile, ViewLayerError> {
+        Ok(self.with_layers(names.selection(self.layers)?))
     }
 }
 

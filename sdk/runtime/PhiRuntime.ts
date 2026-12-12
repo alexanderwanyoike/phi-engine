@@ -1,15 +1,13 @@
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
+import type { MainViewsWire } from './MainViewsWire';
+import { syncViewNames } from './ViewNames';
 import type {
   AnimationModelWire,
   AnimatorUpdateWire,
   AnimatorWire,
   PlayAnimationWire,
 } from './AnimationWire';
-import { MeshSource } from './MeshSource';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import { Mesh3D } from '../scene/Mesh3D';
-import { PointLight } from '../scene/PointLight';
-import { SpotLight } from '../scene/SpotLight';
-import { Sprite2D } from '../scene/Sprite2D';
 import { applyTransform2DValues } from '../scene/Transform2D';
 import { applyTransform3DValues, Transform3D } from '../scene/Transform3D';
 import { prepareBlueprintTransforms, type PreparedBlueprint } from './prepareBlueprintTransforms';
@@ -28,7 +26,6 @@ import { EntityValues } from './EntityValues';
 import type { ComponentPropsCall } from './componentProps';
 import type { EntityWorld } from './EntityWorld';
 import { RuntimeEntity } from './RuntimeEntity';
-import { Color } from '../math/Color';
 import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
 import {
@@ -83,54 +80,15 @@ import type { UiEventWire } from './UiEventWire';
 import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
-import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
 import { syncImageSizes, type ImageSizesWire } from './ImageSizes';
+import {
+  hydrateRenderData,
+  serializeRenderData,
+  spawnRenderData,
+  type WireRenderData,
+} from './RenderWire';
 
-function serializeMesh3D(mesh: Mesh3D) {
-  return {
-    ...mesh[MeshSource],
-    albedo: mesh.albedo.toArray(),
-    metallic: mesh.metallic,
-    roughness: mesh.roughness,
-    emissive: mesh.emissive.toArray(),
-    emissive_strength: mesh.emissiveStrength,
-    alpha_mode: mesh.alphaMode,
-    alpha_cutoff: mesh.alphaCutoff,
-    double_sided: mesh.doubleSided,
-    visible: mesh.visible,
-  };
-}
-
-function deserializeMesh3D(mesh: ReturnType<typeof serializeMesh3D>): Mesh3D {
-  const result = new Mesh3D({
-    albedo: new Color(...mesh.albedo),
-    metallic: mesh.metallic,
-    roughness: mesh.roughness,
-    emissive: new Color(...mesh.emissive),
-    emissiveStrength: mesh.emissive_strength,
-    alphaMode: mesh.alpha_mode,
-    alphaCutoff: mesh.alpha_cutoff,
-    doubleSided: mesh.double_sided,
-    visible: mesh.visible,
-  });
-  result[MeshSource] = 'mesh' in mesh ? { mesh: mesh.mesh } : { shape: mesh.shape };
-  return result;
-}
-
-function serializeSpotLight(light: SpotLight) {
-  return {
-    color: light.color.toArray(),
-    intensity: light.intensity,
-    range: light.range,
-    inner_angle: light.innerAngle,
-    outer_angle: light.outerAngle,
-    shadows: light.shadows,
-    shadow_depth_bias: light.shadowDepthBias,
-    shadow_normal_bias: light.shadowNormalBias,
-  };
-}
-
-interface WireEntity extends WireTransforms, WirePhysicsData {
+interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderData {
   id: number;
   parent: number | null;
   world_transform2d?: WireTransforms['transform2d'];
@@ -138,17 +96,6 @@ interface WireEntity extends WireTransforms, WirePhysicsData {
   name: string | null;
   tag: string | null;
   animator?: AnimatorWire;
-  sprite2d?: SpriteWire;
-  mesh3d?: ReturnType<typeof serializeMesh3D>;
-  point_light?: {
-    color: [number, number, number, number];
-    intensity: number;
-    radius: number;
-    shadows: boolean;
-    shadow_depth_bias: number;
-    shadow_normal_bias: number;
-  };
-  spot_light?: ReturnType<typeof serializeSpotLight>;
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
@@ -188,6 +135,7 @@ interface StepInputWire {
   ui_events: UiEventWire[];
   can_quit: boolean;
   collision_layers: readonly string[];
+  views: MainViewsWire;
   sound_paths?: string[];
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
@@ -230,7 +178,6 @@ type TreeCommand =
   | { op: 'set_world_position'; id: number; position3d: [number, number, number] };
 
 function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<string, unknown> {
-  const { sprite2d, mesh3d, pointLight, spotLight } = e[engineData];
   const data: Record<string, unknown> = {};
   if (e.hasTransform2d) {
     data.transform2d = {
@@ -242,7 +189,6 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       z: e.transform2d.z,
     };
   }
-  if (sprite2d) data.sprite2d = spriteToWire(sprite2d);
   if (e.hasTransform3d) {
     data.transform3d = {
       x: e.transform3d.x,
@@ -254,21 +200,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       scale_z: e.transform3d.scaleZ,
     };
   }
-  if (mesh3d) data.mesh3d = serializeMesh3D(mesh3d);
-  if (pointLight) {
-    data.point_light = {
-      color: pointLight.color.toArray(),
-      intensity: pointLight.intensity,
-      radius: pointLight.radius,
-      shadows: pointLight.shadows,
-      shadow_depth_bias: pointLight.shadowDepthBias,
-      shadow_normal_bias: pointLight.shadowNormalBias,
-    };
-  }
-  if (spotLight) {
-    data.spot_light = serializeSpotLight(spotLight);
-  }
-  return { ...data, ...serializePhysicsData(e, layers) };
+  return { ...data, ...serializeRenderData(e), ...serializePhysicsData(e, layers) };
 }
 
 function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): SpawnCommand {
@@ -515,16 +447,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
 
-    if (transform2d || blueprint.sprite2d || blueprint.collider2d) {
+    if (transform2d || blueprint.sprite2d || blueprint.collider2d || blueprint.textureCamera2d) {
       if (transform2d) applyTransform2DValues(entity.transform2d, transform2d);
       entity.hasTransform2d = true;
-    }
-    if (blueprint.sprite2d) {
-      entity[engineData].sprite2d = new Sprite2D(blueprint.sprite2d);
     }
     if (
       transform3d ||
       blueprint.mesh3d ||
+      blueprint.textureCamera3d ||
       blueprint.pointLight ||
       blueprint.spotLight ||
       blueprint.collider3d
@@ -532,26 +462,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       if (transform3d) applyTransform3DValues(entity.transform3d, transform3d);
       entity.hasTransform3d = true;
     }
-    if (blueprint.mesh3d) {
-      entity[engineData].mesh3d = new Mesh3D(blueprint.mesh3d);
-    }
-    if (blueprint.pointLight) {
-      entity[engineData].pointLight = new PointLight(
-        blueprint.pointLight.color,
-        blueprint.pointLight.intensity,
-        blueprint.pointLight.radius,
-      );
-      entity[engineData].pointLight.shadows =
-        blueprint.pointLight.shadows ?? entity[engineData].pointLight.shadows;
-      entity[engineData].pointLight.shadowDepthBias =
-        blueprint.pointLight.shadowDepthBias ?? entity[engineData].pointLight.shadowDepthBias;
-      entity[engineData].pointLight.shadowNormalBias =
-        blueprint.pointLight.shadowNormalBias ?? entity[engineData].pointLight.shadowNormalBias;
-    }
-
-    if (blueprint.spotLight) {
-      entity[engineData].spotLight = new SpotLight(blueprint.spotLight);
-    }
+    spawnRenderData(entity, blueprint);
 
     spawnPhysicsData(entity, blueprint);
 
@@ -724,20 +635,28 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingCommands.push({ op: 'stop_sound', id });
   }
 
-  setCamera2D(x: number, y: number, halfHeight?: number): void {
-    this.pendingCommands.push({ op: 'set_camera_2d', x, y, half_height: halfHeight ?? null });
+  setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void {
+    this.pendingCommands.push({
+      op: 'set_camera_2d',
+      x,
+      y,
+      half_height: halfHeight ?? null,
+      layers: layers ?? null,
+    });
   }
 
   setCamera3D(
     pos: [number, number, number],
     target: [number, number, number],
     fovDegrees?: number,
+    layers?: ViewLayerSelection,
   ): void {
     this.pendingCommands.push({
       op: 'set_camera_3d',
       position: pos,
       target,
       fov_y_degrees: fovDegrees ?? null,
+      layers: layers ?? null,
     });
   }
 
@@ -963,42 +882,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
-    if (we.sprite2d) entity[engineData].sprite2d = spriteFromWire(we.sprite2d);
-    if (we.mesh3d) entity[engineData].mesh3d = deserializeMesh3D(we.mesh3d);
-    if (we.point_light) {
-      const pc = we.point_light.color;
-      entity[engineData].pointLight = new PointLight(
-        new Color(pc[0], pc[1], pc[2], pc[3]),
-        we.point_light.intensity,
-        we.point_light.radius,
-      );
-      entity[engineData].pointLight.shadows = we.point_light.shadows;
-      entity[engineData].pointLight.shadowDepthBias = we.point_light.shadow_depth_bias;
-      entity[engineData].pointLight.shadowNormalBias = we.point_light.shadow_normal_bias;
-    }
-    if (we.spot_light) {
-      const {
-        color,
-        intensity,
-        range,
-        inner_angle: innerAngle,
-        outer_angle: outerAngle,
-        shadows,
-        shadow_depth_bias: shadowDepthBias,
-        shadow_normal_bias: shadowNormalBias,
-      } = we.spot_light;
-      entity[engineData].spotLight = new SpotLight({
-        color: new Color(color[0], color[1], color[2], color[3]),
-        intensity,
-        range,
-        // Rust's f32 pi/2 rounds above the JavaScript limit.
-        innerAngle: Math.min(innerAngle, Math.PI / 2),
-        outerAngle: Math.min(outerAngle, Math.PI / 2),
-        shadows,
-        shadowDepthBias,
-        shadowNormalBias,
-      });
-    }
+    hydrateRenderData(entity, we);
     hydratePhysicsData(entity, we);
     if (we.animator) entity[syncAnimator](we.animator, this);
     // Store the values from Rust now, because component properties can change them.
@@ -1299,6 +1183,8 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
 
+    syncViewNames(payload.views.view_layers, payload.views.render_textures);
+    runtimeCamera.sync(payload.views);
     syncImageSizes(payload.image_sizes);
     assetBridge.sync(payload.asset_states);
     assetBridge.syncAnimationModels(payload.animation_models);

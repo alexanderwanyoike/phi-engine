@@ -1,3 +1,4 @@
+mod links;
 mod reload;
 mod views;
 #[cfg(not(target_arch = "wasm32"))]
@@ -19,6 +20,28 @@ struct Entry {
     kind: Option<TypeId>,
     state: LoadState,
     data: Option<(u32, AssetData)>,
+    retry_error: Option<Box<AssetError>>,
+}
+
+impl Entry {
+    fn begin_load(&mut self) {
+        if let LoadState::Failed(error) = std::mem::replace(&mut self.state, LoadState::Loading) {
+            self.retry_error = Some(Box::new(error));
+        }
+    }
+
+    fn fail(&mut self, error: AssetError) {
+        self.retry_error = None;
+        self.state = LoadState::Failed(error);
+    }
+
+    fn load_error(&self) -> Option<&AssetError> {
+        match &self.state {
+            LoadState::Loading => self.retry_error.as_deref(),
+            LoadState::Ready => None,
+            LoadState::Failed(error) => Some(error),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +59,7 @@ pub struct AssetServer {
     pending: BTreeMap<AssetPath, Job>,
     reads: BTreeSet<AssetPath>,
     dependencies: BTreeMap<AssetPath, BTreeSet<AssetPath>>,
+    asset_links: BTreeMap<AssetPath, Vec<AssetPath>>,
     reload_after: BTreeSet<AssetPath>,
     held: BTreeSet<AssetPath>,
     warnings: BTreeSet<(AssetPath, String)>,
@@ -60,6 +84,7 @@ impl AssetServer {
             pending: BTreeMap::new(),
             reads: BTreeSet::new(),
             dependencies: BTreeMap::new(),
+            asset_links: BTreeMap::new(),
             reload_after: BTreeSet::new(),
             held: BTreeSet::new(),
             warnings: BTreeSet::new(),
@@ -123,6 +148,7 @@ impl AssetServer {
                 kind: None,
                 state: LoadState::Loading,
                 data: None,
+                retry_error: None,
             },
         );
         Ok(id)
@@ -181,15 +207,11 @@ impl AssetServer {
             .collect()
     }
 
-    pub fn hold(&mut self, paths: impl IntoIterator<Item = AssetPath>) {
-        for path in paths {
-            match self.request(&path, None) {
-                Ok(_) => {
-                    self.held.insert(path);
-                }
-                Err(error) => tracing::error!(%path, %error),
-            }
-        }
+    /// Each failed path and its error, including errors from loads now in retry.
+    pub fn load_errors(&self) -> impl Iterator<Item = (&AssetPath, &AssetError)> {
+        self.entries
+            .iter()
+            .filter_map(|(path, entry)| entry.load_error().map(|error| (path, error)))
     }
 
     pub fn is_holding(&self) -> bool {
@@ -212,7 +234,7 @@ impl AssetServer {
         };
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {
-                entry.state = LoadState::Loading;
+                entry.begin_load();
             }
         }
         self.pending.insert(file.clone(), Job::Reading(loader));
@@ -261,7 +283,7 @@ impl AssetServer {
             }
             for (path, result) in completions {
                 match result {
-                    Completion::Dependencies(Ok(job)) => self.on_dependencies(path, job),
+                    Completion::Dependencies(Ok(job)) => self.on_dependencies(path, job, &mut done),
                     Completion::Loaded(result) => {
                         done.insert(path, result);
                     }
@@ -325,7 +347,7 @@ impl AssetServer {
                 Ok(bytes) => {
                     job.missing.remove(path);
                     job.received.insert(path.clone(), bytes.clone());
-                    self.on_dependencies(file, job);
+                    self.on_dependencies(file, job, done);
                 }
                 Err(error) => {
                     done.insert(file, Err(error.clone().at(path)));
@@ -334,7 +356,21 @@ impl AssetServer {
         }
     }
 
-    fn on_dependencies(&mut self, path: AssetPath, job: DependencyJob) {
+    fn on_dependencies(
+        &mut self,
+        path: AssetPath,
+        mut job: DependencyJob,
+        done: &mut BTreeMap<AssetPath, Result<LoadContext, AssetError>>,
+    ) {
+        if let Some(links) = job.links.take() {
+            match self.link_assets(&path, links) {
+                Ok(assets) => job.linked_assets = assets,
+                Err(error) => {
+                    done.insert(path, Err(error));
+                    return;
+                }
+            }
+        }
         self.dependencies.insert(
             path.clone(),
             job.missing
@@ -395,7 +431,7 @@ impl AssetServer {
                         path: path.to_string(),
                     };
                     tracing::error!(%path, %error);
-                    entry.state = LoadState::Failed(error);
+                    entry.fail(error);
                     continue;
                 }
                 entry.kind = Some(kind);
@@ -404,6 +440,7 @@ impl AssetServer {
                     .as_ref()
                     .map_or(1, |(version, _)| version.saturating_add(1));
                 entry.data = Some((version, data));
+                entry.retry_error = None;
                 entry.state = LoadState::Ready;
             } else {
                 self.fail(&path, unknown_label_error(&path, known.clone()));
@@ -426,7 +463,7 @@ impl AssetServer {
         tracing::error!(path = %file, %error);
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {
-                entry.state = LoadState::Failed(error.clone());
+                entry.fail(error.clone());
             }
         }
     }
@@ -434,7 +471,7 @@ impl AssetServer {
     fn fail(&mut self, path: &AssetPath, error: AssetError) {
         tracing::error!(%path, %error);
         if let Some(entry) = self.entries.get_mut(path) {
-            entry.state = LoadState::Failed(error);
+            entry.fail(error);
         }
     }
 }

@@ -4,6 +4,8 @@
 mod glb;
 #[path = "../../phi_scene/tests/gltf_fixture/material_maps.rs"]
 mod material_maps;
+#[path = "material_maps/skinned.rs"]
+mod skinned;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Quat, Transform3D, Vec3, World};
@@ -17,6 +19,8 @@ use phi_scene::{
 use serde_json::json;
 
 const FILE: &str = "assets/models/maps.glb";
+const BASE: &str = "assets/base.png";
+const EMISSIVE: &str = "assets/emissive.png";
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 180;
 
@@ -34,8 +38,12 @@ fn world(map: Map) -> World {
             root["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"] = json!([0, 0, 0, 1]);
         }
     }
+    model_world(glb::glb(root, bin))
+}
+
+fn model_world(bytes: Vec<u8>) -> World {
     let reader = MemoryReader::default();
-    reader.insert(FILE, glb::glb(root, bin)).unwrap();
+    reader.insert(FILE, bytes).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     let handle = server.load::<Model>(FILE).unwrap();
@@ -198,20 +206,17 @@ fn opaque_instances_of_the_same_mesh_do_not_share_different_maps() {
     }
 }
 
-fn world_from_file(map: Map, prefab: bool) -> World {
-    const BASE: &str = "assets/base.png";
-    const EMISSIVE: &str = "assets/emissive.png";
-    const PREFAB: &str = "prefabs/mapped.pfb";
+fn map_reader(base: [u8; 8], emissive: [u8; 8]) -> MemoryReader {
     let reader = MemoryReader::default();
+    reader.insert(BASE, material_maps::png(base)).unwrap();
     reader
-        .insert(BASE, material_maps::png([255, 0, 0, 255, 0, 255, 0, 255]))
+        .insert(EMISSIVE, material_maps::png(emissive))
         .unwrap();
     reader
-        .insert(
-            EMISSIVE,
-            material_maps::png([0, 0, 255, 255, 255, 255, 0, 255]),
-        )
-        .unwrap();
+}
+
+fn world_from_file(reader: MemoryReader, map: Map, prefab: bool) -> World {
+    const PREFAB: &str = "prefabs/mapped.pfb";
     let mut server = AssetServer::new(reader);
     server.add_loader(ImageLoader);
     let base = server.load::<Image>(BASE).unwrap();
@@ -233,8 +238,8 @@ fn world_from_file(map: Map, prefab: bool) -> World {
         emissive_strength: 1.0,
         metallic: 0.0,
         roughness: 1.0,
-        base_color_texture: Some(TexturePath::new(BASE).unwrap()),
-        emissive_texture: Some(TexturePath::new(EMISSIVE).unwrap()),
+        base_color_texture: Some(TexturePath::new(BASE).unwrap().into()),
+        emissive_texture: Some(TexturePath::new(EMISSIVE).unwrap().into()),
         ..MaterialFile::default()
     };
     let plane = json!({
@@ -269,13 +274,110 @@ fn scene_and_prefab_image_files_draw_both_maps_on_each_gpu_level() {
         assert_eq!(renderer.caps().level, level);
         for prefab in [false, true] {
             for map in [Map::Base, Map::Emissive] {
-                let frame = FrameDesc::extract(&world_from_file(map, prefab));
+                let reader = map_reader(
+                    [255, 0, 0, 255, 0, 255, 0, 255],
+                    [0, 0, 255, 255, 255, 255, 0, 255],
+                );
+                let frame = FrameDesc::extract(&world_from_file(reader, map, prefab));
                 assert_eq!(frame.meshes.len(), 1);
                 assert!(frame.meshes[0].material.base_color_texture.is_some());
                 assert!(frame.meshes[0].material.emissive_texture.is_some());
                 let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
                 assert_map_pixels(&pixels, map);
             }
+        }
+    }
+}
+
+#[test]
+fn mid_grey_maps_use_srgb_on_both_gpu_levels() {
+    let grey = [188, 188, 188, 255, 188, 188, 188, 255];
+    // The sRGB transfer function for a channel of 188/255 gives 0.5028865.
+    let linear_grey = Color::rgb(0.5028865, 0.5028865, 0.5028865);
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+        for map in [Map::Base, Map::Emissive] {
+            let mut frame =
+                FrameDesc::extract(&world_from_file(map_reader(grey, grey), map, false));
+            let material = &mut frame.meshes[0].material;
+            match map {
+                Map::Base => material.albedo = Color::WHITE,
+                Map::Emissive => material.emissive = Color::WHITE,
+            }
+            let mapped = renderer.render_to_rgba8(&frame, None).unwrap();
+            let material = &mut frame.meshes[0].material;
+            material.base_color_texture = None;
+            material.emissive_texture = None;
+            match map {
+                Map::Base => material.albedo = linear_grey,
+                Map::Emissive => material.emissive = linear_grey,
+            }
+            let factor_only = renderer.render_to_rgba8(&frame, None).unwrap();
+            let actual = sample(&mapped, WIDTH / 2);
+            let expected = sample(&factor_only, WIDTH / 2);
+            assert!(
+                actual
+                    .iter()
+                    .zip(expected)
+                    .all(|(&a, b)| a.abs_diff(b) <= 1),
+                "{level:?} {map:?} sRGB: {actual:?} != {expected:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_image_reload_replaces_the_cached_material_group_on_both_gpu_levels() {
+    use phi_asset::AssetPath;
+    use phi_scene::TextureLink;
+
+    let red = [255, 0, 0, 255, 255, 0, 0, 255];
+    let blue = [0, 0, 255, 255, 0, 0, 255, 255];
+    let black = [0, 0, 0, 255, 0, 0, 0, 255];
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        for map in [Map::Base, Map::Emissive] {
+            let (reader, file) = match map {
+                Map::Base => (map_reader(red, black), BASE),
+                Map::Emissive => (map_reader(black, red), EMISSIVE),
+            };
+            let link = |frame: &FrameDesc| match map {
+                Map::Base => frame.meshes[0].material.base_color_texture,
+                Map::Emissive => frame.meshes[0].material.emissive_texture,
+            };
+            let mut world = world_from_file(reader.clone(), map, false);
+            let before = FrameDesc::extract(&world);
+            let TextureLink::Image(handle) = link(&before).unwrap() else {
+                panic!("expected an image link")
+            };
+            let version = before.assets.images.version(handle).unwrap();
+            world.insert_resource(before.clone());
+            let mut renderer =
+                HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+            assert_eq!(renderer.caps().level, level);
+            let original = renderer.render_to_rgba8(&before, None).unwrap();
+            let original = sample(&original, WIDTH / 2);
+            assert!(
+                original[0].saturating_sub(original[2]) > 40,
+                "{level:?} {map:?}: {original:?}"
+            );
+
+            reader.insert(file, material_maps::png(blue)).unwrap();
+            let path = AssetPath::new(file).unwrap();
+            let server = world.get_resource_mut::<AssetServer>().unwrap();
+            server.reload(path.file());
+            server.poll();
+            assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+
+            let after = FrameDesc::extract(&world);
+            assert_eq!(link(&after), link(&before));
+            assert!(after.assets.images.version(handle).unwrap() > version);
+            let reloaded = renderer.render_to_rgba8(&after, None).unwrap();
+            let reloaded = sample(&reloaded, WIDTH / 2);
+            assert!(
+                reloaded[2].saturating_sub(reloaded[0]) > 40,
+                "{level:?} {map:?}: {reloaded:?}"
+            );
         }
     }
 }
