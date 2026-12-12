@@ -403,3 +403,7 @@ mod tests {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "texture_store_tests.rs"]
 mod texture_store_tests;
+
+#[cfg(all(test, target_os = "linux", feature = "shader-composer"))]
+#[path = "vertex_memory_tests.rs"]
+mod vertex_memory_tests;
