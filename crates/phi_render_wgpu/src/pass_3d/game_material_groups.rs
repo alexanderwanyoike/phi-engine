@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use phi_render::{MaterialParamSlot, MaterialShaderLayout};
+use phi_scene::TextureLink;
 
 use crate::frame_textures::FrameTextures;
 use crate::material_bindings::{
@@ -10,6 +11,7 @@ use crate::RenderError;
 
 use super::{
     game_material_pipelines::{GameMaterialPipelines, MaterialBindingData},
+    vertex_texture_copies::VertexTextureCopies,
     DepthPass,
 };
 
@@ -28,7 +30,7 @@ impl GameMaterialGroup {
         &self,
         data: &MaterialBindingData<'_>,
         maps: [TextureSample<'_>; 2],
-        views: &ParameterViews<&wgpu::TextureView>,
+        views: &ParameterViews<wgpu::TextureView>,
     ) -> bool {
         &self.layout == data.layout
             && self.uniform == data.params.uniform
@@ -39,16 +41,13 @@ impl GameMaterialGroup {
                 .all(|((cached_view, cached_sampler), (view, sampler))| {
                     cached_view == view && cached_sampler == sampler
                 })
-            && self
-                .textures
-                .iter()
-                .zip(views)
-                .all(|(cached, view)| cached.as_ref() == *view)
+            && &self.textures == views
     }
 }
 
 pub(super) struct GameMaterialGroups {
     groups: HashMap<(DrawMaterial, Option<DepthPass>), GameMaterialGroup>,
+    vertex_inputs: VertexTextureCopies,
     black: wgpu::TextureView,
     sampler: wgpu::Sampler,
 }
@@ -67,6 +66,7 @@ impl GameMaterialGroups {
         });
         Self {
             groups: HashMap::new(),
+            vertex_inputs: VertexTextureCopies::default(),
             black,
             sampler,
         }
@@ -75,12 +75,13 @@ impl GameMaterialGroups {
     pub(super) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        textures: &FrameTextures<'_>,
+        textures: &mut FrameTextures<'_>,
         base: &MaterialBindings,
         game: &GameMaterialPipelines,
         materials: impl Iterator<Item = (DrawMaterial, Option<DepthPass>)>,
     ) -> Result<(), RenderError> {
         let mut used = HashSet::new();
+        self.vertex_inputs.begin_frame();
         for (material, pass) in materials {
             let Some(data) = material.game.and_then(|key| game.binding_data(key, pass)) else {
                 continue;
@@ -101,16 +102,26 @@ impl GameMaterialGroups {
                 textures.targets,
                 base.fallback(),
             )?;
-            let mut views = [None; MaterialShaderLayout::TEXTURE_COUNT];
+            let mut views = [const { None }; MaterialShaderLayout::TEXTURE_COUNT];
             for slot in data.schema.params.values() {
                 if let MaterialParamSlot::Texture { binding } = *slot {
                     let index = (binding - MaterialShaderLayout::FIRST_TEXTURE_BINDING) as usize;
-                    let (view, _) = sample_texture(
-                        data.textures[index],
-                        textures.images,
-                        textures.targets,
-                        (&self.black, &self.sampler),
-                    )?;
+                    let view = match (data.vertex_reads[index], data.textures[index]) {
+                        (true, Some(TextureLink::Render(id))) => self.vertex_inputs.sample(
+                            device,
+                            textures.encoder,
+                            id,
+                            &textures.targets.get(id)?.texture,
+                        ),
+                        (_, link) => sample_texture(
+                            link,
+                            textures.images,
+                            textures.targets,
+                            (&self.black, &self.sampler),
+                        )?
+                        .0
+                        .clone(),
+                    };
                     views[index] = Some(view);
                 }
             }
@@ -131,7 +142,7 @@ impl GameMaterialGroups {
             entries.extend(views.iter().enumerate().filter_map(|(index, view)| {
                 Some(wgpu::BindGroupEntry {
                     binding: MaterialShaderLayout::FIRST_TEXTURE_BINDING + index as u32,
-                    resource: wgpu::BindingResource::TextureView((*view)?),
+                    resource: wgpu::BindingResource::TextureView(view.as_ref()?),
                 })
             }));
             if data.schema.sampler {
@@ -153,11 +164,12 @@ impl GameMaterialGroups {
                     uniform: data.params.uniform.clone(),
                     maps: [base_map, emissive_map]
                         .map(|(view, sampler)| (view.clone(), sampler.clone())),
-                    textures: views.map(|view| view.cloned()),
+                    textures: views,
                 },
             );
         }
         self.groups.retain(|material, _| used.contains(material));
+        self.vertex_inputs.retain_used();
         Ok(())
     }
 

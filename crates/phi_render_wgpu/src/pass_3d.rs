@@ -95,6 +95,8 @@ mod game_material_pipelines;
 mod game_material_values;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 mod game_vertex_pipelines;
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+mod vertex_texture_copies;
 mod view_resources;
 
 struct ForwardPipelines {

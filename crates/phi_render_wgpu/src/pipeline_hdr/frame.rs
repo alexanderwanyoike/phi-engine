@@ -111,6 +111,8 @@ impl HdrPipeline {
             images: &mut self.textures,
             targets: &self.render_textures,
             feedback: &mut self.texture_feedback,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            encoder: &mut encoder,
         };
         let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
         self.ui_pass

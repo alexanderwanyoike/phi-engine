@@ -26,6 +26,7 @@ struct PipelineSet {
     parameters: MaterialShaderLayout,
     bind_layout: Option<wgpu::BindGroupLayout>,
     active_textures: [[bool; MaterialShaderLayout::TEXTURE_COUNT]; 2],
+    vertex_reads: [[bool; MaterialShaderLayout::TEXTURE_COUNT]; 2],
     vertex: Option<GameVertexPipelines>,
 }
 
@@ -77,6 +78,7 @@ pub(super) struct MaterialBindingData<'a> {
     pub(super) schema: &'a MaterialShaderLayout,
     pub(super) params: &'a GameMaterialGpuParams,
     pub(super) textures: [Option<TextureLink>; MaterialShaderLayout::TEXTURE_COUNT],
+    pub(super) vertex_reads: [bool; MaterialShaderLayout::TEXTURE_COUNT],
 }
 
 // Bevy 0.20.0 ExtendedMaterial (MIT or Apache 2.0) informs the shared forward layout.
@@ -282,6 +284,7 @@ impl GameMaterialPipelines {
             .factory
             .layouts(device, bind_layout.as_ref().unwrap_or(&self.base_layout));
         let active_textures = [rigid.active_textures(), skinned.active_textures()];
+        let vertex_reads = [rigid.vertex_reads(), skinned.vertex_reads()];
         let shaders = [rigid, skinned].map(|shader| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("phi_game_material_shader"),
@@ -311,6 +314,7 @@ impl GameMaterialPipelines {
             parameters,
             bind_layout,
             active_textures,
+            vertex_reads,
             vertex,
         })
     }
@@ -358,12 +362,19 @@ impl GameMaterialPipelines {
         pass: Option<DepthPass>,
     ) -> Option<MaterialBindingData<'_>> {
         let (pipelines, params) = self.prepared(key)?;
-        let active = match pass {
-            Some(pass) => pipelines
-                .vertex
-                .as_ref()?
-                .active_textures(pass, key.skinned)?,
-            None => pipelines.active_textures[usize::from(key.skinned)],
+        let variant = usize::from(key.skinned);
+        let (active, vertex_reads) = match pass {
+            Some(pass) => {
+                let active = pipelines
+                    .vertex
+                    .as_ref()?
+                    .active_textures(pass, key.skinned)?;
+                (active, active)
+            }
+            None => (
+                pipelines.active_textures[variant],
+                pipelines.vertex_reads[variant],
+            ),
         };
         Some(MaterialBindingData {
             layout: pipelines.bind_layout.as_ref()?,
@@ -375,6 +386,7 @@ impl GameMaterialPipelines {
                     .then_some(params.packed.textures[index])
                     .flatten()
             }),
+            vertex_reads,
         })
     }
 

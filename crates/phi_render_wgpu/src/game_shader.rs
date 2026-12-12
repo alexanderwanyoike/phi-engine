@@ -30,6 +30,7 @@ pub struct ComposedShader {
     wgsl: String,
     material_layout: MaterialShaderLayout,
     active_textures: [bool; MaterialShaderLayout::TEXTURE_COUNT],
+    vertex_reads: [bool; MaterialShaderLayout::TEXTURE_COUNT],
     declares_vertex_hook: bool,
 }
 
@@ -44,6 +45,10 @@ impl ComposedShader {
 
     pub(crate) fn active_textures(&self) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
         self.active_textures
+    }
+
+    pub(crate) fn vertex_reads(&self) -> [bool; MaterialShaderLayout::TEXTURE_COUNT] {
+        self.vertex_reads
     }
 
     pub(crate) fn declares_vertex_hook(&self) -> bool {
@@ -193,6 +198,7 @@ pub fn compose_game_shader(
         active_textures: crate::material_reflection::active_material_textures(
             &module, &info, fragment,
         ),
+        vertex_reads: crate::material_reflection::active_material_textures(&module, &info, None),
         declares_vertex_hook,
     })
 }
