@@ -1,4 +1,4 @@
-globalThis.__phiProtocolVersion = 31;
+globalThis.__phiProtocolVersion = 33;
 let sent = false;
 globalThis.__phiStep = () => {
   if (sent) return '[]';

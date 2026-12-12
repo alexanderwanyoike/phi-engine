@@ -1,4 +1,4 @@
-function nonnegativeF32(value: number): boolean {
+export function nonnegativeF32(value: number): boolean {
   return Number.isFinite(value) && value >= 0 && Number.isFinite(Math.fround(value));
 }
 

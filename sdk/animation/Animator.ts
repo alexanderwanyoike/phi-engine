@@ -1,40 +1,68 @@
 import type { ModelPath } from '../assets/ModelPath';
 import type { Entity } from '../scene/Entity';
-import type { AnimatorWire } from '../runtime/AnimationWire';
-import type { EngineOutputBus } from '../runtime/EngineOutputBus';
-import { animatorKey, createAnimator, updateAnimator } from '../runtime/internal';
+import type { AnimationLayerWire, AnimatorWire } from '../runtime/AnimationWire';
+import { assetBridge } from '../runtime/AssetBridge';
+import {
+  animatorKey,
+  createAnimator,
+  createLayer,
+  declareLayers,
+  updateAnimator,
+} from '../runtime/internal';
+import type { AnimationBus } from './AnimationBus';
 import type { AnimatorKey } from './AnimatorKey';
+import { AnimatorLayer, type LayerHost } from './AnimatorLayer';
 import type { ClipName } from './ClipName';
+import { readLayers, type LayerBones, type LayerOptions } from './LayerOptions';
 import type { PlayOptions } from './PlayOptions';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
 
 type ClipFile = [ModelPath, null][number];
 
-export class Animator<M extends ModelPath = ModelPath> {
+function sameBones(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((bone, index) => bone === b[index]);
+}
+
+export class Animator<M extends ModelPath = ModelPath, L extends string = never> {
   #state: AnimatorWire;
 
   #targets: readonly string[];
 
+  /** The declared bones of each layer, in the order of the declarations. */
+  readonly #declared = new Map<string, readonly string[]>();
+
+  readonly #layers = new Map<string, AnimatorLayer<M>>();
+
+  readonly #host: LayerHost;
+
   private constructor(
     private readonly owner: Entity,
     state: AnimatorWire,
-    private readonly bus: Pick<EngineOutputBus, 'playAnimation'>,
+    private readonly bus: AnimationBus,
   ) {
     this.#state = state;
     this.#targets = state.targets ?? [];
+    this.#host = {
+      owner,
+      bus,
+      model: () => this.#state.model,
+      targets: () => this.#targets,
+      layerState: (name) => this.#layerState(name),
+      writeLayer: (layer) => this.#writeLayer(layer),
+    };
   }
 
-  /** Gives the typed animator key for the model path. */
-  static of<M extends ModelPath>(model: M): AnimatorKey<M> {
-    return Object.freeze({ [animatorKey]: true as const, model });
+  /** Gives the typed animator key for the model path, with the layers of the model. */
+  static of<M extends ModelPath, L extends string = never>(
+    model: M,
+    options?: LayerOptions<L>,
+  ): AnimatorKey<M, L> {
+    const layers = readLayers(options) as Readonly<Record<L, readonly string[]>>;
+    return Object.freeze({ [animatorKey]: true as const, model, layers });
   }
 
   /** @hidden */
-  static [createAnimator](
-    owner: Entity,
-    state: AnimatorWire,
-    bus: Pick<EngineOutputBus, 'playAnimation'>,
-  ): Animator {
+  static [createAnimator](owner: Entity, state: AnimatorWire, bus: AnimationBus): Animator {
     return new Animator(owner, state, bus);
   }
 
@@ -42,6 +70,21 @@ export class Animator<M extends ModelPath = ModelPath> {
   [updateAnimator](state: AnimatorWire): void {
     this.#state = state;
     if (state.targets) this.#targets = state.targets;
+  }
+
+  /** @hidden Two declarations of one layer must give the same bones. */
+  [declareLayers](layers: LayerBones): void {
+    for (const [name, bones] of Object.entries(layers)) {
+      const known = this.#declared.get(name);
+      if (known && !sameBones(known, bones)) {
+        throw new Error(
+          `The layer ${name} already has the bones ${known.join(', ')}. It got ${bones.join(', ')}.`,
+        );
+      }
+    }
+    for (const [name, bones] of Object.entries(layers)) {
+      if (!this.#declared.has(name)) this.#declared.set(name, bones);
+    }
   }
 
   /** Path of the model that owns this animator. */
@@ -84,6 +127,80 @@ export class Animator<M extends ModelPath = ModelPath> {
     return this.#state.finished;
   }
 
+  /**
+   * Gives a declared layer. The engine gets the declared layers up to this one, in the order of
+   * the declarations, so the last declared layer is on top.
+   */
+  layer(name: L): AnimatorLayer<M> {
+    if (!this.owner.isAlive) throw new Error('Animator.layer needs a live model entity.');
+    if (!this.#declared.has(name)) {
+      const names = [...this.#declared.keys()];
+      const available = names.length === 0 ? 'It has no layers.' : `It has ${names.join(', ')}.`;
+      throw new Error(`The Animator has no layer ${String(name)}. ${available}`);
+    }
+    for (const [declared, bones] of this.#declared) {
+      this.#sendLayer(declared, bones);
+      if (declared === name) break;
+    }
+    let layer = this.#layers.get(name);
+    if (!layer) {
+      layer = AnimatorLayer[createLayer](name, this.#host);
+      this.#layers.set(name, layer);
+    }
+    return layer;
+  }
+
+  #sendLayer(name: string, bones: readonly string[]): void {
+    const current = this.#state.layers?.find((layer) => layer.name === name);
+    if (current && sameBones(current.bones, bones)) return;
+    const { model } = this.#state;
+    const source = assetBridge.animationModel(model);
+    if (!source) {
+      throw new Error(
+        `Animator.layer needs ${model} to be loaded first. Call Assets.preload(['${model}']).`,
+      );
+    }
+    const missing = bones.find((bone) => !source.bones.includes(bone));
+    if (missing !== undefined) {
+      throw new Error(`The layer ${name} found no bone ${missing} in ${model}.`);
+    }
+    this.bus.setAnimationLayer({ id: this.owner.id, layer: name, bones, weight: null });
+    this.#writeLayer(
+      current
+        ? { ...current, bones }
+        : {
+            name,
+            bones,
+            weight: 1,
+            clip: null,
+            from: null,
+            time: 0,
+            length: 0,
+            speed: 1,
+            loop: false,
+            finished: false,
+            clip_label: null,
+          },
+    );
+  }
+
+  #layerState(name: string): AnimationLayerWire {
+    const layer = this.#state.layers?.find((entry) => entry.name === name);
+    if (!layer) throw new Error(`The Animator has no layer ${name}. Call layer('${name}') again.`);
+    return layer;
+  }
+
+  #writeLayer(state: AnimationLayerWire): void {
+    const layers = this.#state.layers ?? [];
+    const known = layers.some((layer) => layer.name === state.name);
+    this.#state = {
+      ...this.#state,
+      layers: known
+        ? layers.map((layer) => (layer.name === state.name ? state : layer))
+        : [...layers, state],
+    };
+  }
+
   /** Plays a clip from the model file and applies the options. */
   play(clip: ClipName<M>, options?: PlayOptions): void;
 
@@ -104,7 +221,8 @@ export class Animator<M extends ModelPath = ModelPath> {
       speed: prepared.speed,
       loop: prepared.loop,
       time: prepared.time,
+      layer: null,
     });
-    this.#state = { model: this.#state.model, ...prepared.next };
+    this.#state = { ...this.#state, ...prepared.next };
   }
 }

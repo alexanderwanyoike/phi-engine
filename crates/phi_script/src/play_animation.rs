@@ -18,6 +18,7 @@ struct WirePlay {
     #[serde(rename = "loop")]
     looped: bool,
     time: Option<f32>,
+    layer: Option<String>,
 }
 
 pub(crate) fn read<T: DeserializeOwned>(raw: Value, op: &'static str) -> Result<T, CommandError> {
@@ -58,7 +59,7 @@ pub(crate) fn apply(
             speed: args.speed,
             looped: args.looped,
             time: args.time,
-            layer: None,
+            layer: args.layer,
         }),
     )?;
     Ok(())
