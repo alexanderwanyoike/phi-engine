@@ -318,6 +318,35 @@ fn model_bytes(name: &str) -> Vec<u8> {
 }
 
 #[test]
+fn changing_an_existing_model_updates_its_bone_names() {
+    let project = project("bone_names");
+    fs::create_dir_all(project.join("assets/models")).unwrap();
+    let file = project.join("assets/models/actor.glb");
+    fs::write(&file, model_bytes("Idle")).unwrap();
+    let mut app = start(&project);
+    let bones = r#"    bones: {
+      "assets/models/actor.glb": "Armature" | "Root" | "Tip";
+    };"#;
+    assert!(names(&project).contains(bones), "{}", names(&project));
+    let (mut root, bytes) = clip_name_model::model_with_clip_names(&[Some("Idle")]);
+    root["nodes"][2]["name"] = serde_json::json!("Hips");
+    fs::write(&file, glb::glb(root, bytes)).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.step_frames(1, FRAME);
+        let text = names(&project);
+        if text.contains(r#""assets/models/actor.glb": "Armature" | "Hips" | "Tip";"#) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "changed bone name missing from {text}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
 fn changing_an_existing_model_updates_its_clip_names() {
     let project = project("clip_names");
     fs::create_dir_all(project.join("assets/models")).unwrap();

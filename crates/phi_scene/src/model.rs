@@ -18,6 +18,16 @@ impl Model {
     pub fn nodes(&self) -> &[ModelNode] {
         &self.nodes
     }
+
+    /// The names that a layer can use as bones: each non-empty node name one time, in node order.
+    pub fn bone_names(&self) -> Vec<String> {
+        let mut seen = std::collections::BTreeSet::new();
+        self.nodes
+            .iter()
+            .filter(|node| !node.name.is_empty() && seen.insert(node.name.as_str()))
+            .map(|node| node.name.clone())
+            .collect()
+    }
 }
 
 /// One node and its local transform.
