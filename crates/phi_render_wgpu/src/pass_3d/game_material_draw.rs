@@ -19,6 +19,9 @@ impl Pass3D {
         frame: &phi_render::FrameDesc,
     ) {
         self.game_materials.prepare(device, frame);
+        if frame.meshes.is_empty() {
+            self.game_groups.clear();
+        }
     }
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]

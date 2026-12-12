@@ -180,4 +180,9 @@ impl GameMaterialGroups {
     ) -> Option<&wgpu::BindGroup> {
         self.groups.get(&(material, pass)).map(|group| &group.group)
     }
+
+    pub(super) fn clear(&mut self) {
+        self.groups.clear();
+        self.vertex_inputs.clear();
+    }
 }

@@ -70,4 +70,8 @@ impl VertexTextureCopies {
     pub(super) fn retain_used(&mut self) {
         self.copies.retain(|_, copy| copy.used);
     }
+
+    pub(super) fn clear(&mut self) {
+        self.copies.clear();
+    }
 }
