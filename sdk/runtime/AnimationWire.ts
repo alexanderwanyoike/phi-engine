@@ -1,5 +1,4 @@
-export interface AnimatorWire {
-  model: string;
+export interface ClipWire {
   clip: string | null;
   from: string | null;
   time: number;
@@ -8,6 +7,10 @@ export interface AnimatorWire {
   loop: boolean;
   finished: boolean;
   clip_label?: string | null;
+}
+
+export interface AnimatorWire extends ClipWire {
+  model: string;
   targets?: readonly string[];
 }
 
