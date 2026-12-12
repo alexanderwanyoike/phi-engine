@@ -168,6 +168,25 @@ class LayerFadeOut extends Component {
   }
 }
 
+class LayerDead extends Component {
+  override onStart(): void {
+    const body = this.entity.findChild('body');
+    const arm = body?.get(Strip)?.layer('arm');
+    if (!body || !arm) throw new Error('Expected a layer.');
+    body.destroy();
+    expectError(
+      () => {
+        arm.weight = 0.5;
+      },
+      Error,
+      'AnimatorLayer.weight needs a live model entity.',
+    );
+    expectError(() => arm.play('Lift'), Error, 'Animator.play needs a live model entity.');
+    expectError(() => arm.stop(), Error, 'Animator.stop needs a live model entity.');
+    this.transform3d.x = 5;
+  }
+}
+
 registerComponents({
   LayerPose,
   LayerStop,
@@ -176,4 +195,5 @@ registerComponents({
   LayerOrder,
   LayerRepeat,
   LayerFadeOut,
+  LayerDead,
 });

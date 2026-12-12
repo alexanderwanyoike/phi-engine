@@ -181,3 +181,11 @@ fn a_layer_stop_with_a_crossfade_fades_back_to_the_base_clip() {
         tip(&app)
     );
 }
+
+#[test]
+fn layer_calls_on_a_destroyed_model_name_the_call() {
+    let (mut app, actor, _) = start_layers("LayerDead");
+    app.tick(1.0 / 60.0);
+    no_errors(&app);
+    assert_eq!(actor_x(&app, actor), 5.0);
+}
