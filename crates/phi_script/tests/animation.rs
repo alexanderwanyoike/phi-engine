@@ -500,3 +500,6 @@ mod reload;
 
 #[path = "animation/no_clips.rs"]
 mod no_clips;
+
+#[path = "animation/layers.rs"]
+mod layers;
