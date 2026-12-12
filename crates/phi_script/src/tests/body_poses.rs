@@ -32,6 +32,7 @@ fn step<'a>(
         ui_events: Vec::new(),
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
+        views: Default::default(),
         image_sizes: Default::default(),
         prefabs: None,
         world_transforms: &[],
@@ -72,11 +73,8 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
         tag: None,
         animator: None,
         transform2d: None,
-        sprite2d: None,
         transform3d: None,
-        mesh3d: None,
-        point_light: None,
-        spot_light: None,
+        render: Default::default(),
         physics: crate::wire_physics_data::WirePhysicsData {
             body: Some(&body),
             collider2d: None,
@@ -125,7 +123,6 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
         tag: None,
         animator: None,
         transform2d: None,
-        sprite2d: None,
         transform3d: Some(WireTransform3D {
             x: 0.0,
             y: 2.0,
@@ -135,22 +132,24 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
             scale_y: 1.0,
             scale_z: 1.0,
         }),
-        mesh3d: Some(WireMesh3D {
-            source: phi_scene::MeshFileSource::Shape(MeshShape3D::Cube),
-            material: phi_scene::Material {
-                albedo: [0.25, 0.3, 0.4, 1.0],
-                metallic: 0.0,
-                roughness: 0.5,
-                emissive: [0.0; 4],
-                emissive_strength: 0.0,
-                ..phi_scene::Material3D::default()
-                    .without_textures()
-                    .map_color(phi_core::Color::to_array)
-            },
-            visible: true,
-        }),
-        point_light: None,
-        spot_light: None,
+        render: crate::wire_render_data::WireRenderData {
+            mesh3d: Some(WireMesh3D {
+                source: phi_scene::MeshFileSource::Shape(MeshShape3D::Cube),
+                material: phi_scene::Material {
+                    albedo: [0.25, 0.3, 0.4, 1.0],
+                    metallic: 0.0,
+                    roughness: 0.5,
+                    emissive: [0.0; 4],
+                    emissive_strength: 0.0,
+                    ..phi_scene::Material3D::default()
+                        .without_textures()
+                        .map_color(phi_core::Color::to_array)
+                        .with_file(None)
+                },
+                visible: true,
+            }),
+            ..Default::default()
+        },
         physics: crate::wire_physics_data::WirePhysicsData {
             body: Some(&body),
             collider2d: None,

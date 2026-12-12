@@ -10,9 +10,11 @@
 mod animation_rpc;
 mod asset_inspect;
 mod asset_report_text;
+mod capture_rpc;
 mod names_file_error;
 mod new_project_error;
 mod package_name;
+mod rpc_args;
 mod rpc_request_error;
 mod screenshot_size;
 mod templates;
@@ -21,15 +23,14 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
-use phi_engine::render::{RenderPreference, WindowMode};
+use phi_engine::render::RenderPreference;
 use phi_engine::{
     check_names_file, run_project_with_level, write_names_file, NamesFileState, RunMode, NAMES_FILE,
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
-use rpc_request_error::RpcRequestError;
+use rpc_args::{rpc_command, split_project};
 use screenshot_size::parse_screenshot_size;
-use serde_json::json;
 use types_args::TypesArgs;
 
 fn print_usage() {
@@ -56,7 +57,7 @@ fn print_usage() {
          \n\
          RPC Subcommands:\n\
          \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
-         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | capture [name.png]\n\
+         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
          \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
          \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
          \tclip-state <id>\n\
@@ -210,98 +211,6 @@ fn new_project_args(args: &[String]) -> Result<(PathBuf, String), String> {
     ))
 }
 
-/// Separates `--project <dir>` from the other arguments of `phi rpc`.
-fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
-    let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
-    let Some(index) = rest.iter().position(|&arg| arg == "--project") else {
-        return Ok((Path::new("."), rest));
-    };
-    let dir = match rest.get(index + 1) {
-        Some(&dir) if !dir.starts_with("--") => dir,
-        _ => return Err("--project needs a folder".to_string()),
-    };
-    rest.drain(index..=index + 1);
-    if rest.contains(&"--project") {
-        return Err("give --project only one time".to_string());
-    }
-    Ok((Path::new(dir), rest))
-}
-
-/// Returns the RPC method and parameters for a `phi rpc` command.
-fn rpc_request(
-    cmd: &str,
-    arg: Option<&str>,
-) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
-    let number = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
-    use RpcRequestError::InvalidArguments;
-    Ok(match cmd {
-        "state" => ("engine.state", json!({})),
-        "list" => ("scene.list", json!({})),
-        "export" => ("scene.export", json!({})),
-        "bloom" => (
-            "render.post_process",
-            json!({ "bloom_intensity": number(0.55) }),
-        ),
-        "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
-        "fog" => {
-            let density: f32 = arg
-                .ok_or(InvalidArguments)?
-                .parse()
-                .map_err(|_| InvalidArguments)?;
-            ("render.environment", json!({ "fog_density": density }))
-        }
-        // Without a name, the server uses its default name.
-        "capture" => (
-            "render.capture",
-            arg.map_or(json!({}), |name| json!({ "file_name": name })),
-        ),
-        "vsync" => {
-            let vsync = match arg.ok_or(InvalidArguments)? {
-                "on" => true,
-                "off" => false,
-                _ => return Err(InvalidArguments),
-            };
-            ("render.set_display", json!({ "vsync": vsync }))
-        }
-        "window-mode" => {
-            let mode: WindowMode = serde_json::from_value(json!(arg.ok_or(InvalidArguments)?))
-                .map_err(|_| InvalidArguments)?;
-            ("render.set_display", json!({ "window_mode": mode }))
-        }
-        "render-stats" if arg.is_none() => ("render.stats", json!({})),
-        "graphics" if arg.is_none() => ("render.graphics", json!({})),
-        "set-graphics" => {
-            let patch: serde_json::Value =
-                serde_json::from_str(arg.ok_or(RpcRequestError::MissingGraphics)?)?;
-            if !patch.is_object() {
-                return Err(RpcRequestError::GraphicsObject);
-            }
-            ("render.set_graphics", patch)
-        }
-        "render-level" => (
-            "render.level",
-            match arg {
-                Some(value) => {
-                    json!({ "level": value.parse::<RenderPreference>().map_err(|_| InvalidArguments)? })
-                }
-                None => json!({}),
-            },
-        ),
-        "frame-limit" => {
-            let limit: u32 = arg
-                .ok_or(InvalidArguments)?
-                .parse()
-                .map_err(|_| InvalidArguments)?;
-            ("render.set_display", json!({ "frame_limit": limit }))
-        }
-        "step" => {
-            let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
-            ("playtest.step", json!({ "count": count }))
-        }
-        _ => return Err(InvalidArguments),
-    })
-}
-
 /// Reads the session of the game that uses RPC for this project.
 fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
     // A different program can use the port of a game that stopped. Only a game holds the lock.
@@ -325,13 +234,7 @@ fn handle_rpc(args: &[String]) {
     };
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        let request = match cmd {
-            "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
-                animation_rpc::request(cmd, &rest[1..])
-            }
-            _ => rpc_request(cmd, rest.get(1).copied()),
-        };
-        request.unwrap_or_else(|error| {
+        rpc_command(cmd, &rest[1..]).unwrap_or_else(|error| {
             eprintln!("{error}");
             print_usage();
             std::process::exit(1);
@@ -466,15 +369,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn render_stats_command_uses_the_rpc_method() {
-        assert_eq!(
-            rpc_request("render-stats", None).ok(),
-            Some(("render.stats", json!({})))
-        );
-        assert!(rpc_request("render-stats", Some("extra")).is_err());
-    }
-
-    #[test]
     fn a_normal_run_does_not_open_a_port() {
         let mode = run_mode(&[]).unwrap();
         assert!(matches!(mode, RunMode::Windowed), "{mode:?}");
@@ -499,74 +393,6 @@ mod tests {
     }
 
     #[test]
-    fn graphics_commands_use_the_graphics_rpc_methods() {
-        assert_eq!(
-            rpc_request("graphics", None).ok(),
-            Some(("render.graphics", json!({})))
-        );
-        assert_eq!(
-            rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)).ok(),
-            Some(("render.set_graphics", json!({"fxaa": true, "msaa": 1})))
-        );
-        assert!(rpc_request("graphics", Some("extra")).is_err());
-        assert!(rpc_request("set-graphics", Some("[]")).is_err());
-        assert!(rpc_request("set-graphics", None).is_err());
-    }
-
-    #[test]
-    fn the_display_commands_change_the_display_settings() {
-        assert_eq!(
-            rpc_request("vsync", Some("off")).ok(),
-            Some(("render.set_display", json!({ "vsync": false })))
-        );
-        assert_eq!(
-            rpc_request("vsync", Some("on")).ok(),
-            Some(("render.set_display", json!({ "vsync": true })))
-        );
-        assert_eq!(
-            rpc_request("frame-limit", Some("120")).ok(),
-            Some(("render.set_display", json!({ "frame_limit": 120 })))
-        );
-    }
-
-    #[test]
-    fn the_fog_command_changes_the_fog_density() {
-        assert_eq!(
-            rpc_request("fog", Some("0.04")).ok(),
-            Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
-        );
-        assert!(rpc_request("fog", Some("thick")).is_err());
-        assert!(rpc_request("fog", None).is_err());
-    }
-
-    #[test]
-    fn the_window_mode_command_changes_the_window_mode() {
-        for mode in ["windowed", "borderless", "fullscreen"] {
-            assert_eq!(
-                rpc_request("window-mode", Some(mode)).ok(),
-                Some(("render.set_display", json!({ "window_mode": mode })))
-            );
-        }
-        assert!(rpc_request("window-mode", Some("maximized")).is_err());
-        assert!(rpc_request("window-mode", None).is_err());
-    }
-
-    #[test]
-    fn a_display_command_without_a_correct_value_is_not_a_request() {
-        assert!(rpc_request("vsync", Some("maybe")).is_err());
-        assert!(rpc_request("vsync", None).is_err());
-        assert!(rpc_request("frame-limit", Some("fast")).is_err());
-    }
-
-    #[test]
-    fn the_project_option_can_come_after_the_command() {
-        let args: Vec<String> = ["state", "--project", "game"].map(String::from).to_vec();
-        let (project_dir, rest) = split_project(&args).unwrap();
-        assert_eq!(project_dir, Path::new("game"));
-        assert_eq!(rest, ["state"]);
-    }
-
-    #[test]
     fn phi_rpc_needs_a_running_game() {
         let project = std::env::temp_dir().join(format!("phi-cli-no-game-{}", std::process::id()));
         std::fs::create_dir_all(&project).unwrap();
@@ -581,15 +407,5 @@ mod tests {
             "phi rpc used a session with no game"
         );
         let _ = std::fs::remove_dir_all(&project);
-    }
-
-    #[test]
-    fn the_project_option_needs_one_value() {
-        let without_value: Vec<String> = ["state", "--project"].map(String::from).to_vec();
-        assert!(split_project(&without_value).is_err());
-        let twice: Vec<String> = ["--project", "a", "state", "--project", "b"]
-            .map(String::from)
-            .to_vec();
-        assert!(split_project(&twice).is_err());
     }
 }

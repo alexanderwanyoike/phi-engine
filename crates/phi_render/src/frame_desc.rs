@@ -1,11 +1,11 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
-use phi_core::Mat4;
-use phi_scene::{DebugLines, Environment, PostProcessSettings};
+use phi_core::{Entity, Mat4};
+use phi_scene::{DebugLines, Environment, MaterialParams, PostProcessSettings, TextureLink};
 
 use crate::{
     Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
-    RenderAssets, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    RenderAssets, RenderTextureDesc, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc, ViewDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -16,6 +16,11 @@ pub struct FrameDesc {
     pub assets: Arc<RenderAssets>,
     pub camera_2d: Camera2DDesc,
     pub camera_3d: Camera3DDesc,
+    /// Active texture views in draw order.
+    pub views: Vec<ViewDesc>,
+    pub render_textures: Vec<RenderTextureDesc>,
+    /// Names of texture cameras and entities that sample render textures, for draw errors.
+    pub texture_entity_names: HashMap<Entity, String>,
     pub environment: Environment,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.
@@ -23,6 +28,8 @@ pub struct FrameDesc {
     pub spot_lights: Vec<SpotLightDesc>,
     /// The visible meshes that have a position, in the order of the world.
     pub meshes: Vec<MeshInstanceDesc>,
+    /// The parameter overrides of visible meshes, by entity.
+    pub material_params: HashMap<Entity, Arc<MaterialParams<TextureLink>>>,
     /// World-space joint matrices of the visible skins.
     pub joint_matrices: Vec<Mat4>,
     /// The visible sprites, from the lowest `z` to the highest, then by entity ID.

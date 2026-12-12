@@ -107,6 +107,12 @@ flowchart LR
 - `wesl` 0.6.0 asks for Rust 1.97.1. Developers need Rust 1.97.1 or newer. The local toolchain of the owner's laptop is 1.96.1 today.
 - The error locations of WESL are weaker than those of `naga_oil` today. Engine shader errors stop the build, but the developer must sometimes find the line in the composed WGSL. The game shader errors need the work in decision 4.
 
+## Implementation note (2026-12-11)
+
+Desktop mesh shaders use the `shader-composer` feature of `phi_render_wgpu`. The composer uses virtual modules for the engine and the game file. A generated shim selects the vertex, surface and light functions. Each game function replaces its own default. The depth templates use the vertex function with the active view. The resolver gives the hook types one module identity for both sources.
+
+A WESL parse error gives the original file, line and column. For a Naga error, Phi finds the enclosing declaration in the composed WGSL. The WESL source map gives its original function and module, so Phi can show the line of that function in the game file. This meets the game error rule in decision 4 without a change to WESL. The desktop catches pipeline validation errors and uses the built-in material. Web game composition and last-good reload are later cards.
+
 ## Sources
 
 - `naga_oil` repository, archived, with the maintenance warning: https://github.com/bevyengine/naga_oil

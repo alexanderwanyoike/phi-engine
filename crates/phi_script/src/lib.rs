@@ -48,12 +48,16 @@ mod watched_scripts;
 mod wire_animation;
 mod wire_body_pose;
 mod wire_interpolated_pose;
+mod wire_main_views;
 mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
+mod wire_render_data;
 mod wire_sprite2d;
+mod wire_texture_link;
 mod wire_transforms;
 mod wire_ui_create;
+mod wire_view_data;
 mod wire_viewport;
 
 use phi_core::{App, Plugin, Stage, World};

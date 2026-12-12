@@ -8,7 +8,9 @@ fn second_load_of_a_path_returns_the_same_handle() {
     assert_eq!(first, second);
 }
 
-use phi_asset::{AssetError, AssetLoader, AssetPath, DependencyBytes, LoadContext, LoadState};
+use phi_asset::{
+    AssetDependencies, AssetError, AssetLoader, AssetPath, DependencyBytes, LoadContext, LoadState,
+};
 
 struct ImageLoader;
 
@@ -22,6 +24,22 @@ impl AssetLoader for ImageLoader {
             vec![AssetPath::new("assets/images/color.bin").unwrap()]
         } else {
             vec![]
+        })
+    }
+
+    fn discover_dependencies(
+        &self,
+        bytes: &[u8],
+        path: &AssetPath,
+    ) -> Result<AssetDependencies, AssetError> {
+        let links = if bytes == b"invalid link" {
+            vec![AssetPath::new("assets/images/color.txt").unwrap()]
+        } else {
+            vec![]
+        };
+        Ok(AssetDependencies {
+            bytes: self.dependencies(bytes, path)?,
+            links,
         })
     }
 
@@ -119,6 +137,28 @@ fn a_held_load_ends_on_failure() {
     assert!(server.is_holding());
     server.poll();
     assert!(!server.is_holding());
+}
+
+#[test]
+fn an_asset_can_reload_after_a_link_is_rejected() {
+    let (mut server, reader) = server();
+    let path = AssetPath::new(IMAGE).unwrap();
+    reader.insert(IMAGE, b"invalid link".to_vec()).unwrap();
+    let handle = server.load::<Vec<u8>>(IMAGE).unwrap();
+    server.poll();
+    assert!(matches!(
+        server.state(&path),
+        Some(LoadState::Failed(AssetError::InvalidOutput { .. }))
+    ));
+
+    reader.insert(IMAGE, vec![1, 2, 3]).unwrap();
+    server.reload(path.file());
+    server.poll();
+    assert_eq!(server.state(&path), Some(&LoadState::Ready));
+    assert_eq!(
+        server.assets::<Vec<u8>>().get(handle).unwrap().as_slice(),
+        &[1, 2, 3]
+    );
 }
 
 #[test]

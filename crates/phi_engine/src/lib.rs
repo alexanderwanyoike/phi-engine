@@ -50,6 +50,7 @@ mod pointer_lock_change;
 mod prefab_files;
 mod presentation_clock;
 mod project;
+mod project_render_settings;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_sources;
 #[cfg(not(target_arch = "wasm32"))]
@@ -101,11 +102,11 @@ pub mod render {
         CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
         FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
         GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
-        MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
-        RenderAssets, RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings,
-        RgbaImage, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc,
-        SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE,
-        TONY_LUT_LICENSE,
+        MaterialState, MaterialStates, MeshInstanceDesc, Msaa, ParseRenderPreferenceError,
+        Platform, PointLightDesc, Probe, RenderAssets, RenderInfo, RenderLevel, RenderPlugin,
+        RenderPreference, RenderSettings, RgbaImage, ShaderError, ShadowAtlasSize, ShadowQuality,
+        ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+        UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
@@ -137,6 +138,7 @@ pub use names_file_state::NamesFileState;
 pub use project::{
     LoadedProject, ProjectError, ProjectManifest, ProjectMeta, UiMeta, WindowMeta, MANIFEST_FILE,
 };
+pub use project_render_settings::ProjectRenderSettings;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project_sources::ProjectSources;
 pub use replay_input::{ReplayInput, ReplayStep};
@@ -182,11 +184,13 @@ pub mod prelude {
     #[cfg(feature = "live_tools")]
     pub use phi_rpc::{ProjectFolder, RpcClient, RpcDispatcher, RpcSession, RpcTcpServer};
     pub use phi_scene::{
-        Camera2D, Camera3D, DirectionalLight, Material3D, MaterialFile, Mesh, Mesh3D, MeshFile,
-        MeshFileSource, MeshPath, MeshShape3D, MeshSource3D, Model, NotShadowCaster,
-        NotShadowReceiver, PointLight, PostProcessPatch, PostProcessSettings, SceneCommand,
-        SceneDocument, ScenePlugin, ScriptAttachment, ScriptComponents, ShadowMarkerPatch, Shape2D,
-        SpotLight, Sprite2D, TextureLink, TexturePath, Tonemap,
+        Camera2D, Camera3D, DirectionalLight, LayerMask, Material3D, MaterialFile, Mesh, Mesh3D,
+        MeshFile, MeshFileSource, MeshPath, MeshShape3D, MeshSource3D, Model, NotShadowCaster,
+        NotShadowReceiver, PointLight, PostProcessPatch, PostProcessSettings, RenderTextureId,
+        RenderTextureSize, RenderTextures, SceneCommand, SceneDocument, ScenePlugin,
+        ScriptAttachment, ScriptComponents, ShadowMarkerPatch, Shape2D, SpotLight, Sprite2D,
+        TextureFileLink, TextureLink, TextureMapping, TexturePath, Tonemap, ViewLayer,
+        ViewLayerNames, ViewLayerSelection,
     };
     pub use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 }

@@ -1,8 +1,11 @@
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer, Handle};
-use phi_core::World;
+use phi_core::{Entity, World};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{Material, Material3D, Mesh, MeshShape3D, SceneError, TextureLink, TexturePath};
+use crate::{
+    Material3D, MaterialFile, MaterialPath, Mesh, MeshMaterialParams, MeshShape3D, RenderTextures,
+    SceneError, TextureFileLink,
+};
 
 /// Geometry of a live mesh component.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -133,18 +136,18 @@ impl MeshFileSource {
 
 /// A mesh component has the same material and visibility in a file and at runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct MeshComponent<S, T = TextureLink> {
+pub struct MeshComponent<S, M> {
     #[serde(flatten)]
     pub source: S,
-    pub material: Material<phi_core::Color, T>,
+    pub material: M,
     pub visible: bool,
 }
 
 /// Live geometry must use a handle from the asset server of the same world.
-pub type Mesh3D = MeshComponent<MeshSource3D>;
+pub type Mesh3D = MeshComponent<MeshSource3D, Material3D>;
 
 /// Scene geometry names a path rather than a handle.
-pub type MeshFile = MeshComponent<MeshFileSource, TexturePath>;
+pub type MeshFile = MeshComponent<MeshFileSource, MaterialFile>;
 
 impl Mesh3D {
     /// Makes a visible built-in mesh.
@@ -156,16 +159,41 @@ impl Mesh3D {
         }
     }
 
-    pub(crate) fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
+    /// Gives the source and material links of a live mesh.
+    /// # Errors
+    /// Returns an error if an asset or target has no valid path or name.
+    pub fn to_file(self, world: &World) -> Result<MeshFile, SceneError> {
         let source = MeshFileSource::from_runtime(self.source, world)?;
         let server = world.get_resource::<AssetServer>();
         let material = self
             .material
-            .try_map_textures(|link| TexturePath::from_runtime(link, server))?;
+            .try_map_textures(|link| {
+                TextureFileLink::from_runtime(
+                    link,
+                    server,
+                    world
+                        .get_resource::<RenderTextures>()
+                        .unwrap_or(&RenderTextures::default()),
+                )
+            })?
+            .try_map_file(|handle| MaterialPath::from_runtime(handle, server))?;
         Ok(MeshFile {
             source,
-            material,
+            material: material.with_params(None),
             visible: self.visible,
         })
+    }
+
+    pub(crate) fn to_entity_file(
+        self,
+        world: &World,
+        entity: Entity,
+    ) -> Result<MeshFile, SceneError> {
+        let mut file = self.to_file(world)?;
+        if let Some(params) = world.get_component::<MeshMaterialParams>(entity) {
+            let values = params.to_file(world, self.material.file)?;
+            file.material.params = (!values.is_empty()).then_some(values);
+        }
+        Ok(file)
     }
 }

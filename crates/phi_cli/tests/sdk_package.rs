@@ -82,7 +82,14 @@ const MODULE_NAMES: [(&str, &[&str]); 10] = [
     ),
     (
         "phi-engine/render",
-        &["Camera", "Environment", "PostProcess"],
+        &[
+            "Camera",
+            "Environment",
+            "PostProcess",
+            "TextureCamera2D",
+            "TextureCamera3D",
+            "ViewLayer",
+        ],
     ),
     (
         "phi-engine/scene",
@@ -101,8 +108,8 @@ const MODULE_NAMES: [(&str, &[&str]); 10] = [
     (
         "phi-engine/ui",
         &[
-            "Bar", "Button", "Choice", "Column", "Icon", "Layer", "Row", "Settings", "Slider",
-            "Spacer", "Text", "Theme", "Toggle",
+            "Bar", "Button", "Choice", "Column", "Icon", "Image", "Layer", "Row", "Settings",
+            "Slider", "Spacer", "Text", "Theme", "Toggle",
         ],
     ),
 ];

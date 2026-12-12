@@ -1,0 +1,59 @@
+use phi_core::Color;
+use phi_render::{FrameDesc, ViewCamera};
+use phi_scene::CameraClear;
+
+use crate::pass_3d::PreparedViews;
+use crate::sprite_pass::PreparedSprites;
+use crate::RenderError;
+
+use super::HdrPipeline;
+
+impl HdrPipeline {
+    pub(super) fn draw_texture_views(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &FrameDesc,
+        meshes: Option<&PreparedViews>,
+        sprites: &PreparedSprites,
+    ) -> Result<(), RenderError> {
+        for view in &frame.views {
+            let target = self.render_textures.get(view.target)?;
+            match view.camera {
+                ViewCamera::TwoD(camera) => {
+                    let mut pass = target.begin(encoder, clear_color(camera.clear_color), false);
+                    self.sprites.draw_texture(
+                        &mut pass,
+                        view,
+                        self.texture_forward.as_ref(),
+                        &sprites.textures[&view.entity],
+                    );
+                }
+                ViewCamera::ThreeD(camera) => {
+                    let Some(prepared) =
+                        meshes.and_then(|meshes| meshes.textures.get(&view.entity))
+                    else {
+                        // A view whose clip plane has no valid projection keeps its last picture.
+                        continue;
+                    };
+                    let clear = match camera.clear {
+                        CameraClear::Sky => wgpu::Color::BLACK,
+                        CameraClear::Color(color) => clear_color(color),
+                    };
+                    let mut pass = target.begin(encoder, clear, true);
+                    self.pass_3d
+                        .draw_texture(&mut pass, prepared, self.texture_forward.as_ref());
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn clear_color(color: Color) -> wgpu::Color {
+    wgpu::Color {
+        r: color.r as f64,
+        g: color.g as f64,
+        b: color.b as f64,
+        a: color.a as f64,
+    }
+}

@@ -18,6 +18,7 @@ fn engine_shader_variants_are_valid_wgsl() {
         ]
         .into_iter()
         .chain((level == "standard").then_some("background2d"))
+        .chain((level == "full").then_some("ao_prepass"))
         {
             let path = Path::new(output).join(format!("{shader}-{level}.wgsl"));
             let source = fs::read_to_string(&path)
@@ -61,8 +62,11 @@ fn sprite_shader_variants_accept_shared_hot_core_values() {
 
 #[test]
 fn the_skinned_shader_joint_binding_fits_webgl2_and_uses_storage_on_full() {
-    for shader in ["pbr3d", "shadow_depth"] {
-        for level in ["full", "standard"] {
+    for level in ["full", "standard"] {
+        for shader in ["pbr3d", "shadow_depth"]
+            .into_iter()
+            .chain((level == "full").then_some("ao_prepass"))
+        {
             let path = Path::new(env!("OUT_DIR")).join(format!("{shader}-{level}-skinned.wgsl"));
             let source = fs::read_to_string(&path).expect("generated skinned shader");
             let module = naga::front::wgsl::parse_str(&source).expect("valid skinned WGSL");
@@ -96,5 +100,55 @@ fn the_skinned_shader_joint_binding_fits_webgl2_and_uses_storage_on_full() {
                 );
             }
         }
+    }
+}
+
+fn vertex_attribute_type(
+    module: &naga::Module,
+    ty: naga::Handle<naga::Type>,
+    location: u32,
+) -> Option<&naga::TypeInner> {
+    let naga::TypeInner::Struct { members, .. } = &module.types[ty].inner else {
+        panic!("Expected a vertex input struct");
+    };
+    members.iter().find_map(|member| {
+        matches!(member.binding.as_ref(), Some(naga::Binding::Location { location: slot, .. }) if *slot == location)
+            .then_some(&module.types[member.ty].inner)
+    })
+}
+
+#[test]
+fn material_vertex_attributes_fit_the_webgl2_layout() {
+    let float4 = naga::TypeInner::Vector {
+        size: naga::VectorSize::Quad,
+        scalar: naga::Scalar {
+            kind: naga::ScalarKind::Float,
+            width: 4,
+        },
+    };
+    let uint4 = naga::TypeInner::Vector {
+        size: naga::VectorSize::Quad,
+        scalar: naga::Scalar {
+            kind: naga::ScalarKind::Uint,
+            width: 4,
+        },
+    };
+    for level in ["full", "standard"] {
+        let path = Path::new(env!("OUT_DIR")).join(format!("pbr3d-{level}-skinned.wgsl"));
+        let source = fs::read_to_string(path).unwrap();
+        let module = naga::front::wgsl::parse_str(&source).unwrap();
+        let entry = module
+            .entry_points
+            .iter()
+            .find(|entry| entry.stage == naga::ShaderStage::Vertex)
+            .unwrap();
+        let mesh = entry.function.arguments[0].ty;
+        let instance = entry.function.arguments[1].ty;
+        assert_eq!(vertex_attribute_type(&module, mesh, 10), Some(&float4));
+        assert_eq!(vertex_attribute_type(&module, mesh, 11), Some(&float4));
+        assert_eq!(vertex_attribute_type(&module, instance, 10), None);
+        assert_eq!(vertex_attribute_type(&module, instance, 13), Some(&uint4));
+        assert_eq!(vertex_attribute_type(&module, mesh, 14), Some(&uint4));
+        assert_eq!(vertex_attribute_type(&module, mesh, 15), Some(&float4));
     }
 }

@@ -316,7 +316,7 @@ fn malformed_animation_commands_do_not_stop_the_rest_of_the_step() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("animation_commands");
     std::fs::create_dir_all(&folder).unwrap();
     let entry = folder.join("index.js");
-    std::fs::write(&entry, r#"globalThis.__phiProtocolVersion = 31;
+    std::fs::write(&entry, r#"globalThis.__phiProtocolVersion = 32;
 let started = false;
 globalThis.__phiStep = (json) => {
   if (started) return '[]';
