@@ -7,9 +7,22 @@ pub struct Playback {
     fading: Vec<FadingClip>,
     /// The previous fixed step's outgoing clips, including those that reached zero.
     render_fading: Vec<FadingClip>,
+    /// A layer fades in from nothing and out to nothing. The base starts its first clip at
+    /// full weight, as before layers.
+    fades_with_nothing: bool,
+    /// The layer stopped since the last fixed step. Its bones take the pose below one more time,
+    /// so a model with no base clip does not keep the last pose of the layer.
+    ended: bool,
 }
 
 impl Playback {
+    pub(crate) fn layer() -> Self {
+        Self {
+            fades_with_nothing: true,
+            ..Self::default()
+        }
+    }
+
     /// True while a clip plays or fades out.
     pub fn is_active(&self) -> bool {
         self.main.is_some() || !self.fading.is_empty()
@@ -23,27 +36,52 @@ impl Playback {
         &self.render_fading
     }
 
+    pub fn has_ended(&self) -> bool {
+        self.ended
+    }
+
+    pub(crate) fn clear_ended(&mut self) {
+        self.ended = false;
+    }
+
     /// Advances the outgoing clips and records the complete last step for rendering.
     /// The caller advances each outgoing clip's clock using its current asset length.
     pub fn advance_fades(&mut self, dt: f32, mut advance_clip: impl FnMut(&mut PlayingClip)) {
         for fade in &mut self.fading {
-            advance_clip(&mut fade.playing);
+            if let Some(playing) = &mut fade.playing {
+                advance_clip(playing);
+            }
             fade.advance_weight(dt);
         }
         // Render interpolation still needs the clips that reached zero in this step.
         self.render_fading.clone_from(&self.fading);
         self.fading.retain(|fade| fade.weight() > 0.0);
+        if self.main.is_none() && self.fading.is_empty() && !self.render_fading.is_empty() {
+            self.ended = true;
+        }
     }
 
+    /// Fades the main clip out to nothing, the pose below the layer.
+    pub(crate) fn stop(&mut self, seconds: f32) {
+        if seconds == 0.0 && self.is_active() {
+            self.ended = true;
+        }
+        match self.main.take() {
+            Some(old) => self.begin_transition(Some(old), None, seconds),
+            None if seconds == 0.0 => self.clear_fades(),
+            None => {}
+        }
+    }
+
+    /// `incoming` is `None` for a stop.
     pub(crate) fn begin_transition(
         &mut self,
         old: Option<PlayingClip>,
-        incoming: &PlayingClip,
+        incoming: Option<&PlayingClip>,
         seconds: f32,
     ) {
         if seconds == 0.0 {
-            self.fading.clear();
-            self.render_fading.clear();
+            self.clear_fades();
             return;
         }
 
@@ -52,15 +90,30 @@ impl Playback {
         for fade in self.fading.iter().rev() {
             fade.take_weight(&mut remaining, 1.0);
         }
-        self.fading.retain(|fade| {
-            fade.playing.clip != incoming.clip || fade.playing.name != incoming.name
+        self.fading.retain(|fade| match (&fade.playing, incoming) {
+            (Some(playing), Some(incoming)) => {
+                playing.clip != incoming.clip || playing.name != incoming.name
+            }
+            (None, None) => false,
+            _ => true,
         });
-        if let Some(old) = old.filter(|_| remaining > 0.0) {
-            self.fading.push(FadingClip::new(old, remaining, seconds));
+        let outgoing = match old {
+            Some(old) => Some(Some(old)),
+            None if self.fades_with_nothing => Some(None),
+            None => None,
+        };
+        if let Some(outgoing) = outgoing.filter(|_| remaining > 0.0) {
+            self.fading
+                .push(FadingClip::new(outgoing, remaining, seconds));
         }
         for fade in &mut self.fading {
             fade.reset_weight_history();
         }
         self.render_fading.clone_from(&self.fading);
+    }
+
+    fn clear_fades(&mut self) {
+        self.fading.clear();
+        self.render_fading.clear();
     }
 }
