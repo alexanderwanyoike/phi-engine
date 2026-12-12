@@ -1,4 +1,4 @@
-import type { PlayAnimationWire } from './AnimationWire';
+import type { PlayAnimationWire, SetAnimationLayerWire, StopAnimationWire } from './AnimationWire';
 import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
@@ -15,6 +15,8 @@ import type { RayOptions } from '../physics/RayOptions';
 
 export interface EngineOutputBus {
   playAnimation(args: PlayAnimationWire): void;
+  setAnimationLayer(args: SetAnimationLayerWire): void;
+  stopAnimation(args: StopAnimationWire): void;
   playSound(path: SoundPath, volume: number, looped: boolean): number;
   stopSound(id: number): void;
   preloadAssets(paths: readonly string[]): void;

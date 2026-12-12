@@ -66,3 +66,31 @@ animator?.play('Wave', npcOptions);
 animator?.play('Walk', npcOptions);
 // @ts-expect-error An explicit source option needs from.
 export const missingSource: PlayOptions<typeof npc> = { loop: true };
+
+const Hero = Animator.of(model, { layers: { upperBody: { bones: ['Spine01'] } } });
+const hero: Animator<typeof model, 'upperBody'> | null = entity.get(Hero);
+const upperBody = hero?.layer('upperBody');
+upperBody?.play('Walk', { crossfade: 0.05, time: 0 });
+upperBody?.play('Wave', { from: npc });
+upperBody?.stop({ crossfade: 0.15 });
+if (upperBody) upperBody.weight = 0.5;
+export const layerState: [number, string | null, boolean] | undefined = upperBody && [
+  upperBody.time,
+  upperBody.clip,
+  upperBody.finished,
+];
+component.get(Hero)?.layer('upperBody').stop();
+// @ts-expect-error A misspelt layer name.
+hero?.layer('upperBdy');
+// @ts-expect-error An animator with no declared layers has no layer names.
+animator?.layer('upperBody');
+// @ts-expect-error A layer checks the clip names of the model.
+upperBody?.play('Walkk');
+// @ts-expect-error The stop options have no speed.
+upperBody?.stop({ speed: 1 });
+if (upperBody) {
+  // @ts-expect-error The clip of a layer is read-only.
+  upperBody.clip = 'Walk';
+}
+// @ts-expect-error The bones of a layer are a list.
+Animator.of(model, { layers: { upperBody: { bones: 'Spine01' } } });

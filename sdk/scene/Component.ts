@@ -80,7 +80,9 @@ export abstract class Component {
   }
 
   /** Gives the engine data of this type on the entity, or null. */
-  get<M extends ModelPath>(type: AnimatorKey<M>): Animator<M> | null;
+  get<M extends ModelPath, L extends string = never>(
+    type: AnimatorKey<M, L>,
+  ): Animator<M, L> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   get(type: EngineDataClass<EngineData> | AnimatorKey<string>): unknown {
     return typeof type === 'function'
