@@ -98,7 +98,9 @@ pub(crate) fn rpc_command(
     args: &[&str],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
-        "play-clip" | "clip-state" => animation_rpc::request(command, args),
+        "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
+            animation_rpc::request(command, args)
+        }
         "capture" => capture_rpc::request(args),
         _ => rpc_request(command, args.first().copied()),
     }
