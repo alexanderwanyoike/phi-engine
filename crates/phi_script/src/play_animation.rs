@@ -47,6 +47,7 @@ pub(crate) fn apply(
             speed: args.speed,
             looped: args.looped,
             time: args.time,
+            layer: None,
         }),
     )?;
     Ok(())

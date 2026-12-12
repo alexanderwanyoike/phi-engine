@@ -10,12 +10,12 @@ use crate::components::{
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use crate::{
-    animation_command, collider_command, despawn_tree, invertible_parent_transform_3d, set_parent,
-    set_world_position_2d, set_world_position_3d, spot_light_command, AnimationError,
-    AnimatorState, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, Collider2D, Collider3D,
-    Environment, EnvironmentPatch, KeepTransform, PhysicsFields, PlayAnimationArgs,
-    ScenePhysicsError, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, Tonemap,
-    WorldPosition,
+    animation_command, animation_layer_command, collider_command, despawn_tree,
+    invertible_parent_transform_3d, set_parent, set_world_position_2d, set_world_position_3d,
+    spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D, BodyImpulses3D,
+    BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform, PhysicsFields,
+    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetSpotLightArgs,
+    ShadowMarkerPatch, SpawnSpotLightArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -175,6 +175,7 @@ impl PostProcessPatch {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SceneCommand {
     PlayAnimation(PlayAnimationArgs),
+    SetAnimationLayer(SetAnimationLayerArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
@@ -352,6 +353,7 @@ pub fn apply_scene_command(
 ) -> Result<SceneCommandResult, SceneError> {
     match cmd {
         SceneCommand::PlayAnimation(args) => animation_command::play(world, args),
+        SceneCommand::SetAnimationLayer(args) => animation_layer_command::set_layer(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
                 node.collider2d = collider

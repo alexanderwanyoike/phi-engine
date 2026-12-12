@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use phi_core::{Entity, PauseReason, Time, World};
+use phi_core::{Entity, EntityHashMap, PauseReason, Time, World};
 use phi_input::InputSnapshot;
 use phi_physics::PhysicsWorld3D;
 use phi_scene::{
@@ -36,7 +36,7 @@ use crate::{ScriptError, ScriptHost, SoundPaths};
 pub struct ScriptSession {
     host: ScriptHost,
     js_to_world: HashMap<i64, Entity>,
-    world_to_js: HashMap<Entity, i64>,
+    world_to_js: EntityHashMap<i64>,
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
     transforms: TransformSync,
@@ -62,7 +62,7 @@ impl ScriptSession {
         Self {
             host,
             js_to_world: HashMap::new(),
-            world_to_js: HashMap::new(),
+            world_to_js: EntityHashMap::default(),
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
             transforms: TransformSync::default(),
@@ -77,7 +77,7 @@ impl ScriptSession {
             dead_ids: Vec::new(),
             asset_states: AssetStates::default(),
             animation_catalog: AnimationCatalog::default(),
-            accepted_animation_targets: AnimatorTargets::new(),
+            accepted_animation_targets: AnimatorTargets::default(),
         }
     }
 

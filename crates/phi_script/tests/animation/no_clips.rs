@@ -27,6 +27,7 @@ fn native_play_of_a_model_without_clips_gives_the_source_file_hint() {
             speed: 1.0,
             looped: false,
             time: None,
+            layer: None,
         }),
     )
     .unwrap_err()
