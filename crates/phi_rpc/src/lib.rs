@@ -5,6 +5,7 @@
 //! thin adapters layered cleanly on top of this crate.
 
 mod animation;
+mod animation_tool_schemas;
 mod capture_renderer;
 mod client;
 mod data_folder;
