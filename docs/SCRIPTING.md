@@ -447,6 +447,51 @@ A clip can come from another model with matching bone name paths. Preload the cl
 animator.play('Wave', { from: 'assets/models/character-moves.glb', crossfade: 0.1 });
 ```
 
+### Play a clip on a part of the body
+
+A layer plays its own clip on some bones of a model, over the clip of the base. For example, a character can aim with its upper body while its legs walk. Declare the layers next to the model path. Each layer names one bone or more. It moves these bones and all the bones below them.
+
+```ts
+// scripts/player/luko-model.ts
+import { Animator } from 'phi-engine/animation';
+
+export const Luko = Animator.of('assets/models/characters/luko.glb', {
+  layers: { upperBody: { bones: ['Spine01'] } },
+});
+```
+
+```ts
+// scripts/player/luko-fire.ts
+import { Input, Press } from 'phi-engine/input';
+import { Component } from 'phi-engine/scene';
+
+import { Luko } from '@/player/luko-model';
+
+export class LukoFire extends Component {
+  override onFixedUpdate(): void {
+    const upperBody = this.entity.findChild('Body')?.get(Luko)?.layer('upperBody');
+    if (!upperBody) return;
+
+    if (Input.action('fire', Press.WasPressed)) {
+      upperBody.play('Fire', { crossfade: 0.05, time: 0 });
+    } else if (upperBody.finished) {
+      upperBody.stop({ crossfade: 0.15 });
+    }
+  }
+}
+```
+
+The script that plays `Run` on the base does not change. It does not know about the layer.
+
+- `layer(name)` gives the layer. TypeScript accepts only the names of the declaration. The engine gets the declared layers in the order of the declaration, up to the layer that you ask for. The last layer is on top.
+- `play(clip, options)` on a layer has the same options and checks as `Animator.play`. The first clip of a layer fades in over the pose below by the crossfade.
+- `stop({ crossfade })` fades the layer out to the pose below. The default crossfade is 0, which removes the clip at once.
+- `weight` is from 0 to 1, and a new layer has a weight of 1. A weight of 0.5 gives a half mix of the layer clip and the pose below.
+- `name`, `bones`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished` give the state of the layer, as on the Animator.
+- A bone that the clip of a layer has no track for keeps the pose below.
+
+These calls give an error at the call: a declaration with no bones or with an empty name, a bone that the model does not have, a weight that is not from 0 to 1, a stop crossfade below 0, and the same wrong values as `play`. Two declarations of one layer with different bones give an error in `get()`. After a script reload with other bones, the first `layer()` call gives the layer the new bones. Rust also refuses a clip with no track for the bones of the layer. That error goes to the log.
+
 ### Attach an entity to a bone
 
 Bones are entities in the imported model tree. An entity can use its model's bone as a parent without a new animation API. For example, for a model with a bone named `Tip` below `Root`:
@@ -986,7 +1031,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ### Animation data
 
-Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. Protocol 33 adds the layers. The animator state has `layers`, from the bottom to the top, each with its name, bones, weight and clip state. The catalog gives the node names of each model in `bones`. The scripts send `set_animation_layer` and `stop_animation`, and `play_animation` has a `layer`, which is null for the base. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
 ### Script Protocol Version
 
