@@ -36,7 +36,7 @@ pub(crate) fn animation_tool_definitions() -> Vec<Value> {
         json!({
             "name": "animation_set_layer",
             "rpcMethod": "animation.set_layer",
-            "description": "Add a layer to the Animator of a model root, or change its bones or weight. A layer plays its own clips on the named bones and all the bones below them, over the base clip. A new layer needs bones and has a weight of 1.",
+            "description": "Add a layer to the Animator of a model root, or change its bones or weight. A layer plays its own clips on the named bones and all the bones below them, over the base clip. A new layer needs bones and has a weight of 1. The weight is from 0 to 1.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "layer"],
