@@ -7,15 +7,19 @@ import {
   createAnimator,
   createLayer,
   declareLayers,
+  layerBones,
   updateAnimator,
 } from '../runtime/internal';
 import type { AnimationBus } from './AnimationBus';
 import type { AnimatorKey } from './AnimatorKey';
-import { AnimatorLayer, type LayerHost } from './AnimatorLayer';
+import { AnimatorLayer } from './AnimatorLayer';
 import type { ClipName } from './ClipName';
-import { readLayers, type LayerBones, type LayerOptions } from './LayerOptions';
+import type { LayerBones } from './LayerBones';
+import type { LayerHost } from './LayerHost';
+import type { LayerOptions } from './LayerOptions';
 import type { PlayOptions } from './PlayOptions';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
+import { readLayers } from './readLayers';
 
 type ClipFile = [ModelPath, null][number];
 
@@ -58,7 +62,7 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
     options?: LayerOptions<L>,
   ): AnimatorKey<M, L> {
     const layers = readLayers(options) as Readonly<Record<L, readonly string[]>>;
-    return Object.freeze({ [animatorKey]: true as const, model, layers });
+    return Object.freeze({ [animatorKey]: true as const, model, [layerBones]: layers });
   }
 
   /** @hidden */

@@ -315,7 +315,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
           `get(Animator.of('${type.model}')) found the Animator of ${String(animator.model)}.`,
         );
       }
-      animator[internal.declareLayers](type.layers);
+      animator[internal.declareLayers](type[internal.layerBones]);
       return animator;
     }
     const data = this.#engineDataOf(type);

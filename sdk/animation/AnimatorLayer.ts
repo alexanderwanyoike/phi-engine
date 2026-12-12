@@ -1,24 +1,13 @@
 import type { ModelPath } from '../assets/ModelPath';
-import type { Entity } from '../scene/Entity';
 import type { AnimationLayerWire } from '../runtime/AnimationWire';
 import { createLayer } from '../runtime/internal';
-import type { AnimationBus } from './AnimationBus';
 import type { ClipName } from './ClipName';
+import type { LayerHost } from './LayerHost';
 import type { PlayOptions } from './PlayOptions';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
 import { nonnegativeF32 } from './validatePlay';
 
 type ClipFile = [ModelPath, null][number];
-
-/** @hidden The part of the Animator that a layer uses. */
-export interface LayerHost {
-  readonly owner: Entity;
-  model(): string;
-  targets(): readonly string[];
-  readonly bus: AnimationBus;
-  layerState(name: string): AnimationLayerWire;
-  writeLayer(state: AnimationLayerWire): void;
-}
 
 /** A layer of an Animator. It plays its own clips on its bones and on all the bones below them. */
 export class AnimatorLayer<M extends ModelPath = ModelPath> {
