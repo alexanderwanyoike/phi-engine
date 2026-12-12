@@ -20,6 +20,17 @@ fn animation_commands_accept_the_documented_arguments() {
             "--loop",
         ],
         vec!["clip-state", "7"],
+        vec!["play-clip", "7", "Aim", "--layer", "upperBody"],
+        vec![
+            "set-layer",
+            "7",
+            "upperBody",
+            "--bones",
+            "Spine01,Neck",
+            "--weight",
+            "0.5",
+        ],
+        vec!["stop-layer", "7", "upperBody", "--crossfade", "0.15"],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .args(["rpc", "--project"])
@@ -49,6 +60,9 @@ fn invalid_animation_arguments_are_refused_before_connecting() {
         vec!["play-clip", "7", "Bend", "--typo"],
         vec!["clip-state", "7", "extra"],
         vec!["clip-state"],
+        vec!["set-layer", "7"],
+        vec!["set-layer", "7", "upperBody", "--bones", "Spine01,"],
+        vec!["stop-layer", "7", "upperBody", "--crossfade", "-1"],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .arg("rpc")
