@@ -17,6 +17,9 @@ pub struct PlayAnimationArgs {
     pub looped: bool,
     #[serde(default)]
     pub time: Option<f32>,
+    /// The name of a layer, or `None` for the base.
+    #[serde(default)]
+    pub layer: Option<String>,
 }
 
 fn normal_speed() -> f32 {

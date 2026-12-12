@@ -46,6 +46,22 @@ pub enum AnimationError {
         length: f32,
         time: f32,
     },
+    #[error("A layer needs a name, such as upperBody.")]
+    NoLayerName,
+    #[error("The layer {0} needs one bone or more, such as ['Spine01'].")]
+    NoLayerBones(String),
+    #[error("The layer {layer} found no bone {bone} in {model}.")]
+    UnknownBone {
+        layer: String,
+        bone: String,
+        model: String,
+    },
+    #[error("The layer {layer} needs a weight from 0 to 1, such as 0.5. It got {weight}.")]
+    InvalidLayerWeight { layer: String, weight: f32 },
+    #[error("The Animator has no layer {layer}. {available}")]
+    UnknownLayer { layer: String, available: String },
+    #[error("Animator.play found no track of {clip} that moves a bone of the layer {layer}.")]
+    NoLayerTrack { clip: String, layer: String },
     #[error("animation clip {0} is not ready")]
     ClipNotReady(String),
 }

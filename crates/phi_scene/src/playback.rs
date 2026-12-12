@@ -10,6 +10,11 @@ pub struct Playback {
 }
 
 impl Playback {
+    /// True while a clip plays or fades out.
+    pub fn is_active(&self) -> bool {
+        self.main.is_some() || !self.fading.is_empty()
+    }
+
     pub fn fading(&self) -> &[FadingClip] {
         &self.fading
     }

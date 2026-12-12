@@ -28,14 +28,16 @@ fn advance_clips(world: &mut World) {
     let active: Vec<_> = world
         .query::<Animator>()
         .into_iter()
-        .filter(|(_, animator)| animator.base.main.is_some())
+        .filter(|(_, animator)| animator.is_playing())
         .map(|(entity, _)| entity)
         .collect();
     for entity in active {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {
-            advance_playback(&mut animator.base, dt, |playing| {
-                assets.get(playing.clip).map(|clip| clip.length)
-            });
+            for playback in animator.playbacks_mut() {
+                advance_playback(playback, dt, |playing| {
+                    assets.get(playing.clip).map(|clip| clip.length)
+                });
+            }
         }
     }
     update_poses(world, None);
