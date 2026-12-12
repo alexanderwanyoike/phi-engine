@@ -17,6 +17,17 @@ pub enum GltfClipNamesError {
 /// # Errors
 /// Returns an error for invalid GLB framing or glTF JSON.
 pub fn gltf_clip_names(bytes: &[u8]) -> Result<Vec<String>, GltfClipNamesError> {
+    let root = read_root(bytes)?;
+    Ok(root
+        .animations
+        .iter()
+        .enumerate()
+        .map(|(index, animation)| animation_name(index, animation.name.as_deref()))
+        .collect())
+}
+
+/// Reads the glTF JSON of a GLB or glTF file without decoding any buffer data.
+pub(crate) fn read_root(bytes: &[u8]) -> Result<gltf::json::Root, GltfClipNamesError> {
     let container;
     let json = if bytes.starts_with(b"glTF") {
         check_glb_header(bytes)?;
@@ -26,13 +37,7 @@ pub fn gltf_clip_names(bytes: &[u8]) -> Result<Vec<String>, GltfClipNamesError> 
     } else {
         bytes
     };
-    let root: gltf::json::Root = serde_json::from_slice(json)?;
-    Ok(root
-        .animations
-        .iter()
-        .enumerate()
-        .map(|(index, animation)| animation_name(index, animation.name.as_deref()))
-        .collect())
+    Ok(serde_json::from_slice(json)?)
 }
 
 pub(crate) fn check_glb_header(bytes: &[u8]) -> Result<(), GltfClipNamesError> {
