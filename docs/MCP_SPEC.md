@@ -97,7 +97,7 @@ phi rpc capture bend-025.png
 phi rpc clip-state 7
 ```
 
-`play-clip` also accepts `--from <file>`, `--crossfade <seconds>` and `--loop`.
+`play-clip` also accepts `--from <file>`, `--crossfade <seconds>`, `--loop` and `--layer <name>`.
 
 ## Check a pose of two clips
 
