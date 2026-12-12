@@ -52,10 +52,19 @@ fn vertex(input: Vertex) -> Vertex {
 #[test]
 fn a_vertex_error_in_the_shadow_variant_falls_back_in_every_pass() {
     const SOURCE: &str = r#"import phi::material::hooks::{Surface, SurfaceInput, Vertex};
+import phi::view::clip;
 
 @if(shadow_depth)
 fn vertex(input: Vertex) -> Vertex {
     return input.position;
+}
+
+@if(!shadow_depth)
+fn vertex(input: Vertex) -> Vertex {
+    var out = input;
+    out.position.x += 0.75;
+    out.clip = clip(out.position);
+    return out;
 }
 
 fn surface(input: SurfaceInput) -> Surface {
@@ -71,6 +80,9 @@ fn surface(input: SurfaceInput) -> Surface {
     sun.direction = Vec3::new(0.6, -1.0, -2.0);
     sun.intensity = 3.0;
     sun.shadows = true;
+    let ambient = world.get_resource_mut::<Environment>().unwrap();
+    ambient.sky_ambient = Color::rgb(0.4, 0.4, 0.4);
+    ambient.ground_ambient = Color::rgb(0.4, 0.4, 0.4);
     let floor = world.spawn();
     world.insert_component(
         floor,
@@ -88,17 +100,24 @@ fn surface(input: SurfaceInput) -> Surface {
         mesh.material.file = None;
     }
     let path = AssetPath::new(MATERIAL).unwrap();
-    let mut no_depth = builtin.clone();
-    no_depth.graphics.shadow_quality = ShadowQuality::Off;
-    no_depth.graphics.ambient_occlusion = AmbientOcclusion::Off;
+    let mut no_shadow = builtin.clone();
+    no_shadow.graphics.shadow_quality = ShadowQuality::Off;
+    let mut no_ao = builtin.clone();
+    no_ao.graphics.ambient_occlusion = AmbientOcclusion::Off;
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
         let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
-        let without_depth = renderer.render_to_rgba8(&no_depth, None).unwrap();
+        let without_shadow = renderer.render_to_rgba8(&no_shadow, None).unwrap();
         assert!(
-            expected != without_depth,
-            "{level:?} reference has depth effects"
+            expected != without_shadow,
+            "{level:?} reference casts a shadow"
         );
+        if level == RenderLevel::Full
+            && renderer.caps().limits.max_storage_textures_per_shader_stage >= 5
+        {
+            let without_ao = renderer.render_to_rgba8(&no_ao, None).unwrap();
+            assert!(expected != without_ao, "reference has ambient occlusion");
+        }
         let actual = renderer.render_to_rgba8(&game, None).unwrap();
         assert!(
             actual == expected,
@@ -110,7 +129,7 @@ fn surface(input: SurfaceInput) -> Surface {
         };
         assert_eq!(error.file.to_string(), SHADER);
         assert_eq!(error.function.as_deref(), Some("vertex"), "{error}");
-        assert_eq!(error.line.map(|line| line.get()), Some(4), "{error}");
+        assert_eq!(error.line.map(|line| line.get()), Some(5), "{error}");
         assert!(
             error
                 .message
