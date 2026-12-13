@@ -55,6 +55,32 @@ fn server() -> (AssetServer, MemoryReader) {
 const IMAGE: &str = "assets/images/test.png";
 
 #[test]
+fn revision_tracks_loads_and_reloads_but_not_idle_polls_or_repeated_requests() {
+    let (mut server, reader) = server();
+    let path = AssetPath::new(IMAGE).unwrap();
+    let empty = server.revision();
+    server.hold([path.clone()]);
+    let loading = server.revision();
+    assert_ne!(empty, loading);
+    server.poll();
+    let failed = server.revision();
+    assert_ne!(loading, failed);
+    reader.insert(IMAGE, vec![1]).unwrap();
+    server.reload(path.file());
+    let retry = server.revision();
+    assert_ne!(failed, retry);
+    server.poll();
+    let ready = server.revision();
+    assert_ne!(retry, ready);
+    server.load::<Vec<u8>>(IMAGE).unwrap();
+    server.poll();
+    assert_eq!(server.revision(), ready);
+    server.reload(path.file());
+    server.poll();
+    assert_ne!(server.revision(), ready);
+}
+
+#[test]
 fn loads_data_and_label_with_a_shared_identity() {
     let (mut server, reader) = server();
     reader.insert(IMAGE, vec![1, 2, 3]).unwrap();
