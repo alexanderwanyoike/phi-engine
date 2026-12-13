@@ -32,6 +32,29 @@ pub struct FrameInputs {
     pub normals: bool,
 }
 
+impl ShaderUse {
+    pub fn name(self) -> &'static str {
+        let (rigid, skinned, is_skinned) = match self {
+            Self::Screen => return "screen",
+            Self::Forward { skinned } => ("forward", "forward-skinned", skinned),
+            Self::Pass { skinned } => ("pass", "pass-skinned", skinned),
+            Self::Depth {
+                pass: DepthPass::Shadow,
+                skinned,
+            } => ("shadow", "shadow-skinned", skinned),
+            Self::Depth {
+                pass: DepthPass::AmbientOcclusion,
+                skinned,
+            } => ("ao", "ao-skinned", skinned),
+        };
+        if is_skinned {
+            skinned
+        } else {
+            rigid
+        }
+    }
+}
+
 impl FrameInputs {
     fn reflect(module: &naga::Module, info: &naga::valid::ModuleInfo) -> Self {
         let mut inputs = Self::default();
@@ -89,7 +112,7 @@ impl ComposedShader {
         self.vertex_reads
     }
 
-    pub(crate) fn declares_vertex_hook(&self) -> bool {
+    pub fn declares_vertex_hook(&self) -> bool {
         self.declares_vertex_hook
     }
 }

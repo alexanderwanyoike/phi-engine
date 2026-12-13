@@ -110,6 +110,34 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MaterialShaderUse {
+    Mesh,
+    Pass,
+    Screen,
+}
+
+impl GameMaterialLoader {
+    /// Includes each pass, even when the mesh uses the same shader.
+    pub fn shaders(
+        bytes: &[u8],
+        path: &AssetPath,
+    ) -> Result<impl Iterator<Item = (AssetPath, MaterialShaderUse)>, AssetError> {
+        let source = material_source(bytes, path)?;
+        let kind = if source.stage.is_some() {
+            MaterialShaderUse::Screen
+        } else {
+            MaterialShaderUse::Mesh
+        };
+        Ok(std::iter::once((source.shader, kind)).chain(
+            source
+                .passes
+                .into_iter()
+                .map(|(file, _)| (file, MaterialShaderUse::Pass)),
+        ))
+    }
+}
+
 impl AssetLoader for GameMaterialLoader {
     fn extensions(&self) -> &'static [&'static str] {
         &["mat"]
