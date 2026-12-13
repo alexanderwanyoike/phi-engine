@@ -23,6 +23,8 @@ impl Plugin for RenderPlugin {
         };
         app.insert_resource(FrameStatsOverlay::default())
             .add_system(Stage::PostUpdate, move |world| {
+                #[cfg(feature = "cloth-spike")]
+                crate::fabric::simulate(world);
                 extract_frame(world, extract)
             });
     }

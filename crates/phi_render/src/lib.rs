@@ -6,6 +6,8 @@ mod camera_3d_desc;
 mod display_patch;
 mod display_settings;
 mod extract;
+#[cfg(feature = "cloth-spike")]
+mod fabric;
 mod frame_desc;
 mod frame_limit;
 mod frame_limit_error;

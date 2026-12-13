@@ -35,6 +35,8 @@ pub(crate) fn append_skin(
         .map(|(&joint, &inverse_bind)| {
             let GlobalTransform3D(affine) = transform(world, joint)?;
             let matrix = Mat4::from(affine) * inverse_bind;
+            #[cfg(feature = "cloth-spike")]
+            let matrix = crate::fabric::displace(world, joint, matrix);
             matrix.is_finite().then_some(matrix)
         })
         .collect::<Option<_>>()?;
