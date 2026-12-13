@@ -269,6 +269,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 
 | Value | Default | What it does |
 | :--- | :--- | :--- |
+| `procedural_sky` | `false` | Spike only. Set this scene field to `true` for a space background on Full and Standard. Basic keeps the gradient. |
 | `sky_zenith` | `(0.12, 0.17, 0.26)` | The sky colour straight up |
 | `sky_horizon` | `(0.37, 0.39, 0.41)` | The sky colour at the horizon |
 | `sky_horizon_glow` | black | A band of light that the sky adds at the horizon. Black adds no band. |
@@ -291,7 +292,7 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 }
 ```
 
-- **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
+- **Sky**: By default, `sky3d.wesl` mixes the horizon and zenith colours and adds the horizon glow at 52% of the height. With `procedural_sky`, it draws stars, a nebula and a ringed planet instead. The view direction and field of view determine which part of the sky you see. Camera translation has no effect. The experiment uses the horizon and zenith colours but ignores the glow. It does not change reflections or ambient light. The switch is not part of `EnvironmentPatch`.
 - **Ambient light**: `pbr3d.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
 - **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
 - **Fog**: `pbr3d.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
