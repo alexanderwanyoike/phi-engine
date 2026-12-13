@@ -13,9 +13,9 @@ test('Standard loads only its compiled shaders and draws the mesh and screen eff
   // WebGL validation can report an error after the first frame.
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
   );
   await expect(page.locator('#error')).toBeHidden();
   expect(requests.filter((path) => path.endsWith('.wasm'))).toEqual([
