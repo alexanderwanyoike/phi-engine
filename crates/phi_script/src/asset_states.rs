@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use phi_asset::{AssetPath, AssetServer, LoadState};
+use phi_asset::{AssetPath, AssetRevision, AssetServer, LoadState};
 use phi_core::World;
 use phi_scene::PrefabLibrary;
 use serde::Serialize;
@@ -32,19 +32,29 @@ pub(crate) struct WireAssetState {
 
 #[derive(Default)]
 pub(crate) struct AssetStates {
+    revision: Option<AssetRevision>,
     accepted: BTreeMap<String, State>,
     pending: BTreeSet<String>,
     prefab_assets: Option<BTreeMap<String, BTreeSet<AssetPath>>>,
 }
 
 pub(crate) struct AssetSnapshot {
-    current: BTreeMap<String, State>,
+    revision: Option<AssetRevision>,
+    current: Option<BTreeMap<String, State>>,
     pub changes: Vec<WireAssetState>,
 }
 
 impl AssetStates {
     pub fn snapshot(&mut self, world: &World) -> AssetSnapshot {
         let server = world.get_resource::<AssetServer>();
+        let revision = server.map(AssetServer::revision);
+        if self.prefab_assets.is_some() && self.pending.is_empty() && self.revision == revision {
+            return AssetSnapshot {
+                revision,
+                current: None,
+                changes: Vec::new(),
+            };
+        }
         let mut current = BTreeMap::new();
         if let Some(server) = server {
             current.extend(
@@ -83,12 +93,19 @@ impl AssetStates {
         // A failed step can have seen these states, even if a later load restores the accepted state.
         self.pending
             .extend(changes.iter().map(|change| change.path.clone()));
-        AssetSnapshot { current, changes }
+        AssetSnapshot {
+            revision,
+            current: Some(current),
+            changes,
+        }
     }
 
     pub fn accept(&mut self, snapshot: AssetSnapshot) {
-        self.accepted = snapshot.current;
-        self.pending.clear();
+        if let Some(current) = snapshot.current {
+            self.revision = snapshot.revision;
+            self.accepted = current;
+            self.pending.clear();
+        }
     }
 }
 

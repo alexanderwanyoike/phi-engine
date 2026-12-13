@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use phi_asset::AssetServer;
+use phi_asset::{AssetRevision, AssetServer};
 use phi_core::World;
 use phi_scene::{AnimationClip, Model};
 use serde::Serialize;
@@ -24,22 +24,37 @@ pub(crate) type WireAnimationModels = BTreeMap<String, WireAnimationModel>;
 
 #[derive(Default)]
 pub(crate) struct AnimationCatalog {
+    revision: Option<AssetRevision>,
     accepted: BTreeMap<String, u32>,
     pending: bool,
 }
 
 pub(crate) struct AnimationCatalogSnapshot {
-    versions: BTreeMap<String, u32>,
+    revision: Option<AssetRevision>,
+    versions: Option<BTreeMap<String, u32>>,
     pub models: Option<WireAnimationModels>,
 }
 
 impl AnimationCatalog {
     pub fn prepare(&mut self, world: &World) -> AnimationCatalogSnapshot {
-        let Some(server) = world.get_resource::<AssetServer>() else {
+        let server = world.get_resource::<AssetServer>();
+        let revision = server.map(AssetServer::revision);
+        if !self.pending && self.revision == revision {
+            return AnimationCatalogSnapshot {
+                revision,
+                versions: None,
+                models: None,
+            };
+        }
+        let Some(server) = server else {
             let versions = BTreeMap::new();
             let models = (self.pending || versions != self.accepted).then(BTreeMap::new);
             self.pending |= models.is_some();
-            return AnimationCatalogSnapshot { versions, models };
+            return AnimationCatalogSnapshot {
+                revision,
+                versions: Some(versions),
+                models,
+            };
         };
         let models = server.assets::<Model>();
         let clips = server.assets::<AnimationClip>();
@@ -66,7 +81,11 @@ impl AnimationCatalog {
                     .map(|(path, (version, _))| (path.to_string(), *version)),
             )
             .collect();
-        let changed = self.pending || versions != self.accepted;
+        let replaced = self
+            .revision
+            .is_some_and(|old| !old.same_server(server.revision()));
+        let changed =
+            self.pending || versions != self.accepted || (replaced && !self.accepted.is_empty());
         self.pending |= changed;
         let models = changed.then(|| {
             available_models
@@ -100,11 +119,18 @@ impl AnimationCatalog {
                 })
                 .collect()
         });
-        AnimationCatalogSnapshot { versions, models }
+        AnimationCatalogSnapshot {
+            revision,
+            versions: Some(versions),
+            models,
+        }
     }
 
     pub fn accept(&mut self, snapshot: AnimationCatalogSnapshot) {
-        self.accepted = snapshot.versions;
-        self.pending = false;
+        if let Some(versions) = snapshot.versions {
+            self.revision = snapshot.revision;
+            self.accepted = versions;
+            self.pending = false;
+        }
     }
 }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_asset::{AssetKind, AssetServer, LoadState};
+use phi_asset::{AssetKind, AssetRevision, AssetServer, LoadState};
 use phi_core::World;
 use phi_scene::{ExpandedPrefabNode, PrefabLibrary, SceneError};
 
@@ -8,6 +8,8 @@ use crate::wire_prefab::{WirePrefabNode, WirePrefabs};
 
 #[derive(Default)]
 pub(crate) struct PrefabSnapshots {
+    revision: Option<AssetRevision>,
+    library: PrefabLibrary,
     accepted: Option<BTreeMap<String, Vec<u32>>>,
     pending: bool,
 }
@@ -37,8 +39,20 @@ impl PrefabSnapshots {
         world: &mut World,
     ) -> Result<Option<PrefabSnapshot>, SceneError> {
         let server = world.get_resource::<AssetServer>();
-        let versions: BTreeMap<_, _> = world
-            .get_resource::<PrefabLibrary>()
+        let revision = server.map(AssetServer::revision);
+        let library = world.get_resource::<PrefabLibrary>();
+        let same_library = self
+            .library
+            .iter()
+            .map(|(path, doc)| (path, std::ptr::from_ref(doc)))
+            .eq(library
+                .into_iter()
+                .flat_map(PrefabLibrary::iter)
+                .map(|(path, doc)| (path, std::ptr::from_ref(doc))));
+        if !self.pending && self.accepted.is_some() && self.revision == revision && same_library {
+            return Ok(None);
+        }
+        let versions: BTreeMap<_, _> = library
             .into_iter()
             .flat_map(PrefabLibrary::iter)
             .filter(|(_, prefab)| {
@@ -59,20 +73,24 @@ impl PrefabSnapshots {
                     .map(|versions| (path.to_owned(), versions))
             })
             .collect();
-        if !self.pending && self.accepted.as_ref() == Some(&versions) {
+        let replaced = self
+            .revision
+            .zip(revision)
+            .is_some_and(|(old, new)| !old.same_server(new));
+        if !self.pending && !replaced && same_library && self.accepted.as_ref() == Some(&versions) {
+            self.revision = revision;
             return Ok(None);
         }
 
-        let library = world
-            .get_resource::<PrefabLibrary>()
-            .cloned()
-            .unwrap_or_default();
+        let library = library.cloned().unwrap_or_default();
         let mut prefabs = BTreeMap::new();
         for (path, prefab) in library.iter() {
             if versions.contains_key(path) {
                 prefabs.insert(path.to_owned(), prefab.expanded_nodes(world)?);
             }
         }
+        self.revision = revision;
+        self.library = library;
         self.pending = true;
         Ok(Some(PrefabSnapshot { prefabs, versions }))
     }
