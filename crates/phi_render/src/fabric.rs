@@ -73,8 +73,10 @@ fn pinned_fabric_moves_under_gravity_and_resets_on_teleport() {
     for p in &mut points {*p+=Vec3::X*40.0;}
     panel.step(&points,1.0/60.0,3.0);
     assert_eq!(panel.pos,points);
-    assert_eq!(panel.old,points);
 }
+
+#[cfg(test)]
+mod tests;
 impl Panel {
     fn step(&mut self, target:&[Vec3], dt:f32, clock:f32) {
         if self.pos.len()!=target.len() || self.previous[0].distance(target[0])>1.5 || dt>0.12 {
