@@ -4,7 +4,7 @@
 //! THIRD_PARTY.md. Other crates use only the maps, so that the hashers can change.
 
 use std::any::TypeId;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hasher};
 
 use crate::Entity;
@@ -21,8 +21,8 @@ impl BuildHasher for EntityHash {
     }
 }
 
-/// A hash for keys that write one `u64`, such as [`Entity`]. It panics on a byte write, and it
-/// keeps only the last `u64` write, so a key with two entities hashes badly.
+/// A hash for keys that write one `u64` or `i64`. It panics on a byte write and
+/// keeps only the last integer write, so a key with two entities hashes badly.
 #[derive(Debug, Default)]
 pub struct EntityHasher {
     hash: u64,
@@ -35,7 +35,7 @@ impl Hasher for EntityHasher {
     }
 
     fn write(&mut self, _bytes: &[u8]) {
-        panic!("EntityHasher can only hash u64 fields.");
+        panic!("EntityHasher can only hash a single 64-bit integer.");
     }
 
     #[inline]
@@ -85,6 +85,12 @@ impl Hasher for NoOpHasher {
 
 /// A map with [`Entity`] keys.
 pub type EntityHashMap<V> = HashMap<Entity, V, EntityHash>;
+
+/// A map for trusted, engine-assigned IDs. `Hasher::write_i64` delegates to `write_u64`.
+pub type EntityIdMap<V> = HashMap<i64, V, EntityHash>;
+
+/// A set for the same IDs as [`EntityIdMap`].
+pub type EntityIdSet = HashSet<i64, EntityHash>;
 
 /// A map with [`TypeId`] keys.
 pub type TypeIdMap<V> = HashMap<TypeId, V, NoOpHash>;

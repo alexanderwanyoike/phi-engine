@@ -1,6 +1,6 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
-use phi_core::{Entity, EntityHashMap, Transform2D, Transform3D, World};
+use phi_core::{Entity, EntityHashMap, EntityIdMap, EntityIdSet, Transform2D, Transform3D, World};
 use phi_scene::{ChildOf, Children, WorldPosition};
 use serde::Serialize;
 
@@ -8,11 +8,11 @@ use crate::wire_transforms::{TransformUpdate, WireTransforms};
 
 #[derive(Default)]
 pub(crate) struct TransformSync {
-    accepted_world: HashMap<i64, WireTransforms>,
+    accepted_world: EntityIdMap<WireTransforms>,
     pending_local: BTreeMap<i64, WireTransforms>,
-    script_parents: HashMap<i64, i64>,
+    script_parents: EntityIdMap<i64>,
     rejected_parents: BTreeMap<i64, ParentUpdate>,
-    unaccepted_world: HashSet<i64>,
+    unaccepted_world: EntityIdSet,
     removed_ids: Vec<i64>,
 }
 
@@ -23,8 +23,8 @@ pub(crate) struct PhaseTransforms {
     pub(crate) parent_updates: Vec<ParentUpdate>,
     pub(crate) stale_tree: bool,
     pub(crate) removed_ids: Vec<i64>,
-    world_values: HashMap<i64, WireTransforms>,
-    new_parents: HashMap<i64, i64>,
+    world_values: EntityIdMap<WireTransforms>,
+    new_parents: EntityIdMap<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -48,10 +48,12 @@ impl TransformSync {
         js_to_world: &HashMap<i64, Entity>,
         last_accepted_id: i64,
     ) -> PhaseTransforms {
-        let mut world_values = HashMap::new();
-        let mut new_parents = HashMap::new();
+        let children = world.query::<ChildOf>();
+        let mut world_values =
+            EntityIdMap::with_capacity_and_hasher(children.len(), Default::default());
+        let mut new_parents = EntityIdMap::default();
         let mut stale_tree = false;
-        for (entity, link) in world.query::<ChildOf>() {
+        for (entity, link) in children {
             let parent = link.parent();
             if !world.is_alive(parent) {
                 continue;
@@ -70,7 +72,8 @@ impl TransformSync {
         }
         // External reparenting preserves the script link while its old parent is alive.
         for (&id, &parent_id) in &self.script_parents {
-            if !script_knows_parent(world, js_to_world, parent_id)
+            if world_values.contains_key(&id)
+                || !script_knows_parent(world, js_to_world, parent_id)
                 || self.rejected_parents.contains_key(&id)
             {
                 continue;
@@ -82,9 +85,7 @@ impl TransformSync {
                 if world.get_component::<ChildOf>(entity).is_none() {
                     stale_tree = true;
                 }
-                world_values
-                    .entry(id)
-                    .or_insert_with(|| WireTransforms::world(world, entity));
+                world_values.insert(id, WireTransforms::world(world, entity));
             }
         }
 
@@ -98,7 +99,7 @@ impl TransformSync {
             .map(|(&id, &transforms)| TransformUpdate::snapshot(id, transforms))
             .collect();
         let previous_ids = self.accepted_world.keys().chain(&self.unaccepted_world);
-        let roots: HashSet<_> = previous_ids
+        let roots: EntityIdSet = previous_ids
             .copied()
             .filter(|id| {
                 *id <= last_accepted_id
