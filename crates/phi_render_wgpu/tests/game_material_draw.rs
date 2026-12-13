@@ -2,6 +2,8 @@
 
 #[path = "game_material_draw/lights.rs"]
 mod lights;
+#[path = "game_material_draw/passes.rs"]
+mod passes;
 #[path = "game_material_draw/variants.rs"]
 mod variants;
 #[path = "game_material_draw/vertices.rs"]
