@@ -23,6 +23,10 @@ pub struct PhysicsWorld3D {
     query_layers: CollisionLayerNames,
 }
 
+fn body_candidates(world: &World) -> impl Iterator<Item = Entity> + '_ {
+    world.entities().into_iter()
+}
+
 impl PhysicsWorld3D {
     pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
         self.query_bvh = None;
@@ -32,9 +36,7 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        let mut inputs: BTreeMap<_, _> = world
-            .entities()
-            .into_iter()
+        let mut inputs: BTreeMap<_, _> = body_candidates(world)
             .filter_map(|entity| match BodyInput::read(world, entity) {
                 Ok(input) => input.map(|input| (entity.index, (entity, input))),
                 Err(error) => {
