@@ -106,6 +106,9 @@ The scene plugin loads `.mat` mesh materials and `.wesl` shader text. The materi
 Extraction uses that handle only on meshes without a file or a `StandardMaterial` marker.
 Scene export preserves the choice. It omits the file for inheritance and writes `"standard"` for the marker.
 
+The active scene can replace the project list of screen effects. The renderer uses two colour textures for each active stage.
+It reads the shader bindings to decide if Full needs the depth and normal prepass or Standard needs sampleable depth.
+
 The extract step shares the materials, load errors and mesh parameter overrides with the renderer. Naga gives the names, types and offsets of the uniforms. The game shader adds its parameter bindings to the material group. Each pass packs the shared parameter values at its own offsets. The renderer shares the default buffers and makes a separate set for each mesh with overrides. Forward, shadow and AO groups bind the texture slots that each pass reads. The pipeline cache checks asset versions and data identity. It validates the full pipeline set before it publishes a material as ready. The window host stores the renderer's `MaterialStates` snapshot in the world after each frame. The headless renderer can also give this snapshot.
 
 Model inspection uses `phi_scene::inspect_gltf` for self-contained files and `inspect_gltf_with_reader` for files with external buffers. It reuses the loader's document validation, skin and mesh readers, weight normalization counts, animation channel reader and name-path binding. The report uses the source node tree and does not need a renderer or an AssetServer. The CLI and native RPC read local regular files through the asset folder reader. A model file and its data are not changed by inspection.

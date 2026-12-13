@@ -584,6 +584,39 @@ The vertex hook can read the same material parameters as the surface and light h
 
 A render texture sampled by the vertex hook uses the picture at the start of the frame. A surface or light hook in the same draw also uses the copy if it shares that texture binding. A draw that uses the binding only in a surface or light hook follows the usual texture view order.
 
+### Screen materials
+
+Set `screen_effects` in the `[render]` section of `phi.toml`. The value is a list of material paths.
+A scene can replace the list with `environment.screen_effects`. An empty list disables all effects for that scene.
+
+```json
+{
+  "kind": "screen",
+  "stage": "after-tonemap",
+  "shader": "assets/shaders/invert.wesl"
+}
+```
+
+```wgsl
+import phi::screen::ScreenInput;
+
+fn screen(s: ScreenInput) -> vec4<f32> {
+    return vec4<f32>(vec3<f32>(1.0) - s.color.rgb, s.color.a);
+}
+```
+
+On Full, `before-tonemap` (the default) runs on linear colour after the scene and before bloom.
+The `after-tonemap` stage runs after the composite and before FXAA.
+Standard runs both stages in that order on the 8-bit scene colour. Basic skips both stages.
+Each stage keeps the list order. A failed shader leaves the previous colour in place.
+
+The input gives the current colour, UV, pixel centre, frame size in pixels and time in seconds.
+Import `color_at(pixel)`, `depth_at(pixel)` or `normal_at(pixel)` from `phi::screen` to read another pixel.
+Check `has_depth()` and `has_normals()` before you use view depth in metres or world normals.
+Full supplies both on request, even with ambient occlusion off.
+Standard supplies depth only with MSAA off. Use FXAA when you need depth on Standard.
+Screen parameters use group 3.
+
 ## Scene Environment
 
 The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
