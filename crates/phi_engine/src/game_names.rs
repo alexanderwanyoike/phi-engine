@@ -140,7 +140,6 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
-        // Concrete iterators: a generic `&'a N: IntoIterator` bound overflows rustc on macOS.
         let clips = self
             .clips
             .iter()
@@ -157,6 +156,9 @@ impl GameNames {
 }
 
 /// Writes a map from each model path to a union of its names.
+///
+/// The models come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
+/// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
 fn push_model_names<'a, N>(
     text: &mut String,
     kind: &str,
@@ -222,9 +224,7 @@ mod tests {
         .to_typescript()
     }
 
-    /// The same impl as `objc2::rc::Retained` on macOS. With it in the crate, a bound such as
-    /// `&'a N: IntoIterator` makes rustc overflow (E0275) before it knows `N`, which broke the
-    /// macOS build. This impl puts the same condition into the Linux build.
+    /// The same impl as `objc2::rc::Retained`, so the Linux build finds the E0275 of macOS.
     struct Retained<T>(T);
 
     impl<'a, T> IntoIterator for &'a Retained<T>
