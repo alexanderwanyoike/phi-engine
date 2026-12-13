@@ -192,11 +192,16 @@ fn loading_a_prepared_model_checks_the_current_project_default() {
         )
         .unwrap();
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    server.reload(phi_asset::AssetPath::new(DEFAULT).unwrap().file());
-    server.complete_held().unwrap();
+    let path = phi_asset::AssetPath::new(DEFAULT).unwrap();
+    server.reload(path.file());
+    server
+        .wait_ready(&[path], std::time::Duration::from_secs(2))
+        .unwrap();
     let original = app.world.spawn();
+    let result = prepared.load(&mut app.world);
     assert!(
-        matches!(prepared.load(&mut app.world), Err(phi_scene::SceneError::BlendedMaterialPasses(path)) if path == DEFAULT)
+        matches!(&result, Err(phi_scene::SceneError::BlendedMaterialPasses(path)) if path == DEFAULT),
+        "{result:?}"
     );
     assert!(app.world.is_alive(original));
 }
