@@ -28,11 +28,20 @@ fn step_panels(steps: &mut [PanelStep<'_>], dt: f32) {
     };
     #[cfg(not(target_arch = "wasm32"))]
     if steps.len() >= 2 {
-        let (left, right) = steps.split_at_mut(steps.len() / 2);
-        return std::thread::scope(|scope| {
-            scope.spawn(|| solve(left));
+        let solved = std::thread::scope(|scope| {
+            let (left, right) = steps.split_at_mut(steps.len() / 2);
+            if std::thread::Builder::new()
+                .spawn_scoped(scope, move || solve(left))
+                .is_err()
+            {
+                return false;
+            }
             solve(right);
+            true
         });
+        if solved {
+            return;
+        }
     }
     solve(steps);
 }
