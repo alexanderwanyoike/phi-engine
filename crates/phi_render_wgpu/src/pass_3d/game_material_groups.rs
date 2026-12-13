@@ -55,15 +55,7 @@ pub(super) struct GameMaterialGroups {
 impl GameMaterialGroups {
     pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let black = solid_map(device, queue, "phi_zero_material_parameter", [0; 4]);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("phi_game_material_sampler"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::material_bindings::game_sampler(device);
         Self {
             groups: HashMap::new(),
             vertex_inputs: VertexTextureCopies::default(),

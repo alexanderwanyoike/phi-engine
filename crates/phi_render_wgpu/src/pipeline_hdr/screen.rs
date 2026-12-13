@@ -110,14 +110,7 @@ impl ScreenPass {
             mapped_at_creation: false,
         });
         let black = crate::material_bindings::solid_map(device, queue, "phi_screen_black", [0; 4]);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = crate::material_bindings::game_sampler(device);
         Self {
             layout,
             uniform,

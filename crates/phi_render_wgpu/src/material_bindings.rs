@@ -85,6 +85,19 @@ pub(crate) fn map_entries<'a>(
     ]
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+pub(crate) fn game_sampler(device: &wgpu::Device) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("phi_game_material_sampler"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    })
+}
+
 pub(crate) fn solid_map(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
