@@ -279,6 +279,7 @@ impl SceneDocument {
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;
+        crate::ScreenEffects::resolve(world, &self.environment.screen_effects)?;
         let models = PreparedModels::new(
             world,
             SceneNode::model_instances(&self.entities)
