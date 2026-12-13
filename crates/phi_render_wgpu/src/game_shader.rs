@@ -101,9 +101,9 @@ pub(crate) fn shader_for(
     level: phi_render::RenderLevel,
 ) -> Result<ComposedShader, ShaderError> {
     let error = |message: String| ShaderError::at_file(source.path(), message);
-    let mut shaders: std::collections::BTreeMap<String, ComposedShader> =
-        serde_json::from_str(source.source()).map_err(|cause| error(cause.to_string()))?;
-    shaders
-        .remove(usage.name())
-        .ok_or_else(|| error(format!("no {} shader for {level:?}", usage.name())))
+    let variant = source
+        .variant(usage.name())
+        .ok_or_else(|| error(format!("no {} shader for {level:?}", usage.name())))?;
+    serde::Deserialize::deserialize(variant)
+        .map_err(|cause: serde_json::Error| error(cause.to_string()))
 }

@@ -59,7 +59,7 @@ async fn read_asset(paths: &BTreeSet<String>, path: &AssetPath) -> Result<Vec<u8
     }
     if path.kind() == Ok(phi_asset::AssetKind::Shader) {
         #[cfg(feature = "basic")]
-        return Ok(Vec::new());
+        return Ok(b"{}".to_vec());
         #[cfg(not(feature = "basic"))]
         return read_shaders(paths, file).await;
     }
