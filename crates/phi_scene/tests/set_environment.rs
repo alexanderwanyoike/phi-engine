@@ -47,6 +47,7 @@ fn each_value_of_the_environment_can_change() {
     let result = set_environment(
         &mut world,
         EnvironmentPatch {
+            procedural_sky: Some(true),
             sky_zenith: Some(colour),
             sky_horizon: Some(colour),
             sky_horizon_glow: Some(colour),
@@ -62,7 +63,7 @@ fn each_value_of_the_environment_can_change() {
     assert_eq!(
         result,
         Environment {
-            procedural_sky: false,
+            procedural_sky: true,
             sky_zenith: colour,
             sky_horizon: colour,
             sky_horizon_glow: colour,
