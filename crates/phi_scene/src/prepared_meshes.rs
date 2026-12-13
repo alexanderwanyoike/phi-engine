@@ -61,11 +61,13 @@ impl PreparedMeshes {
             let Some(path) = &mesh.material.file else {
                 continue;
             };
-            if mesh.material.alpha_mode == crate::AlphaMode::Blend
-                && materials
-                    .get(self.materials[path.asset_path()])
-                    .is_some_and(|material| !material.passes().is_empty())
-            {
+            if mesh.material.alpha_mode != crate::AlphaMode::Blend {
+                continue;
+            }
+            let material = materials
+                .get(self.materials[path.asset_path()])
+                .ok_or_else(|| SceneError::AssetNotReady(path.asset_path().to_string()))?;
+            if !material.passes().is_empty() {
                 return Err(SceneError::BlendedMaterialPasses(
                     path.asset_path().to_string(),
                 ));
