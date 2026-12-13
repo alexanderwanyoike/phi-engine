@@ -39,6 +39,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         shadow_normal_bias: 2.0,
     };
     let environment = Environment {
+        procedural_sky: true,
         sky_zenith: Color::rgb(0.0, 0.1, 0.4),
         sky_horizon: Color::rgb(0.3, 0.2, 0.1),
         sky_ambient: Color::rgb(0.2, 0.2, 0.3),

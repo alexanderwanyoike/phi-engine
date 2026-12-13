@@ -62,6 +62,7 @@ fn each_value_of_the_environment_can_change() {
     assert_eq!(
         result,
         Environment {
+            procedural_sky: false,
             sky_zenith: colour,
             sky_horizon: colour,
             sky_horizon_glow: colour,

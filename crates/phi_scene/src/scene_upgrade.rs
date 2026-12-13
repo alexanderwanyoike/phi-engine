@@ -12,6 +12,7 @@ pub(crate) const SCENE_VERSION: u32 = 18;
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
 const VERSION_1_ENVIRONMENT: Environment = Environment {
+    procedural_sky: false,
     sky_zenith: Color::rgb(0.03, 0.045, 0.12),
     sky_horizon: Color::rgb(0.11, 0.08, 0.22),
     sky_horizon_glow: Color::rgb(0.108, 0.036, 0.162),

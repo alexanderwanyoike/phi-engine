@@ -3,7 +3,7 @@ use crate::mesh_store::MeshStore;
 use crate::scene_mesh_bindings::SceneMeshBindings;
 use crate::skin_vertex::SkinVertex;
 use bytemuck::{Pod, Zeroable};
-use phi_core::Mat4;
+use phi_core::{Mat4, Vec4};
 use phi_render::{FrameDesc, RenderLevel, SkinningWarnings, Vertex3D, MAX_FRAME_LIGHTS};
 
 use crate::ambient_occlusion::AoPass;
@@ -30,6 +30,9 @@ struct SkyUniform {
     zenith: [f32; 4],
     horizon: [f32; 4],
     horizon_glow: [f32; 4],
+    inverse_sky: [[f32; 4]; 4],
+    procedural: u32,
+    padding: [u32; 3],
 }
 
 #[repr(C)]
@@ -340,16 +343,6 @@ impl Pass3D {
         let sun = &frame.sun;
         let environment = &frame.environment;
 
-        queue.write_buffer(
-            &self.sky_buf,
-            0,
-            bytemuck::bytes_of(&SkyUniform {
-                zenith: environment.sky_zenith.to_array(),
-                horizon: environment.sky_horizon.to_array(),
-                horizon_glow: environment.sky_horizon_glow.to_array(),
-            }),
-        );
-
         let view = Mat4::look_at_rh(cam.position, cam.target, cam.up);
         let proj = Mat4::perspective_rh(
             cam.fov_y_degrees.to_radians(),
@@ -357,6 +350,28 @@ impl Pass3D {
             cam.near,
             cam.far,
         );
+        let inverse_sky = if environment.procedural_sky {
+            let rotation = Mat4 {
+                w_axis: Vec4::W,
+                ..view
+            };
+            (proj * rotation).inverse()
+        } else {
+            Mat4::IDENTITY
+        };
+        queue.write_buffer(
+            &self.sky_buf,
+            0,
+            bytemuck::bytes_of(&SkyUniform {
+                zenith: environment.sky_zenith.to_array(),
+                horizon: environment.sky_horizon.to_array(),
+                horizon_glow: environment.sky_horizon_glow.to_array(),
+                inverse_sky: inverse_sky.to_cols_array_2d(),
+                procedural: environment.procedural_sky.into(),
+                padding: [0; 3],
+            }),
+        );
+
         let view_proj = proj * view;
         if let Some(ao) = &mut self.ao {
             ao.prepare(device, queue, frame, size, (view, proj));
