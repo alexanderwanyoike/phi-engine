@@ -49,7 +49,7 @@ pub(super) struct ScreenContext<'a> {
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct FrameUniform {
-    size: [f32; 2],
+    scene_size: [f32; 2],
     near: f32,
     far: f32,
     time: f32,
@@ -190,9 +190,10 @@ impl ScreenPass {
                 cached.warned = true;
             }
         }
+        let scene_size = config.target_size(size.0, size.1);
         self.before.targets.resize(
             device,
-            size,
+            scene_size,
             config.format,
             usize::from(!self.before.files.is_empty()),
         );
@@ -204,7 +205,7 @@ impl ScreenPass {
                 &self.uniform,
                 0,
                 bytemuck::bytes_of(&FrameUniform {
-                    size: [size.0 as f32, size.1 as f32],
+                    scene_size: [scene_size.0 as f32, scene_size.1 as f32],
                     near: frame.camera_3d.near,
                     far: frame.camera_3d.far,
                     time: frame.time,

@@ -1,5 +1,5 @@
 import game::material::screen;
-import phi::screen::{ScreenInput, frame, color_at};
+import phi::screen::{ScreenInput, frame, color_at, image_size};
 
 @vertex
 fn vs_fullscreen(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -10,5 +10,5 @@ fn vs_fullscreen(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f
 @fragment
 fn fs_screen(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let pixel = pos.xy;
-    return screen(ScreenInput(pixel / frame.size, pixel, frame.size, color_at(pixel), frame.time));
+    return screen(ScreenInput(pixel / image_size(), pixel, image_size(), color_at(pixel), frame.time));
 }

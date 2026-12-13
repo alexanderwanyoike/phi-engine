@@ -7,7 +7,7 @@ struct ScreenInput {
 }
 
 struct Frame {
-    size: vec2<f32>,
+    scene_size: vec2<f32>,
     near: f32,
     far: f32,
     time: f32,
@@ -21,12 +21,17 @@ struct Frame {
 @group(0) @binding(2) var normals: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> frame: Frame;
 
-fn coordinates(pixel: vec2<f32>) -> vec2<i32> {
-    return vec2<i32>(clamp(pixel, vec2<f32>(0.), frame.size - 1.));
+fn image_size() -> vec2<f32> {
+    return vec2<f32>(textureDimensions(image));
+}
+
+fn scene_pixel(pixel: vec2<f32>) -> vec2<i32> {
+    let p = pixel * frame.scene_size / image_size();
+    return vec2<i32>(clamp(p, vec2<f32>(0.), frame.scene_size - 1.));
 }
 
 fn color_at(pixel: vec2<f32>) -> vec4<f32> {
-    return textureLoad(image, coordinates(pixel), 0);
+    return textureLoad(image, vec2<i32>(clamp(pixel, vec2<f32>(0.), image_size() - 1.)), 0);
 }
 
 fn has_depth() -> bool { return frame.depth != 0u; }
@@ -34,11 +39,11 @@ fn has_normals() -> bool { return frame.normals != 0u; }
 
 fn depth_at(pixel: vec2<f32>) -> f32 {
     if !has_depth() { return frame.far; }
-    let z = textureLoad(depths, coordinates(pixel), 0);
+    let z = textureLoad(depths, scene_pixel(pixel), 0);
     return frame.near * frame.far / mix(frame.far, frame.near, z);
 }
 
 fn normal_at(pixel: vec2<f32>) -> vec3<f32> {
     if !has_normals() { return vec3<f32>(0.); }
-    return textureLoad(normals, coordinates(pixel), 0).xyz * 2. - 1.;
+    return textureLoad(normals, scene_pixel(pixel), 0).xyz * 2. - 1.;
 }
