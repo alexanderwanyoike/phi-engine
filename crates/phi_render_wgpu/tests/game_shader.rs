@@ -294,3 +294,26 @@ fn light() {}
         }
     }
 }
+
+#[test]
+fn screen_shaders_reflect_only_frame_inputs_that_the_fragment_reads() {
+    for (body, depth, normals) in [
+        ("return color_at(s.pixel);", false, false),
+        ("return vec4<f32>(depth_at(s.pixel));", true, false),
+        ("return vec4<f32>(normal_at(s.pixel),1.0);", false, true),
+    ] {
+        let source = shader(&format!("import phi::screen::{{ScreenInput, color_at, depth_at, normal_at}};\nfn screen(s: ScreenInput) -> vec4<f32> {{ {body} }}"));
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let composed = compose_game_shader(&source, ShaderUse::Screen, level).unwrap();
+            assert_eq!(composed.frame_inputs().depth, depth);
+            assert_eq!(composed.frame_inputs().normals, normals);
+        }
+    }
+}
+
+#[test]
+fn a_screen_shader_needs_a_screen_function() {
+    let error =
+        compose_game_shader(&shader(SURFACE), ShaderUse::Screen, RenderLevel::Full).unwrap_err();
+    assert!(error.message.contains("fn screen"), "{error}");
+}
