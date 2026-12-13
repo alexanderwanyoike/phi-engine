@@ -37,6 +37,7 @@ export default [
       'tests/web/page/template-2d/',
       'tests/web/page/meshy-build/',
       'tests/web/page/animation-build/',
+      'tests/web/page/layers-build/',
       'tests/web/fixtures/animation/phi-names.d.ts',
       'tests/web/fixtures/layers/phi-names.d.ts',
       'tests/web/fixtures/meshy/phi-names.d.ts',
