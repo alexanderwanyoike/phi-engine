@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Environment {
+    /// Draw the experimental space background on GPU renderers.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub procedural_sky: bool,
     /// The sky colour straight up.
     pub sky_zenith: Color,
     /// The sky colour at the horizon.
@@ -33,6 +36,7 @@ impl Default for Environment {
     fn default() -> Self {
         let horizon = Color::rgb(0.37, 0.39, 0.41);
         Self {
+            procedural_sky: false,
             sky_zenith: Color::rgb(0.12, 0.17, 0.26),
             sky_horizon: horizon,
             sky_horizon_glow: Color::BLACK,

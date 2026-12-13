@@ -32,6 +32,8 @@ struct SkyUniform {
     horizon_glow: [f32; 4],
     inverse_camera: [[f32;4];4],
     eye: [f32;4],
+    procedural: u32,
+    padding: [u32; 3],
 }
 
 #[repr(C)]
@@ -138,6 +140,8 @@ impl Pass3D {
                 horizon_glow: environment.sky_horizon_glow.to_array(),
                 inverse_camera: cam.projection(aspect).view_projection().inverse().to_cols_array_2d(),
                 eye: [cam.position.x,cam.position.y,cam.position.z,1.0],
+                procedural: environment.procedural_sky.into(),
+                padding: [0; 3],
             };
         queue.write_buffer(&self.sky_buf, 0, bytemuck::bytes_of(&sky));
 

@@ -6,6 +6,7 @@ struct SkyUniform {
     horizon_glow: vec4<f32>,
     inverse_camera: mat4x4<f32>,
     eye: vec4<f32>,
+    procedural: u32,
 };
 
 @group(0) @binding(0)
@@ -53,6 +54,12 @@ fn stars(p:vec3<f32>,size:f32) -> f32 {
 }
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    if sky.procedural == 0u {
+        let curve = pow(clamp(1.0 - in.uv.y, 0.0, 1.0), 0.65);
+        let band = exp(-abs(in.uv.y - 0.52) * 7.5);
+        let gradient = mix(sky.horizon.rgb, sky.zenith.rgb, curve);
+        return scene_color(gradient + sky.horizon_glow.rgb * band, 1.0, in.pos.xy);
+    }
     let world=sky.inverse_camera*vec4<f32>(in.uv.x*2.0-1.0,1.0-2.0*in.uv.y,0.5,1.0);
     let ray=normalize(world.xyz/world.w-sky.eye.xyz);
     let clouds=nebula(ray*6.0)*0.5+nebula(ray*14.0)*0.29+nebula(ray*37.0)*0.14+nebula(ray*93.0)*0.07;
@@ -83,5 +90,6 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             col=mix(col,vec3<f32>(.97,.46,.31),.46+.15*sin(ring*80.0));
         }
     }
-    return scene_color(col, 1.0, in.pos.xy);
+    let veil = exp(-abs(ray.y + 0.06) * 6.0) * (0.46 + clouds);
+    return scene_color(col + sky.horizon_glow.rgb * veil, 1.0, in.pos.xy);
 }
