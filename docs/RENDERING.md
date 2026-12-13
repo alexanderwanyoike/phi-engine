@@ -498,7 +498,9 @@ The build writes `game/composed/<shader path>.<use>.<level>.wgsl` for Full and S
 For example, `assets/paint.wesl` can supply a forward shader, a pass and their skinned variants.
 A mesh with a vertex hook also gets shadow variants and, on Full, ambient occlusion variants.
 
-The browser requests the WGSL and binding data of its active level when it loads a material.
+The browser requests WGSL and a name index for its active level when it loads a material.
+The index maps compiled names to game names and records vertex hooks, including hooks that run only in depth passes.
+Naga validates the WGSL and reads the parameter offsets, texture bindings and frame inputs in the browser.
 Basic uses the built-in values and requests no shader files.
 The web dependency check excludes WESL from the browser engine.
 A browser device can still reject a validated pipeline. This can stop the frame because the browser reports GPU errors asynchronously.
@@ -624,7 +626,7 @@ fn screen(s: ScreenInput) -> vec4<f32> {
 On Full, `before-tonemap` (the default) runs on linear colour after the scene and before bloom.
 The `after-tonemap` stage runs after the composite and before FXAA.
 Standard runs both stages in that order on the 8-bit scene colour. Basic skips both stages.
-Each stage keeps the list order. A failed shader leaves the previous colour in place.
+Each stage keeps the list order. On desktop, a failed shader leaves the previous colour in place.
 
 The input gives the current colour, UV, pixel centre, frame size in pixels and time in seconds.
 Import `color_at(pixel)`, `depth_at(pixel)` or `normal_at(pixel)` from `phi::screen` to read another pixel.
