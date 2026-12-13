@@ -60,7 +60,7 @@ The browser test project has two block characters. Both play `Walk` on the base.
 
 The script that plays the base clip does not need to know about the layer. Get a layer with `layer(name)`. It has `play(clip, options)` with the same options as the base, `stop({ crossfade })` to fade back to the pose below, and a `weight` from 0 to 1. A bone of the layer that has no track in the layer clip keeps the pose below. Declare all the layers of a model in one `Animator.of()`. The last layer is on top.
 
-Pick the highest bone that must follow the layer. For a character that holds a weapon in both hands, start the layer at the spine bone above the hips, such as `Spine01`. Then the hips and legs keep the walk and the arms keep a steady aim.
+Start the layer at the bone nearest to the hips that must follow the layer clip. For a character that holds a weapon in both hands, start the layer at the spine bone above the hips, such as `Spine01`. Then the hips and legs keep the walk and the arms keep a steady aim.
 
 ## Attach an object to a bone
 
@@ -77,6 +77,6 @@ The entity's local 3D transform gives the offset from the bone. It follows the a
 
 ## Check the pose without a window
 
-Start the game with `phi run <project> --mcp`. Use `scene_list_entities` to find the model root, then call `animation_play_clip` with its ID, clip name, time in seconds and zero speed. Call `render_capture_viewport` to save the pose. Do not step the game. To check a layer, add it with `animation_set_layer` first, then give its name in the `layer` argument of `animation_play_clip`.
+Start the game with `phi run <project> --mcp`. Use `scene_list_entities` to find the model root, then call `animation_play_clip` with its ID, clip name, time in seconds and zero speed. Call `render_capture_viewport` to save the pose. Do not step the game. To check a layer, add it with `animation_set_layer` and its `bones` first, then give its name in the `layer` argument of `animation_play_clip`.
 
 For 2D games, use sprite sheet animation instead of skeletal animation.
