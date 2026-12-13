@@ -113,9 +113,9 @@ impl super::game_material_pipelines::GameMaterialPipelines {
         key: Option<GameMaterialKey>,
     ) -> impl Iterator<Item = Option<TextureLink>> + '_ {
         key.into_iter().flat_map(move |key| {
-            (0..=self.passes(key).len()).flat_map(move |pass| {
-                self.texture_links(Some(GameMaterialKey { pass, ..key }), None)
-            })
+            std::iter::once(key)
+                .chain((0..self.passes(key).len()).map(move |index| key.extra(index)))
+                .flat_map(move |pass| self.texture_links(Some(pass), None))
         })
     }
 
@@ -137,10 +137,7 @@ impl super::game_material_pipelines::GameMaterialPipelines {
                     (PassCull::Back, false) | (PassCull::Front, true) => MeshCull::Back,
                 };
                 let mut material = draw.pass.material;
-                material.game = Some(GameMaterialKey {
-                    pass: index + 1,
-                    ..key
-                });
+                material.game = Some(key.extra(index));
                 extra.push(super::MeshDrawRange {
                     mesh: draw.mesh,
                     pass: crate::mesh_draw::MeshPass {

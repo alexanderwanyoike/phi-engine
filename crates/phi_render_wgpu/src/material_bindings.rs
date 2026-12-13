@@ -120,10 +120,32 @@ pub(crate) struct GameMaterialKey {
     pub(crate) instance: Option<Entity>,
     pub(crate) skinned: bool,
     pub(crate) mirrored: bool,
-    pub(crate) pass: usize,
+    pass: usize,
 }
 
 impl GameMaterialKey {
+    pub(crate) fn is_primary(self) -> bool {
+        self.pass == 0
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn primary(self) -> Self {
+        Self { pass: 0, ..self }
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn extra(self, index: usize) -> Self {
+        Self {
+            pass: index + 1,
+            ..self
+        }
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn pipeline_index(self) -> usize {
+        self.pass
+    }
+
     pub(crate) fn for_mesh(frame: &FrameDesc, mesh: &MeshInstanceDesc) -> Option<Self> {
         Some(Self {
             file: mesh.material.file?,

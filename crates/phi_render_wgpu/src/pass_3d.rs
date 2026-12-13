@@ -307,7 +307,7 @@ impl Pass3D {
             prepared
                 .main
                 .iter()
-                .filter(|draw| draw.pass.material.game.is_some_and(|key| key.pass == 0))
+                .filter(|draw| draw.pass.material.game.is_some_and(|key| key.is_primary()))
                 .flat_map(|draw| {
                     let material = draw.pass.material;
                     [

@@ -40,7 +40,7 @@ impl Pass3D {
                 for draw in ranges.iter().filter(|draw| {
                     draw.pass.visible
                         && !draw.pass.transparent
-                        && draw.pass.material.game.is_none_or(|key| key.pass == 0)
+                        && draw.pass.material.game.is_none_or(|key| key.is_primary())
                 }) {
                     if let Some(default) =
                         ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())

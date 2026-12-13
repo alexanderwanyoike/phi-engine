@@ -350,16 +350,12 @@ impl GameMaterialPipelines {
         let defaults = cached.params.as_ref().ok()?.as_ref()?;
         let params = match key.instance {
             // A mesh override owns all of the pass buffers.
-            Some(_) => self
-                .overrides
-                .get(&GameMaterialKey { pass: 0, ..key })?
-                .params
-                .as_ref()?,
+            Some(_) => self.overrides.get(&key.primary())?.params.as_ref()?,
             None => defaults,
         };
         Some((
-            cached.pipelines.as_ref().ok()?.get(key.pass)?,
-            params.get(key.pass)?,
+            cached.pipelines.as_ref().ok()?.get(key.pipeline_index())?,
+            params.get(key.pipeline_index())?,
         ))
     }
 
