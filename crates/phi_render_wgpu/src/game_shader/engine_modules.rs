@@ -78,15 +78,12 @@ pub(super) struct ShaderResolver {
 }
 
 impl ShaderResolver {
-    pub(super) fn new(shader: &GameShaderSource, shim: Cow<'static, str>) -> Self {
+    pub(super) fn new(shader: &GameShaderSource, game: String, shim: Cow<'static, str>) -> Self {
         let mut modules = VirtualResolver::new();
         for (components, source) in MODULES {
             modules.add_module(module_path("phi", components), Cow::Borrowed(source));
         }
-        modules.add_module(
-            module_path("game", &["material"]),
-            Cow::Owned(shader.source().to_owned()),
-        );
+        modules.add_module(module_path("game", &["material"]), Cow::Owned(game));
         modules.add_module(module_path("phi", &["material", "builtin_hooks"]), shim);
         Self {
             modules,

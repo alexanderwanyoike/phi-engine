@@ -147,35 +147,25 @@ pub fn compose_game_shader(
     )) {
         return Err(ShaderError::at_file(shader.path(), "a screen shader needs fn screen(in: ScreenInput) -> vec4<f32>"));
     }
-    let hooks = if screen {
+    let mut hooks = if screen {
         GameHooks::default()
     } else {
         game_hooks(&syntax, &diagnostics, use_)?
     };
-    let resolver = ShaderResolver::new(shader, hooks.shim());
+    let bindings = declares_bindings(&syntax);
+    let mut game = shader.source().to_owned();
+    if bindings && !screen && hooks.is_empty() {
+        // WESL only links modules reached by a declaration. Keep the parameter schema
+        // in the WGSL even when the game uses every default hook.
+        game.push_str("\nfn vertex(v: phi::material::hooks::Vertex) -> phi::material::hooks::Vertex { return phi::material::hooks::default_vertex(v); }");
+        hooks.enable(GameHook::Vertex);
+    }
+    let resolver = ShaderResolver::new(shader, game, hooks.shim());
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.
     compiler.options.visibility = false;
-    let bindings = declares_bindings(&syntax);
-    let use_defaults = !screen && hooks.is_empty();
-    let layout = if bindings && use_defaults {
-        // A file can declare parameters even when the default hook draws the mesh.
-        compiler.options.keep_main = true;
-        compiler.options.mangle_main = true;
-        let game = compiler
-            .compile_module(&module_path("game", &["material"]))
-            .map_err(|error| diagnostics.composition_error(error))?;
-        let map = game.sourcemap.as_ref();
-        let (module, _) = checked_module(&game.to_string(), map, &diagnostics)?;
-        compiler.options.keep_main = false;
-        compiler.options.mangle_main = false;
-        Some(material_layout(&module, map, &diagnostics)?)
-    } else {
-        None
-    };
-    // Parameter declarations are part of the file schema even when a hook does not use them.
-    compiler.options.strip = !bindings || use_defaults;
+    compiler.options.strip = !bindings;
     let mut composed = compiler
         .compile_module(&module_path("phi", &["material", template]))
         .map_err(|error| diagnostics.composition_error(error))?;
@@ -186,10 +176,7 @@ pub fn compose_game_shader(
         wgsl = composed.syntax.to_string();
         (module, info) = checked_module(&wgsl, map, &diagnostics)?;
     }
-    let material_layout = match layout {
-        Some(layout) => layout,
-        None => material_layout(&module, map, &diagnostics)?,
-    };
+    let material_layout = material_layout(&module, map, &diagnostics)?;
     Ok(ComposedShader {
         frame_inputs: if screen {
             FrameInputs::reflect(&module, &info)
