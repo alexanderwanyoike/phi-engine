@@ -486,9 +486,24 @@ The surface function runs after the built-in material applies its texture maps. 
 
 On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer.
 
-A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The browser does not compose game shaders yet.
+A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
 
 When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
+
+### Web game shaders
+
+The CLI uses the desktop composer and Naga validator for every material in `assets/`, including materials outside the first scene.
+A shader error stops the build. The message names the original file.
+The build writes `game/composed/<shader path>.<use>.<level>.wgsl` for Full and Standard and lists these files in `files.json`.
+For example, `assets/paint.wesl` can supply a forward shader, a pass and their skinned variants.
+A mesh with a vertex hook also gets shadow variants and, on Full, ambient occlusion variants.
+
+The browser requests the WGSL and binding data of its active level when it loads a material.
+Basic uses the built-in values and requests no shader files.
+The web dependency check excludes WESL from the browser engine.
+
+Standard aligns the uniform type to 16 bytes without moving the parameters.
+WebGL2 reads scene depth with an unfiltered float binding and a nearest sampler. Its GLSL backend cannot load a depth sampler directly.
 
 ### Material parameters
 

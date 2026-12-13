@@ -74,6 +74,9 @@ To keep the built-in shader on one mesh, set `"file": "standard"` in its materia
 Set `screen_effects = ["assets/materials/invert.mat"]` in `[render]` to apply a [screen material](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#screen-materials).
 Set `"screen_effects": []` in the scene environment to disable the effects in that scene.
 
+Run `phi build --web` to check every material under `assets/` and build the Full and Standard shaders.
+If a shader fails, fix the file in the error message and build again.
+
 A texture uses either a window fraction (`scale`, from 0.1 to 2) or a fixed pixel size (`size`). If you set neither, the scale is 1. Do not put `default` in `view_layers`. It is always the first layer. There can be up to 31 extra layers.
 
 Run `phi types` to update the project name types. Give an entity or model a `view_layer` in its scene or prefab file, such as `"portal"`. A camera with `"layers": ["default"]` draws only entities on the default layer. Without a layer list, the camera draws all layers. Scripts can set camera and layer data with `get(TextureCamera2D)`, `get(TextureCamera3D)` or `get(ViewLayer)`. See [view layers](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#view-layers).
