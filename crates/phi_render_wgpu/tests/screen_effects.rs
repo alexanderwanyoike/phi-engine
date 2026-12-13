@@ -137,3 +137,19 @@ fn an_invalid_screen_shader_keeps_the_previous_colour_and_reports_its_file() {
     frame.screen_effects.clear();
     assert_eq!(centre(&mut renderer, &frame), actual);
 }
+
+#[test]
+fn a_screen_effect_follows_the_full_scene_size_after_a_small_resize() {
+    let mut renderer = HeadlessRenderer::new_with_level(64, 64, Some(RenderLevel::Full)).unwrap();
+    let frame = scene(
+        &[("before-tonemap", "return vec4<f32>(1.,0.,0.,1.);")],
+        true,
+    );
+    for size in [64, 2, 48] {
+        renderer.resize(size, size).unwrap();
+        let image = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(image
+            .chunks_exact(4)
+            .all(|pixel| pixel[0] > 150 && pixel[1] < 12));
+    }
+}
