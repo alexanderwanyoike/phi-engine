@@ -22,9 +22,9 @@ fn shadow_settings_reject_values_outside_the_supported_range() {
 }
 
 #[test]
-fn a_patch_changes_each_of_the_seven_graphics_settings() {
+fn a_patch_changes_each_graphics_setting() {
     let expected = json!({
-        "msaa": 1, "fxaa": true, "shadow_quality": "low",
+        "msaa": 1, "fxaa": true, "cel_lighting": true, "shadow_quality": "low",
         "shadow_atlas_size": 2048, "max_shadowed_point_lights": 3,
         "max_shadowed_spot_lights": 2, "ambient_occlusion": "off"
     });
