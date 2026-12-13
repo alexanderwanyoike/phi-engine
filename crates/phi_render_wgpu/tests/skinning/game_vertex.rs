@@ -287,3 +287,7 @@ fn surface(input: SurfaceInput) -> Surface {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "skinned_hull.rs"]
+mod skinned_hull;
