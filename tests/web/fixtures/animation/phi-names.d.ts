@@ -29,5 +29,8 @@ declare module "phi-engine/game" {
     clips: {
       "assets/models/strip.glb": "Bend";
     };
+    bones: {
+      "assets/models/strip.glb": "Armature" | "Root" | "Tip" | "Strip";
+    };
   }
 }

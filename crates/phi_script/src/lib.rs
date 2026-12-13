@@ -6,6 +6,7 @@
 //! JavaScript engine of the page. Each target compiles one script host.
 
 mod animation_catalog;
+mod animation_layer_commands;
 mod asset_preload;
 mod asset_states;
 mod bridge;

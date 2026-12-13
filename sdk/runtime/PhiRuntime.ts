@@ -6,6 +6,8 @@ import type {
   AnimatorUpdateWire,
   AnimatorWire,
   PlayAnimationWire,
+  SetAnimationLayerWire,
+  StopAnimationWire,
 } from './AnimationWire';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { applyTransform2DValues } from '../scene/Transform2D';
@@ -618,6 +620,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   playAnimation(args: PlayAnimationWire): void {
     this.pendingCommands.push({ op: 'play_animation', ...args });
+  }
+
+  setAnimationLayer(args: SetAnimationLayerWire): void {
+    this.pendingCommands.push({ op: 'set_animation_layer', ...args });
+  }
+
+  stopAnimation(args: StopAnimationWire): void {
+    this.pendingCommands.push({ op: 'stop_animation', ...args });
   }
 
   preloadAssets(paths: readonly string[]): void {

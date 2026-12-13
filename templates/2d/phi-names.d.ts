@@ -30,5 +30,6 @@ declare module "phi-engine/game" {
     sounds:
       | "assets/sounds/shoot.wav";
     clips: Record<never, never>;
+    bones: Record<never, never>;
   }
 }

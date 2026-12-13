@@ -1,6 +1,9 @@
 use phi_asset::AssetServer;
 use phi_core::{Entity, EntityHashMap, World};
-use phi_scene::{animator_state, AnimationTarget, Animator, AnimatorState, BonePathId, SceneError};
+use phi_scene::{
+    animator_state, AnimationLayerState, AnimationTarget, Animator, AnimatorState, BonePathId,
+    Playback, SceneError,
+};
 use serde::Serialize;
 
 pub(crate) type AnimatorTargets = EntityHashMap<Vec<BonePathId>>;
@@ -15,15 +18,42 @@ pub struct WireAnimatorData {
     state: AnimatorState,
     /// The labelled asset identifies the same clip through different glTF scene aliases.
     clip_label: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    layers: Vec<WireLayer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     targets: Option<Vec<String>>,
 }
 
+#[derive(Debug, Serialize)]
+struct WireLayer {
+    #[serde(flatten)]
+    state: AnimationLayerState,
+    clip_label: Option<String>,
+}
+
+fn clip_label(world: &World, playback: &Playback) -> Option<String> {
+    playback
+        .main
+        .as_ref()
+        .and_then(|main| world.get_resource::<AssetServer>()?.path(main.clip))
+        .map(ToString::to_string)
+}
+
 impl WireAnimatorData {
     pub(crate) fn idle(state: &AnimatorState, paths: &[BonePathId]) -> Self {
+        let mut state = state.clone();
+        // An idle animator plays no clip, so its layers have no clip label.
+        let layers = std::mem::take(&mut state.layers)
+            .into_iter()
+            .map(|state| WireLayer {
+                state,
+                clip_label: None,
+            })
+            .collect();
         Self {
-            state: state.clone(),
+            state,
             clip_label: None,
+            layers,
             targets: Some(target_ids(paths)),
         }
     }
@@ -50,15 +80,20 @@ impl WireAnimatorData {
         let Some(animator) = world.get_component::<Animator>(entity) else {
             return Ok(None);
         };
-        let clip_label = animator
-            .base
-            .main
-            .as_ref()
-            .and_then(|main| world.get_resource::<AssetServer>()?.path(main.clip))
-            .map(ToString::to_string);
+        let mut state = animator_state(world, entity.to_u64())?;
+        // The wire sends the layers with their labels in place of the layers of the state.
+        let layers = std::mem::take(&mut state.layers)
+            .into_iter()
+            .zip(animator.layers())
+            .map(|(state, layer)| WireLayer {
+                state,
+                clip_label: clip_label(world, &layer.playback),
+            })
+            .collect();
         Ok(Some(Self {
-            state: animator_state(world, entity.to_u64())?,
-            clip_label,
+            state,
+            clip_label: clip_label(world, &animator.base),
+            layers,
             targets: paths.map(target_ids),
         }))
     }

@@ -2,10 +2,10 @@ import type { TextureCamera2D } from '../render/TextureCamera2D';
 import type { TextureCamera3D } from '../render/TextureCamera3D';
 import type { ViewLayer } from '../render/ViewLayer';
 import { Animator } from '../animation/Animator';
+import type { AnimationBus } from '../animation/AnimationBus';
 import type { AnimatorKey } from '../animation/AnimatorKey';
 import type { ModelPath } from '../assets/ModelPath';
 import type { AnimatorWire } from './AnimationWire';
-import type { EngineOutputBus } from './EngineOutputBus';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
@@ -303,12 +303,14 @@ export class RuntimeEntity implements Entity, TransformOwner {
     }
   }
 
-  [internal.syncAnimator](state: AnimatorWire, bus: Pick<EngineOutputBus, 'playAnimation'>): void {
+  [internal.syncAnimator](state: AnimatorWire, bus: AnimationBus): void {
     if (this.animator) this.animator[internal.updateAnimator](state);
     else this.animator = Animator[internal.createAnimator](this, state, bus);
   }
 
-  get<M extends ModelPath>(type: AnimatorKey<M>): Animator<M> | null;
+  get<M extends ModelPath, L extends string = never>(
+    type: AnimatorKey<M, L>,
+  ): Animator<M, L> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   get(type: EngineDataClass<EngineData> | AnimatorKey<string>): unknown {
     if (typeof type !== 'function') {
@@ -322,6 +324,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
           `get(Animator.of('${type.model}')) found the Animator of ${String(animator.model)}.`,
         );
       }
+      animator[internal.declareLayers](type[internal.layerBones]);
       return animator;
     }
     const data = this.#engineDataOf(type);

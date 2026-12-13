@@ -468,6 +468,52 @@ A clip can come from another model with matching bone name paths. Preload the cl
 animator.play('Wave', { from: 'assets/models/character-moves.glb', crossfade: 0.1 });
 ```
 
+### Play a clip on a part of the body
+
+A layer plays its own clip on some bones of a model, over the clip of the base. For example, a character can aim with its upper body while its legs walk. Declare the layers next to the model path. Each layer names one bone or more. It moves these bones and all the bones below them.
+
+```ts
+// scripts/player/luko-model.ts
+import { Animator } from 'phi-engine/animation';
+
+export const Luko = Animator.of('assets/models/characters/luko.glb', {
+  layers: { upperBody: { bones: ['Spine01'] } },
+});
+```
+
+```ts
+// scripts/player/luko-fire.ts
+import { Input, Press } from 'phi-engine/input';
+import { Component } from 'phi-engine/scene';
+
+import { Luko } from '@/player/luko-model';
+
+export class LukoFire extends Component {
+  override onFixedUpdate(): void {
+    const upperBody = this.entity.findChild('Body')?.get(Luko)?.layer('upperBody');
+    if (!upperBody) return;
+
+    if (Input.action('fire', Press.WasPressed)) {
+      upperBody.play('Fire', { crossfade: 0.05, time: 0 });
+    } else if (upperBody.finished) {
+      upperBody.stop({ crossfade: 0.15 });
+    }
+  }
+}
+```
+
+The script that plays `Run` on the base does not change. It does not know about the layer.
+
+- TypeScript checks each bone against the model. `BoneName<M>` in `phi-engine/animation` gives the bone names of model path `M` from `phi-names.d.ts`.
+- `layer(name)` gives the layer. TypeScript accepts only the names of the declaration. The engine gets the declared layers in the order of the declaration, up to the layer that you ask for. The last layer is on top. Declare all the layers of a model in one `Animator.of()`, because the order of two declarations depends on which script calls `get()` first. The engine does not remove a layer, so a reload that removes or moves a layer in the declaration keeps the old order until the scene loads again.
+- `play(clip, options)` on a layer has the same options and checks as `Animator.play`. The first clip of a layer fades in over the pose below by the crossfade.
+- `stop({ crossfade })` fades the layer out to the pose below. The default crossfade is 0, which removes the clip at once.
+- `weight` is from 0 to 1, and a new layer has a weight of 1. A weight of 0.5 gives a half mix of the layer clip and the pose below.
+- `name`, `bones`, `clip`, `clipFile`, `time`, `length`, `speed`, `loop` and `finished` give the state of the layer, as on the Animator.
+- A bone that the clip of a layer has no track for keeps the pose below.
+
+These calls give an error at the call: a declaration with no bones or with an empty name, a bone that the model does not have, a weight that is not from 0 to 1, a stop crossfade below 0, and the same wrong values as `play`. Two declarations of one layer with different bones give an error in `get()`. After a script reload with other bones, the first `layer()` call gives the layer the new bones. Rust also refuses a clip with no track for the bones of the layer. That error goes to the log.
+
 ### Attach an entity to a bone
 
 Bones are entities in the imported model tree. An entity can use its model's bone as a parent without a new animation API. For example, for a model with a bone named `Tip` below `Root`:
@@ -536,7 +582,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `ClipName` and `PlayOptions` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
@@ -694,7 +740,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, and model clip names. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names and the bone names of animated models. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -740,6 +786,9 @@ declare module "phi-engine/game" {
     clips: {
       "assets/models/hero.glb": "Idle" | "Walk";
     };
+    bones: {
+      "assets/models/hero.glb": "Armature" | "Hips" | "Spine" | "Head";
+    };
   }
 }
 ```
@@ -750,7 +799,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. A model file change updates the map. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -1124,7 +1173,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ### Animation data
 
-Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the ready clip names, lengths and track IDs when asset versions change. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. Protocol 33 adds the layers. The animator state has `layers`, from the bottom to the top, each with its name, bones, weight and clip state. The catalog gives the node names of each model in `bones`. The scripts send `set_animation_layer` and `stop_animation`, and `play_animation` has a `layer`, which is null for the base. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
 ### Render view data
 
