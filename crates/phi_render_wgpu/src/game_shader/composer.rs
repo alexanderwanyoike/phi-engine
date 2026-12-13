@@ -2,7 +2,7 @@
 
 use std::error::Error as _;
 
-use super::{ComposedShader, DepthPass, FrameInputs, ShaderUse};
+use super::{ComposedShader, DepthPass, ShaderSymbols, ShaderUse};
 use phi_render::ShaderError;
 use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
@@ -12,31 +12,6 @@ use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
 use super::diagnostics::{syntax_error, ShaderDiagnostics};
 use super::engine_modules::{module_path, ShaderResolver};
 use super::hooks::{GameHook, GameHooks};
-
-impl FrameInputs {
-    fn reflect(module: &naga::Module, info: &naga::valid::ModuleInfo) -> Self {
-        let mut inputs = Self::default();
-        for (index, entry) in module.entry_points.iter().enumerate() {
-            if entry.stage != naga::ShaderStage::Fragment {
-                continue;
-            }
-            for (id, global) in module.global_variables.iter() {
-                let Some(binding) = global.binding else {
-                    continue;
-                };
-                if binding.group != 0 || info.get_entry_point(index)[id].is_empty() {
-                    continue;
-                }
-                match binding.binding {
-                    1 => inputs.depth = true,
-                    2 => inputs.normals = true,
-                    _ => {}
-                }
-            }
-        }
-        inputs
-    }
-}
 
 fn active_syntax(
     shader: &GameShaderSource,
@@ -116,22 +91,10 @@ pub fn compose_game_shader(
             "Basic uses the built-in material",
         ));
     }
-    let (skinned, template, fragment, shadow_depth) = match use_ {
-        ShaderUse::Screen => (false, "screen", Some("fs_screen"), false),
-        ShaderUse::Forward { skinned } | ShaderUse::Pass { skinned } => (
-            skinned,
-            "forward",
-            Some(crate::pass_3d::MESH_FORWARD_FRAGMENT),
-            false,
-        ),
-        ShaderUse::Depth {
-            pass: DepthPass::Shadow,
-            skinned,
-        } => (skinned, "depth", None, true),
-        ShaderUse::Depth {
-            pass: DepthPass::AmbientOcclusion,
-            skinned,
-        } => (skinned, "depth", Some("fs_ao_prepass"), false),
+    let (skinned, template, shadow_depth) = match use_ {
+        ShaderUse::Screen => (false, "screen", false),
+        ShaderUse::Forward { skinned } | ShaderUse::Pass { skinned } => (skinned, "forward", false),
+        ShaderUse::Depth { skinned, pass } => (skinned, "depth", pass == DepthPass::Shadow),
     };
     let mut features = wesl::Features::new();
     features.set("full_level", level == RenderLevel::Full);
@@ -176,34 +139,22 @@ pub fn compose_game_shader(
         wgsl = composed.syntax.to_string();
         (module, info) = checked_module(&wgsl, map, &diagnostics)?;
     }
-    let material_layout = material_layout(&module, map, &diagnostics)?;
-    Ok(ComposedShader {
-        frame_inputs: if screen {
-            FrameInputs::reflect(&module, &info)
-        } else {
-            FrameInputs::default()
-        },
-        wgsl,
-        material_layout,
-        active_textures: crate::material_reflection::active_material_textures(
-            &module, &info, fragment,
-        ),
-        vertex_reads: crate::material_reflection::active_material_textures(&module, &info, None),
-        declares_vertex_hook,
-    })
-}
-
-fn material_layout(
-    module: &naga::Module,
-    map: Option<&BasicSourceMap>,
-    diagnostics: &ShaderDiagnostics<'_>,
-) -> Result<MaterialShaderLayout, ShaderError> {
     let game = module_path("game", &["material"]);
-    crate::material_reflection::material_layout(module, |name| {
-        let declaration = map?.item(name)?;
-        (declaration.path == game).then_some(declaration.name.as_str())
-    })
-    .map_err(|error| diagnostics.declaration_error(&error.declaration, None, error.message))
+    let names = module
+        .global_variables
+        .iter()
+        .filter_map(|(_, variable)| {
+            let name = variable.name.as_deref()?;
+            let declaration = map?.item(name)?;
+            (declaration.path == game).then(|| (name.to_owned(), declaration.name.clone()))
+        })
+        .collect();
+    let symbols = ShaderSymbols {
+        names,
+        declares_vertex_hook,
+    };
+    ComposedShader::reflect(wgsl, symbols, use_, &module, &info)
+        .map_err(|error| diagnostics.declaration_error(&error.declaration, None, error.message))
 }
 
 fn checked_module(

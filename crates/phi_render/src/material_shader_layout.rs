@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 /// Parameter locations in a validated game shader.
-#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct MaterialShaderLayout {
     pub uniform_size: u32,
     pub params: BTreeMap<String, MaterialParamSlot>,
@@ -18,7 +18,7 @@ impl MaterialShaderLayout {
     pub const SAMPLER_BINDING: u32 = 15;
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaterialParamSlot {
     Uniform {
         offset: u32,
@@ -29,7 +29,7 @@ pub enum MaterialParamSlot {
     },
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaterialUniformType {
     F32,
     I32,

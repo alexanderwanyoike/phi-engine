@@ -9,8 +9,8 @@ use crate::names_file_error::NamesFileError;
 
 #[derive(Debug, Error)]
 pub enum WebBuildError {
-    #[error("could not write the shader layout: {0}")]
-    ShaderLayout(#[source] serde_json::Error),
+    #[error("could not write the shader index: {0}")]
+    ShaderIndex(#[source] serde_json::Error),
     #[error(transparent)]
     Shader(#[from] phi_engine::render::ShaderError),
     #[error(transparent)]

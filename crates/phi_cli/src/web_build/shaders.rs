@@ -32,7 +32,7 @@ pub(super) fn compose(
         }
     }
     let mut files = BTreeMap::new();
-    let mut layouts = BTreeMap::new();
+    let mut indices = BTreeMap::new();
     for (path, kind) in uses {
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
@@ -43,12 +43,12 @@ pub(super) fn compose(
                     web_shader::source_path(file, usage.name(), level),
                     code.wgsl().to_owned(),
                 );
-                layouts
-                    .entry(web_shader::layout_path(file, level))
+                indices
+                    .entry(web_shader::index_path(file, level))
                     .or_insert_with(BTreeMap::new)
                     .insert(
                         usage.name(),
-                        serde_json::to_value(code).map_err(WebBuildError::ShaderLayout)?,
+                        serde_json::to_value(code.symbols()).map_err(WebBuildError::ShaderIndex)?,
                     );
                 Ok(())
             };
@@ -84,10 +84,10 @@ pub(super) fn compose(
             }
         }
     }
-    for (path, metadata) in layouts {
+    for (path, metadata) in indices {
         files.insert(
             path,
-            serde_json::to_string(&metadata).map_err(WebBuildError::ShaderLayout)?,
+            serde_json::to_string(&metadata).map_err(WebBuildError::ShaderIndex)?,
         );
     }
     Ok(files)

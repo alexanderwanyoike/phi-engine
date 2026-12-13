@@ -10,7 +10,7 @@ fn level_name(level: RenderLevel) -> &'static str {
     }
 }
 
-pub fn layout_path(file: &str, level: RenderLevel) -> String {
+pub fn index_path(file: &str, level: RenderLevel) -> String {
     format!("composed/{file}.{}.json", level_name(level))
 }
 

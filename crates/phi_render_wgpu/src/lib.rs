@@ -24,7 +24,7 @@ mod joint_buffer;
 mod lighting_bindings;
 mod local_light_gpu;
 mod material_bindings;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod material_reflection;
 mod mesh_draw;
 mod mesh_store;
