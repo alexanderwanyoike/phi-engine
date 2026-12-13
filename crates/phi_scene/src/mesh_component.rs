@@ -176,7 +176,9 @@ impl Mesh3D {
                         .unwrap_or(&RenderTextures::default()),
                 )
             })?
-            .try_map_file(|handle| MaterialPath::from_runtime(handle, server))?;
+            .try_map_file(|handle| {
+                MaterialPath::from_runtime(handle, server).map(crate::MeshMaterialChoice::File)
+            })?;
         Ok(MeshFile {
             source,
             material: material.with_params(None),
@@ -190,6 +192,13 @@ impl Mesh3D {
         entity: Entity,
     ) -> Result<MeshFile, SceneError> {
         let mut file = self.to_file(world)?;
+        if file.material.file.is_none()
+            && world
+                .get_component::<crate::StandardMaterial>(entity)
+                .is_some()
+        {
+            file.material.file = Some(crate::MeshMaterialChoice::Standard);
+        }
         if let Some(params) = world.get_component::<MeshMaterialParams>(entity) {
             let values = params.to_file(world, self.material.file)?;
             file.material.params = (!values.is_empty()).then_some(values);

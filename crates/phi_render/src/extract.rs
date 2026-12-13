@@ -40,15 +40,26 @@ impl FrameDesc {
         let camera_3d = resource_or_default::<Camera3D>(world);
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
-        let (meshes, joint_matrices) = meshes(world, transform_3d, &assets);
+        let (mut meshes, joint_matrices) = meshes(world, transform_3d, &assets);
+        let default = world.get_resource::<phi_scene::DefaultMaterial>();
         let material_params = meshes
-            .iter()
+            .iter_mut()
             .filter_map(|mesh| {
                 let entity = mesh.entity?;
-                let file = mesh.material.file?;
+                let selected = mesh.material.file;
+                if selected.is_none() {
+                    let default = default?;
+                    if world
+                        .get_component::<phi_scene::StandardMaterial>(entity)
+                        .is_some()
+                    {
+                        return None;
+                    }
+                    mesh.material.file = Some(default.0);
+                }
                 let params = world
                     .get_component::<phi_scene::MeshMaterialParams>(entity)?
-                    .for_file(Some(file))?;
+                    .for_file(selected)?;
                 (!params.is_empty()).then(|| (entity, params.clone()))
             })
             .collect();

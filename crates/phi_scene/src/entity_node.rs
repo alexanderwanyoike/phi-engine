@@ -83,6 +83,7 @@ impl EntityNode {
                 mesh.material
                     .file
                     .as_ref()
+                    .and_then(crate::MeshMaterialChoice::path)
                     .map(|path| path.asset_path().clone())
             }))
             .chain(self.mesh3d.iter().flat_map(|mesh| {
@@ -283,6 +284,12 @@ impl EntityNode {
             world.insert_component(entity, camera);
         }
         if let Some(mesh) = &self.mesh3d {
+            if matches!(
+                mesh.material.file,
+                Some(crate::MeshMaterialChoice::Standard)
+            ) {
+                world.insert_component(entity, crate::StandardMaterial);
+            }
             let (mesh, params) = meshes.resolve(
                 mesh,
                 images,

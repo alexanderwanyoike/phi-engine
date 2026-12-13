@@ -298,6 +298,9 @@ impl LoadedProject {
         &self,
         mut check: impl FnMut(&str, BTreeSet<AssetPath>) -> Result<(), ProjectError>,
     ) -> Result<(), ProjectError> {
+        if let Some(path) = &self.manifest.render.default_material {
+            check(MANIFEST_FILE, [path.asset_path().clone()].into())?;
+        }
         for (scene_path, scene) in &self.scenes {
             let paths = scene
                 .asset_paths(&self.prefabs)
@@ -545,10 +548,22 @@ impl LoadedProject {
                 }
             }
         }
-        let paths = self
+        let mut paths = self
             .entry_scene()?
             .asset_paths(&self.prefabs)
             .map_err(|error| prefab_error(&self.manifest.project.entry_scene, error))?;
+        if let Some(path) = &self.manifest.render.default_material {
+            paths.insert(path.asset_path().clone());
+            let file = app
+                .world
+                .resource_or_default::<AssetServer>()
+                .load(&path.asset_path().to_string())
+                .map_err(|error| ProjectError::ScenePlacement {
+                    scene: MANIFEST_FILE.to_owned(),
+                    source: SceneError::from(error),
+                })?;
+            app.insert_resource(phi_scene::DefaultMaterial(file));
+        }
         app.world.resource_or_default::<AssetServer>().hold(paths);
         Ok(app)
     }

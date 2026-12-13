@@ -23,6 +23,7 @@ struct PreparedSkin {
 
 impl PreparedModel {
     fn new(world: &mut World, path: &ModelPath) -> Result<Self, SceneError> {
+        let default = world.get_resource::<crate::DefaultMaterial>().copied();
         let textures = world
             .get_resource::<RenderTextures>()
             .cloned()
@@ -80,6 +81,9 @@ impl PreparedModel {
                     }
                     None => Material3D::gltf_default(),
                 };
+                if let Some(default) = default {
+                    crate::prepared_meshes::check_blend(server, default.0, material.alpha_mode)?;
+                }
                 primitives.push(Mesh3D {
                     source: MeshSource3D::Asset(mesh),
                     material,

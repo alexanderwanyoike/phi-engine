@@ -4,7 +4,7 @@ use phi_asset::Handle;
 use phi_core::Color;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{GameMaterial, MaterialParams, MaterialPath, TextureFileLink, TextureLink};
+use crate::{GameMaterial, MaterialParams, MeshMaterialChoice, TextureFileLink, TextureLink};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -87,7 +87,7 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
 pub type Material3D<C = Color> = Material<C, TextureLink, Handle<GameMaterial>>;
 /// A scene or prefab material with project paths or render texture names for its maps.
 pub type MaterialFile =
-    Material<Color, TextureFileLink, MaterialPath, MaterialParams<TextureFileLink>>;
+    Material<Color, TextureFileLink, MeshMaterialChoice, MaterialParams<TextureFileLink>>;
 
 impl<C, T, F, P> Material<C, T, F, P> {
     /// Each present map with its file field name.

@@ -154,7 +154,7 @@ pub use keyframes::Keyframes;
 pub use layer_names::{LayerNames, LayerNamesError};
 pub use material_3d::{AlphaMode, Material, MaterialFile, TextureMapping};
 pub use material_params::{MaterialParamValue, MaterialParams};
-pub use material_path::MaterialPath;
+pub use material_path::{DefaultMaterial, MaterialPath, MeshMaterialChoice, StandardMaterial};
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};
 pub use mesh_material::MeshMaterialParams;
