@@ -70,16 +70,15 @@ impl CpuRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), CpuRenderError> {
-        for mesh in &frame.meshes {
-            if let Some(material) = mesh
-                .material
-                .file
-                .and_then(|handle| frame.assets.materials.get(handle))
-            {
-                if !self.reported_materials.contains(material.path()) {
-                    tracing::info!("Basic draws {} with its built-in values", material.path());
-                    self.reported_materials.insert(material.path().clone());
-                }
+        let files = frame
+            .meshes
+            .iter()
+            .filter_map(|mesh| mesh.material.file)
+            .chain(frame.screen_effects.iter().copied());
+        for material in files.filter_map(|handle| frame.assets.materials.get(handle)) {
+            if !self.reported_materials.contains(material.path()) {
+                tracing::info!("Basic draws {} with its built-in values", material.path());
+                self.reported_materials.insert(material.path().clone());
             }
         }
         self.images.prepare(&frame.assets.images);
