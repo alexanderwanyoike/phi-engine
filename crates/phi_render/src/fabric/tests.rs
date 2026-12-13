@@ -45,6 +45,34 @@ fn collar_tracks_every_frame_even_above_the_solver_rate() {
 }
 
 #[test]
+fn stopping_reversing_and_landing_keep_the_panel_attached() {
+    for hz in [30, 60, 120, 144] {
+        let dt = 1.0 / hz as f32;
+        let mut points = strip();
+        let mut panel = Panel::new(&points, &[]);
+        for velocity in [
+            -6.0 * Vec3::Z,
+            Vec3::ZERO,
+            6.0 * Vec3::Z,
+            -5.0 * Vec3::Y,
+            Vec3::ZERO,
+        ] {
+            for _ in 0..hz / 2 {
+                for point in &mut points {
+                    *point += velocity * dt;
+                }
+                panel.step(&points, dt, &[]);
+                assert_eq!(panel.pos[..PIN], points[..PIN]);
+                for i in 90..93 {
+                    let span = panel.pos[i].distance(points[i % 3]);
+                    assert!(span < 0.85, "{hz} Hz, {velocity:?}, span {span}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn windless_tips_settle_then_lag_a_moving_collar() {
     let mut points = strip();
     let mut panel = Panel::new(&points, &[]);
