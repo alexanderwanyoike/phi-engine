@@ -201,3 +201,48 @@ impl CpuRenderer {
 fn alloc_picture(width: u32, height: u32) -> Result<Pixmap, CpuRenderError> {
     Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_asset::{AssetServer, MemoryReader};
+    use phi_core::World;
+    use phi_render::RenderAssets;
+    use phi_scene::GameMaterialLoader;
+    use std::sync::Arc;
+
+    #[test]
+    fn basic_skips_screen_shaders_and_reports_each_file_once() {
+        let reader = MemoryReader::default();
+        reader
+            .insert(
+                "assets/tone.mat",
+                br#"{"kind":"screen","shader":"assets/tone.wesl"}"#.to_vec(),
+            )
+            .unwrap();
+        reader.insert("assets/tone.wesl", Vec::new()).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GameMaterialLoader);
+        let mut frame = FrameDesc::extract(&World::new());
+        let mut renderer = CpuRenderer::new(32, 32).unwrap();
+        renderer.render(&frame, None).unwrap();
+        let plain = renderer.rgba().to_vec();
+        let file = server.load("assets/tone.mat").unwrap();
+        server
+            .wait_ready(
+                &[AssetPath::new("assets/tone.mat").unwrap()],
+                Duration::from_secs(2),
+            )
+            .unwrap();
+        frame.screen_effects.push(file);
+        frame.assets = Arc::new(RenderAssets {
+            materials: server.assets(),
+            ..Default::default()
+        });
+        for _ in 0..2 {
+            renderer.render(&frame, None).unwrap();
+            assert_eq!(renderer.rgba(), plain);
+            assert_eq!(renderer.reported_materials.len(), 1);
+        }
+    }
+}
