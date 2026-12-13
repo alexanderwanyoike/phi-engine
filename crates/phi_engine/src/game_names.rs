@@ -140,21 +140,33 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
-        push_model_names(&mut text, "clips", &self.clips);
-        push_model_names(&mut text, "bones", &self.bones);
+        // Concrete iterators: a generic `&'a N: IntoIterator` bound overflows rustc on macOS.
+        let clips = self
+            .clips
+            .iter()
+            .map(|(model, names)| (model, names.iter()));
+        push_model_names(&mut text, "clips", clips);
+        let bones = self
+            .bones
+            .iter()
+            .map(|(model, names)| (model, names.iter()));
+        push_model_names(&mut text, "bones", bones);
         text.push_str(FOOTER);
         text
     }
 }
 
 /// Writes a map from each model path to a union of its names.
-fn push_model_names<'a, N>(text: &mut String, kind: &str, models: &'a BTreeMap<String, N>)
-where
-    &'a N: IntoIterator<Item = &'a String>,
+fn push_model_names<'a, N>(
+    text: &mut String,
+    kind: &str,
+    models: impl ExactSizeIterator<Item = (&'a String, N)>,
+) where
+    N: Iterator<Item = &'a String>,
 {
     text.push_str("    ");
     text.push_str(kind);
-    if models.is_empty() {
+    if models.len() == 0 {
         text.push_str(": Record<never, never>;\n");
         return;
     }
