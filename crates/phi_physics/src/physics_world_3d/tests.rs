@@ -15,6 +15,8 @@ fn physics_candidates_exclude_scenery_and_visit_each_body_once() {
     let body = world.spawn();
     let character = world.spawn();
     let collider = world.spawn();
+    let standalone = world.spawn();
+    world.insert_component(standalone, CharacterBody::default());
     world.insert_component(body, Body::default());
     world.insert_component(character, CharacterBody::default());
     world.insert_component(collider, Collider3D::default());
@@ -22,7 +24,7 @@ fn physics_candidates_exclude_scenery_and_visit_each_body_once() {
     world.insert_component(character, Body::default());
     let mut candidates: Vec<_> = super::body_candidates(&world).collect();
     candidates.sort_by_key(|entity| entity.index);
-    assert_eq!(candidates, [body, character, collider]);
+    assert_eq!(candidates, [body, character, collider, standalone]);
 }
 
 #[test]
