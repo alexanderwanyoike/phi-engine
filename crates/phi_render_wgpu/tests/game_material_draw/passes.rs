@@ -2,6 +2,7 @@ use super::*;
 use phi_render::RenderAssets;
 use std::sync::Arc;
 
+const SECOND: &str = "assets/shaders/other.wesl";
 const PASS: &str = "assets/shaders/hull.wesl";
 const HULL: &str = include_str!("hull.wesl");
 
@@ -13,6 +14,13 @@ fn frame(base: &str, params: Value, passes: Value) -> FrameDesc {
         .unwrap();
     reader.insert(SHADER, base.as_bytes().to_vec()).unwrap();
     reader.insert(PASS, HULL.as_bytes().to_vec()).unwrap();
+    reader
+        .insert(
+            SECOND,
+            HULL.replace("params.tint.rgb", "params.tint.bgr")
+                .into_bytes(),
+        )
+        .unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GameMaterialLoader);
     let file = server.load::<GameMaterial>(MATERIAL).unwrap();
@@ -85,4 +93,22 @@ struct Params { width: vec2<f32> }
         assert!(error.message.contains(text), "{error}");
     }
     assert!(sample(&pixels, WIDTH / 2 - 32)[0] > 120);
+}
+
+#[test]
+fn equal_depth_hulls_draw_in_file_order() {
+    let first = json!({"shader":PASS,"cull":"front"});
+    let second = json!({"shader":SECOND,"cull":"front"});
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut draw = |passes| {
+            let scene = frame(GREEN, json!({"width":15,"tint":[2,0,0,1]}), passes);
+            renderer.render_to_rgba8(&scene, None).unwrap()
+        };
+        let red = draw(json!([first]));
+        let blue = draw(json!([second]));
+        assert!(red != blue);
+        assert!(draw(json!([first, second])) == red);
+        assert!(draw(json!([second, first])) == blue);
+    }
 }
