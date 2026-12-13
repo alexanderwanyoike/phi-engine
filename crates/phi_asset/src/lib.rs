@@ -25,4 +25,4 @@ pub use path::{AssetKind, AssetPath, AssetPathError};
 pub use plugin::{sync_loading_pause, AssetPlugin};
 pub use project_path::{ProjectPath, ProjectPathError};
 pub use reader::{FileReader, MemoryReader, ReadResult};
-pub use server::{AssetListing, AssetServer};
+pub use server::{AssetListing, AssetRevision, AssetServer};

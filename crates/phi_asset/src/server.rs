@@ -5,6 +5,7 @@ mod wait;
 
 use std::any::TypeId;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 
 use crate::job::{self, Completion, DependencyJob, Job, Loader};
@@ -27,8 +28,23 @@ pub struct AssetListing {
     pub state: LoadState,
 }
 
+/// Identifies a server and the state of its asset entries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AssetRevision {
+    server: u64,
+    changes: u64,
+}
+
+impl AssetRevision {
+    /// Per-path versions are comparable only within one server.
+    pub fn same_server(self, other: Self) -> bool {
+        self.server == other.server
+    }
+}
+
 /// One identity for every asset path, independent of the source of the bytes.
 pub struct AssetServer {
+    revision: AssetRevision,
     reader: Box<dyn FileReader>,
     entries: BTreeMap<AssetPath, Entry>,
     paths: Vec<AssetPath>,
@@ -51,8 +67,13 @@ impl Default for AssetServer {
 
 impl AssetServer {
     pub fn new(reader: impl FileReader) -> Self {
+        static NEXT_SERVER: AtomicU64 = AtomicU64::new(0);
         let (send, receive) = mpsc::channel();
         Self {
+            revision: AssetRevision {
+                server: NEXT_SERVER.fetch_add(1, Ordering::Relaxed),
+                changes: 0,
+            },
             reader: Box::new(reader),
             entries: BTreeMap::new(),
             paths: Vec::new(),
@@ -66,6 +87,11 @@ impl AssetServer {
             send,
             receive,
         }
+    }
+
+    /// Changes when paths, load states or decoded values change, even across server replacement.
+    pub fn revision(&self) -> AssetRevision {
+        self.revision
     }
 
     pub fn add_loader(&mut self, loader: impl AssetLoader) {
@@ -114,6 +140,7 @@ impl AssetServer {
             return Ok(entry.id);
         }
         let id = u32::try_from(self.paths.len()).map_err(|_| AssetPathError::NoFreeHandle)?;
+        self.revision.changes += 1;
         self.paths.push(path.clone());
         self.entries.insert(
             path.clone(),
@@ -199,6 +226,7 @@ impl AssetServer {
     }
 
     fn start(&mut self, file: AssetPath) {
+        self.revision.changes += 1;
         let Some(loader) = self
             .loaders
             .get(&file.extension().to_ascii_lowercase())
@@ -355,6 +383,7 @@ impl AssetServer {
     }
 
     fn apply(&mut self, context: LoadContext) {
+        self.revision.changes += 1;
         let file = context.path;
         let mut parts = context.parts;
         for warning in context.warnings {
@@ -423,6 +452,7 @@ impl AssetServer {
     }
 
     fn fail_file(&mut self, file: &AssetPath, error: AssetError) {
+        self.revision.changes += 1;
         tracing::error!(path = %file, %error);
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {
@@ -434,6 +464,7 @@ impl AssetServer {
     fn fail(&mut self, path: &AssetPath, error: AssetError) {
         tracing::error!(%path, %error);
         if let Some(entry) = self.entries.get_mut(path) {
+            self.revision.changes += 1;
             entry.state = LoadState::Failed(error);
         }
     }
