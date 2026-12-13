@@ -38,6 +38,17 @@ fn assert_scripts_succeeded(app: &App) {
 }
 
 #[test]
+fn an_unread_child_pose_does_not_allocate_a_script_snapshot() {
+    let (mut app, _, _) = start(
+        "ReadWorld",
+        Transform2D::default(),
+        Transform3D::from_xyz(7654.0, 0.0, 0.0),
+    );
+    app.step_frames(2, 1.0 / 60.0);
+    assert_scripts_succeeded(&app);
+}
+
+#[test]
 fn each_fixed_step_reads_the_child_at_the_start_of_its_phase() {
     let (mut app, root, _) = start(
         "ReadWorld",

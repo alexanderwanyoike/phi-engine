@@ -15,12 +15,19 @@ registerComponents({ DestroyAfterWorldMove, MoveChild, ObserveExternalTree, Read
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;
+const freeze = Object.freeze;
+let unusedSnapshots = 0;
+Object.freeze = (value) => {
+  if (value?.position?.x === 7654 && value.scale && value.rotation) unusedSnapshots += 1;
+  return freeze(value);
+};
 bridge.__phiStep = (payload) => {
   const { local_transforms: applied, last_step_failed: retry } = JSON.parse(payload) as {
     local_transforms: { id: number }[];
     last_step_failed: boolean;
   };
   const result = step(payload);
+  if (unusedSnapshots) throw new Error('Built a world snapshot no component read');
   if (retry) return result;
   const commands = JSON.parse(result) as { op: string; id?: number }[];
   for (const { id } of applied) {
