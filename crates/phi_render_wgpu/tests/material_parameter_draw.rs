@@ -184,3 +184,45 @@ fn surface(input: SurfaceInput) -> Surface {
         );
     }
 }
+
+#[test]
+fn an_image_used_only_by_a_screen_shader_reaches_the_gpu() {
+    let reader = MemoryReader::default();
+    let path = "assets/images/only.png";
+    write_texture(&reader, path, [0, 255, 0, 255, 0, 255, 0, 255]);
+    reader.insert(MATERIAL,json!({"kind":"screen","stage":"after-tonemap","shader":SHADER,"params":{"paintMap":path}}).to_string().into_bytes()).unwrap();
+    reader
+        .insert(
+            SHADER,
+            br#"
+import phi::screen::ScreenInput;
+@group(3) @binding(11) var paint_map: texture_2d<f32>;
+fn screen(s: ScreenInput) -> vec4<f32> {
+    return textureLoad(paint_map,vec2<i32>(0),0);
+}
+"#
+            .to_vec(),
+        )
+        .unwrap();
+    let scene: SceneDocument =
+        serde_json::from_value(json!({"version":20,"environment":{"screen_effects":[MATERIAL]}}))
+            .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold(scene.asset_paths(&PrefabLibrary::default()).unwrap());
+    server.complete_held().unwrap();
+    load_scene_into_world(&mut app.world, &scene).unwrap();
+    let frame = FrameDesc::extract(&app.world);
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert_eq!(
+            sample(&pixels, WIDTH / 2),
+            [0, 255, 0],
+            "{level:?} {:?}",
+            renderer.material_states()
+        );
+    }
+}
