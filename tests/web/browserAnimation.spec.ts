@@ -1,31 +1,23 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, openTestPage, test } from './fixtures';
+import { expect, test } from './fixtures';
+import {
+  differingPixels,
+  type FixtureLevel,
+  type ModelFixture,
+  openModelFixture,
+} from './modelFixture';
 import { decodePng, type Pixels } from './pngPixels';
-import type { GameFiles } from './testPage';
 
-const build = join(import.meta.dirname, 'page/animation-build');
-const fixture = join(import.meta.dirname, 'fixtures/animation');
-const asset = 'assets/models/strip.glb';
-const scene = 'scenes/main.scn';
+const animation: ModelFixture = {
+  build: join(import.meta.dirname, 'page/animation-build'),
+  folder: join(import.meta.dirname, 'fixtures/animation'),
+  asset: 'assets/models/strip.glb',
+  scene: 'scenes/main.scn',
+};
 
 test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
-
-const differingPixels = (a: Pixels, b: Pixels, tolerance: number): number => {
-  expect([a.width, a.height]).toEqual([b.width, b.height]);
-  let count = 0;
-  for (let i = 0; i < a.data.length; i += 4) {
-    if (
-      Math.abs(a.data[i] - b.data[i]) > tolerance ||
-      Math.abs(a.data[i + 1] - b.data[i + 1]) > tolerance ||
-      Math.abs(a.data[i + 2] - b.data[i + 2]) > tolerance
-    ) {
-      count += 1;
-    }
-  }
-  return count;
-};
 
 const expectBothModelsAndMount = ({ data, width }: Pixels): void => {
   let greenLeft = 0;
@@ -44,28 +36,8 @@ const expectBothModelsAndMount = ({ data, width }: Pixels): void => {
   expect(orange).toBeGreaterThan(300);
 };
 
-const compareClipPose = async (page: Page, level: 'standard' | 'basic'): Promise<void> => {
-  const levels: unknown = JSON.parse(
-    await readFile(join(fixture, 'reference-levels.json'), 'utf8'),
-  );
-  expect(levels).toEqual({ standard: 'standard', basic: 'basic' });
-  const reference = await readFile(join(fixture, `reference-${level}.png`));
-  const model = await readFile(join(build, 'game', asset));
-  expect(model.equals(await readFile(join(fixture, asset)))).toBe(true);
-  const files: GameFiles = {
-    manifest: await readFile(join(build, 'game/phi.toml'), 'utf8'),
-    assets: [asset],
-    scenes: { [scene]: await readFile(join(build, 'game', scene), 'utf8') },
-    prefabs: {},
-  };
-
-  await page.route(`**/game/${asset}`, (route) =>
-    route.fulfill({ body: model, contentType: 'model/gltf-binary' }),
-  );
-  await page.route('**/build/game/scripts.js', (route) =>
-    route.fulfill({ path: join(build, 'game/scripts.js'), contentType: 'text/javascript' }),
-  );
-  await openTestPage(page, { hooks: true, basic: level === 'basic' });
+const compareClipPose = async (page: Page, level: FixtureLevel): Promise<void> => {
+  const { files, reference } = await openModelFixture(page, animation, level);
   const actual = await page.evaluate(
     async ({ gameFiles, basic }) => {
       const { canvas } = window.phi;
