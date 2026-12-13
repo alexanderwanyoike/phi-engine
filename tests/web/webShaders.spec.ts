@@ -10,6 +10,17 @@ test('Standard loads only its compiled shaders and draws the mesh and screen eff
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await page.goto('/shader-build/index.html?play&level=standard');
   await expect(page.locator('canvas')).toBeFocused();
+  // WebGL validation can report an error after the first frame.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(page.locator('#error')).toBeHidden();
+  expect(requests.filter((path) => path.endsWith('.wasm'))).toEqual([
+    '/shader-build/phi_web_bg.wasm',
+  ]);
   const image = await captureCanvas(page);
   await test.info().attach('Standard', { body: image, contentType: 'image/png' });
   const { data, width, height } = await decodePng(page, image);
@@ -17,7 +28,10 @@ test('Standard loads only its compiled shaders and draws the mesh and screen eff
   expect(data[centre]).toBeGreaterThan(180);
   expect(data[centre + 1]).toBeLessThan(30);
   expect(data[centre + 2]).toBeLessThan(30);
-  expect(Array.from(data.subarray(0, 3))).toEqual([0, 0, 255]);
+  const sky = 4 * (Math.floor(height / 4) * width + Math.floor(width / 4));
+  expect(data[sky]).toBeLessThan(12);
+  expect(data[sky + 1]).toBeLessThan(12);
+  expect(data[sky + 2]).toBeGreaterThan(243);
   const files = requests.filter((path) => path.endsWith('.wgsl'));
   for (const suffix of [
     'paint.wesl.forward',
