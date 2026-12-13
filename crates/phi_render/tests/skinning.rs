@@ -7,6 +7,85 @@ use phi_render::{FrameDesc, LightList};
 use phi_scene::{Mesh, Mesh3D, PointLight, SkinnedMesh3D};
 
 #[test]
+fn two_fabric_panels_deform_the_bounds_and_reset_all_joints_on_teleport() {
+    use phi_core::App;
+    use phi_render::RenderPlugin;
+    use phi_scene::ScenePlugin;
+    use serde_json::json;
+
+    let (mut gltf, mut bytes) = posed_strip::mesh::skinned_mesh();
+    let mut nodes = vec![gltf["nodes"][0].clone()];
+    let mut binds = Vec::new();
+    let mut positions = Vec::new();
+    for panel in 0..2 {
+        for i in 0..93 {
+            let p = Vec3::new(
+                panel as f32 + (i % 3) as f32 * 0.04,
+                1.0,
+                (i / 3) as f32 * (0.025 + panel as f32 * 0.01),
+            );
+            nodes.push(json!({"name": format!("Fabric_{panel}_{i}"), "translation": p.to_array()}));
+            binds.extend(Mat4::from_translation(-p).to_cols_array());
+            positions.push(p);
+        }
+    }
+    gltf["nodes"] = json!(nodes);
+    gltf["scenes"][0]["nodes"] = json!((0..187).collect::<Vec<_>>());
+    gltf["skins"][0] = json!({"joints": (1..187).collect::<Vec<_>>(), "inverseBindMatrices": 5});
+    let start = |i: usize| gltf["bufferViews"][i]["byteOffset"].as_u64().unwrap() as usize;
+    let joints = start(3);
+    let weights = start(4);
+    let bind_offset = start(5);
+    for (v, j) in [0_u16, 2, 45, 47, 90, 92, 93, 95, 138, 140, 183, 185]
+        .into_iter()
+        .enumerate()
+    {
+        let offset = joints + v * 8;
+        bytes[offset..offset + 8].fill(0);
+        bytes[offset..offset + 2].copy_from_slice(&j.to_le_bytes());
+        let offset = weights + v * 16;
+        bytes[offset..offset + 16].fill(0);
+        bytes[offset..offset + 4].copy_from_slice(&1.0_f32.to_le_bytes());
+        for (k, value) in positions[j as usize].to_array().into_iter().enumerate() {
+            let offset = v * 12 + k * 4;
+            bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+    }
+    gltf["accessors"][0]["min"] = json!([0, 1, 0]);
+    gltf["accessors"][0]["max"] = json!([1.08, 1, 1.05]);
+    bytes.truncate(bind_offset);
+    bytes.extend(binds.into_iter().flat_map(f32::to_le_bytes));
+    gltf["buffers"][0]["byteLength"] = json!(bytes.len());
+    gltf["bufferViews"][5]["byteLength"] = json!(bytes.len() - bind_offset);
+    gltf["accessors"][5]["count"] = json!(186);
+    let mut app = App::new();
+    app.world = posed_strip::strip_world_from_glb(posed_strip::glb::glb(gltf, bytes));
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    for _ in 0..120 {
+        app.tick(1.0 / 60.0);
+    }
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    assert!(frame.meshes[0].skin.unwrap().world_box.0.y < 0.4);
+    let tip = |i: usize| frame.joint_matrices[i].w_axis.y;
+    for i in [90, 92] {
+        assert!(tip(i) < -0.5);
+        assert!(tip(i + 93) < tip(i) - 0.15);
+    }
+    let root = app.world.query::<SkinnedMesh3D>()[0].1.model_root;
+    let shift = Vec3::X * 40.0;
+    app.world
+        .get_component_mut::<Transform3D>(root)
+        .unwrap()
+        .position += shift;
+    app.tick(1.0 / 144.0);
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    assert_eq!(frame.joint_matrices.len(), 186);
+    for joint in &frame.joint_matrices {
+        assert!(joint.abs_diff_eq(Mat4::from_translation(shift), 0.00001));
+    }
+}
+
+#[test]
 fn local_lights_use_the_posed_world_box_not_the_rest_box() {
     let mut world = posed_strip::strip_world(false);
     let posed = world.spawn();
