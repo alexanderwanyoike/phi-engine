@@ -4,7 +4,7 @@ mod common;
 
 use common::Picture;
 use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::FrameDesc;
+use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PostProcessSettings,
@@ -62,6 +62,40 @@ fn render(world: &World) -> Picture {
         width: WIDTH,
         pixels,
     }
+}
+
+#[test]
+fn procedural_sky_tracks_rotation_but_not_translation() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        check_sky(level);
+    }
+}
+
+fn check_sky(level: RenderLevel) {
+    let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+    let mut sky = |settings, position: Vec3, direction: Vec3| {
+        let mut world = dark_world(serde_json::from_str(settings).unwrap());
+        world.insert_resource(Camera3D {
+            position,
+            target: position + direction,
+            ..Default::default()
+        });
+        renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .expect("render sky")
+    };
+    // Keep the cube behind both views so only the background can change.
+    let eye = Vec3::new(10.0, 0.0, 10.0);
+    let gradient = sky("{}", eye, Vec3::Z);
+    assert!(
+        gradient == sky("{}", eye, Vec3::X),
+        "{level:?} gradient turned"
+    );
+    let enabled = r#"{"procedural_sky":true}"#;
+    let stars = sky(enabled, eye, Vec3::Z);
+    assert!(stars != gradient, "opt-in still draws the default gradient");
+    assert!(stars != sky(enabled, eye, Vec3::X), "sky did not turn");
+    assert!(stars == sky(enabled, eye * 2.0, Vec3::Z), "sky moved");
 }
 
 #[test]
