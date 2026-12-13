@@ -7,6 +7,7 @@ use crate::Environment;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnvironmentPatch {
+    pub procedural_sky: Option<bool>,
     pub sky_zenith: Option<Color>,
     pub sky_horizon: Option<Color>,
     pub sky_horizon_glow: Option<Color>,
@@ -21,6 +22,9 @@ pub struct EnvironmentPatch {
 
 impl EnvironmentPatch {
     pub fn apply(&self, environment: &mut Environment) {
+        if let Some(procedural) = self.procedural_sky {
+            environment.procedural_sky = procedural;
+        }
         let colours = [
             (self.sky_zenith, &mut environment.sky_zenith),
             (self.sky_horizon, &mut environment.sky_horizon),

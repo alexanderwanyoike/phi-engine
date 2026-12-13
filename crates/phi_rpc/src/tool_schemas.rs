@@ -211,6 +211,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "sky_zenith": color_schema("The sky colour straight up."),
                     "sky_horizon": color_schema("The sky colour at the horizon."),
+                    "procedural_sky": { "type": "boolean", "description": "Draw the procedural space sky instead of the gradient." },
                     "sky_horizon_glow": color_schema("A band of light that the sky adds at the horizon. Black adds no band."),
                     "sky_light_intensity": { "type": "number", "minimum": 0, "description": "Intensity of procedural sky light. Zero keeps the legacy ambient light." },
                     "sky_light_rotation": { "type": "number", "description": "Tilt of the sky light about world X, in radians." },
