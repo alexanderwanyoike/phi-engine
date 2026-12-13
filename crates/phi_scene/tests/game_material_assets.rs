@@ -63,6 +63,14 @@ fn a_material_refuses_a_wrong_kind_or_shader_path() {
             "#part",
         ),
         (r#"{"kind":"mesh"}"#, "shader"),
+        (
+            r#"{"kind":"mesh","shader":"assets/a.wesl","extra":0}"#,
+            "extra",
+        ),
+        (
+            r#"{"kind":"mesh","shader":"assets/a.wesl","passes":[{"shader":"assets/b.wesl","extra":0}]}"#,
+            "extra",
+        ),
     ] {
         let reader = MemoryReader::default();
         reader.insert(MATERIAL, text.as_bytes().to_vec()).unwrap();
