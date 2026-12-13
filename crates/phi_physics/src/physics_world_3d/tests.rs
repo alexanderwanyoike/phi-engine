@@ -5,6 +5,27 @@ use super::PhysicsWorld3D;
 use crate::Physics3DPlugin;
 
 #[test]
+fn physics_candidates_exclude_scenery_and_visit_each_body_once() {
+    use phi_core::{Transform3D, World};
+    use phi_scene::{Body, CharacterBody, Collider3D};
+
+    let mut world = World::new();
+    let scenery = world.spawn();
+    world.insert_component(scenery, Transform3D::default());
+    let body = world.spawn();
+    let character = world.spawn();
+    let collider = world.spawn();
+    world.insert_component(body, Body::default());
+    world.insert_component(character, CharacterBody::default());
+    world.insert_component(collider, Collider3D::default());
+    world.insert_component(body, Collider3D::default());
+    world.insert_component(character, Body::default());
+    let mut candidates: Vec<_> = super::body_candidates(&world).collect();
+    candidates.sort_by_key(|entity| entity.index);
+    assert_eq!(candidates, [body, character, collider]);
+}
+
+#[test]
 fn a_scene_load_in_render_resets_rapier_before_the_next_step() {
     let mut app = App::new();
     app.add_plugin(Physics3DPlugin);
