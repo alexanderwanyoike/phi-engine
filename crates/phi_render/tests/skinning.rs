@@ -6,6 +6,74 @@ use phi_core::{Color, Mat4, Quat, Transform3D, Vec3};
 use phi_render::{FrameDesc, LightList};
 use phi_scene::{Mesh, Mesh3D, PointLight, SkinnedMesh3D};
 
+#[cfg(feature = "cloth-spike")]
+#[test]
+fn both_fabric_tails_drape_follow_the_collar_and_reset_on_teleport() {
+    use phi_core::App;
+    use phi_render::RenderPlugin;
+    use phi_scene::{ModelInstance, ScenePlugin};
+    use serde_json::json;
+
+    let (mut model, bin) = posed_strip::mesh::skinned_mesh();
+    let joints: Vec<_> = (2..188).collect();
+    model["skins"] = json!([{"joints": joints, "skeleton": 1}]);
+    model["scenes"] = json!([{"nodes": [0, 1]}]);
+    model["nodes"] = json!([
+        {"name": "Strip", "mesh": 0, "skin": 0},
+        {"name": "Collar", "children": joints}
+    ]);
+    for tail in 0..2 {
+        for i in 0..93 {
+            let x = tail as f32 * 0.2 + (i % 3) as f32 * 0.04;
+            let z = (i / 3) as f32 * 0.025;
+            model["nodes"].as_array_mut().unwrap().push(json!({
+                "name": format!("Fabric_{tail}_{i}"), "translation": [x, 1.0, z]
+            }));
+        }
+    }
+    let mut app = App::new();
+    app.world = posed_strip::strip_world_from_glb(posed_strip::glb::glb(model, bin));
+    app.add_plugin(ScenePlugin).add_plugin(RenderPlugin);
+    let root = app.world.query::<ModelInstance>()[0].0;
+    let pose = |app: &App| {
+        let frame = app.world.get_resource::<FrameDesc>().unwrap();
+        frame
+            .joint_matrices
+            .iter()
+            .map(|m| m.w_axis.truncate())
+            .collect::<Vec<_>>()
+    };
+    app.tick(1.0 / 60.0);
+    let rest = pose(&app);
+    assert_eq!(rest.len(), 186);
+    app.step_frames(149, 1.0 / 60.0);
+    for tail in pose(&app).chunks_exact(93) {
+        assert!(tail[91].y < 0.8, "free edge stayed at {:?}", tail[91]);
+    }
+    for i in 1..=30 {
+        app.world
+            .get_component_mut::<Transform3D>(root)
+            .unwrap()
+            .position
+            .z = -0.1 * i as f32;
+        app.tick(1.0 / 60.0);
+    }
+    for (tail, initial) in pose(&app).chunks_exact(93).zip(rest.chunks_exact(93)) {
+        for i in 0..9 {
+            assert!(tail[i].abs_diff_eq(initial[i] - Vec3::Z * 3.0, 1e-5));
+        }
+        assert!(tail[91].z - tail[1].z > 0.52);
+    }
+    app.world
+        .get_component_mut::<Transform3D>(root)
+        .unwrap()
+        .position = Vec3::X * 40.0;
+    app.tick(1.0 / 60.0);
+    for (point, initial) in pose(&app).iter().zip(rest) {
+        assert!(point.abs_diff_eq(initial + Vec3::X * 40.0, 1e-5));
+    }
+}
+
 #[test]
 fn local_lights_use_the_posed_world_box_not_the_rest_box() {
     let mut world = posed_strip::strip_world(false);
