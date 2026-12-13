@@ -42,6 +42,8 @@ impl HdrPipeline {
                 (self.output_size, scene_output_format),
                 samples,
             );
+            self.screen
+                .upload_images(device, queue, frame, &mut self.textures)?;
             (
                 self.screen.active(),
                 self.screen.sample_depth,

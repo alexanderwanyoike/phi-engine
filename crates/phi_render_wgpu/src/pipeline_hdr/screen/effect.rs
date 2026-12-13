@@ -88,6 +88,27 @@ impl Effect {
         })
     }
 
+    pub(super) fn upload_images(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        images: &mut crate::TextureStore,
+    ) -> Result<(), RenderError> {
+        for link in self.params.packed.textures.iter().flatten() {
+            if let phi_scene::TextureLink::Image(handle) = link {
+                images.upload(
+                    device,
+                    queue,
+                    &frame.assets.images,
+                    *handle,
+                    crate::ImageColorSpace::Srgb,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn bindings(
         &self,
         screen: &ScreenPass,

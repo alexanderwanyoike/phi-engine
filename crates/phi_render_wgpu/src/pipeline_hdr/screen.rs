@@ -216,6 +216,27 @@ impl ScreenPass {
         }
     }
 
+    pub(super) fn upload_images(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        images: &mut TextureStore,
+    ) -> Result<(), RenderError> {
+        for file in self.before.files.iter().chain(&self.after.files) {
+            self.effect(file)
+                .upload_images(device, queue, frame, images)?;
+        }
+        Ok(())
+    }
+
+    fn effect(&self, file: &Handle<GameMaterial>) -> &Effect {
+        self.cache[file]
+            .result
+            .as_ref()
+            .expect("only ready effects are scheduled")
+    }
+
     pub(super) fn active(&self) -> bool {
         !self.before.files.is_empty() || !self.after.files.is_empty()
     }
@@ -258,10 +279,7 @@ impl ScreenPass {
         let stage = self.stage(stage);
         for (i, file) in stage.files.iter().enumerate() {
             let remaining = stage.files.len() - i;
-            let effect = self.cache[file]
-                .result
-                .as_ref()
-                .expect("only ready effects are scheduled");
+            let effect = self.effect(file);
             let source = stage.targets.input(remaining, output);
             let destination = stage.targets.input(remaining - 1, output);
             let view = |binding, texture| wgpu::BindGroupEntry {
