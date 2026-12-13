@@ -167,6 +167,8 @@ pub struct HdrPipeline {
     upsample_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
     fxaa_post_pipeline: Option<wgpu::RenderPipeline>,
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    screen: screen::ScreenPass,
     fxaa: FxaaPass,
     ui_pass: UiPass,
     debug_lines: DebugLinePass,
@@ -218,7 +220,10 @@ impl HdrPipeline {
     }
 
     pub(crate) fn material_states(&self) -> phi_render::MaterialStates {
-        self.pass_3d.material_states()
+        let states = self.pass_3d.material_states();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let states = self.screen.states(states);
+        states
     }
 
     /// The number of pipeline creations observed after warm-up.
@@ -282,6 +287,7 @@ impl HdrPipeline {
             (w, h),
             self.target_config.format,
             self.attachments.samples,
+            self.attachments.sample_depth,
         );
     }
 
@@ -308,6 +314,8 @@ mod fxaa_pass;
 mod render_targets;
 mod scene_attachments;
 mod scene_pass;
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+mod screen;
 mod texture_views;
 
 #[cfg(test)]

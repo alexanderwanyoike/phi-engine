@@ -5,7 +5,7 @@ use phi_render::{AmbientOcclusion, FrameDesc, RenderLevel};
 use crate::{mesh_draw::MeshCull, pass_3d::DEPTH_FORMAT};
 
 mod targets;
-use targets::AoTargets;
+use targets::{AoTargets, PrepassTargets};
 
 const MIN_STORAGE_TEXTURES: u32 = 5;
 const NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -115,7 +115,6 @@ fn uniform() -> wgpu::BindingType {
 }
 
 struct AoCompute {
-    prepass: AoPrepassPipelines,
     depth: ComputePass,
     visibility: ComputePass,
     denoise: ComputePass,
@@ -184,26 +183,12 @@ pub(crate) fn make_prepass_pipelines(
 }
 
 impl AoCompute {
-    fn new(
-        device: &wgpu::Device,
-        shaders: &[wgpu::ShaderModule; 2],
-        scene_layouts: &[wgpu::BindGroupLayout; 2],
-        mesh_vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
-        material_layout: &wgpu::BindGroupLayout,
-    ) -> Self {
-        let prepass = make_prepass_pipelines(
-            device,
-            shaders,
-            scene_layouts,
-            mesh_vertices,
-            material_layout,
-        );
+    fn new(device: &wgpu::Device) -> Self {
         let float = sampled(wgpu::TextureSampleType::Float { filterable: false });
         let uint = sampled(wgpu::TextureSampleType::Uint);
         let float_output = storage(FLOAT_FORMAT);
         let edge_output = storage(EDGE_FORMAT);
         Self {
-            prepass,
             depth: ComputePass::new(
                 device,
                 include_str!(concat!(env!("OUT_DIR"), "/ao_depth-full.wgsl")),
@@ -242,6 +227,9 @@ impl AoCompute {
 }
 
 pub(crate) struct AoPass {
+    prepass: AoPrepassPipelines,
+    targets: Option<PrepassTargets>,
+    pub(crate) screen_reads: bool,
     fallback: wgpu::TextureView,
     compute: Option<AoCompute>,
     active: bool,
@@ -263,16 +251,18 @@ impl AoPass {
             wgpu::TextureUsages::TEXTURE_BINDING,
         )
         .create_view(&Default::default());
-        let compute = available(RenderLevel::Full, &device.limits()).then(|| {
-            AoCompute::new(
+        let compute =
+            available(RenderLevel::Full, &device.limits()).then(|| AoCompute::new(device));
+        Self {
+            prepass: make_prepass_pipelines(
                 device,
                 shaders,
                 scene_layouts,
                 mesh_vertices,
                 material_layout,
-            )
-        });
-        Self {
+            ),
+            targets: None,
+            screen_reads: false,
             fallback,
             compute,
             active: false,
@@ -295,18 +285,31 @@ impl AoPass {
                 .meshes
                 .iter()
                 .any(|mesh| frame.camera_3d.layer_mask.includes(mesh.layer_bit));
+        if !self.active && !self.screen_reads {
+            return;
+        }
+        if self
+            .targets
+            .as_ref()
+            .is_none_or(|targets| targets.size != size)
+        {
+            self.targets = Some(PrepassTargets::new(device, size));
+            if let Some(compute) = &mut self.compute {
+                compute.targets = None;
+            }
+        }
         if !self.active {
             return;
         }
         let Some(compute) = &mut self.compute else {
             return;
         };
-        if compute
-            .targets
-            .as_ref()
-            .is_none_or(|targets| targets.size != size)
-        {
-            compute.targets = Some(AoTargets::new(device, compute, size));
+        if compute.targets.is_none() {
+            compute.targets = Some(AoTargets::new(
+                device,
+                compute,
+                self.targets.as_ref().expect("active prepass"),
+            ));
         }
         let (slices, samples) = sample_counts(quality);
         let camera = &frame.camera_3d;
@@ -332,11 +335,10 @@ impl AoPass {
         &'a self,
         encoder: &'a mut wgpu::CommandEncoder,
     ) -> Option<wgpu::RenderPass<'a>> {
-        if !self.active {
+        if !self.active && !self.screen_reads {
             return None;
         }
-        let compute = self.compute.as_ref()?;
-        let targets = compute.targets.as_ref()?;
+        let targets = self.targets.as_ref()?;
         let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("phi_ao_prepass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -363,7 +365,14 @@ impl AoPass {
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
     pub(crate) fn is_active(&self) -> bool {
-        self.active
+        self.active || self.screen_reads
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    pub(crate) fn screen_views(&self) -> Option<(&wgpu::TextureView, &wgpu::TextureView)> {
+        let targets = self.targets.as_ref()?;
+        self.screen_reads
+            .then_some((&targets.depth, &targets.normals))
     }
 
     pub(crate) fn prepass_pipeline(
@@ -371,9 +380,7 @@ impl AoPass {
         cull: MeshCull,
         skinned: bool,
     ) -> Option<&wgpu::RenderPipeline> {
-        self.compute
-            .as_ref()
-            .map(|compute| &compute.prepass[usize::from(skinned)][cull as usize])
+        Some(&self.prepass[usize::from(skinned)][cull as usize])
     }
 
     pub(crate) fn compute(&self, encoder: &mut wgpu::CommandEncoder) {
@@ -386,7 +393,7 @@ impl AoPass {
         let Some(targets) = &compute.targets else {
             return;
         };
-        let (w, h) = targets.size;
+        let (w, h) = self.targets.as_ref().expect("active prepass").size;
         compute.depth.dispatch(
             encoder,
             &targets.depth_group,

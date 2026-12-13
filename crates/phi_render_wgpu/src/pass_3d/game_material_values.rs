@@ -9,13 +9,13 @@ use wgpu::util::DeviceExt;
 
 use crate::material_bindings::MaterialMaps;
 
-pub(super) struct GameMaterialGpuParams {
-    pub(super) packed: PackedMaterialParams,
-    pub(super) uniform: Option<wgpu::Buffer>,
+pub(crate) struct GameMaterialGpuParams {
+    pub(crate) packed: PackedMaterialParams,
+    pub(crate) uniform: Option<wgpu::Buffer>,
 }
 
 impl GameMaterialGpuParams {
-    pub(super) fn new(device: &wgpu::Device, packed: PackedMaterialParams) -> Self {
+    pub(crate) fn new(device: &wgpu::Device, packed: PackedMaterialParams) -> Self {
         let uniform = (!packed.uniform.is_empty()).then(|| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("phi_game_material_params"),
@@ -27,7 +27,7 @@ impl GameMaterialGpuParams {
     }
 }
 
-pub(super) fn material_bind_group_layout(
+pub(crate) fn material_bind_group_layout(
     device: &wgpu::Device,
     layout: &MaterialShaderLayout,
 ) -> Option<wgpu::BindGroupLayout> {
@@ -76,13 +76,13 @@ pub(super) fn material_bind_group_layout(
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct PackedMaterialParams {
-    pub(super) uniform: Vec<u8>,
-    pub(super) textures: [Option<TextureLink>; MaterialShaderLayout::TEXTURE_COUNT],
+pub(crate) struct PackedMaterialParams {
+    pub(crate) uniform: Vec<u8>,
+    pub(crate) textures: [Option<TextureLink>; MaterialShaderLayout::TEXTURE_COUNT],
 }
 
 impl PackedMaterialParams {
-    pub(super) fn defaults(
+    pub(crate) fn defaults(
         values: &MaterialParams<TextureFileLink<Handle<Image>>>,
         layout: &MaterialShaderLayout,
         targets: &[RenderTextureDesc],
@@ -105,7 +105,7 @@ impl PackedMaterialParams {
         Ok(packed)
     }
 
-    pub(super) fn with_overrides(
+    pub(crate) fn with_overrides(
         mut self,
         layout: &MaterialShaderLayout,
         values: &MaterialParams<TextureLink>,
@@ -157,7 +157,7 @@ impl PackedMaterialParams {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub(super) enum MaterialParamError {
+pub(crate) enum MaterialParamError {
     #[error("no shader of this material has a parameter {name:?}. Its parameters are {known}")]
     Unknown { name: String, known: String },
     #[error("parameter {name:?} needs {expected}")]

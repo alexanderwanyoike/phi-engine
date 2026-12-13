@@ -76,7 +76,7 @@ pub struct Pass3D {
     shadows: ShadowPass,
     lighting: LightingBindings,
     materials: MaterialBindings,
-    ao: Option<AoPass>,
+    pub(crate) ao: Option<AoPass>,
     level: RenderLevel,
 
     meshes: MeshStore,
@@ -92,7 +92,7 @@ mod game_material_groups;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 mod game_material_pipelines;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-mod game_material_values;
+pub(crate) mod game_material_values;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 mod game_vertex_pipelines;
 #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]

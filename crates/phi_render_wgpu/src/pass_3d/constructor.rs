@@ -169,7 +169,7 @@ impl Pass3D {
         #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
         let vertex_factory = super::game_vertex_pipelines::GameVertexFactory {
             shadow: shadows.depth_layouts().clone(),
-            ao: crate::ambient_occlusion::available(shaders.level, &device.limits())
+            ao: (shaders.level == phi_render::RenderLevel::Full)
                 .then(|| main.scene_bindings.layouts.clone()),
         };
 

@@ -321,6 +321,7 @@ impl HdrPipeline {
             target_config.target_size(width, height),
             target_config.format,
             Msaa::Off,
+            false,
         );
         let warm_pipeline_count = device.get_internal_counters().hal.render_pipelines.read();
         Self {
@@ -347,6 +348,8 @@ impl HdrPipeline {
             upsample_pipeline,
             post_pipeline,
             fxaa_post_pipeline,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            screen: screen::ScreenPass::new(device, queue),
             fxaa,
             ui_pass,
             debug_lines,

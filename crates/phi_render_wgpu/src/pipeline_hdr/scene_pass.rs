@@ -67,13 +67,13 @@ impl HdrPipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         frame: &FrameDesc,
+        scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
         sprites: &SpriteBatch,
     ) {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
-            let mut rpass =
-                self.begin_3d_pass(encoder, &self.targets.scene_view, sprites.is_empty());
+            let mut rpass = self.begin_3d_pass(encoder, scene_view, sprites.is_empty());
             self.pass_3d
                 .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
         }
@@ -93,11 +93,7 @@ impl HdrPipeline {
             };
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("phi_hdr_2d_pass"),
-                color_attachments: &[Some(self.attachments.color(
-                    &self.targets.scene_view,
-                    load_op,
-                    true,
-                ))],
+                color_attachments: &[Some(self.attachments.color(scene_view, load_op, true))],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,

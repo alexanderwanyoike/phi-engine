@@ -18,14 +18,6 @@ impl HdrPipeline {
     ) -> Result<(), RenderError> {
         self.textures.prepare(&frame.assets.images);
         let samples = frame.graphics.msaa.effective(self.msaa4_available);
-        if self.attachments.samples != samples {
-            self.attachments = SceneAttachments::new(
-                device,
-                (self.targets.width, self.targets.height),
-                self.target_config.format,
-                samples,
-            );
-        }
         let camera = &frame.camera_2d;
         let pp = &frame.post;
         let standard = self.target_config.level == RenderLevel::Standard;
@@ -40,7 +32,40 @@ impl HdrPipeline {
         } else {
             self.output_format
         };
-        let direct = standard && !bloom_enabled && self.target_config.format == scene_output_format;
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let (has_effects, sample_depth, prepass) = {
+            self.screen.prepare(
+                device,
+                queue,
+                frame,
+                self.target_config,
+                (self.output_size, scene_output_format),
+                samples,
+            );
+            (
+                self.screen.active(),
+                self.screen.sample_depth,
+                self.screen.prepass,
+            )
+        };
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+        let (has_effects, sample_depth, prepass) = (false, false, false);
+        if let Some(ao) = &mut self.pass_3d.ao {
+            ao.screen_reads = prepass;
+        }
+        if self.attachments.samples != samples || self.attachments.sample_depth != sample_depth {
+            self.attachments = SceneAttachments::new(
+                device,
+                (self.targets.width, self.targets.height),
+                self.target_config.format,
+                samples,
+                sample_depth,
+            );
+        }
+        let direct = standard
+            && !bloom_enabled
+            && !has_effects
+            && self.target_config.format == scene_output_format;
 
         self.camera_2d.write(
             queue,
@@ -124,7 +149,7 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let prepared = (!frame.meshes.is_empty() || has_3d_view)
+        let prepared = (!frame.meshes.is_empty() || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
                     device,
@@ -144,27 +169,54 @@ impl HdrPipeline {
             self.pass_3d.update_sky_light(&mut encoder);
         }
         self.draw_texture_views(&mut encoder, frame, prepared.as_ref(), &sprites)?;
-        if let Some(ranges) = draw_ranges {
-            self.pass_3d.draw_ao(&mut encoder, ranges);
+        if prepass || draw_ranges.is_some() {
+            self.pass_3d
+                .draw_ao(&mut encoder, draw_ranges.unwrap_or_default());
         }
-
+        let scene_view = if direct {
+            scene_output
+        } else {
+            &self.targets.scene_view
+        };
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let scene_view = self
+            .screen
+            .input(phi_scene::ScreenStage::BeforeTonemap, scene_view);
         if standard {
-            let scene_view = if direct {
-                scene_output
-            } else {
-                &self.targets.scene_view
-            };
             self.render_standard_scene(&mut encoder, scene_view, draw_ranges, &sprites.main);
         } else {
-            self.render_full_scene(&mut encoder, frame, draw_ranges, &sprites.main);
+            self.render_full_scene(&mut encoder, frame, scene_view, draw_ranges, &sprites.main);
         }
-
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        let context = {
+            let views = self.pass_3d.ao.as_ref().and_then(|ao| ao.screen_views());
+            let context = super::screen::ScreenContext {
+                device,
+                images: &self.textures,
+                targets: &self.render_textures,
+                depth: views
+                    .map(|v| v.0)
+                    .or_else(|| sample_depth.then_some(&self.attachments.depth)),
+                normals: views.map(|v| v.1),
+            };
+            self.screen.draw(
+                &mut encoder,
+                phi_scene::ScreenStage::BeforeTonemap,
+                &context,
+                &self.targets.scene_view,
+            )?;
+            context
+        };
         if bloom_enabled {
             self.render_bloom(&mut encoder);
         }
 
         // Standard already applied the tone map in its scene shaders.
         if !direct {
+            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            let scene_output = self
+                .screen
+                .input(phi_scene::ScreenStage::AfterTonemap, scene_output);
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some(if standard {
                     "phi_standard_composite_pass"
@@ -200,6 +252,13 @@ impl HdrPipeline {
             rpass.draw(0..3, 0..1);
         }
 
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        self.screen.draw(
+            &mut encoder,
+            phi_scene::ScreenStage::AfterTonemap,
+            &context,
+            scene_output,
+        )?;
         self.fxaa.draw(&mut encoder, output_view);
 
         // Stage 5: Interface shapes and text in sRGB colours, over the tonemapped picture
