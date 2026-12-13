@@ -64,9 +64,16 @@ impl PreparedMeshes {
             if mesh.material.alpha_mode != crate::AlphaMode::Blend {
                 continue;
             }
-            let material = materials
-                .get(self.materials[path.asset_path()])
-                .ok_or_else(|| SceneError::AssetNotReady(path.asset_path().to_string()))?;
+            let handle = self.materials[path.asset_path()];
+            let Some(material) = materials.get(handle) else {
+                if matches!(
+                    server.handle_state(handle),
+                    Some(phi_asset::LoadState::Failed(_))
+                ) {
+                    continue;
+                }
+                return Err(SceneError::AssetNotReady(path.asset_path().to_string()));
+            };
             if !material.passes().is_empty() {
                 return Err(SceneError::BlendedMaterialPasses(
                     path.asset_path().to_string(),

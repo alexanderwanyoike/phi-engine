@@ -306,12 +306,7 @@ impl SceneDocument {
         let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
-        meshes.check_materials(
-            world,
-            self.nodes()
-                .filter_map(|(_, node)| node.as_entity()?.mesh3d.as_ref())
-                .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files)),
-        )?;
+        meshes.check_materials(world, self.mesh_files(&prefabs))?;
         let models = PreparedModels::new(
             world,
             SceneNode::model_instances(&self.entities)
@@ -333,6 +328,17 @@ impl SceneDocument {
             models,
             attachments,
         })
+    }
+}
+
+impl SceneDocument {
+    fn mesh_files<'a>(
+        &'a self,
+        prefabs: &'a [PreparedPrefab],
+    ) -> impl Iterator<Item = &'a crate::MeshFile> {
+        self.nodes()
+            .filter_map(|(_, node)| node.as_entity()?.mesh3d.as_ref())
+            .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files))
     }
 }
 
@@ -367,6 +373,8 @@ impl PreparedScene<'_> {
         }
         self.images.check_target(world)?;
         self.meshes.check_target(world)?;
+        self.meshes
+            .check_materials(world, self.doc.mesh_files(&self.prefabs))?;
         self.models.check_target(world)?;
         Ok(load_prepared_scene(
             world,
