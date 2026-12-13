@@ -322,6 +322,21 @@ fn a_bad_script_position_is_refused_before_the_command_is_queued() {
 }
 
 #[test]
+fn retained_child_keeps_its_unread_pose_after_removal() {
+    let (mut app, root, child) = start(
+        "ReadRemovedChild",
+        Transform2D::default(),
+        Transform3D::from_xyz(42.0, 0.0, 0.0),
+    );
+    app.tick(0.0);
+    app.world.despawn(child);
+    app.tick(0.0);
+    app.tick(0.0);
+    assert_scripts_succeeded(&app);
+    assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 42.0);
+}
+
+#[test]
 fn a_surviving_child_reads_local_values_when_its_script_spawned_parent_dies() {
     let (mut app, reader, original_child) = start(
         "ReadRetainedChild",
