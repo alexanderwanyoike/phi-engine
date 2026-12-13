@@ -176,12 +176,16 @@ pub fn compose_game_shader(
     };
     // Parameter declarations are part of the file schema even when a hook does not use them.
     compiler.options.strip = !bindings || use_defaults;
-    let composed = compiler
+    let mut composed = compiler
         .compile_module(&module_path("phi", &["material", template]))
         .map_err(|error| diagnostics.composition_error(error))?;
-    let wgsl = composed.to_string();
+    let mut wgsl = composed.to_string();
     let map = composed.sourcemap.as_ref();
-    let (module, info) = checked_module(&wgsl, map, &diagnostics)?;
+    let (mut module, mut info) = checked_module(&wgsl, map, &diagnostics)?;
+    if level == RenderLevel::Standard && align_uniform(&mut composed.syntax, &module) {
+        wgsl = composed.syntax.to_string();
+        (module, info) = checked_module(&wgsl, map, &diagnostics)?;
+    }
     let material_layout = match layout {
         Some(layout) => layout,
         None => material_layout(&module, map, &diagnostics)?,
@@ -249,4 +253,39 @@ fn checked_module(
         )
     })?;
     Ok((module, info))
+}
+
+// WebGL2 requires the struct span itself to match the 16-byte buffer alignment.
+// The first field always starts at zero, so its alignment leaves every offset intact.
+fn align_uniform(syntax: &mut TranslationUnit, module: &naga::Module) -> bool {
+    use wesl::syntax::{Expression, LiteralExpression};
+    let name = module.global_variables.iter().find_map(|(_, var)| {
+        let binding = var.binding?;
+        if binding.group != MaterialShaderLayout::GROUP
+            || binding.binding != MaterialShaderLayout::UNIFORM_BINDING
+        {
+            return None;
+        }
+        let ty = &module.types[var.ty];
+        match ty.inner {
+            naga::TypeInner::Struct { span, .. } if span % 16 != 0 => ty.name.as_deref(),
+            _ => None,
+        }
+    });
+    let Some(name) = name else { return false };
+    for declaration in &mut syntax.global_declarations {
+        let GlobalDeclaration::Struct(ty) = declaration.node_mut() else {
+            continue;
+        };
+        if ty.ident.name().as_str() == name {
+            let attributes = &mut ty.members[0].attributes;
+            attributes.retain(|attr| !matches!(attr.node(), Attribute::Align(_)));
+            attributes.push(
+                Attribute::Align(Expression::Literal(LiteralExpression::AbstractInt(16)).into())
+                    .into(),
+            );
+            return true;
+        }
+    }
+    false
 }
