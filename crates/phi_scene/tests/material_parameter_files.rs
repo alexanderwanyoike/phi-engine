@@ -118,6 +118,11 @@ fn per_mesh_parameters_round_trip_through_scenes_and_prefabs() {
     }))
     .unwrap();
     let mut app = app(json!({"kind": "mesh", "shader": SHADER}));
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .complete_held()
+        .unwrap();
     app.insert_resource(library);
     load_scene_into_world(&mut app.world, &document).unwrap();
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
