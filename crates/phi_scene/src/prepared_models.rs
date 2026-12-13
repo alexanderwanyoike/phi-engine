@@ -111,7 +111,7 @@ impl PreparedModel {
             let server = world
                 .get_resource::<AssetServer>()
                 .ok_or(SceneError::UnknownMaterialHandle(default.0.id()))?;
-            crate::prepared_meshes::check_blend(server, default.0, crate::AlphaMode::Blend)?;
+            crate::prepared_meshes::check_blend(server, &server.assets(), default.0)?;
         }
         Ok(())
     }

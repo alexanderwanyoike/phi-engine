@@ -57,7 +57,8 @@ impl PreparedMeshes {
         let Some(server) = world.get_resource::<AssetServer>() else {
             return Ok(());
         };
-        for mesh in meshes {
+        let assets = server.assets::<GameMaterial>();
+        for mesh in meshes.filter(|mesh| mesh.material.alpha_mode == crate::AlphaMode::Blend) {
             let file = match &mesh.material.file {
                 Some(crate::MeshMaterialChoice::File(path)) => {
                     Some(self.materials[path.asset_path()])
@@ -66,7 +67,7 @@ impl PreparedMeshes {
                 None => default.map(|default| default.0),
             };
             if let Some(file) = file {
-                check_blend(server, file, mesh.material.alpha_mode)?;
+                check_blend(server, &assets, file)?;
             }
         }
         Ok(())
@@ -140,17 +141,13 @@ impl PreparedMeshes {
 
 pub(crate) fn check_blend(
     server: &AssetServer,
+    assets: &phi_asset::Assets<GameMaterial>,
     handle: Handle<GameMaterial>,
-    mode: crate::AlphaMode,
 ) -> Result<(), SceneError> {
-    if mode != crate::AlphaMode::Blend {
-        return Ok(());
-    }
     let path = server
         .path(handle)
         .ok_or(SceneError::UnknownMaterialHandle(handle.id()))?;
     // A failed reload retains old data. Only the ready version can supply a pass list.
-    let assets = server.assets::<GameMaterial>();
     let material = match server.state(path) {
         Some(LoadState::Ready) => assets.get(handle),
         Some(LoadState::Failed(_)) => return Ok(()),
