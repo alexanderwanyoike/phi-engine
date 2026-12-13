@@ -7,6 +7,7 @@ import {
   type FixtureLevel,
   type ModelFixture,
   openModelFixture,
+  runAnimate,
 } from './modelFixture';
 import { decodePng, type Pixels } from './pngPixels';
 
@@ -38,43 +39,7 @@ const expectBothModelsAndMount = ({ data, width }: Pixels): void => {
 
 const compareClipPose = async (page: Page, level: FixtureLevel): Promise<void> => {
   const { files, reference } = await openModelFixture(page, animation, level);
-  const actual = await page.evaluate(
-    async ({ gameFiles, basic }) => {
-      const { canvas } = window.phi;
-      const game = await window.phi.startStepped(canvas, gameFiles, {
-        onError: (error) => {
-          throw error;
-        },
-      });
-      try {
-        await game.stepFixed({});
-        await game.stepFixed({});
-        const backend = basic
-          ? canvas.getContext('2d') !== null
-          : canvas.getContext('webgl2') !== null;
-        const still = Array.from(await game.capture());
-        const before = (await game.state()).worldTransforms3d?.mount;
-        await game.stepFixed({ actions: { animate: true } });
-        await Array.from({ length: 15 }, () => ({})).reduce<Promise<void>>(async (previous) => {
-          await previous;
-          await game.stepFixed({});
-        }, Promise.resolve());
-        return {
-          backend,
-          still,
-          moving: Array.from(await game.capture()),
-          before,
-          after: (await game.state()).worldTransforms3d?.mount,
-        };
-      } finally {
-        game.stop();
-      }
-    },
-    { gameFiles: files, basic: level === 'basic' },
-  );
-  expect(actual.backend).toBe(true);
-  const still = Buffer.from(actual.still);
-  const moving = Buffer.from(actual.moving);
+  const { still, moving, before, after } = await runAnimate(page, files, level);
   await writeFile(test.info().outputPath(`animation-${level}.png`), still);
   await writeFile(test.info().outputPath(`animation-${level}-moving.png`), moving);
   const expectedPixels = await decodePng(page, reference);
@@ -86,9 +51,9 @@ const compareClipPose = async (page: Page, level: FixtureLevel): Promise<void> =
   expectBothModelsAndMount(stillPixels);
   expect(differingPixels(expectedPixels, stillPixels, 12)).toBeLessThanOrEqual(1024);
   expect(differingPixels(stillPixels, movingPixels, 12)).toBeGreaterThan(1000);
-  expect(actual.before).toBeDefined();
-  expect(actual.after).toBeDefined();
-  expect(actual.after).not.toEqual(actual.before);
+  expect(before?.mount).toBeDefined();
+  expect(after?.mount).toBeDefined();
+  expect(after?.mount).not.toEqual(before?.mount);
 };
 
 test('Standard WebGL2 draws the clip pose of the desktop reference', async ({ page }) => {

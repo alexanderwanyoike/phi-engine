@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, openTestPage } from './fixtures';
 import type { Pixels } from './pngPixels';
-import type { GameFiles } from './testPage';
+import type { GameFiles, HookedGame } from './testPage';
 
 export type FixtureLevel = 'standard' | 'basic';
 
@@ -59,4 +59,66 @@ export const openModelFixture = async (
   );
   await openTestPage(page, { hooks: true, basic: level === 'basic' });
   return { files, reference };
+};
+
+type WorldTransforms = Awaited<ReturnType<HookedGame['state']>>['worldTransforms3d'];
+
+/** The pictures and 3D world transforms of a fixture game before and after the player animates. */
+export interface AnimateRun {
+  still: Buffer;
+  moving: Buffer;
+  before: WorldTransforms;
+  after: WorldTransforms;
+}
+
+/**
+ * Starts the game in the page, steps it two times, then presses the `animate` action and steps
+ * it 15 more times. Checks that the level uses its own canvas backend.
+ */
+export const runAnimate = async (
+  page: Page,
+  files: GameFiles,
+  level: FixtureLevel,
+): Promise<AnimateRun> => {
+  const actual = await page.evaluate(
+    async ({ gameFiles, basic }) => {
+      const { canvas } = window.phi;
+      const game = await window.phi.startStepped(canvas, gameFiles, {
+        onError: (error) => {
+          throw error;
+        },
+      });
+      try {
+        await game.stepFixed({});
+        await game.stepFixed({});
+        const backend = basic
+          ? canvas.getContext('2d') !== null
+          : canvas.getContext('webgl2') !== null;
+        const still = Array.from(await game.capture());
+        const before = (await game.state()).worldTransforms3d;
+        await game.stepFixed({ actions: { animate: true } });
+        await Array.from({ length: 15 }, () => ({})).reduce<Promise<void>>(async (previous) => {
+          await previous;
+          await game.stepFixed({});
+        }, Promise.resolve());
+        return {
+          backend,
+          still,
+          moving: Array.from(await game.capture()),
+          before,
+          after: (await game.state()).worldTransforms3d,
+        };
+      } finally {
+        game.stop();
+      }
+    },
+    { gameFiles: files, basic: level === 'basic' },
+  );
+  expect(actual.backend).toBe(true);
+  return {
+    still: Buffer.from(actual.still),
+    moving: Buffer.from(actual.moving),
+    before: actual.before,
+    after: actual.after,
+  };
 };

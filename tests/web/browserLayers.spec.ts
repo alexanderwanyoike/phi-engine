@@ -7,6 +7,7 @@ import {
   type FixtureLevel,
   type ModelFixture,
   openModelFixture,
+  runAnimate,
 } from './modelFixture';
 import { decodePng } from './pngPixels';
 
@@ -21,36 +22,7 @@ test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
 
 const compareAimOverWalk = async (page: Page, level: FixtureLevel): Promise<void> => {
   const { files, reference } = await openModelFixture(page, layers, level);
-  const actual = await page.evaluate(
-    async ({ gameFiles, basic }) => {
-      const { canvas } = window.phi;
-      const game = await window.phi.startStepped(canvas, gameFiles, {
-        onError: (error) => {
-          throw error;
-        },
-      });
-      try {
-        await game.stepFixed({});
-        await game.stepFixed({});
-        const backend = basic
-          ? canvas.getContext('2d') !== null
-          : canvas.getContext('webgl2') !== null;
-        const still = Array.from(await game.capture());
-        await game.stepFixed({ actions: { animate: true } });
-        await Array.from({ length: 15 }, () => ({})).reduce<Promise<void>>(async (previous) => {
-          await previous;
-          await game.stepFixed({});
-        }, Promise.resolve());
-        return { backend, still, walking: Array.from(await game.capture()) };
-      } finally {
-        game.stop();
-      }
-    },
-    { gameFiles: files, basic: level === 'basic' },
-  );
-  expect(actual.backend).toBe(true);
-  const still = Buffer.from(actual.still);
-  const walking = Buffer.from(actual.walking);
+  const { still, moving: walking } = await runAnimate(page, files, level);
   await writeFile(test.info().outputPath(`layers-${level}.png`), still);
   await writeFile(test.info().outputPath(`layers-${level}-walking.png`), walking);
   const expectedPixels = await decodePng(page, reference);
