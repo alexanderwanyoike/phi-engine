@@ -900,3 +900,6 @@ fn the_web_build_ships_each_non_hidden_asset_and_lists_its_size() {
 
 #[path = "build_web/asset_classification.rs"]
 mod asset_classification;
+
+#[path = "build_web/shaders.rs"]
+mod shaders;
