@@ -24,7 +24,22 @@ pub struct PhysicsWorld3D {
 }
 
 fn body_candidates(world: &World) -> impl Iterator<Item = Entity> + '_ {
-    world.entities().into_iter()
+    use phi_scene::{Body, CharacterBody, Collider3D};
+
+    let colliders = world.query::<Collider3D>().into_iter().map(|(e, _)| e);
+    let bodies = world
+        .query::<Body>()
+        .into_iter()
+        .filter_map(|(e, _)| world.get_component::<Collider3D>(e).is_none().then_some(e));
+    let characters = world
+        .query::<CharacterBody>()
+        .into_iter()
+        .filter_map(|(e, _)| {
+            (world.get_component::<Collider3D>(e).is_none()
+                && world.get_component::<Body>(e).is_none())
+            .then_some(e)
+        });
+    colliders.chain(bodies).chain(characters)
 }
 
 impl PhysicsWorld3D {
