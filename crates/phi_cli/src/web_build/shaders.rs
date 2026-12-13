@@ -52,35 +52,33 @@ pub(super) fn compose(
                     );
                 Ok(())
             };
-            let rigid = match kind {
+            let usage = |skinned| match kind {
                 MaterialShaderUse::Screen => ShaderUse::Screen,
-                MaterialShaderUse::Pass => ShaderUse::Pass { skinned: false },
-                MaterialShaderUse::Mesh => ShaderUse::Forward { skinned: false },
+                MaterialShaderUse::Pass => ShaderUse::Pass { skinned },
+                MaterialShaderUse::Mesh => ShaderUse::Forward { skinned },
             };
-            let code = compose_game_shader(&shader, rigid, level)?;
-            let vertex = code.declares_vertex_hook();
+            let code = compose_game_shader(&shader, usage(false), level)?;
+            if kind == MaterialShaderUse::Screen {
+                add(ShaderUse::Screen, code)?;
+                continue;
+            }
+            let depth = kind == MaterialShaderUse::Mesh && code.declares_vertex_hook();
             let parameters = code.material_layout().clone();
-            add(rigid, code)?;
+            add(usage(false), code)?;
             let mut variant =
                 |usage| add(usage, shader_variant(&shader, usage, level, &parameters)?);
-            match kind {
-                MaterialShaderUse::Screen => continue,
-                MaterialShaderUse::Pass => variant(ShaderUse::Pass { skinned: true })?,
-                MaterialShaderUse::Mesh => {
-                    variant(ShaderUse::Forward { skinned: true })?;
-                    if vertex {
-                        for skinned in [false, true] {
-                            variant(ShaderUse::Depth {
-                                pass: DepthPass::Shadow,
-                                skinned,
-                            })?;
-                            if level == RenderLevel::Full {
-                                variant(ShaderUse::Depth {
-                                    pass: DepthPass::AmbientOcclusion,
-                                    skinned,
-                                })?;
-                            }
-                        }
+            variant(usage(true))?;
+            if depth {
+                for skinned in [false, true] {
+                    variant(ShaderUse::Depth {
+                        pass: DepthPass::Shadow,
+                        skinned,
+                    })?;
+                    if level == RenderLevel::Full {
+                        variant(ShaderUse::Depth {
+                            pass: DepthPass::AmbientOcclusion,
+                            skinned,
+                        })?;
                     }
                 }
             }
