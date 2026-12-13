@@ -348,8 +348,8 @@ impl HdrPipeline {
             upsample_pipeline,
             post_pipeline,
             fxaa_post_pipeline,
-            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-            screen: screen::ScreenPass::new(device, queue),
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+            screen: screen::ScreenPass::new(device, queue, target_config.level),
             fxaa,
             ui_pass,
             debug_lines,

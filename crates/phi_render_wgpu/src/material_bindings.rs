@@ -85,7 +85,7 @@ pub(crate) fn map_entries<'a>(
     ]
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 pub(crate) fn game_sampler(device: &wgpu::Device) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("phi_game_material_sampler"),
@@ -141,12 +141,12 @@ impl GameMaterialKey {
         self.pass == 0
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn primary(self) -> Self {
         Self { pass: 0, ..self }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn extra(self, index: usize) -> Self {
         Self {
             pass: index + 1,
@@ -154,7 +154,7 @@ impl GameMaterialKey {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn pipeline_index(self) -> usize {
         self.pass
     }
@@ -263,7 +263,7 @@ impl MaterialBindings {
         pass.set_bind_group(3, &self.groups[&maps].group, &[]);
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn fallback(&self) -> TextureSample<'_> {
         (&self.white, &self.sampler)
     }

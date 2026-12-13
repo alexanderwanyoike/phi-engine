@@ -1,4 +1,4 @@
-use crate::game_shader::{compose_game_shader, FrameInputs, ShaderUse};
+use crate::game_shader::{shader_for, FrameInputs, ShaderUse};
 use crate::material_bindings::{map_entries, sample_texture};
 use crate::pass_3d::game_material_values::{
     material_bind_group_layout, GameMaterialGpuParams, PackedMaterialParams,
@@ -28,7 +28,7 @@ impl Effect {
         format: wgpu::TextureFormat,
         frame: &FrameDesc,
     ) -> Result<Self, ShaderError> {
-        let shader = compose_game_shader(material.shader(), ShaderUse::Screen, level)?;
+        let shader = shader_for(material.shader(), ShaderUse::Screen, level)?;
         let schema = shader.material_layout().clone();
         for name in material.params().keys() {
             if !schema.params.contains_key(name) {
@@ -41,6 +41,7 @@ impl Effect {
         let packed =
             PackedMaterialParams::defaults(material.params(), &schema, &frame.render_textures)
                 .map_err(|error| ShaderError::at_file(material.path(), error.to_string()))?;
+        #[cfg(not(target_arch = "wasm32"))]
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let layout = material_bind_group_layout(device, &schema);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -73,6 +74,7 @@ impl Effect {
             multiview_mask: None,
             cache: None,
         });
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(ShaderError::at_file(
                 material.shader().path(),

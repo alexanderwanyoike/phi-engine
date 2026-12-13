@@ -1,10 +1,4 @@
-use crate::RenderError;
-
-// The wgpu types are Send only on native targets, so a readback is shared with an Rc on the web.
-#[cfg(target_arch = "wasm32")]
-type Shared<T> = std::rc::Rc<T>;
-#[cfg(not(target_arch = "wasm32"))]
-type Shared<T> = std::sync::Arc<T>;
+use crate::{RenderError, Shared};
 
 /// A copy of a texture in a buffer that the CPU can map.
 pub(crate) struct Readback {

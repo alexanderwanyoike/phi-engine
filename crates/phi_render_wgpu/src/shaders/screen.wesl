@@ -17,7 +17,13 @@ struct Frame {
 }
 
 @group(0) @binding(0) var image: texture_2d<f32>;
+@if(full_level)
 @group(0) @binding(1) var depths: texture_depth_2d;
+// The GLSL backend cannot load a depth sampler without a comparison.
+@if(!full_level)
+@group(0) @binding(1) var depths: texture_2d<f32>;
+@if(!full_level)
+@group(0) @binding(4) var nearest_depth: sampler;
 @group(0) @binding(2) var normals: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> frame: Frame;
 
@@ -39,7 +45,10 @@ fn has_normals() -> bool { return frame.normals != 0u; }
 
 fn depth_at(pixel: vec2<f32>) -> f32 {
     if !has_depth() { return frame.far; }
+    @if(full_level)
     let z = textureLoad(depths, scene_pixel(pixel), 0);
+    @if(!full_level)
+    let z = textureSampleLevel(depths, nearest_depth, pixel / image_size(), 0.).r;
     return frame.near * frame.far / mix(frame.far, frame.near, z);
 }
 

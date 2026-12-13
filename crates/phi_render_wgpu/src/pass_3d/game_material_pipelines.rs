@@ -10,9 +10,10 @@ use phi_scene::{GameMaterial, GameShaderSource, MaterialParams, TextureLink};
 mod pass_parameters;
 use pass_parameters::PassParameters;
 
-use crate::game_shader::{compose_game_shader, ShaderUse};
+use crate::game_shader::{shader_for, ShaderUse};
 use crate::material_bindings::GameMaterialKey;
 use crate::mesh_draw::MeshCull;
+use crate::Shared;
 
 use super::forward_mesh::{ForwardMeshFactory, MeshForwardPipelines};
 use super::game_material_values::{material_bind_group_layout, GameMaterialGpuParams};
@@ -36,14 +37,14 @@ struct PipelineSet {
     vertex: Option<GameVertexPipelines>,
 }
 
-type PassPipelines = Vec<Arc<PipelineSet>>;
+type PassPipelines = Vec<Shared<PipelineSet>>;
 type PassValues = Vec<GameMaterialGpuParams>;
 
 struct CachedMaterial {
     asset: Arc<GameMaterial>,
     version: u32,
     pipelines: Result<PassPipelines, ShaderError>,
-    params: Result<Option<Arc<PassValues>>, ShaderError>,
+    params: Result<Option<Shared<PassValues>>, ShaderError>,
 }
 
 impl CachedMaterial {
@@ -57,7 +58,7 @@ impl CachedMaterial {
             {
                 return Some(previous.clone());
             }
-            Some(Arc::new(
+            Some(Shared::new(
                 packed
                     .into_iter()
                     .map(|values| GameMaterialGpuParams::new(device, values))
@@ -78,7 +79,7 @@ impl CachedMaterial {
 }
 
 struct CachedOverride {
-    defaults: Arc<PassValues>,
+    defaults: Shared<PassValues>,
     values: Arc<MaterialParams<TextureLink>>,
     params: Option<PassValues>,
 }
@@ -190,7 +191,7 @@ impl GameMaterialPipelines {
                 .map(|(source, extra)| {
                     by_shader
                         .entry((source, extra))
-                        .or_insert_with(|| self.make(device, source, extra).map(Arc::new))
+                        .or_insert_with(|| self.make(device, source, extra).map(Shared::new))
                         .clone()
                 })
                 .collect::<Result<Vec<_>, _>>();
@@ -241,7 +242,7 @@ impl GameMaterialPipelines {
                     .materials
                     .get(&key.file)
                     .and_then(|material| material.params.as_ref().ok()?.as_ref())
-                    .is_some_and(|defaults| Arc::ptr_eq(defaults, &cached.defaults))
+                    .is_some_and(|defaults| Shared::ptr_eq(defaults, &cached.defaults))
         });
         for mesh in &frame.meshes {
             let Some(key) = GameMaterialKey::for_mesh(frame, mesh) else {
@@ -289,8 +290,8 @@ impl GameMaterialPipelines {
                 ShaderUse::Forward { skinned }
             }
         };
-        let rigid = compose_game_shader(source, usage(false), self.level)?;
-        let skinned = compose_game_shader(source, usage(true), self.level)?;
+        let rigid = shader_for(source, usage(false), self.level)?;
+        let skinned = shader_for(source, usage(true), self.level)?;
         let parameters = rigid.material_layout().clone();
         if &parameters != skinned.material_layout() {
             return Err(ShaderError::at_file(
@@ -302,6 +303,7 @@ impl GameMaterialPipelines {
             .then(|| self.vertex_factory.compose(source, self.level, &parameters))
             .transpose()?;
         // The composer checks WGSL. wgpu also checks the device limits and pipeline layout.
+        #[cfg(not(target_arch = "wasm32"))]
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let bind_layout = material_bind_group_layout(device, &parameters);
         let layouts = self
@@ -329,6 +331,7 @@ impl GameMaterialPipelines {
             self.vertex_factory
                 .make(device, shaders, bind_layout.as_ref(), &self.base_layout)
         });
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(ShaderError::at_file(source.path(), error.to_string()));
         }

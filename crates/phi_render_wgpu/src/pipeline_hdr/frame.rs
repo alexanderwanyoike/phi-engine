@@ -32,7 +32,7 @@ impl HdrPipeline {
         } else {
             self.output_format
         };
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let (has_effects, sample_depth, prepass) = {
             self.screen.prepare(
                 device,
@@ -50,7 +50,7 @@ impl HdrPipeline {
                 self.screen.prepass,
             )
         };
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         let (has_effects, sample_depth, prepass) = (false, false, false);
         if let Some(ao) = &mut self.pass_3d.ao {
             ao.screen_reads = prepass;
@@ -138,13 +138,13 @@ impl HdrPipeline {
             images: &mut self.textures,
             targets: &self.render_textures,
             feedback: &mut self.texture_feedback,
-            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             encoder: &mut encoder,
         };
         let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
         self.ui_pass
             .prepare_images(device, queue, frame, &mut textures)?;
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         self.pass_3d.prepare_game_materials(device, frame);
         self.pass_3d.retain_texture_views(&frame.views);
         let has_3d_view = frame
@@ -180,7 +180,7 @@ impl HdrPipeline {
         } else {
             &self.targets.scene_view
         };
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let scene_view = self
             .screen
             .input(phi_scene::ScreenStage::BeforeTonemap, scene_view);
@@ -189,7 +189,7 @@ impl HdrPipeline {
         } else {
             self.render_full_scene(&mut encoder, frame, scene_view, draw_ranges, &sprites.main);
         }
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let context = {
             let views = self.pass_3d.ao.as_ref().and_then(|ao| ao.screen_views());
             let context = super::screen::ScreenContext {
@@ -215,7 +215,7 @@ impl HdrPipeline {
 
         // Standard already applied the tone map in its scene shaders.
         if !direct {
-            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             let scene_output = self
                 .screen
                 .input(phi_scene::ScreenStage::AfterTonemap, scene_output);
@@ -254,7 +254,7 @@ impl HdrPipeline {
             rpass.draw(0..3, 0..1);
         }
 
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         self.screen.draw(
             &mut encoder,
             phi_scene::ScreenStage::AfterTonemap,

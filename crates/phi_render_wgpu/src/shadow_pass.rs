@@ -354,7 +354,7 @@ impl ShadowPass {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn depth_layouts(&self) -> &[wgpu::BindGroupLayout; 2] {
         &self.depth_layouts
     }

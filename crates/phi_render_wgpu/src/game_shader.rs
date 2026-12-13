@@ -24,7 +24,7 @@ pub enum ShaderUse {
     Depth { pass: DepthPass, skinned: bool },
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FrameInputs {
     pub depth: bool,
     pub normals: bool,
@@ -54,8 +54,9 @@ impl ShaderUse {
 }
 
 /// Validated WGSL for a material pipeline.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct ComposedShader {
+    #[serde(skip_serializing)]
     wgsl: String,
     frame_inputs: FrameInputs,
     material_layout: MaterialShaderLayout,
@@ -88,4 +89,21 @@ impl ComposedShader {
     pub fn declares_vertex_hook(&self) -> bool {
         self.declares_vertex_hook
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use compose_game_shader as shader_for;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn shader_for(
+    source: &phi_scene::GameShaderSource,
+    usage: ShaderUse,
+    level: phi_render::RenderLevel,
+) -> Result<ComposedShader, ShaderError> {
+    let error = |message: String| ShaderError::at_file(source.path(), message);
+    let mut shaders: std::collections::BTreeMap<String, ComposedShader> =
+        serde_json::from_str(source.source()).map_err(|cause| error(cause.to_string()))?;
+    shaders
+        .remove(usage.name())
+        .ok_or_else(|| error(format!("no {} shader for {level:?}", usage.name())))
 }

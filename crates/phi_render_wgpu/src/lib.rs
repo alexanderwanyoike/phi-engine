@@ -1,12 +1,18 @@
 //! The wgpu backend for the Full and Standard rendering levels.
 
+// The wgpu types are Send only on native targets, so browser GPU resources use Rc.
+#[cfg(target_arch = "wasm32")]
+type Shared<T> = std::rc::Rc<T>;
+#[cfg(not(target_arch = "wasm32"))]
+type Shared<T> = std::sync::Arc<T>;
+
 mod ambient_occlusion;
 mod camera_2d_resources;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
 mod frame_textures;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 pub mod game_shader;
 mod gpu;
 #[cfg(not(target_arch = "wasm32"))]

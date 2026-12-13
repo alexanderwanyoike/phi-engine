@@ -32,6 +32,7 @@ pub(super) struct ScreenPass {
     black: wgpu::TextureView,
     empty_depth: wgpu::TextureView,
     sampler: wgpu::Sampler,
+    nearest_depth: wgpu::Sampler,
     cache: HashMap<Handle<GameMaterial>, CachedEffect>,
     targets: Vec<RenderTextureDesc>,
     warned: HashSet<phi_asset::AssetPath>,
@@ -62,7 +63,7 @@ struct FrameUniform {
 }
 
 impl ScreenPass {
-    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, level: RenderLevel) -> Self {
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
             ty,
@@ -75,12 +76,21 @@ impl ScreenPass {
             multisampled: false,
         };
         let colour = texture(wgpu::TextureSampleType::Float { filterable: false });
+        let depth = if level == RenderLevel::Full {
+            texture(wgpu::TextureSampleType::Depth)
+        } else {
+            colour
+        };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_screen_inputs"),
             entries: &[
                 entry(0, colour),
-                entry(1, texture(wgpu::TextureSampleType::Depth)),
+                entry(1, depth),
                 entry(2, colour),
+                entry(
+                    4,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                ),
                 entry(
                     3,
                     wgpu::BindingType::Buffer {
@@ -116,6 +126,8 @@ impl ScreenPass {
             uniform,
             black,
             sampler,
+            // WebGL depth textures need an explicit nearest sampler. The default GL filter is linear.
+            nearest_depth: device.create_sampler(&wgpu::SamplerDescriptor::default()),
             empty_depth,
             cache: HashMap::new(),
             targets: Vec::new(),
@@ -295,6 +307,10 @@ impl ScreenPass {
                         view(0, source),
                         view(1, context.depth.unwrap_or(&self.empty_depth)),
                         view(2, context.normals.unwrap_or(&self.black)),
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: wgpu::BindingResource::Sampler(&self.nearest_depth),
+                        },
                         wgpu::BindGroupEntry {
                             binding: 3,
                             resource: self.uniform.as_entire_binding(),

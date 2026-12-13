@@ -6,7 +6,7 @@ use std::{
 use phi_engine::{
     asset::AssetPath,
     render::RenderLevel,
-    render_wgpu::game_shader::{compose_game_shader, ComposedShader, DepthPass, ShaderUse},
+    render_wgpu::game_shader::{compose_game_shader, DepthPass, ShaderUse},
     scene::{GameMaterialLoader, GameShaderSource, MaterialShaderUse},
     ProjectSources,
 };
@@ -16,7 +16,7 @@ use super::WebBuildError;
 pub(super) fn compose(
     project: &ProjectSources,
     root: &Path,
-) -> Result<BTreeMap<String, ComposedShader>, WebBuildError> {
+) -> Result<BTreeMap<String, String>, WebBuildError> {
     let mut uses = BTreeSet::new();
     for file in &project.assets {
         if Path::new(file)
@@ -30,6 +30,7 @@ pub(super) fn compose(
         }
     }
     let mut files = BTreeMap::new();
+    let mut layouts = BTreeMap::new();
     for (path, kind) in uses {
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
@@ -42,8 +43,12 @@ pub(super) fn compose(
                 let vertex = code.declares_vertex_hook();
                 files.insert(
                     format!("composed/{path}.{}.{name}.wgsl", usage.name()),
-                    code,
+                    code.wgsl().to_owned(),
                 );
+                layouts
+                    .entry(format!("composed/{path}.{name}.json"))
+                    .or_insert_with(BTreeMap::new)
+                    .insert(usage.name(), code);
                 Ok(vertex)
             };
             if kind == MaterialShaderUse::Screen {
@@ -67,6 +72,12 @@ pub(super) fn compose(
                 }
             }
         }
+    }
+    for (path, metadata) in layouts {
+        files.insert(
+            path,
+            serde_json::to_string(&metadata).map_err(WebBuildError::ShaderLayout)?,
+        );
     }
     Ok(files)
 }

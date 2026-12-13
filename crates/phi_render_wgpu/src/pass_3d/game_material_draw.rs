@@ -12,7 +12,7 @@ pub(super) struct VertexDraw<'a> {
 }
 
 impl Pass3D {
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn prepare_game_materials(
         &mut self,
         device: &wgpu::Device,
@@ -24,7 +24,7 @@ impl Pass3D {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(super) fn material_pipelines(
         &self,
         key: Option<GameMaterialKey>,
@@ -33,7 +33,7 @@ impl Pass3D {
         self.game_materials.get(key?, texture)
     }
 
-    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+    #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
     pub(super) fn material_pipelines(
         &self,
         _key: Option<GameMaterialKey>,
@@ -43,17 +43,17 @@ impl Pass3D {
     }
 
     pub(crate) fn material_states(&self) -> MaterialStates {
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         {
             self.game_materials.states()
         }
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         {
             MaterialStates::default()
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(super) fn material_texture_links(
         &self,
         key: Option<GameMaterialKey>,
@@ -62,7 +62,7 @@ impl Pass3D {
         self.game_materials.texture_links(key, pass)
     }
 
-    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+    #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
     pub(super) fn material_texture_links(
         &self,
         _key: Option<GameMaterialKey>,
@@ -72,7 +72,7 @@ impl Pass3D {
     }
 
     pub(super) fn bind_material(&self, pass: &mut wgpu::RenderPass<'_>, material: DrawMaterial) {
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         if let Some(group) = self.game_groups.get(material, None) {
             pass.set_bind_group(MaterialShaderLayout::GROUP, group, &[]);
             return;
@@ -80,7 +80,7 @@ impl Pass3D {
         self.materials.bind(pass, material.maps);
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(super) fn vertex_draw(
         &self,
         material: DrawMaterial,
@@ -95,7 +95,7 @@ impl Pass3D {
         })
     }
 
-    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+    #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
     pub(super) fn vertex_draw(
         &self,
         _material: DrawMaterial,
@@ -106,7 +106,7 @@ impl Pass3D {
     }
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 impl super::game_material_pipelines::GameMaterialPipelines {
     pub(super) fn forward_links(
         &self,

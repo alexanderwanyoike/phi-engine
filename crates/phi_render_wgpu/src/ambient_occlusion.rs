@@ -363,12 +363,12 @@ impl AoPass {
         Some(pass)
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn is_active(&self) -> bool {
         self.active || self.screen_reads
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     pub(crate) fn screen_views(&self) -> Option<(&wgpu::TextureView, &wgpu::TextureView)> {
         let targets = self.targets.as_ref()?;
         self.screen_reads

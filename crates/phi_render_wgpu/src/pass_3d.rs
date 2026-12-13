@@ -64,9 +64,9 @@ pub struct Pass3D {
     sky_bg: wgpu::BindGroup,
     pipelines: ForwardPipelines,
     texture_pipelines: Option<ForwardPipelines>,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     game_materials: game_material_pipelines::GameMaterialPipelines,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     game_groups: game_material_groups::GameMaterialGroups,
     sky_light: SkyLight,
 
@@ -87,15 +87,15 @@ mod constructor;
 mod depth_draw;
 mod forward_mesh;
 mod game_material_draw;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod game_material_groups;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod game_material_pipelines;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 pub(crate) mod game_material_values;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod game_vertex_pipelines;
-#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod vertex_texture_copies;
 mod view_resources;
 
@@ -222,7 +222,7 @@ impl Pass3D {
             main: batches.ranges,
             textures: HashMap::with_capacity(frame.views.len()),
         };
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let game_materials = &self.game_materials;
         for view in &frame.views {
             let ViewCamera::ThreeD(camera) = view.camera else {
@@ -247,11 +247,11 @@ impl Pass3D {
                     include_shadow_casters: false,
                 },
                 |index, mesh| {
-                    #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+                    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
                     let extra = game_materials.forward_links(
                         crate::material_bindings::GameMaterialKey::for_mesh(frame, mesh),
                     );
-                    #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+                    #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
                     let extra = [];
                     !textures.feedback.skip_mesh(frame, view, index, mesh, extra)
                 },
@@ -289,7 +289,7 @@ impl Pass3D {
             );
         }
 
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         {
             game_materials.add_passes(&mut prepared.main);
             for view in prepared.textures.values_mut() {
@@ -302,7 +302,7 @@ impl Pass3D {
             .chain(prepared.textures.values().flat_map(|view| &view.ranges))
             .filter(|draw| draw.pass.visible);
         let forward = ranges.clone().map(|draw| (draw.pass.material, None));
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let materials = forward.chain(
             prepared
                 .main
@@ -322,7 +322,7 @@ impl Pass3D {
                     .flatten()
                 }),
         );
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
+        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         let materials = forward;
         for (material, pass) in materials.clone() {
             let maps = if pass.is_some() {
@@ -345,7 +345,7 @@ impl Pass3D {
                 }
             }
         }
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         self.game_groups.prepare(
             device,
             textures,

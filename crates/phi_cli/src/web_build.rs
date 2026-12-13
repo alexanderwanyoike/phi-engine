@@ -56,7 +56,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let shaders = shaders::compose(&project, &args.project)?;
     let out = OutputFolder::prepare(&args.out)?;
     for (path, shader) in shaders {
-        out.write(&format!("{GAME_FOLDER}/{path}"), shader.wgsl())?;
+        out.write(&format!("{GAME_FOLDER}/{path}"), shader)?;
     }
     out.write(
         &format!("{GAME_FOLDER}/{MANIFEST_FILE}"),

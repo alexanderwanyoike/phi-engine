@@ -166,7 +166,7 @@ impl Pass3D {
             (texture_format != scene_format).then(|| make_forward(texture_format, false));
 
         let meshes = MeshStore::new(device);
-        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let vertex_factory = super::game_vertex_pipelines::GameVertexFactory {
             shadow: shadows.depth_layouts().clone(),
             ao: (shaders.level == phi_render::RenderLevel::Full)
@@ -178,7 +178,7 @@ impl Pass3D {
             sky_bg,
             pipelines,
             texture_pipelines,
-            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             game_materials: super::game_material_pipelines::GameMaterialPipelines::new(
                 mesh_factory,
                 vertex_factory,
@@ -188,7 +188,7 @@ impl Pass3D {
                 msaa4_available,
                 shaders.level,
             ),
-            #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             game_groups: super::game_material_groups::GameMaterialGroups::new(device, queue),
             sky_light,
             main,
