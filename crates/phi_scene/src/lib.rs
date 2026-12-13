@@ -25,6 +25,7 @@ mod environment_patch;
 mod expanded_prefab_node;
 mod export_siblings;
 mod fading_clip;
+mod gltf_bone_names;
 mod gltf_clip_names;
 mod gltf_loader;
 mod hierarchy;
@@ -80,6 +81,7 @@ mod spot_light;
 mod spot_light_command;
 mod sprite;
 mod sprite_asset_error;
+mod stop_animation_args;
 mod texture_link;
 mod tonemap;
 mod transform_2d_override;
@@ -113,6 +115,7 @@ pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use expanded_prefab_node::ExpandedPrefabNode;
 pub use fading_clip::FadingClip;
+pub use gltf_bone_names::gltf_bone_names;
 pub use gltf_clip_names::{gltf_clip_names, GltfClipNamesError};
 pub use gltf_loader::{inspect_gltf, inspect_gltf_with_reader, GltfLoader};
 pub use hierarchy::{
@@ -174,6 +177,7 @@ pub use skinned_mesh::SkinnedMesh3D;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
 };
+pub use stop_animation_args::StopAnimationArgs;
 pub use texture_link::{TextureLink, TexturePath};
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,

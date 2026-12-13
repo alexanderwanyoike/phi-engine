@@ -76,7 +76,5 @@ pub(super) fn read(
 }
 
 pub(super) fn node_name(node: &gltf::Node<'_>) -> String {
-    node.name()
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("Node{}", node.index()))
+    crate::gltf_bone_names::node_name(node.index(), node.name())
 }

@@ -35,7 +35,30 @@ fn animation_tool_schemas_accept_only_the_documented_fields() {
             "animation.play",
             json!({"id":0,"clip":"Bend","typo":1}),
             json!(["id", "clip"]),
-            vec!["id", "clip", "from", "time", "speed", "crossfade", "loop"],
+            vec![
+                "id",
+                "clip",
+                "from",
+                "time",
+                "speed",
+                "crossfade",
+                "loop",
+                "layer",
+            ],
+        ),
+        (
+            "animation_set_layer",
+            "animation.set_layer",
+            json!({"id":0,"layer":"upperBody","typo":1}),
+            json!(["id", "layer"]),
+            vec!["id", "layer", "bones", "weight"],
+        ),
+        (
+            "animation_stop_layer",
+            "animation.stop",
+            json!({"id":0,"layer":"upperBody","typo":1}),
+            json!(["id", "layer"]),
+            vec!["id", "layer", "crossfade"],
         ),
         (
             "animation_get_state",
@@ -101,4 +124,47 @@ fn animation_requires_an_animator_and_rejects_invalid_values() {
         .dispatch(&mut app, "animation.state", json!({"id":id}))
         .unwrap_err()
         .contains("has no Animator"));
+}
+
+#[test]
+fn layer_methods_require_an_animator_and_reject_invalid_values() {
+    let mut app = App::new();
+    let id = app.world.spawn().to_u64();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    for (method, args) in [
+        (
+            "animation.stop",
+            json!({"id":id,"layer":"upperBody","crossfade":-1}),
+        ),
+        (
+            "animation.stop",
+            json!({"id":id,"layer":"upperBody","crossfade":1e100}),
+        ),
+        (
+            "animation.set_layer",
+            json!({"id":id,"layer":"upperBody","weight":"high"}),
+        ),
+        (
+            "animation.set_layer",
+            json!({"id":id,"layer":"upperBody","bones":"Spine01"}),
+        ),
+    ] {
+        let error = rpc.dispatch_with_code(&mut app, method, args).unwrap_err();
+        assert_eq!(error.code, -32602, "{method}: {}", error.message);
+    }
+    for (method, args) in [
+        ("animation.stop", json!({"id":id,"layer":"upperBody"})),
+        (
+            "animation.set_layer",
+            json!({"id":id,"layer":"upperBody","bones":["Spine01"]}),
+        ),
+    ] {
+        let error = rpc.dispatch_with_code(&mut app, method, args).unwrap_err();
+        assert_eq!(error.code, -32000, "{method}: {}", error.message);
+        assert!(
+            error.message.contains("has no Animator"),
+            "{}",
+            error.message
+        );
+    }
 }

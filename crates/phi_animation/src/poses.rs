@@ -52,7 +52,8 @@ type Failure<'a> = (&'a PlayingClip, SamplingError);
 /// Mixes the clips of one playback over `below`, the pose of the bone under this playback.
 /// The outgoing clips take their greedy weights and the main clip the remainder, as in Bevy
 /// `AnimationTransitions`. `weight` scales them all, and `below` gets the rest, as in Godot
-/// `AnimationNodeBlend2`. A missing track samples as `below`. `None` if no clip is ready.
+/// `AnimationNodeBlend2`. A missing track samples as `below`. `None` if no clip is ready or
+/// the playback is empty. `below` once after a layer ends (see `Playback::has_ended`).
 fn sample_playback<'a>(
     playback: &'a Playback,
     target: &AnimationTarget,
@@ -61,55 +62,75 @@ fn sample_playback<'a>(
     fraction: Option<f32>,
     lookup: impl Fn(&PlayingClip) -> Option<&'a AnimationClip>,
 ) -> Result<Option<Transform3D>, Failure<'a>> {
-    let Some((main, clip)) = playback
-        .main
-        .as_ref()
-        .and_then(|main| Some((main, lookup(main)?)))
-    else {
-        return Ok(None);
+    let main = match &playback.main {
+        Some(main) => match lookup(main) {
+            Some(clip) => Some((main, clip)),
+            None => return Ok(None),
+        },
+        None => None,
     };
     let fades = if fraction.is_some() {
         playback.render_fading()
     } else {
         playback.fading()
     };
+    if main.is_none() && fades.is_empty() {
+        return Ok(playback.has_ended().then_some(below));
+    }
     // A sum of equal poses can change their last bits, so a bone that no clip moves keeps `below`.
     let moves = |clip: &AnimationClip| clip.tracks.contains_key(&target.path);
-    if !moves(clip)
-        && !fades
-            .iter()
-            .any(|fade| lookup(&fade.playing).is_some_and(moves))
-    {
+    let Some(culprit) = main
+        .filter(|&(_, clip)| moves(clip))
+        .map(|(main, _)| main)
+        .or_else(|| {
+            fades
+                .iter()
+                .rev()
+                .filter_map(|fade| fade.playing.as_ref())
+                .find(|&playing| lookup(playing).is_some_and(moves))
+        })
+    else {
         return Ok(Some(below));
-    }
+    };
     let mut remaining = 1.0;
     let mut blend = PoseBlend::default();
     for fade in fades.iter().rev() {
-        let Some(clip) = lookup(&fade.playing) else {
-            continue;
+        let clip = match &fade.playing {
+            Some(playing) => match lookup(playing) {
+                Some(clip) => Some((playing, clip)),
+                None => continue,
+            },
+            None => None,
         };
         let fade_weight = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0)) * weight;
-        if fade_weight > 0.0 {
-            blend.add(
-                sample_playing(&fade.playing, clip, target, below, fraction)
-                    .map_err(|source| (&fade.playing, source))?,
-                fade_weight,
-            );
+        if fade_weight <= 0.0 {
+            continue;
         }
+        let pose = match clip {
+            Some((playing, clip)) => sample_playing(playing, clip, target, below, fraction)
+                .map_err(|source| (playing, source))?,
+            None => below,
+        };
+        blend.add(pose, fade_weight);
     }
-    let main_pose = |below| {
+    let main_pose = |main: &'a PlayingClip, clip| {
         sample_playing(main, clip, target, below, fraction).map_err(|source| (main, source))
     };
-    if remaining == 1.0 && weight == 1.0 {
-        return main_pose(below).map(Some);
-    }
-    if remaining > 0.0 {
-        blend.add(main_pose(below)?, remaining * weight);
+    match main {
+        Some((main, clip)) if remaining == 1.0 && weight == 1.0 => {
+            return main_pose(main, clip).map(Some);
+        }
+        Some((main, clip)) if remaining > 0.0 => {
+            blend.add(main_pose(main, clip)?, remaining * weight);
+        }
+        // After a stop, nothing is the main clip of the layer.
+        None if remaining > 0.0 => blend.add(below, remaining * weight),
+        _ => {}
     }
     if weight < 1.0 {
         blend.add(below, 1.0 - weight);
     }
-    blend.finish().map(Some).map_err(|source| (main, source))
+    blend.finish().map(Some).map_err(|source| (culprit, source))
 }
 
 /// The base pose, then each layer whose bones include this target, from the bottom to the top.
@@ -122,18 +143,21 @@ fn sample_animator<'a>(
 ) -> Result<Option<Transform3D>, Failure<'a>> {
     let mut pose = sample_playback(&animator.base, target, target.rest, 1.0, fraction, lookup)?;
     for layer in animator.layers() {
-        if layer.weight() == 0.0 || !layer.mask().contains(target.path) {
+        if !layer.mask().contains(target.path) {
+            continue;
+        }
+        let weight = fraction.map_or(layer.weight(), |fraction| layer.render_weight(fraction));
+        if weight == 0.0 {
+            // With no base clip, the bone must not keep the last pose of the layer.
+            if pose.is_none() && (layer.playback.is_active() || layer.playback.has_ended()) {
+                pose = Some(target.rest);
+            }
             continue;
         }
         let below = pose.unwrap_or(target.rest);
-        if let Some(layer_pose) = sample_playback(
-            &layer.playback,
-            target,
-            below,
-            layer.weight(),
-            fraction,
-            lookup,
-        )? {
+        if let Some(layer_pose) =
+            sample_playback(&layer.playback, target, below, weight, fraction, lookup)?
+        {
             pose = Some(layer_pose);
         }
     }

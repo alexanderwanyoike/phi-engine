@@ -1,5 +1,4 @@
-export interface AnimatorWire {
-  model: string;
+export interface ClipWire {
   clip: string | null;
   from: string | null;
   time: number;
@@ -8,7 +7,19 @@ export interface AnimatorWire {
   loop: boolean;
   finished: boolean;
   clip_label?: string | null;
+}
+
+export interface AnimationLayerWire extends ClipWire {
+  name: string;
+  bones: readonly string[];
+  weight: number;
+}
+
+export interface AnimatorWire extends ClipWire {
+  model: string;
   targets?: readonly string[];
+  /** From the bottom to the top. */
+  layers?: readonly AnimationLayerWire[];
 }
 
 export interface AnimatorUpdateWire {
@@ -25,6 +36,8 @@ export interface AnimationClipWire {
 
 export interface AnimationModelWire {
   clips: readonly AnimationClipWire[];
+  /** The node names of the model, each one time, in depth-first order. */
+  bones: readonly string[];
 }
 
 export interface PlayAnimationWire {
@@ -35,4 +48,18 @@ export interface PlayAnimationWire {
   speed: number;
   loop: boolean;
   time: number | null;
+  layer: string | null;
+}
+
+export interface SetAnimationLayerWire {
+  id: number;
+  layer: string;
+  bones: readonly string[] | null;
+  weight: number | null;
+}
+
+export interface StopAnimationWire {
+  id: number;
+  layer: string;
+  crossfade: number;
 }

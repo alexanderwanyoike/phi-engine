@@ -100,11 +100,7 @@ fn a_full_capture_at_the_clip_end_matches_the_independent_rigid_pose() {
             .count()
             > 1000
     );
-    let different = expected
-        .chunks_exact(4)
-        .zip(actual.chunks_exact(4))
-        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(&a, &b)| a.abs_diff(b) > 6))
-        .count();
+    let different = differing_pixels(&expected, &actual);
     assert!(
         different <= 32,
         "Full capture differs at {different} pixels"
@@ -208,11 +204,7 @@ fn a_full_capture_in_the_middle_of_a_crossfade_matches_the_hand_pose() {
     let reference = renderer
         .render_to_rgba8(&FrameDesc::extract(&reference_world), None)
         .unwrap();
-    let different = reference
-        .chunks_exact(4)
-        .zip(middle.chunks_exact(4))
-        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(&a, &b)| a.abs_diff(b) > 6))
-        .count();
+    let different = differing_pixels(&reference, &middle);
     assert!(different <= 32, "middle pose differs at {different} pixels");
 
     app.step_frames(6, 1.0 / 60.0);
@@ -233,6 +225,16 @@ fn a_full_capture_in_the_middle_of_a_crossfade_matches_the_hand_pose() {
             image::save_buffer(dir.join(name), &pixels, 640, 400, image::ColorType::Rgba8).unwrap();
         }
     }
+}
+
+/// Counts the pixels where a channel differs by more than the noise of two GPU renders.
+fn differing_pixels(expected: &[u8], actual: &[u8]) -> usize {
+    assert_eq!(expected.len(), actual.len(), "the captures differ in size");
+    expected
+        .chunks_exact(4)
+        .zip(actual.chunks_exact(4))
+        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(&a, &b)| a.abs_diff(b) > 6))
+        .count()
 }
 
 fn rigid_quarter_pose() -> phi_core::World {
@@ -338,12 +340,7 @@ fn rpc_play_then_capture_shows_the_exact_quarter_clip_pose_without_a_step() {
             .count()
             > 1000
     );
-    let different = expected
-        .chunks_exact(4)
-        .zip(actual.chunks_exact(4))
-        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(&a, &b)| a.abs_diff(b) > 6))
-        .count();
-    assert_eq!(actual.len(), expected.len());
+    let different = differing_pixels(&expected, &actual);
     assert!(
         different <= 32,
         "quarter pose differs at {different} pixels"
@@ -512,3 +509,6 @@ mod mount;
 
 #[path = "animation_capture/recovery.rs"]
 mod recovery;
+
+#[path = "animation_capture/layers.rs"]
+mod layers;

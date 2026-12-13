@@ -33,6 +33,9 @@ export const animatorKey = Symbol('animatorKey');
 export const createAnimator = Symbol('createAnimator');
 export const updateAnimator = Symbol('updateAnimator');
 export const syncAnimator = Symbol('syncAnimator');
+export const createLayer = Symbol('createLayer');
+export const declareLayers = Symbol('declareLayers');
+export const layerBones = Symbol('layerBones');
 
 export const transformOwner = Symbol('transformOwner');
 export const setTransformOwner = Symbol('setTransformOwner');

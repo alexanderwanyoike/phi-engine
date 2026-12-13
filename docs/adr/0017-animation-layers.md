@@ -14,6 +14,7 @@ An `Animator` has a base `Playback` and an ordered list of named layers. Each la
 - A bone name selects the first node of the model with that name in depth-first order, as a bone attachment does. The layer moves that node and all the nodes below it that the same `Animator` moves. A node of another model, such as a rifle on a hand, is not in the layer.
 - Layers apply in the order that the game adds them. The pose of the base, or of the layer below, is the rest pose for the sampling of a layer. So a bone with no track in the layer clip keeps the pose below, as in Bevy, where a missing curve does not change a target.
 - The layer weight and the greedy crossfade weights of the layer multiply. The pose below gets the remainder. This is the filtered blend of Godot `AnimationNodeBlend2`.
+- An outgoing clip of a layer can be nothing, the pose below. So a fade in from the pose below, a fade out to it after a stop, and an interrupted fade use the one greedy rule of a crossfade, as Godot `AnimationNodeOneShot` fades in and out. The base has no stop.
 - A layer is run-time state, as the clip that plays is. The scene file does not change.
 
 ## Consequences
@@ -27,4 +28,5 @@ A layer replaces the pose of its bones. A character whose clips correct the hip 
 - [Bevy 0.20.0 animation graph masks](https://github.com/bevyengine/bevy/blob/v0.20.0/crates/bevy_animation/src/graph.rs)
 - [Bevy 0.20.0 animate_targets](https://github.com/bevyengine/bevy/blob/v0.20.0/crates/bevy_animation/src/lib.rs)
 - [Godot 4.5 AnimationNodeBlend2](https://docs.godotengine.org/en/4.5/classes/class_animationnodeblend2.html)
+- [Godot 4.5 AnimationNodeOneShot](https://docs.godotengine.org/en/4.5/classes/class_animationnodeoneshot.html)
 - [Godot 4.5 AnimationNode filters](https://docs.godotengine.org/en/4.5/classes/class_animationnode.html#class-animationnode-method-set-filter-path)

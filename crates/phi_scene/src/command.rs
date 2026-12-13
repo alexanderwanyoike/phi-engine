@@ -15,7 +15,7 @@ use crate::{
     spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D, BodyImpulses3D,
     BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform, PhysicsFields,
     PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetSpotLightArgs,
-    ShadowMarkerPatch, SpawnSpotLightArgs, Tonemap, WorldPosition,
+    ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -176,6 +176,7 @@ impl PostProcessPatch {
 pub enum SceneCommand {
     PlayAnimation(PlayAnimationArgs),
     SetAnimationLayer(SetAnimationLayerArgs),
+    StopAnimation(StopAnimationArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
@@ -338,6 +339,7 @@ pub fn apply_scene_command(
     match cmd {
         SceneCommand::PlayAnimation(args) => animation_command::play(world, args),
         SceneCommand::SetAnimationLayer(args) => animation_layer_command::set_layer(world, args),
+        SceneCommand::StopAnimation(args) => animation_layer_command::stop(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
                 node.collider2d = collider

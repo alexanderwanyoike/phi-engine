@@ -16,6 +16,8 @@ struct WireClip {
 #[derive(Debug, Serialize)]
 pub(crate) struct WireAnimationModel {
     clips: Vec<WireClip>,
+    /// A layer names its bones with these node names. Each name selects its first node.
+    bones: Vec<String>,
 }
 
 pub(crate) type WireAnimationModels = BTreeMap<String, WireAnimationModel>;
@@ -87,7 +89,8 @@ impl AnimationCatalog {
                             })
                         })
                         .collect();
-                    (path.to_string(), WireAnimationModel { clips })
+                    let bones = model.bone_names();
+                    (path.to_string(), WireAnimationModel { clips, bones })
                 })
                 .collect()
         });

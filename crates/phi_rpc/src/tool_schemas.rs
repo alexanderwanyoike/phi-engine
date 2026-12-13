@@ -1,7 +1,9 @@
 use serde_json::{json, Value};
 
+use crate::animation_tool_schemas::animation_tool_definitions;
+
 pub(crate) fn raw_tool_definitions() -> Value {
-    json!([
+    let mut tools = json!([
         {
             "name": "engine_get_state",
             "rpcMethod": "engine.state",
@@ -19,34 +21,6 @@ pub(crate) fn raw_tool_definitions() -> Value {
             "rpcMethod": "scene.tree",
             "description": "List live entities and their parent and child IDs in child order.",
             "inputSchema": { "type": "object", "required": [], "properties": {} }
-        },
-        {
-            "name": "animation_play_clip",
-            "rpcMethod": "animation.play",
-            "description": "Play a glTF clip on the Animator of a model root. With time, the pose of that clip time shows in the next capture without a game step.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["id", "clip"],
-                "properties": {
-                    "id": { "type": "integer" },
-                    "clip": { "type": "string", "minLength": 1 },
-                    "from": model_file_schema(),
-                    "crossfade": animation_number_schema(),
-                    "speed": animation_number_schema(),
-                    "loop": { "type": "boolean" },
-                    "time": animation_number_schema()
-                }
-            }
-        },
-        {
-            "name": "animation_get_state",
-            "rpcMethod": "animation.state",
-            "description": "Read the animation state of a model root.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["id"],
-                "properties": { "id": { "type": "integer" } }
-            }
         },
         {
             "name": "scene_spawn_entity",
@@ -350,14 +324,20 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 }
             }
         }
-    ])
+    ]);
+    let tools_list = tools
+        .as_array_mut()
+        .expect("the tool definitions are an array");
+    let after_tree = tools_list
+        .iter()
+        .position(|tool| tool["name"] == "scene_get_tree")
+        .expect("the scene tree tool is in the list")
+        + 1;
+    tools_list.splice(after_tree..after_tree, animation_tool_definitions());
+    tools
 }
 
-fn animation_number_schema() -> Value {
-    json!({ "type": "number", "minimum": 0, "maximum": f64::from(f32::MAX) })
-}
-
-fn model_file_schema() -> Value {
+pub(crate) fn model_file_schema() -> Value {
     json!({ "type": "string", "pattern": "^assets/.+\\.[gG][lL]([bB]|[tT][fF])$" })
 }
 

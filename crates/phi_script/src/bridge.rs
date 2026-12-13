@@ -149,6 +149,8 @@ pub struct StepPayload<'a> {
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RuntimeCommand {
     PlayAnimation(Value),
+    SetAnimationLayer(Value),
+    StopAnimation(Value),
     Spawn {
         local_id: i64,
         parent: Option<i64>,
@@ -424,6 +426,14 @@ pub fn apply_runtime_commands(
         match cmd {
             RuntimeCommand::PlayAnimation(raw) => {
                 errors.extend(crate::play_animation::apply(world, js_to_world, raw).err());
+            }
+            RuntimeCommand::SetAnimationLayer(raw) => {
+                errors.extend(
+                    crate::animation_layer_commands::set_layer(world, js_to_world, raw).err(),
+                );
+            }
+            RuntimeCommand::StopAnimation(raw) => {
+                errors.extend(crate::animation_layer_commands::stop(world, js_to_world, raw).err());
             }
             RuntimeCommand::Spawn {
                 local_id,
