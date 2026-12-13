@@ -135,3 +135,22 @@ fn screen(input: ScreenInput) -> vec4<f32> {
     assert_eq!(*span, 16);
     assert_eq!(members[1].offset, 4);
 }
+
+#[test]
+fn a_shader_with_default_hooks_keeps_its_bindings_in_the_packaged_wgsl() {
+    let source = shader("@group(3) @binding(11) var paint_map: texture_2d<f32>;");
+    let code = compose_game_shader(
+        &source,
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Standard,
+    )
+    .unwrap();
+    let module = naga::front::wgsl::parse_str(code.wgsl()).unwrap();
+    assert!(module.global_variables.iter().any(|(_, var)| {
+        var.binding
+            == Some(naga::ResourceBinding {
+                group: 3,
+                binding: 11,
+            })
+    }));
+}
