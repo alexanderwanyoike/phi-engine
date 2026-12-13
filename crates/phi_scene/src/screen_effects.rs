@@ -20,6 +20,32 @@ pub struct EnvironmentFile {
     pub screen_effects: Option<Vec<MaterialPath>>,
 }
 
+impl EnvironmentFile {
+    // Serde flatten loses the path of a bad lighting field.
+    pub(crate) fn take_from(
+        scene: &mut serde_json::Value,
+    ) -> Result<Self, crate::scene_node::NodeJsonError> {
+        use crate::scene_node::read_at;
+        let Some(mut environment) = scene
+            .as_object_mut()
+            .and_then(|object| object.remove("environment"))
+        else {
+            return Ok(Self::default());
+        };
+        let screen_effects = match environment
+            .as_object_mut()
+            .and_then(|object| object.remove("screen_effects"))
+        {
+            Some(list) => read_at(list, "environment.screen_effects")?,
+            None => None,
+        };
+        Ok(Self {
+            screen_effects,
+            lighting: read_at(environment, "environment")?,
+        })
+    }
+}
+
 impl std::ops::Deref for EnvironmentFile {
     type Target = Environment;
     fn deref(&self) -> &Environment {

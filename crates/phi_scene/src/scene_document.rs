@@ -95,10 +95,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
-        // Serde flatten loses the path of a bad lighting field. Read both parts with their scene paths.
-        let environment = scene
-            .as_object_mut()
-            .and_then(|object| object.remove("environment"));
+        let environment = EnvironmentFile::take_from(&mut scene).map_err(D::Error::custom)?;
         let nodes = scene
             .as_object_mut()
             .and_then(|object| object.remove("entities"));
@@ -107,17 +104,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
             .map_err(|error| {
                 D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
             })?;
-        if let Some(mut environment) = environment {
-            if let Some(list) = environment
-                .as_object_mut()
-                .and_then(|object| object.remove("screen_effects"))
-            {
-                doc.environment.screen_effects =
-                    read_at(list, "environment.screen_effects").map_err(D::Error::custom)?;
-            }
-            doc.environment.lighting =
-                read_at(environment, "environment").map_err(D::Error::custom)?;
-        }
+        doc.environment = environment;
         if let Some(nodes) = nodes {
             let nodes: Vec<Value> = read_at(nodes, "entities").map_err(D::Error::custom)?;
             doc.entities = nodes
