@@ -47,7 +47,7 @@ fn both_fabric_tails_drape_follow_the_collar_and_reset_on_teleport() {
     let rest = pose(&app);
     assert_eq!(rest.len(), 186);
     app.step_frames(149, 1.0 / 60.0);
-    for tail in pose(&app).chunks_exact(93) {
+    for tail in pose(&app).as_chunks::<93>().0 {
         assert!(tail[91].y < 0.8, "free edge stayed at {:?}", tail[91]);
     }
     for i in 1..=30 {
@@ -58,7 +58,12 @@ fn both_fabric_tails_drape_follow_the_collar_and_reset_on_teleport() {
             .z = -0.1 * i as f32;
         app.tick(1.0 / 60.0);
     }
-    for (tail, initial) in pose(&app).chunks_exact(93).zip(rest.chunks_exact(93)) {
+    for (tail, initial) in pose(&app)
+        .as_chunks::<93>()
+        .0
+        .iter()
+        .zip(rest.as_chunks::<93>().0)
+    {
         for i in 0..9 {
             assert!(tail[i].abs_diff_eq(initial[i] - Vec3::Z * 3.0, 1e-5));
         }
