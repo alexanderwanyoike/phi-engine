@@ -551,6 +551,7 @@ The `GraphicsSettings` resource sets the requested render effect quality. The re
 [graphics]
 msaa = 4
 fxaa = false
+cel_lighting = false
 shadow_quality = "high"
 shadow_atlas_size = 0
 max_shadowed_point_lights = 0
@@ -560,6 +561,7 @@ ambient_occlusion = "high"
 
 - `msaa`: 1 or 4 samples. Full and Standard use four samples by default when the colour and depth formats permit them.
 - `fxaa`: true turns on the FXAA filter. The default is false. Full and Standard also turn it on if four samples are not available.
+- `cel_lighting`: Full and Standard use PBR by default. Set this to true for two fixed sunlight bands, a bright rim and dark edges on 3D meshes. The bands use the sun direction and shadow visibility, not the sun colour or intensity. Point lights, spotlights, emissive surfaces and fog still contribute. Basic ignores the setting.
 - `shadow_quality`: `off`, `low` or `high`.
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` (default) or `ultra`. Full only.
@@ -576,7 +578,7 @@ Full screen-space ambient occlusion uses Bevy's visibility bitmask technique (Xe
 
 The graphics RPC results include `ambient_occlusion_available` and `effective_ambient_occlusion`, in addition to `msaa4_available`, `effective_msaa` and `effective_fxaa`. `effective_msaa` is 1 if the adapter cannot use four samples. `effective_fxaa` is true if FXAA is active. These values are null before a renderer starts. Basic always uses one sample and no FXAA. The requested `msaa` value does not change when the renderer uses one sample.
 
-On Full and Standard, changes to `msaa`, `fxaa`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. On an AO-capable Full renderer, changes to `ambient_occlusion` also take effect on the next frame. Basic draws without shadows.
+On Full and Standard, changes to `msaa`, `fxaa`, `cel_lighting`, `shadow_quality`, `shadow_atlas_size`, `max_shadowed_point_lights` and `max_shadowed_spot_lights` take effect on the next frame. On an AO-capable Full renderer, changes to `ambient_occlusion` also take effect on the next frame. Basic draws without shadows.
 
 ## High-Density Displays
 
