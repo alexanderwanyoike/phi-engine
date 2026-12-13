@@ -18,7 +18,8 @@ struct Scene3DUniform {
     sky_ambient: vec4<f32>,
     ground_ambient: vec4<f32>,
     fog_color: vec4<f32>,
-    fog_params: vec4<f32>, // x: density
+    fog_density: f32,
+    cel_lighting: u32,
     sky_light: vec4<f32>, // intensity, sin, cos, last mip
     view_size: vec4<f32>, // xy: view width and height
 };
@@ -210,7 +211,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
-    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
+    var local_lighting = vec3<f32>(0.0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -250,7 +251,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
                     visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
                 }
             }
-            lo += visibility * eval_pbr_light(n, v, l, radiance, base.rgb, metallic, roughness, f0);
+            local_lighting += visibility * eval_pbr_light(n, v, l, radiance, base.rgb, metallic, roughness, f0);
         }
     }
 
@@ -266,28 +267,25 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let ambient_spec = env_spec * fresnel_env * (1.0 - roughness * 0.85);
 
     let sky_light = ibl_light(n, v, base.rgb, f0, metallic, roughness, scene.sky_light);
-    @if(full_level)
     var indirect_visibility = 1.0;
     @if(full_level)
     if any(textureDimensions(ao_visibility) > vec2<u32>(1u)) {
         indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
     }
-    @if(full_level)
-    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + emissive;
-    @if(!full_level)
-    var color = ambient_diffuse + ambient_spec + sky_light + lo + emissive;
-
-    let incidence = dot(n,sun_l);
-    let light_band = select(0.0, 1.0, incidence > 0.22 && sun_shadow > 0.48);
-    let lit = mix(vec3<f32>(0.40,0.43,0.59), vec3<f32>(1.30,1.18,1.04),light_band);
-    let rim = select(0.0,1.0,abs(dot(n,v)) < 0.16 && incidence > 0.16);
-    let ink = select(1.0,0.10,abs(dot(n,v)) < 0.085);
-    let bounce = max(lo - sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0),vec3<f32>(0.0));
-    color = (base.rgb * (lit + rim*0.65) + bounce) * ink + emissive;
+    // Quantize the diffuse angle, not the shadow filter's fractional coverage.
+    let band = smoothstep(0.16, 0.28, dot(n, sun_l));
+    let direct = base.rgb * sun_radiance * (0.31 * band * sun_shadow);
+    let fill = ambient_diffuse * mix(0.72, 1.0, indirect_visibility);
+    let matte = fill + direct;
+    let reflected = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility
+        + sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
+    let gloss = max(metallic, 1.0 - smoothstep(0.16, 0.68, roughness));
+    let surface = select(reflected, mix(matte, reflected, gloss), scene.cel_lighting != 0u);
+    var color = surface + local_lighting + emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
-    let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
+    let fog_t = 1.0 - exp(-cam_dist * scene.fog_density);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
     return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);

@@ -49,9 +49,9 @@ fn a_matte_floor_keeps_its_tone_at_grazing_angles() {
                 target: Vec3::ZERO,
                 ..Default::default()
             });
-            let pixels = renderer
-                .render_to_rgba8(&FrameDesc::extract(&world), None)
-                .unwrap();
+            let mut frame = FrameDesc::extract(&world);
+            frame.graphics.cel_lighting = true;
+            let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
             pixels[((HEIGHT / 2 * WIDTH + WIDTH / 2) * 4) as usize]
         });
         assert!(samples[0] > 50);

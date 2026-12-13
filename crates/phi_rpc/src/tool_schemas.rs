@@ -255,6 +255,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
                 "properties": {
                     "msaa": { "type": "integer", "enum": [1, 4] },
                     "fxaa": { "type": "boolean" },
+                    "cel_lighting": { "type": "boolean" },
                     "shadow_quality": { "type": "string", "enum": ["off", "low", "high"] },
                     "shadow_atlas_size": { "type": "integer", "enum": [0, 256, 512, 1024, 2048, 4096], "description": "Size in pixels. Zero selects the level default." },
                     "max_shadowed_point_lights": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Zero selects the level default." },

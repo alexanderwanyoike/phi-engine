@@ -46,8 +46,9 @@ struct Scene3DUniform {
     sky_ambient: [f32; 4],
     ground_ambient: [f32; 4],
     fog_color: [f32; 4],
-    /// x is the fog density. y, z and w are not used.
-    fog_params: [f32; 4],
+    fog_density: f32,
+    cel_lighting: u32,
+    padding: [u32; 2],
     sky_light: [f32; 4],
     view_size: [f32; 4],
 }
@@ -170,7 +171,9 @@ impl Pass3D {
             sky_ambient: environment.sky_ambient.to_array(),
             ground_ambient: environment.ground_ambient.to_array(),
             fog_color: environment.fog_color.to_array(),
-            fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
+            fog_density: environment.fog_density,
+            cel_lighting: frame.graphics.cel_lighting.into(),
+            padding: [0; 2],
             sky_light: self.sky_light.prepare(queue, environment),
             view_size: [size.0 as f32, size.1 as f32, 0.0, 0.0],
         };

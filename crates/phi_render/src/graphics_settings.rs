@@ -9,6 +9,7 @@ use crate::{Msaa, RenderLevel, ShadowAtlasSize, ShadowedLightLimit};
 pub struct GraphicsSettings {
     pub msaa: Msaa,
     pub fxaa: bool,
+    pub cel_lighting: bool,
     pub shadow_quality: ShadowQuality,
     /// Zero selects the default size for the rendering level.
     pub shadow_atlas_size: ShadowAtlasSize,
