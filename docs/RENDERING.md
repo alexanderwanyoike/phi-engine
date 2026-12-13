@@ -486,7 +486,7 @@ The surface function runs after the built-in material applies its texture maps. 
 
 On desktop Full and Standard, the composer uses the same forward template. It makes WGSL for rigid and skinned meshes and checks it with Naga. The renderer prepares all draw variants for the active level when the material asset reaches the renderer.
 
-A missing or invalid material file or shader uses the built-in material. A pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
+A missing or invalid material file or shader uses the built-in material. On desktop, a pipeline creation error also uses the built-in material. `MaterialStates` gives the ready or failed state on desktop Full and Standard. The log names the file that failed. Shader errors give the original line or function when available. On Basic, the material uses its built-in values and the renderer logs one line for the file. The web build checks game shaders before it writes the output folder.
 
 When a new asset version arrives, the renderer prepares its pipelines again. It does not yet keep the last good pipelines after an error.
 
@@ -501,6 +501,7 @@ A mesh with a vertex hook also gets shadow variants and, on Full, ambient occlus
 The browser requests the WGSL and binding data of its active level when it loads a material.
 Basic uses the built-in values and requests no shader files.
 The web dependency check excludes WESL from the browser engine.
+A browser device can still reject a validated pipeline. This can stop the frame because the browser reports GPU errors asynchronously.
 
 Standard aligns the uniform type to 16 bytes without moving the parameters.
 WebGL2 reads scene depth with an unfiltered float binding and a nearest sampler. Its GLSL backend cannot load a depth sampler directly.
@@ -595,7 +596,7 @@ fn vertex(input: Vertex) -> Vertex {
 
 Call `clip(world_position)` to project a changed world position into the current view. In a shadow draw the current view is one tile of the shadow atlas. Call `pixel_offset(clip_position, direction, pixels)` to move the projected position in pixels. Positive X moves right and positive Y moves down. For a distance in pixels, use a unit direction. The helper keeps the clip depth and W value.
 
-The vertex hook can read the same material parameters as the surface and light hooks. A vertex texture read uses an explicit mip level. Phi prepares all affected pipelines when it loads the material. If a variant fails, all passes for the material use the built-in hooks. Shadow and AO draws use the game vertex hook and the built-in depth rules.
+The vertex hook can read the same material parameters as the surface and light hooks. A vertex texture read uses an explicit mip level. Phi prepares all affected pipelines when it loads the material. On desktop, if a variant fails, all passes for the material use the built-in hooks. Shadow and AO draws use the game vertex hook and the built-in depth rules.
 
 A render texture sampled by the vertex hook uses the picture at the start of the frame. A surface or light hook in the same draw also uses the copy if it shares that texture binding. A draw that uses the binding only in a surface or light hook follows the usual texture view order.
 
