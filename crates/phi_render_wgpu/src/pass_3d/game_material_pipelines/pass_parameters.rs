@@ -16,7 +16,7 @@ impl PassParameters {
         let mut names = BTreeMap::new();
         for ((source, _), set) in shader_keys(asset).zip(sets) {
             for (name, slot) in &set.parameters.params {
-                let kind = slot_type(*slot);
+                let kind = ParameterType::from(*slot);
                 let (previous, path) = names.entry(name).or_insert((kind, source.path()));
                 if *previous != kind {
                     return Err(ShaderError::at_file(
@@ -80,17 +80,34 @@ fn validate_names<T>(
     Ok(())
 }
 
-fn slot_type(slot: MaterialParamSlot) -> &'static str {
-    use MaterialUniformType as Kind;
-    match slot {
-        MaterialParamSlot::Texture { .. } => "texture_2d<f32>",
-        MaterialParamSlot::Uniform { kind, .. } => match kind {
-            Kind::F32 => "f32",
-            Kind::I32 => "i32",
-            Kind::U32 => "u32",
-            Kind::Vec2 => "vec2<f32>",
-            Kind::Vec3 => "vec3<f32>",
-            Kind::Color => "vec4<f32>",
-        },
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ParameterType {
+    Texture,
+    Uniform(MaterialUniformType),
+}
+
+impl From<MaterialParamSlot> for ParameterType {
+    fn from(slot: MaterialParamSlot) -> Self {
+        match slot {
+            MaterialParamSlot::Texture { .. } => Self::Texture,
+            MaterialParamSlot::Uniform { kind, .. } => Self::Uniform(kind),
+        }
+    }
+}
+
+impl std::fmt::Display for ParameterType {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use MaterialUniformType as Kind;
+        formatter.write_str(match self {
+            Self::Texture => "texture_2d<f32>",
+            Self::Uniform(kind) => match kind {
+                Kind::F32 => "f32",
+                Kind::I32 => "i32",
+                Kind::U32 => "u32",
+                Kind::Vec2 => "vec2<f32>",
+                Kind::Vec3 => "vec3<f32>",
+                Kind::Color => "vec4<f32>",
+            },
+        })
     }
 }
