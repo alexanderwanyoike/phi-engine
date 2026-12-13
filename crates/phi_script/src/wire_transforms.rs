@@ -79,7 +79,7 @@ pub(crate) struct TransformUpdate {
     #[serde(flatten)]
     pub(crate) transforms: WireTransforms,
     #[serde(skip_serializing_if = "Option::is_none")]
-    use_local: Option<bool>,
+    pub(crate) use_local: Option<bool>,
 }
 
 impl TransformUpdate {

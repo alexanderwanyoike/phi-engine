@@ -44,6 +44,9 @@ import * as internal from './internal';
 import { errorText } from './scriptErrors';
 import type { TransformOwner } from './TransformOwner';
 
+type ReadWorld = (id: number) => string;
+const worldBridge = globalThis as typeof globalThis & { __phiReadWorld?: ReadWorld };
+
 /**
  * Makes `value` the transform of `owner`. A transform marks one entity, so the setters give an
  * entity a copy of the transform of another entity.
@@ -118,7 +121,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   private childList: readonly RuntimeEntity[] | undefined;
 
-  private usesWorldSnapshot = false;
+  private worldSource: 'local' | 'snapshot' | ReadWorld = 'local';
 
   private phaseWorld2d: WorldTransform2D | WireTransforms['transform2d'];
 
@@ -190,21 +193,25 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   /** The 2D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform2d(): WorldTransform2D {
-    if (this.usesWorldSnapshot && this.phaseWorld2d) {
+    if (typeof this.worldSource === 'function') this.loadWorldSnapshot(this.worldSource);
+    if (this.phaseWorld2d) {
       if ('x' in this.phaseWorld2d) this.phaseWorld2d = readWorld2d(this.phaseWorld2d);
       return this.phaseWorld2d;
     }
-    if (!this.usesWorldSnapshot && this.hasTransform2d) return worldFromLocal2d(this.transform2d);
+    if (this.worldSource === 'local' && this.hasTransform2d)
+      return worldFromLocal2d(this.transform2d);
     throw new Error(`Entity "${this.name}" has no 2D world transform.`);
   }
 
   /** The 3D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform3d(): WorldTransform3D {
-    if (this.usesWorldSnapshot && this.phaseWorld3d) {
+    if (typeof this.worldSource === 'function') this.loadWorldSnapshot(this.worldSource);
+    if (this.phaseWorld3d) {
       if ('x' in this.phaseWorld3d) this.phaseWorld3d = readWorld3d(this.phaseWorld3d);
       return this.phaseWorld3d;
     }
-    if (!this.usesWorldSnapshot && this.hasTransform3d) return worldFromLocal3d(this.transform3d);
+    if (this.worldSource === 'local' && this.hasTransform3d)
+      return worldFromLocal3d(this.transform3d);
     throw new Error(`Entity "${this.name}" has no 3D world transform.`);
   }
 
@@ -240,9 +247,19 @@ export class RuntimeEntity implements Entity, TransformOwner {
     twoD: WireTransforms['transform2d'],
     threeD: WireTransforms['transform3d'],
   ): void {
-    this.usesWorldSnapshot = usesSnapshot;
-    this.phaseWorld2d = twoD;
-    this.phaseWorld3d = threeD;
+    this.worldSource = usesSnapshot ? 'snapshot' : 'local';
+    if (usesSnapshot && !twoD && !threeD && worldBridge.__phiReadWorld) {
+      this.worldSource = worldBridge.__phiReadWorld;
+    }
+    this.phaseWorld2d = usesSnapshot ? twoD : undefined;
+    this.phaseWorld3d = usesSnapshot ? threeD : undefined;
+  }
+
+  private loadWorldSnapshot(read: ReadWorld): void {
+    const snapshot = JSON.parse(read(this.id)) as WireTransforms;
+    this.phaseWorld2d = snapshot.transform2d;
+    this.phaseWorld3d = snapshot.transform3d;
+    this.worldSource = 'snapshot';
   }
 
   /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */

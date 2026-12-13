@@ -240,6 +240,14 @@ impl ScriptSession {
                     entity.world_transform2d = value.transform2d;
                     entity.world_transform3d = value.transform3d;
                 }
+                #[cfg(not(target_arch = "wasm32"))]
+                let mut transforms = transforms;
+                #[cfg(not(target_arch = "wasm32"))]
+                self.host.defer_world_transforms(
+                    phase,
+                    &mut new_entities,
+                    &mut transforms.world_updates,
+                );
                 (new_entities, transforms)
             };
             current_body_poses = read_body_poses(world, &self.world_to_js);

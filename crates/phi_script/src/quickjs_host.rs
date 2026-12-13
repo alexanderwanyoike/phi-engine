@@ -1,15 +1,24 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use rquickjs::{function::Func, CatchResultExt, CaughtError, Coerced, FromJs, Object, Value};
 
-use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::bridge::{RuntimeCommand, StepPayload, WireEntity};
 use crate::commonjs_shim::COMMONJS_SHIM;
 use crate::physics_calls::{PhysicsCallSlot, PHYSICS_GLOBAL};
 use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
+use crate::script_phase::ScriptPhase;
+use crate::wire_transforms::{TransformUpdate, WireTransforms};
 use crate::ScriptError;
+
+type WorldSnapshots = Rc<RefCell<HashMap<i64, WireTransforms>>>;
 
 pub struct QuickJsHost {
     _runtime: rquickjs::Runtime,
     context: rquickjs::Context,
     physics: PhysicsCallSlot,
+    snapshots: Option<WorldSnapshots>,
 }
 
 impl QuickJsHost {
@@ -21,7 +30,7 @@ impl QuickJsHost {
 
         let physics = PhysicsCallSlot::default();
         let calls = physics.clone();
-        context.with(|ctx| -> Result<(), ScriptError> {
+        let snapshots = context.with(|ctx| -> Result<_, ScriptError> {
             ctx.globals()
                 .set(
                     PHYSICS_GLOBAL,
@@ -47,18 +56,80 @@ impl QuickJsHost {
                 .globals()
                 .get(PROTOCOL_GLOBAL)
                 .map_err(|e| ScriptError::Runtime(e.to_string()))?;
-            check_version(version.as_int().and_then(|v| u32::try_from(v).ok()))
+            check_version(version.as_int().and_then(|v| u32::try_from(v).ok()))?;
+            let lazy: Value = ctx
+                .globals()
+                .get("__phiLazyWorldTransforms")
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            if lazy.as_bool() != Some(true) {
+                return Ok(None);
+            }
+            let snapshots = WorldSnapshots::default();
+            let reads = snapshots.clone();
+            ctx.globals()
+                .set(
+                    "__phiReadWorld",
+                    Func::from(move |id: i64| {
+                        let snapshot = reads.borrow().get(&id).copied().unwrap_or_default();
+                        serde_json::to_string(&snapshot).map_err(|e| {
+                            rquickjs::Error::new_into_js_message(
+                                "WireTransforms",
+                                "JSON",
+                                e.to_string(),
+                            )
+                        })
+                    }),
+                )
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            Ok(Some(snapshots))
         })?;
 
         Ok(Self {
             _runtime: runtime,
             context,
             physics,
+            snapshots,
         })
     }
 
     pub(crate) fn physics(&self) -> &PhysicsCallSlot {
         &self.physics
+    }
+
+    pub(crate) fn defer_world_transforms(
+        &self,
+        phase: ScriptPhase,
+        entities: &mut [WireEntity<'_>],
+        updates: &mut [TransformUpdate],
+    ) {
+        let Some(snapshots) = &self.snapshots else {
+            return;
+        };
+        let mut snapshots = snapshots.borrow_mut();
+        for entity in entities {
+            if entity.parent.is_some() {
+                snapshots.insert(
+                    entity.id,
+                    WireTransforms {
+                        transform2d: entity.world_transform2d.take(),
+                        transform3d: entity.world_transform3d.take(),
+                    },
+                );
+            } else {
+                snapshots.remove(&entity.id);
+            }
+        }
+        // EndScene adds new entities but destroys existing ones with their last script snapshot.
+        if phase == ScriptPhase::EndScene {
+            return;
+        }
+        for update in updates {
+            if update.use_local.is_some() {
+                snapshots.remove(&update.id);
+            } else {
+                snapshots.insert(update.id, std::mem::take(&mut update.transforms));
+            }
+        }
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {
@@ -74,7 +145,19 @@ impl QuickJsHost {
             })
         })?;
 
-        decode_commands(&out_json)
+        let commands = decode_commands(&out_json)?;
+        if let Some(snapshots) = &self.snapshots {
+            let mut snapshots = snapshots.borrow_mut();
+            if payload.phase == ScriptPhase::EndScene {
+                snapshots.clear();
+            } else {
+                // A removed child can still read its last pose in onDestroy.
+                for id in payload.dead_ids.iter().chain(payload.removed_ids) {
+                    snapshots.remove(id);
+                }
+            }
+        }
+        Ok(commands)
     }
 }
 
