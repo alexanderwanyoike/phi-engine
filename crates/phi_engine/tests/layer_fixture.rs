@@ -36,7 +36,11 @@ fn start() -> App {
         std::fs::write(models.join("block.glb"), block_character::block_character()).unwrap();
     });
     // The project load writes a stale names file, so a model change must fail here instead.
-    assert_eq!(check_names_file(&folder).unwrap(), NamesFileState::Current);
+    assert_eq!(
+        check_names_file(&folder).unwrap(),
+        NamesFileState::Current,
+        "Run `phi types tests/web/fixtures/layers` and commit the file."
+    );
     let project = LoadedProject::load(&folder).unwrap();
     let mut app = project.build_app(true).unwrap();
     app.world
@@ -138,8 +142,8 @@ fn the_aim_layer_draws_over_the_walk(level: RenderLevel) {
         "the layer pose differs at {different} pixels"
     );
     let raised = differing_pixels(&walk, &layered);
-    // Clearly more than the 1024 pixels that the Chrome test accepts, so Chrome cannot pass
-    // without the layer.
+    // Clearly more than the 1024 pixels that the Chrome test accepts, so a Chrome pass without
+    // the layer is very unlikely.
     assert!(raised > 3 * 1024, "the aim changes only {raised} pixels");
 }
 
