@@ -102,11 +102,11 @@ export function worldFromLocal3d(t: Transform3D): WorldTransform3D {
   return worldSnapshot3d(t.x, t.y, t.z, t.rotation, t.scaleX, t.scaleY, t.scaleZ);
 }
 
-function readWorld2d(t: WireTransform2D): WorldTransform2D {
+export function readWorld2d(t: WireTransform2D): WorldTransform2D {
   return worldSnapshot2d(t.x, t.y, t.rotation, t.scale_x, t.scale_y, t.z);
 }
 
-function readWorld3d(t: WireTransform3D): WorldTransform3D {
+export function readWorld3d(t: WireTransform3D): WorldTransform3D {
   return worldSnapshot3d(
     t.x,
     t.y,
@@ -123,9 +123,5 @@ export function setWorldTransforms(
   world: WireTransforms,
   usesSnapshot: boolean,
 ): void {
-  entity[setEntityWorldTransforms](
-    usesSnapshot,
-    world.transform2d && readWorld2d(world.transform2d),
-    world.transform3d && readWorld3d(world.transform3d),
-  );
+  entity[setEntityWorldTransforms](usesSnapshot, world.transform2d, world.transform3d);
 }
