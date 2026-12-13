@@ -51,8 +51,7 @@ export class EntityValues {
 
   private hasChanged = false;
 
-  /** Stores the current values. Returns true if one is different from the last call. */
-  update(entity: RuntimeEntity, layers: readonly string[]): boolean {
+  update(entity: RuntimeEntity, layers: readonly string[]): 'all' | 'transform3d' | null {
     const {
       textureCamera2d,
       textureCamera3d,
@@ -71,7 +70,6 @@ export class EntityValues {
     this.index = 0;
     this.readTransform2D(entity);
     this.readSprite2D(sprite2d);
-    this.readTransform3D(entity);
     this.readMesh3D(mesh3d);
     this.readTextureCamera(textureCamera2d);
     this.readTextureCamera(textureCamera3d);
@@ -83,10 +81,11 @@ export class EntityValues {
     this.readCollider3D(collider3d);
     this.readCharacterBody(characterBody);
 
-    // An error above keeps the flag, so the next call still reports the change.
-    const { hasChanged } = this;
+    const otherChanges = this.hasChanged;
+    this.readTransform3D(entity);
+    if (!this.hasChanged) return null;
     this.hasChanged = false;
-    return hasChanged;
+    return otherChanges ? 'all' : 'transform3d';
   }
 
   /** Accepts transform fields that came from Rust without clearing any unsent changes. */

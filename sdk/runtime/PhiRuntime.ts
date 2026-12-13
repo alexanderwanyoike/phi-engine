@@ -179,9 +179,13 @@ type TreeCommand =
   | { op: 'set_world_position'; id: number; position2d: [number, number] }
   | { op: 'set_world_position'; id: number; position3d: [number, number, number] };
 
-function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<string, unknown> {
+function serializeEntity(
+  e: RuntimeEntity,
+  layers: readonly string[],
+  change: 'all' | 'transform3d' = 'all',
+): Record<string, unknown> {
   const data: Record<string, unknown> = {};
-  if (e.hasTransform2d) {
+  if (change === 'all' && e.hasTransform2d) {
     data.transform2d = {
       x: e.transform2d.x,
       y: e.transform2d.y,
@@ -202,6 +206,7 @@ function serializeEntity(e: RuntimeEntity, layers: readonly string[]): Record<st
       scale_z: e.transform3d.scaleZ,
     };
   }
+  if (change === 'transform3d') return data;
   return { ...data, ...serializeRenderData(e), ...serializePhysicsData(e, layers) };
 }
 
@@ -1118,12 +1123,13 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       .filter((entity) => this.isCurrent(entity))
       .sort((a, b) => (this.creationOrder.get(a) ?? 0) - (this.creationOrder.get(b) ?? 0));
     for (const e of candidates) {
-      if (this.hasChanged(e)) {
+      const change = this.changes(e);
+      if (change) {
         this.lastSentIds.push(e.id);
         this.pendingCommands.push({
           op: 'sync_entity',
           id: e.id,
-          ...serializeEntity(e, this.collisionLayers),
+          ...serializeEntity(e, this.collisionLayers, change),
         });
       }
     }
@@ -1145,7 +1151,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   /** Finds out if an entity changed since the last call, and stores its current values. */
-  private hasChanged(e: RuntimeEntity): boolean {
+  private changes(e: RuntimeEntity): ReturnType<EntityValues['update']> {
     let values = this.sharedValues.get(e.id);
     if (!values) {
       values = new EntityValues();
