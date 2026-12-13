@@ -156,3 +156,32 @@ fn a_blended_mesh_refuses_passes_before_it_replaces_the_scene() {
     );
     assert!(app.world.is_alive(old));
 }
+
+#[test]
+fn a_blended_mesh_waits_for_its_material_before_replacing_the_scene() {
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            MATERIAL,
+            json!({"kind":"mesh","shader":SHADER,"passes":[{"shader":SHADER}]})
+                .to_string()
+                .into_bytes(),
+        )
+        .unwrap();
+    reader.insert(SHADER, Vec::new()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let mut cube = mesh();
+    cube["material"]["alpha_mode"] = json!("blend");
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version":20, "entities":[{"mesh3d":cube}]
+    }))
+    .unwrap();
+    let old = app.world.spawn();
+    assert!(matches!(
+        load_scene_into_world(&mut app.world, &scene),
+        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::AssetNotReady(path))) if path == MATERIAL
+    ));
+    assert!(app.world.is_alive(old));
+}
