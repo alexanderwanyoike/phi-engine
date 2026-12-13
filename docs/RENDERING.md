@@ -457,7 +457,18 @@ A game can put a material in `assets/materials/green.mat`:
 }
 ```
 
-The `.mat` file names a WESL file in the assets folder. The file has no part label. The mesh in a scene or prefab can set `material.file` to `"assets/materials/green.mat"`. It keeps its material factors and maps. A mesh with no file uses the built-in material.
+The `.mat` file names a WESL file in the assets folder. The file has no part label. The mesh in a scene or prefab can set `material.file` to `"assets/materials/green.mat"`. It keeps its material factors and maps. A mesh with no file uses the project default. If the project has no default, it uses the built-in material.
+
+Set one mesh material for the project in `phi.toml`.
+
+```toml
+[render]
+default_material = "assets/materials/green.mat"
+```
+
+The file must have `"kind": "mesh"`. Built-in shapes and glTF primitives inherit the shader and keep their colour, maps and other factors.
+Set `"file": "standard"` in the mesh material to keep the built-in shader. An explicit material path takes priority over the default.
+A mesh can set `params` on the inherited material. A blended mesh cannot inherit a material with extra passes.
 
 The game file can import the surface types and supply a function:
 
