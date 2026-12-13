@@ -7,6 +7,30 @@ fn strip() -> Vec<Vec3> {
 }
 
 #[test]
+fn animated_shoulder_keeps_cloth_outside_the_body() {
+    let points = strip();
+    let mut shoulder = [Contact {
+        center: Vec3::new(0.04, 0.76, -0.20),
+        radius: 0.12,
+    }];
+    let mut panel = Panel::new(&points, &shoulder);
+    let mut control = Panel::new(&points, &[]);
+    for _ in 0..180 {
+        panel.step(&points, 1.0 / 60.0, &shoulder);
+        control.step(&points, 1.0 / 60.0, &[]);
+    }
+    for _ in 0..60 {
+        shoulder[0].center.z += 0.004;
+        panel.step(&points, 1.0 / 60.0, &shoulder);
+    }
+    let clearance = |p: &Vec3| p.distance(shoulder[0].center) - shoulder[0].radius;
+    assert!(control.pos.iter().any(|p| clearance(p) < -0.05));
+    for p in &panel.pos[PIN..] {
+        assert!(clearance(p) >= -0.002, "penetration at {p:?}");
+    }
+}
+
+#[test]
 fn collar_tracks_every_frame_even_above_the_solver_rate() {
     let mut points = strip();
     let mut panel = Panel::new(&points, &[]);
