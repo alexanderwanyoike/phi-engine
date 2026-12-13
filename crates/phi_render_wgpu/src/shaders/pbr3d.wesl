@@ -18,7 +18,8 @@ struct Scene3DUniform {
     sky_ambient: vec4<f32>,
     ground_ambient: vec4<f32>,
     fog_color: vec4<f32>,
-    fog_params: vec4<f32>, // x: density
+    fog_density: f32,
+    cel_lighting: u32,
     sky_light: vec4<f32>, // intensity, sin, cos, last mip
 };
 
@@ -199,7 +200,8 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
-    var lo = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
+    let sunlight = sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
+    var lo = sunlight;
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
     // THIRD_PARTY.md. As in Godot, the loop has a fixed bound and stops at the light count.
@@ -266,9 +268,20 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     @if(!full_level)
     var color = ambient_diffuse + ambient_spec + sky_light + lo + emissive;
 
+    if scene.cel_lighting != 0u {
+        let incidence = dot(n, sun_l);
+        let lit = select(vec3<f32>(0.40, 0.43, 0.59), vec3<f32>(1.30, 1.18, 1.04),
+                         incidence > 0.22 && sun_shadow > 0.48);
+        let facing = abs(dot(n, v));
+        let rim = select(0.0, 0.65, facing < 0.16 && incidence > 0.16);
+        let ink = select(1.0, 0.10, facing < 0.085);
+        let local_lighting = max(lo - sunlight, vec3<f32>(0.0));
+        color = (base.rgb * (lit + rim) + local_lighting) * ink + emissive;
+    }
+
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
-    let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
+    let fog_t = 1.0 - exp(-cam_dist * scene.fog_density);
     color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
 
     return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
