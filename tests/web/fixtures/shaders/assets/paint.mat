@@ -1,0 +1,6 @@
+{
+  "kind": "mesh",
+  "shader": "assets/paint.wesl",
+  "params": { "red": 2 },
+  "passes": [{ "shader": "assets/hull.wesl", "cull": "front", "params": { "width": 6 } }]
+}
