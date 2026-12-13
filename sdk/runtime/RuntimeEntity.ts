@@ -444,6 +444,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
    * the runtime reports each error after cleanup.
    */
   [internal.markEntityDestroyed](): string[] {
+    // Scripts may retain this entity after the native host releases its snapshot.
+    if (typeof this.worldSource === 'function') this.loadWorldSnapshot(this.worldSource);
     this.alive = false;
     const errors: string[] = [];
     for (const comp of this.components) {
