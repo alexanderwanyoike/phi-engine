@@ -8,14 +8,16 @@ use phi_render::{
     FrameDesc, MaterialState, MaterialStates, Msaa, RenderLevel, RenderTextureDesc, ShaderError,
 };
 use phi_scene::{GameMaterial, ScreenStage};
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 use targets::StageTargets;
 
 struct CachedEffect {
     source: Arc<GameMaterial>,
     format: wgpu::TextureFormat,
     result: Result<Effect, ShaderError>,
-    warned: bool,
 }
 
 #[derive(Default)]
@@ -32,6 +34,7 @@ pub(super) struct ScreenPass {
     sampler: wgpu::Sampler,
     cache: HashMap<Handle<GameMaterial>, CachedEffect>,
     targets: Vec<RenderTextureDesc>,
+    warned: HashSet<phi_asset::AssetPath>,
     before: Stage,
     after: Stage,
     pub(super) prepass: bool,
@@ -123,6 +126,7 @@ impl ScreenPass {
             empty_depth,
             cache: HashMap::new(),
             targets: Vec::new(),
+            warned: HashSet::new(),
             before: Stage::default(),
             after: Stage::default(),
             prepass: false,
@@ -174,7 +178,6 @@ impl ScreenPass {
                     source: asset.clone(),
                     format: target,
                     result,
-                    warned: false,
                 }
             };
             let cached = self.cache.entry(handle).or_insert_with(&create);
@@ -185,9 +188,12 @@ impl ScreenPass {
             list.files.push(handle);
             self.prepass |= full && (effect.inputs.depth || effect.inputs.normals);
             self.sample_depth |= !full && effect.inputs.depth && samples == Msaa::Off;
-            if !full && samples != Msaa::Off && effect.inputs.depth && !cached.warned {
+            if !full
+                && samples != Msaa::Off
+                && effect.inputs.depth
+                && self.warned.insert(asset.shader().path().clone())
+            {
                 tracing::warn!("{} reads depth, but Standard has no frame depth with MSAA. Use FXAA on Standard.",asset.shader().path());
-                cached.warned = true;
             }
         }
         let scene_size = config.target_size(size.0, size.1);
