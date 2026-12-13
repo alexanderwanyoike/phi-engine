@@ -1,6 +1,6 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
-use phi_asset::{AssetPath, AssetServer, Handle};
+use phi_asset::{AssetPath, AssetServer, Handle, LoadState};
 use phi_core::World;
 
 use crate::prepared_images::PreparedImages;
@@ -65,15 +65,13 @@ impl PreparedMeshes {
                 continue;
             }
             let handle = self.materials[path.asset_path()];
-            let Some(material) = materials.get(handle) else {
-                if matches!(
-                    server.handle_state(handle),
-                    Some(phi_asset::LoadState::Failed(_))
-                ) {
-                    continue;
-                }
-                return Err(SceneError::AssetNotReady(path.asset_path().to_string()));
-            };
+            // The asset store retains the previous value during and after a failed reload.
+            let material = match server.state(path.asset_path()) {
+                Some(LoadState::Ready) => materials.get(handle),
+                Some(LoadState::Failed(_)) => continue,
+                _ => None,
+            }
+            .ok_or_else(|| SceneError::AssetNotReady(path.asset_path().to_string()))?;
             if !material.passes().is_empty() {
                 return Err(SceneError::BlendedMaterialPasses(
                     path.asset_path().to_string(),
