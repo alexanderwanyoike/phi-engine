@@ -6,11 +6,35 @@ use panel::{Contact, Panel, PIN};
 use phi_core::{Entity, Name, Time, Vec3, World};
 use phi_scene::{GlobalTransform3D, SkinnedMesh3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
 #[derive(Default)]
 struct Fabric {
     panels: HashMap<Entity, Panel>,
     offsets: HashMap<Entity, Vec3>,
+}
+
+struct PanelStep<'a> {
+    panel: &'a mut Panel,
+    points: &'a [Vec3],
+    contacts: &'a [Contact],
+}
+
+fn step_panels(steps: &mut [PanelStep<'_>], dt: f32) {
+    let solve = |batch: &mut [PanelStep<'_>]| {
+        for step in batch {
+            step.panel.step(step.points, dt, step.contacts);
+        }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    if steps.len() >= 2 {
+        let (left, right) = steps.split_at_mut(steps.len() / 2);
+        return std::thread::scope(|scope| {
+            scope.spawn(|| solve(left));
+            solve(right);
+        });
+    }
+    solve(steps);
 }
 
 pub fn offset(world: &World, joint: Entity) -> Option<Vec3> {
@@ -28,7 +52,8 @@ pub fn simulate(world: &mut World) {
     let mut state = world.remove_resource::<Fabric>().unwrap_or_default();
     state.offsets.clear();
     let mut seen = HashSet::new();
-    let mut live = HashSet::new();
+    let mut live = HashMap::new();
+    let mut grids = Vec::new();
     for (_, skin) in world.query::<SkinnedMesh3D>() {
         if !seen.insert((skin.model_root, skin.skin)) {
             continue;
@@ -66,25 +91,45 @@ pub fn simulate(world: &mut World) {
             let Ok(i) = index.parse() else { continue };
             sheets.entry(id).or_default().insert(i, (joint, center));
         }
-        for grid in sheets.values() {
+        if sheets.is_empty() {
+            continue;
+        }
+        let contacts = Rc::new(contacts);
+        for grid in sheets.into_values() {
             if grid.len() <= PIN || grid.len() % 3 != 0 || !grid.keys().copied().eq(0..grid.len()) {
                 continue;
             }
             let key = grid[&0].0;
-            if !live.insert(key) {
-                continue;
-            }
-            let points: Vec<_> = grid.values().map(|p| p.1).collect();
-            let panel = state
-                .panels
-                .entry(key)
-                .and_modify(|p| p.step(&points, dt, &contacts))
-                .or_insert_with(|| Panel::new(&points, &contacts));
-            for ((joint, p), q) in grid.values().zip(&panel.pos) {
-                state.offsets.insert(*joint, *q - *p);
+            if let std::collections::hash_map::Entry::Vacant(entry) = live.entry(key) {
+                let points: Vec<_> = grid.values().map(|p| p.1).collect();
+                entry.insert((points, Rc::clone(&contacts)));
+                grids.push(grid);
             }
         }
     }
-    state.panels.retain(|key, _| live.contains(key));
+    state.panels.retain(|key, _| live.contains_key(key));
+    let mut steps: Vec<_> = state
+        .panels
+        .iter_mut()
+        .map(|(key, panel)| {
+            let (points, contacts) = &live[key];
+            PanelStep {
+                panel,
+                points,
+                contacts,
+            }
+        })
+        .collect();
+    step_panels(&mut steps, dt);
+    for grid in grids {
+        let key = grid[&0].0;
+        let panel = state.panels.entry(key).or_insert_with(|| {
+            let (points, contacts) = &live[&key];
+            Panel::new(points, contacts)
+        });
+        for ((joint, p), q) in grid.values().zip(&panel.pos) {
+            state.offsets.insert(*joint, *q - *p);
+        }
+    }
     world.insert_resource(state);
 }
