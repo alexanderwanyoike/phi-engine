@@ -128,3 +128,33 @@ fn the_loader_keeps_shader_text_for_renderer_diagnostics() {
         "fn invalid("
     );
 }
+
+#[test]
+fn a_material_loads_all_pass_shaders_and_refuses_invalid_culling() {
+    for (cull, expected) in [("front", None), ("none", None), ("inside", Some("inside"))] {
+        let reader = MemoryReader::default();
+        let pass = "assets/shaders/hull.wesl";
+        let mat = serde_json::json!({
+            "kind":"mesh", "shader":SHADER, "passes":[
+                {"shader":pass,"cull":cull,"params":{"width":2}},
+                {"shader":pass}
+            ]
+        });
+        reader
+            .insert(MATERIAL, mat.to_string().into_bytes())
+            .unwrap();
+        reader.insert(SHADER, SOURCE.as_bytes().to_vec()).unwrap();
+        reader.insert(pass, SOURCE.as_bytes().to_vec()).unwrap();
+        let mut app = app(reader);
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        server.load::<GameMaterial>(MATERIAL).unwrap();
+        let result =
+            server.wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2));
+        if let Some(expected) = expected {
+            let error = result.unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+        } else {
+            result.unwrap();
+        }
+    }
+}
