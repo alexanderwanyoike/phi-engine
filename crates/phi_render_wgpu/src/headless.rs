@@ -296,6 +296,66 @@ mod screenshot_tests;
 mod tests {
     use super::*;
 
+    #[cfg(feature = "shader-composer")]
+    #[test]
+    fn a_two_pixel_screen_effect_uses_the_full_scene_attachment_size() {
+        use phi_asset::{AssetPath, AssetServer, MemoryReader};
+        use phi_render::{Msaa, RenderAssets};
+        use phi_scene::GameMaterialLoader;
+        use std::{sync::Arc, time::Duration};
+        let reader = MemoryReader::default();
+        let path = "assets/a.mat";
+        reader
+            .insert(
+                path,
+                br#"{"kind":"screen","shader":"assets/a.wesl"}"#.to_vec(),
+            )
+            .unwrap();
+        reader
+            .insert(
+                "assets/a.wesl",
+                br#"
+import phi::screen::ScreenInput;
+fn screen(s: ScreenInput) -> vec4<f32> { return vec4<f32>(s.size / 4.,0.,1.); }
+"#
+                .to_vec(),
+            )
+            .unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GameMaterialLoader);
+        let mut world = phi_core::World::new();
+        let cube = world.spawn();
+        world.insert_component(cube, phi_core::Transform3D::default());
+        world.insert_component(
+            cube,
+            phi_scene::Mesh3D::new(
+                phi_scene::MeshShape3D::Cube,
+                phi_scene::Material3D::default(),
+            ),
+        );
+        let mut frame = FrameDesc::extract(&world);
+        frame.graphics.msaa = Msaa::Off;
+        frame.screen_effects.push(server.load(path).unwrap());
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        frame.assets = Arc::new(RenderAssets {
+            materials: server.assets(),
+            ..Default::default()
+        });
+        let mut renderer =
+            HeadlessRenderer::new_with_level(16, 16, Some(RenderLevel::Full)).unwrap();
+        renderer.pipeline.resize(&renderer.device, 2, 2);
+        (renderer.output_texture, renderer.output_view) = output_target(&renderer.device, 2, 2);
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(
+            pixels
+                .chunks_exact(4)
+                .all(|pixel| pixel[0] > 180 && pixel[1] > 180 && pixel[2] < 20),
+            "{pixels:?}"
+        );
+    }
+
     #[test]
     fn a_device_destroyed_during_readback_gives_a_typed_loss() {
         use std::sync::mpsc::channel;
