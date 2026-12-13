@@ -208,3 +208,39 @@ fn a_prepared_blended_mesh_checks_the_material_in_the_destination() {
     );
     assert!(target.world.is_alive(old));
 }
+
+#[test]
+fn a_pending_reload_cannot_approve_a_blended_mesh_from_cached_data() {
+    let mut app = app();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(AssetPath::new(MATERIAL).unwrap().file());
+    assert!(matches!(
+        load_scene_into_world(&mut app.world, &blended_scene()),
+        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::AssetNotReady(path))) if path == MATERIAL
+    ));
+}
+
+#[test]
+fn a_failed_reload_does_not_apply_an_old_pass_list_to_a_new_blended_mesh() {
+    let reader = MemoryReader::default();
+    let mat = json!({"kind":"mesh","shader":SHADER,"passes":[{"shader":SHADER}]});
+    reader
+        .insert(MATERIAL, mat.to_string().into_bytes())
+        .unwrap();
+    reader.insert(SHADER, Vec::new()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader.clone()))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new(MATERIAL).unwrap();
+    server.hold([path.clone()]);
+    server.wait_held(Duration::from_secs(2)).unwrap();
+    reader.insert(MATERIAL, b"invalid".to_vec()).unwrap();
+    server.reload(path.file());
+    server.complete_held().unwrap();
+    assert!(matches!(
+        server.state(&path),
+        Some(phi_asset::LoadState::Failed(_))
+    ));
+    load_scene_into_world(&mut app.world, &blended_scene()).unwrap();
+}
