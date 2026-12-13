@@ -1,4 +1,4 @@
-//! The animation layer fixture of the browser tests: a block character aims while it walks.
+//! The animation layer fixture of the browser tests. A block character aims while it walks.
 //! Each render level must draw the layer pose like one clip with the same pose.
 
 use std::path::{Path, PathBuf};
@@ -7,7 +7,7 @@ use std::sync::Once;
 use phi_animation::write_poses;
 use phi_core::{App, Name};
 use phi_engine::render::{with_current_frame, HeadlessRenderer, RenderLevel};
-use phi_engine::LoadedProject;
+use phi_engine::{check_names_file, LoadedProject, NamesFileState};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
     apply_scene_command, Animator, PlayAnimationArgs, SceneCommand, StopAnimationArgs,
@@ -35,6 +35,8 @@ fn start() -> App {
         std::fs::create_dir_all(&models).unwrap();
         std::fs::write(models.join("block.glb"), block_character::block_character()).unwrap();
     });
+    // The project load writes a stale names file, so a model change must fail here instead.
+    assert_eq!(check_names_file(&folder).unwrap(), NamesFileState::Current);
     let project = LoadedProject::load(&folder).unwrap();
     let mut app = project.build_app(true).unwrap();
     app.world
@@ -136,7 +138,9 @@ fn the_aim_layer_draws_over_the_walk(level: RenderLevel) {
         "the layer pose differs at {different} pixels"
     );
     let raised = differing_pixels(&walk, &layered);
-    assert!(raised > 1000, "the aim changes only {raised} pixels");
+    // Clearly more than the 1024 pixels that the Chrome test accepts, so Chrome cannot pass
+    // without the layer.
+    assert!(raised > 3 * 1024, "the aim changes only {raised} pixels");
 }
 
 #[test]
