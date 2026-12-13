@@ -332,3 +332,20 @@ fn sky_light_fields_round_trip_and_old_scenes_keep_their_look() {
     assert_eq!(saved["environment"]["sky_light_intensity"], 2.0);
     assert_eq!(saved["environment"]["sky_light_rotation"], 1.5);
 }
+
+#[test]
+fn environment_errors_name_the_field_or_effect_index() {
+    for (field, path) in [
+        (r#""fog_color":{"r":true,"g":0,"b":0,"a":1}"#, "fog_color.r"),
+        (
+            r#""screen_effects":["assets/a.mat","assets/b.png"]"#,
+            "screen_effects[1]",
+        ),
+    ] {
+        let text = format!(r#"{{"version":20,"environment":{{{field}}}}}"#);
+        let error = serde_json::from_str::<SceneDocument>(&text)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(&format!("environment.{path}")), "{error}");
+    }
+}
