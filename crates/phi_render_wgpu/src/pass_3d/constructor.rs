@@ -244,6 +244,8 @@ impl Pass3D {
         let meshes = MeshStore::new(device);
 
         Self {
+            sky_layout: sky_bgl,
+            remote_skies: Default::default(),
             sky_buf,
             sky_bg,
             pipelines,

@@ -30,6 +30,8 @@ struct SkyUniform {
     zenith: [f32; 4],
     horizon: [f32; 4],
     horizon_glow: [f32; 4],
+    inverse_camera: [[f32;4];4],
+    eye: [f32;4],
 }
 
 #[repr(C)]
@@ -51,6 +53,8 @@ struct Scene3DUniform {
 /// Forward PBR pass for both GPU levels.
 pub struct Pass3D {
     sky_buf: wgpu::Buffer,
+    sky_layout: wgpu::BindGroupLayout,
+    remote_skies: HashMap<Entity, (wgpu::Buffer, wgpu::BindGroup)>,
     sky_bg: wgpu::BindGroup,
     pipelines: ForwardPipelines,
     texture_pipelines: Option<ForwardPipelines>,
@@ -94,7 +98,7 @@ struct ViewDraw<'a> {
     lighting: &'a wgpu::BindGroup,
     forward: Option<&'a wgpu::BindGroup>,
     samples: Msaa,
-    sky: bool,
+    sky: Option<&'a wgpu::BindGroup>,
 }
 
 impl Pass3D {
@@ -104,6 +108,7 @@ impl Pass3D {
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
+        self.remote_skies.retain(|entity, _| views.iter().any(|view| view.entity == *entity));
         self.views.retain(|entity, _| {
             views
                 .iter()
@@ -127,15 +132,14 @@ impl Pass3D {
         let sun = &frame.sun;
         let environment = &frame.environment;
 
-        queue.write_buffer(
-            &self.sky_buf,
-            0,
-            bytemuck::bytes_of(&SkyUniform {
+        let sky = SkyUniform {
                 zenith: environment.sky_zenith.to_array(),
                 horizon: environment.sky_horizon.to_array(),
                 horizon_glow: environment.sky_horizon_glow.to_array(),
-            }),
-        );
+                inverse_camera: cam.projection(aspect).view_projection().inverse().to_cols_array_2d(),
+                eye: [cam.position.x,cam.position.y,cam.position.z,1.0],
+            };
+        queue.write_buffer(&self.sky_buf, 0, bytemuck::bytes_of(&sky));
 
         let projection = cam.projection(aspect);
         let view = projection.view;
@@ -233,6 +237,28 @@ impl Pass3D {
                 view_size: [width as f32, height as f32, 0.0, 0.0],
                 ..uniform
             };
+            if camera.clear == CameraClear::Sky {
+                let (buffer, _) = self.remote_skies.entry(view.entity).or_insert_with(|| {
+                    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("texture sky"),
+                        size: self.sky_buf.size(),
+                        usage: self.sky_buf.usage(),
+                        mapped_at_creation: false,
+                    });
+                    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("texture sky"),
+                        layout: &self.sky_layout,
+                        entries: &[wgpu::BindGroupEntry {binding: 0, resource: buffer.as_entire_binding()}],
+                    });
+                    (buffer, group)
+                });
+                let remote = SkyUniform {
+                    inverse_camera: camera.camera.projection(width as f32 / height as f32).view_projection().inverse().to_cols_array_2d(),
+                    eye: uniform.camera_pos,
+                    ..sky
+                };
+                queue.write_buffer(buffer, 0, bytemuck::bytes_of(&remote));
+            }
             buffers.upload(
                 device,
                 queue,
@@ -298,7 +324,7 @@ impl Pass3D {
                 lighting: &self.lighting.group,
                 forward: forward_bg,
                 samples,
-                sky: true,
+                sky: Some(&self.sky_bg),
             },
         );
     }
@@ -318,7 +344,7 @@ impl Pass3D {
                 lighting: &self.lighting.texture_group,
                 forward,
                 samples: Msaa::Off,
-                sky: view.clear == CameraClear::Sky,
+                sky: (view.clear == CameraClear::Sky).then(|| &self.remote_skies[&view.entity].1),
             },
         );
     }
@@ -329,9 +355,9 @@ impl Pass3D {
         draw_ranges: &[MeshDrawRange],
         view: ViewDraw<'_>,
     ) {
-        if view.sky {
+        if let Some(sky) = view.sky {
             rpass.set_pipeline(view.pipelines.sky.for_samples(view.samples));
-            rpass.set_bind_group(0, &self.sky_bg, &[]);
+            rpass.set_bind_group(0, sky, &[]);
             if let Some(bg) = view.forward {
                 rpass.set_bind_group(1, bg, &[]);
             }
