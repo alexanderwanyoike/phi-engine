@@ -231,6 +231,8 @@ struct Params { width: f32 }
 fn vertex(v: Vertex) -> Vertex {
     var out = v;
     out.clip = pixel_offset(v.clip, vec2<f32>(1., 0.), params.width);
+    // The strip is flat. Put its second draw behind the first to avoid equal depths.
+    out.clip.z += 0.0001 * out.clip.w;
     return out;
 }
 fn surface(input: SurfaceInput) -> Surface {
@@ -261,11 +263,13 @@ fn surface(input: SurfaceInput) -> Surface {
         let mut frame = FrameDesc::extract(&posed_strip::strip_world(false));
         Arc::get_mut(&mut frame.assets).unwrap().materials = server.assets();
         frame.meshes[0].material.file = Some(file);
+        frame.graphics.msaa = phi_render::Msaa::Off;
         frame
     };
     for level in [RenderLevel::Full, RenderLevel::Standard] {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
-        let reference = FrameDesc::extract(&posed_strip::strip_world(false));
+        let mut reference = FrameDesc::extract(&posed_strip::strip_world(false));
+        reference.graphics.msaa = phi_render::Msaa::Off;
         let base = renderer.render_to_rgba8(&reference, None).unwrap();
         for cull in ["none", "back", "front"] {
             let pixels = renderer.render_to_rgba8(&make(cull), None).unwrap();
