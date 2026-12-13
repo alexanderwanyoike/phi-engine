@@ -64,18 +64,22 @@ fn a_front_culled_hull_uses_pass_values_and_an_instance_override() {
     };
     let wide = renderer.render_to_rgba8(&frame, None).unwrap();
     assert!(sample(&wide, WIDTH / 2 - 32)[1] > 120);
-    assert!(count(wide) > 300);
+    let wide_count = count(wide);
+    assert!(wide_count > 300);
     let entity = frame.meshes[0].entity.unwrap();
-    frame.material_params.insert(
-        entity,
+    let width = |pixels: u32| {
         Arc::new(
             [(
                 "width".into(),
-                phi_scene::MaterialParamValue::Number(0.into()),
+                phi_scene::MaterialParamValue::Number(pixels.into()),
             )]
             .into(),
-        ),
-    );
+        )
+    };
+    frame.material_params.insert(entity, width(8));
+    let thin = count(renderer.render_to_rgba8(&frame, None).unwrap());
+    assert!(thin > 0 && thin < wide_count);
+    frame.material_params.insert(entity, width(0));
     assert_eq!(count(renderer.render_to_rgba8(&frame, None).unwrap()), 0);
 }
 
