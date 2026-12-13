@@ -1,6 +1,6 @@
 use std::collections::{btree_map::Entry, BTreeMap};
 
-use phi_asset::{AssetPath, AssetServer, Handle, LoadState};
+use phi_asset::{AssetPath, AssetServer, Handle};
 use phi_core::World;
 
 use crate::prepared_images::PreparedImages;
@@ -150,19 +150,14 @@ pub(crate) fn check_mesh_material(
     handle: Handle<GameMaterial>,
     blended: bool,
 ) -> Result<(), SceneError> {
-    let path = server
-        .path(handle)
-        .ok_or(SceneError::UnknownMaterialHandle(handle.id()))?;
-    // A failed reload retains old data. Only a ready material can supply its kind and pass list.
-    let material = match server.state(path) {
-        Some(LoadState::Ready) => assets.get(handle),
-        Some(LoadState::Failed(_)) => return Ok(()),
-        _ => None,
-    }
-    .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
+    let Some(material) = GameMaterial::ready(server, assets, handle)? else {
+        return Ok(());
+    };
     material.require_mesh()?;
     if blended && !material.passes().is_empty() {
-        return Err(SceneError::BlendedMaterialPasses(path.to_string()));
+        return Err(SceneError::BlendedMaterialPasses(
+            material.path().to_string(),
+        ));
     }
     Ok(())
 }

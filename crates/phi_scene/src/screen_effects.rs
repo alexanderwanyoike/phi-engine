@@ -1,4 +1,4 @@
-use phi_asset::{AssetServer, Handle, LoadState};
+use phi_asset::{AssetServer, Handle};
 use phi_core::World;
 use serde::{Deserialize, Serialize};
 
@@ -94,18 +94,11 @@ impl ScreenEffects {
             if let Some(default) = default {
                 crate::prepared_meshes::check_mesh_material(server, &assets, default.0, false)?;
             }
-            for (&handle, path) in files.iter().zip(paths) {
-                match server.handle_state(handle) {
-                    Some(LoadState::Failed(_)) => continue,
-                    Some(LoadState::Ready) => {}
-                    _ => return Err(SceneError::AssetNotReady(path.asset_path().to_string())),
-                }
-                if assets
-                    .get(handle)
-                    .and_then(|material| material.stage())
-                    .is_none()
-                {
-                    return Err(SceneError::ExpectedScreen(path.asset_path().to_string()));
+            for &handle in &files {
+                if let Some(material) = GameMaterial::ready(server, &assets, handle)? {
+                    if material.stage().is_none() {
+                        return Err(SceneError::ExpectedScreen(material.path().to_string()));
+                    }
                 }
             }
         }

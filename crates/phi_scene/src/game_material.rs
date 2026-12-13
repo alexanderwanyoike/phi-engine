@@ -1,4 +1,5 @@
-use phi_asset::{AssetPath, Handle};
+use crate::SceneError;
+use phi_asset::{AssetPath, AssetServer, Assets, Handle, LoadState};
 use serde::Deserialize;
 
 use crate::{GameShaderSource, Image, MaterialParams, TextureFileLink};
@@ -30,6 +31,24 @@ pub struct GameMaterial {
 }
 
 impl GameMaterial {
+    pub(crate) fn ready<'a>(
+        server: &AssetServer,
+        assets: &'a Assets<Self>,
+        handle: Handle<Self>,
+    ) -> Result<Option<&'a Self>, SceneError> {
+        let path = server
+            .path(handle)
+            .ok_or(SceneError::UnknownMaterialHandle(handle.id()))?;
+        // A failed reload retains old data. Only a ready material can supply its kind and pass list.
+        let material = match server.state(path) {
+            Some(LoadState::Ready) => assets.get(handle),
+            Some(LoadState::Failed(_)) => return Ok(None),
+            _ => None,
+        }
+        .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
+        Ok(Some(material))
+    }
+
     pub fn path(&self) -> &AssetPath {
         &self.path
     }
