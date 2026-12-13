@@ -18,7 +18,7 @@ fn movement_only_sends_the_mesh_when_its_material_or_visibility_changes() {
             props: serde_json::Map::new(),
         }]),
     );
-    app.step_frames(3, 1.0 / 60.0);
+    app.step_frames(2, 1.0 / 60.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.first_error(), None);
     let (marker, _) = app
@@ -27,6 +27,13 @@ fn movement_only_sends_the_mesh_when_its_material_or_visibility_changes() {
         .into_iter()
         .find(|(_, n)| n.0 == "marker")
         .unwrap();
+    let pose = app.world.get_component::<Transform3D>(marker).unwrap();
+    assert_eq!(pose.position.x, 42.0);
+    assert!(app.world.get_component::<Mesh3D>(marker).unwrap().visible);
+
+    app.step_frames(1, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.first_error(), None);
     let pose = app.world.get_component::<Transform3D>(marker).unwrap();
     assert_eq!(pose.position.x, 43.0);
     assert!(!app.world.get_component::<Mesh3D>(marker).unwrap().visible);
