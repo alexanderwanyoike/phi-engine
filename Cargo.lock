@@ -2833,6 +2833,7 @@ dependencies = [
  "phi_core",
  "phi_scene",
  "phi_ui",
+ "rapier3d",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

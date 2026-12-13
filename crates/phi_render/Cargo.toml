@@ -10,6 +10,7 @@ phi_core.workspace = true
 phi_asset.workspace = true
 phi_scene.workspace = true
 phi_ui.workspace = true
+rapier3d = { version = "=0.36.1", default-features = false, features = ["dim3", "f32", "std", "enhanced-determinism"] }
 cosmic-text.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
