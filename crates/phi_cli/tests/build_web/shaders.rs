@@ -74,3 +74,42 @@ fn an_invalid_unused_material_stops_the_build_before_it_replaces_the_output() {
     );
     assert!(!out.exists());
 }
+
+fn reject_layout_change(condition: &str, expected: &str) {
+    let (project, out) = game(condition);
+    let source = format!(
+        r#"import phi::material::hooks::Vertex;
+struct Params {{ width: f32 }}
+@if({condition}) @group(3) @binding(10) var<uniform> params: Params;
+fn vertex(input: Vertex) -> Vertex {{
+    var out = input;
+    @if({condition}) {{ out.position.x += params.width; }}
+    return out;
+}}"#
+    );
+    fs::write(project.join("assets/sub/game.wesl"), source).unwrap();
+    let output = build_web(&project, &out);
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "accepted {condition}");
+    assert!(
+        error.contains("assets/sub/game.wesl") && error.contains(expected),
+        "{error}"
+    );
+    assert!(!out.exists());
+}
+
+#[test]
+fn skinned_meshes_must_use_the_rigid_bindings() {
+    reject_layout_change(
+        "skinned",
+        "parameter bindings must match on rigid and skinned meshes",
+    );
+}
+
+#[test]
+fn shadow_draws_must_use_the_forward_bindings() {
+    reject_layout_change(
+        "shadow_depth",
+        "parameter bindings must match in forward and depth passes",
+    );
+}
