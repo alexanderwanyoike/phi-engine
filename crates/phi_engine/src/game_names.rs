@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::gltf_clip_names;
+use phi_scene::{gltf_bone_names, gltf_clip_names};
 use phi_ui::UiAction;
 
 use crate::project::{ProjectError, ProjectManifest};
@@ -30,6 +30,8 @@ pub struct GameNames {
     images: BTreeSet<String>,
     sounds: BTreeSet<String>,
     clips: BTreeMap<String, BTreeSet<String>>,
+    /// The node names of each model with an Animator, in depth-first order.
+    bones: BTreeMap<String, Vec<String>>,
 }
 
 impl GameNames {
@@ -74,6 +76,7 @@ impl GameNames {
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
             clips: BTreeMap::new(),
+            bones: BTreeMap::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -93,6 +96,14 @@ impl GameNames {
                     names
                         .clips
                         .insert(path.clone(), clips.into_iter().collect());
+                    let bones =
+                        gltf_bone_names(&bytes).map_err(|source| ProjectError::BoneNames {
+                            path: path.clone(),
+                            source,
+                        })?;
+                    if let Some(bones) = bones {
+                        names.bones.insert(path.clone(), bones);
+                    }
                     names.models.insert(path)
                 }
                 Ok(AssetKind::Image) => names.images.insert(path),
@@ -129,31 +140,43 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
-        if self.clips.is_empty() {
-            text.push_str("    clips: Record<never, never>;\n");
-        } else {
-            text.push_str("    clips: {\n");
-            for (model, clips) in &self.clips {
-                text.push_str("      ");
-                text.push_str(&serde_json::Value::from(model.as_str()).to_string());
-                text.push_str(": ");
-                if clips.is_empty() {
-                    text.push_str("never");
-                } else {
-                    for (index, clip) in clips.iter().enumerate() {
-                        if index != 0 {
-                            text.push_str(" | ");
-                        }
-                        text.push_str(&serde_json::Value::from(clip.as_str()).to_string());
-                    }
-                }
-                text.push_str(";\n");
-            }
-            text.push_str("    };\n");
-        }
+        push_model_names(&mut text, "clips", &self.clips);
+        push_model_names(&mut text, "bones", &self.bones);
         text.push_str(FOOTER);
         text
     }
+}
+
+/// Writes a map from each model path to a union of its names.
+fn push_model_names<'a, N>(text: &mut String, kind: &str, models: &'a BTreeMap<String, N>)
+where
+    &'a N: IntoIterator<Item = &'a String>,
+{
+    text.push_str("    ");
+    text.push_str(kind);
+    if models.is_empty() {
+        text.push_str(": Record<never, never>;\n");
+        return;
+    }
+    text.push_str(": {\n");
+    for (model, names) in models {
+        text.push_str("      ");
+        text.push_str(&serde_json::Value::from(model.as_str()).to_string());
+        text.push_str(": ");
+        let mut empty = true;
+        for name in names {
+            if !empty {
+                text.push_str(" | ");
+            }
+            empty = false;
+            text.push_str(&serde_json::Value::from(name.as_str()).to_string());
+        }
+        if empty {
+            text.push_str("never");
+        }
+        text.push_str(";\n");
+    }
+    text.push_str("    };\n");
 }
 
 #[cfg(test)]
@@ -244,6 +267,7 @@ declare module "phi-engine/game" {
     images: never;
     sounds: never;
     clips: Record<never, never>;
+    bones: Record<never, never>;
   }
 }
 "#

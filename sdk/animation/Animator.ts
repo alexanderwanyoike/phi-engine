@@ -59,7 +59,7 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   /** Gives the typed animator key for the model path, with the layers of the model. */
   static of<M extends ModelPath, L extends string = never>(
     model: M,
-    options?: LayerOptions<L>,
+    options?: LayerOptions<M, L>,
   ): AnimatorKey<M, L> {
     const layers = readLayers(options) as Readonly<Record<L, readonly string[]>>;
     return Object.freeze({ [animatorKey]: true as const, model, [layerBones]: layers });
