@@ -210,6 +210,32 @@ mod tests {
         .to_typescript()
     }
 
+    /// The same impl as `objc2::rc::Retained` on macOS. With it in the crate, a bound such as
+    /// `&'a N: IntoIterator` makes rustc overflow (E0275) before it knows `N`, which broke the
+    /// macOS build. This impl puts the same condition into the Linux build.
+    struct Retained<T>(T);
+
+    impl<'a, T> IntoIterator for &'a Retained<T>
+    where
+        &'a T: IntoIterator,
+    {
+        type Item = <&'a T as IntoIterator>::Item;
+        type IntoIter = <&'a T as IntoIterator>::IntoIter;
+
+        fn into_iter(self) -> Self::IntoIter {
+            (&self.0).into_iter()
+        }
+    }
+
+    #[test]
+    fn the_names_file_builds_with_a_recursive_into_iterator_impl_in_the_crate() {
+        let wrapped = Retained(vec!["Idle".to_owned()]);
+        assert_eq!((&wrapped).into_iter().count(), 1);
+        let text = names(GAME, &["scenes/main.scn"]);
+        assert!(text.contains("    clips: Record<never, never>;"));
+        assert!(text.contains("    bones: Record<never, never>;"));
+    }
+
     const GAME: &str = r#"
 [project]
 name = "Game"
