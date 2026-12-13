@@ -244,3 +244,34 @@ fn a_failed_reload_does_not_apply_an_old_pass_list_to_a_new_blended_mesh() {
     ));
     load_scene_into_world(&mut app.world, &blended_scene()).unwrap();
 }
+
+#[test]
+fn an_opaque_mesh_waits_for_the_material_kind_before_replacing_the_scene() {
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            MATERIAL,
+            json!({"kind":"screen","shader":SHADER})
+                .to_string()
+                .into_bytes(),
+        )
+        .unwrap();
+    reader.insert(SHADER, Vec::new()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let scene: SceneDocument =
+        serde_json::from_value(json!({"version":20,"entities":[{"mesh3d":mesh()}]})).unwrap();
+    let old = app.world.spawn();
+    assert!(matches!(load_scene_into_world(&mut app.world,&scene),
+        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::AssetNotReady(path))) if path==MATERIAL));
+    assert!(app.world.is_alive(old));
+    app.world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    assert!(matches!(load_scene_into_world(&mut app.world,&scene),
+        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::ExpectedMesh(path))) if path==MATERIAL));
+    assert!(app.world.is_alive(old));
+}
