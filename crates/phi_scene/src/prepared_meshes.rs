@@ -67,12 +67,12 @@ impl PreparedMeshes {
                 None => default.map(|default| default.0),
             };
             if let Some(file) = file {
-                if let Some(material) = assets.get(file) {
-                    material.require_mesh()?;
-                }
-                if mesh.material.alpha_mode == crate::AlphaMode::Blend {
-                    check_blend(server, &assets, file)?;
-                }
+                check_mesh_material(
+                    server,
+                    &assets,
+                    file,
+                    mesh.material.alpha_mode == crate::AlphaMode::Blend,
+                )?;
             }
         }
         Ok(())
@@ -144,22 +144,24 @@ impl PreparedMeshes {
     }
 }
 
-pub(crate) fn check_blend(
+pub(crate) fn check_mesh_material(
     server: &AssetServer,
     assets: &phi_asset::Assets<GameMaterial>,
     handle: Handle<GameMaterial>,
+    blended: bool,
 ) -> Result<(), SceneError> {
     let path = server
         .path(handle)
         .ok_or(SceneError::UnknownMaterialHandle(handle.id()))?;
-    // A failed reload retains old data. Only the ready version can supply a pass list.
+    // A failed reload retains old data. Only a ready material can supply its kind and pass list.
     let material = match server.state(path) {
         Some(LoadState::Ready) => assets.get(handle),
         Some(LoadState::Failed(_)) => return Ok(()),
         _ => None,
     }
     .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
-    if !material.passes().is_empty() {
+    material.require_mesh()?;
+    if blended && !material.passes().is_empty() {
         return Err(SceneError::BlendedMaterialPasses(path.to_string()));
     }
     Ok(())

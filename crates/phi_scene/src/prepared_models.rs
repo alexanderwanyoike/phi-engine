@@ -102,18 +102,15 @@ impl PreparedModel {
         let Some(default) = world.get_resource::<crate::DefaultMaterial>() else {
             return Ok(());
         };
-        if self
+        let blended = self
             .meshes
             .iter()
             .flatten()
-            .any(|mesh| mesh.material.alpha_mode == crate::AlphaMode::Blend)
-        {
-            let server = world
-                .get_resource::<AssetServer>()
-                .ok_or(SceneError::UnknownMaterialHandle(default.0.id()))?;
-            crate::prepared_meshes::check_blend(server, &server.assets(), default.0)?;
-        }
-        Ok(())
+            .any(|mesh| mesh.material.alpha_mode == crate::AlphaMode::Blend);
+        let server = world
+            .get_resource::<AssetServer>()
+            .ok_or(SceneError::UnknownMaterialHandle(default.0.id()))?;
+        crate::prepared_meshes::check_mesh_material(server, &server.assets(), default.0, blended)
     }
 
     fn check_target(&self, path: &ModelPath, world: &World) -> Result<(), SceneError> {

@@ -91,17 +91,21 @@ impl ScreenEffects {
         let default = world.get_resource::<DefaultMaterial>();
         if let Some(server) = world.get_resource::<AssetServer>() {
             let assets = server.assets::<GameMaterial>();
-            if let Some(material) = default.and_then(|default| assets.get(default.0)) {
-                material.require_mesh()?;
+            if let Some(default) = default {
+                crate::prepared_meshes::check_mesh_material(server, &assets, default.0, false)?;
             }
             for (&handle, path) in files.iter().zip(paths) {
-                if matches!(server.handle_state(handle), Some(LoadState::Loading)) {
-                    return Err(SceneError::AssetNotReady(path.asset_path().to_string()));
+                match server.handle_state(handle) {
+                    Some(LoadState::Failed(_)) => continue,
+                    Some(LoadState::Ready) => {}
+                    _ => return Err(SceneError::AssetNotReady(path.asset_path().to_string())),
                 }
-                if let Some(material) = assets.get(handle) {
-                    if material.stage().is_none() {
-                        return Err(SceneError::ExpectedScreen(path.asset_path().to_string()));
-                    }
+                if assets
+                    .get(handle)
+                    .and_then(|material| material.stage())
+                    .is_none()
+                {
+                    return Err(SceneError::ExpectedScreen(path.asset_path().to_string()));
                 }
             }
         }
