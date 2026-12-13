@@ -1,6 +1,6 @@
 import super::scene_color::scene_color;
 import super::mesh_vertex::{MeshVertexIn, mesh_world, skin_in};
-import super::ibl_sampling::ibl_light;
+import super::ibl_sampling::{ibl_light, sky_diffuse};
 import super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
 
 struct LocalLightGpu {
@@ -211,6 +211,8 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if in.pbr.z < 0.5 {
         sun_shadow = sun_visibility(in.world_pos, n, sun_l);
     }
+    let gloss = max(metallic, 1.0 - smoothstep(0.16, 0.68, roughness));
+    let matte_weight = select(0.0, 1.0 - gloss, scene.cel_lighting != 0u);
     var local_lighting = vec3<f32>(0.0);
 
     // 2. Point and spot lights. The light list design comes from Godot Engine 4.4-stable (MIT). See
@@ -251,7 +253,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
                     visibility = point_visibility(index, in.world_pos, n, pl.pos_range.xyz);
                 }
             }
-            local_lighting += visibility * eval_pbr_light(n, v, l, radiance, base.rgb, metallic, roughness, f0);
+            let local_pbr = eval_pbr_light(n, v, l, radiance, base.rgb, metallic, roughness, f0);
+            let local_diffuse = base.rgb * radiance * (max(dot(n, l), 0.0) / 3.14159265);
+            local_lighting += visibility * mix(local_pbr, local_diffuse, matte_weight);
         }
     }
 
@@ -275,12 +279,12 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     // Quantize the diffuse angle, not the shadow filter's fractional coverage.
     let band = smoothstep(0.16, 0.28, dot(n, sun_l));
     let direct = base.rgb * sun_radiance * (0.31 * band * sun_shadow);
-    let fill = ambient_diffuse * mix(0.72, 1.0, indirect_visibility);
+    let sky_fill = base.rgb * sky_diffuse(n, scene.sky_light) * scene.sky_light.x;
+    let fill = (ambient_diffuse + sky_fill) * mix(0.72, 1.0, indirect_visibility);
     let matte = fill + direct;
     let reflected = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility
         + sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0);
-    let gloss = max(metallic, 1.0 - smoothstep(0.16, 0.68, roughness));
-    let surface = select(reflected, mix(matte, reflected, gloss), scene.cel_lighting != 0u);
+    let surface = mix(reflected, matte, matte_weight);
     var color = surface + local_lighting + emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.

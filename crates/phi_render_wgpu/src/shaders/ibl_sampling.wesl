@@ -19,6 +19,11 @@ fn sky_direction(direction: vec3<f32>, rotation: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(direction.x, c * direction.y + s * direction.z, -s * direction.y + c * direction.z);
 }
 
+fn sky_diffuse(n: vec3<f32>, sky_params: vec4<f32>) -> vec3<f32> {
+    if sky_params.x <= 0.0 { return vec3<f32>(0.0); }
+    return textureSampleLevel(sky_irradiance, sky_sampler, sky_direction(n, sky_params.yz), 0.0).rgb;
+}
+
 fn ibl_light(n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>,
     metal: f32, roughness: f32, sky_params: vec4<f32>) -> vec3<f32> {
     if sky_params.x <= 0.0 { return vec3<f32>(0.0); }
@@ -29,7 +34,7 @@ fn ibl_light(n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>,
     let f_avg = f0 + (1.0 - f0) / 21.0;
     let f_ms_ems = f_ss_ess * f_avg / max(vec3<f32>(0.0001), 1.0 - e_ms * f_avg) * e_ms;
     let kd = albedo * (1.0 - metal) * (1.0 - (f_ss_ess + f_ms_ems));
-    let diffuse = textureSampleLevel(sky_irradiance, sky_sampler, sky_direction(n, sky_params.yz), 0.0).rgb;
+    let diffuse = sky_diffuse(n, sky_params);
     let direction = sky_direction(reflect(-v, n), sky_params.yz);
     let specular = textureSampleLevel(sky_radiance, sky_sampler, direction, roughness * sky_params.w).rgb;
     return max((f_ms_ems + kd) * diffuse + f_ss_ess * specular, vec3<f32>(0.0)) * sky_params.x;
