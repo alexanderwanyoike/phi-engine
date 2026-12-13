@@ -105,3 +105,33 @@ fn a_material_refuses_bindings_outside_its_parameter_slots() {
         assert!(error.to_string().contains(expected), "{error}");
     }
 }
+
+#[test]
+fn webgl_uniform_structs_match_the_padded_buffer_size() {
+    let source = shader(
+        r#"
+import phi::screen::ScreenInput;
+struct Params { @align(8) red: f32, green: f32 }
+@group(3) @binding(10) var<uniform> params: Params;
+fn screen(input: ScreenInput) -> vec4<f32> {
+    return vec4<f32>(params.red,params.green,0.,1.);
+}
+"#,
+    );
+    let code = compose_game_shader(&source, ShaderUse::Screen, RenderLevel::Standard).unwrap();
+    let module = naga::front::wgsl::parse_str(code.wgsl()).unwrap();
+    let uniform = module
+        .global_variables
+        .iter()
+        .map(|(_, var)| var)
+        .find(|var| {
+            var.binding
+                .is_some_and(|binding| binding.group == 3 && binding.binding == 10)
+        })
+        .unwrap();
+    let naga::TypeInner::Struct { span, members } = &module.types[uniform.ty].inner else {
+        panic!("uniform struct")
+    };
+    assert_eq!(*span, 16);
+    assert_eq!(members[1].offset, 4);
+}
