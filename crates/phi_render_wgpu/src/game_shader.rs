@@ -20,15 +20,48 @@ use hooks::{GameHook, GameHooks};
 /// The mesh pipeline and its vertex layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderUse {
+    Screen,
     Forward { skinned: bool },
     Pass { skinned: bool },
     Depth { pass: DepthPass, skinned: bool },
 }
 
-/// Validated WGSL that can make a mesh render pipeline.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FrameInputs {
+    pub depth: bool,
+    pub normals: bool,
+}
+
+impl FrameInputs {
+    fn reflect(module: &naga::Module, info: &naga::valid::ModuleInfo) -> Self {
+        let mut inputs = Self::default();
+        for (index, entry) in module.entry_points.iter().enumerate() {
+            if entry.stage != naga::ShaderStage::Fragment {
+                continue;
+            }
+            for (id, global) in module.global_variables.iter() {
+                let Some(binding) = global.binding else {
+                    continue;
+                };
+                if binding.group != 0 || info.get_entry_point(index)[id].is_empty() {
+                    continue;
+                }
+                match binding.binding {
+                    1 => inputs.depth = true,
+                    2 => inputs.normals = true,
+                    _ => {}
+                }
+            }
+        }
+        inputs
+    }
+}
+
+/// Validated WGSL for a material pipeline.
 #[derive(Debug)]
 pub struct ComposedShader {
     wgsl: String,
+    frame_inputs: FrameInputs,
     material_layout: MaterialShaderLayout,
     active_textures: [bool; MaterialShaderLayout::TEXTURE_COUNT],
     vertex_reads: [bool; MaterialShaderLayout::TEXTURE_COUNT],
@@ -36,6 +69,10 @@ pub struct ComposedShader {
 }
 
 impl ComposedShader {
+    pub fn frame_inputs(&self) -> FrameInputs {
+        self.frame_inputs
+    }
+
     pub fn wgsl(&self) -> &str {
         &self.wgsl
     }
@@ -136,6 +173,7 @@ pub fn compose_game_shader(
         ));
     }
     let (skinned, template, fragment, shadow_depth) = match use_ {
+        ShaderUse::Screen => (false, "screen", Some("fs_screen"), false),
         ShaderUse::Forward { skinned } | ShaderUse::Pass { skinned } => (
             skinned,
             "forward",
@@ -159,14 +197,25 @@ pub fn compose_game_shader(
     let (syntax, declares_vertex_hook) = active_syntax(shader, &features)?;
     let diagnostics = ShaderDiagnostics::new(shader, &syntax);
     wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
-    let hooks = game_hooks(&syntax, &diagnostics, use_)?;
+    let screen = use_ == ShaderUse::Screen;
+    if screen && !syntax.global_declarations.iter().any(|declaration| matches!(
+        declaration.node(), GlobalDeclaration::Function(f) if f.ident.name().as_str() == "screen" && f.parameters.len() == 1 && f.return_type.is_some()
+    )) {
+        return Err(ShaderError::at_file(shader.path(), "a screen shader needs fn screen(in: ScreenInput) -> vec4<f32>"));
+    }
+    let hooks = if screen {
+        GameHooks::default()
+    } else {
+        game_hooks(&syntax, &diagnostics, use_)?
+    };
     let resolver = ShaderResolver::new(shader, hooks.shim());
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.
     compiler.options.visibility = false;
     let bindings = declares_bindings(&syntax);
-    let layout = if bindings && hooks.is_empty() {
+    let use_defaults = !screen && hooks.is_empty();
+    let layout = if bindings && use_defaults {
         // A file can declare parameters even when the default hook draws the mesh.
         compiler.options.keep_main = true;
         compiler.options.mangle_main = true;
@@ -182,7 +231,7 @@ pub fn compose_game_shader(
         None
     };
     // Parameter declarations are part of the file schema even when a hook does not use them.
-    compiler.options.strip = !bindings || hooks.is_empty();
+    compiler.options.strip = !bindings || use_defaults;
     let composed = compiler
         .compile_module(&module_path("phi", &["material", template]))
         .map_err(|error| diagnostics.composition_error(error))?;
@@ -194,6 +243,11 @@ pub fn compose_game_shader(
         None => material_layout(&module, map, &diagnostics)?,
     };
     Ok(ComposedShader {
+        frame_inputs: if screen {
+            FrameInputs::reflect(&module, &info)
+        } else {
+            FrameInputs::default()
+        },
         wgsl,
         material_layout,
         active_textures: crate::material_reflection::active_material_textures(

@@ -57,6 +57,11 @@ const MODULES: &[(&[&str], &str)] = &[
         &["shadow_uniform"],
         include_str!("../shaders/shadow_uniform.wesl"),
     ),
+    (&["screen"], include_str!("../shaders/screen.wesl")),
+    (
+        &["material", "screen"],
+        include_str!("../shaders/material/screen.wesl"),
+    ),
     (&["view"], include_str!("../shaders/view.wesl")),
 ];
 
