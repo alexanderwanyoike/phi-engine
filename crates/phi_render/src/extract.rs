@@ -41,28 +41,7 @@ impl FrameDesc {
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (mut meshes, joint_matrices) = meshes(world, transform_3d, &assets);
-        let default = world.get_resource::<phi_scene::DefaultMaterial>();
-        let material_params = meshes
-            .iter_mut()
-            .filter_map(|mesh| {
-                let entity = mesh.entity?;
-                let selected = mesh.material.file;
-                if selected.is_none() {
-                    let default = default?;
-                    if world
-                        .get_component::<phi_scene::StandardMaterial>(entity)
-                        .is_some()
-                    {
-                        return None;
-                    }
-                    mesh.material.file = Some(default.0);
-                }
-                let params = world
-                    .get_component::<phi_scene::MeshMaterialParams>(entity)?
-                    .for_file(selected)?;
-                (!params.is_empty()).then(|| (entity, params.clone()))
-            })
-            .collect();
+        let material_params = resolve_materials(world, &mut meshes);
         let views = crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
         let sprites = sprites(world, transform_2d);
         let texture_entity_names = texture_entity_names(world, &views, &meshes, &sprites);
@@ -168,6 +147,37 @@ fn spot_lights(world: &World, transform: TransformLookup<GlobalTransform3D>) -> 
             })
         })
         .collect()
+}
+
+fn resolve_materials(
+    world: &World,
+    meshes: &mut [MeshInstanceDesc],
+) -> HashMap<Entity, Arc<phi_scene::MaterialParams<phi_scene::TextureLink>>> {
+    let default = world.get_resource::<phi_scene::DefaultMaterial>();
+    let mut overrides = HashMap::new();
+    for mesh in meshes {
+        let Some(entity) = mesh.entity else { continue };
+        // Overrides belong to the scene choice. Export must still distinguish inheritance.
+        let selected = mesh.material.file;
+        if selected.is_none() {
+            let Some(default) = default else { continue };
+            if world
+                .get_component::<phi_scene::StandardMaterial>(entity)
+                .is_some()
+            {
+                continue;
+            }
+            mesh.material.file = Some(default.0);
+        }
+        if let Some(params) = world
+            .get_component::<phi_scene::MeshMaterialParams>(entity)
+            .and_then(|params| params.for_file(selected))
+            .filter(|params| !params.is_empty())
+        {
+            overrides.insert(entity, params.clone());
+        }
+    }
+    overrides
 }
 
 fn meshes(
