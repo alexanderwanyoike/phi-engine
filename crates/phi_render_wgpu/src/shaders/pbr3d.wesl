@@ -194,6 +194,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let base = in.albedo * textureSample(base_color_texture, base_color_sampler, uv);
     let emissive = in.emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     let coverage = alpha(in, base.a);
+    if in.material_flags.z != 0u {
+        return scene_color(emissive, coverage, in.clip_pos.xy);
+    }
     let n = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
     let metallic = clamp(in.pbr.x, 0.0, 1.0);
@@ -273,6 +276,14 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + emissive;
     @if(!full_level)
     var color = ambient_diffuse + ambient_spec + sky_light + lo + emissive;
+
+    let incidence = dot(n,sun_l);
+    let light_band = select(0.0, 1.0, incidence > 0.22 && sun_shadow > 0.48);
+    let lit = mix(vec3<f32>(0.40,0.43,0.59), vec3<f32>(1.30,1.18,1.04),light_band);
+    let rim = select(0.0,1.0,abs(dot(n,v)) < 0.16 && incidence > 0.16);
+    let ink = select(1.0,0.10,abs(dot(n,v)) < 0.085);
+    let bounce = max(lo - sun_shadow * eval_pbr_light(n, v, sun_l, sun_radiance, base.rgb, metallic, roughness, f0),vec3<f32>(0.0));
+    color = (base.rgb * (lit + rim*0.65) + bounce) * ink + emissive;
 
     // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
     let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
