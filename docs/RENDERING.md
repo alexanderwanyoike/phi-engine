@@ -525,6 +525,32 @@ fn light(input: LightInput) -> LightOutput {
 
 `light_color` includes the light intensity. `attenuation` includes distance and cone falloff and is one for the sun. `shadow` goes from zero in full shadow to one in full light. `is_sun` identifies the sun. The forward pass adds the diffuse and specular outputs, then applies the other lighting and fog.
 
+### Extra mesh passes
+
+A mesh material can draw the same geometry again. For example, a game can expand a hull along its smooth normals.
+
+```json
+{
+  "kind": "mesh",
+  "shader": "assets/shaders/stone.wesl",
+  "passes": [
+    { "shader": "assets/shaders/hull.wesl", "cull": "front", "params": { "width": 2 } }
+  ]
+}
+```
+
+Use `back` (default), `front` or `none` to select the faces to discard. Each pass makes its own choice, even for a double-sided mesh.
+A mirrored mesh keeps the same visible faces. A pass uses the forward hooks and the same instance and skin pose as the first draw.
+It must apply any vertex motion it needs.
+
+Full and Standard draw these passes after opaque and masked meshes and before transparent meshes, including in texture views.
+Each mesh uses the order in the file. The depth test accepts closer fragments and writes their depth.
+Extra passes do not cast shadows or write the AO prepass. A mesh with `alpha_mode` set to `blend` cannot use extra passes.
+Basic skips them.
+
+A name in `params` gives one value to all shaders that declare the name. Set it once, on the material or in a pass.
+The shaders must agree on its type. A mesh override changes that value for all the passes of the mesh.
+
 ### Game vertex hooks on the desktop
 
 A game material can supply `vertex` independently of `surface` and `light`. Phi calls it after it applies the mesh transform or skin pose. It runs in the forward and shadow passes on Full and Standard. On Full it also runs in the ambient occlusion prepass. A mesh can use the hook to cast a shadow on a layer that the active camera does not draw.
