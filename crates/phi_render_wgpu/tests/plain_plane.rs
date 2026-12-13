@@ -59,6 +59,16 @@ fn a_matte_floor_keeps_its_tone_at_grazing_angles() {
             samples.iter().all(|v| v.abs_diff(samples[0]) < 6),
             "{level:?}: {samples:?}"
         );
+        let mut frame = FrameDesc::extract(&world);
+        frame.graphics.cel_lighting = true;
+        frame.sun.intensity = 0.0;
+        frame.environment.sky_ambient = Color::BLACK;
+        frame.environment.ground_ambient = Color::BLACK;
+        frame.environment.sky_zenith = Color::WHITE;
+        frame.environment.sky_horizon = Color::WHITE;
+        frame.environment.sky_light_intensity = 1.0;
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(pixels[((HEIGHT / 2 * WIDTH + WIDTH / 2) * 4) as usize] > 50);
     }
 }
 
