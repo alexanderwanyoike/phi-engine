@@ -7,6 +7,44 @@ fn strip() -> Vec<Vec3> {
 }
 
 #[test]
+fn batched_panels_match_independent_serial_steps() {
+    let mut left = strip();
+    let mut right = strip();
+    let shoulder = [Contact {
+        center: Vec3::new(0.04, 0.93, 0.16),
+        radius: 0.10,
+    }];
+    let mut a = Panel::new(&left, &shoulder);
+    let mut b = Panel::new(&right, &[]);
+    let mut serial_a = Panel::new(&left, &shoulder);
+    let mut serial_b = Panel::new(&right, &[]);
+    for hz in [120, 60, 144, 30] {
+        let dt = 1.0 / hz as f32;
+        left[0].x -= 0.01;
+        right[0].z += 0.02;
+        serial_a.step(&left, dt, &shoulder);
+        serial_b.step(&right, dt, &[]);
+        step_panels(
+            &mut [
+                PanelStep {
+                    panel: &mut a,
+                    points: &left,
+                    contacts: &shoulder,
+                },
+                PanelStep {
+                    panel: &mut b,
+                    points: &right,
+                    contacts: &[],
+                },
+            ],
+            dt,
+        );
+        assert_eq!(a.pos, serial_a.pos);
+        assert_eq!(b.pos, serial_b.pos);
+    }
+}
+
+#[test]
 fn animated_shoulder_keeps_cloth_outside_the_body() {
     let points = strip();
     let mut shoulder = [Contact {
