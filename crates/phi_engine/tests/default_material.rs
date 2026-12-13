@@ -165,3 +165,38 @@ fn the_default_cannot_add_passes_to_a_blended_mesh_or_model() {
         );
     }
 }
+
+#[test]
+fn loading_a_prepared_model_checks_the_current_project_default() {
+    let project = project(json!([])).unwrap();
+    let source = reader(json!({"kind":"mesh","shader":SHADER}));
+    let (mut root, bin) = mesh::skinned_mesh();
+    root["materials"] = json!([{"alphaMode":"BLEND"}]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    source.insert(MODEL, glb::glb(root, bin)).unwrap();
+    let mut app = project
+        .build_app_with_assets(true, AssetServer::new(source.clone()))
+        .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([phi_asset::AssetPath::new(MODEL).unwrap()]);
+    server.complete_held().unwrap();
+    let scene: phi_scene::SceneDocument =
+        serde_json::from_value(json!({"version":20,"entities":[{"model":MODEL}]})).unwrap();
+    let prepared = scene.prepare(&mut app.world).unwrap();
+    source
+        .insert(
+            DEFAULT,
+            json!({"kind":"mesh","shader":SHADER,"passes":[{"shader":SHADER}]})
+                .to_string()
+                .into_bytes(),
+        )
+        .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(phi_asset::AssetPath::new(DEFAULT).unwrap().file());
+    server.complete_held().unwrap();
+    let original = app.world.spawn();
+    assert!(
+        matches!(prepared.load(&mut app.world), Err(phi_scene::SceneError::BlendedMaterialPasses(path)) if path == DEFAULT)
+    );
+    assert!(app.world.is_alive(original));
+}
