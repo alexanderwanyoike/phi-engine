@@ -154,3 +154,22 @@ fn a_shader_with_default_hooks_keeps_its_bindings_in_the_packaged_wgsl() {
             })
     }));
 }
+
+#[test]
+fn texture_names_do_not_define_vertex_hooks() {
+    let source = shader(
+        "@group(3) @binding(11) var vertex: texture_2d<f32>;
+         @group(3) @binding(12) var phi_default_vertex: texture_2d<f32>;",
+    );
+    let code = compose_game_shader(
+        &source,
+        ShaderUse::Forward { skinned: false },
+        RenderLevel::Standard,
+    )
+    .unwrap();
+    assert!(!code.declares_vertex_hook());
+    assert_eq!(
+        code.material_layout().params.get("vertex"),
+        Some(&MaterialParamSlot::Texture { binding: 11 })
+    );
+}
