@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
     animator_state, apply_scene_command, propagate_transforms, AnimationError, PlayAnimationArgs,
-    SceneCommand, SceneCommandResult, SceneError,
+    SceneCommand, SceneCommandResult, SceneError, SetAnimationLayerArgs, StopAnimationArgs,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -34,10 +34,32 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
             .map_err(RpcErrorObject::server_error)?;
     }
     let exact_pose = args.time.map(|_| Entity::from_u64(args.id));
+    animator_command(world, SceneCommand::PlayAnimation(args), exact_pose)
+}
+
+pub(crate) fn set_layer(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: SetAnimationLayerArgs =
+        serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    animator_command(world, SceneCommand::SetAnimationLayer(args), None)
+}
+
+pub(crate) fn stop(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: StopAnimationArgs =
+        serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    let exact_pose = (args.crossfade == 0.0).then(|| Entity::from_u64(args.id));
+    animator_command(world, SceneCommand::StopAnimation(args), exact_pose)
+}
+
+/// With `exact_pose`, the command sets a pose that a capture must show without a game step.
+fn animator_command(
+    world: &mut World,
+    command: SceneCommand,
+    exact_pose: Option<Entity>,
+) -> Result<Value, RpcErrorObject> {
     let SceneCommandResult::Animation(state) =
-        apply_scene_command(world, SceneCommand::PlayAnimation(args)).map_err(command_error)?
+        apply_scene_command(world, command).map_err(command_error)?
     else {
-        unreachable!("PlayAnimation returns the animator state");
+        unreachable!("an animator command returns the animator state");
     };
     if let Some(animator) = exact_pose {
         let result = phi_animation::write_pose_for(world, animator);
@@ -60,6 +82,13 @@ fn command_error(error: SceneError) -> RpcErrorObject {
             AnimationError::InvalidSpeed(_)
                 | AnimationError::InvalidCrossfade(_)
                 | AnimationError::InvalidTime { .. }
+                | AnimationError::NoLayerName
+                | AnimationError::NoLayerBones(_)
+                | AnimationError::UnknownBone { .. }
+                | AnimationError::InvalidLayerWeight { .. }
+                | AnimationError::UnknownLayer { .. }
+                | AnimationError::NoLayerTrack { .. }
+                | AnimationError::InvalidStopCrossfade { .. }
         )
     ) {
         RpcErrorObject::invalid_params(error)

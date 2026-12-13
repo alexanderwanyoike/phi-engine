@@ -6,6 +6,7 @@
 //! JavaScript engine of the page. Each target compiles one script host.
 
 mod animation_catalog;
+mod animation_layer_commands;
 mod asset_preload;
 mod asset_states;
 mod bridge;
@@ -28,6 +29,7 @@ mod protocol;
 #[cfg(not(target_arch = "wasm32"))]
 mod quickjs_host;
 mod quit_control;
+mod removed_entities;
 mod scene_change;
 mod script_phase;
 mod script_rotation;

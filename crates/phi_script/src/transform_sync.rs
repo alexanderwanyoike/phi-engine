@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use phi_core::{Entity, Transform2D, Transform3D, World};
+use phi_core::{Entity, EntityHashMap, Transform2D, Transform3D, World};
 use phi_scene::{ChildOf, Children, WorldPosition};
 use serde::Serialize;
 
@@ -44,7 +44,7 @@ impl TransformSync {
     pub(crate) fn prepare(
         &self,
         world: &World,
-        world_to_js: &HashMap<Entity, i64>,
+        world_to_js: &EntityHashMap<i64>,
         js_to_world: &HashMap<i64, Entity>,
         last_accepted_id: i64,
     ) -> PhaseTransforms {
@@ -287,7 +287,7 @@ mod tests {
         for entity in [child, sibling] {
             set_parent(&mut world, entity, Some(root), KeepTransform::Local).unwrap();
         }
-        let ids = HashMap::from([(root, 1), (child, 2), (sibling, 3)]);
+        let ids = EntityHashMap::from_iter([(root, 1), (child, 2), (sibling, 3)]);
         let entities = HashMap::from([(1, root), (2, child), (3, sibling)]);
         let mut sync = TransformSync::default();
         propagate_transforms(&mut world);
@@ -315,7 +315,7 @@ mod tests {
         world.insert_component(root, Transform2D::from_xy(2.0, 0.0));
         world.insert_component(child, Transform2D::from_xy(3.0, 0.0));
         set_parent(&mut world, child, Some(root), KeepTransform::Local).unwrap();
-        let ids = HashMap::from([(root, 1), (child, 2)]);
+        let ids = EntityHashMap::from_iter([(root, 1), (child, 2)]);
         let entities = HashMap::from([(1, root), (2, child)]);
         let mut sync = TransformSync::default();
 

@@ -3,14 +3,15 @@ use crate::PlayingClip;
 /// A previously active clip whose weight falls in simulation seconds.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FadingClip {
-    pub playing: PlayingClip,
+    /// `None` is nothing, the pose below a layer: a layer fades in from it at its first clip.
+    pub playing: Option<PlayingClip>,
     last_weight_step: f32,
     fall_per_second: f64,
     seconds_left: f64,
 }
 
 impl FadingClip {
-    pub(crate) fn new(playing: PlayingClip, weight: f32, seconds: f32) -> Self {
+    pub(crate) fn new(playing: Option<PlayingClip>, weight: f32, seconds: f32) -> Self {
         let duration = f64::from(seconds);
         Self {
             playing,
@@ -35,8 +36,8 @@ impl FadingClip {
         self.last_weight_step = 0.0;
     }
 
-    /// Greedy layer weight, as in Bevy's AnimationTransitions: the newest outgoing
-    /// clip takes its weighted share first, before the older layers.
+    /// Greedy clip weight, as in Bevy's AnimationTransitions: the newest outgoing
+    /// clip takes its weighted share first, before the older outgoing clips.
     pub fn take_weight(&self, remaining: &mut f32, fraction: f32) -> f32 {
         let raw = (self.weight() + (1.0 - fraction) * self.last_weight_step).clamp(0.0, 1.0);
         let weight = raw * *remaining;

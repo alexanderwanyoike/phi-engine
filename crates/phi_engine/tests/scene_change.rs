@@ -6,7 +6,7 @@ use std::path::Path;
 use phi_core::{App, Entity, Name, PauseReason, Time, Transform2D, Vec2};
 use phi_engine::LoadedProject;
 use phi_input::InputState;
-use phi_scene::{PostProcessSettings, ScriptComponents};
+use phi_scene::{PostProcessSettings, ScriptAttachment, ScriptComponents};
 use phi_script::ScriptRuntime;
 use phi_ui::{UiTree, UiViewport};
 use serde_json::Value;
@@ -176,6 +176,38 @@ fn an_on_destroy_that_throws_does_not_stop_the_other_on_destroy_calls() {
         report(&app),
         Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
         "each other component of the first scene got onDestroy() once"
+    );
+}
+
+#[test]
+fn a_failed_scene_end_still_removes_each_old_entity_from_the_scripts() {
+    let mut app = start_with(|app| {
+        let keeper = entity(app, "Keeper").unwrap();
+        let scripts = app.world.get_component_mut::<ScriptComponents>(keeper);
+        scripts.unwrap().0.push(ScriptAttachment {
+            component: "EndStepFailure".into(),
+            props: Default::default(),
+        });
+        // Its onDestroy() asks for the first scene again.
+        let back = entity(app, "Static").unwrap();
+        app.world.despawn(back);
+    });
+    let input = app.world.get_resource_mut::<InputState>().unwrap();
+    input.set_synthetic_action("next", true);
+    app.tick(FRAME);
+    // Only the failed end step gets the news that another tool removed this entity.
+    let plain = entity(&app, "Plain").expect("the first scene still runs");
+    app.world.despawn(plain);
+    app.tick(FRAME);
+    assert!(script_error(&app).is_some(), "the end step failed");
+    app.tick(FRAME);
+    app.tick(FRAME);
+
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(
+        report(&app),
+        Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0),
+        "each component of the first scene got onDestroy() once"
     );
 }
 

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use phi_asset::AssetServer;
 use phi_core::World;
@@ -16,6 +16,8 @@ struct WireClip {
 #[derive(Debug, Serialize)]
 pub(crate) struct WireAnimationModel {
     clips: Vec<WireClip>,
+    /// A layer names its bones with these node names. Each name selects its first node.
+    bones: Vec<String>,
 }
 
 pub(crate) type WireAnimationModels = BTreeMap<String, WireAnimationModel>;
@@ -87,7 +89,14 @@ impl AnimationCatalog {
                             })
                         })
                         .collect();
-                    (path.to_string(), WireAnimationModel { clips })
+                    let mut seen = BTreeSet::new();
+                    let bones = model
+                        .nodes()
+                        .iter()
+                        .filter(|node| !node.name.is_empty() && seen.insert(node.name.as_str()))
+                        .map(|node| node.name.clone())
+                        .collect();
+                    (path.to_string(), WireAnimationModel { clips, bones })
                 })
                 .collect()
         });

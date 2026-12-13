@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use phi_core::{Entity, Transform3D, World};
+use phi_core::{EntityHashMap, Transform3D, World};
 use phi_scene::{Body, BodyKind, BodyPoses3D, CharacterBody};
 use serde::Serialize;
 
@@ -13,7 +11,7 @@ pub struct WireBodyPose3D {
     pub angular_velocity: [f32; 3],
 }
 
-pub(crate) fn read_body_poses(world: &World, ids: &HashMap<Entity, i64>) -> Vec<WireBodyPose3D> {
+pub(crate) fn read_body_poses(world: &World, ids: &EntityHashMap<i64>) -> Vec<WireBodyPose3D> {
     let Some(poses) = world.get_resource::<BodyPoses3D>() else {
         return Vec::new();
     };

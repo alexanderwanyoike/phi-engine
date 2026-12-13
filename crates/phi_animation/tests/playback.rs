@@ -346,6 +346,9 @@ mod reload;
 #[path = "crossfade/cases.rs"]
 mod crossfade;
 
+#[path = "layers/mod.rs"]
+mod layers;
+
 #[test]
 fn a_mount_tracks_the_simulation_and_render_poses_of_the_bone() {
     use phi_core::Name;

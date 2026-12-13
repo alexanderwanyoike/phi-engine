@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use phi_core::{Entity, World};
+use phi_core::{Entity, EntityHashMap, World};
 use phi_scene::Camera2D;
 use phi_ui::{ElementId, ElementProps, UiTree, UiViewport};
 use serde_json::{json, Value};
@@ -18,7 +18,7 @@ use crate::transform_sync::TransformSync;
 struct Bridge {
     world: World,
     js_to_world: HashMap<i64, Entity>,
-    world_to_js: HashMap<Entity, i64>,
+    world_to_js: EntityHashMap<i64>,
     spawned: Vec<Entity>,
     ui: ScriptUi,
     sounds: ScriptSounds,

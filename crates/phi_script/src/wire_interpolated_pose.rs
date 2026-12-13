@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use phi_core::{Entity, Transform3D, World};
+use phi_core::{EntityHashMap, Transform3D, World};
 use phi_scene::{
     has_root_body_3d, Body, CharacterBody, InterpolatedPose3D, PhysicsInterpolationEnabled,
 };
@@ -15,7 +13,7 @@ pub struct WireInterpolatedPose3D {
 
 pub(crate) fn read_interpolated_poses(
     world: &World,
-    ids: &HashMap<Entity, i64>,
+    ids: &EntityHashMap<i64>,
 ) -> Vec<WireInterpolatedPose3D> {
     let enabled = world
         .get_resource::<PhysicsInterpolationEnabled>()

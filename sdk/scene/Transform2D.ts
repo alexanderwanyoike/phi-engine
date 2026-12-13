@@ -1,5 +1,11 @@
 import { Vector2 } from '../math/Vector2';
-import { readTransformOptions } from '../runtime/internal';
+import {
+  markChanged,
+  readTransformOptions,
+  setTransformOwner,
+  transformOwner,
+} from '../runtime/internal';
+import type { TransformOwner } from '../runtime/TransformOwner';
 import {
   checkTransformNumber,
   checkTransformOptions,
@@ -66,17 +72,83 @@ export class Transform2D {
     return { x, y, scaleX, scaleY, rotation, z };
   }
 
-  public x = 0;
+  // An own property would be copied by Object.assign and spread, so the owner is private.
+  #owner: TransformOwner | null = null;
 
-  public y = 0;
+  /** The entity that this transform belongs to, or null. */
+  get [transformOwner](): TransformOwner | null {
+    return this.#owner;
+  }
 
-  public rotation = 0;
+  [setTransformOwner](owner: TransformOwner | null): void {
+    this.#owner = owner;
+  }
 
-  public scaleX = 1;
+  #x = 0;
 
-  public scaleY = 1;
+  #y = 0;
 
-  public z = 0;
+  #rotation = 0;
+
+  #scaleX = 1;
+
+  #scaleY = 1;
+
+  #z = 0;
+
+  get x(): number {
+    return this.#x;
+  }
+
+  set x(value: number) {
+    if (value !== this.#x) this.#owner?.[markChanged]();
+    this.#x = value;
+  }
+
+  get y(): number {
+    return this.#y;
+  }
+
+  set y(value: number) {
+    if (value !== this.#y) this.#owner?.[markChanged]();
+    this.#y = value;
+  }
+
+  get rotation(): number {
+    return this.#rotation;
+  }
+
+  set rotation(value: number) {
+    if (value !== this.#rotation) this.#owner?.[markChanged]();
+    this.#rotation = value;
+  }
+
+  get scaleX(): number {
+    return this.#scaleX;
+  }
+
+  set scaleX(value: number) {
+    if (value !== this.#scaleX) this.#owner?.[markChanged]();
+    this.#scaleX = value;
+  }
+
+  get scaleY(): number {
+    return this.#scaleY;
+  }
+
+  set scaleY(value: number) {
+    if (value !== this.#scaleY) this.#owner?.[markChanged]();
+    this.#scaleY = value;
+  }
+
+  get z(): number {
+    return this.#z;
+  }
+
+  set z(value: number) {
+    if (value !== this.#z) this.#owner?.[markChanged]();
+    this.#z = value;
+  }
 
   constructor(init?: Transform2DOptions) {
     applyTransform2DValues(this, Transform2D[readTransformOptions](init, 'new Transform2D'));

@@ -3,11 +3,15 @@
 mod animation_clip;
 mod animation_command;
 mod animation_error;
+mod animation_layer;
+mod animation_layer_command;
+mod animation_layer_state;
 mod animation_target;
 mod animator;
 mod animator_state;
 mod attachment_origin;
 mod bone_attachment;
+mod bone_mask;
 mod bone_path_id;
 mod bone_track;
 mod clip_plane;
@@ -45,6 +49,7 @@ mod model_placement_node;
 mod model_report;
 mod physics;
 mod play_animation_args;
+mod playback;
 mod playing_clip;
 mod prefab_component_override;
 mod prefab_document;
@@ -70,6 +75,7 @@ mod scene_revision;
 mod scene_source;
 mod scene_upgrade;
 mod script_props;
+mod set_animation_layer_args;
 mod shadow_markers;
 mod skin;
 mod skinned_mesh;
@@ -81,6 +87,7 @@ mod sprite_asset_error;
 mod texture_camera;
 mod texture_camera_2d;
 mod texture_camera_3d;
+mod stop_animation_args;
 mod texture_link;
 mod tonemap;
 mod transform_2d_override;
@@ -93,10 +100,13 @@ mod world_transform;
 pub use animation_clip::AnimationClip;
 pub use animation_command::animator_state;
 pub use animation_error::AnimationError;
+pub use animation_layer::AnimationLayer;
+pub use animation_layer_state::AnimationLayerState;
 pub use animation_target::AnimationTarget;
 pub use animator::Animator;
 pub use animator_state::AnimatorState;
 pub use bone_attachment::BoneAttachment;
+pub use bone_mask::BoneMask;
 pub use bone_path_id::BonePathId;
 pub use bone_track::BoneTrack;
 pub use clip_plane::{ClipPlane, ClipPlaneError};
@@ -150,6 +160,7 @@ pub use physics::{
     PhysicsFields, PhysicsInterpolationEnabled, PhysicsTeleport3D, ScenePhysicsError,
 };
 pub use play_animation_args::PlayAnimationArgs;
+pub use playback::Playback;
 pub use playing_clip::PlayingClip;
 pub use prefab_component_override::RootPropertyError;
 pub use prefab_document::{PrefabDocument, PrefabNode};
@@ -172,6 +183,7 @@ pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;
 pub use scene_revision::SceneRevision;
 pub use scene_source::SceneSourcePath;
+pub use set_animation_layer_args::SetAnimationLayerArgs;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use skin::{Skin, MAX_JOINTS};
 pub use skinned_mesh::SkinnedMesh3D;
@@ -187,6 +199,7 @@ pub use texture_link::{
 pub use view_layer::{ViewLayer, ViewLayerError};
 pub use view_layer_names::{ViewLayerNames, ViewLayerNamesError};
 pub use view_layer_selection::{LayerMask, ViewLayerSelection};
+pub use stop_animation_args::StopAnimationArgs;
 pub use world_transform::{
     has_zero_scale_in_2d_chain, invertible_parent_transform_3d, propagate_transforms,
     render_local_transform_3d, render_world_transform_2d, render_world_transform_3d,

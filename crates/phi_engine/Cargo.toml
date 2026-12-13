@@ -62,6 +62,10 @@ test_hooks = []
 name = "hud_frame_time"
 harness = false
 
+[[bench]]
+name = "frame_time"
+harness = false
+
 [dev-dependencies]
 glam.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }

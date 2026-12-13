@@ -6,6 +6,8 @@ import type {
   AnimatorUpdateWire,
   AnimatorWire,
   PlayAnimationWire,
+  SetAnimationLayerWire,
+  StopAnimationWire,
 } from './AnimationWire';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { applyTransform2DValues } from '../scene/Transform2D';
@@ -40,13 +42,14 @@ import type { RayOptions } from '../physics/RayOptions';
 import { castShape, intersectRay, intersectShape } from './physicsQueries';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
-import { Body } from '../physics/Body';
 import { InterpolationHistory, type WireInterpolatedPose3D } from './InterpolationHistory';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import {
   attachComponent,
+  componentAttached,
   componentName,
+  markEntityChanged,
   markEntityDestroyed,
   engineData,
   physicsRotation,
@@ -55,6 +58,7 @@ import {
   queueEntityWorldPosition,
   setEntityParent,
   syncAnimator,
+  watchEntity,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import type { AssetStateWire } from './AssetStateWire';
@@ -151,8 +155,8 @@ interface StepInputWire {
   physics_events?: WirePhysicsEvent[];
   interpolated_poses: WireInterpolatedPose3D[];
   rejected_spawns: number[];
-  /** All the entities in the world. */
-  live_ids: number[];
+  /** Entities that left the world without a script despawn and refused spawns, sorted by id. */
+  dead_ids: number[];
   last_step_failed: boolean;
 }
 
@@ -236,6 +240,29 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   private readonly sharedValues = new Map<number, EntityValues>();
 
   private lastSentIds: number[] = [];
+
+  /** Entities whose transform changed. flush compares them with the values that Rust has. */
+  private readonly changedEntities = new Set<RuntimeEntity>();
+
+  /** Entities whose engine data a script got. flush compares them in each phase. */
+  private readonly watchedEntities = new Set<RuntimeEntity>();
+
+  /**
+   * The position of each entity in `entities`, which is the order of the sync commands and of
+   * the hook passes.
+   */
+  private readonly creationOrder = new WeakMap<RuntimeEntity, number>();
+
+  private nextCreationOrder = 0;
+
+  /**
+   * The entities with components, in creation order. The hook passes visit only these. An entity
+   * that left `entities` stays here until the next snapshot.
+   */
+  private scriptedEntities: RuntimeEntity[] = [];
+
+  /** The ids that the world of Rust has. Rust sends only the changes, so the runtime keeps the set. */
+  private readonly rustIds = new Set<number>();
 
   private pendingCommands: OutCommand[] = [];
 
@@ -452,7 +479,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       }
     }
 
-    this.entities.set(id, entity);
+    this.addEntity(entity);
     entity[setEntityParent](parent);
     if (parent) setWorldTransforms(entity, {}, true);
     this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
@@ -593,6 +620,14 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
   playAnimation(args: PlayAnimationWire): void {
     this.pendingCommands.push({ op: 'play_animation', ...args });
+  }
+
+  setAnimationLayer(args: SetAnimationLayerWire): void {
+    this.pendingCommands.push({ op: 'set_animation_layer', ...args });
+  }
+
+  stopAnimation(args: StopAnimationWire): void {
+    this.pendingCommands.push({ op: 'stop_animation', ...args });
   }
 
   preloadAssets(paths: readonly string[]): void {
@@ -873,9 +908,62 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         }
       }
     }
-    this.entities.set(we.id, entity);
+    this.addEntity(entity);
     this.sharedValues.set(we.id, values);
     return entity;
+  }
+
+  /** Adds the entity in the creation order, and marks it so that flush compares it once. */
+  private addEntity(entity: RuntimeEntity): void {
+    const replaced = this.entities.get(entity.id);
+    // A Map keeps the place of a key that it already has.
+    const order = replaced ? this.creationOrder.get(replaced) : undefined;
+    this.creationOrder.set(entity, order ?? this.nextCreationOrder);
+    if (order === undefined) this.nextCreationOrder += 1;
+    this.entities.set(entity.id, entity);
+    this.changedEntities.add(entity);
+    if (entity.components.length > 0) this.insertScripted(entity);
+  }
+
+  [markEntityChanged](entity: RuntimeEntity): void {
+    this.changedEntities.add(entity);
+  }
+
+  [watchEntity](entity: RuntimeEntity): void {
+    this.watchedEntities.add(entity);
+  }
+
+  [componentAttached](entity: RuntimeEntity): void {
+    // An entity that is not in `entities` yet joins the list when the runtime adds it.
+    if (entity.components.length === 1 && this.entities.get(entity.id) === entity) {
+      this.insertScripted(entity);
+    }
+  }
+
+  /** The component list of each entity with components, in creation order. */
+  private hookSnapshot(): Map<RuntimeEntity, Component[]> {
+    this.scriptedEntities = this.scriptedEntities.filter(
+      (entity) => this.entities.get(entity.id) === entity,
+    );
+    return new Map(this.scriptedEntities.map((entity) => [entity, [...entity.components]]));
+  }
+
+  private insertScripted(entity: RuntimeEntity): void {
+    const order = this.creationIndex(entity);
+    let low = 0;
+    let high = this.scriptedEntities.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (this.creationIndex(this.scriptedEntities[middle]) <= order) low = middle + 1;
+      else high = middle;
+    }
+    this.scriptedEntities.splice(low, 0, entity);
+  }
+
+  private creationIndex(entity: RuntimeEntity): number {
+    const index = this.creationOrder.get(entity);
+    if (index === undefined) throw new Error(`Entity ${entity.id} has no creation order.`);
+    return index;
   }
 
   private destroyEntities(entities: Set<RuntimeEntity>, removedIds: number[] = []): void {
@@ -935,12 +1023,16 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
   }
 
   /** Removes the entities that another tool removed from the world. */
-  private removeMissingEntities(liveIds: Set<number>, removedIds: number[]): void {
-    const missing = new Set<RuntimeEntity>();
-    for (const entity of this.entities.values()) {
-      if ((entity.id > 0 || this.acceptedLocalIds.has(entity.id)) && !liveIds.has(entity.id))
-        missing.add(entity);
+  private removeMissingEntities(removedIds: number[], deadIds: number[]): void {
+    const gone: RuntimeEntity[] = [];
+    for (const id of [...removedIds, ...deadIds]) {
+      const entity = this.entities.get(id);
+      if (entity && (id > 0 || this.acceptedLocalIds.has(id)) && !this.rustIds.has(id))
+        gone.push(entity);
     }
+    // The destruction order of separate trees follows the order of this set.
+    gone.sort((a, b) => this.creationIndex(a) - this.creationIndex(b));
+    const missing = new Set(gone);
     if (!missing.size) return;
     const pendingIds = new Set(this.pendingSpawns.flatMap(spawnIds));
     const pending = [...missing];
@@ -948,7 +1040,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
       const entity = pending.pop();
       if (entity) {
         for (const child of entity.children) {
-          if (!liveIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
+          if (!this.rustIds.has(child.id) && !pendingIds.has(child.id) && !missing.has(child)) {
             missing.add(child);
             pending.push(child);
           }
@@ -982,12 +1074,29 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.destroyEntities(missing, removedIds);
   }
 
+  /** Applies the changes to the ids of the world of Rust since the last step. */
+  private syncRustIds(payload: StepInputWire): void {
+    if (!payload.last_step_failed) {
+      for (const command of this.pendingSpawns) {
+        for (const id of spawnIds(command)) this.rustIds.add(id);
+      }
+    }
+    for (const id of payload.rejected_spawns) this.rustIds.delete(id);
+    for (const { id } of payload.new_entities) this.rustIds.add(id);
+    for (const id of payload.removed_ids) this.rustIds.delete(id);
+    for (const id of payload.dead_ids) this.rustIds.delete(id);
+  }
+
   private endScene(): void {
     try {
       this.destroyEntities(new Set(this.entities.values()));
     } finally {
       this.entities.clear();
+      this.scriptedEntities = [];
+      this.rustIds.clear();
       this.sharedValues.clear();
+      this.changedEntities.clear();
+      this.watchedEntities.clear();
       this.pendingSpawns = [];
       this.pendingTreeCommands = [];
       this.acceptedLocalIds.clear();
@@ -997,10 +1106,19 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
   }
 
-  /** Sends each entity that a script changed. */
+  /**
+   * Sends each entity that a script changed. Only the changed and watched entities can differ
+   * from the values that Rust has, so the other entities of the level cost nothing here.
+   */
   private flushEntityStateUpdates(): void {
-    for (const e of this.entities.values()) {
-      if (e.isAlive && this.hasChanged(e)) {
+    for (const entity of this.watchedEntities) {
+      if (!this.isCurrent(entity)) this.watchedEntities.delete(entity);
+    }
+    const candidates = [...new Set([...this.changedEntities, ...this.watchedEntities])]
+      .filter((entity) => this.isCurrent(entity))
+      .sort((a, b) => (this.creationOrder.get(a) ?? 0) - (this.creationOrder.get(b) ?? 0));
+    for (const e of candidates) {
+      if (this.hasChanged(e)) {
         this.lastSentIds.push(e.id);
         this.pendingCommands.push({
           op: 'sync_entity',
@@ -1009,11 +1127,21 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
         });
       }
     }
+    // After an error above, the next flush compares the same entities again.
+    this.changedEntities.clear();
+  }
+
+  private isCurrent(entity: RuntimeEntity): boolean {
+    return entity.isAlive && this.entities.get(entity.id) === entity;
   }
 
   /** Makes the scripts send the changes from the last step again. */
   private forgetLastSentValues(): void {
-    this.lastSentIds.forEach((id) => this.sharedValues.delete(id));
+    for (const id of this.lastSentIds) {
+      this.sharedValues.delete(id);
+      const entity = this.entities.get(id);
+      if (entity) this.changedEntities.add(entity);
+    }
   }
 
   /** Finds out if an entity changed since the last call, and stores its current values. */
@@ -1075,8 +1203,9 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.pendingInterpolationResets.clear();
     this.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
     this.collisionLayers = payload.collision_layers;
+    this.syncRustIds(payload);
     for (const id of this.destroyedDuringPhase.keys()) {
-      if (!payload.live_ids.includes(id)) this.destroyedDuringPhase.delete(id);
+      if (!this.rustIds.has(id)) this.destroyedDuringPhase.delete(id);
     }
     runtimeTime.sync(
       payload.elapsed,
@@ -1121,7 +1250,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     this.syncPhaseTransforms(payload);
     if (payload.last_step_failed) this.restorePendingParents();
     try {
-      this.removeMissingEntities(new Set(payload.live_ids), payload.removed_ids);
+      this.removeMissingEntities(payload.removed_ids, payload.dead_ids);
     } finally {
       // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
       for (const update of payload.world_transforms) {
@@ -1136,9 +1265,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
 
     // Both hook passes use one snapshot. A component attached during a hook waits for the
     // next phase, regardless of the order of entities or components.
-    const active = new Map(
-      Array.from(this.entities.values(), (entity) => [entity, [...entity.components]]),
-    );
+    const active = this.hookSnapshot();
     for (const [entity, components] of active) {
       for (const comp of components) {
         if (!entity.isAlive) break;
@@ -1183,7 +1310,7 @@ export class PhiRuntime implements EntityWorld, EngineOutputBus {
     }
     const impulses = this.pendingImpulses.filter(({ id }) => {
       const entity = this.entities.get(id);
-      return entity?.isAlive && entity.get(Body)?.kind === 'dynamic';
+      return entity?.isAlive && entity[engineData].body?.kind === 'dynamic';
     });
     this.pendingCommands.push(...impulses, ...interfaceBridge.flush());
     return JSON.stringify(this.pendingCommands);

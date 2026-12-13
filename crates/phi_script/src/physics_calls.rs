@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::script_phase::ScriptPhase;
-use phi_core::{Entity, Quat, Vec3};
+use phi_core::{Entity, EntityHashMap, Quat, Vec3};
 use phi_physics::{
     CharacterMove3D, CharacterMoveError, CharacterMovement3D, PhysicsQueryError, PhysicsWorld3D,
     QueryOptions3D, RayHit3D, RayQuery3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
@@ -19,7 +19,7 @@ pub(crate) struct PhysicsCallContext {
     pub phase: ScriptPhase,
     pub fixed_dt: f32,
     pub js_to_world: HashMap<i64, Entity>,
-    pub world_to_js: HashMap<Entity, i64>,
+    pub world_to_js: EntityHashMap<i64>,
 }
 
 #[derive(Clone, Default)]
@@ -104,7 +104,7 @@ enum Response {
 impl WireCharacterMovement {
     fn from_movement(
         movement: CharacterMovement3D,
-        ids: &HashMap<Entity, i64>,
+        ids: &EntityHashMap<i64>,
     ) -> Result<Self, PhysicsCallError> {
         let collisions = movement
             .collisions
@@ -178,16 +178,13 @@ fn require_3d(call: &'static str, dimension: u8) -> Result<(), PhysicsCallError>
     }
 }
 
-fn script_id(ids: &HashMap<Entity, i64>, entity: Entity) -> Result<i64, PhysicsCallError> {
+fn script_id(ids: &EntityHashMap<i64>, entity: Entity) -> Result<i64, PhysicsCallError> {
     ids.get(&entity)
         .copied()
         .ok_or(PhysicsCallError::UnknownEntity(entity))
 }
 
-fn wire_hit(
-    hit: Option<RayHit3D>,
-    ids: &HashMap<Entity, i64>,
-) -> Result<Response, PhysicsCallError> {
+fn wire_hit(hit: Option<RayHit3D>, ids: &EntityHashMap<i64>) -> Result<Response, PhysicsCallError> {
     hit.map(|hit| {
         Ok(WireHit {
             entity: script_id(ids, hit.entity)?,

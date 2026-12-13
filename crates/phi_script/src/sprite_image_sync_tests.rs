@@ -103,7 +103,7 @@ fn invalid_sprite_commands_leave_the_sprite_and_apply_later_commands() {
     };
     world.insert_component(entity, before);
     let mut js_to_world = HashMap::from([(1, entity)]);
-    let mut world_to_js = HashMap::from([(entity, 1)]);
+    let mut world_to_js = EntityHashMap::from_iter([(entity, 1)]);
     let valid = json!({
         "color": [1, 1, 1, 1], "emissive": 1, "shape": "quad", "visible": true,
         "image": PATH, "region": {"x": 0, "y": 0, "width": 2, "height": 2}, "filter": "pixelated"

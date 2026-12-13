@@ -217,3 +217,5 @@ mod tests;
 
 #[cfg(test)]
 mod compound_tests;
+#[cfg(test)]
+mod floor_tests;
