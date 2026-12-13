@@ -119,6 +119,8 @@ pub(crate) struct GameMaterialKey {
     pub(crate) file: Handle<GameMaterial>,
     pub(crate) instance: Option<Entity>,
     pub(crate) skinned: bool,
+    pub(crate) mirrored: bool,
+    pub(crate) pass: usize,
 }
 
 impl GameMaterialKey {
@@ -129,6 +131,8 @@ impl GameMaterialKey {
                 .entity
                 .filter(|entity| frame.material_params.contains_key(entity)),
             skinned: mesh.skin.is_some(),
+            mirrored: mesh.mirrored(),
+            pass: 0,
         })
     }
 }

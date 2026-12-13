@@ -37,10 +37,11 @@ impl Pass3D {
         if let Some(ao) = &self.ao {
             if let Some(mut pass) = ao.begin(encoder) {
                 pass.set_vertex_buffer(1, self.main.instance_buf.slice(..));
-                for draw in ranges
-                    .iter()
-                    .filter(|draw| draw.pass.visible && !draw.pass.transparent)
-                {
+                for draw in ranges.iter().filter(|draw| {
+                    draw.pass.visible
+                        && !draw.pass.transparent
+                        && draw.pass.material.game.is_none_or(|key| key.pass == 0)
+                }) {
                     if let Some(default) =
                         ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())
                     {

@@ -248,15 +248,12 @@ impl Pass3D {
                 },
                 |index, mesh| {
                     #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-                    let extra = game_materials.texture_links(
+                    let extra = game_materials.forward_links(
                         crate::material_bindings::GameMaterialKey::for_mesh(frame, mesh),
-                        None,
                     );
                     #[cfg(not(all(not(target_arch = "wasm32"), feature = "shader-composer")))]
                     let extra = [];
-                    !textures
-                        .feedback
-                        .skip_mesh(frame, view, index, mesh, &extra)
+                    !textures.feedback.skip_mesh(frame, view, index, mesh, extra)
                 },
             );
             let buffers = self.views.entry(view.entity).or_insert_with(|| {
@@ -292,6 +289,13 @@ impl Pass3D {
             );
         }
 
+        #[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+        {
+            game_materials.add_passes(&mut prepared.main);
+            for view in prepared.textures.values_mut() {
+                game_materials.add_passes(&mut view.ranges);
+            }
+        }
         let ranges = prepared
             .main
             .iter()
@@ -303,7 +307,7 @@ impl Pass3D {
             prepared
                 .main
                 .iter()
-                .filter(|draw| draw.pass.material.game.is_some())
+                .filter(|draw| draw.pass.material.game.is_some_and(|key| key.pass == 0))
                 .flat_map(|draw| {
                     let material = draw.pass.material;
                     [

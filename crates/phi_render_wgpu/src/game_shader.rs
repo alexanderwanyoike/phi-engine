@@ -21,6 +21,7 @@ use hooks::{GameHook, GameHooks};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderUse {
     Forward { skinned: bool },
+    Pass { skinned: bool },
     Depth { pass: DepthPass, skinned: bool },
 }
 
@@ -135,7 +136,7 @@ pub fn compose_game_shader(
         ));
     }
     let (skinned, template, fragment, shadow_depth) = match use_ {
-        ShaderUse::Forward { skinned } => (
+        ShaderUse::Forward { skinned } | ShaderUse::Pass { skinned } => (
             skinned,
             "forward",
             Some(crate::pass_3d::MESH_FORWARD_FRAGMENT),

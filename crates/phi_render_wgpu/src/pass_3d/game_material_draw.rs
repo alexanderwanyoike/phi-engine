@@ -105,3 +105,61 @@ impl Pass3D {
         None
     }
 }
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+impl super::game_material_pipelines::GameMaterialPipelines {
+    pub(super) fn forward_links(
+        &self,
+        key: Option<GameMaterialKey>,
+    ) -> impl Iterator<Item = Option<TextureLink>> + '_ {
+        key.into_iter().flat_map(move |key| {
+            (0..=self.passes(key).len()).flat_map(move |pass| {
+                self.texture_links(Some(GameMaterialKey { pass, ..key }), None)
+            })
+        })
+    }
+
+    // Godot 4.4 next_pass (MIT) informs the repeated draw. Reuse the uploaded pose and instances.
+    pub(super) fn add_passes(&self, ranges: &mut Vec<super::MeshDrawRange>) {
+        use phi_scene::PassCull;
+        let mut extra = Vec::new();
+        for draw in ranges
+            .iter()
+            .filter(|draw| draw.pass.visible && !draw.pass.transparent)
+        {
+            let Some(key) = draw.pass.material.game else {
+                continue;
+            };
+            for (index, pass) in self.passes(key).iter().enumerate() {
+                let cull = match (pass.cull, key.mirrored) {
+                    (PassCull::None, _) => MeshCull::None,
+                    (PassCull::Front, false) | (PassCull::Back, true) => MeshCull::Front,
+                    (PassCull::Back, false) | (PassCull::Front, true) => MeshCull::Back,
+                };
+                let mut material = draw.pass.material;
+                material.game = Some(GameMaterialKey {
+                    pass: index + 1,
+                    ..key
+                });
+                extra.push(super::MeshDrawRange {
+                    mesh: draw.mesh,
+                    pass: crate::mesh_draw::MeshPass {
+                        material,
+                        cull,
+                        ..draw.pass
+                    },
+                    instances: draw.instances.clone(),
+                    casters: Vec::new(),
+                    joint_offset: draw.joint_offset,
+                });
+            }
+        }
+        if !extra.is_empty() {
+            let at = ranges
+                .iter()
+                .position(|draw| draw.pass.transparent)
+                .unwrap_or(ranges.len());
+            ranges.splice(at..at, extra);
+        }
+    }
+}

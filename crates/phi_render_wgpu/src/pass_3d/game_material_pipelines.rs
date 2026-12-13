@@ -5,20 +5,26 @@ use phi_render::{
     FrameDesc, MaterialShaderLayout, MaterialState, MaterialStates, RenderAssets, RenderLevel,
     RenderTextureDesc, ShaderError,
 };
-use phi_scene::{GameMaterial, MaterialParams, TextureLink};
+use phi_scene::{GameMaterial, GameShaderSource, MaterialParams, TextureLink};
+
+mod pass_parameters;
+use pass_parameters::PassParameters;
 
 use crate::game_shader::{compose_game_shader, ShaderUse};
 use crate::material_bindings::GameMaterialKey;
 use crate::mesh_draw::MeshCull;
 
 use super::forward_mesh::{ForwardMeshFactory, MeshForwardPipelines};
-use super::game_material_values::{
-    material_bind_group_layout, GameMaterialGpuParams, PackedMaterialParams,
-};
+use super::game_material_values::{material_bind_group_layout, GameMaterialGpuParams};
 use super::{
     game_vertex_pipelines::{GameVertexFactory, GameVertexPipelines},
     DepthPass,
 };
+
+fn shader_keys(asset: &GameMaterial) -> impl Iterator<Item = (&GameShaderSource, bool)> {
+    std::iter::once((asset.shader(), false))
+        .chain(asset.passes().iter().map(|pass| (&pass.shader, true)))
+}
 
 struct PipelineSet {
     main: MeshForwardPipelines,
@@ -30,11 +36,14 @@ struct PipelineSet {
     vertex: Option<GameVertexPipelines>,
 }
 
+type PassPipelines = Vec<Arc<PipelineSet>>;
+type PassValues = Vec<GameMaterialGpuParams>;
+
 struct CachedMaterial {
     asset: Arc<GameMaterial>,
     version: u32,
-    pipelines: Result<Arc<PipelineSet>, ShaderError>,
-    params: Result<Option<Arc<GameMaterialGpuParams>>, ShaderError>,
+    pipelines: Result<PassPipelines, ShaderError>,
+    params: Result<Option<Arc<PassValues>>, ShaderError>,
 }
 
 impl CachedMaterial {
@@ -42,17 +51,18 @@ impl CachedMaterial {
         let Ok(pipelines) = &self.pipelines else {
             return;
         };
-        let packed =
-            PackedMaterialParams::defaults(self.asset.params(), &pipelines.parameters, targets)
-                .map_err(|error| ShaderError::at_file(self.asset.path(), error.to_string()));
-        self.params = packed.map(|packed| {
-            let previous = self.params.as_ref().ok().and_then(Option::as_ref);
-            Some(
-                previous
-                    .filter(|previous| previous.packed == packed)
-                    .cloned()
-                    .unwrap_or_else(|| Arc::new(GameMaterialGpuParams::new(device, packed))),
-            )
+        let previous = self.params.as_ref().ok().and_then(Option::as_ref);
+        self.params = PassParameters::defaults(&self.asset, pipelines, targets).map(|packed| {
+            if let Some(previous) = previous.filter(|old| old.iter().map(|p| &p.packed).eq(&packed))
+            {
+                return Some(previous.clone());
+            }
+            Some(Arc::new(
+                packed
+                    .into_iter()
+                    .map(|values| GameMaterialGpuParams::new(device, values))
+                    .collect(),
+            ))
         });
         if let Err(error) = &self.params {
             tracing::warn!(%error, "Draw with the built-in material");
@@ -68,9 +78,9 @@ impl CachedMaterial {
 }
 
 struct CachedOverride {
-    defaults: Arc<GameMaterialGpuParams>,
+    defaults: Arc<PassValues>,
     values: Arc<MaterialParams<TextureLink>>,
-    params: Option<GameMaterialGpuParams>,
+    params: Option<PassValues>,
 }
 
 pub(super) struct MaterialBindingData<'a> {
@@ -154,7 +164,14 @@ impl GameMaterialPipelines {
                     .is_some_and(|asset| Arc::ptr_eq(asset, &cached.asset))
         });
         let mut changed = self.materials.len() != before;
-        let mut by_shader = None;
+        let mut by_shader = HashMap::new();
+        for (handle, _, asset) in loaded.iter() {
+            if let Some(Ok(sets)) = self.materials.get(&handle).map(|cached| &cached.pipelines) {
+                for (source, set) in shader_keys(asset).zip(sets) {
+                    by_shader.insert(source, Ok(set.clone()));
+                }
+            }
+        }
         for (handle, version, asset) in loaded.iter() {
             if let Some(cached) = self.materials.get_mut(&handle) {
                 if targets_changed {
@@ -163,20 +180,14 @@ impl GameMaterialPipelines {
                 continue;
             }
             changed = true;
-            let by_shader = by_shader.get_or_insert_with(|| {
-                loaded
-                    .iter()
-                    .filter_map(|(handle, _, asset)| {
-                        self.materials
-                            .get(&handle)
-                            .map(|cached| (asset.shader(), cached.pipelines.clone()))
-                    })
-                    .collect::<HashMap<_, _>>()
-            });
-            let pipelines = by_shader
-                .entry(asset.shader())
-                .or_insert_with(|| self.make(device, asset).map(Arc::new))
-                .clone();
+            let pipelines = shader_keys(asset)
+                .map(|(source, extra)| {
+                    by_shader
+                        .entry((source, extra))
+                        .or_insert_with(|| self.make(device, source, extra).map(Arc::new))
+                        .clone()
+                })
+                .collect::<Result<Vec<_>, _>>();
             if let Err(error) = &pipelines {
                 tracing::warn!(material = %asset.path(), %error, "Draw with the built-in material");
             }
@@ -241,8 +252,10 @@ impl GameMaterialPipelines {
                 continue;
             };
             self.overrides.entry(key).or_insert_with(|| {
-                let params = match defaults.packed.clone().with_overrides(&pipeline.parameters, values) {
-                    Ok(packed) => Some(GameMaterialGpuParams::new(device, packed)),
+                let params = match PassParameters::overrides(pipeline, defaults, values) {
+                    Ok(packed) => Some(
+                        packed.into_iter().map(|value| GameMaterialGpuParams::new(device, value)).collect()
+                    ),
                     Err(error) => {
                         tracing::warn!(material = %cached.asset.path(), ?entity, %error, "Draw with the built-in material");
                         None
@@ -260,12 +273,18 @@ impl GameMaterialPipelines {
     fn make(
         &self,
         device: &wgpu::Device,
-        asset: &GameMaterial,
+        source: &GameShaderSource,
+        extra: bool,
     ) -> Result<PipelineSet, ShaderError> {
-        let source = asset.shader();
-        let rigid = compose_game_shader(source, ShaderUse::Forward { skinned: false }, self.level)?;
-        let skinned =
-            compose_game_shader(source, ShaderUse::Forward { skinned: true }, self.level)?;
+        let usage = |skinned| {
+            if extra {
+                ShaderUse::Pass { skinned }
+            } else {
+                ShaderUse::Forward { skinned }
+            }
+        };
+        let rigid = compose_game_shader(source, usage(false), self.level)?;
+        let skinned = compose_game_shader(source, usage(true), self.level)?;
         let parameters = rigid.material_layout().clone();
         if &parameters != skinned.material_layout() {
             return Err(ShaderError::at_file(
@@ -273,8 +292,7 @@ impl GameMaterialPipelines {
                 "parameter bindings must match on rigid and skinned meshes",
             ));
         }
-        let vertex_shaders = rigid
-            .declares_vertex_hook()
+        let vertex_shaders = (!extra && rigid.declares_vertex_hook())
             .then(|| self.vertex_factory.compose(source, self.level, &parameters))
             .transpose()?;
         // The composer checks WGSL. wgpu also checks the device limits and pipeline layout.
@@ -331,10 +349,25 @@ impl GameMaterialPipelines {
         }
         let defaults = cached.params.as_ref().ok()?.as_ref()?;
         let params = match key.instance {
-            Some(_) => self.overrides.get(&key)?.params.as_ref()?,
+            // A mesh override owns all of the pass buffers.
+            Some(_) => self
+                .overrides
+                .get(&GameMaterialKey { pass: 0, ..key })?
+                .params
+                .as_ref()?,
             None => defaults,
         };
-        Some((cached.pipelines.as_deref().ok()?, params))
+        Some((
+            cached.pipelines.as_ref().ok()?.get(key.pass)?,
+            params.get(key.pass)?,
+        ))
+    }
+
+    pub(super) fn passes(&self, key: GameMaterialKey) -> &[phi_scene::MaterialPass] {
+        if self.prepared(key).is_none() {
+            return &[];
+        }
+        self.materials[&key.file].asset.passes()
     }
 
     pub(super) fn get(&self, key: GameMaterialKey, texture: bool) -> Option<&MeshForwardPipelines> {

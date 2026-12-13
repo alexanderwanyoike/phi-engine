@@ -26,13 +26,13 @@ impl TextureFeedback {
         view: &ViewDesc,
         index: usize,
         mesh: &MeshInstanceDesc,
-        extra: &[Option<TextureLink>],
+        extra: impl IntoIterator<Item = Option<TextureLink>>,
     ) -> bool {
         if !mesh
             .material
             .render_texture_links()
-            .chain(extra.iter().filter_map(|link| match link {
-                Some(TextureLink::Render(id)) => Some(*id),
+            .chain(extra.into_iter().filter_map(|link| match link {
+                Some(TextureLink::Render(id)) => Some(id),
                 _ => None,
             }))
             .any(|id| id == view.target)

@@ -121,13 +121,10 @@ impl PackedMaterialParams {
         texture: impl Fn(&T) -> Result<TextureLink, TextureLinkError>,
     ) -> Result<(), MaterialParamError> {
         for (name, value) in values {
-            let slot = layout
-                .params
-                .get(name)
-                .ok_or_else(|| MaterialParamError::Unknown {
-                    name: name.clone(),
-                    known: layout.params.keys().cloned().collect::<Vec<_>>().join(", "),
-                })?;
+            // Names are checked against all passes before packing each shader's subset.
+            let Some(slot) = layout.params.get(name) else {
+                continue;
+            };
             match *slot {
                 MaterialParamSlot::Uniform { offset, kind } => {
                     write_uniform(&mut self.uniform[offset as usize..], kind, value).ok_or_else(
