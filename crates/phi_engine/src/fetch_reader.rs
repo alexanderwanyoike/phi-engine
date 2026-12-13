@@ -69,11 +69,11 @@ async fn read_asset(paths: &BTreeSet<String>, path: &AssetPath) -> Result<Vec<u8
 #[cfg(not(feature = "basic"))]
 async fn read_shaders(paths: &BTreeSet<String>, file: &str) -> Result<Vec<u8>, ReadError> {
     let level = if cfg!(feature = "webgpu") {
-        "full"
+        phi_render::RenderLevel::Full
     } else {
-        "standard"
+        phi_render::RenderLevel::Standard
     };
-    let metadata = format!("composed/{file}.{level}.json");
+    let metadata = crate::web_shader::layout_path(file, level);
     if !paths.contains(&metadata) {
         return Err(ReadError::Missing);
     }
@@ -82,7 +82,7 @@ async fn read_shaders(paths: &BTreeSet<String>, file: &str) -> Result<Vec<u8>, R
         serde_json::from_slice(&data)
             .map_err(|cause| ReadError::Io(format!("{metadata}: {cause}")))?;
     for (usage, layout) in &mut uses {
-        let path = format!("composed/{file}.{usage}.{level}.wgsl");
+        let path = crate::web_shader::source_path(file, usage, level);
         if !paths.contains(&path) {
             return Err(ReadError::Missing);
         }

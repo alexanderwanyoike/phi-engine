@@ -72,6 +72,7 @@ mod video_mode;
 mod web_asset_wait;
 #[cfg(target_arch = "wasm32")]
 mod web_pointer_lock;
+pub mod web_shader;
 #[cfg(target_arch = "wasm32")]
 mod web_start;
 mod window;

@@ -10,7 +10,7 @@ use phi_engine::{
         compose_game_shader, shader_variant, ComposedShader, DepthPass, ShaderUse,
     },
     scene::{GameMaterialLoader, GameShaderSource, MaterialShaderUse},
-    ProjectSources,
+    web_shader, ProjectSources,
 };
 
 use super::WebBuildError;
@@ -36,17 +36,15 @@ pub(super) fn compose(
     for (path, kind) in uses {
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
-        for (level, name) in [
-            (RenderLevel::Full, "full"),
-            (RenderLevel::Standard, "standard"),
-        ] {
+        let file = path.file().as_str();
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
             let mut add = |usage: ShaderUse, code: ComposedShader| -> Result<(), WebBuildError> {
                 files.insert(
-                    format!("composed/{path}.{}.{name}.wgsl", usage.name()),
+                    web_shader::source_path(file, usage.name(), level),
                     code.wgsl().to_owned(),
                 );
                 layouts
-                    .entry(format!("composed/{path}.{name}.json"))
+                    .entry(web_shader::layout_path(file, level))
                     .or_insert_with(BTreeMap::new)
                     .insert(
                         usage.name(),
