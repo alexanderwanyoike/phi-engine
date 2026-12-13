@@ -1,31 +1,15 @@
 {
   "version": 20,
   "camera3d": {
-    "position": [
-      0,
-      3.3,
-      5.5
-    ],
-    "target": [
-      0,
-      0.5,
-      0
-    ],
-    "up": [
-      0,
-      1,
-      0
-    ],
+    "position": [0, 3.3, 5.5],
+    "target": [0, 0.5, 0],
+    "up": [0, 1, 0],
     "fov_y_degrees": 41,
     "near": 0.1,
     "far": 25
   },
   "directional_light": {
-    "direction": [
-      1,
-      -2,
-      0
-    ],
+    "direction": [1, -2, 0],
     "color": {
       "r": 1.0,
       "g": 1.0,
@@ -49,22 +33,9 @@
     {
       "name": "Cube",
       "transform3d": {
-        "position": [
-          0,
-          0.5,
-          0
-        ],
-        "rotation": [
-          0,
-          0.258819,
-          0,
-          0.9659258
-        ],
-        "scale": [
-          1.2,
-          1.2,
-          1.2
-        ]
+        "position": [0, 0.5, 0],
+        "rotation": [0, 0.258819, 0, 0.9659258],
+        "scale": [1.2, 1.2, 1.2]
       },
       "mesh3d": {
         "shape": "cube",
