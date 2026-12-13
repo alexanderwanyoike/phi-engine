@@ -1,6 +1,7 @@
 //! The backend-independent frame description, extraction and renderer interface.
 
 mod bloom;
+mod fabric;
 mod camera_2d_desc;
 mod camera_3d_desc;
 mod display_patch;

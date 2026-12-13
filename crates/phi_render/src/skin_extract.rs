@@ -34,7 +34,10 @@ pub(crate) fn append_skin(
         .zip(&skin.inverse_binds)
         .map(|(&joint, &inverse_bind)| {
             let GlobalTransform3D(affine) = transform(world, joint)?;
-            let matrix = Mat4::from(affine) * inverse_bind;
+            let mut matrix = Mat4::from(affine) * inverse_bind;
+            if let Some(delta) = crate::fabric::offset(world, joint) {
+                matrix.w_axis += delta.extend(0.0);
+            }
             matrix.is_finite().then_some(matrix)
         })
         .collect::<Option<_>>()?;
