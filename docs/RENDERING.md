@@ -9,6 +9,20 @@ Phi Engine targets **clean, vibrant, UE4-era graphics** that run smoothly on int
 
 Phi grows its own renderer on `wgpu` and uses focused libraries, not a full renderer from another project. [ADR 0007](adr/0007-own-wgpu-renderer.md) gives the reason and the rules to copy code with credit.
 
+## Experimental fabric on the Orbit branch
+
+The renderer reads animated joint positions before skinning. Each contiguous
+`Fabric_<panel>_<index>` strip has three columns. Rapier simulates each strip
+separately, with its first three rows pinned. The renderer applies the offsets
+to the skin matrices. A frame longer than 120 ms or an anchor displacement
+over 1.5 metres resets the strip to its animated pose.
+
+For example, a strip named `Fabric_flag_0` through `Fabric_flag_11` has nine
+pins and one free row. Weight the bottom edge to joints 9 through 11.
+The two-panel fixture in `crates/phi_render/tests/skinning.rs` shows the
+binding and teleport check. This spike uses rig-specific contact spheres.
+It does not resolve contact between strips or expose a gameplay physics API.
+
 ## Image Assets
 
 Phi decodes PNG and JPEG files to RGBA8 and generates mip levels with a 2 x 2 box filter. Each GPU renderer owns a texture store by handle, version and color space. It uploads a texture when a draw requests it, not when an unused image loads. The first mip that fits the device texture limit is the base level. Color uses sRGB and data uses linear formats.
