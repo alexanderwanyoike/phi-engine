@@ -169,6 +169,25 @@ fn a_model_prefab_is_not_sent_until_its_preload_finishes() {
 
 #[test]
 fn a_ready_prefab_tree_refreshes_after_a_model_reload_between_steps() {
+    assert_refresh(|app, _, path| {
+        app.world
+            .get_resource_mut::<AssetServer>()
+            .unwrap()
+            .reload(path.file());
+    });
+}
+
+#[test]
+fn replacing_the_asset_server_refreshes_a_model_at_the_same_version() {
+    assert_refresh(|app, reader, path| {
+        let mut replacement = AssetServer::new(reader);
+        replacement.add_loader(phi_scene::GltfLoader);
+        replacement.hold([path.clone()]);
+        app.insert_resource(replacement);
+    });
+}
+
+fn assert_refresh(refresh: impl FnOnce(&mut App, MemoryReader, &AssetPath)) {
     let (mut app, actor, reader) = start("ReloadedModelPrefab", true);
     app.tick(0.0);
     assert_eq!(
@@ -187,9 +206,9 @@ fn a_ready_prefab_tree_refreshes_after_a_model_reload_between_steps() {
     reader
         .insert(MODEL, serde_json::to_vec(&data).unwrap())
         .unwrap();
-    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
     let path = AssetPath::new(MODEL).unwrap();
-    server.reload(path.file());
+    refresh(&mut app, reader, &path);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
     server.poll();
     assert_eq!(server.state(&path), Some(&phi_asset::LoadState::Ready));
 
