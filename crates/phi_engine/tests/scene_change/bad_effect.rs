@@ -27,7 +27,10 @@ fn a_mesh_in_the_screen_list_keeps_the_current_ui_and_script_instances() {
     assert_eq!(layers(&app), 1);
     app.insert_resource(ProjectScreenEffects::default());
     press_next(&mut app);
-    run(&mut app, 2);
+    app.tick(FRAME);
+    app.tick(FRAME);
+    assert_eq!(names(&app), SECOND_SCENE);
+    assert_eq!(script_error(&app), Some(error));
     assert_eq!(
         report(&app),
         Vec2::new(FIRST_SCENE_COMPONENTS, FIRST_SCENE_COMPONENTS + 1.0)
