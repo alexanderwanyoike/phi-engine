@@ -6,7 +6,9 @@ use std::{
 use phi_engine::{
     asset::AssetPath,
     render::RenderLevel,
-    render_wgpu::game_shader::{compose_game_shader, DepthPass, ShaderUse},
+    render_wgpu::game_shader::{
+        compose_game_shader, shader_variant, ComposedShader, DepthPass, ShaderUse,
+    },
     scene::{GameMaterialLoader, GameShaderSource, MaterialShaderUse},
     ProjectSources,
 };
@@ -38,9 +40,7 @@ pub(super) fn compose(
             (RenderLevel::Full, "full"),
             (RenderLevel::Standard, "standard"),
         ] {
-            let mut add = |usage: ShaderUse| -> Result<bool, WebBuildError> {
-                let code = compose_game_shader(&shader, usage, level)?;
-                let vertex = code.declares_vertex_hook();
+            let mut add = |usage: ShaderUse, code: ComposedShader| -> Result<(), WebBuildError> {
                 files.insert(
                     format!("composed/{path}.{}.{name}.wgsl", usage.name()),
                     code.wgsl().to_owned(),
@@ -52,25 +52,37 @@ pub(super) fn compose(
                         usage.name(),
                         serde_json::to_value(code).map_err(WebBuildError::ShaderLayout)?,
                     );
-                Ok(vertex)
+                Ok(())
             };
-            if kind == MaterialShaderUse::Screen {
-                add(ShaderUse::Screen)?;
-                continue;
-            }
-            for skinned in [false, true] {
-                if kind == MaterialShaderUse::Pass {
-                    add(ShaderUse::Pass { skinned })?;
-                } else if add(ShaderUse::Forward { skinned })? {
-                    add(ShaderUse::Depth {
-                        pass: DepthPass::Shadow,
-                        skinned,
-                    })?;
-                    if level == RenderLevel::Full {
-                        add(ShaderUse::Depth {
-                            pass: DepthPass::AmbientOcclusion,
-                            skinned,
-                        })?;
+            let rigid = match kind {
+                MaterialShaderUse::Screen => ShaderUse::Screen,
+                MaterialShaderUse::Pass => ShaderUse::Pass { skinned: false },
+                MaterialShaderUse::Mesh => ShaderUse::Forward { skinned: false },
+            };
+            let code = compose_game_shader(&shader, rigid, level)?;
+            let vertex = code.declares_vertex_hook();
+            let parameters = code.material_layout().clone();
+            add(rigid, code)?;
+            let mut variant =
+                |usage| add(usage, shader_variant(&shader, usage, level, &parameters)?);
+            match kind {
+                MaterialShaderUse::Screen => continue,
+                MaterialShaderUse::Pass => variant(ShaderUse::Pass { skinned: true })?,
+                MaterialShaderUse::Mesh => {
+                    variant(ShaderUse::Forward { skinned: true })?;
+                    if vertex {
+                        for skinned in [false, true] {
+                            variant(ShaderUse::Depth {
+                                pass: DepthPass::Shadow,
+                                skinned,
+                            })?;
+                            if level == RenderLevel::Full {
+                                variant(ShaderUse::Depth {
+                                    pass: DepthPass::AmbientOcclusion,
+                                    skinned,
+                                })?;
+                            }
+                        }
                     }
                 }
             }

@@ -107,3 +107,24 @@ pub(crate) fn shader_for(
     serde::Deserialize::deserialize(variant)
         .map_err(|cause: serde_json::Error| error(cause.to_string()))
 }
+
+/// Loads a variant that must share the rigid mesh's parameter bindings.
+///
+/// # Errors
+/// Returns a shader error if the variant is invalid or changes the bindings.
+pub fn shader_variant(
+    source: &phi_scene::GameShaderSource,
+    usage: ShaderUse,
+    level: phi_render::RenderLevel,
+    parameters: &MaterialShaderLayout,
+) -> Result<ComposedShader, ShaderError> {
+    let shader = shader_for(source, usage, level)?;
+    if shader.material_layout() != parameters {
+        let message = match usage {
+            ShaderUse::Depth { .. } => "parameter bindings must match in forward and depth passes",
+            _ => "parameter bindings must match on rigid and skinned meshes",
+        };
+        return Err(ShaderError::at_file(source.path(), message));
+    }
+    Ok(shader)
+}

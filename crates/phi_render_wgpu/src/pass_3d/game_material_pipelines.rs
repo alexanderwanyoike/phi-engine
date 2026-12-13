@@ -10,7 +10,7 @@ use phi_scene::{GameMaterial, GameShaderSource, MaterialParams, TextureLink};
 mod pass_parameters;
 use pass_parameters::PassParameters;
 
-use crate::game_shader::{shader_for, ShaderUse};
+use crate::game_shader::{shader_for, shader_variant, ShaderUse};
 use crate::material_bindings::GameMaterialKey;
 use crate::mesh_draw::MeshCull;
 use crate::Shared;
@@ -291,14 +291,8 @@ impl GameMaterialPipelines {
             }
         };
         let rigid = shader_for(source, usage(false), self.level)?;
-        let skinned = shader_for(source, usage(true), self.level)?;
         let parameters = rigid.material_layout().clone();
-        if &parameters != skinned.material_layout() {
-            return Err(ShaderError::at_file(
-                source.path(),
-                "parameter bindings must match on rigid and skinned meshes",
-            ));
-        }
+        let skinned = shader_variant(source, usage(true), self.level, &parameters)?;
         let vertex_shaders = (!extra && rigid.declares_vertex_hook())
             .then(|| self.vertex_factory.compose(source, self.level, &parameters))
             .transpose()?;

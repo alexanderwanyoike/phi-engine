@@ -3,7 +3,7 @@ use phi_scene::GameShaderSource;
 
 use crate::{
     ambient_occlusion::{make_prepass_pipelines, AoPrepassPipelines},
-    game_shader::{shader_for, ComposedShader, ShaderUse},
+    game_shader::{shader_variant, ComposedShader, ShaderUse},
     mesh_draw::MeshCull,
     shadow_pass::make_depth_pipelines,
 };
@@ -40,14 +40,12 @@ impl GameVertexFactory {
     ) -> Result<GameVertexShaders, ShaderError> {
         let variants = |pass| {
             let compose = |skinned| {
-                let shader = shader_for(source, ShaderUse::Depth { pass, skinned }, level)?;
-                if shader.material_layout() != parameters {
-                    return Err(ShaderError::at_file(
-                        source.path(),
-                        "parameter bindings must match in forward and depth passes",
-                    ));
-                }
-                Ok(shader)
+                shader_variant(
+                    source,
+                    ShaderUse::Depth { pass, skinned },
+                    level,
+                    parameters,
+                )
             };
             Ok([compose(false)?, compose(true)?])
         };
