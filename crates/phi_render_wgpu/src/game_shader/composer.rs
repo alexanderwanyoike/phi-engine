@@ -120,8 +120,7 @@ pub fn compose_game_shader(
     if bindings && !screen && hooks.is_empty() {
         // WESL only links modules reached by a declaration. Keep the parameter schema
         // in the WGSL even when the game uses every default hook.
-        game.push_str("\nfn vertex(v: phi::material::hooks::Vertex) -> phi::material::hooks::Vertex { return phi::material::hooks::default_vertex(v); }");
-        hooks.enable(GameHook::Vertex);
+        hooks.link_default_vertex(&mut game);
     }
     let resolver = ShaderResolver::new(shader, game, hooks.shim());
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);

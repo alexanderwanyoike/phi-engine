@@ -36,33 +36,40 @@ impl GameHook {
 
 #[derive(Default)]
 pub(super) struct GameHooks {
-    vertex: bool,
+    vertex: Option<String>,
     surface: bool,
     light: bool,
 }
 
 impl GameHooks {
     pub(super) fn is_empty(&self) -> bool {
-        !self.vertex && !self.surface && !self.light
+        self.vertex.is_none() && !self.surface && !self.light
     }
 
     pub(super) fn enable(&mut self, hook: GameHook) {
         match hook {
-            GameHook::Vertex => self.vertex = true,
+            GameHook::Vertex => self.vertex = Some("material::vertex".to_owned()),
             GameHook::Surface => self.surface = true,
             GameHook::Light => self.light = true,
         }
+    }
+
+    pub(super) fn link_default_vertex(&mut self, game: &mut String) {
+        let mut name = String::from("phi_default_vertex");
+        while game.contains(&name) {
+            name.push('0');
+        }
+        game.push_str(&format!(
+            "\nfn {name}(v: phi::material::hooks::Vertex) -> phi::material::hooks::Vertex {{ return phi::material::hooks::default_vertex(v); }}"
+        ));
+        self.vertex = Some(format!("material::{name}"));
     }
 
     pub(super) fn shim(&self) -> Cow<'static, str> {
         if self.is_empty() {
             return Cow::Borrowed(include_str!("../shaders/material/builtin_hooks.wesl"));
         }
-        let vertex = if self.vertex {
-            "material::vertex"
-        } else {
-            "default_vertex"
-        };
+        let vertex = self.vertex.as_deref().unwrap_or("default_vertex");
         let surface = if self.surface {
             "material::surface"
         } else {
