@@ -292,6 +292,8 @@ pub enum SceneError {
     PreparedMeshMismatch(String),
     #[error("the prepared material {0} is from a different asset store")]
     PreparedMaterialMismatch(String),
+    #[error("{0}: a material with alpha mode blend cannot have passes")]
+    BlendedMaterialPasses(String),
     #[error(transparent)]
     MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]

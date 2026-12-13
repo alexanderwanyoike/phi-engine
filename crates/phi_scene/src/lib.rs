@@ -134,7 +134,7 @@ pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
 pub use expanded_prefab_node::ExpandedPrefabNode;
 pub use fading_clip::FadingClip;
-pub use game_material::GameMaterial;
+pub use game_material::{GameMaterial, MaterialPass, PassCull};
 pub use game_material_loader::GameMaterialLoader;
 pub use game_shader_loader::GameShaderLoader;
 pub use game_shader_source::GameShaderSource;

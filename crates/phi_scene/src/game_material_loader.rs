@@ -6,7 +6,9 @@ use phi_asset::{
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{GameMaterial, GameShaderSource, MaterialParams, TextureFileLink};
+use crate::{
+    GameMaterial, GameShaderSource, MaterialParams, MaterialPass, PassCull, TextureFileLink,
+};
 
 pub struct GameMaterialLoader;
 
@@ -21,6 +23,18 @@ enum MaterialKind {
 struct MaterialFields {
     #[serde(rename = "kind")]
     _kind: MaterialKind,
+    #[serde(default)]
+    passes: Vec<PassFields>,
+    shader: String,
+    #[serde(default)]
+    params: BTreeMap<String, Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PassFields {
+    #[serde(default)]
+    cull: PassCull,
     shader: String,
     #[serde(default)]
     params: BTreeMap<String, Value>,
@@ -28,6 +42,7 @@ struct MaterialFields {
 
 struct MaterialSource {
     shader: AssetPath,
+    passes: Vec<(AssetPath, PassCull)>,
     params: MaterialParams<TextureFileLink>,
 }
 
@@ -39,14 +54,30 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
     };
     let fields: MaterialFields =
         serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
-    let shader = AssetPath::new(&fields.shader).map_err(|cause| error(cause.to_string()))?;
-    if !GameShaderSource::is_shader_file(&shader) {
-        return Err(error(format!(
-            "shader needs a WESL file in assets/, such as assets/shaders/stone.wesl. It is {shader}"
-        )));
+    let shader_path = |name: &str| {
+        let shader = AssetPath::new(name).map_err(|cause| error(cause.to_string()))?;
+        if !GameShaderSource::is_shader_file(&shader) {
+            return Err(error(format!(
+                "shader needs a WESL file in assets/, such as assets/shaders/stone.wesl. It is {shader}"
+            )));
+        }
+        Ok(shader)
+    };
+    let shader = shader_path(&fields.shader)?;
+    let mut passes = Vec::new();
+    let mut values = fields.params;
+    for pass in fields.passes {
+        passes.push((shader_path(&pass.shader)?, pass.cull));
+        for (name, value) in pass.params {
+            if values.get(&name).is_some_and(|previous| previous != &value) {
+                return Err(error(format!(
+                    "parameter '{name}' has different values in the same material"
+                )));
+            }
+            values.insert(name, value);
+        }
     }
-    let params = fields
-        .params
+    let params = values
         .into_iter()
         .map(|(name, raw)| {
             let value = serde_json::from_value(raw).map_err(|cause| {
@@ -55,7 +86,11 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
             Ok((name, value))
         })
         .collect::<Result<_, AssetError>>()?;
-    Ok(MaterialSource { shader, params })
+    Ok(MaterialSource {
+        shader,
+        passes,
+        params,
+    })
 }
 
 impl AssetLoader for GameMaterialLoader {
@@ -79,7 +114,11 @@ impl AssetLoader for GameMaterialLoader {
             .filter_map(|value| value.texture()?.image_path().cloned())
             .collect();
         Ok(AssetDependencies {
-            bytes: vec![source.shader],
+            bytes: std::iter::once(source.shader)
+                .chain(source.passes.into_iter().map(|(path, _)| path))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect(),
             links,
         })
     }
@@ -92,12 +131,25 @@ impl AssetLoader for GameMaterialLoader {
     ) -> Result<(), AssetError> {
         let MaterialSource {
             shader: path,
+            passes,
             params,
         } = material_source(bytes, context.path())?;
-        let bytes = dependencies.get(&path).ok_or_else(|| AssetError::Missing {
-            path: path.to_string(),
-        })?;
-        let shader = GameShaderSource::from_bytes(&path, bytes)?;
+        let read = |path: &AssetPath| {
+            let bytes = dependencies.get(path).ok_or_else(|| AssetError::Missing {
+                path: path.to_string(),
+            })?;
+            GameShaderSource::from_bytes(path, bytes)
+        };
+        let shader = read(&path)?;
+        let passes = passes
+            .into_iter()
+            .map(|(path, cull)| {
+                Ok(MaterialPass {
+                    shader: read(&path)?,
+                    cull,
+                })
+            })
+            .collect::<Result<_, AssetError>>()?;
         let params = params
             .into_iter()
             .map(|(name, value)| {
@@ -110,7 +162,12 @@ impl AssetLoader for GameMaterialLoader {
                 Ok((name, value))
             })
             .collect::<Result<_, AssetError>>()?;
-        context.set_asset(GameMaterial::new(context.path().clone(), shader, params));
+        context.set_asset(GameMaterial {
+            path: context.path().clone(),
+            shader,
+            params,
+            passes,
+        });
         Ok(())
     }
 }

@@ -126,6 +126,21 @@ impl PreparedPrefab {
         self.prefab.model_instances()
     }
 
+    pub(crate) fn mesh_files(&self) -> impl Iterator<Item = &crate::MeshFile> {
+        self.prefab
+            .nodes()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, node)| {
+                let entity = if index == 0 {
+                    self.root.as_deref().or_else(|| node.node.as_entity())
+                } else {
+                    node.node.as_entity()
+                };
+                entity?.mesh3d.as_ref()
+            })
+    }
+
     pub(crate) fn sprite_files(&self) -> impl Iterator<Item = (String, &SpriteFile)> {
         self.prefab
             .nodes()
@@ -198,6 +213,7 @@ pub fn spawn_prefab(
     let paths = prepared.asset_paths();
     let images = PreparedImages::new(world, prepared.sprite_files(), &paths)?;
     let meshes = PreparedMeshes::new(world, paths)?;
+    meshes.check_materials(world, prepared.mesh_files())?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.prepare_attachments(&models)?;
     Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])

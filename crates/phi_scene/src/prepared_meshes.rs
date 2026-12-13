@@ -45,6 +45,35 @@ impl PreparedMeshes {
         Ok(Self { handles, materials })
     }
 
+    pub(crate) fn check_materials<'a>(
+        &self,
+        world: &World,
+        meshes: impl Iterator<Item = &'a MeshFile>,
+    ) -> Result<(), SceneError> {
+        if self.materials.is_empty() {
+            return Ok(());
+        }
+        let Some(server) = world.get_resource::<AssetServer>() else {
+            return Ok(());
+        };
+        let materials = server.assets::<GameMaterial>();
+        for mesh in meshes {
+            let Some(path) = &mesh.material.file else {
+                continue;
+            };
+            if mesh.material.alpha_mode == crate::AlphaMode::Blend
+                && materials
+                    .get(self.materials[path.asset_path()])
+                    .is_some_and(|material| !material.passes().is_empty())
+            {
+                return Err(SceneError::BlendedMaterialPasses(
+                    path.asset_path().to_string(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn check_target(&self, world: &World) -> Result<(), SceneError> {
         let server = world.get_resource::<AssetServer>();
         for (path, &handle) in &self.handles {

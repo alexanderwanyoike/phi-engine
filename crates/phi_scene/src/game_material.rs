@@ -1,34 +1,44 @@
 use phi_asset::{AssetPath, Handle};
+use serde::Deserialize;
 
 use crate::{GameShaderSource, Image, MaterialParams, TextureFileLink};
 
-/// A loaded mesh material and its shader dependency.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PassCull {
+    #[default]
+    Back,
+    Front,
+    None,
+}
+
+/// One forward draw after the opaque meshes, as in Godot's next_pass (MIT).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaterialPass {
+    pub shader: GameShaderSource,
+    pub cull: PassCull,
+}
+
+/// A loaded material. All passes share one set of named values.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameMaterial {
-    path: AssetPath,
-    shader: GameShaderSource,
-    params: MaterialParams<TextureFileLink<Handle<Image>>>,
+    pub(crate) path: AssetPath,
+    pub(crate) shader: GameShaderSource,
+    pub(crate) params: MaterialParams<TextureFileLink<Handle<Image>>>,
+    pub(crate) passes: Vec<MaterialPass>,
 }
 
 impl GameMaterial {
-    pub(crate) fn new(
-        path: AssetPath,
-        shader: GameShaderSource,
-        params: MaterialParams<TextureFileLink<Handle<Image>>>,
-    ) -> Self {
-        Self {
-            path,
-            shader,
-            params,
-        }
-    }
-
     pub fn path(&self) -> &AssetPath {
         &self.path
     }
 
     pub fn shader(&self) -> &GameShaderSource {
         &self.shader
+    }
+
+    pub fn passes(&self) -> &[MaterialPass] {
+        &self.passes
     }
 
     pub fn params(&self) -> &MaterialParams<TextureFileLink<Handle<Image>>> {
