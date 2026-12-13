@@ -22,10 +22,14 @@ Object.freeze = (value) => {
   return freeze(value);
 };
 bridge.__phiStep = (payload) => {
-  const { local_transforms: applied, last_step_failed: retry } = JSON.parse(payload) as {
+  const { local_transforms: applied, last_step_failed: retry, world_transforms: updates } = JSON.parse(payload) as {
     local_transforms: { id: number }[];
     last_step_failed: boolean;
+    world_transforms: { transform3d?: { x: number } }[];
   };
+  if (updates.some((update) => update.transform3d?.x === 7655)) {
+    throw new Error('The phase payload included the unread child pose.');
+  }
   const result = step(payload);
   if (unusedSnapshots) throw new Error('Built a world snapshot no component read');
   if (retry) return result;

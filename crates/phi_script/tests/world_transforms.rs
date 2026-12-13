@@ -49,6 +49,20 @@ fn an_unread_child_pose_does_not_allocate_a_script_snapshot() {
 }
 
 #[test]
+fn an_unread_child_pose_stays_out_of_the_native_step_payload() {
+    let (mut app, root, _) = start(
+        "ReadWorld",
+        Transform2D::default(),
+        Transform3D::from_xyz(7654.0, 0.0, 0.0),
+    );
+    app.tick(0.0);
+    app.world
+        .insert_component(root, Transform3D::from_xyz(7655.0, 0.0, 0.0));
+    app.tick(0.0);
+    assert_scripts_succeeded(&app);
+}
+
+#[test]
 fn each_fixed_step_reads_the_child_at_the_start_of_its_phase() {
     let (mut app, root, _) = start(
         "ReadWorld",
