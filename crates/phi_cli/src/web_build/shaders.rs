@@ -48,7 +48,10 @@ pub(super) fn compose(
                 layouts
                     .entry(format!("composed/{path}.{name}.json"))
                     .or_insert_with(BTreeMap::new)
-                    .insert(usage.name(), code);
+                    .insert(
+                        usage.name(),
+                        serde_json::to_value(code).map_err(WebBuildError::ShaderLayout)?,
+                    );
                 Ok(vertex)
             };
             if kind == MaterialShaderUse::Screen {
