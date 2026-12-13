@@ -188,12 +188,9 @@ pub(crate) fn shader_for(
         .map_err(|cause: serde_json::Error| error(cause.to_string()))?;
     let module =
         naga::front::wgsl::parse_str(&wgsl).map_err(|cause| error(cause.emit_to_string(&wgsl)))?;
-    let info = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::empty(),
-    )
-    .validate(&module)
-    .map_err(|cause| error(cause.emit_to_string(&wgsl)))?;
+    let info = validator()
+        .validate(&module)
+        .map_err(|cause| error(cause.emit_to_string(&wgsl)))?;
     ComposedShader::reflect(wgsl, symbols, usage, &module, &info)
         .map_err(|cause| error(format!("{}: {}", cause.declaration, cause.message)))
 }
@@ -217,4 +214,11 @@ pub fn shader_variant(
         return Err(ShaderError::at_file(source.path(), message));
     }
     Ok(shader)
+}
+
+fn validator() -> naga::valid::Validator {
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    )
 }

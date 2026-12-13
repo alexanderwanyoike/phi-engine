@@ -169,12 +169,7 @@ fn checked_module(
             error.message().to_owned(),
         )
     })?;
-    let info = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::empty(),
-    )
-    .validate(&module)
-    .map_err(|error| {
+    let info = super::validator().validate(&module).map_err(|error| {
         let mut message = error.to_string();
         let mut cause = error.source();
         while let Some(next) = cause {
