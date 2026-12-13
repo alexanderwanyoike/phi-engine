@@ -22,7 +22,7 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
+    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
     PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
@@ -74,7 +74,7 @@ pub struct SceneDocument {
     #[serde(default)]
     pub directional_light: DirectionalLight,
     #[serde(default)]
-    pub environment: Environment,
+    pub environment: EnvironmentFile,
     #[serde(default)]
     pub post_process: PostProcessSettings,
     /// The roots, each with its children nested.
@@ -124,6 +124,13 @@ impl SceneDocument {
         library: &PrefabLibrary,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
         let mut paths = BTreeSet::new();
+        paths.extend(
+            self.environment
+                .screen_effects
+                .iter()
+                .flatten()
+                .map(|path| path.asset_path().clone()),
+        );
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
@@ -339,6 +346,8 @@ impl PreparedScene<'_> {
         self.meshes
             .check_materials(world, self.doc.mesh_files(&self.prefabs))?;
         self.models.check_target(world)?;
+        let effects = crate::ScreenEffects::resolve(world, &self.doc.environment.screen_effects)?;
+        world.insert_resource(effects);
         Ok(load_prepared_scene(
             world,
             self.doc,
@@ -396,7 +405,7 @@ fn load_prepared_scene(
     world.insert_resource(camera2d);
     world.insert_resource(camera3d);
     world.insert_resource(doc.directional_light);
-    world.insert_resource(doc.environment);
+    world.insert_resource(doc.environment.lighting);
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();

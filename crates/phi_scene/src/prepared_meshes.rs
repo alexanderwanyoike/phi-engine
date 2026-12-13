@@ -58,7 +58,7 @@ impl PreparedMeshes {
             return Ok(());
         };
         let assets = server.assets::<GameMaterial>();
-        for mesh in meshes.filter(|mesh| mesh.material.alpha_mode == crate::AlphaMode::Blend) {
+        for mesh in meshes {
             let file = match &mesh.material.file {
                 Some(crate::MeshMaterialChoice::File(path)) => {
                     Some(self.materials[path.asset_path()])
@@ -67,7 +67,12 @@ impl PreparedMeshes {
                 None => default.map(|default| default.0),
             };
             if let Some(file) = file {
-                check_blend(server, &assets, file)?;
+                if let Some(material) = assets.get(file) {
+                    material.require_mesh()?;
+                }
+                if mesh.material.alpha_mode == crate::AlphaMode::Blend {
+                    check_blend(server, &assets, file)?;
+                }
             }
         }
         Ok(())

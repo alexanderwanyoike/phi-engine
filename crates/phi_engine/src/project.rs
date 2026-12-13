@@ -298,6 +298,16 @@ impl LoadedProject {
         &self,
         mut check: impl FnMut(&str, BTreeSet<AssetPath>) -> Result<(), ProjectError>,
     ) -> Result<(), ProjectError> {
+        let effects = &self.manifest.render.screen_effects;
+        if !effects.is_empty() {
+            check(
+                MANIFEST_FILE,
+                effects
+                    .iter()
+                    .map(|path| path.asset_path().clone())
+                    .collect(),
+            )?;
+        }
         if let Some(path) = &self.manifest.render.default_material {
             check(MANIFEST_FILE, [path.asset_path().clone()].into())?;
         }
@@ -564,6 +574,9 @@ impl LoadedProject {
                 })?;
             app.insert_resource(phi_scene::DefaultMaterial(file));
         }
+        let effects = &self.manifest.render.screen_effects;
+        paths.extend(effects.iter().map(|path| path.asset_path().clone()));
+        app.insert_resource(phi_scene::ProjectScreenEffects(effects.clone()));
         app.world.resource_or_default::<AssetServer>().hold(paths);
         Ok(app)
     }

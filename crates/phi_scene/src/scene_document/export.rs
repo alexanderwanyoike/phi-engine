@@ -31,10 +31,15 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             .get_resource::<DirectionalLight>()
             .copied()
             .unwrap_or_default(),
-        environment: world
-            .get_resource::<Environment>()
-            .copied()
-            .unwrap_or_default(),
+        environment: crate::EnvironmentFile {
+            lighting: world
+                .get_resource::<Environment>()
+                .copied()
+                .unwrap_or_default(),
+            screen_effects: world
+                .get_resource::<crate::ScreenEffects>()
+                .and_then(|effects| effects.scene.clone()),
+        },
         post_process: world
             .get_resource::<PostProcessSettings>()
             .copied()

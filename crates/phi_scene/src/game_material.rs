@@ -25,6 +25,7 @@ pub struct GameMaterial {
     pub(crate) path: AssetPath,
     pub(crate) shader: GameShaderSource,
     pub(crate) params: MaterialParams<TextureFileLink<Handle<Image>>>,
+    pub(crate) stage: Option<crate::ScreenStage>,
     pub(crate) passes: Vec<MaterialPass>,
 }
 
@@ -35,6 +36,10 @@ impl GameMaterial {
 
     pub fn shader(&self) -> &GameShaderSource {
         &self.shader
+    }
+
+    pub fn stage(&self) -> Option<crate::ScreenStage> {
+        self.stage
     }
 
     pub fn passes(&self) -> &[MaterialPass] {

@@ -22,6 +22,7 @@ pub struct FrameDesc {
     /// Names of texture cameras and entities that sample render textures, for draw errors.
     pub texture_entity_names: HashMap<Entity, String>,
     pub environment: Environment,
+    pub screen_effects: Vec<phi_asset::Handle<phi_scene::GameMaterial>>,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.
     pub point_lights: Vec<PointLightDesc>,

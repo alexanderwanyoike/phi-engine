@@ -16,15 +16,15 @@ pub struct GameMaterialLoader;
 #[serde(rename_all = "snake_case")]
 enum MaterialKind {
     Mesh,
+    Screen,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MaterialFields {
-    #[serde(rename = "kind")]
-    _kind: MaterialKind,
-    #[serde(default)]
-    passes: Vec<PassFields>,
+    kind: MaterialKind,
+    stage: Option<crate::ScreenStage>,
+    passes: Option<Vec<PassFields>>,
     #[serde(flatten)]
     source: ShaderFields,
 }
@@ -46,6 +46,7 @@ struct ShaderFields {
 }
 
 struct MaterialSource {
+    stage: Option<crate::ScreenStage>,
     shader: AssetPath,
     passes: Vec<(AssetPath, PassCull)>,
     params: MaterialParams<TextureFileLink>,
@@ -59,6 +60,16 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
     };
     let fields: MaterialFields =
         serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
+    let stage = match fields.kind {
+        MaterialKind::Mesh if fields.stage.is_some() => {
+            return Err(error("only a screen material can set stage".into()))
+        }
+        MaterialKind::Mesh => None,
+        MaterialKind::Screen if fields.passes.is_some() => {
+            return Err(error("only a mesh material can set passes".into()))
+        }
+        MaterialKind::Screen => Some(fields.stage.unwrap_or_default()),
+    };
     let shader_path = |name: &str| {
         let shader = AssetPath::new(name).map_err(|cause| error(cause.to_string()))?;
         if !GameShaderSource::is_shader_file(&shader) {
@@ -71,7 +82,7 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
     let shader = shader_path(&fields.source.shader)?;
     let mut passes = Vec::new();
     let mut values = fields.source.params;
-    for pass in fields.passes {
+    for pass in fields.passes.unwrap_or_default() {
         passes.push((shader_path(&pass.source.shader)?, pass.cull));
         for (name, value) in pass.source.params {
             if values.get(&name).is_some_and(|previous| previous != &value) {
@@ -92,6 +103,7 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
         })
         .collect::<Result<_, AssetError>>()?;
     Ok(MaterialSource {
+        stage,
         shader,
         passes,
         params,
@@ -135,6 +147,7 @@ impl AssetLoader for GameMaterialLoader {
         context: &mut LoadContext,
     ) -> Result<(), AssetError> {
         let MaterialSource {
+            stage,
             shader: path,
             passes,
             params,
@@ -168,6 +181,7 @@ impl AssetLoader for GameMaterialLoader {
             })
             .collect::<Result<_, AssetError>>()?;
         context.set_asset(GameMaterial {
+            stage,
             path: context.path().clone(),
             shader,
             params,

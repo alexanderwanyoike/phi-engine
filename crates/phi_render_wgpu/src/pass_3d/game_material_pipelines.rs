@@ -165,14 +165,20 @@ impl GameMaterialPipelines {
         });
         let mut changed = self.materials.len() != before;
         let mut by_shader = HashMap::new();
-        for (handle, _, asset) in loaded.iter() {
+        for (handle, _, asset) in loaded
+            .iter()
+            .filter(|(_, _, asset)| asset.stage().is_none())
+        {
             if let Some(Ok(sets)) = self.materials.get(&handle).map(|cached| &cached.pipelines) {
                 for (source, set) in shader_keys(asset).zip(sets) {
                     by_shader.insert(source, Ok(set.clone()));
                 }
             }
         }
-        for (handle, version, asset) in loaded.iter() {
+        for (handle, version, asset) in loaded
+            .iter()
+            .filter(|(_, _, asset)| asset.stage().is_none())
+        {
             if let Some(cached) = self.materials.get_mut(&handle) {
                 if targets_changed {
                     cached.update_params(device, targets);

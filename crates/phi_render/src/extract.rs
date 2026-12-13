@@ -47,6 +47,10 @@ impl FrameDesc {
         let texture_entity_names = texture_entity_names(world, &views, &meshes, &sprites);
         Self {
             assets,
+            screen_effects: world
+                .get_resource::<phi_scene::ScreenEffects>()
+                .map(|effects| effects.files.clone())
+                .unwrap_or_default(),
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
