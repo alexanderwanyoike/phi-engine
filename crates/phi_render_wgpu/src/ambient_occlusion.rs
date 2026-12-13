@@ -375,12 +375,8 @@ impl AoPass {
             .then_some((&targets.depth, &targets.normals))
     }
 
-    pub(crate) fn prepass_pipeline(
-        &self,
-        cull: MeshCull,
-        skinned: bool,
-    ) -> Option<&wgpu::RenderPipeline> {
-        Some(&self.prepass[usize::from(skinned)][cull as usize])
+    pub(crate) fn prepass_pipeline(&self, cull: MeshCull, skinned: bool) -> &wgpu::RenderPipeline {
+        &self.prepass[usize::from(skinned)][cull as usize]
     }
 
     pub(crate) fn compute(&self, encoder: &mut wgpu::CommandEncoder) {

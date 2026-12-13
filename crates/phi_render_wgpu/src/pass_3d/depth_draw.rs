@@ -42,23 +42,20 @@ impl Pass3D {
                         && !draw.pass.transparent
                         && draw.pass.material.game.is_none_or(|key| key.is_primary())
                 }) {
-                    if let Some(default) =
-                        ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some())
-                    {
-                        let game = self.vertex_draw(
-                            draw.pass.material,
-                            DepthPass::AmbientOcclusion,
-                            draw.pass.cull,
-                        );
-                        pass.set_pipeline(game.as_ref().map_or(default, |game| game.pipeline));
-                        self.main.scene_bindings.bind(&mut pass, draw.joint_offset);
-                        if let Some(group) = game.and_then(|game| game.material) {
-                            pass.set_bind_group(MaterialShaderLayout::GROUP, group, &[]);
-                        } else {
-                            self.materials.bind(&mut pass, draw.pass.material.maps);
-                        }
-                        self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
+                    let default = ao.prepass_pipeline(draw.pass.cull, draw.joint_offset.is_some());
+                    let game = self.vertex_draw(
+                        draw.pass.material,
+                        DepthPass::AmbientOcclusion,
+                        draw.pass.cull,
+                    );
+                    pass.set_pipeline(game.as_ref().map_or(default, |game| game.pipeline));
+                    self.main.scene_bindings.bind(&mut pass, draw.joint_offset);
+                    if let Some(group) = game.and_then(|game| game.material) {
+                        pass.set_bind_group(MaterialShaderLayout::GROUP, group, &[]);
+                    } else {
+                        self.materials.bind(&mut pass, draw.pass.material.maps);
                     }
+                    self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
                 }
             }
             ao.compute(encoder);
