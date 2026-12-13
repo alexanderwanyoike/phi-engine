@@ -38,10 +38,11 @@ impl Panel {
         .positions(points.iter().copied().map(vector).collect())
         .pinned_particles(0..PIN as u32)
         .material(SoftBodyMaterial {
-            edge_softness: SpringCoefficients::new(240.0, 1.0),
+            edge_softness: SpringCoefficients::new(650.0, 1.0),
             bend_softness: SpringCoefficients::new(65.0, 1.0),
             ..Default::default()
         })
+        .additional_solver_iterations(2)
         .linear_damping(4.0)
         .self_contacts(false);
         let cloth = world.insert_soft_body(cloth);
