@@ -25,9 +25,8 @@ struct MaterialFields {
     _kind: MaterialKind,
     #[serde(default)]
     passes: Vec<PassFields>,
-    shader: String,
-    #[serde(default)]
-    params: BTreeMap<String, Value>,
+    #[serde(flatten)]
+    source: ShaderFields,
 }
 
 #[derive(Deserialize)]
@@ -35,6 +34,12 @@ struct MaterialFields {
 struct PassFields {
     #[serde(default)]
     cull: PassCull,
+    #[serde(flatten)]
+    source: ShaderFields,
+}
+
+#[derive(Deserialize)]
+struct ShaderFields {
     shader: String,
     #[serde(default)]
     params: BTreeMap<String, Value>,
@@ -63,12 +68,12 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
         }
         Ok(shader)
     };
-    let shader = shader_path(&fields.shader)?;
+    let shader = shader_path(&fields.source.shader)?;
     let mut passes = Vec::new();
-    let mut values = fields.params;
+    let mut values = fields.source.params;
     for pass in fields.passes {
-        passes.push((shader_path(&pass.shader)?, pass.cull));
-        for (name, value) in pass.params {
+        passes.push((shader_path(&pass.source.shader)?, pass.cull));
+        for (name, value) in pass.source.params {
             if values.get(&name).is_some_and(|previous| previous != &value) {
                 return Err(error(format!(
                     "parameter '{name}' has different values in the same material"
