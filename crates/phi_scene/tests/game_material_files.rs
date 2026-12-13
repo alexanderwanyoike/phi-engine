@@ -185,3 +185,47 @@ fn a_blended_mesh_waits_for_its_material_before_replacing_the_scene() {
     ));
     assert!(app.world.is_alive(old));
 }
+
+fn blended_scene() -> SceneDocument {
+    let mut cube = mesh();
+    cube["material"]["alpha_mode"] = json!("blend");
+    serde_json::from_value(json!({"version":20, "entities":[{"mesh3d":cube}]})).unwrap()
+}
+
+fn target_with_material(bytes: Option<Vec<u8>>) -> App {
+    let reader = MemoryReader::default();
+    if let Some(bytes) = bytes {
+        reader.insert(MATERIAL, bytes).unwrap();
+        reader.insert(SHADER, Vec::new()).unwrap();
+    }
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([AssetPath::new(MATERIAL).unwrap()]);
+    server.complete_held().unwrap();
+    app
+}
+
+#[test]
+fn a_blended_mesh_can_use_the_builtin_fallback_after_a_failed_load() {
+    for source in [None, Some(b"invalid".to_vec())] {
+        let mut target = target_with_material(source);
+        let entities = load_scene_into_world(&mut target.world, &blended_scene()).unwrap();
+        assert_eq!(entities.len(), 1);
+    }
+}
+
+#[test]
+fn a_prepared_blended_mesh_checks_the_material_in_the_destination() {
+    let mut source = app();
+    let scene = blended_scene();
+    let prepared = scene.prepare(&mut source.world).unwrap();
+    let mat = json!({"kind":"mesh","shader":SHADER,"passes":[{"shader":SHADER}]});
+    let mut target = target_with_material(Some(mat.to_string().into_bytes()));
+    let old = target.world.spawn();
+    assert!(
+        matches!(prepared.load(&mut target.world), Err(phi_scene::SceneError::BlendedMaterialPasses(path)) if path == MATERIAL)
+    );
+    assert!(target.world.is_alive(old));
+}
