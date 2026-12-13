@@ -35,6 +35,13 @@ fn the_web_build_composes_every_use_and_lists_the_wgsl_files() {
     let index: Value = serde_json::from_slice(&fs::read(out.join("files.json")).unwrap()).unwrap();
     let entries = index["files"].as_array().unwrap();
     for level in ["full", "standard"] {
+        let index = out.join(format!("game/composed/assets/sub/game.wesl.{level}.json"));
+        let symbols: Value = serde_json::from_slice(&fs::read(index).unwrap()).unwrap();
+        for variant in symbols.as_object().unwrap().values() {
+            assert!(variant.get("material_layout").is_none());
+            assert!(variant.get("frame_inputs").is_none());
+            assert!(variant.get("active_textures").is_none());
+        }
         let check = |file: &str, usage: &str, entry: &str| {
             let path = format!("game/composed/assets/sub/{file}.wesl.{usage}.{level}.wgsl");
             let source =
