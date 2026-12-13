@@ -23,7 +23,6 @@ struct PreparedSkin {
 
 impl PreparedModel {
     fn new(world: &mut World, path: &ModelPath) -> Result<Self, SceneError> {
-        let default = world.get_resource::<crate::DefaultMaterial>().copied();
         let textures = world
             .get_resource::<RenderTextures>()
             .cloned()
@@ -81,9 +80,6 @@ impl PreparedModel {
                     }
                     None => Material3D::gltf_default(),
                 };
-                if let Some(default) = default {
-                    crate::prepared_meshes::check_blend(server, default.0, material.alpha_mode)?;
-                }
                 primitives.push(Mesh3D {
                     source: MeshSource3D::Asset(mesh),
                     material,
@@ -92,12 +88,32 @@ impl PreparedModel {
             }
             meshes.push(primitives);
         }
-        Ok(Self {
+        let prepared = Self {
             model,
             handle,
             meshes,
             skins,
-        })
+        };
+        prepared.check_default(world)?;
+        Ok(prepared)
+    }
+
+    fn check_default(&self, world: &World) -> Result<(), SceneError> {
+        let Some(default) = world.get_resource::<crate::DefaultMaterial>() else {
+            return Ok(());
+        };
+        if self
+            .meshes
+            .iter()
+            .flatten()
+            .any(|mesh| mesh.material.alpha_mode == crate::AlphaMode::Blend)
+        {
+            let server = world
+                .get_resource::<AssetServer>()
+                .ok_or(SceneError::UnknownMaterialHandle(default.0.id()))?;
+            crate::prepared_meshes::check_blend(server, default.0, crate::AlphaMode::Blend)?;
+        }
+        Ok(())
     }
 
     fn check_target(&self, path: &ModelPath, world: &World) -> Result<(), SceneError> {
@@ -132,7 +148,7 @@ impl PreparedModel {
                 return Err(SceneError::PreparedModelMismatch(path.to_string()));
             }
         }
-        Ok(())
+        self.check_default(world)
     }
 
     pub(crate) fn animated(&self) -> bool {
