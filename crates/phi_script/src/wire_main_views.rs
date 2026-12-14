@@ -25,14 +25,7 @@ impl Default for WireMainViews {
 
 impl WireMainViews {
     pub(crate) fn from_world(world: &World) -> Result<Self, SceneError> {
-        let default_names;
-        let layers = match world.get_resource::<ViewLayerNames>() {
-            Some(names) => names,
-            None => {
-                default_names = ViewLayerNames::default();
-                &default_names
-            }
-        };
+        let layers = phi_scene::view_layer_names(world);
         Ok(Self {
             camera2d: world
                 .get_resource::<Camera2D>()

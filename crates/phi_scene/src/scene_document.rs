@@ -253,10 +253,7 @@ impl SceneDocument {
             .unwrap_or_default();
         self.validate_texture_cameras(&textures)?;
         self.validate_texture_links(&textures)?;
-        let view_layers = world
-            .get_resource::<crate::ViewLayerNames>()
-            .cloned()
-            .unwrap_or_default();
+        let view_layers = crate::view_layer_names(world).clone();
         self.validate_view_layers(&view_layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
@@ -337,11 +334,7 @@ impl PreparedScene<'_> {
         {
             return Err(crate::TextureCameraError::PreparedMismatch.into());
         }
-        if world
-            .get_resource::<crate::ViewLayerNames>()
-            .unwrap_or(&crate::ViewLayerNames::default())
-            != &self.view_layers
-        {
+        if crate::view_layer_names(world) != &self.view_layers {
             return Err(crate::ViewLayerError::PreparedMismatch.into());
         }
         self.images.check_target(world)?;
@@ -381,10 +374,7 @@ fn load_prepared_scene(
     models: &PreparedModels,
     attachments: &PreparedAttachments,
 ) -> Vec<Entity> {
-    let default_layers = crate::ViewLayerNames::default();
-    let names = world
-        .get_resource::<crate::ViewLayerNames>()
-        .unwrap_or(&default_layers);
+    let names = crate::view_layer_names(world);
     let camera2d = doc
         .camera2d
         .resolve(names)

@@ -3,6 +3,13 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::layer_names::{LayerNames, LayerNamesError};
 use crate::{LayerMask, ViewLayer, ViewLayerError, ViewLayerSelection};
 
+/// Worlds without project settings have the default layer only.
+pub fn view_layer_names(world: &phi_core::World) -> &ViewLayerNames {
+    static DEFAULT: std::sync::LazyLock<ViewLayerNames> =
+        std::sync::LazyLock::new(ViewLayerNames::default);
+    world.get_resource::<ViewLayerNames>().unwrap_or(&DEFAULT)
+}
+
 /// The view layer names of a project. Layer 0 is always named default.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ViewLayerNames(LayerNames);

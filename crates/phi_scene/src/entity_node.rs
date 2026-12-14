@@ -10,7 +10,7 @@ use crate::{
     Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
     MeshFileSource, NotShadowCaster, NotShadowReceiver, RenderTextures, SceneError, SceneNode,
     SpotLight, SpriteFile, TextureCamera2D, TextureCamera2DFile, TextureCamera3D,
-    TextureCamera3DFile, ViewLayer, ViewLayerNames,
+    TextureCamera3DFile, ViewLayer,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -158,9 +158,7 @@ impl EntityNode {
             view_layer: world
                 .get_component::<ViewLayer>(entity)
                 .map(|&layer| {
-                    world
-                        .get_resource::<ViewLayerNames>()
-                        .unwrap_or(&ViewLayerNames::default())
+                    crate::view_layer_names(world)
                         .name(layer)
                         .map(str::to_owned)
                 })
@@ -173,9 +171,7 @@ impl EntityNode {
                         world
                             .get_resource::<RenderTextures>()
                             .unwrap_or(&RenderTextures::default()),
-                        world
-                            .get_resource::<ViewLayerNames>()
-                            .unwrap_or(&ViewLayerNames::default()),
+                        crate::view_layer_names(world),
                     )
                 })
                 .transpose()?,
@@ -192,9 +188,7 @@ impl EntityNode {
                         world
                             .get_resource::<RenderTextures>()
                             .unwrap_or(&RenderTextures::default()),
-                        world
-                            .get_resource::<ViewLayerNames>()
-                            .unwrap_or(&ViewLayerNames::default()),
+                        crate::view_layer_names(world),
                     )
                 })
                 .transpose()?,
@@ -235,9 +229,7 @@ impl EntityNode {
             world.insert_component(entity, Tag(tag.clone()));
         }
         if let Some(name) = &self.view_layer {
-            let layer = world
-                .get_resource::<ViewLayerNames>()
-                .unwrap_or(&ViewLayerNames::default())
+            let layer = crate::view_layer_names(world)
                 .layer(name)
                 .expect("the prepared view layer name is valid");
             world.insert_component(entity, layer);
@@ -251,9 +243,7 @@ impl EntityNode {
                     world
                         .get_resource::<RenderTextures>()
                         .expect("a prepared texture camera has render textures"),
-                    world
-                        .get_resource::<ViewLayerNames>()
-                        .unwrap_or(&ViewLayerNames::default()),
+                    crate::view_layer_names(world),
                 )
                 .expect("the prepared camera target is valid");
             world.insert_component(entity, camera);
@@ -276,9 +266,7 @@ impl EntityNode {
                     world
                         .get_resource::<RenderTextures>()
                         .expect("a prepared texture camera has render textures"),
-                    world
-                        .get_resource::<ViewLayerNames>()
-                        .unwrap_or(&ViewLayerNames::default()),
+                    crate::view_layer_names(world),
                 )
                 .expect("the prepared camera target is valid");
             world.insert_component(entity, camera);

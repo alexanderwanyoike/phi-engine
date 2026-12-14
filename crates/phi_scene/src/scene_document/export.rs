@@ -11,10 +11,7 @@ use crate::{Environment, SceneError};
 /// cannot be represented by the scene file.
 pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
     validate_export_attachments(world)?;
-    let default_layers = crate::ViewLayerNames::default();
-    let view_layers = world
-        .get_resource::<crate::ViewLayerNames>()
-        .unwrap_or(&default_layers);
+    let view_layers = crate::view_layer_names(world);
     Ok(SceneDocument {
         version: SCENE_VERSION,
         camera2d: world

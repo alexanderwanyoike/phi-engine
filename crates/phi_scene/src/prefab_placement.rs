@@ -205,11 +205,7 @@ pub fn spawn_prefab(
             .get_resource::<crate::RenderTextures>()
             .unwrap_or(&crate::RenderTextures::default()),
     )?;
-    prepared.validate_view_layers(
-        world
-            .get_resource::<crate::ViewLayerNames>()
-            .unwrap_or(&crate::ViewLayerNames::default()),
-    )?;
+    prepared.validate_view_layers(crate::view_layer_names(world))?;
     let paths = prepared.asset_paths();
     let images = PreparedImages::new(world, prepared.sprite_files(), &paths)?;
     let meshes = PreparedMeshes::new(world, paths)?;

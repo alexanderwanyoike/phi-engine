@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
     EntityNode, RenderTextures, SceneError, TextureCamera2D, TextureCamera2DFile, TextureCamera3D,
-    TextureCamera3DFile, ViewLayer, ViewLayerNames,
+    TextureCamera3DFile, ViewLayer,
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,13 +24,10 @@ impl WireViewData {
             return Ok(Self::default());
         }
         let empty_targets = RenderTextures::default();
-        let default_layers = ViewLayerNames::default();
         let targets = world
             .get_resource::<RenderTextures>()
             .unwrap_or(&empty_targets);
-        let layers = world
-            .get_resource::<ViewLayerNames>()
-            .unwrap_or(&default_layers);
+        let layers = phi_scene::view_layer_names(world);
         Ok(Self {
             texture_camera2d: camera2d
                 .map(|camera| camera.to_file(targets, layers))
@@ -60,13 +57,10 @@ impl WireViewData {
             return Ok(PreparedViews::default());
         }
         let empty_targets = RenderTextures::default();
-        let default_layers = ViewLayerNames::default();
         let targets = world
             .get_resource::<RenderTextures>()
             .unwrap_or(&empty_targets);
-        let layers = world
-            .get_resource::<ViewLayerNames>()
-            .unwrap_or(&default_layers);
+        let layers = phi_scene::view_layer_names(world);
         Ok(PreparedViews {
             camera2d: self
                 .texture_camera2d

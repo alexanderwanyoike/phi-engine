@@ -78,9 +78,7 @@ impl ModelInstance {
             view_layer: self
                 .view_layer
                 .map(|layer| {
-                    world
-                        .get_resource::<ViewLayerNames>()
-                        .unwrap_or(&ViewLayerNames::default())
+                    crate::view_layer_names(world)
                         .name(layer)
                         .map(str::to_owned)
                 })

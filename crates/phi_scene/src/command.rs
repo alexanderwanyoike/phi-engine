@@ -671,10 +671,7 @@ pub fn apply_scene_command(
             if let Some(hh) = half_height {
                 cam.half_height = hh.max(0.5);
             }
-            let default_names = crate::ViewLayerNames::default();
-            let names = world
-                .get_resource::<crate::ViewLayerNames>()
-                .unwrap_or(&default_names);
+            let names = crate::view_layer_names(world);
             if let Some(layers) = layers {
                 cam.layers = names.mask(&layers)?;
             }
@@ -701,10 +698,7 @@ pub fn apply_scene_command(
             if let Some(fov) = fov_y_degrees {
                 cam.fov_y_degrees = fov.clamp(15.0, 110.0);
             }
-            let default_names = crate::ViewLayerNames::default();
-            let names = world
-                .get_resource::<crate::ViewLayerNames>()
-                .unwrap_or(&default_names);
+            let names = crate::view_layer_names(world);
             if let Some(layers) = layers {
                 cam.layers = names.mask(&layers)?;
             }

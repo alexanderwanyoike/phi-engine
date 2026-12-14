@@ -221,11 +221,7 @@ impl RpcDispatcher {
                     .get_resource::<Time>()
                     .copied()
                     .unwrap_or_default();
-                let default_layers = phi_scene::ViewLayerNames::default();
-                let layers = app
-                    .world
-                    .get_resource::<phi_scene::ViewLayerNames>()
-                    .unwrap_or(&default_layers);
+                let layers = phi_scene::view_layer_names(&app.world);
                 let camera2d = app
                     .world
                     .get_resource::<Camera2D>()
@@ -373,11 +369,7 @@ impl RpcDispatcher {
                     )
                     .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 document
-                    .validate_view_layers(
-                        app.world
-                            .get_resource::<phi_scene::ViewLayerNames>()
-                            .unwrap_or(&phi_scene::ViewLayerNames::default()),
-                    )
+                    .validate_view_layers(phi_scene::view_layer_names(&app.world))
                     .map_err(|error| format!("cannot load scene {path}: {error}"))?;
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::scene_assets::wait_for_scene_assets(&mut app.world, &document)?;

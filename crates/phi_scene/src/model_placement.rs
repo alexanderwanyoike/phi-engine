@@ -8,7 +8,7 @@ use crate::model_placement_node::model_placement_nodes;
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
     propagate_transforms, set_parent, AnimationTarget, Animator, HierarchyError, KeepTransform,
-    ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D, ViewLayerNames,
+    ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D,
 };
 
 /// Places a ready model from the world asset store under an optional live parent. Gives its root.
@@ -22,12 +22,7 @@ pub fn spawn_model(
     if let Some(parent) = parent.filter(|&parent| !world.is_alive(parent)) {
         return Err(HierarchyError::ParentNotFound(parent.to_u64()).into());
     }
-    instance.resolve_view_layer(
-        world
-            .get_resource::<ViewLayerNames>()
-            .unwrap_or(&ViewLayerNames::default()),
-        "model",
-    )?;
+    instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
     let prepared = PreparedModels::new(world, [instance])?;
     let root = spawn_prepared_model(world, prepared.get(&instance.model), instance, parent)[0];
     propagate_transforms(world);
@@ -41,12 +36,7 @@ pub(crate) fn spawn_prepared_model(
     parent: Option<Entity>,
 ) -> Vec<Entity> {
     let layer = instance
-        .resolve_view_layer(
-            world
-                .get_resource::<ViewLayerNames>()
-                .unwrap_or(&ViewLayerNames::default()),
-            "model",
-        )
+        .resolve_view_layer(crate::view_layer_names(world), "model")
         .expect("the prepared model view layer is valid");
     let nodes = model_placement_nodes(prepared, instance, layer);
     let mut spawned = Vec::with_capacity(nodes.len());
