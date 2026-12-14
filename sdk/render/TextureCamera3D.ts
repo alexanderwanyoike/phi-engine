@@ -44,7 +44,7 @@ function checkPlane(plane: ClipPlane | null): ClipPlane | null {
       `TextureCamera3D.clipPlane.normal needs a nonzero vector, such as new Vector3(0, 0, -1). It got (${normal.x}, ${normal.y}, ${normal.z}).`,
     );
   }
-  return { point, normal };
+  return Object.freeze({ point: Object.freeze(point), normal: Object.freeze(normal) });
 }
 
 /** Draws a 3D view down the entity's local -Z axis into a render texture. */
@@ -136,7 +136,7 @@ export class TextureCamera3D {
   }
 
   get clear(): CameraClear {
-    return this.clearValue === 'sky' ? this.clearValue : Object.freeze(this.clearValue.clone());
+    return this.clearValue;
   }
 
   set clear(value: CameraClear) {
@@ -144,11 +144,7 @@ export class TextureCamera3D {
   }
 
   get clipPlane(): ClipPlane | null {
-    if (!this.plane) return null;
-    return Object.freeze({
-      point: Object.freeze(this.plane.point.clone()),
-      normal: Object.freeze(this.plane.normal.clone()),
-    });
+    return this.plane;
   }
 
   set clipPlane(value: ClipPlane | null) {

@@ -47,7 +47,7 @@ export function cameraLayers(property: string, value: ViewLayerSelection): ViewL
   return Object.freeze([...value]);
 }
 
-export function cameraColor(property: string, value: Color): Color {
+export function cameraColor(property: string, value: Color): Readonly<Color> {
   if (!(value instanceof Color)) {
     throw new Error(
       `${property} needs a Color, such as Color.White. It got ${JSON.stringify(value)}.`,
@@ -55,7 +55,7 @@ export function cameraColor(property: string, value: Color): Color {
   }
   for (const channel of ['r', 'g', 'b', 'a'] as const)
     cameraNumber(`${property}.${channel}`, value[channel], 1);
-  return value.clone();
+  return Object.freeze(value.clone());
 }
 
 export function cameraVector(property: string, value: Vector3): Vector3 {

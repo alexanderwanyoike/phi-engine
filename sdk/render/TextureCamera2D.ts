@@ -13,7 +13,7 @@ export class TextureCamera2D {
 
   private height: number;
 
-  private clear: Color;
+  private clear: Readonly<Color>;
 
   constructor(init: TextureCamera2DOptions) {
     this.state = new TextureCameraState('TextureCamera2D', init);
@@ -69,7 +69,7 @@ export class TextureCamera2D {
   }
 
   get clearColor(): Readonly<Color> {
-    return Object.freeze(this.clear.clone());
+    return this.clear;
   }
 
   set clearColor(value: Color) {
