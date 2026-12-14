@@ -9,7 +9,7 @@ use crate::{
 
 use super::Scene3DUniform;
 
-/// Each view has its own buffers because every write precedes the frame submit.
+/// Each view has its own buffers because all writes finish before the frame goes to the GPU.
 pub(super) struct ViewResources {
     pub(super) instance_buf: wgpu::Buffer,
     pub(super) scene_bindings: SceneMeshBindings,

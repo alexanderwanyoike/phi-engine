@@ -13,7 +13,7 @@ pub struct Camera3DDesc {
     pub layer_mask: LayerMask,
 }
 
-/// The view and projection matrices and the corresponding frustum dimensions.
+/// The view and projection matrices and the frustum size for this projection.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CameraProjection {
     pub view: Mat4,

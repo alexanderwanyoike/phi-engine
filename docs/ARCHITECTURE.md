@@ -212,7 +212,7 @@ A render texture has one size rule. Set a window fraction from 0.1 to 2 or two p
 
 `LayerNames` checks the names of both collision and view layers. `ViewLayerNames` reserves bit 0 for `default` and assigns the next bits in manifest order. A project can add up to 31 unique view layer names.
 
-The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera2D` or `TextureCamera3D` component draws into a named texture. Scene and prefab files use project names to get texture IDs and view layer masks. A material map or sprite image can hold an image handle or a render texture ID. The prepared scene checks that the texture settings and view layer names did not change before it loads.
+The project inserts both resources on desktop and web. `phi types` gives the names to TypeScript as `RenderTextureName` and `ViewLayerName`. A `TextureCamera2D` or `TextureCamera3D` component draws into a named texture. Phi changes the names in scene and prefab files to texture IDs and view layer masks. A material map or sprite image can hold an image handle or a render texture ID. The prepared scene checks that the texture settings and view layer names did not change before it loads.
 
 A `ViewLayer` stores one project-local layer index. A model placement gives its layer to each imported mesh. An entity without this component uses `default`. The file cameras use `ViewLayerSelection` and the live cameras use `LayerMask`. Each file and live camera share the same definition of their other fields.
 
