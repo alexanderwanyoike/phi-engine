@@ -38,7 +38,7 @@ The tag must be `v` and the version in `sdk/package.json`. The `check` job of th
 - the tag does not agree with the version in `sdk/package.json`, or
 - the tagged commit is not on `main`.
 
-Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs. After it passes, the `github-release` job makes the release page for the tag, with notes that list the merged PRs since the last release. Only that job has the `contents: write` permission.
+Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs. After the `publish` job passes, the `github-release` job makes the release page for the tag, with notes that list the merged PRs since the previous GitHub release. Only that job has the `contents: write` permission.
 
 npm adds a [provenance statement](https://docs.npmjs.com/generating-provenance-statements) to each version that a trusted publisher publishes from a public repository. You do not set `--provenance`.
 
@@ -49,6 +49,14 @@ npm view phi-engine version
 ```
 
 On the `phi-engine` page on npmjs.com, the new version shows its provenance.
+
+Then make sure that GitHub has the release page:
+
+```bash
+gh release view vX.Y.Z
+```
+
+If the `github-release` job fails, use "Re-run failed jobs" on the workflow run. Do not use "Re-run all jobs", because the `publish` job fails when npm already has the version. If the page is still missing, make it with `gh release create vX.Y.Z --verify-tag --title "Phi Engine vX.Y.Z" --generate-notes`. Without it, the notes of the next release include two versions.
 
 ## Update a template lockfile
 
