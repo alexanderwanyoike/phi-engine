@@ -53,6 +53,12 @@ class Lens3D extends Component {
     lens.clear = new Color(0.25, 0.5, 0.75);
     lens.layers = ['default', 'minimap'];
     lens.clipPlane = { point: new Vector3(1, 2, 3), normal: new Vector3(0, 0, -2) };
+    const plane = lens.clipPlane;
+    const clear = lens.clear;
+    if (plane !== lens.clipPlane || clear !== lens.clear ||
+        ![plane, plane.point, plane.normal, lens.clear].every(Object.isFrozen)) {
+      throw new Error('The 3D camera must store frozen snapshots of the plane and colour.');
+    }
     layer.name = 'minimap';
     this.scene.spawn({
       name: 'SpawnedLens',
@@ -84,6 +90,10 @@ class Lens2D extends Component {
     lens.active = false;
     lens.halfHeight = 20;
     lens.clearColor = new Color(0.5, 0.25, 0.125, 1);
+    const clear = lens.clearColor;
+    if (clear !== lens.clearColor || !Object.isFrozen(clear)) {
+      throw new Error('The 2D camera must store a frozen colour snapshot.');
+    }
     lens.layers = ['minimap'];
     this.scene.spawn({ name: 'SpawnedMap', textureCamera2d: { target: 'map', halfHeight: 30 } });
   }
