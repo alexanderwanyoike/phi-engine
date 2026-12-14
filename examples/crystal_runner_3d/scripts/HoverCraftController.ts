@@ -173,6 +173,6 @@ export class HoverCraftController extends Component {
     const p = this.transform3d.position;
     const desiredCam = new Vector3(p.x * 0.72, p.y + 6.4, p.z + 11.2);
     this.camPos = this.camPos.lerp(desiredCam, Math.min(1, dt * 6.0));
-    Camera.set3D(this.camPos, new Vector3(p.x * 0.85, p.y + 0.6, p.z - 1.5), 50.0);
+    Camera.set3D(this.camPos, new Vector3(p.x * 0.85, p.y + 0.6, p.z - 1.5), { fovDegrees: 50 });
   }
 }
