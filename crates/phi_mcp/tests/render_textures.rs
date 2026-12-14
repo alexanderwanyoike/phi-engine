@@ -136,3 +136,42 @@ fn agents_list_and_capture_a_named_texture_with_the_mcp_tools() {
     assert_eq!(wrong["error"]["code"], -32602);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn a_texture_named_viewport_needs_its_own_capture_name() {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("mcp_viewport_name_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut server = McpServer::new(80, 60, ProjectFolder::new(&folder));
+    let mut app = App::new();
+    payload(call(
+        &mut server,
+        &mut app,
+        "render_level",
+        json!({"level":"standard"}),
+    ));
+    let tool = "render_capture_viewport";
+    let main = payload(call(&mut server, &mut app, tool, json!({})));
+    let path = main["saved_path"].as_str().unwrap();
+    let original = std::fs::read(path).unwrap();
+    for name in ["viewport", "ViewPort"] {
+        let textures =
+            RenderTextures::new([(name.to_owned(), RenderTextureSize::Scale(0.5))].into()).unwrap();
+        app.insert_resource(textures);
+        let response = call(&mut server, &mut app, tool, json!({"render_texture":name}));
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        assert!(response["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("file_name"));
+        let named = payload(call(
+            &mut server,
+            &mut app,
+            tool,
+            json!({"render_texture":name,"file_name":"feed.png"}),
+        ));
+        assert!(named["saved_path"].as_str().unwrap().ends_with("feed.png"));
+        assert_eq!(std::fs::read(path).unwrap(), original);
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}
