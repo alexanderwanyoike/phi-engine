@@ -1177,7 +1177,7 @@ Protocol 30 sends an animator state with the model path on each new animated mod
 
 ### Render view data
 
-Protocol 32 sends texture cameras, view layer names and material and sprite texture links in the entity and prefab snapshots. The spawn and sync commands use the same fields. Rust finds the project target IDs and masks before it changes an entity. An invalid target or view layer refuses the command and keeps the previous data.
+Protocol 34 sends texture cameras, view layer names and material and sprite texture links in the entity and prefab snapshots. The spawn and sync commands use the same fields. Rust finds the project target IDs and masks before it changes an entity. An invalid target or view layer refuses the command and keeps the previous data.
 
 Each step sends the two main cameras and the project view names in `views`. Scripts check the names during the phase. Main camera commands use the scene command bus and accept an optional layer selection.
 
