@@ -107,3 +107,4 @@ If the `publish` job fails with an authentication error, make sure that the trus
 - Nobody published 0.2.0 to npm.
 - The owner published 0.3.0 by hand from the `v0.3.0` tag on 2026-12-03. It is the first `phi-engine` version on npm. The placeholder version `0.0.0-stage` on npm is from that first publish.
 - From the next release, the release tag publishes the package from CI.
+- The owner made the GitHub release pages for v0.1.0 to v0.3.0 by hand. The release workflow made no pages for v0.4.0 to v0.8.0, so Claude made them on 2026-12-14 with generated notes. From v0.9.0, the `github-release` job makes them.
