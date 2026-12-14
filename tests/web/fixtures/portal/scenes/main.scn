@@ -1,7 +1,7 @@
 {
   "version": 19,
   "camera3d": {
-    "position": [0, 0, 6],
+    "position": [-6, 0, 0],
     "target": [0, 0, 0],
     "up": [0, 1, 0],
     "fov_y_degrees": 50,
@@ -82,8 +82,8 @@
     {
       "name": "Feed red",
       "transform3d": {
-        "position": [11, -0.15, 0],
-        "rotation": [0, 0, 0, 1],
+        "position": [11, -0.15, 2],
+        "rotation": [0, 0.7071068, 0, 0.7071068],
         "scale": [0.9, 1.35, 0.9]
       },
       "mesh3d": {
@@ -112,8 +112,8 @@
     {
       "name": "Feed green",
       "transform3d": {
-        "position": [13, 0.15, 0.1],
-        "rotation": [0, 0, 0, 1],
+        "position": [11.1, 0.15, 0],
+        "rotation": [0, 0.7071068, 0, 0.7071068],
         "scale": [0.9, 1.35, 0.9]
       },
       "mesh3d": {
@@ -142,8 +142,8 @@
     {
       "name": "Feed ground",
       "transform3d": {
-        "position": [12, -0.93, 0],
-        "rotation": [0, 0, 0, 1],
+        "position": [11, -0.93, 1],
+        "rotation": [0, 0.7071068, 0, 0.7071068],
         "scale": [5, 0.12, 4]
       },
       "mesh3d": {
@@ -172,8 +172,8 @@
     {
       "name": "Portal frame",
       "transform3d": {
-        "position": [0, 0, -0.08],
-        "rotation": [0, 0, 0, 1],
+        "position": [0.08, 0, 0],
+        "rotation": [0, -0.7071068, 0, 0.7071068],
         "scale": [4.5, 2.62, 0.17]
       },
       "mesh3d": {
@@ -202,8 +202,8 @@
     {
       "name": "Portal surface",
       "transform3d": {
-        "position": [0, 0, 0.025],
-        "rotation": [0, 0, 0, 1],
+        "position": [-0.025, 0, 0],
+        "rotation": [0, -0.7071068, 0, 0.7071068],
         "scale": [4.25, 2.38, 0.08]
       },
       "mesh3d": {
@@ -233,7 +233,7 @@
       "name": "Near portal",
       "transform3d": {
         "position": [0, 0, 0],
-        "rotation": [0, 1, 0, 0],
+        "rotation": [0, 0.7071068, 0, 0.7071068],
         "scale": [1, 1, 1]
       }
     },
@@ -241,15 +241,15 @@
       "name": "Far portal",
       "transform3d": {
         "position": [12, 0, 1],
-        "rotation": [0, 0, 0, 1],
+        "rotation": [0, 0.7071068, 0, 0.7071068],
         "scale": [1, 1, 1]
       }
     },
     {
       "name": "Feed blocker",
       "transform3d": {
-        "position": [12, 0, 3],
-        "rotation": [0, 0, 0, 1],
+        "position": [14, 0, 1],
+        "rotation": [0, 0.7071068, 0, 0.7071068],
         "scale": [3.8, 2.8, 0.3]
       },
       "mesh3d": {
