@@ -18,6 +18,7 @@ pub struct FrameDesc {
     pub camera_3d: Camera3DDesc,
     /// Active texture views in draw order.
     pub views: Vec<ViewDesc>,
+    pub skipped_views: Vec<crate::SkippedView>,
     pub render_textures: Vec<RenderTextureDesc>,
     /// Names of texture cameras and entities that sample render textures, for draw errors.
     pub texture_entity_names: HashMap<Entity, String>,

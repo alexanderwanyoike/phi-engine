@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use phi_core::Entity;
-use phi_render::{FrameDesc, MeshInstanceDesc, SpriteDesc, ViewDesc};
+use phi_render::{FrameDesc, MeshInstanceDesc, SpriteDesc, TextureCameraKind, ViewDesc, ViewSkip};
 use phi_scene::{RenderTextureId, TextureLink};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -17,9 +17,36 @@ type Feedback = (Entity, RenderTextureId, DrawEntity);
 #[derive(Default)]
 pub(crate) struct TextureFeedback {
     reported: HashSet<Feedback>,
+    skipped: HashSet<(Entity, TextureCameraKind, ViewSkip)>,
 }
 
 impl TextureFeedback {
+    pub(crate) fn report_skips(&mut self, frame: &FrameDesc) {
+        self.skipped
+            .retain(|(entity, _, _)| frame.texture_entity_names.contains_key(entity));
+        for view in &frame.skipped_views {
+            self.report_skip(frame, view.entity, view.kind, view.reason);
+        }
+    }
+
+    pub(crate) fn report_skip(
+        &mut self,
+        frame: &FrameDesc,
+        entity: Entity,
+        kind: TextureCameraKind,
+        reason: ViewSkip,
+    ) {
+        if reason == ViewSkip::Inactive || !self.skipped.insert((entity, kind, reason)) {
+            return;
+        }
+        let camera = name(frame, entity);
+        if reason == ViewSkip::CameraSide {
+            tracing::debug!(?entity, %camera, %reason, "Skip texture camera");
+        } else {
+            tracing::warn!(?entity, %camera, %reason, "Skip texture camera");
+        }
+    }
+
     pub(crate) fn skip_mesh(
         &mut self,
         frame: &FrameDesc,

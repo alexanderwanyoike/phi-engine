@@ -232,7 +232,12 @@ impl Pass3D {
             let projection = match camera.projection(width as f32 / height as f32) {
                 Ok(projection) => projection,
                 Err(error) => {
-                    tracing::warn!(entity = ?view.entity, %error, "Skip texture camera");
+                    textures.feedback.report_skip(
+                        frame,
+                        view.entity,
+                        phi_render::TextureCameraKind::ThreeD,
+                        error.into(),
+                    );
                     continue;
                 }
             };

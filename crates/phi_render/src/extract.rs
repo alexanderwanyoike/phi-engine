@@ -42,9 +42,11 @@ impl FrameDesc {
         let assets = RenderAssets::extract(world);
         let (mut meshes, joint_matrices) = meshes(world, transform_3d, &assets);
         let material_params = resolve_materials(world, &mut meshes);
-        let views = crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
+        let (views, skipped_views) =
+            crate::texture_view_extract::texture_views(world, transform_2d, transform_3d);
         let sprites = sprites(world, transform_2d);
-        let texture_entity_names = texture_entity_names(world, &views, &meshes, &sprites);
+        let texture_entity_names =
+            texture_entity_names(world, &views, &skipped_views, &meshes, &sprites);
         Self {
             assets,
             screen_effects: world
@@ -67,6 +69,7 @@ impl FrameDesc {
                 layer_mask: camera_3d.layers,
             },
             views,
+            skipped_views,
             texture_entity_names,
             render_textures: crate::texture_view_extract::render_textures(world),
             environment: resource_or_default::<Environment>(world),
@@ -233,15 +236,17 @@ fn meshes(
 fn texture_entity_names(
     world: &World,
     views: &[crate::ViewDesc],
+    skipped: &[crate::SkippedView],
     meshes: &[MeshInstanceDesc],
     sprites: &[SpriteDesc],
 ) -> HashMap<Entity, String> {
-    if views.is_empty() {
+    if views.is_empty() && skipped.is_empty() {
         return HashMap::new();
     }
     views
         .iter()
         .map(|view| view.entity)
+        .chain(skipped.iter().map(|view| view.entity))
         .chain(meshes.iter().filter_map(|mesh| {
             let has_texture = mesh.material.render_texture_links().next().is_some()
                 || mesh.material.file.is_some();

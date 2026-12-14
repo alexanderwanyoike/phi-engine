@@ -134,6 +134,7 @@ impl HdrPipeline {
             self.output_size,
             self.target_config.level,
         )?;
+        self.texture_feedback.report_skips(frame);
         let mut textures = FrameTextures {
             images: &mut self.textures,
             targets: &self.render_textures,

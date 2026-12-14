@@ -35,6 +35,7 @@ mod skin_desc;
 mod skin_extract;
 mod skin_vertices;
 mod skinning_error;
+mod skipped_view;
 mod smooth_normals;
 mod spot_cone;
 mod spot_light_desc;
@@ -88,6 +89,7 @@ pub use shadow_settings::{
 pub use skin_desc::SkinDesc;
 pub use skin_vertices::{skin_vertices, SkinnedVertices};
 pub use skinning_error::{SkinningError, SkinningWarnings};
+pub use skipped_view::{SkippedView, TextureCameraKind, ViewSkip};
 pub use spot_cone::SpotCone;
 pub use spot_light_desc::SpotLightDesc;
 pub use sprite_desc::SpriteDesc;

@@ -4,89 +4,115 @@ use phi_scene::{
 };
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, RenderTextureDesc, TextureView3D, ViewCamera, ViewClipPlane,
-    ViewDesc,
+    Camera2DDesc, Camera3DDesc, RenderTextureDesc, SkippedView, TextureCameraKind, TextureView3D,
+    ViewCamera, ViewClipPlane, ViewDesc, ViewSkip,
 };
 
 pub(crate) fn texture_views(
     world: &World,
     transform_2d: fn(&World, Entity) -> Option<GlobalTransform2D>,
     transform_3d: fn(&World, Entity) -> Option<GlobalTransform3D>,
-) -> Vec<ViewDesc> {
-    let mut views: Vec<_> = world
-        .query::<TextureCamera3D>()
-        .into_iter()
-        .filter(|(_, camera)| camera.active)
-        .filter_map(|(entity, camera)| {
-            if let Err(error) = camera.validate_projection() {
-                tracing::warn!(?entity, %error, "Skip texture camera");
-                return None;
-            }
-            let GlobalTransform3D(affine) = transform_3d(world, entity)?;
-            let position = affine.translation.into();
-            let forward = affine.transform_vector3(Vec3::NEG_Z).try_normalize()?;
-            let up = affine.transform_vector3(Vec3::Y).try_normalize()?;
-            if forward.cross(up).length_squared() < f32::EPSILON {
-                return None;
-            }
-            let description = Camera3DDesc {
-                position,
-                target: position + forward,
-                up,
-                fov_y_degrees: camera.fov_y_degrees,
-                near: camera.near,
-                far: camera.far,
-                layer_mask: camera.layers,
-            };
-            let clip_plane = match camera
-                .clip_plane
-                .map(|plane| ViewClipPlane::from_world(plane, &description))
-                .transpose()
-            {
-                Ok(plane) => plane,
-                Err(error) => {
-                    tracing::warn!(?entity, %error, "Skip texture camera");
-                    return None;
-                }
-            };
-            Some(ViewDesc {
-                entity,
-                target: camera.target,
-                order: camera.order,
-                camera: ViewCamera::ThreeD(TextureView3D {
-                    camera: description,
-                    clear: camera.clear,
-                    clip_plane,
-                }),
-            })
-        })
-        .collect();
-    views.extend(
-        world
-            .query::<TextureCamera2D>()
-            .into_iter()
-            .filter(|(_, camera)| camera.active)
-            .filter_map(|(entity, camera)| {
-                if let Err(error) = camera.validate_projection() {
-                    tracing::warn!(?entity, %error, "Skip texture camera");
-                    return None;
-                }
-                let position = transform_2d(world, entity)?.affine.translation;
-                Some(ViewDesc {
-                    entity,
-                    target: camera.target,
-                    order: camera.order,
-                    camera: ViewCamera::TwoD(Camera2DDesc {
-                        position,
-                        half_height: camera.half_height,
-                        clear_color: camera.clear_color,
-                        layer_mask: camera.layers,
-                    }),
-                })
-            }),
-    );
+) -> (Vec<ViewDesc>, Vec<SkippedView>) {
+    let mut views = Vec::new();
+    let mut skipped = Vec::new();
+    let mut record = |entity, target, order, kind, result| match result {
+        Ok(camera) => views.push(ViewDesc {
+            entity,
+            target,
+            order,
+            camera,
+        }),
+        Err(reason) => skipped.push(SkippedView {
+            entity,
+            target,
+            order,
+            kind,
+            reason,
+        }),
+    };
+    for (entity, camera) in world.query::<TextureCamera3D>() {
+        let result = camera_3d(camera, || transform_3d(world, entity));
+        record(
+            entity,
+            camera.target,
+            camera.order,
+            TextureCameraKind::ThreeD,
+            result,
+        );
+    }
+    for (entity, camera) in world.query::<TextureCamera2D>() {
+        let result = camera_2d(camera, || transform_2d(world, entity));
+        record(
+            entity,
+            camera.target,
+            camera.order,
+            TextureCameraKind::TwoD,
+            result,
+        );
+    }
     views.sort_by_key(|view| (view.order, view.entity.to_u64()));
-    views
+    (views, skipped)
+}
+
+fn camera_3d(
+    camera: &TextureCamera3D,
+    transform: impl FnOnce() -> Option<GlobalTransform3D>,
+) -> Result<ViewCamera, ViewSkip> {
+    if !camera.active {
+        return Err(ViewSkip::Inactive);
+    }
+    camera.validate_projection()?;
+    let GlobalTransform3D(affine) = transform().ok_or(ViewSkip::MissingTransform3D)?;
+    let position = affine.translation.into();
+    let axis = |v| {
+        affine
+            .transform_vector3(v)
+            .try_normalize()
+            .ok_or(ViewSkip::InvalidAxes)
+    };
+    let forward = axis(Vec3::NEG_Z)?;
+    let up = axis(Vec3::Y)?;
+    if forward.cross(up).length_squared() < f32::EPSILON {
+        return Err(ViewSkip::InvalidAxes);
+    }
+    let description = Camera3DDesc {
+        position,
+        target: position + forward,
+        up,
+        fov_y_degrees: camera.fov_y_degrees,
+        near: camera.near,
+        far: camera.far,
+        layer_mask: camera.layers,
+    };
+    let clip_plane = camera
+        .clip_plane
+        .map(|plane| ViewClipPlane::from_world(plane, &description))
+        .transpose()?;
+    Ok(ViewCamera::ThreeD(TextureView3D {
+        camera: description,
+        clear: camera.clear,
+        clip_plane,
+    }))
+}
+
+fn camera_2d(
+    camera: &TextureCamera2D,
+    transform: impl FnOnce() -> Option<GlobalTransform2D>,
+) -> Result<ViewCamera, ViewSkip> {
+    if !camera.active {
+        return Err(ViewSkip::Inactive);
+    }
+    camera.validate_projection()?;
+    let position = transform()
+        .ok_or(ViewSkip::MissingTransform2D)?
+        .affine
+        .translation;
+    Ok(ViewCamera::TwoD(Camera2DDesc {
+        position,
+        half_height: camera.half_height,
+        clear_color: camera.clear_color,
+        layer_mask: camera.layers,
+    }))
 }
 
 pub(crate) fn render_textures(world: &World) -> Vec<RenderTextureDesc> {
