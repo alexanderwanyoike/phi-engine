@@ -280,9 +280,13 @@ A 2D texture camera skips a sprite that shows its target. It gives the same erro
 
 ## Render texture captures
 
-Use RPC `render.textures` or MCP `render_textures` to list the declared textures and the cameras that draw into them. The list uses the same sizes and ordered views as the renderer. It also gives the active rendering level. Basic reports the textures but does not draw them.
+Use RPC `render.textures` or MCP `render_textures` to list the declared textures and all their cameras, including inactive cameras and cameras with an invalid view. The list uses the same sizes and ordered views as the renderer. It also gives the active rendering level. Basic reports the textures but does not draw them.
 
-The optional `render_texture` argument of `render.capture` selects a named texture for the PNG. The separate capture renderer draws the frame, then reads the selected target in linear RGBA. Full reads the 16-bit float channels. Standard converts its sRGB bytes to linear colour. The capture uses the scene exposure and shared tone map, then encodes sRGB bytes. It does not apply bloom, grading, vignette or the interface. This is the same colour operation as an untinted interface image of the texture. Basic cannot capture a texture. See [the MCP capture commands](MCP_SPEC.md#capture-a-render-texture).
+A skipped view keeps its last picture. The renderer logs each cause once per camera.
+A portal camera on the wrong side of its plane gives a debug message. Inactive cameras give no message.
+
+The optional `render_texture` argument of `render.capture` selects a named texture for the PNG.
+The default file name is `<texture name>.png` for a texture and `viewport.png` for the main view. The separate capture renderer draws the frame, then reads the selected target in linear RGBA. Full reads the 16-bit float channels. Standard converts its sRGB bytes to linear colour. The capture uses the scene exposure and shared tone map, then encodes sRGB bytes. It does not apply bloom, grading, vignette or the interface. This is the same colour operation as an untinted interface image of the texture. Basic cannot capture a texture. See [the MCP capture commands](MCP_SPEC.md#capture-a-render-texture).
 
 ### Browser portal test
 

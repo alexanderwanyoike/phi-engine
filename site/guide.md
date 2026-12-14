@@ -83,7 +83,7 @@ A texture uses either a window fraction (`scale`, from 0.1 to 2) or a fixed pixe
 
 Run `phi types` to update the project name types. Give an entity or model a `view_layer` in its scene or prefab file, such as `"portal"`. A camera with `"layers": ["default"]` draws only entities on the default layer. Without a layer list, the camera draws all layers. Scripts can set camera and layer data with `get(TextureCamera2D)`, `get(TextureCamera3D)` or `get(ViewLayer)`. See [view layers](https://github.com/alexanderwanyoike/phi-engine/blob/dev/docs/RENDERING.md#view-layers).
 
-With a running game that uses `--rpc`, list its textures with `phi rpc render-textures`. To save the minimap, use `phi rpc capture minimap.png --render-texture minimap`. The PNG goes in `.phi/captures/`. Basic does not draw render textures and cannot capture them.
+With a running game that uses `--rpc`, list its textures with `phi rpc render-textures`. Check each camera state to find a skipped view. Use `phi rpc capture --render-texture minimap` to save `minimap.png`. The PNG goes in `.phi/captures/`. Basic does not draw render textures and cannot capture them.
 
 ### Show a second view
 
