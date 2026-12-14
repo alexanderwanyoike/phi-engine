@@ -54,7 +54,7 @@ impl HdrPipeline {
                 .as_ref()
                 .expect("Standard background pipeline");
             rpass.set_pipeline(background.for_samples(self.attachments.samples));
-            rpass.set_bind_group(0, &self.cam_bg, &[]);
+            rpass.set_bind_group(0, &self.camera_2d.group, &[]);
             if self.target_config.level == phi_render::RenderLevel::Standard {
                 rpass.set_bind_group(1, &self.tonemap_bindings.group, &[]);
             }
@@ -67,13 +67,13 @@ impl HdrPipeline {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         frame: &FrameDesc,
+        scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
         sprites: &SpriteBatch,
     ) {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
-            let mut rpass =
-                self.begin_3d_pass(encoder, &self.targets.scene_view, sprites.is_empty());
+            let mut rpass = self.begin_3d_pass(encoder, scene_view, sprites.is_empty());
             self.pass_3d
                 .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
         }
@@ -93,11 +93,7 @@ impl HdrPipeline {
             };
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("phi_hdr_2d_pass"),
-                color_attachments: &[Some(self.attachments.color(
-                    &self.targets.scene_view,
-                    load_op,
-                    true,
-                ))],
+                color_attachments: &[Some(self.attachments.color(scene_view, load_op, true))],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
@@ -113,7 +109,7 @@ impl HdrPipeline {
             .then_some(&self.tonemap_bindings.group);
         self.sprites.draw(
             rpass,
-            &self.cam_bg,
+            &self.camera_2d.group,
             forward,
             sprites,
             self.attachments.samples,

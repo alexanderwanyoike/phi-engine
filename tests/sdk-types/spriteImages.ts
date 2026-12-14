@@ -13,6 +13,10 @@ sprite.region = region;
 sprite.filter = filter;
 sprite.region = null;
 sprite.image = null;
+sprite.image = { renderTexture: 'map' };
+
+// @ts-expect-error A misspelt target name is not in phi.toml.
+sprite.image = { renderTexture: 'mapp' };
 
 export const blueprint: EntityBlueprint = {
   sprite2d: { image: 'assets/images/hero.png', region, filter },

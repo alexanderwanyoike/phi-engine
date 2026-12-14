@@ -56,12 +56,13 @@ pub fn frame(msaa: Msaa) -> FrameDesc {
         layers: vec![DrawLayer {
             layer: ElementId(1),
             order: 0,
-            shapes: vec![UiShape {
+            graphics: vec![UiShape {
                 kind: ShapeKind::Rect,
                 rect: UiRect::new(8.0, 8.0, 72.0, 20.0),
                 color: UiColor::hex(0xB2D6C3),
                 corner_radius: 0.0,
-            }],
+            }
+            .into()],
             texts: Vec::new(),
         }],
     });

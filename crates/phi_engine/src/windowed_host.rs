@@ -476,6 +476,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     });
                     match drawn {
                         Ok((outcome, cpu_work)) => {
+                            self.app.world.insert_resource(renderer.material_states());
                             if let Some((interval, cpu_time)) =
                                 self.presentation_clock
                                     .sample(outcome, Instant::now(), cpu_work)
@@ -625,6 +626,7 @@ impl<L: HostListener> WindowedHost<L> {
                 adapter: stats.adapter.clone(),
             });
             self.app.world.insert_resource(stats);
+            self.app.world.insert_resource(renderer.material_states());
         }
         self.reset_frame_clock();
         if let Some(window) = self.window.as_ref() {

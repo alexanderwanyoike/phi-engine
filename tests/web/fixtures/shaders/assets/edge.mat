@@ -1,0 +1,6 @@
+{
+  "kind": "screen",
+  "stage": "after-tonemap",
+  "shader": "assets/edge.wesl",
+  "params": { "blue": 1 }
+}

@@ -7,9 +7,7 @@ use phi_scene::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::bridge::{
-    script_parent, WireMesh3D, WirePointLight, WireScriptAttachment, WireSpotLight, WireSprite2D,
-};
+use crate::bridge::{script_parent, WireRenderData, WireScriptAttachment};
 use crate::command_error::CommandError;
 use crate::transform_sync::TransformSync;
 use crate::wire_animation::WireAnimatorData;
@@ -29,14 +27,8 @@ pub(crate) struct WirePrefabNode<'a> {
     transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
     transform3d: Option<WireTransform3D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    sprite2d: Option<WireSprite2D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    mesh3d: Option<WireMesh3D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    point_light: Option<WirePointLight>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    spot_light: Option<WireSpotLight>,
+    #[serde(flatten)]
+    render: WireRenderData,
     #[serde(flatten)]
     physics: WirePhysicsData<'a>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -56,13 +48,7 @@ impl<'a> From<&'a ExpandedPrefabNode> for WirePrefabNode<'a> {
                 .map(|state| WireAnimatorData::idle(state, &node.animator_targets)),
             transform2d: entity.transform2d.as_ref().map(Into::into),
             transform3d: entity.transform3d.as_ref().map(Into::into),
-            sprite2d: entity.sprite2d.clone().map(WireSprite2D::from_file),
-            mesh3d: entity.mesh3d.as_ref().map(WireMesh3D::from_file),
-            point_light: entity.point_light.as_ref().map(Into::into),
-            spot_light: entity
-                .spot_light
-                .as_ref()
-                .map(|light| light.normalized().map_color(|color| color.to_array())),
+            render: WireRenderData::from_file(entity),
             physics: WirePhysicsData::from(entity),
             scripts: entity
                 .scripts

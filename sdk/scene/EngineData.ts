@@ -1,3 +1,6 @@
+import type { TextureCamera2D } from '../render/TextureCamera2D';
+import type { TextureCamera3D } from '../render/TextureCamera3D';
+import type { ViewLayer } from '../render/ViewLayer';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
@@ -10,6 +13,9 @@ import type { Sprite2D } from './Sprite2D';
 
 /** Each data class has a type-only private member to distinguish its type. */
 export type EngineData =
+  | TextureCamera2D
+  | TextureCamera3D
+  | ViewLayer
   | Sprite2D
   | Mesh3D
   | PointLight

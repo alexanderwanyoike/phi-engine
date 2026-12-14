@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use phi_core::Vec3;
+use phi_core::{Vec3, Vec4};
 use phi_scene::{ImageFilter, ImageRegion};
 use tiny_skia::{ColorU8, Pixmap, Point};
 
@@ -52,6 +52,10 @@ impl LinearRegion {
     }
 
     pub fn rgb(&self, point: Point, filter: ImageFilter) -> Vec3 {
+        self.rgba(point, filter).truncate()
+    }
+
+    pub fn rgba(&self, point: Point, filter: ImageFilter) -> Vec4 {
         let (w, h) = (self.region.width, self.region.height);
         match filter {
             ImageFilter::Pixelated => {
@@ -72,15 +76,16 @@ impl LinearRegion {
         }
     }
 
-    fn texel(&self, x: u32, y: u32) -> Vec3 {
+    fn texel(&self, x: u32, y: u32) -> Vec4 {
         let offset = (((self.region.y + y) as usize) * self.image_width as usize
             + (self.region.x + x) as usize)
             * 4;
         let rgba = &self.source[0][offset..offset + 4];
-        Vec3::new(
+        Vec4::new(
             self.linear[rgba[0] as usize],
             self.linear[rgba[1] as usize],
             self.linear[rgba[2] as usize],
+            f32::from(rgba[3]) / 255.0,
         )
     }
 }

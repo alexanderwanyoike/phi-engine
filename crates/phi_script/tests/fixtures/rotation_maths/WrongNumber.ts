@@ -31,6 +31,9 @@ export class WrongNumber extends Component {
       case "Transform3D.rotateY":
         this.transform3d.rotateY(Number.NaN);
         break;
+      case "Quaternion.inverse":
+        new Quaternion(0, 0, 0, 0).inverse();
+        break;
       case "Quaternion.slerp":
         Quaternion.Identity.slerp(Quaternion.Identity, Number.NaN);
         break;

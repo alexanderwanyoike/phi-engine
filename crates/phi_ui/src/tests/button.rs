@@ -27,13 +27,13 @@ fn a_button_draws_its_background_under_its_label() {
 
     let draw_list = UiDrawList::build(&tree, &layout, None);
 
-    let first = draw_list.layers[0].shapes[0];
+    let first = draw_list.layers[0].shapes().next().unwrap();
     assert_eq!(first.kind, ShapeKind::Rect);
     assert_eq!(first.rect, UiRect::new(64.0, 64.0, 240.0, 80.0));
     assert_eq!(first.color, BUTTON_BACKGROUND);
     assert_eq!(first.corner_radius, 16.0);
     assert_eq!(
-        draw_list.layers[0].shapes.len(),
+        draw_list.layers[0].shapes().count(),
         3,
         "the button and the bar"
     );

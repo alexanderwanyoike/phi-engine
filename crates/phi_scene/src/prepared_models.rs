@@ -6,7 +6,7 @@ use phi_core::World;
 
 use crate::{
     Image, Material3D, MaterialFile, Mesh, Mesh3D, MeshSource3D, Model, ModelInstanceNode,
-    ModelPath, SceneError, Skin, TextureLink,
+    ModelPath, RenderTextures, SceneError, Skin,
 };
 
 pub(crate) struct PreparedModel {
@@ -23,6 +23,10 @@ struct PreparedSkin {
 
 impl PreparedModel {
     fn new(world: &mut World, path: &ModelPath) -> Result<Self, SceneError> {
+        let textures = world
+            .get_resource::<RenderTextures>()
+            .cloned()
+            .unwrap_or_default();
         let server = world
             .get_resource_mut::<AssetServer>()
             .ok_or_else(|| SceneError::AssetNotReady(path.to_string()))?;
@@ -69,9 +73,10 @@ impl PreparedModel {
                             .as_ref()
                             .clone()
                             .try_map_textures(|path| {
-                                ready_handle::<Image>(server, path.asset_path())
-                                    .map(TextureLink::Image)
+                                path.resolve(&textures, |path| ready_handle::<Image>(server, path))
                             })?
+                            .with_file(None)
+                            .with_params(None)
                     }
                     None => Material3D::gltf_default(),
                 };
@@ -83,12 +88,29 @@ impl PreparedModel {
             }
             meshes.push(primitives);
         }
-        Ok(Self {
+        let prepared = Self {
             model,
             handle,
             meshes,
             skins,
-        })
+        };
+        prepared.check_default(world)?;
+        Ok(prepared)
+    }
+
+    fn check_default(&self, world: &World) -> Result<(), SceneError> {
+        let Some(default) = world.get_resource::<crate::DefaultMaterial>() else {
+            return Ok(());
+        };
+        let blended = self
+            .meshes
+            .iter()
+            .flatten()
+            .any(|mesh| mesh.material.alpha_mode == crate::AlphaMode::Blend);
+        let server = world
+            .get_resource::<AssetServer>()
+            .ok_or(SceneError::UnknownMaterialHandle(default.0.id()))?;
+        crate::prepared_meshes::check_mesh_material(server, &server.assets(), default.0, blended)
     }
 
     fn check_target(&self, path: &ModelPath, world: &World) -> Result<(), SceneError> {
@@ -123,7 +145,7 @@ impl PreparedModel {
                 return Err(SceneError::PreparedModelMismatch(path.to_string()));
             }
         }
-        Ok(())
+        self.check_default(world)
     }
 
     pub(crate) fn animated(&self) -> bool {

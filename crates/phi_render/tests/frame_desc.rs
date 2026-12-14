@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use phi_core::{App, Color, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
+use phi_core::{App, Color, Entity, Quat, Time, Transform2D, Transform3D, Vec2, Vec3, World};
 use phi_render::{
     Camera2DDesc, Camera3DDesc, FrameDesc, MeshInstanceDesc, PointLightDesc, SpriteDesc, SunDesc,
 };
@@ -21,6 +21,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         position: Vec2::new(3.0, -2.0),
         half_height: 7.0,
         clear_color: Color::rgb(0.1, 0.2, 0.3),
+        layers: Default::default(),
     };
     let camera_3d = Camera3D {
         position: Vec3::new(1.0, 2.0, 3.0),
@@ -29,6 +30,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
         fov_y_degrees: 50.0,
         near: 0.2,
         far: 300.0,
+        layers: Default::default(),
     };
     let sun = DirectionalLight {
         direction: Vec3::new(0.0, -1.0, 0.0),
@@ -70,6 +72,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     assert_eq!(
         frame.camera_2d,
         Camera2DDesc {
+            layer_mask: Default::default(),
             position: camera_2d.position,
             half_height: camera_2d.half_height,
             clear_color: camera_2d.clear_color,
@@ -78,6 +81,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     assert_eq!(
         frame.camera_3d,
         Camera3DDesc {
+            layer_mask: Default::default(),
             position: camera_3d.position,
             target: camera_3d.target,
             up: camera_3d.up,
@@ -128,12 +132,13 @@ fn a_world_with_no_cameras_no_sun_no_environment_and_no_settings_gives_the_defau
     assert!(frame.ui.texts.is_empty());
 }
 
-fn spawn_sprite(world: &mut World, transform: Option<Transform2D>, sprite: Sprite2D) {
+fn spawn_sprite(world: &mut World, transform: Option<Transform2D>, sprite: Sprite2D) -> Entity {
     let entity = world.spawn();
     world.insert_component(entity, sprite);
     if let Some(transform) = transform {
         world.insert_component(entity, transform);
     }
+    entity
 }
 
 #[test]
@@ -153,8 +158,8 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         shape: Shape2D::Diamond,
         ..Default::default()
     };
-    spawn_sprite(&mut world, Some(high), glow);
-    spawn_sprite(&mut world, Some(low), plain);
+    let high_entity = spawn_sprite(&mut world, Some(high), glow);
+    let low_entity = spawn_sprite(&mut world, Some(low), plain);
     spawn_sprite(
         &mut world,
         Some(Transform2D::default()),
@@ -167,7 +172,9 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
 
     let frame = FrameDesc::extract(&world);
 
-    let desc = |transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+    let desc = |entity, transform: Transform2D, sprite: Sprite2D| SpriteDesc {
+        entity: Some(entity),
+        layer_bit: 1,
         transform,
         shape: sprite.shape,
         color: sprite.color,
@@ -176,7 +183,10 @@ fn the_frame_has_the_visible_sprites_with_a_position_from_the_lowest_z() {
         region: sprite.region,
         filter: sprite.filter,
     };
-    assert_eq!(frame.sprites, vec![desc(low, plain), desc(high, glow)]);
+    assert_eq!(
+        frame.sprites,
+        vec![desc(low_entity, low, plain), desc(high_entity, high, glow)]
+    );
 }
 
 #[test]
@@ -237,6 +247,8 @@ fn the_frame_has_the_visible_meshes_with_a_position() {
     assert_eq!(
         frame.meshes,
         vec![MeshInstanceDesc {
+            entity: Some(shown),
+            layer_bit: 1,
             mesh: phi_scene::MeshSource3D::Shape(MeshShape3D::Cylinder),
             transform: transform.matrix(),
             material: mesh.material,

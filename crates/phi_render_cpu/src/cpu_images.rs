@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use phi_asset::{Assets, Handle};
 use phi_render::SpriteDesc;
-use phi_scene::Image;
+use phi_scene::{Image, ImageRegion};
 
 use crate::{linear_region::LinearRegion, CpuRenderError};
 
@@ -44,7 +44,7 @@ impl CpuImages {
         assets: &Assets<Image>,
         sprite: &SpriteDesc,
     ) -> Result<Option<&LinearRegion>, CpuRenderError> {
-        let Some(handle) = sprite.image else {
+        let Some(handle) = sprite.image.and_then(phi_scene::TextureLink::image_handle) else {
             return Ok(None);
         };
         let (Some(image), Some(version)) = (assets.get(handle), assets.version(handle)) else {
@@ -53,6 +53,33 @@ impl CpuImages {
         let Some(region) = sprite.pixel_region(image) else {
             return Ok(None);
         };
+        self.cached_region(handle, image, version, region).map(Some)
+    }
+
+    pub fn full_region(
+        &mut self,
+        assets: &Assets<Image>,
+        handle: Handle<Image>,
+    ) -> Result<Option<&LinearRegion>, CpuRenderError> {
+        let (Some(image), Some(version)) = (assets.get(handle), assets.version(handle)) else {
+            return Ok(None);
+        };
+        let region = ImageRegion {
+            x: 0,
+            y: 0,
+            width: image.width(),
+            height: image.height(),
+        };
+        self.cached_region(handle, image, version, region).map(Some)
+    }
+
+    fn cached_region(
+        &mut self,
+        handle: Handle<Image>,
+        image: &Arc<Image>,
+        version: u32,
+        region: ImageRegion,
+    ) -> Result<&LinearRegion, CpuRenderError> {
         let cache = match self.images.entry(handle) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::btree_map::Entry::Vacant(entry) => {
@@ -76,7 +103,7 @@ impl CpuImages {
             }),
         };
         entry.used = true;
-        Ok(Some(&entry.pixels))
+        Ok(&entry.pixels)
     }
 }
 
@@ -107,11 +134,13 @@ mod tests {
         let assets = server.assets::<Image>();
         let mut images = CpuImages::default();
         let mut sprite = SpriteDesc {
+            entity: None,
+            layer_bit: 1,
             transform: Transform2D::default(),
             shape: Shape2D::Quad,
             color: Color::WHITE,
             emissive: 1.0,
-            image: Some(handle),
+            image: Some(phi_scene::TextureLink::Image(handle)),
             region: None,
             filter: ImageFilter::Smooth,
         };

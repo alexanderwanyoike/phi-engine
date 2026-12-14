@@ -38,11 +38,11 @@ fn visit_nodes_at<Node, Error>(
     Ok(())
 }
 
-/// Visits entity nodes but leaves prefab references for placement checks.
-pub(crate) fn visit_scene_entities<Error>(
+/// Visits all scene nodes, including model and prefab placements.
+pub(crate) fn visit_scene_nodes<Error>(
     nodes: &[SceneNode],
     prefix: &str,
-    mut check: impl FnMut(&EntityNode, &str) -> Result<(), Error>,
+    check: impl FnMut(&SceneNode, &str) -> Result<(), Error>,
 ) -> Result<(), Error> {
     visit_nodes_at(
         nodes,
@@ -51,11 +51,20 @@ pub(crate) fn visit_scene_entities<Error>(
             node.as_entity()
                 .map_or(&[], |entity| entity.children.as_slice())
         },
-        |node, path| {
-            if let Some(entity) = node.as_entity() {
-                check(entity, path)?;
-            }
-            Ok(())
-        },
+        check,
     )
+}
+
+/// Visits entity nodes but leaves prefab references for placement checks.
+pub(crate) fn visit_scene_entities<Error>(
+    nodes: &[SceneNode],
+    prefix: &str,
+    mut check: impl FnMut(&EntityNode, &str) -> Result<(), Error>,
+) -> Result<(), Error> {
+    visit_scene_nodes(nodes, prefix, |node, path| {
+        if let Some(entity) = node.as_entity() {
+            check(entity, path)?;
+        }
+        Ok(())
+    })
 }

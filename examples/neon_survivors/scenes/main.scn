@@ -1,9 +1,10 @@
 {
-  "version": 3,
+  "version": 19,
   "camera2d": {
     "position": [0.0, 0.0],
     "half_height": 11.5,
-    "clear_color": { "r": 0.021, "g": 0.025, "b": 0.056, "a": 1.0 }
+    "clear_color": { "r": 0.021, "g": 0.025, "b": 0.056, "a": 1.0 },
+    "layers": ["default"]
   },
   "entities": [
     {
@@ -22,6 +23,19 @@
           "props": { "speed": 7.8, "dashSpeed": 22.0, "maxHp": 5 }
         },
         { "component": "PlayerHud", "props": {} }
+      ],
+      "children": [
+        {
+          "name": "MinimapPlayerIcon",
+          "view_layer": "minimap",
+          "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1.4, 1.4], "z": 2 },
+          "sprite2d": {
+            "color": { "r": 0.1, "g": 0.9, "b": 1.0, "a": 1.0 },
+            "emissive": 1.0,
+            "shape": "circle",
+            "visible": true
+          }
+        }
       ]
     },
     {
@@ -2325,6 +2339,16 @@
         "emissive": 1.2,
         "shape": "quad",
         "visible": true
+      }
+    },
+    {
+      "name": "MinimapCamera",
+      "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
+      "texture_camera2d": {
+        "target": "minimap",
+        "half_height": 20,
+        "layers": ["default", "minimap"],
+        "clear_color": { "r": 0.016, "g": 0.024, "b": 0.04, "a": 1.0 }
       }
     }
   ]

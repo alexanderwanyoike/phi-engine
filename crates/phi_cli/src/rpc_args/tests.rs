@@ -1,0 +1,142 @@
+use super::*;
+
+#[test]
+fn render_stats_command_uses_the_rpc_method() {
+    assert_eq!(
+        rpc_request("render-stats", None).ok(),
+        Some(("render.stats", json!({})))
+    );
+    assert!(rpc_request("render-stats", Some("extra")).is_err());
+}
+
+#[test]
+fn render_textures_command_uses_the_rpc_method() {
+    assert_eq!(
+        rpc_command("render-textures", &[]).unwrap(),
+        ("render.textures", json!({}))
+    );
+    assert!(rpc_command("render-textures", &["extra"]).is_err());
+}
+
+#[test]
+fn capture_command_can_select_a_named_texture() {
+    for (args, params) in [
+        (vec![], json!({})),
+        (vec!["main.png"], json!({"file_name":"main.png"})),
+        (
+            vec!["--render-texture=--map"],
+            json!({"render_texture":"--map"}),
+        ),
+        (
+            vec!["--render-texture=map"],
+            json!({"render_texture":"map"}),
+        ),
+        (
+            vec!["--render-texture", "map"],
+            json!({"render_texture":"map"}),
+        ),
+        (
+            vec!["map.png", "--render-texture", "map"],
+            json!({"file_name":"map.png","render_texture":"map"}),
+        ),
+        (
+            vec!["--render-texture", "map", "map.png"],
+            json!({"file_name":"map.png","render_texture":"map"}),
+        ),
+    ] {
+        assert_eq!(
+            rpc_command("capture", &args).unwrap(),
+            ("render.capture", params)
+        );
+    }
+    for args in [
+        vec!["--render-texture"],
+        vec!["--render-texture", ""],
+        vec!["--render-texture="],
+        vec!["--render-texture=map", "--render-texture", "other"],
+        vec!["--render-texture", "--other"],
+        vec!["--render-texture", "map", "--render-texture", "other"],
+        vec!["map.png", "other.png"],
+        vec!["--other", "map"],
+    ] {
+        assert!(rpc_command("capture", &args).is_err(), "{args:?}");
+    }
+}
+
+#[test]
+fn graphics_commands_use_the_graphics_rpc_methods() {
+    assert_eq!(
+        rpc_request("graphics", None).ok(),
+        Some(("render.graphics", json!({})))
+    );
+    assert_eq!(
+        rpc_request("set-graphics", Some(r#"{"fxaa":true,"msaa":1}"#)).ok(),
+        Some(("render.set_graphics", json!({"fxaa": true, "msaa": 1})))
+    );
+    assert!(rpc_request("graphics", Some("extra")).is_err());
+    assert!(rpc_request("set-graphics", Some("[]")).is_err());
+    assert!(rpc_request("set-graphics", None).is_err());
+}
+
+#[test]
+fn the_display_commands_change_the_display_settings() {
+    assert_eq!(
+        rpc_request("vsync", Some("off")).ok(),
+        Some(("render.set_display", json!({ "vsync": false })))
+    );
+    assert_eq!(
+        rpc_request("vsync", Some("on")).ok(),
+        Some(("render.set_display", json!({ "vsync": true })))
+    );
+    assert_eq!(
+        rpc_request("frame-limit", Some("120")).ok(),
+        Some(("render.set_display", json!({ "frame_limit": 120 })))
+    );
+}
+
+#[test]
+fn the_fog_command_changes_the_fog_density() {
+    assert_eq!(
+        rpc_request("fog", Some("0.04")).ok(),
+        Some(("render.environment", json!({ "fog_density": 0.04_f32 })))
+    );
+    assert!(rpc_request("fog", Some("thick")).is_err());
+    assert!(rpc_request("fog", None).is_err());
+}
+
+#[test]
+fn the_window_mode_command_changes_the_window_mode() {
+    for mode in ["windowed", "borderless", "fullscreen"] {
+        assert_eq!(
+            rpc_request("window-mode", Some(mode)).ok(),
+            Some(("render.set_display", json!({ "window_mode": mode })))
+        );
+    }
+    assert!(rpc_request("window-mode", Some("maximized")).is_err());
+    assert!(rpc_request("window-mode", None).is_err());
+}
+
+#[test]
+fn a_display_command_without_a_correct_value_is_not_a_request() {
+    assert!(rpc_request("vsync", Some("maybe")).is_err());
+    assert!(rpc_request("vsync", None).is_err());
+    assert!(rpc_request("frame-limit", Some("fast")).is_err());
+}
+
+#[test]
+fn the_project_option_can_come_after_the_command() {
+    let args: Vec<String> = ["state", "--project", "game"].map(String::from).to_vec();
+    let (project_dir, rest) = split_project(&args).unwrap();
+    assert_eq!(project_dir, Path::new("game"));
+    assert_eq!(rest, ["state"]);
+}
+
+#[test]
+fn the_project_option_needs_one_value() {
+    let without_value: Vec<String> = ["state", "--project"].map(String::from).to_vec();
+    assert!(split_project(&without_value).is_err());
+    let twice: Vec<String> = ["--project", "a", "state", "--project", "b"]
+        .map(String::from)
+        .to_vec();
+    assert!(split_project(&twice).is_err());
+}

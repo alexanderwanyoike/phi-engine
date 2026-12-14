@@ -3,6 +3,7 @@ use phi_render::Msaa;
 use super::DEPTH_FORMAT;
 
 pub(super) struct SceneAttachments {
+    pub(super) sample_depth: bool,
     pub(super) samples: Msaa,
     pub(super) depth: wgpu::TextureView,
     multisample: Option<wgpu::TextureView>,
@@ -14,6 +15,7 @@ impl SceneAttachments {
         size: (u32, u32),
         format: wgpu::TextureFormat,
         samples: Msaa,
+        sample_depth: bool,
     ) -> Self {
         let texture = |label, format| {
             device
@@ -28,7 +30,12 @@ impl SceneAttachments {
                     sample_count: u32::from(samples),
                     dimension: wgpu::TextureDimension::D2,
                     format,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    usage: if sample_depth && format == DEPTH_FORMAT {
+                        wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING
+                    } else {
+                        wgpu::TextureUsages::RENDER_ATTACHMENT
+                    },
                     view_formats: &[],
                 })
                 .create_view(&Default::default())
@@ -37,6 +44,7 @@ impl SceneAttachments {
         // attachment only when it needs a hardware resolve into the main texture.
         Self {
             samples,
+            sample_depth,
             depth: texture("phi_depth_3d", DEPTH_FORMAT),
             multisample: (samples == Msaa::X4).then(|| texture("phi_scene_msaa", format)),
         }

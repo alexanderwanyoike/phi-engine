@@ -13,6 +13,7 @@ pub enum ElementKind {
     Choice,
     Bar,
     Icon,
+    Image,
     Spacer,
 }
 
@@ -44,6 +45,7 @@ impl fmt::Display for ElementKind {
             Self::Choice => "choice",
             Self::Bar => "bar",
             Self::Icon => "icon",
+            Self::Image => "image",
             Self::Spacer => "spacer",
         };
         f.write_str(name)

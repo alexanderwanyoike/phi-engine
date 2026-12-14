@@ -12,6 +12,7 @@ export type { Element } from './Element';
 export type { Group } from './Group';
 export { Icon, type IconOptions } from './Icon';
 export type { IconShape } from './IconShape';
+export { Image, type ImageOptions } from './Image';
 export { Layer, type LayerOptions } from './Layer';
 export { Row } from './Row';
 export { Settings } from './Settings';

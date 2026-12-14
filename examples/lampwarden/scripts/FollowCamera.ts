@@ -30,7 +30,7 @@ export class FollowCamera extends Component {
   override onUpdate(dt: number): void {
     this.target = this.target.lerp(this.desiredTarget(), 1 - Math.exp(-this.response * dt));
     const position = this.target.add(new Vector3(0, this.height, this.distance));
-    Camera.set3D(position, this.target, this.fieldOfView);
+    Camera.set3D(position, this.target, { fovDegrees: this.fieldOfView });
   }
 
   private desiredTarget(): Vector3 {

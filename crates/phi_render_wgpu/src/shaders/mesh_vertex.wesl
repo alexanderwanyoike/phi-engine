@@ -3,7 +3,8 @@
 struct MeshVertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(11) uv: vec2<f32>,
+    @location(10) color: vec4<f32>,
+    @location(11) uv_smooth_normal: vec4<f32>,
     @if(skinned) @location(14) joints: vec4<u32>,
     @if(skinned) @location(15) weights: vec4<f32>,
 };
@@ -16,6 +17,7 @@ struct SkinIn {
 struct MeshWorld {
     position: vec3<f32>,
     normal: vec3<f32>,
+    smooth_normal: vec3<f32>,
 };
 
 @if(skinned && full_level)
@@ -70,7 +72,18 @@ fn world_normal(normal: vec3<f32>, basis: mat3x3<f32>) -> vec3<f32> {
 }
 
 
-fn mesh_world(position: vec3<f32>, normal: vec3<f32>, model: mat4x4<f32>, skin: SkinIn) -> MeshWorld {
+// Octahedral decoding from Cigolle et al., JCGT 2014.
+fn decode_smooth_normal(encoded: vec2<f32>) -> vec3<f32> {
+    let z = 1.0 - abs(encoded.x) - abs(encoded.y);
+    var xy = encoded;
+    if z < 0.0 {
+        let sign_xy = select(vec2<f32>(-1.0), vec2<f32>(1.0), xy >= vec2<f32>(0.0));
+        xy = (vec2<f32>(1.0) - abs(xy.yx)) * sign_xy;
+    }
+    return normalize(vec3<f32>(xy, z));
+}
+
+fn mesh_world(position: vec3<f32>, normal: vec3<f32>, smooth_normal: vec3<f32>, model: mat4x4<f32>, skin: SkinIn) -> MeshWorld {
     @if(skinned)
     let world = skin.weights.x * joint_matrices[skin.joints.x]
         + skin.weights.y * joint_matrices[skin.joints.y]
@@ -79,5 +92,9 @@ fn mesh_world(position: vec3<f32>, normal: vec3<f32>, model: mat4x4<f32>, skin: 
     @if(!skinned)
     let world = model;
     let basis = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz);
-    return MeshWorld((world * vec4<f32>(position, 1.0)).xyz, world_normal(normal, basis));
+    return MeshWorld(
+        (world * vec4<f32>(position, 1.0)).xyz,
+        world_normal(normal, basis),
+        world_normal(smooth_normal, basis),
+    );
 }

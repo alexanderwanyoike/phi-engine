@@ -1,0 +1,57 @@
+use phi_asset::{AssetError, AssetKind, AssetPath};
+
+/// Desktop WESL or the validated variants for the current browser level.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct GameShaderSource {
+    path: AssetPath,
+    #[cfg(not(target_arch = "wasm32"))]
+    source: String,
+    #[cfg(target_arch = "wasm32")]
+    variants: std::collections::BTreeMap<String, serde_json::Value>,
+}
+
+impl GameShaderSource {
+    pub(crate) fn is_shader_file(path: &AssetPath) -> bool {
+        path.kind() == Ok(AssetKind::Shader) && path.label().is_none()
+    }
+
+    /// The browser reader supplies all uses in one asset load.
+    pub fn from_bytes(path: &AssetPath, bytes: &[u8]) -> Result<Self, AssetError> {
+        if !Self::is_shader_file(path) {
+            return Err(AssetError::WrongType {
+                path: path.to_string(),
+            });
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let source = std::str::from_utf8(bytes).map_err(|error| AssetError::Parse {
+            path: path.to_string(),
+            kind: AssetKind::Shader,
+            cause: error.to_string(),
+        })?;
+        Ok(Self {
+            path: path.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
+            source: source.to_owned(),
+            #[cfg(target_arch = "wasm32")]
+            variants: serde_json::from_slice(bytes).map_err(|cause| AssetError::Parse {
+                path: path.to_string(),
+                kind: AssetKind::Shader,
+                cause: cause.to_string(),
+            })?,
+        })
+    }
+
+    pub fn path(&self) -> &AssetPath {
+        &self.path
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn variant(&self, name: &str) -> Option<&serde_json::Value> {
+        self.variants.get(name)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+}

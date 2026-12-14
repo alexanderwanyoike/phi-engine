@@ -30,14 +30,14 @@ impl UiDrawList {
                 let mut layer = DrawLayer {
                     layer: id,
                     order: props.order,
-                    shapes: Vec::new(),
+                    graphics: Vec::new(),
                     texts: Vec::new(),
                 };
                 add_element(tree, layout, id, scale, &mut layer);
                 let ring = focus
                     .filter(|&focused| tree.layer_of(focused) == Some(id))
                     .and_then(|focused| focus_ring(tree, layout, focused, scale));
-                layer.shapes.extend(ring);
+                layer.graphics.extend(ring.map(crate::UiGraphic::Shape));
                 layer
             })
             .collect();
@@ -49,29 +49,28 @@ impl UiDrawList {
 
 /// Adds the shapes and the text of an element and then of its children, so that children draw over their parent.
 fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, layer: &mut DrawLayer) {
-    let shapes = &mut layer.shapes;
     let (Some(element), Some(rect)) = (tree.get(id), layout.rect(id)) else {
         return;
     };
     match &element.props {
         ElementProps::Row(container) | ElementProps::Column(container) => {
             if let Some(color) = container.background {
-                shapes.push(rounded(rect, color, container.corner_radius * scale));
+                layer.push_shape(rounded(rect, color, container.corner_radius * scale));
             }
         }
-        ElementProps::Button(button) => shapes.push(rounded(
+        ElementProps::Button(button) => layer.push_shape(rounded(
             rect,
             button.background,
             button.corner_radius * scale,
         )),
         ElementProps::Toggle(toggle) => {
-            shapes.push(rounded(
+            layer.push_shape(rounded(
                 rect,
                 toggle.background,
                 toggle.corner_radius * scale,
             ));
             if let Some(part) = layout.part(id) {
-                shapes.push(UiShape {
+                layer.push_shape(UiShape {
                     kind: ShapeKind::Outline {
                         width: BOX_EDGE * scale,
                     },
@@ -80,7 +79,7 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                     corner_radius: BOX_EDGE * scale,
                 });
                 if toggle.value {
-                    shapes.push(flat(
+                    layer.push_shape(flat(
                         ShapeKind::Check,
                         check_mark(part, scale),
                         toggle.color,
@@ -89,20 +88,20 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
             }
         }
         ElementProps::Slider(slider) => {
-            shapes.push(rounded(
+            layer.push_shape(rounded(
                 rect,
                 slider.background,
                 slider.corner_radius * scale,
             ));
             if let Some(part) = layout.part(id) {
                 let [track, fill, thumb] = slider_shapes(part, slider.fraction(), scale);
-                shapes.push(rounded(track, slider.track, track.height / 2.0));
-                shapes.push(rounded(fill, slider.color, fill.height / 2.0));
-                shapes.push(flat(ShapeKind::Circle, thumb, slider.color));
+                layer.push_shape(rounded(track, slider.track, track.height / 2.0));
+                layer.push_shape(rounded(fill, slider.color, fill.height / 2.0));
+                layer.push_shape(flat(ShapeKind::Circle, thumb, slider.color));
             }
         }
         ElementProps::Choice(choice) => {
-            shapes.push(rounded(
+            layer.push_shape(rounded(
                 rect,
                 choice.background,
                 choice.corner_radius * scale,
@@ -110,10 +109,10 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
             if let (Some(part), Some(option)) = (layout.part(id), layout.text(id)) {
                 let [left, right] = choice_arrows(part, scale);
                 if choice.has_previous() {
-                    shapes.push(flat(ShapeKind::ArrowLeft, left, choice.color));
+                    layer.push_shape(flat(ShapeKind::ArrowLeft, left, choice.color));
                 }
                 if choice.has_next() {
-                    shapes.push(flat(ShapeKind::ArrowRight, right, choice.color));
+                    layer.push_shape(flat(ShapeKind::ArrowRight, right, choice.color));
                 }
                 let (width, height) = shaped_size(option);
                 layer.texts.push(UiTextArea {
@@ -134,10 +133,19 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                 width: (rect.width * value).round(),
                 ..rect
             };
-            shapes.push(flat(ShapeKind::Rect, rect, bar.track));
-            shapes.push(flat(ShapeKind::Rect, filled, bar.fill));
+            layer.push_shape(flat(ShapeKind::Rect, rect, bar.track));
+            layer.push_shape(flat(ShapeKind::Rect, filled, bar.fill));
         }
-        ElementProps::Icon(icon) => shapes.push(flat(shape_kind(icon.shape), rect, icon.color)),
+        ElementProps::Icon(icon) => {
+            layer.push_shape(flat(shape_kind(icon.shape), rect, icon.color))
+        }
+        ElementProps::Image(image) => {
+            layer.graphics.push(crate::UiGraphic::Image(crate::UiImage {
+                source: image.source,
+                rect,
+                tint: image.tint,
+            }))
+        }
         ElementProps::Text(text) => layer.texts.push(UiTextArea {
             element: id,
             rect,

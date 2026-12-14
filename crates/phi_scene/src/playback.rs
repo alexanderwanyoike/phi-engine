@@ -86,25 +86,32 @@ impl Playback {
         }
 
         // Bevy AnimationTransitions::play starts the old main at its effective weight.
-        let mut remaining = 1.0;
-        for fade in self.fading.iter().rev() {
-            fade.take_weight(&mut remaining, 1.0);
-        }
-        self.fading.retain(|fade| match (&fade.playing, incoming) {
+        let matches_incoming = |playing: &Option<PlayingClip>| match (playing, incoming) {
             (Some(playing), Some(incoming)) => {
-                playing.clip != incoming.clip || playing.name != incoming.name
+                playing.clip == incoming.clip && playing.name == incoming.name
             }
-            (None, None) => false,
-            _ => true,
-        });
+            (None, None) => true,
+            _ => false,
+        };
+        let replay = incoming.is_some() && matches_incoming(&old);
+        let mut remaining = 1.0;
+        let mut replay_weight = 0.0;
+        for fade in self.fading.iter().rev() {
+            let weight = fade.take_weight(&mut remaining, 1.0);
+            // Finished replays share the end pose. Keep its previous weight.
+            if replay && matches_incoming(&fade.playing) {
+                replay_weight += weight;
+            }
+        }
+        self.fading.retain(|fade| !matches_incoming(&fade.playing));
+        let weight = (remaining + replay_weight).min(1.0);
         let outgoing = match old {
             Some(old) => Some(Some(old)),
             None if self.fades_with_nothing => Some(None),
             None => None,
         };
-        if let Some(outgoing) = outgoing.filter(|_| remaining > 0.0) {
-            self.fading
-                .push(FadingClip::new(outgoing, remaining, seconds));
+        if let Some(outgoing) = outgoing.filter(|_| weight > 0.0) {
+            self.fading.push(FadingClip::new(outgoing, weight, seconds));
         }
         for fade in &mut self.fading {
             fade.reset_weight_history();

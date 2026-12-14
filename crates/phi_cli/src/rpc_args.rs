@@ -1,0 +1,110 @@
+use std::path::Path;
+
+use phi_engine::render::{RenderPreference, WindowMode};
+use serde_json::json;
+
+use crate::{animation_rpc, capture_rpc, rpc_request_error::RpcRequestError};
+
+/// Separates `--project <dir>` from the other arguments of `phi rpc`.
+pub(crate) fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
+    let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
+    let Some(index) = rest.iter().position(|&arg| arg == "--project") else {
+        return Ok((Path::new("."), rest));
+    };
+    let dir = match rest.get(index + 1) {
+        Some(&dir) if !dir.starts_with("--") => dir,
+        _ => return Err("--project needs a folder".to_string()),
+    };
+    rest.drain(index..=index + 1);
+    if rest.contains(&"--project") {
+        return Err("give --project only one time".to_string());
+    }
+    Ok((Path::new(dir), rest))
+}
+
+/// Returns the RPC method and parameters for a `phi rpc` command.
+fn rpc_request(
+    cmd: &str,
+    arg: Option<&str>,
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    let number = |default: f32| arg.and_then(|s| s.parse::<f32>().ok()).unwrap_or(default);
+    use RpcRequestError::InvalidArguments;
+    Ok(match cmd {
+        "state" => ("engine.state", json!({})),
+        "list" => ("scene.list", json!({})),
+        "export" => ("scene.export", json!({})),
+        "bloom" => (
+            "render.post_process",
+            json!({ "bloom_intensity": number(0.55) }),
+        ),
+        "saturation" => ("render.post_process", json!({ "saturation": number(1.25) })),
+        "fog" => {
+            let density: f32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
+            ("render.environment", json!({ "fog_density": density }))
+        }
+        "vsync" => {
+            let vsync = match arg.ok_or(InvalidArguments)? {
+                "on" => true,
+                "off" => false,
+                _ => return Err(InvalidArguments),
+            };
+            ("render.set_display", json!({ "vsync": vsync }))
+        }
+        "window-mode" => {
+            let mode: WindowMode = serde_json::from_value(json!(arg.ok_or(InvalidArguments)?))
+                .map_err(|_| InvalidArguments)?;
+            ("render.set_display", json!({ "window_mode": mode }))
+        }
+        "render-stats" if arg.is_none() => ("render.stats", json!({})),
+        "render-textures" if arg.is_none() => ("render.textures", json!({})),
+        "graphics" if arg.is_none() => ("render.graphics", json!({})),
+        "set-graphics" => {
+            let patch: serde_json::Value =
+                serde_json::from_str(arg.ok_or(RpcRequestError::MissingGraphics)?)?;
+            if !patch.is_object() {
+                return Err(RpcRequestError::GraphicsObject);
+            }
+            ("render.set_graphics", patch)
+        }
+        "render-level" => (
+            "render.level",
+            match arg {
+                Some(value) => {
+                    json!({ "level": value.parse::<RenderPreference>().map_err(|_| InvalidArguments)? })
+                }
+                None => json!({}),
+            },
+        ),
+        "frame-limit" => {
+            let limit: u32 = arg
+                .ok_or(InvalidArguments)?
+                .parse()
+                .map_err(|_| InvalidArguments)?;
+            ("render.set_display", json!({ "frame_limit": limit }))
+        }
+        "step" => {
+            let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
+            ("playtest.step", json!({ "count": count }))
+        }
+        _ => return Err(InvalidArguments),
+    })
+}
+
+pub(crate) fn rpc_command(
+    command: &str,
+    args: &[&str],
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    match command {
+        "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
+            animation_rpc::request(command, args)
+        }
+        "capture" => capture_rpc::request(args),
+        _ => rpc_request(command, args.first().copied()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

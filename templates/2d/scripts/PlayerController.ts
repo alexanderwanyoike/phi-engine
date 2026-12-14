@@ -30,6 +30,6 @@ export class PlayerController extends Component {
     if (Input.action('action', Press.WasPressed)) {
       Audio.play('assets/sounds/shoot.wav');
     }
-    Camera.set2D(this.transform2d.x * 0.5, this.transform2d.y * 0.5, 11.0);
+    Camera.set2D(this.transform2d.x * 0.5, this.transform2d.y * 0.5, { halfHeight: 11 });
   }
 }

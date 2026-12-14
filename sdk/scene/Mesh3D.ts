@@ -1,3 +1,8 @@
+import type { Mesh3DOptions } from './Mesh3DOptions';
+import type { TextureMapping } from './TextureMapping';
+import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
+import type { MaterialTexture } from '../render/MaterialTexture';
+import { copyTextureLink } from '../render/TextureLink';
 import type { MeshPath } from '../assets/MeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
@@ -5,22 +10,6 @@ import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
 export type AlphaMode = 'opaque' | 'mask' | 'blend';
-
-export type Mesh3DOptions = Partial<
-  Pick<
-    Mesh3D,
-    | 'albedo'
-    | 'metallic'
-    | 'roughness'
-    | 'emissive'
-    | 'emissiveStrength'
-    | 'alphaMode'
-    | 'alphaCutoff'
-    | 'doubleSided'
-    | 'visible'
-  >
-> &
-  ({ shape?: MeshShape3D; mesh?: never } | { mesh: MeshPath; shape?: never });
 
 export class Mesh3D {
   declare private readonly engineDataBrand: void;
@@ -32,6 +21,7 @@ export class Mesh3D {
   }
 
   set shape(value: MeshShape3D) {
+    if (this.shape !== value) this.clearTextures();
     this.source = { shape: value };
   }
 
@@ -40,6 +30,7 @@ export class Mesh3D {
   }
 
   set mesh(value: MeshPath) {
+    if (this.mesh !== value) this.clearTextures();
     this.source = { mesh: value };
   }
 
@@ -51,6 +42,53 @@ export class Mesh3D {
   /** @internal */
   set [MeshSource](value: MeshSourceWire) {
     this.source = value;
+  }
+
+  private baseColorLink: MaterialTexture | null = null;
+
+  private emissiveLink: MaterialTexture | null = null;
+
+  private mapping: TextureMapping = 'mesh';
+
+  get baseColorTexture(): MaterialTexture | null {
+    return this.baseColorLink;
+  }
+
+  set baseColorTexture(value: MaterialTexture | null) {
+    this.baseColorLink =
+      value === null
+        ? null
+        : copyTextureLink<'material'>('Mesh3D.baseColorTexture', value, checkMaterialTexturePath);
+  }
+
+  get emissiveTexture(): MaterialTexture | null {
+    return this.emissiveLink;
+  }
+
+  set emissiveTexture(value: MaterialTexture | null) {
+    this.emissiveLink =
+      value === null
+        ? null
+        : copyTextureLink<'material'>('Mesh3D.emissiveTexture', value, checkMaterialTexturePath);
+  }
+
+  get textureMapping(): TextureMapping {
+    return this.mapping;
+  }
+
+  set textureMapping(value: TextureMapping) {
+    if (value !== 'mesh' && value !== 'screen') {
+      throw new Error(
+        `Mesh3D.textureMapping needs mesh or screen, such as mesh. It got ${String(value)}.`,
+      );
+    }
+    this.mapping = value;
+  }
+
+  private clearTextures(): void {
+    this.baseColorLink = null;
+    this.emissiveLink = null;
+    this.mapping = 'mesh';
   }
 
   public albedo: Color;
@@ -97,5 +135,8 @@ export class Mesh3D {
     this.alphaCutoff = init?.alphaCutoff ?? 0.5;
     this.doubleSided = init?.doubleSided ?? false;
     this.visible = init?.visible ?? true;
+    this.baseColorTexture = init?.baseColorTexture ?? null;
+    this.emissiveTexture = init?.emissiveTexture ?? null;
+    this.textureMapping = init?.textureMapping === undefined ? 'mesh' : init.textureMapping;
   }
 }

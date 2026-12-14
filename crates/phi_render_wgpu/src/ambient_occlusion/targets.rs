@@ -1,10 +1,13 @@
 use super::{AoCompute, DEPTH_FORMAT, EDGE_FORMAT, FLOAT_FORMAT, NORMAL_FORMAT};
 use wgpu::{BindingResource, TextureUsages as Usage};
 
-pub(super) struct AoTargets {
+pub(super) struct PrepassTargets {
     pub(super) size: (u32, u32),
     pub(super) depth: wgpu::TextureView,
     pub(super) normals: wgpu::TextureView,
+}
+
+pub(super) struct AoTargets {
     pub(super) depth_group: wgpu::BindGroup,
     pub(super) visibility_group: wgpu::BindGroup,
     pub(super) denoise_group: wgpu::BindGroup,
@@ -54,8 +57,8 @@ fn group(
     })
 }
 
-impl AoTargets {
-    pub(super) fn new(device: &wgpu::Device, compute: &AoCompute, size: (u32, u32)) -> Self {
+impl PrepassTargets {
+    pub(super) fn new(device: &wgpu::Device, size: (u32, u32)) -> Self {
         let render = |format| {
             texture(
                 device,
@@ -66,6 +69,21 @@ impl AoTargets {
             )
             .create_view(&Default::default())
         };
+        Self {
+            size,
+            depth: render(DEPTH_FORMAT),
+            normals: render(NORMAL_FORMAT),
+        }
+    }
+}
+
+impl AoTargets {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        compute: &AoCompute,
+        prepass: &PrepassTargets,
+    ) -> Self {
+        let size = prepass.size;
         let storage = |format| {
             texture(
                 device,
@@ -76,8 +94,7 @@ impl AoTargets {
             )
             .create_view(&Default::default())
         };
-        let depth = render(DEPTH_FORMAT);
-        let normals = render(NORMAL_FORMAT);
+
         // Each depth workgroup fills a 16x16 block, including its four lower mips.
         let padded = (size.0.div_ceil(16) * 16, size.1.div_ceil(16) * 16);
         let mips = texture(
@@ -101,7 +118,7 @@ impl AoTargets {
         let edges = storage(EDGE_FORMAT);
         let output = storage(FLOAT_FORMAT);
 
-        let mut depth_resources = vec![BindingResource::TextureView(&depth)];
+        let mut depth_resources = vec![BindingResource::TextureView(&prepass.depth)];
         depth_resources.extend(mip_views.iter().map(BindingResource::TextureView));
         depth_resources.push(compute.view.as_entire_binding());
         let depth_group = group(device, &compute.depth.layout, &depth_resources);
@@ -110,7 +127,7 @@ impl AoTargets {
             &compute.visibility.layout,
             &[
                 BindingResource::TextureView(&all_mips),
-                BindingResource::TextureView(&normals),
+                BindingResource::TextureView(&prepass.normals),
                 BindingResource::TextureView(&noisy),
                 BindingResource::TextureView(&edges),
                 compute.view.as_entire_binding(),
@@ -126,9 +143,6 @@ impl AoTargets {
             ],
         );
         Self {
-            size,
-            depth,
-            normals,
             depth_group,
             visibility_group,
             denoise_group,
