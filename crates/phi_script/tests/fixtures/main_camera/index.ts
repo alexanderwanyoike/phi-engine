@@ -30,6 +30,13 @@ class MainCameraProbe extends Component {
       refuses(() => Camera.set2D(99, 99, options as unknown as Camera2DOptions), 'Camera.set2D');
       refuses(() => Camera.set3D(Vector3.Zero, Vector3.Up, options as unknown as Camera3DOptions), 'Camera.set3D');
     }
+    refuses(() => Camera.set2D(0, 0, { halfHeight: 0.1 }), '0.5');
+    for (const fovDegrees of [14, 111, 170]) {
+      refuses(() => Camera.set3D(Vector3.Zero, Vector3.Up, { fovDegrees }), '15');
+      refuses(() => Camera.set3D(Vector3.Zero, Vector3.Up, { fovDegrees }), '110');
+    }
+    Camera.set2D(0, 0, { halfHeight: 0.5 });
+    for (const fovDegrees of [15, 110]) Camera.set3D(Vector3.Zero, Vector3.Up, { fovDegrees });
     Camera.set2D(4, 5, { halfHeight: 8, layers: ['minimap'] });
     Camera.set3D(new Vector3(10, 20, 30), new Vector3(0, 0, -4), {
       fovDegrees: 80, layers: ['portal'],
