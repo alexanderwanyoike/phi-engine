@@ -1,5 +1,8 @@
 use phi_core::App;
-use phi_render::{headless_capture_size, FrameDesc, RenderLevel, RenderSettings, ViewCamera};
+use phi_render::{
+    headless_capture_size, FrameDesc, RenderLevel, RenderSettings, TextureCameraKind, ViewCamera,
+    ViewSkip,
+};
 use phi_ui::UiViewport;
 use serde_json::{json, Value};
 
@@ -25,33 +28,74 @@ impl RpcDispatcher {
             .map(|texture| {
                 let (width, height) = texture.pixel_size(output);
                 let aspect = width as f32 / height as f32;
-                let cameras: Vec<_> = frame
+                let views = frame
                     .views
                     .iter()
                     .filter(|view| view.target == texture.id)
-                    .filter_map(|view| {
-                        let kind = match view.camera {
-                            ViewCamera::TwoD(_) => "2d",
-                            ViewCamera::ThreeD(camera) if camera.projection(aspect).is_ok() => "3d",
-                            ViewCamera::ThreeD(_) => return None,
+                    .map(|view| {
+                        let (kind, reason) = match view.camera {
+                            ViewCamera::TwoD(_) => (TextureCameraKind::TwoD, None),
+                            ViewCamera::ThreeD(camera) => (
+                                TextureCameraKind::ThreeD,
+                                camera.projection(aspect).err().map(ViewSkip::from),
+                            ),
                         };
-                        Some(json!({
-                            "id": view.entity.to_u64(),
-                            "name": frame.texture_entity_names.get(&view.entity),
-                            "order": view.order,
+                        (view.order, view.entity, kind, reason)
+                    });
+                let skipped = frame
+                    .skipped_views
+                    .iter()
+                    .filter(|view| view.target == texture.id)
+                    .map(|view| (view.order, view.entity, view.kind, Some(view.reason)));
+                let mut ordered: Vec<_> = views.chain(skipped).collect();
+                ordered.sort_by_key(|(order, entity, ..)| (*order, entity.to_u64()));
+                let drawn = level != RenderLevel::Basic
+                    && ordered.iter().any(|(_, _, _, reason)| reason.is_none());
+                let cameras: Vec<_> = ordered
+                    .into_iter()
+                    .map(|(order, entity, kind, reason)| {
+                        let kind = match kind {
+                            TextureCameraKind::TwoD => "2d",
+                            TextureCameraKind::ThreeD => "3d",
+                        };
+                        json!({
+                            "id": entity.to_u64(),
+                            "name": frame.texture_entity_names.get(&entity),
+                            "order": order,
                             "kind": kind,
-                        }))
+                            "active": reason != Some(ViewSkip::Inactive),
+                            "state": camera_state(reason, level),
+                        })
                     })
                     .collect();
                 json!({
                     "name": texture.name,
                     "width": width,
                     "height": height,
-                    "drawn": level != RenderLevel::Basic && !cameras.is_empty(),
+                    "drawn": drawn,
                     "cameras": cameras,
                 })
             })
             .collect();
         Ok(json!({ "level": level, "textures": textures }))
+    }
+}
+
+fn camera_state(reason: Option<ViewSkip>, level: RenderLevel) -> &'static str {
+    match reason {
+        Some(ViewSkip::Inactive) => "inactive",
+        Some(ViewSkip::MissingTransform2D | ViewSkip::MissingTransform3D) => "missing_transform",
+        Some(ViewSkip::InvalidAxes) => "invalid_axes",
+        Some(ViewSkip::InvalidPlane | ViewSkip::CameraSide | ViewSkip::OutsideFrustum) => {
+            "bad_clip_plane"
+        }
+        Some(
+            ViewSkip::InvalidProjection
+            | ViewSkip::ClipDistances
+            | ViewSkip::FieldOfView
+            | ViewSkip::HalfHeight,
+        ) => "bad_projection",
+        None if level == RenderLevel::Basic => "unsupported",
+        None => "drawing",
     }
 }

@@ -289,7 +289,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "render_textures",
             "rpcMethod": "render.textures",
-            "description": "List the render textures, their sizes in pixels, cameras in draw order and whether they draw at the current level.",
+            "description": "List the render textures, their pixel sizes and all cameras in draw order. Each camera gives its active flag and draw or skip state. An empty camera list means no camera targets the texture.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
