@@ -1182,7 +1182,11 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 
 ### Animation data
 
-Protocol 30 sends an animator state with the model path on each new animated model root. Rust also sends the current animator state each phase, the live target path IDs when they change, and the available clip names, lengths and track IDs when asset versions change. The catalog includes the last good clips during a reload and after a failed reload. The scripts use the catalog and the instance targets at the start of the phase to check `play()` before queuing the `play_animation` command. As for other normal state changes, the command runs before deferred tree changes of that phase. Rust validates it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+Protocol 30 sends the animator state and model path for each new animated model root. Rust sends the current animator state each phase. It sends the live target path IDs when they change. When asset versions change, Rust sends the available clip names, lengths and track IDs. The catalog includes the last good clips during a reload and after a failed reload.
+
+Protocol 33 adds animation layers. The animator state lists `layers` from bottom to top. Each layer has a name, bones, weight and clip state. The catalog gives the node names of each model in `bones`. Scripts send `set_animation_layer` and `stop_animation`. The `layer` field of `play_animation` is `null` for the base.
+
+Scripts check `play()` against the catalog and instance targets from the start of the phase before they queue `play_animation`. The command runs before deferred tree changes in that phase. Rust checks it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
 ### Render view data
 
