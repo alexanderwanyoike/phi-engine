@@ -6,7 +6,7 @@ import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
-import type { MaterialTexture } from '../render/TextureLink';
+import type { MaterialTexture } from '../render/MaterialTexture';
 import type { Color } from '../math/Color';
 import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';

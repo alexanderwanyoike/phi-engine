@@ -1,7 +1,8 @@
 import type { Mesh3DOptions } from './Mesh3DOptions';
 import type { TextureMapping } from './TextureMapping';
 import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
-import { copyTextureLink, type MaterialTexture } from '../render/TextureLink';
+import type { MaterialTexture } from '../render/MaterialTexture';
+import { copyTextureLink } from '../render/TextureLink';
 import type { MeshPath } from '../assets/MeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';

@@ -3,18 +3,10 @@ import type { ImagePath } from '../assets/ImagePath';
 import type { TexturePath } from '../assets/TexturePath';
 import { checkRenderTextureName } from '../runtime/ViewNames';
 import type { RenderTextureName } from './RenderTextureName';
-
-/** An image path or a render texture of this project. Materials also accept model image labels. */
-type TextureSource<K extends 'image' | 'material'> = [
-  K extends 'material' ? TexturePath : ImagePath,
-  { readonly renderTexture: RenderTextureName },
-][number];
+import type { TextureSource } from './TextureSource';
 
 /** An image file or a render texture for a sprite or interface image. */
 export type TextureLink = TextureSource<'image'>;
-
-/** A material map can also use an image inside a model. */
-export type MaterialTexture = TextureSource<'material'>;
 
 /** @internal */
 export interface RenderTextureWire {
