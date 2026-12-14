@@ -400,7 +400,7 @@ mesh.alphaMode = "blend";
 
 The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
 
-The `baseColorTexture` and `emissiveTexture` properties take a `TextureLink<'material'>` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
+The `baseColorTexture` and `emissiveTexture` properties take a `MaterialTexture` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
 A scene file can set a game material and parameter overrides for a mesh. Script changes to the mesh factors, maps or source keep those values.
 
@@ -586,7 +586,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
-| `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer` and their types, including `ClipPlane`, `RenderTextureName`, `ViewLayerName` and `TextureLink` |
+| `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer` and their types, including `ClipPlane`, `RenderTextureName`, `ViewLayerName` and `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 ### Image sprites
@@ -857,9 +857,17 @@ const portalLayer: ViewLayerName = 'portal';
 
 A name that does not occur in the project gives a TypeScript error. During a game phase, a wrong name gives an error with the known names. Before the first phase, TypeScript checks the names and the SDK checks their form. The engine checks the names in commands.
 
-Use `TextureLink` for a sprite or interface image. It accepts an image file or a named render texture. The material form, `TextureLink<'material'>`, also accepts model image labels.
+Use `TextureLink` for a sprite or interface image. It accepts an image file or a named render texture. The material form, `MaterialTexture`, also accepts model image labels.
+
+```ts
+import type { MaterialTexture } from 'phi-engine/render';
+
+const feed: MaterialTexture = { renderTexture: 'map' };
+```
 
 ### Texture cameras and view layers
+
+The clear colours and clip plane are read-only snapshots. To change them, assign a complete colour or plane.
 
 Use `get(TextureCamera3D)`, `get(TextureCamera2D)` and `get(ViewLayer)` to read and change the data on an entity. Use `ViewLayer.name` for its layer. An entity without a ViewLayer draws on the default layer. The camera `layers` property takes `'all'` or a list of view layer names. An empty list draws no meshes or sprites.
 
@@ -903,7 +911,8 @@ export class FollowMap extends Component {
 }
 ```
 
-The old numeric third argument still sets the half-height or field of view. Without a layer option, the camera keeps its mask. Main camera half-height has a minimum of 0.5. Its field of view is from 15 to 110 degrees.
+Give an options object as the third argument. For example, use `Camera.set3D(position, target, { fovDegrees: 50 })`.
+A number or an out-of-range lens value gives an error before the camera changes. Without a layer option, the camera keeps its mask. Main camera half-height has a minimum of 0.5. Its field of view is from 15 to 110 degrees.
 
 A portal view can read the main camera and turn its texture camera to the far portal. `Quaternion.inverse()` gives the inverse of a unit rotation.
 
@@ -1179,7 +1188,7 @@ Protocol 30 sends an animator state with the model path on each new animated mod
 
 Protocol 34 sends texture cameras, view layer names and material and sprite texture links in the entity and prefab snapshots. The spawn and sync commands use the same fields. Rust finds the project target IDs and masks before it changes an entity. An invalid target or view layer refuses the command and keeps the previous data.
 
-Each step sends the two main cameras and the project view names in `views`. Scripts check the names during the phase. Main camera commands use the scene command bus and accept an optional layer selection.
+Each step sends the main camera limits, both cameras and the project view names in `views`. Scripts check the names during the phase. Main camera commands use the scene command bus and accept an optional layer selection.
 
 ### Script Protocol Version
 
