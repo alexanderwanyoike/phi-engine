@@ -6,7 +6,7 @@ import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
 import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
-import type { TextureLink } from '../render/TextureLink';
+import type { MaterialTexture } from '../render/TextureLink';
 import type { Color } from '../math/Color';
 import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
@@ -329,7 +329,7 @@ export class EntityValues {
     }
   }
 
-  private readTextureLink(link: TextureLink<'material'> | null): void {
+  private readTextureLink(link: MaterialTexture | null): void {
     if (typeof link === 'object' && link !== null) {
       this.read(true);
       this.read(link.renderTexture);

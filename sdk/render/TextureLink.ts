@@ -5,10 +5,16 @@ import { checkRenderTextureName } from '../runtime/ViewNames';
 import type { RenderTextureName } from './RenderTextureName';
 
 /** An image path or a render texture of this project. Materials also accept model image labels. */
-export type TextureLink<K extends 'image' | 'material' = 'image'> = [
+type TextureSource<K extends 'image' | 'material'> = [
   K extends 'material' ? TexturePath : ImagePath,
   { readonly renderTexture: RenderTextureName },
 ][number];
+
+/** An image file or a render texture for a sprite or interface image. */
+export type TextureLink = TextureSource<'image'>;
+
+/** A material map can also use an image inside a model. */
+export type MaterialTexture = TextureSource<'material'>;
 
 /** @internal */
 export interface RenderTextureWire {
@@ -28,9 +34,9 @@ function nonemptyString(value: unknown): boolean {
 /** @internal */
 export function copyTextureLink<K extends 'image' | 'material'>(
   property: string,
-  source: TextureLink<K>,
+  source: TextureSource<K>,
   checkPath = checkImagePath,
-): TextureLink<K> {
+): TextureSource<K> {
   if (typeof source === 'string') {
     checkPath(property, source);
     return source;
@@ -46,7 +52,7 @@ export function copyTextureLink<K extends 'image' | 'material'>(
 
 /** @internal */
 export function wireTextureLink<K extends 'image' | 'material'>(
-  source: TextureLink<K>,
+  source: TextureSource<K>,
 ): TextureLinkWire<K> {
   return typeof source === 'string' ? source : { render_texture: source.renderTexture };
 }
@@ -54,6 +60,6 @@ export function wireTextureLink<K extends 'image' | 'material'>(
 /** @internal */
 export function textureLinkFromWire<K extends 'image' | 'material'>(
   source: TextureLinkWire<K>,
-): TextureLink<K> {
+): TextureSource<K> {
   return typeof source === 'string' ? source : { renderTexture: source.render_texture };
 }

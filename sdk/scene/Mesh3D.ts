@@ -1,7 +1,7 @@
 import type { Mesh3DOptions } from './Mesh3DOptions';
 import type { TextureMapping } from './TextureMapping';
 import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
-import { copyTextureLink, type TextureLink } from '../render/TextureLink';
+import { copyTextureLink, type MaterialTexture } from '../render/TextureLink';
 import type { MeshPath } from '../assets/MeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
@@ -43,28 +43,28 @@ export class Mesh3D {
     this.source = value;
   }
 
-  private baseColorLink: TextureLink<'material'> | null = null;
+  private baseColorLink: MaterialTexture | null = null;
 
-  private emissiveLink: TextureLink<'material'> | null = null;
+  private emissiveLink: MaterialTexture | null = null;
 
   private mapping: TextureMapping = 'mesh';
 
-  get baseColorTexture(): TextureLink<'material'> | null {
+  get baseColorTexture(): MaterialTexture | null {
     return this.baseColorLink;
   }
 
-  set baseColorTexture(value: TextureLink<'material'> | null) {
+  set baseColorTexture(value: MaterialTexture | null) {
     this.baseColorLink =
       value === null
         ? null
         : copyTextureLink<'material'>('Mesh3D.baseColorTexture', value, checkMaterialTexturePath);
   }
 
-  get emissiveTexture(): TextureLink<'material'> | null {
+  get emissiveTexture(): MaterialTexture | null {
     return this.emissiveLink;
   }
 
-  set emissiveTexture(value: TextureLink<'material'> | null) {
+  set emissiveTexture(value: MaterialTexture | null) {
     this.emissiveLink =
       value === null
         ? null
