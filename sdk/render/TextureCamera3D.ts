@@ -69,12 +69,12 @@ export class TextureCamera3D {
       'TextureCamera3D.fovDegrees',
       init.fovDegrees === undefined ? 50 : init.fovDegrees,
     );
-    this.nearDistance = positiveCameraNumber(
-      'TextureCamera3D.near',
-      init.near === undefined ? 0.1 : init.near,
-      0.1,
-    );
-    this.farDistance = checkFar(init.far === undefined ? 200 : init.far, this.nearDistance);
+    const { near = 0.1, far = 200 } = init;
+    this.nearDistance =
+      init.far === undefined
+        ? checkNear(near, far)
+        : positiveCameraNumber('TextureCamera3D.near', near, 0.1);
+    this.farDistance = checkFar(far, this.nearDistance);
     this.clearValue = checkClear(init.clear === undefined ? 'sky' : init.clear);
     this.plane = checkPlane(init.clipPlane ?? null);
   }
