@@ -87,6 +87,15 @@ fn agents_list_and_capture_a_named_texture_with_the_mcp_tools() {
     let file = std::fs::read(capture["saved_path"].as_str().unwrap()).unwrap();
     assert!(file.starts_with(b"\x89PNG\r\n\x1a\n"));
 
+    let named = payload(call(
+        &mut server,
+        &mut app,
+        "render_capture_viewport",
+        json!({"render_texture":"map"}),
+    ));
+    assert_eq!(named["saved_path"], capture["saved_path"]);
+    assert!(!folder.join(".phi/captures/viewport.png").exists());
+
     let unknown = call(
         &mut server,
         &mut app,
