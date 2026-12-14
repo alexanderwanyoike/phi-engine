@@ -231,7 +231,8 @@ Use a named texture in either material map. For example, these fields on a cube 
 
 The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh. Use `screen` to sample both maps at the fragment pixel position divided by the size of the view that draws the mesh. The texture and the view can have different sizes. Render textures use a linear filter and clamp at the edges.
 
-Lights do not change the emissive term. A black base colour does not remove PBR specular reflections. Use an unlit surface shader when a portal must show only the camera view. The materials and shaders cards add these shaders.
+**Tech Debt.** A portal with a black base and an emissive render texture still reflects ambient light and sky light.
+Use an unlit game shader when a portal must show only the camera view.
 
 A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
 
