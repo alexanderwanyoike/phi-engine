@@ -155,21 +155,35 @@ impl GameNames {
             }
             text.push_str(";\n");
         }
-        push_model_names(&mut text, "clips", &self.clips);
-        push_model_names(&mut text, "bones", &self.bones);
+        let clips = self
+            .clips
+            .iter()
+            .map(|(model, names)| (model, names.iter()));
+        push_model_names(&mut text, "clips", clips);
+        let bones = self
+            .bones
+            .iter()
+            .map(|(model, names)| (model, names.iter()));
+        push_model_names(&mut text, "bones", bones);
         text.push_str(FOOTER);
         text
     }
 }
 
 /// Writes a map from each model path to a union of its names.
-fn push_model_names<'a, N>(text: &mut String, kind: &str, models: &'a BTreeMap<String, N>)
-where
-    &'a N: IntoIterator<Item = &'a String>,
+///
+/// The models come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
+/// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
+fn push_model_names<'a, N>(
+    text: &mut String,
+    kind: &str,
+    models: impl ExactSizeIterator<Item = (&'a String, N)>,
+) where
+    N: Iterator<Item = &'a String>,
 {
     text.push_str("    ");
     text.push_str(kind);
-    if models.is_empty() {
+    if models.len() == 0 {
         text.push_str(": Record<never, never>;\n");
         return;
     }
@@ -223,6 +237,30 @@ mod tests {
         )
         .unwrap()
         .to_typescript()
+    }
+
+    /// The same impl as `objc2::rc::Retained`, so the Linux build finds the E0275 of macOS.
+    struct Retained<T>(T);
+
+    impl<'a, T> IntoIterator for &'a Retained<T>
+    where
+        &'a T: IntoIterator,
+    {
+        type Item = <&'a T as IntoIterator>::Item;
+        type IntoIter = <&'a T as IntoIterator>::IntoIter;
+
+        fn into_iter(self) -> Self::IntoIter {
+            (&self.0).into_iter()
+        }
+    }
+
+    #[test]
+    fn the_names_file_builds_with_a_recursive_into_iterator_impl_in_the_crate() {
+        let wrapped = Retained(vec!["Idle".to_owned()]);
+        assert_eq!((&wrapped).into_iter().count(), 1);
+        let text = names(GAME, &["scenes/main.scn"]);
+        assert!(text.contains("    clips: Record<never, never>;"));
+        assert!(text.contains("    bones: Record<never, never>;"));
     }
 
     const GAME: &str = r#"
