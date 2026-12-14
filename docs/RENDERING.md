@@ -111,7 +111,7 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
                                 │
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
-│ Stage 5: Interface Pass (sRGB, after scene tone map)          │
+│ Stage 5: Interface Pass (sRGB, after scene tone map)           │
 │   Draws the graphics and text of each `UiDrawList` layer       │
 │   over the picture                                             │
 └────────────────────────────────────────────────────────────────┘
