@@ -17,6 +17,7 @@ dist/
 /tests/web/page/animation-build/
 /tests/web/page/portal-build/
 /tests/web/page/shader-build/
+/tests/web/page/layers-build/
 /tests/web/page/hooks/
 /tests/web/test-results/
 
