@@ -50,6 +50,16 @@ impl RpcDispatcher {
         if target.is_some() && preference == RenderPreference::Basic {
             return Err(CaptureError::BasicTexture.to_string());
         }
+        let file_name = match (args.file_name, args.render_texture.as_deref()) {
+            (Some(file), _) => file,
+            (None, None) => "viewport.png".to_owned(),
+            (None, Some(name)) if name.eq_ignore_ascii_case("viewport") => {
+                return Err(format!(
+                    "Give file_name for texture {name:?}. The main view uses viewport.png."
+                ));
+            }
+            (None, Some(name)) => format!("{name}.png"),
+        };
         let output = if target.is_some() {
             self.texture_output_size(app)
         } else {
@@ -76,12 +86,6 @@ impl RpcDispatcher {
             app.world.insert_resource(renderer.frame_stats());
             self.owns_render_info = true;
         }
-        let file_name = args.file_name.unwrap_or_else(|| {
-            format!(
-                "{}.png",
-                args.render_texture.as_deref().unwrap_or("viewport")
-            )
-        });
         let out_path = self
             .project
             .save_capture(&file_name, &png.bytes)

@@ -303,7 +303,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.png$", "description": "Defaults to viewport.png for the main view or <texture name>.png for a render texture. Give a file name if the texture name contains other characters." },
+                    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.png$", "description": "Defaults to viewport.png for the main view or <texture name>.png for a render texture. Give a file name if the texture name is viewport (in any letter case) or contains other characters." },
                     "render_texture": { "type": "string", "description": "Name from render_textures. Without this field, capture the main view." }
                 },
                 "additionalProperties": false
