@@ -17,7 +17,7 @@ use crate::{
         deserialize = "T: Deserialize<'de>, L: Deserialize<'de> + Default"
     )
 )]
-pub struct TextureCamera2DFields<T, L = LayerMask> {
+pub struct TextureCamera2D<T = RenderTextureId, L = LayerMask> {
     pub target: T,
     #[serde(default)]
     pub order: i32,
@@ -34,10 +34,8 @@ pub struct TextureCamera2DFields<T, L = LayerMask> {
     pub layers: L,
 }
 
-/// Live 2D texture camera.
-pub type TextureCamera2D = TextureCamera2DFields<RenderTextureId>;
 /// 2D texture camera in a scene or prefab file.
-pub type TextureCamera2DFile = TextureCamera2DFields<String, ViewLayerSelection>;
+pub type TextureCamera2DFile = TextureCamera2D<String, ViewLayerSelection>;
 
 fn half_height() -> f32 {
     Camera2D::default().half_height
@@ -47,9 +45,9 @@ fn clear_color() -> Color {
     Camera2D::default().clear_color
 }
 
-impl<T, L> TextureCamera2DFields<T, L> {
-    fn with_fields<U, M>(&self, target: U, layers: M) -> TextureCamera2DFields<U, M> {
-        TextureCamera2DFields {
+impl<T, L> TextureCamera2D<T, L> {
+    fn with_fields<U, M>(&self, target: U, layers: M) -> TextureCamera2D<U, M> {
+        TextureCamera2D {
             target,
             order: self.order,
             active: self.active,
