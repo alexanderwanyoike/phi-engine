@@ -13,13 +13,8 @@ use crate::capture_renderer::CaptureError;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CaptureArgs {
-    #[serde(default = "default_capture_name")]
-    file_name: String,
+    file_name: Option<String>,
     render_texture: Option<String>,
-}
-
-fn default_capture_name() -> String {
-    "viewport.png".to_string()
 }
 
 fn render_texture_id(app: &App, name: &str) -> Result<RenderTextureId, String> {
@@ -81,9 +76,15 @@ impl RpcDispatcher {
             app.world.insert_resource(renderer.frame_stats());
             self.owns_render_info = true;
         }
+        let file_name = args.file_name.unwrap_or_else(|| {
+            format!(
+                "{}.png",
+                args.render_texture.as_deref().unwrap_or("viewport")
+            )
+        });
         let out_path = self
             .project
-            .save_capture(&args.file_name, &png.bytes)
+            .save_capture(&file_name, &png.bytes)
             .map_err(|e| e.to_string())?;
         let mut result = json!({
             "saved_path": out_path,
