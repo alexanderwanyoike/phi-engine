@@ -351,6 +351,7 @@ fn an_image_reload_replaces_the_cached_material_group_on_both_gpu_levels() {
                 panic!("expected an image link")
             };
             let version = before.assets.images.version(handle).unwrap();
+            // The previous frame selects the per-frame asset check that must detect a reload.
             world.insert_resource(before.clone());
             let mut renderer =
                 HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
