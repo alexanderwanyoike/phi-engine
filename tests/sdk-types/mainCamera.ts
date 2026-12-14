@@ -3,7 +3,9 @@ import { Quaternion, Vector3 } from 'phi-engine/math';
 
 Camera.set2D(3, 4, { halfHeight: 12, layers: ['default', 'minimap'] });
 Camera.set3D(Vector3.Zero, new Vector3(0, 0, -1), { fovDegrees: 60, layers: ['portal'] });
+// @ts-expect-error The half-height belongs in the options.
 Camera.set2D(3, 4, 12);
+// @ts-expect-error The field of view belongs in the options.
 Camera.set3D(Vector3.Zero, new Vector3(0, 0, -1), 60);
 
 const eye = Camera.main3D;

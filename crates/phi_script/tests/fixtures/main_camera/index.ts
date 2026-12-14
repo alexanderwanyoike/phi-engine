@@ -26,7 +26,7 @@ class MainCameraProbe extends Component {
       }
       throw new Error(`${property} accepted invalid options.`);
     };
-    for (const options of ['bad', true, [], null, new Date(), { wrong: 50 }]) {
+    for (const options of [12, 'bad', true, [], null, new Date(), { wrong: 50 }]) {
       refuses(() => Camera.set2D(99, 99, options as unknown as Camera2DOptions), 'Camera.set2D');
       refuses(() => Camera.set3D(Vector3.Zero, Vector3.Up, options as unknown as Camera3DOptions), 'Camera.set3D');
     }
@@ -63,8 +63,8 @@ class MainCameraProbe extends Component {
       if (Camera.main3D.up.z !== 1 || Camera.main2D.clearColor.g !== 0.5) {
         throw new Error('The camera getters must read the current world state.');
       }
-      Camera.set2D(6, 7, 9);
-      Camera.set3D(new Vector3(5, 6, 7), new Vector3(0, 0, -1), 55);
+      Camera.set2D(6, 7, { halfHeight: 9 });
+      Camera.set3D(new Vector3(5, 6, 7), new Vector3(0, 0, -1), { fovDegrees: 55 });
     }
     if (this.updates === 3) Camera.set2D(6, 7, { layers: 'all' });
   }

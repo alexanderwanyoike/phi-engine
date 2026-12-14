@@ -8,7 +8,7 @@ use phi_scene::{
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 #[test]
-fn scripts_read_main_cameras_and_set_layers_without_changing_old_calls() {
+fn scripts_read_main_cameras_and_set_layers_and_keep_unspecified_fields() {
     let mut app = App::new();
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/main_camera/index.ts");
     app.add_plugin(ScenePlugin)
