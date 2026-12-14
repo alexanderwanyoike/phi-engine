@@ -3,7 +3,9 @@ use std::sync::Arc;
 use phi_asset::Handle;
 use phi_core::Transform3D;
 
-use crate::{prepared_models::PreparedModel, BonePathId, Mesh3D, ModelInstanceNode, Skin};
+use crate::{
+    prepared_models::PreparedModel, BonePathId, Mesh3D, ModelInstanceNode, Skin, ViewLayer,
+};
 
 pub(crate) struct ModelPlacementNode {
     pub parent_index: Option<usize>,
@@ -12,6 +14,7 @@ pub(crate) struct ModelPlacementNode {
     pub tag: Option<String>,
     pub transform: Transform3D,
     pub mesh: Option<Mesh3D>,
+    pub view_layer: Option<ViewLayer>,
     pub skin: Option<ModelPlacementSkin>,
     pub animation_path: Option<BonePathId>,
 }
@@ -25,6 +28,7 @@ pub(crate) struct ModelPlacementSkin {
 pub(crate) fn model_placement_nodes(
     prepared: &PreparedModel,
     instance: &ModelInstanceNode,
+    layer: Option<ViewLayer>,
 ) -> Vec<ModelPlacementNode> {
     let transform = instance
         .transform3d
@@ -37,6 +41,7 @@ pub(crate) fn model_placement_nodes(
         tag: instance.tag.clone(),
         transform,
         mesh: None,
+        view_layer: None,
         skin: None,
         animation_path: None,
     }];
@@ -60,6 +65,7 @@ pub(crate) fn model_placement_nodes(
                 [mesh] => Some(visible_mesh(*mesh)),
                 _ => None,
             },
+            view_layer: if primitives.len() == 1 { layer } else { None },
             skin: None,
             animation_path: prepared.animated().then_some(node.bone_path),
         });
@@ -78,6 +84,7 @@ pub(crate) fn model_placement_nodes(
                     tag: None,
                     transform: Transform3D::default(),
                     mesh: Some(visible_mesh(mesh)),
+                    view_layer: layer,
                     skin: None,
                     animation_path: None,
                 });

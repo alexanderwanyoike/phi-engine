@@ -19,6 +19,13 @@ declare module "phi-engine/game" {
     scenes:
       | "scenes/main.scn"
       | "scenes/title.scn";
+    renderTextures:
+      | "map"
+      | "portal-view";
+    viewLayers:
+      | "default"
+      | "minimap"
+      | "portal";
     layers:
       | "props"
       | "world";

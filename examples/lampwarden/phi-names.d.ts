@@ -22,6 +22,9 @@ declare module "phi-engine/game" {
       | "scenes/title.scn";
     layers:
       | "default";
+    renderTextures: never;
+    viewLayers:
+      | "default";
     prefabs: never;
     models: never;
     images: never;

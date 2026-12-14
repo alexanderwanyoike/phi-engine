@@ -1,12 +1,12 @@
-use std::collections::HashSet;
-
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::layer_names::{LayerNames, LayerNamesError};
+
 /// Layer names in bit order, from the first layer to the last.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
-pub struct CollisionLayerNames(Vec<String>);
+pub struct CollisionLayerNames(LayerNames);
 
 #[derive(Debug, thiserror::Error)]
 pub enum CollisionLayerNamesError {
@@ -20,41 +20,26 @@ pub enum CollisionLayerNamesError {
 
 impl CollisionLayerNames {
     pub fn new(names: Vec<String>) -> Result<Self, CollisionLayerNamesError> {
-        if names.is_empty() || names.len() > 32 {
-            return Err(CollisionLayerNamesError::Count);
-        }
-        let mut unique = HashSet::new();
-        for name in &names {
-            if name.trim().is_empty() {
-                return Err(CollisionLayerNamesError::EmptyName);
-            }
-            if !unique.insert(name) {
-                return Err(CollisionLayerNamesError::Duplicate(name.clone()));
-            }
-        }
-        Ok(Self(names))
+        LayerNames::new(names)
+            .map(Self)
+            .map_err(|error| match error {
+                LayerNamesError::Count => CollisionLayerNamesError::Count,
+                LayerNamesError::EmptyName => CollisionLayerNamesError::EmptyName,
+                LayerNamesError::Duplicate(name) => CollisionLayerNamesError::Duplicate(name),
+            })
     }
 
     pub fn names(&self) -> &[String] {
-        &self.0
+        self.0.names()
     }
 
     pub fn bit(&self, name: &str) -> Option<u32> {
-        let index = self.0.iter().position(|candidate| candidate == name)?;
-        1_u32.checked_shl(index as u32)
+        self.0.bit(name)
     }
 
     /// The bit mask for a list of names, or the first unknown name.
     pub fn bits<'a>(&self, names: &'a [String]) -> Result<u32, &'a str> {
-        names.iter().try_fold(0, |bits, name| {
-            self.bit(name).map(|bit| bits | bit).ok_or(name.as_str())
-        })
-    }
-}
-
-impl Default for CollisionLayerNames {
-    fn default() -> Self {
-        Self(vec!["default".to_owned()])
+        self.0.bits(names)
     }
 }
 

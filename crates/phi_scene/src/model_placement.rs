@@ -22,6 +22,7 @@ pub fn spawn_model(
     if let Some(parent) = parent.filter(|&parent| !world.is_alive(parent)) {
         return Err(HierarchyError::ParentNotFound(parent.to_u64()).into());
     }
+    instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
     let prepared = PreparedModels::new(world, [instance])?;
     let root = spawn_prepared_model(world, prepared.get(&instance.model), instance, parent)[0];
     propagate_transforms(world);
@@ -34,7 +35,10 @@ pub(crate) fn spawn_prepared_model(
     instance: &ModelInstanceNode,
     parent: Option<Entity>,
 ) -> Vec<Entity> {
-    let nodes = model_placement_nodes(prepared, instance);
+    let layer = instance
+        .resolve_view_layer(crate::view_layer_names(world), "model")
+        .expect("the prepared model view layer is valid");
+    let nodes = model_placement_nodes(prepared, instance, layer);
     let mut spawned = Vec::with_capacity(nodes.len());
     let mut skins = Vec::new();
     let mut bone_names = HashSet::new();
@@ -79,6 +83,9 @@ pub(crate) fn spawn_prepared_model(
         if let Some(mesh) = node.mesh {
             world.insert_component(entity, mesh);
         }
+        if let Some(layer) = node.view_layer {
+            world.insert_component(entity, layer);
+        }
         if let Some(skin) = node.skin {
             skins.push((entity, skin));
         }
@@ -106,6 +113,7 @@ pub(crate) fn spawn_prepared_model(
         spawned[0],
         ModelInstance {
             path: instance.model.clone(),
+            view_layer: layer,
             hidden: instance.hidden,
         },
     );

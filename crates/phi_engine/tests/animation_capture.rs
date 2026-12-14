@@ -20,6 +20,10 @@ mod posed_strip;
 use posed_strip::{glb, mesh as skin};
 
 fn animated_glb() -> Vec<u8> {
+    animated_glb_with_bend(std::f32::consts::FRAC_PI_2)
+}
+
+fn animated_glb_with_bend(angle: f32) -> Vec<u8> {
     let (mut root, mut bin) = skin::skinned_mesh();
     let bend = animation::add_animation(&mut root, Some("Bend"));
     animation::add_track(
@@ -33,7 +37,7 @@ fn animated_glb() -> Vec<u8> {
             times: &[0.0, 1.0],
             values: &[
                 Quat::IDENTITY.to_array(),
-                Quat::from_rotation_z(std::f32::consts::FRAC_PI_2).to_array(),
+                Quat::from_rotation_z(angle).to_array(),
             ],
         },
     );

@@ -63,6 +63,8 @@ cargo run -p phi_cli -- run examples/neon_survivors --rpc
 cargo run -p phi_cli -- rpc --project examples/neon_survivors state
 cargo run -p phi_cli -- rpc --project examples/neon_survivors bloom 0.65
 cargo run -p phi_cli -- rpc --project examples/neon_survivors capture live_frame.png
+cargo run -p phi_cli -- rpc --project examples/neon_survivors render-textures
+cargo run -p phi_cli -- rpc --project examples/neon_survivors capture minimap.png --render-texture minimap
 
 # Attach an MCP host directly to a running game window
 cargo run -p phi_cli -- rpc --project examples/neon_survivors mcp-bridge

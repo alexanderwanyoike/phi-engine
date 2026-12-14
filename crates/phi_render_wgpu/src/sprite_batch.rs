@@ -1,9 +1,8 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_asset::Handle;
 use phi_render::{FrameDesc, SpriteDesc};
-use phi_scene::{Image, ImageFilter};
+use phi_scene::{ImageFilter, LayerMask, TextureLink};
 
 pub(crate) const MAX_SPRITES: usize = 16_384;
 
@@ -40,7 +39,7 @@ impl SpriteInstance {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SpriteKind {
     Shape,
-    Image(Handle<Image>, ImageFilter),
+    Image(TextureLink, ImageFilter),
 }
 
 pub(crate) struct SpriteRun {
@@ -54,15 +53,26 @@ pub(crate) struct SpriteBatch {
 }
 
 impl SpriteBatch {
-    pub(crate) fn new(frame: &FrameDesc) -> Self {
+    pub(crate) fn new(
+        frame: &FrameDesc,
+        mask: LayerMask,
+        mut include: impl FnMut(usize, &SpriteDesc) -> bool,
+    ) -> Self {
         let mut batch = Self {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
             runs: Vec::new(),
         };
-        for sprite in frame.sprites.iter().take(MAX_SPRITES) {
+        for (_, sprite) in frame
+            .sprites
+            .iter()
+            .enumerate()
+            .filter(|(_, sprite)| mask.includes(sprite.layer_bit))
+            .filter(|(index, sprite)| include(*index, sprite))
+            .take(MAX_SPRITES)
+        {
             let (kind, uv_rect) = match sprite.image {
                 None => (SpriteKind::Shape, [0.0, 0.0, 1.0, 1.0]),
-                Some(handle) => {
+                Some(TextureLink::Image(handle)) => {
                     let Some(image) = frame.assets.images.get(handle) else {
                         continue;
                     };
@@ -77,8 +87,15 @@ impl SpriteBatch {
                         (region.x + region.width) as f32 / w,
                         (region.y + region.height) as f32 / h,
                     ];
-                    (SpriteKind::Image(handle, sprite.filter), uv)
+                    (
+                        SpriteKind::Image(TextureLink::Image(handle), sprite.filter),
+                        uv,
+                    )
                 }
+                Some(link @ TextureLink::Render(_)) if sprite.region.is_none() => {
+                    (SpriteKind::Image(link, sprite.filter), [0.0, 0.0, 1.0, 1.0])
+                }
+                Some(TextureLink::Render(_)) => continue,
             };
             let index = batch.instances.len() as u32;
             batch.instances.push(SpriteInstance::new(sprite, uv_rect));

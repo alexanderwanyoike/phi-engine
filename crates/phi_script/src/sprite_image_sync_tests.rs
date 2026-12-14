@@ -3,6 +3,8 @@ use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
 
 use super::*;
 use crate::wire_sprite2d::WireImageRegion;
+use crate::wire_texture_link::WireTextureLink;
+use phi_scene::TextureFileLink;
 
 #[test]
 fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
@@ -20,7 +22,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
     world.insert_component(
         entity,
         Sprite2D {
-            image: Some(handle),
+            image: Some(phi_scene::TextureLink::Image(handle)),
             region: Some(region),
             filter: ImageFilter::Pixelated,
             ..Default::default()
@@ -31,13 +33,20 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         emissive: 1.0,
         shape: Shape2D::Quad,
         visible: true,
-        image: Some("assets/images/test.png".to_owned()),
+        image: Some(WireTextureLink::Link(TextureFileLink::Image(
+            "assets/images/test.png".to_owned(),
+        ))),
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
-    apply_entity_components(&mut world, entity, None, Some(wire), None, None).unwrap();
+    WireRenderData {
+        sprite2d: Some(wire),
+        ..Default::default()
+    }
+    .apply(&mut world, entity, None, None)
+    .unwrap();
     let before = *world.get_component::<Sprite2D>(entity).unwrap();
-    assert_eq!(before.image, Some(handle));
+    assert_eq!(before.image, Some(phi_scene::TextureLink::Image(handle)));
     assert_eq!(before.region, Some(region));
     assert_eq!(before.filter, ImageFilter::Pixelated);
     assert_eq!(before.color, Color::rgba(0.5, 0.7, 0.8, 1.0));
@@ -47,13 +56,19 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         emissive: before.emissive,
         shape: Shape2D::Circle,
         visible: before.visible,
-        image: Some("assets/images/test.png".to_owned()),
+        image: Some(WireTextureLink::Link(TextureFileLink::Image(
+            "assets/images/test.png".to_owned(),
+        ))),
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
-    let error = apply_entity_components(&mut world, entity, None, Some(invalid), None, None)
-        .unwrap_err()
-        .to_string();
+    let error = WireRenderData {
+        sprite2d: Some(invalid),
+        ..Default::default()
+    }
+    .apply(&mut world, entity, None, None)
+    .unwrap_err()
+    .to_string();
     assert!(
         error.contains("quad") && error.contains(&entity.to_u64().to_string()),
         "{error}"
@@ -83,7 +98,7 @@ fn invalid_sprite_commands_leave_the_sprite_and_apply_later_commands() {
     world.insert_resource(server);
     let entity = world.spawn();
     let before = Sprite2D {
-        image: Some(handle),
+        image: Some(phi_scene::TextureLink::Image(handle)),
         ..Default::default()
     };
     world.insert_component(entity, before);
@@ -142,6 +157,7 @@ fn invalid_sprite_commands_leave_the_sprite_and_apply_later_commands() {
                     x: index as f32,
                     y: 1.0,
                     half_height: None,
+                    layers: None,
                 },
             ],
         );

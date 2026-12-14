@@ -57,6 +57,43 @@ async fn read_asset(paths: &BTreeSet<String>, path: &AssetPath) -> Result<Vec<u8
     if !paths.contains(file) {
         return Err(ReadError::Missing);
     }
+    if path.kind() == Ok(phi_asset::AssetKind::Shader) {
+        #[cfg(feature = "basic")]
+        return Ok(b"{}".to_vec());
+        #[cfg(not(feature = "basic"))]
+        return read_shaders(paths, file).await;
+    }
+    fetch(file).await
+}
+
+#[cfg(not(feature = "basic"))]
+async fn read_shaders(paths: &BTreeSet<String>, file: &str) -> Result<Vec<u8>, ReadError> {
+    let level = if cfg!(feature = "webgpu") {
+        phi_render::RenderLevel::Full
+    } else {
+        phi_render::RenderLevel::Standard
+    };
+    let metadata = crate::web_shader::index_path(file, level);
+    if !paths.contains(&metadata) {
+        return Err(ReadError::Missing);
+    }
+    let data = fetch(&metadata).await?;
+    let mut uses: std::collections::BTreeMap<String, serde_json::Map<String, serde_json::Value>> =
+        serde_json::from_slice(&data)
+            .map_err(|cause| ReadError::Io(format!("{metadata}: {cause}")))?;
+    for (usage, symbols) in &mut uses {
+        let path = crate::web_shader::source_path(file, usage, level);
+        if !paths.contains(&path) {
+            return Err(ReadError::Missing);
+        }
+        let text = String::from_utf8(fetch(&path).await?)
+            .map_err(|cause| ReadError::Io(format!("{path}: {cause}")))?;
+        symbols.insert("wgsl".into(), text.into());
+    }
+    serde_json::to_vec(&uses).map_err(|cause| ReadError::Io(cause.to_string()))
+}
+
+async fn fetch(file: &str) -> Result<Vec<u8>, ReadError> {
     let encoded = file
         .split('/')
         .map(|part| String::from(encode_uri_component(part)))

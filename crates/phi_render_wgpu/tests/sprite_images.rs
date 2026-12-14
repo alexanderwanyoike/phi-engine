@@ -80,7 +80,11 @@ fn a_pixelated_sprite_draws_the_selected_sheet_region_on_both_gpu_levels() {
 fn extraction_keeps_the_image_handle_region_and_filter() {
     let frame = frame();
     let sprite = &frame.sprites[0];
-    let handle = sprite.image.expect("an extracted image handle");
+    let handle = sprite
+        .image
+        .expect("an extracted image link")
+        .image_handle()
+        .unwrap();
     assert!(frame.assets.images.get(handle).is_some());
     assert_eq!(
         sprite.region,

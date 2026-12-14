@@ -1,8 +1,9 @@
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{io::Cursor, path::Path};
 
 use cosmic_text::SwashCache;
+use phi_asset::AssetPath;
 use phi_render::{CaptureCallback, FrameDesc, FrameStats, RenderInfo, RenderLevel, RgbaImage};
 use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
@@ -21,6 +22,7 @@ pub struct CpuRenderer {
     cache: SwashCache,
     stats: FrameStats,
     ui_status: UiStatus,
+    reported_materials: BTreeSet<AssetPath>,
 }
 
 impl CpuRenderer {
@@ -38,6 +40,7 @@ impl CpuRenderer {
                 adapter: "CPU".to_owned(),
             }),
             ui_status: UiStatus::default(),
+            reported_materials: BTreeSet::new(),
         })
     }
 
@@ -67,6 +70,17 @@ impl CpuRenderer {
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<(), CpuRenderError> {
+        let files = frame
+            .meshes
+            .iter()
+            .filter_map(|mesh| mesh.material.file)
+            .chain(frame.screen_effects.iter().copied());
+        for material in files.filter_map(|handle| frame.assets.materials.get(handle)) {
+            if !self.reported_materials.contains(material.path()) {
+                tracing::info!("Basic draws {} with its built-in values", material.path());
+                self.reported_materials.insert(material.path().clone());
+            }
+        }
         self.images.prepare(&frame.assets.images);
         if frame.meshes.is_empty() {
             scene_2d::draw(&mut self.scene, frame, &mut self.images)?;
@@ -91,14 +105,22 @@ impl CpuRenderer {
             scale,
             None,
         );
-        match ui_pass::draw(&mut self.picture, &frame.ui, fonts, &mut self.cache) {
+        match ui_pass::draw(
+            &mut self.picture,
+            &frame.ui,
+            fonts,
+            &mut self.cache,
+            &frame.assets.images,
+            &mut self.images,
+        ) {
             Ok(()) => self.ui_status.clear_text_error(),
-            Err(error) => {
+            Err(error @ (CpuRenderError::NoFonts | CpuRenderError::MissingText(_))) => {
                 let error = error.to_string();
                 if self.ui_status.report_text_error(&error) {
                     tracing::error!(%error, "The interface cannot draw its text");
                 }
             }
+            Err(error) => return Err(error),
         }
         Ok(())
     }
@@ -177,4 +199,49 @@ impl CpuRenderer {
 
 fn alloc_picture(width: u32, height: u32) -> Result<Pixmap, CpuRenderError> {
     Pixmap::new(width, height).ok_or(CpuRenderError::TargetSize { width, height })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_asset::{AssetServer, MemoryReader};
+    use phi_core::World;
+    use phi_render::RenderAssets;
+    use phi_scene::GameMaterialLoader;
+    use std::sync::Arc;
+
+    #[test]
+    fn basic_skips_screen_shaders_and_reports_each_file_once() {
+        let reader = MemoryReader::default();
+        reader
+            .insert(
+                "assets/tone.mat",
+                br#"{"kind":"screen","shader":"assets/tone.wesl"}"#.to_vec(),
+            )
+            .unwrap();
+        reader.insert("assets/tone.wesl", Vec::new()).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GameMaterialLoader);
+        let mut frame = FrameDesc::extract(&World::new());
+        let mut renderer = CpuRenderer::new(32, 32).unwrap();
+        renderer.render(&frame, None).unwrap();
+        let plain = renderer.rgba().to_vec();
+        let file = server.load("assets/tone.mat").unwrap();
+        server
+            .wait_ready(
+                &[AssetPath::new("assets/tone.mat").unwrap()],
+                Duration::from_secs(2),
+            )
+            .unwrap();
+        frame.screen_effects.push(file);
+        frame.assets = Arc::new(RenderAssets {
+            materials: server.assets(),
+            ..Default::default()
+        });
+        for _ in 0..2 {
+            renderer.render(&frame, None).unwrap();
+            assert_eq!(renderer.rgba(), plain);
+            assert_eq!(renderer.reported_materials.len(), 1);
+        }
+    }
 }

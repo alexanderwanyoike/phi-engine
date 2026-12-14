@@ -36,6 +36,10 @@ impl FrameRenderer for WindowedRenderer {
     fn stats(&self) -> FrameStats {
         self.frame_stats()
     }
+
+    fn material_states(&self) -> phi_render::MaterialStates {
+        WindowedRenderer::material_states(self)
+    }
 }
 
 #[cfg(test)]

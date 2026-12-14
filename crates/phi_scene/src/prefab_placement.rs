@@ -20,6 +20,24 @@ use crate::{
 
 #[derive(Debug, Error)]
 pub enum PrefabPlacementError {
+    #[error("prefab {path}: {source}")]
+    TextureLink {
+        path: String,
+        #[source]
+        source: crate::TextureLinkError,
+    },
+    #[error("prefab {path}: {source}")]
+    TextureCamera {
+        path: String,
+        #[source]
+        source: crate::TextureCameraError,
+    },
+    #[error("prefab {path}: {source}")]
+    ViewLayer {
+        path: String,
+        #[source]
+        source: crate::ViewLayerError,
+    },
     #[error("cannot place prefab {path}: {source}")]
     Lookup {
         path: String,
@@ -57,6 +75,45 @@ pub(crate) struct PreparedPrefab {
 }
 
 impl PreparedPrefab {
+    pub(crate) fn validate_texture_cameras(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), PrefabPlacementError> {
+        self.prefab
+            .validate_texture_cameras(textures)
+            .map_err(|source| PrefabPlacementError::TextureCamera {
+                path: self.path.as_str().to_owned(),
+                source,
+            })
+    }
+
+    pub(crate) fn validate_texture_links(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), PrefabPlacementError> {
+        let at = |source| PrefabPlacementError::TextureLink {
+            path: self.path.as_str().to_owned(),
+            source,
+        };
+        self.prefab.validate_texture_links(textures).map_err(at)?;
+        if let Some(root) = &self.root {
+            crate::texture_link::validate_texture_node(root, "root", textures).map_err(at)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_view_layers(
+        &self,
+        layers: &crate::ViewLayerNames,
+    ) -> Result<(), PrefabPlacementError> {
+        self.prefab
+            .validate_view_layers(layers)
+            .map_err(|source| PrefabPlacementError::ViewLayer {
+                path: self.path.as_str().to_owned(),
+                source,
+            })
+    }
+
     pub(crate) fn prepare_attachments(
         &mut self,
         models: &PreparedModels,
@@ -67,6 +124,21 @@ impl PreparedPrefab {
 
     pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         self.prefab.model_instances()
+    }
+
+    pub(crate) fn mesh_files(&self) -> impl Iterator<Item = &crate::MeshFile> {
+        self.prefab
+            .nodes()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, node)| {
+                let entity = if index == 0 {
+                    self.root.as_deref().or_else(|| node.node.as_entity())
+                } else {
+                    node.node.as_entity()
+                };
+                entity?.mesh3d.as_ref()
+            })
     }
 
     pub(crate) fn sprite_files(&self) -> impl Iterator<Item = (String, &SpriteFile)> {
@@ -123,9 +195,21 @@ pub fn spawn_prefab(
         .get_resource::<CollisionLayerNames>()
         .unwrap_or(&default_layers);
     let mut prepared = prepare_prefab(library, instance, Some(layers))?;
+    prepared.validate_texture_cameras(
+        world
+            .get_resource::<crate::RenderTextures>()
+            .unwrap_or(&crate::RenderTextures::default()),
+    )?;
+    prepared.validate_texture_links(
+        world
+            .get_resource::<crate::RenderTextures>()
+            .unwrap_or(&crate::RenderTextures::default()),
+    )?;
+    prepared.validate_view_layers(crate::view_layer_names(world))?;
     let paths = prepared.asset_paths();
     let images = PreparedImages::new(world, prepared.sprite_files(), &paths)?;
     let meshes = PreparedMeshes::new(world, paths)?;
+    meshes.check_materials(world, prepared.mesh_files())?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
     prepared.prepare_attachments(&models)?;
     Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])

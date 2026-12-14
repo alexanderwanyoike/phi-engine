@@ -55,3 +55,14 @@ jobs:
       - name: Publish the package to npm
         working-directory: sdk
         run: npm publish
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Make the GitHub release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Phi Engine $GITHUB_REF_NAME" --generate-notes

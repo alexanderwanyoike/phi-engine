@@ -1,3 +1,6 @@
+mod export;
+pub use export::export_scene;
+
 use std::collections::{BTreeSet, HashSet};
 
 use phi_asset::AssetPath;
@@ -6,8 +9,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::components::{Camera2D, Camera3D, DirectionalLight, PostProcessSettings};
-use crate::export_siblings::{export_siblings, validate_export_attachments};
+use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
+
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
@@ -19,7 +22,7 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, Environment, KeepTransform, PhysicsEvents, PrefabLibrary,
+    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
     PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
 };
 
@@ -29,6 +32,12 @@ pub struct SceneLoaded;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ScenePrepareError {
+    #[error(transparent)]
+    TextureLink(#[from] crate::TextureLinkError),
+    #[error(transparent)]
+    TextureCamera(#[from] crate::TextureCameraError),
+    #[error(transparent)]
+    ViewLayer(#[from] crate::ViewLayerError),
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),
     #[error(transparent)]
@@ -43,6 +52,8 @@ impl From<SceneError> for ScenePrepareError {
     fn from(error: SceneError) -> Self {
         match error {
             SceneError::SpriteAsset(source) => Self::Sprite(source),
+            SceneError::TextureLink(source) => Self::TextureLink(source),
+            SceneError::ViewLayer(source) => Self::ViewLayer(source),
             source => Self::Assets(source),
         }
     }
@@ -57,13 +68,13 @@ impl From<SceneError> for ScenePrepareError {
 pub struct SceneDocument {
     pub version: u32,
     #[serde(default)]
-    pub camera2d: Camera2D,
+    pub camera2d: Camera2DFile,
     #[serde(default)]
-    pub camera3d: Camera3D,
+    pub camera3d: Camera3DFile,
     #[serde(default)]
     pub directional_light: DirectionalLight,
-    #[serde(default)]
-    pub environment: Environment,
+    #[serde(skip_deserializing)]
+    pub environment: EnvironmentFile,
     #[serde(default)]
     pub post_process: PostProcessSettings,
     /// The roots, each with its children nested.
@@ -84,6 +95,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
+        let environment = EnvironmentFile::take_from(&mut scene).map_err(D::Error::custom)?;
         let nodes = scene
             .as_object_mut()
             .and_then(|object| object.remove("entities"));
@@ -92,6 +104,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
             .map_err(|error| {
                 D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
             })?;
+        doc.environment = environment;
         if let Some(nodes) = nodes {
             let nodes: Vec<Value> = read_at(nodes, "entities").map_err(D::Error::custom)?;
             doc.entities = nodes
@@ -106,38 +119,6 @@ impl<'de> Deserialize<'de> for SceneDocument {
     }
 }
 
-/// Writes the live scene, including mesh asset paths.
-/// # Errors
-/// Returns an error if a mesh handle does not name a primitive, or if a live bone attachment
-/// cannot be represented by the scene file.
-pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
-    validate_export_attachments(world)?;
-    Ok(SceneDocument {
-        version: SCENE_VERSION,
-        camera2d: world
-            .get_resource::<Camera2D>()
-            .copied()
-            .unwrap_or_default(),
-        camera3d: world
-            .get_resource::<Camera3D>()
-            .copied()
-            .unwrap_or_default(),
-        directional_light: world
-            .get_resource::<DirectionalLight>()
-            .copied()
-            .unwrap_or_default(),
-        environment: world
-            .get_resource::<Environment>()
-            .copied()
-            .unwrap_or_default(),
-        post_process: world
-            .get_resource::<PostProcessSettings>()
-            .copied()
-            .unwrap_or_default(),
-        entities: export_siblings(world, &ordered_roots(world), None)?,
-    })
-}
-
 impl SceneDocument {
     /// Includes paths in the scene tree and in each prefab that the scene places.
     pub fn asset_paths(
@@ -145,6 +126,13 @@ impl SceneDocument {
         library: &PrefabLibrary,
     ) -> Result<BTreeSet<AssetPath>, PrefabPlacementError> {
         let mut paths = BTreeSet::new();
+        paths.extend(
+            self.environment
+                .screen_effects
+                .iter()
+                .flatten()
+                .map(|path| path.asset_path().clone()),
+        );
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
@@ -165,24 +153,64 @@ impl SceneDocument {
         validate_collision_layers(&self.entities, layers)
     }
 
-    /// Checks every prefab placement, including collision layers and effective root properties.
+    /// Checks the camera targets and perspective settings.
+    pub fn validate_texture_cameras(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureCameraError> {
+        crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
+            crate::texture_camera::validate_node(node, path, textures)
+        })
+    }
+
+    /// Checks the names of render textures used by materials and sprites.
+    pub fn validate_texture_links(
+        &self,
+        textures: &crate::RenderTextures,
+    ) -> Result<(), crate::TextureLinkError> {
+        crate::scene_nodes::visit_scene_entities(&self.entities, "entities", |node, path| {
+            crate::texture_link::validate_texture_node(node, path, textures)
+        })
+    }
+
+    /// Checks the view layer names in this scene.
+    pub fn validate_view_layers(
+        &self,
+        layers: &crate::ViewLayerNames,
+    ) -> Result<(), crate::ViewLayerError> {
+        layers
+            .mask(&self.camera2d.layers)
+            .map_err(|source| source.at("camera2d.layers".to_owned()))?;
+        layers
+            .mask(&self.camera3d.layers)
+            .map_err(|source| source.at("camera3d.layers".to_owned()))?;
+        crate::scene_nodes::visit_scene_nodes(&self.entities, "entities", |node, path| {
+            crate::view_layer::validate_node(node, path, layers)
+        })
+    }
+
+    /// Checks every prefab placement, including collision layers, effective root properties and material render texture names.
     pub fn check_prefabs(
         &self,
         library: &PrefabLibrary,
         layers: &CollisionLayerNames,
+        textures: &crate::RenderTextures,
     ) -> Result<(), PrefabPlacementError> {
-        self.prepare_prefabs(library, layers).map(drop)
+        self.prepare_prefabs(library, layers, textures).map(drop)
     }
 
     fn prepare_prefabs(
         &self,
         library: &PrefabLibrary,
         layers: &CollisionLayerNames,
+        textures: &crate::RenderTextures,
     ) -> Result<Vec<PreparedPrefab>, PrefabPlacementError> {
         let mut prefabs = Vec::new();
         for (_, node) in self.nodes() {
             if let SceneNode::Prefab(instance) = node {
-                prefabs.push(prepare_prefab(library, instance, Some(layers))?);
+                let prefab = prepare_prefab(library, instance, Some(layers))?;
+                prefab.validate_texture_links(textures)?;
+                prefabs.push(prefab);
             }
         }
         Ok(prefabs)
@@ -219,9 +247,21 @@ impl SceneDocument {
             .get_resource::<CollisionLayerNames>()
             .unwrap_or(&default_layers);
         self.validate_physics(layers)?;
+        let textures = world
+            .get_resource::<crate::RenderTextures>()
+            .cloned()
+            .unwrap_or_default();
+        self.validate_texture_cameras(&textures)?;
+        self.validate_texture_links(&textures)?;
+        let view_layers = crate::view_layer_names(world).clone();
+        self.validate_view_layers(&view_layers)?;
         let empty = PrefabLibrary::default();
         let library = world.get_resource::<PrefabLibrary>().unwrap_or(&empty);
-        let mut prefabs = self.prepare_prefabs(library, layers)?;
+        let mut prefabs = self.prepare_prefabs(library, layers, &textures)?;
+        for prefab in &prefabs {
+            prefab.validate_texture_cameras(&textures)?;
+            prefab.validate_view_layers(&view_layers)?;
+        }
         let sprites = self
             .nodes()
             .filter_map(|(path, node)| match node {
@@ -235,6 +275,8 @@ impl SceneDocument {
         let paths = self.asset_paths(world.get_resource::<PrefabLibrary>().unwrap_or(&empty))?;
         let images = PreparedImages::new(world, sprites, &paths)?;
         let meshes = PreparedMeshes::new(world, paths)?;
+        meshes.check_materials(world, self.mesh_files(&prefabs))?;
+        crate::ScreenEffects::resolve(world, &self.environment.screen_effects)?;
         let models = PreparedModels::new(
             world,
             SceneNode::model_instances(&self.entities)
@@ -248,6 +290,8 @@ impl SceneDocument {
             PreparedAttachments::for_scene(&self.entities, &models).map_err(SceneError::from)?;
         Ok(PreparedScene {
             doc: self,
+            textures,
+            view_layers,
             prefabs,
             images,
             meshes,
@@ -257,9 +301,22 @@ impl SceneDocument {
     }
 }
 
+impl SceneDocument {
+    fn mesh_files<'a>(
+        &'a self,
+        prefabs: &'a [PreparedPrefab],
+    ) -> impl Iterator<Item = &'a crate::MeshFile> {
+        self.nodes()
+            .filter_map(|(_, node)| node.as_entity()?.mesh3d.as_ref())
+            .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files))
+    }
+}
+
 /// A scene and the prefab library that passed its placement checks.
 pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
+    textures: crate::RenderTextures,
+    view_layers: crate::ViewLayerNames,
     prefabs: Vec<PreparedPrefab>,
     images: PreparedImages,
     meshes: PreparedMeshes,
@@ -270,9 +327,23 @@ pub struct PreparedScene<'a> {
 impl PreparedScene<'_> {
     /// Replaces the current scene. Gives the new entities depth-first, with world transforms.
     pub fn load(self, world: &mut World) -> Result<Vec<Entity>, SceneError> {
+        if world
+            .get_resource::<crate::RenderTextures>()
+            .unwrap_or(&crate::RenderTextures::default())
+            != &self.textures
+        {
+            return Err(crate::TextureCameraError::PreparedMismatch.into());
+        }
+        if crate::view_layer_names(world) != &self.view_layers {
+            return Err(crate::ViewLayerError::PreparedMismatch.into());
+        }
         self.images.check_target(world)?;
         self.meshes.check_target(world)?;
+        self.meshes
+            .check_materials(world, self.doc.mesh_files(&self.prefabs))?;
         self.models.check_target(world)?;
+        let effects = crate::ScreenEffects::resolve(world, &self.doc.environment.screen_effects)?;
+        world.insert_resource(effects);
         Ok(load_prepared_scene(
             world,
             self.doc,
@@ -303,6 +374,15 @@ fn load_prepared_scene(
     models: &PreparedModels,
     attachments: &PreparedAttachments,
 ) -> Vec<Entity> {
+    let names = crate::view_layer_names(world);
+    let camera2d = doc
+        .camera2d
+        .resolve(names)
+        .expect("the prepared 2D camera layers are valid");
+    let camera3d = doc
+        .camera3d
+        .resolve(names)
+        .expect("the prepared 3D camera layers are valid");
     for root in roots(world) {
         despawn_tree(world, root);
     }
@@ -315,10 +395,10 @@ fn load_prepared_scene(
     world.remove_resource::<BodyImpulses3D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();
-    world.insert_resource(doc.camera2d);
-    world.insert_resource(doc.camera3d);
+    world.insert_resource(camera2d);
+    world.insert_resource(camera3d);
     world.insert_resource(doc.directional_light);
-    world.insert_resource(doc.environment);
+    world.insert_resource(doc.environment.lighting);
     world.insert_resource(doc.post_process);
 
     let mut spawned = Vec::new();

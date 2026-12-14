@@ -11,6 +11,16 @@ function sameValue(a: WireValue | undefined, b: WireValue | undefined): boolean 
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((item, index) => item === b[index]);
   }
+  if (
+    typeof a === 'object' &&
+    a !== null &&
+    'render_texture' in a &&
+    typeof b === 'object' &&
+    b !== null &&
+    'render_texture' in b
+  ) {
+    return a.render_texture === b.render_texture;
+  }
   return a === b;
 }
 

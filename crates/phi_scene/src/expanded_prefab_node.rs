@@ -59,7 +59,9 @@ impl PrefabDocument {
                 }
                 SceneNode::Model(instance) => {
                     let prepared = models.get(&instance.model);
-                    for node in model_placement_nodes(prepared, instance) {
+                    let layer =
+                        instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
+                    for node in model_placement_nodes(prepared, instance, layer) {
                         let root = node.parent_index.is_none();
                         expanded.push(ExpandedPrefabNode {
                             parent_index: node
@@ -90,6 +92,14 @@ fn model_entity(node: ModelPlacementNode, world: &World) -> Result<EntityNode, S
         tag: node.tag,
         transform3d: Some(node.transform),
         mesh3d: node.mesh.map(|mesh| mesh.to_file(world)).transpose()?,
+        view_layer: node
+            .view_layer
+            .map(|layer| {
+                crate::view_layer_names(world)
+                    .name(layer)
+                    .map(str::to_owned)
+            })
+            .transpose()?,
         ..EntityNode::default()
     })
 }
@@ -98,9 +108,12 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
     EntityNode {
         name: entity.name.clone(),
         tag: entity.tag.clone(),
+        view_layer: entity.view_layer.clone(),
         transform2d: entity.transform2d,
+        texture_camera2d: entity.texture_camera2d.clone(),
         sprite2d: entity.sprite2d.clone(),
         transform3d: entity.transform3d,
+        texture_camera3d: entity.texture_camera3d.clone(),
         bone_attachment: entity.bone_attachment.clone(),
         mesh3d: entity.mesh3d.clone(),
         not_shadow_caster: entity.not_shadow_caster,

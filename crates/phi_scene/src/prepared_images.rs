@@ -4,8 +4,7 @@ use phi_asset::{AssetPath, AssetPathError, AssetServer, Assets, Handle, LoadStat
 use phi_core::World;
 
 use crate::{
-    Image, Material3D, MaterialFile, SceneError, Sprite2D, SpriteAssetError, SpriteFile,
-    TextureLink, TexturePath,
+    Image, RenderTextures, SceneError, Sprite2D, SpriteAssetError, SpriteFile, TexturePath,
 };
 
 /// Validates every image before a scene or prefab can change the world.
@@ -29,8 +28,9 @@ impl PreparedImages {
                 source: Box::new(source),
             };
             sprite.validate().map_err(at)?;
-            let Some(path) = &sprite.image else { continue };
-            let path = path.asset_path();
+            let Some(path) = sprite.image.as_ref().and_then(|link| link.image_path()) else {
+                continue;
+            };
             if handles.contains_key(path) {
                 continue;
             }
@@ -52,8 +52,10 @@ impl PreparedImages {
             .map(AssetServer::assets::<Image>)
             .unwrap_or_default();
         for (field, sprite) in sprites {
-            if let (Some(path), Some(region)) = (&sprite.image, sprite.region) {
-                let path = path.asset_path();
+            if let (Some(path), Some(region)) = (
+                sprite.image.as_ref().and_then(|link| link.image_path()),
+                sprite.region,
+            ) {
                 let Some(image) = assets.get(handles[path]) else {
                     continue;
                 };
@@ -89,19 +91,15 @@ impl PreparedImages {
         Ok(())
     }
 
-    pub(crate) fn resolve_material(&self, file: &MaterialFile) -> Material3D {
-        file.clone()
-            .try_map_textures(|path| {
-                Ok::<_, std::convert::Infallible>(TextureLink::Image(
-                    self.handles[path.asset_path()],
-                ))
-            })
-            .unwrap_or_else(|never| match never {})
+    pub(crate) fn handle(&self, path: &AssetPath) -> Handle<Image> {
+        self.handles[path]
     }
 
-    pub(crate) fn resolve(&self, file: &SpriteFile) -> Sprite2D {
-        file.clone()
-            .map_image(|path| self.handles[path.asset_path()])
+    pub(crate) fn resolve(&self, file: &SpriteFile, textures: &RenderTextures) -> Sprite2D {
+        file.clone().map_image(|link| {
+            link.resolve(textures, |path| Ok(self.handles[path]))
+                .expect("prepared sprite link is valid")
+        })
     }
 }
 

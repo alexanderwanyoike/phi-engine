@@ -46,7 +46,7 @@ impl SceneNode {
 
     pub(crate) fn from_tree(world: &World, root: Entity) -> Result<Self, SceneError> {
         if let Some(model) = world.get_component::<ModelInstance>(root) {
-            Ok(Self::Model(model.to_node(world, root)))
+            Ok(Self::Model(model.to_node(world, root)?))
         } else {
             EntityNode::from_tree(world, root).map(Self::from)
         }

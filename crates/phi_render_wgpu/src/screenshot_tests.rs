@@ -526,3 +526,5 @@ fn bright_smooth_metal_stays_bright_with_or_without_bloom() {
 
 #[path = "hdr_storage_tests.rs"]
 mod hdr_storage_tests;
+#[path = "material_vertex_tests.rs"]
+mod material_vertex_tests;

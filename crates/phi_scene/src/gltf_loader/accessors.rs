@@ -7,6 +7,13 @@ pub(super) fn validate(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> 
         let (dimensions, valid_types): (_, &[_]) = match semantic {
             Semantic::Positions | Semantic::Normals => (Dimensions::Vec3, &[DataType::F32]),
             Semantic::Tangents => (Dimensions::Vec4, &[DataType::F32]),
+            Semantic::Colors(0) => {
+                let dimensions = accessor.dimensions();
+                if !matches!(dimensions, Dimensions::Vec3 | Dimensions::Vec4) {
+                    return Err("COLOR_0 must have three or four components".into());
+                }
+                (dimensions, &[DataType::F32, DataType::U8, DataType::U16])
+            }
             Semantic::Joints(0) => (Dimensions::Vec4, &[DataType::U8, DataType::U16]),
             Semantic::Weights(0) => (
                 Dimensions::Vec4,
@@ -20,6 +27,13 @@ pub(super) fn validate(primitive: &gltf::Primitive<'_>, buffers: &[Vec<u8>]) -> 
         };
         check_format(&accessor, dimensions, valid_types)?;
         match semantic {
+            Semantic::Colors(0)
+                if accessor.normalized() != (accessor.data_type() != DataType::F32) =>
+            {
+                return Err(
+                    "Integer COLOR_0 values must be normalized. Float values must not.".into(),
+                );
+            }
             Semantic::Joints(0) if accessor.normalized() => {
                 return Err("JOINTS_0 must not be normalized".into());
             }

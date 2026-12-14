@@ -10,7 +10,7 @@ use phi_render::{
     headless_capture_size, FrameDesc, FrameStats, RenderLevel, HEADLESS_CAPTURE_MIN_SIDE,
 };
 
-use crate::{RenderCaps, RenderError};
+use crate::{RenderCaps, RenderError, RenderedPng};
 
 /// Offscreen GPU renderer for RPC/MCP `render_capture_viewport`, headless CI, and visual verification.
 pub struct HeadlessRenderer {
@@ -93,21 +93,7 @@ impl HeadlessRenderer {
             caps.msaa4_available,
         )?;
 
-        let output_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("phi_headless_output"),
-            size: wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let output_view = output_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let (output_texture, output_view) = output_target(&device, w, h);
 
         status.check()?;
         crate::gpu::log_adapter(adapter, &caps, "headless");
@@ -129,6 +115,11 @@ impl HeadlessRenderer {
         &self.caps
     }
 
+    /// The state of each game material on this renderer.
+    pub fn material_states(&self) -> phi_render::MaterialStates {
+        self.pipeline.material_states()
+    }
+
     /// The pipeline statistics of this renderer.
     pub fn frame_stats(&self) -> FrameStats {
         let mut stats = self.caps.frame_stats();
@@ -145,14 +136,72 @@ impl HeadlessRenderer {
         (self.width, self.height)
     }
 
+    /// Changes the size of the output. Scaled render textures resize on the next frame.
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
+        let (width, height) = headless_capture_size(width, height);
+        self.resize_output(width, height)
+    }
+
+    fn resize_output(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
+        self.status.check()?;
+        if self.dimensions() != (width, height) {
+            (self.output_texture, self.output_view) = output_target(&self.device, width, height);
+            self.pipeline.resize(&self.device, width, height);
+            self.width = width;
+            self.height = height;
+        }
+        self.status.check()
+    }
+
+    /// Reads the linear RGBA pixels of a named texture after a frame.
+    pub fn read_render_texture(
+        &self,
+        target: phi_scene::RenderTextureId,
+    ) -> Result<crate::RenderTextureReadback, RenderError> {
+        self.status.check()?;
+        let texture = self.pipeline.render_texture(target)?;
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let readback = Readback::copy_linear(&self.device, &mut encoder, texture)?;
+        self.queue.submit(Some(encoder.finish()));
+        self.status.check()?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        readback.read_raw(move |pixels| {
+            let _ = tx.send(pixels);
+        });
+        let pixels = self.finish_readback(rx)?;
+        crate::RenderTextureReadback::from_bytes(texture, &pixels)
+    }
+
+    fn render_frame(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+    ) -> Result<(), RenderError> {
+        self.status.check()?;
+        self.pipeline
+            .render(&self.device, &self.queue, frame, fonts, &self.output_view)
+    }
+
+    /// Draws a texture at the live output size with the scene's exposure and tone map.
+    /// Only a main viewport capture needs the headless minimum size.
+    pub fn render_texture_to_png_bytes(
+        &mut self,
+        frame: &FrameDesc,
+        fonts: Option<&mut UiFonts>,
+        target: phi_scene::RenderTextureId,
+        output: (u32, u32),
+    ) -> Result<RenderedPng, RenderError> {
+        self.resize_output(output.0.max(1), output.1.max(1))?;
+        self.render_frame(frame, fonts)?;
+        self.read_render_texture(target)?.into_png(&frame.post)
+    }
+
     pub fn render_to_rgba8(
         &mut self,
         frame: &FrameDesc,
         fonts: Option<&mut UiFonts>,
     ) -> Result<Vec<u8>, RenderError> {
-        self.status.check()?;
-        self.pipeline
-            .render(&self.device, &self.queue, frame, fonts, &self.output_view)?;
+        self.render_frame(frame, fonts)?;
 
         let mut encoder = self
             .device
@@ -218,6 +267,27 @@ impl HeadlessRenderer {
     }
 }
 
+fn output_target(device: &wgpu::Device, w: u32, h: u32) -> (wgpu::Texture, wgpu::TextureView) {
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let output_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("phi_headless_output"),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let output_view = output_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    (output_texture, output_view)
+}
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "screenshot_tests.rs"]
 mod screenshot_tests;
@@ -225,6 +295,66 @@ mod screenshot_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "shader-composer")]
+    #[test]
+    fn a_two_pixel_screen_effect_uses_the_full_scene_attachment_size() {
+        use phi_asset::{AssetPath, AssetServer, MemoryReader};
+        use phi_render::{Msaa, RenderAssets};
+        use phi_scene::GameMaterialLoader;
+        use std::{sync::Arc, time::Duration};
+        let reader = MemoryReader::default();
+        let path = "assets/a.mat";
+        reader
+            .insert(
+                path,
+                br#"{"kind":"screen","shader":"assets/a.wesl"}"#.to_vec(),
+            )
+            .unwrap();
+        reader
+            .insert(
+                "assets/a.wesl",
+                br#"
+import phi::screen::ScreenInput;
+fn screen(s: ScreenInput) -> vec4<f32> { return vec4<f32>(s.size / 4.,0.,1.); }
+"#
+                .to_vec(),
+            )
+            .unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GameMaterialLoader);
+        let mut world = phi_core::World::new();
+        let cube = world.spawn();
+        world.insert_component(cube, phi_core::Transform3D::default());
+        world.insert_component(
+            cube,
+            phi_scene::Mesh3D::new(
+                phi_scene::MeshShape3D::Cube,
+                phi_scene::Material3D::default(),
+            ),
+        );
+        let mut frame = FrameDesc::extract(&world);
+        frame.graphics.msaa = Msaa::Off;
+        frame.screen_effects.push(server.load(path).unwrap());
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        frame.assets = Arc::new(RenderAssets {
+            materials: server.assets(),
+            ..Default::default()
+        });
+        let mut renderer =
+            HeadlessRenderer::new_with_level(16, 16, Some(RenderLevel::Full)).unwrap();
+        renderer.pipeline.resize(&renderer.device, 2, 2);
+        (renderer.output_texture, renderer.output_view) = output_target(&renderer.device, 2, 2);
+        let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(
+            pixels
+                .chunks_exact(4)
+                .all(|pixel| pixel[0] > 180 && pixel[1] > 180 && pixel[2] < 20),
+            "{pixels:?}"
+        );
+    }
 
     #[test]
     fn a_device_destroyed_during_readback_gives_a_typed_loss() {
@@ -333,3 +463,7 @@ mod tests {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "texture_store_tests.rs"]
 mod texture_store_tests;
+
+#[cfg(all(test, target_os = "linux", feature = "shader-composer"))]
+#[path = "vertex_memory_tests.rs"]
+mod vertex_memory_tests;

@@ -3,7 +3,7 @@ use phi_render::{TONY_LUT_BYTES, TONY_LUT_SIZE};
 pub(crate) struct TonemapBindings {
     pub layout: wgpu::BindGroupLayout,
     pub group: wgpu::BindGroup,
-    _texture: wgpu::Texture,
+    view: wgpu::TextureView,
 }
 
 impl TonemapBindings {
@@ -75,28 +75,46 @@ impl TonemapBindings {
                 },
             ],
         });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("phi_tonemap_bg"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        });
+        let group = create_group(device, &layout, uniform, &view, sampler);
         Self {
             layout,
             group,
-            _texture: texture,
+            view,
         }
     }
+    pub(crate) fn group_for_uniform(
+        &self,
+        device: &wgpu::Device,
+        uniform: &wgpu::Buffer,
+        sampler: &wgpu::Sampler,
+    ) -> wgpu::BindGroup {
+        create_group(device, &self.layout, uniform, &self.view, sampler)
+    }
+}
+
+fn create_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    uniform: &wgpu::Buffer,
+    view: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("phi_tonemap_bg"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniform.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    })
 }
