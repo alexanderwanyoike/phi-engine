@@ -72,7 +72,7 @@ fn agents_list_and_capture_a_named_texture_with_the_mcp_tools() {
     assert_eq!(
         list["textures"],
         json!([{"name":"map","width":40,"height":30,"drawn":true,"cameras":[
-            {"id":camera.to_u64(),"name":"Map camera","order":0,"kind":"2d"}
+            {"id":camera.to_u64(),"name":"Map camera","order":0,"kind":"2d","active":true,"state":"drawing"}
         ]}])
     );
     let capture = payload(call(

@@ -6,7 +6,7 @@ use phi_ui::UiViewport;
 use serde_json::json;
 
 #[test]
-fn lists_texture_sizes_and_active_cameras_in_draw_order() {
+fn lists_texture_sizes_and_all_cameras_in_draw_order() {
     let mut app = App::new();
     let textures = RenderTextures::new(
         [
@@ -47,6 +47,8 @@ fn lists_texture_sizes_and_active_cameras_in_draw_order() {
     );
     let inactive = app.world.spawn();
     app.world.insert_component(inactive, Transform3D::default());
+    app.world
+        .insert_component(inactive, Name("Idle".to_owned()));
     app.world.insert_component(
         inactive,
         TextureCamera3D {
@@ -66,8 +68,9 @@ fn lists_texture_sizes_and_active_cameras_in_draw_order() {
             "textures": [
                 {"name": "empty", "width": 64, "height": 32, "cameras": [], "drawn": false},
                 {"name": "view", "width": 201, "height": 101, "drawn": true, "cameras": [
-                    {"id": earlier.to_u64(), "name": "Portal", "order": -2, "kind": "3d"},
-                    {"id": later.to_u64(), "name": "Map", "order": 4, "kind": "2d"}
+                    {"id": earlier.to_u64(), "name": "Portal", "order": -2, "kind": "3d", "active": true, "state": "drawing"},
+                    {"id": inactive.to_u64(), "name": "Idle", "order": 0, "kind": "3d", "active": false, "state": "inactive"},
+                    {"id": later.to_u64(), "name": "Map", "order": 4, "kind": "2d", "active": true, "state": "drawing"}
                 ]}
             ]
         })
@@ -88,7 +91,11 @@ fn lists_texture_sizes_and_active_cameras_in_draw_order() {
     assert_eq!(response["textures"][1]["drawn"], false);
     assert_eq!(
         response["textures"][1]["cameras"].as_array().unwrap().len(),
-        2
+        3
+    );
+    assert_eq!(
+        response["textures"][1]["cameras"][0]["state"],
+        "unsupported"
     );
     let error = rpc
         .dispatch_with_code(&mut app, "render.textures", json!({"name": "view"}))
@@ -110,4 +117,54 @@ fn an_empty_project_lists_no_textures_at_the_actual_headless_level() {
             .unwrap(),
         json!({"level":"basic","textures":[]})
     );
+}
+
+#[test]
+fn a_skipped_camera_reports_why_its_target_stays_black() {
+    use phi_core::Vec3;
+    use phi_scene::ClipPlane;
+
+    let mut app = App::new();
+    let textures =
+        RenderTextures::new([("portal".to_owned(), RenderTextureSize::Pixels(64, 32))].into())
+            .unwrap();
+    let target = textures.get("portal").unwrap().0;
+    app.insert_resource(textures)
+        .insert_resource(RenderInfo {
+            level: RenderLevel::Standard,
+            adapter: "test adapter".to_owned(),
+        })
+        .insert_resource(UiViewport::new(320, 180, 1.0));
+    let entity = app.world.spawn();
+    app.world
+        .insert_component(entity, Name("Portal".to_owned()));
+    let mut camera = TextureCamera3D::new(target);
+    let mut rpc = RpcDispatcher::new(320, 180, ProjectFolder::new(std::env::temp_dir()));
+    let mut check = |app: &mut App, camera: TextureCamera3D, state: &str| {
+        app.world.insert_component(entity, camera);
+        let response = rpc.dispatch(app, "render.textures", json!({})).unwrap();
+        let texture = &response["textures"][0];
+        assert_eq!(texture["drawn"], state == "drawing", "{texture}");
+        let view = &texture["cameras"][0];
+        assert_eq!(view["name"], "Portal", "{texture}");
+        assert_eq!(view["state"], state);
+        assert_eq!(view["active"], camera.active);
+    };
+    check(&mut app, camera, "missing_transform");
+    app.world.insert_component(entity, Transform3D::default());
+    camera.active = false;
+    check(&mut app, camera, "inactive");
+    camera.active = true;
+    camera.near = -1.0;
+    check(&mut app, camera, "bad_projection");
+    camera.near = 0.1;
+    for point in [Vec3::Z, Vec3::NEG_Z * 300.0] {
+        camera.clip_plane = Some(ClipPlane {
+            point,
+            normal: Vec3::NEG_Z,
+        });
+        check(&mut app, camera, "bad_clip_plane");
+    }
+    camera.clip_plane = None;
+    check(&mut app, camera, "drawing");
 }
