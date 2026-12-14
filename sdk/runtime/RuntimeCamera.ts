@@ -6,6 +6,7 @@ import type { MainCamera2D } from '../render/MainCamera2D';
 import type { Camera2DOptions } from '../render/Camera2DOptions';
 import type { MainCamera3D } from '../render/MainCamera3D';
 import type { Camera3DOptions } from '../render/Camera3DOptions';
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import type { EngineOutputBus } from './EngineOutputBus';
 import { main2DFromWire, main3DFromWire, type MainViewsWire } from './MainViewsWire';
 
@@ -13,6 +14,13 @@ function engineVector(vector: Vector3): Readonly<Vector3> {
   return Object.freeze(
     new Vector3(Math.fround(vector.x), Math.fround(vector.y), Math.fround(vector.z)),
   );
+}
+
+function optionalLayers(
+  method: string,
+  layers: ViewLayerSelection | undefined,
+): ViewLayerSelection | undefined {
+  return layers === undefined ? undefined : cameraLayers(`${method} layers`, layers);
 }
 
 function checkOptions(
@@ -84,10 +92,7 @@ export class RuntimeCamera implements CameraService {
         );
       }
     }
-    const layers =
-      options.layers === undefined
-        ? undefined
-        : cameraLayers('Camera.set2D layers', options.layers);
+    const layers = optionalLayers('Camera.set2D', options.layers);
     this.bus?.setCamera2D(x, y, halfHeight, layers);
     if (this.two) {
       this.two = Object.freeze({
@@ -112,10 +117,7 @@ export class RuntimeCamera implements CameraService {
         );
       }
     }
-    const layers =
-      options.layers === undefined
-        ? undefined
-        : cameraLayers('Camera.set3D layers', options.layers);
+    const layers = optionalLayers('Camera.set3D', options.layers);
     this.bus?.setCamera3D(position.toArray(), target.toArray(), fovDegrees, layers);
     if (this.three) {
       this.three = Object.freeze({
