@@ -1,7 +1,5 @@
 use phi_core::World;
-use phi_scene::{
-    Camera2D, Camera2DFile, Camera3D, Camera3DFile, RenderTextures, SceneError, ViewLayerNames,
-};
+use phi_scene::{Camera2D, Camera2DFile, Camera3D, Camera3DFile, RenderTextures, SceneError};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -10,17 +8,6 @@ pub struct WireMainViews {
     pub camera3d: Camera3DFile,
     pub view_layers: Vec<String>,
     pub render_textures: Vec<String>,
-}
-
-impl Default for WireMainViews {
-    fn default() -> Self {
-        Self {
-            camera2d: Camera2DFile::default(),
-            camera3d: Camera3DFile::default(),
-            view_layers: ViewLayerNames::default().names().to_vec(),
-            render_textures: Vec::new(),
-        }
-    }
 }
 
 impl WireMainViews {

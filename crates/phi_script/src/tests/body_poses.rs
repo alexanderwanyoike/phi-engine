@@ -32,7 +32,7 @@ fn step<'a>(
         ui_events: Vec::new(),
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
-        views: Default::default(),
+        views: crate::wire_main_views::WireMainViews::from_world(&phi_core::World::new()).unwrap(),
         image_sizes: Default::default(),
         prefabs: None,
         world_transforms: &[],

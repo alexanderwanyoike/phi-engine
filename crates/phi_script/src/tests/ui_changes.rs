@@ -56,7 +56,7 @@ fn step_with(
         collision_layers: vec!["default".to_owned()].into(),
         views: crate::wire_main_views::WireMainViews {
             render_textures: vec!["map".to_owned()],
-            ..Default::default()
+            ..crate::wire_main_views::WireMainViews::from_world(&phi_core::World::new()).unwrap()
         },
         dead_ids: &[],
         new_entities,

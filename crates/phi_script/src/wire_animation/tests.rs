@@ -62,7 +62,7 @@ fn step(
         ui_events: Vec::new(),
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
-        views: Default::default(),
+        views: crate::wire_main_views::WireMainViews::from_world(&phi_core::World::new()).unwrap(),
         sound_paths: None,
         new_entities: entities,
         image_sizes: Default::default(),
