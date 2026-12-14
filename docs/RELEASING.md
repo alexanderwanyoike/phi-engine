@@ -2,7 +2,7 @@
 
 A release puts a new version of Phi on `main` and a new version of the `phi-engine` SDK package on npm. The Cargo crates and the SDK package always have the same version.
 
-The release workflow (`.github/workflows/release.yml`) publishes the package to npm when you push a release tag. There is no step after the tag. The workflow uses [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so GitHub has no npm token.
+The release workflow (`.github/workflows/release.yml`) publishes the package to npm when you push a release tag, and then makes the GitHub release page. There is no step after the tag. The workflow uses [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so GitHub has no npm token.
 
 ## Make a release
 
@@ -38,7 +38,7 @@ The tag must be `v` and the version in `sdk/package.json`. The `check` job of th
 - the tag does not agree with the version in `sdk/package.json`, or
 - the tagged commit is not on `main`.
 
-Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs.
+Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs. After it passes, the `github-release` job makes the release page for the tag, with notes that list the merged PRs since the last release. Only that job has the `contents: write` permission.
 
 npm adds a [provenance statement](https://docs.npmjs.com/generating-provenance-statements) to each version that a trusted publisher publishes from a public repository. You do not set `--provenance`.
 
