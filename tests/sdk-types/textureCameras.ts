@@ -4,6 +4,10 @@ import type { EntityBlueprint } from 'phi-engine/scene';
 
 const camera = new TextureCamera3D({ target: 'portal-view', layers: ['default', 'portal'] });
 camera.clipPlane = { point: Vector3.Zero, normal: Vector3.Up };
+// @ts-expect-error A clip plane point is a snapshot.
+camera.clipPlane.point.x = 1;
+// @ts-expect-error A clip plane normal is a snapshot.
+camera.clipPlane.normal.z = 1;
 camera.clear = Color.White;
 camera.layers = 'all';
 camera.target = 'map';
@@ -27,3 +31,8 @@ layer.name = 'unknown';
 camera.clipPlane = { point: Vector3.Zero };
 // @ts-expect-error Only a render texture can be a texture camera target.
 export const wrongTarget = new TextureCamera2D({ target: 'assets/images/hero.png' });
+
+// @ts-expect-error Assign a new clear colour to change the camera.
+map.clearColor.r = 0;
+// @ts-expect-error A 3D clear colour is a snapshot.
+camera.clear.g = 0;
