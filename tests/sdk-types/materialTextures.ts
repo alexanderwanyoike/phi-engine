@@ -1,3 +1,4 @@
+import type { MaterialTexture } from 'phi-engine/render';
 import { Image } from 'phi-engine/ui';
 import { Mesh3D, Sprite2D, type EntityBlueprint } from 'phi-engine/scene';
 
@@ -19,7 +20,7 @@ mesh.baseColorTexture = 'assets/sounds/step.wav';
 mesh.textureMapping = 'world';
 
 mesh.baseColorTexture = 'assets/models/hero.glb#Texture0';
-const embedded = mesh.baseColorTexture;
+const embedded: MaterialTexture = mesh.baseColorTexture;
 mesh.emissiveTexture = embedded;
 const sprite = new Sprite2D();
 // @ts-expect-error An embedded model image is not a sprite image file.
