@@ -290,7 +290,7 @@ The default file name is `<texture name>.png` for a texture and `viewport.png` f
 
 ### Browser portal test
 
-The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
+The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
 
 ## View layers
 
