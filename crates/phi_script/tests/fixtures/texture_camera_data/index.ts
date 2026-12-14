@@ -30,6 +30,8 @@ class Lens3D extends Component {
     for (const field of ['near', 'far', 'fovDegrees', 'clear', 'order', 'active', 'layers']) {
       refuses(() => new TextureCamera3D({ target: 'map', [field]: null } as unknown as TextureCamera3DOptions), `TextureCamera3D.${field}`);
     }
+    refuses(() => new TextureCamera3D({ target: 'map', near: 300 }), 'TextureCamera3D.near');
+    refuses(() => new TextureCamera3D({ target: 'map', far: 0.02 }), 'TextureCamera3D.far');
     refuses(() => { lens.near = 0; }, 'TextureCamera3D.near');
     refuses(() => { lens.far = 0.01; }, 'TextureCamera3D.far');
     refuses(() => { lens.fovDegrees = 180; }, 'TextureCamera3D.fovDegrees');
