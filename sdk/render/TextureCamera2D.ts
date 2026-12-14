@@ -68,8 +68,8 @@ export class TextureCamera2D {
     this.height = positiveCameraNumber('TextureCamera2D.halfHeight', value, 12);
   }
 
-  get clearColor(): Color {
-    return this.clear.clone();
+  get clearColor(): Readonly<Color> {
+    return Object.freeze(this.clear.clone());
   }
 
   set clearColor(value: Color) {

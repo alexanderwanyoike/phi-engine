@@ -136,7 +136,7 @@ export class TextureCamera3D {
   }
 
   get clear(): CameraClear {
-    return this.clearValue === 'sky' ? this.clearValue : this.clearValue.clone();
+    return this.clearValue === 'sky' ? this.clearValue : Object.freeze(this.clearValue.clone());
   }
 
   set clear(value: CameraClear) {
@@ -145,7 +145,10 @@ export class TextureCamera3D {
 
   get clipPlane(): ClipPlane | null {
     if (!this.plane) return null;
-    return { point: this.plane.point.clone(), normal: this.plane.normal.clone() };
+    return Object.freeze({
+      point: Object.freeze(this.plane.point.clone()),
+      normal: Object.freeze(this.plane.normal.clone()),
+    });
   }
 
   set clipPlane(value: ClipPlane | null) {
