@@ -23,6 +23,7 @@ interface Camera3DWire {
 }
 
 export interface MainViewsWire {
+  limits: { min_half_height: number; min_fov: number; max_fov: number };
   camera2d: Camera2DWire;
   camera3d: Camera3DWire;
   view_layers: readonly string[];

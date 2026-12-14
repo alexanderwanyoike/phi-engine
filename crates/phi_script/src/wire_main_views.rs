@@ -4,6 +4,7 @@ use serde::Serialize;
 
 #[derive(Debug, Serialize)]
 pub struct WireMainViews {
+    pub limits: phi_scene::CameraLimits,
     pub camera2d: Camera2DFile,
     pub camera3d: Camera3DFile,
     pub view_layers: Vec<String>,
@@ -14,6 +15,7 @@ impl WireMainViews {
     pub(crate) fn from_world(world: &World) -> Result<Self, SceneError> {
         let layers = phi_scene::view_layer_names(world);
         Ok(Self {
+            limits: phi_scene::CAMERA_LIMITS,
             camera2d: world
                 .get_resource::<Camera2D>()
                 .copied()

@@ -253,6 +253,8 @@ pub enum SceneCommandResult {
 #[derive(Debug, Error)]
 pub enum SceneError {
     #[error(transparent)]
+    CameraLimit(#[from] crate::CameraLimitError),
+    #[error(transparent)]
     TextureLink(#[from] crate::TextureLinkError),
     #[error(transparent)]
     TextureCamera(#[from] crate::TextureCameraError),
@@ -669,7 +671,7 @@ pub fn apply_scene_command(
                 cam.position.y = y;
             }
             if let Some(hh) = half_height {
-                cam.half_height = hh.max(0.5);
+                cam.half_height = crate::CAMERA_LIMITS.half_height(hh)?;
             }
             let names = crate::view_layer_names(world);
             if let Some(layers) = layers {
@@ -696,7 +698,7 @@ pub fn apply_scene_command(
                 cam.target = Vec3::from_array(t);
             }
             if let Some(fov) = fov_y_degrees {
-                cam.fov_y_degrees = fov.clamp(15.0, 110.0);
+                cam.fov_y_degrees = crate::CAMERA_LIMITS.field_of_view(fov)?;
             }
             let names = crate::view_layer_names(world);
             if let Some(layers) = layers {

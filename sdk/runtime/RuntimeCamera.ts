@@ -1,12 +1,6 @@
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import {
-  cameraFov,
-  cameraLayers,
-  cameraNumber,
-  cameraVector,
-  positiveCameraNumber,
-} from '../render/CameraValues';
+import { cameraLayers, cameraNumber, cameraVector } from '../render/CameraValues';
 import type { CameraService } from '../render/CameraService';
 import type { MainCamera2D } from '../render/MainCamera2D';
 import type { Camera2DOptions } from '../render/Camera2DOptions';
@@ -42,6 +36,13 @@ function checkOptions(
 export class RuntimeCamera implements CameraService {
   private bus: EngineOutputBus | null = null;
 
+  private limits: MainViewsWire['limits'] | null = null;
+
+  private get lensLimits(): MainViewsWire['limits'] {
+    if (!this.limits) throw new Error('Set the camera during a game step, such as in onStart().');
+    return this.limits;
+  }
+
   private two: MainCamera2D | null = null;
 
   private three: MainCamera3D | null = null;
@@ -51,6 +52,7 @@ export class RuntimeCamera implements CameraService {
   }
 
   sync(views: MainViewsWire): void {
+    this.limits = views.limits;
     this.two = main2DFromWire(views.camera2d);
     this.three = main3DFromWire(views.camera3d);
   }
@@ -72,7 +74,18 @@ export class RuntimeCamera implements CameraService {
     cameraNumber('Camera.set2D y', y, 0);
     const settings = typeof options === 'number' ? { halfHeight: options } : (options ?? {});
     const { halfHeight } = settings;
-    if (halfHeight !== undefined) positiveCameraNumber('Camera.set2D halfHeight', halfHeight, 12);
+    if (halfHeight !== undefined) {
+      const { min_half_height: min } = this.lensLimits;
+      if (
+        !Number.isFinite(halfHeight) ||
+        !Number.isFinite(Math.fround(halfHeight)) ||
+        halfHeight < min
+      ) {
+        throw new RangeError(
+          `Camera.set2D halfHeight needs a finite value of at least ${min}, such as 12. It got ${halfHeight}.`,
+        );
+      }
+    }
     const layers =
       settings.layers === undefined
         ? undefined
@@ -82,9 +95,7 @@ export class RuntimeCamera implements CameraService {
       this.two = Object.freeze({
         ...this.two,
         position: Object.freeze(new Vector2(Math.fround(x), Math.fround(y))),
-        // These limits are the main camera command's limits in Rust.
-        halfHeight:
-          halfHeight === undefined ? this.two.halfHeight : Math.max(0.5, Math.fround(halfHeight)),
+        halfHeight: halfHeight === undefined ? this.two.halfHeight : Math.fround(halfHeight),
         layers: layers ?? this.two.layers,
       });
     }
@@ -96,7 +107,14 @@ export class RuntimeCamera implements CameraService {
     cameraVector('Camera.set3D target', target);
     const settings = typeof options === 'number' ? { fovDegrees: options } : (options ?? {});
     const { fovDegrees } = settings;
-    if (fovDegrees !== undefined) cameraFov('Camera.set3D fovDegrees', fovDegrees);
+    if (fovDegrees !== undefined) {
+      const { min_fov: min, max_fov: max } = this.lensLimits;
+      if (!Number.isFinite(fovDegrees) || fovDegrees < min || fovDegrees > max) {
+        throw new RangeError(
+          `Camera.set3D fovDegrees needs an angle from ${min} to ${max}, such as 50. It got ${fovDegrees}.`,
+        );
+      }
+    }
     const layers =
       settings.layers === undefined
         ? undefined
@@ -107,10 +125,7 @@ export class RuntimeCamera implements CameraService {
         ...this.three,
         position: engineVector(position),
         target: engineVector(target),
-        fovDegrees:
-          fovDegrees === undefined
-            ? this.three.fovDegrees
-            : Math.max(15, Math.min(110, Math.fround(fovDegrees))),
+        fovDegrees: fovDegrees === undefined ? this.three.fovDegrees : Math.fround(fovDegrees),
         layers: layers ?? this.three.layers,
       });
     }
