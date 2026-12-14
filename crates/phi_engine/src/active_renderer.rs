@@ -125,6 +125,15 @@ impl FrameRenderer for ActiveRenderer {
         }
     }
 
+    fn material_states(&self) -> phi_render::MaterialStates {
+        match self {
+            #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
+            Self::Gpu(renderer) => FrameRenderer::material_states(renderer.as_ref()),
+            #[cfg(any(not(target_arch = "wasm32"), feature = "basic"))]
+            Self::Cpu(renderer) => renderer.material_states(),
+        }
+    }
+
     fn stats(&self) -> FrameStats {
         match self {
             #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]

@@ -54,10 +54,11 @@ impl SunProjection {
             Vec3::X
         };
         let light_from_world = Mat4::look_to_rh(Vec3::ZERO, direction, light_up);
-        let world_from_view = Mat4::look_at_rh(camera.position, camera.target, camera.up).inverse();
+        let projection = camera.projection(aspect);
+        let world_from_view = projection.view.inverse();
         let light_from_view = light_from_world * world_from_view;
-        let tangent = (camera.fov_y_degrees.to_radians() * 0.5).tan();
-        let aspect = aspect.max(0.1);
+        let tangent = projection.tangent;
+        let aspect = projection.aspect;
         let corners = [depth.start, depth.end].into_iter().flat_map(|distance| {
             let h = distance * tangent;
             let w = h * aspect;

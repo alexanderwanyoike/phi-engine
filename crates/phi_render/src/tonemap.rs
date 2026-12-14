@@ -63,3 +63,14 @@ fn texel(x: u32, y: u32, z: u32) -> Vec3 {
         ((packed >> 18) & 511) as f32,
     ) * scale
 }
+
+/// Encodes a linear colour channel as an sRGB byte.
+pub fn srgb_byte(linear: f32) -> u8 {
+    let linear = linear.clamp(0.0, 1.0);
+    let srgb = if linear <= 0.003_130_8 {
+        linear * 12.92
+    } else {
+        1.055 * linear.powf(1.0 / 2.4) - 0.055
+    };
+    (srgb * 255.0).round() as u8
+}

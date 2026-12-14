@@ -67,7 +67,7 @@ fn a_script_waits_for_a_prefab_image_before_spawning() {
         app.world
             .get_resource::<AssetServer>()
             .unwrap()
-            .path(sprite.image.unwrap())
+            .path(sprite.image.unwrap().image_handle().unwrap())
             .unwrap()
             .to_string(),
         "assets/images/sheet.png"

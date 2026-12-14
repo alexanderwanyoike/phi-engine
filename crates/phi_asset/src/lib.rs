@@ -20,7 +20,7 @@ pub use dir_reader::{read_folder_asset, read_project_asset, DirReader};
 pub use error::WaitError;
 pub use error::{AssetError, LoadState, ReadError};
 pub use handle::Handle;
-pub use loader::{Asset, AssetLoader, DependencyBytes, LoadContext};
+pub use loader::{Asset, AssetDependencies, AssetLoader, DependencyBytes, LoadContext};
 pub use path::{AssetKind, AssetPath, AssetPathError};
 pub use plugin::{sync_loading_pause, AssetPlugin};
 pub use project_path::{ProjectPath, ProjectPathError};

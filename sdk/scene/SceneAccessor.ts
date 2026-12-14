@@ -1,3 +1,6 @@
+import type { TextureCamera2DOptions } from '../render/TextureCamera2DOptions';
+import type { TextureCamera3DOptions } from '../render/TextureCamera3DOptions';
+import type { ViewLayer } from '../render/ViewLayer';
 import type { BodyOptions } from '../physics/Body';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
@@ -6,7 +9,7 @@ import { queueEntityWorldPosition } from '../runtime/internal';
 import type { Component, ComponentClass, ComponentConstructor, ComponentSpec } from './Component';
 import type { Entity } from './Entity';
 import type { ComponentProps } from './ComponentProps';
-import type { Mesh3DOptions } from './Mesh3D';
+import type { Mesh3DOptions } from './Mesh3DOptions';
 import type { PrefabPath } from './PrefabPath';
 import type { PrefabSpawnOptions } from './PrefabSpawnOptions';
 import type { PointLight } from './PointLight';
@@ -23,6 +26,9 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   children?: readonly EntityBlueprintInput[];
   transform2d?: Transform2DOptions;
   sprite2d?: Sprite2DOptions;
+  textureCamera2d?: TextureCamera2DOptions;
+  textureCamera3d?: TextureCamera3DOptions;
+  viewLayer?: Pick<ViewLayer, 'name'>;
   transform3d?: Transform3DOptions;
   mesh3d?: Mesh3DOptions;
   pointLight?: Pick<PointLight, 'color' | 'intensity' | 'radius'> &

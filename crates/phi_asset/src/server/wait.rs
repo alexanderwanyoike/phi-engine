@@ -13,8 +13,7 @@ impl AssetServer {
     }
 
     pub fn wait_held(&mut self, timeout: std::time::Duration) -> Result<(), crate::WaitError> {
-        let paths: Vec<_> = self.held.iter().cloned().collect();
-        self.wait_ready(&paths, timeout)
+        self.wait(self.held.iter().cloned().collect(), true, timeout)
     }
 
     pub fn wait_ready(
@@ -22,12 +21,24 @@ impl AssetServer {
         paths: &[AssetPath],
         timeout: std::time::Duration,
     ) -> Result<(), crate::WaitError> {
+        self.wait(paths.to_vec(), false, timeout)
+    }
+
+    fn wait(
+        &mut self,
+        mut paths: Vec<AssetPath>,
+        include_links: bool,
+        timeout: std::time::Duration,
+    ) -> Result<(), crate::WaitError> {
         let deadline = std::time::Instant::now() + timeout;
         loop {
             self.poll();
+            if include_links {
+                self.include_asset_links(&mut paths);
+            }
             let mut waiting = false;
             let mut failure = None;
-            for path in paths {
+            for path in &paths {
                 match self.state(path) {
                     Some(LoadState::Ready) => {}
                     Some(LoadState::Failed(error)) => {

@@ -9,6 +9,7 @@ mod gzip_report;
 mod loader_page;
 mod output_folder;
 mod sdk_package;
+mod shaders;
 mod tool;
 mod toolchain;
 mod web_backend;
@@ -52,7 +53,11 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     check_bundle(&scripts)?;
     let screenshot = read_screenshot(&args.project)?;
 
+    let shaders = shaders::compose(&project, &args.project)?;
     let out = OutputFolder::prepare(&args.out)?;
+    for (path, shader) in shaders {
+        out.write(&format!("{GAME_FOLDER}/{path}"), shader)?;
+    }
     out.write(
         &format!("{GAME_FOLDER}/{MANIFEST_FILE}"),
         &project.manifest_text,

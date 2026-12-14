@@ -68,7 +68,7 @@ export function requireFiniteVector(vector: Vector3, requirement: string, exampl
  * const forward = turn.rotate(new Vector3(0, 0, -1));
  * ```
  *
- * The maths of `fromAxisAngle()`, `multiply()`, `slerp()` and `rotate()` is copied from glam 0.29
+ * The maths of `fromAxisAngle()`, `multiply()`, `inverse()`, `slerp()` and `rotate()` is copied from glam 0.29
  * `Quat`, and `lookRotation()` from Bevy 0.19 `Transform::look_to` (both MIT or Apache-2.0).
  * `fromEuler()` is copied from three.js `Quaternion.setFromEuler` (MIT). See THIRD_PARTY.md.
  */
@@ -248,6 +248,18 @@ export class Quaternion {
       w0 * z1 + x0 * y1 - y0 * x1 + z0 * w1,
       w0 * w1 - x0 * x1 - y0 * y1 - z0 * z1,
     );
+  }
+
+  /** The rotation that turns back this rotation. */
+  inverse(): Quaternion {
+    const { x, y, z, w } = this;
+    // As in glam Quat::inverse, the conjugate is the inverse of a unit quaternion.
+    if (Math.abs(x * x + y * y + z * z + w * w - 1) > 2e-4) {
+      throw new RangeError(
+        `Quaternion.inverse needs a unit quaternion, such as Quaternion.Identity. It got (${x}, ${y}, ${z}, ${w}).`,
+      );
+    }
+    return new Quaternion(-x, -y, -z, w);
   }
 
   /** The rotation at `t` (0 to 1) on the short way from this rotation to `to`. */

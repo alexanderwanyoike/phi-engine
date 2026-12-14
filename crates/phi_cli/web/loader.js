@@ -357,7 +357,10 @@ const loadGameFiles = async (manifestPath, scenePaths, prefabPaths, sizes, progr
     runScripts(sizes, progress),
   ]);
   const assets = [...sizes.keys()]
-    .filter((path) => path.startsWith(`${GAME_FOLDER}assets/`))
+    .filter(
+      (path) =>
+        path.startsWith(`${GAME_FOLDER}assets/`) || path.startsWith(`${GAME_FOLDER}composed/`),
+    )
     .map((path) => path.slice(GAME_FOLDER.length));
   return { manifest, scenes, prefabs, assets };
 };

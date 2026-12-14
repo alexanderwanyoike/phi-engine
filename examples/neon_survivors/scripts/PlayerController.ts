@@ -193,6 +193,6 @@ export class PlayerController extends Component {
     this.shake = Math.max(0, this.shake - dt * 1.4);
     const sx = Math.sin(Time.elapsed * 73.0) * this.shake * 0.4;
     const sy = Math.cos(Time.elapsed * 91.0) * this.shake * 0.4;
-    Camera.set2D(this.camX + sx, this.camY + sy, 11.5);
+    Camera.set2D(this.camX + sx, this.camY + sy, { halfHeight: 11.5, layers: ['default'] });
   }
 }

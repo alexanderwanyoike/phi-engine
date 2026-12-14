@@ -81,7 +81,7 @@ fn a_slider_draws_its_track_its_fill_and_its_thumb_at_its_value() {
 
     let draw_list = UiDrawList::build(&tree, &layout, None);
 
-    let shapes = &draw_list.layers[0].shapes;
+    let shapes: Vec<_> = draw_list.layers[0].shapes().collect();
     let line_start = part.x + 12.0;
     let line_length = part.width - 24.0;
     let thumb_centre = line_start + 0.25 * line_length;

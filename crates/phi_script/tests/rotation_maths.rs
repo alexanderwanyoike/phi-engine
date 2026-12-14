@@ -386,3 +386,34 @@ fn multiply_slerp_and_rotate_give_the_glam_values() {
     expect_vector(results[3], a * v, "rotate");
     expect_quaternion(results[4], Quat::IDENTITY, "Quaternion.Identity");
 }
+
+#[test]
+fn the_inverse_gives_the_glam_rotation_and_turns_a_vector_back() {
+    let q = turned();
+    let v = Vec3::new(1.5, -2.0, 0.25);
+    let results = run(&[
+        case("inverse", "", &q.to_array()),
+        case(
+            "inverseRotate",
+            "",
+            &[&q.to_array()[..], &v.to_array()].concat(),
+        ),
+    ]);
+    expect_quaternion(results[0], q.inverse(), "inverse");
+    expect_vector(results[1], v, "inverse rotation");
+}
+
+#[test]
+fn an_inverse_of_a_quaternion_with_no_length_gives_an_error_at_the_call() {
+    let mut app = start("WrongNumber", json!({ "call": "Quaternion.inverse" }));
+    app.step_frames(1, 1.0 / 60.0);
+    let error = last_error(&app).expect("the call must give an error");
+    for part in [
+        "RangeError",
+        "Quaternion.inverse",
+        "(0, 0, 0, 0)",
+        "such as Quaternion.Identity",
+    ] {
+        assert!(error.contains(part), "{part}: {error}");
+    }
+}

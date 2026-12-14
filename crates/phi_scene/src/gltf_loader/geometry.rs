@@ -53,6 +53,18 @@ pub(super) fn read(
         reader.read_tangents(),
         positions.len(),
     )?;
+    let colors = optional(
+        primitive,
+        Semantic::Colors(0),
+        reader.read_colors(0).map(|values| values.into_rgba_f32()),
+        positions.len(),
+    )?
+    .map(|mut values| {
+        for color in &mut values {
+            *color = color.map(|component| component.clamp(0.0, 1.0));
+        }
+        values
+    });
     let skin = super::skinning::read(primitive, buffers, positions.len())?;
     let mut mesh = Mesh {
         positions,
@@ -60,6 +72,7 @@ pub(super) fn read(
         uv0,
         uv1,
         tangents,
+        colors,
         indices,
         joints: skin.joints,
         weights: skin.weights,
@@ -111,6 +124,10 @@ fn flat_normals(mesh: &mut Mesh) -> Result<(), String> {
     mesh.positions = expand(&mesh.positions, &mesh.indices);
     mesh.uv0 = mesh.uv0.take().map(|values| expand(&values, &mesh.indices));
     mesh.uv1 = mesh.uv1.take().map(|values| expand(&values, &mesh.indices));
+    mesh.colors = mesh
+        .colors
+        .take()
+        .map(|values| expand(&values, &mesh.indices));
     mesh.joints = mesh
         .joints
         .take()
