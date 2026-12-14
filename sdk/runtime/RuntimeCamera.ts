@@ -20,7 +20,6 @@ function checkOptions(
   value: unknown,
   lensKey: 'halfHeight' | 'fovDegrees',
 ): void {
-  if (value === undefined || typeof value === 'number') return;
   if (
     value === null ||
     typeof value !== 'object' ||
@@ -28,7 +27,7 @@ function checkOptions(
     Object.keys(value).some((key) => key !== lensKey && key !== 'layers')
   ) {
     throw new Error(
-      `${property} needs a number or options, such as { layers: ['default'] }. It got ${JSON.stringify(value)}.`,
+      `${property} needs an options object, such as { layers: ['default'] }. It got ${JSON.stringify(value)}.`,
     );
   }
 }
@@ -68,12 +67,11 @@ export class RuntimeCamera implements CameraService {
     return this.three;
   }
 
-  set2D(x: number, y: number, options?: Camera2DOptions | number): void {
+  set2D(x: number, y: number, options: Camera2DOptions = {}): void {
     checkOptions('Camera.set2D', options, 'halfHeight');
     cameraNumber('Camera.set2D x', x, 0);
     cameraNumber('Camera.set2D y', y, 0);
-    const settings = typeof options === 'number' ? { halfHeight: options } : (options ?? {});
-    const { halfHeight } = settings;
+    const { halfHeight } = options;
     if (halfHeight !== undefined) {
       const { min_half_height: min } = this.lensLimits;
       if (
@@ -87,9 +85,9 @@ export class RuntimeCamera implements CameraService {
       }
     }
     const layers =
-      settings.layers === undefined
+      options.layers === undefined
         ? undefined
-        : cameraLayers('Camera.set2D layers', settings.layers);
+        : cameraLayers('Camera.set2D layers', options.layers);
     this.bus?.setCamera2D(x, y, halfHeight, layers);
     if (this.two) {
       this.two = Object.freeze({
@@ -101,12 +99,11 @@ export class RuntimeCamera implements CameraService {
     }
   }
 
-  set3D(position: Vector3, target: Vector3, options?: Camera3DOptions | number): void {
+  set3D(position: Vector3, target: Vector3, options: Camera3DOptions = {}): void {
     checkOptions('Camera.set3D', options, 'fovDegrees');
     cameraVector('Camera.set3D position', position);
     cameraVector('Camera.set3D target', target);
-    const settings = typeof options === 'number' ? { fovDegrees: options } : (options ?? {});
-    const { fovDegrees } = settings;
+    const { fovDegrees } = options;
     if (fovDegrees !== undefined) {
       const { min_fov: min, max_fov: max } = this.lensLimits;
       if (!Number.isFinite(fovDegrees) || fovDegrees < min || fovDegrees > max) {
@@ -116,9 +113,9 @@ export class RuntimeCamera implements CameraService {
       }
     }
     const layers =
-      settings.layers === undefined
+      options.layers === undefined
         ? undefined
-        : cameraLayers('Camera.set3D layers', settings.layers);
+        : cameraLayers('Camera.set3D layers', options.layers);
     this.bus?.setCamera3D(position.toArray(), target.toArray(), fovDegrees, layers);
     if (this.three) {
       this.three = Object.freeze({

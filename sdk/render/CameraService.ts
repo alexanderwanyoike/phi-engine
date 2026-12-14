@@ -7,6 +7,6 @@ import type { Camera3DOptions } from './Camera3DOptions';
 export interface CameraService {
   readonly main2D: MainCamera2D;
   readonly main3D: MainCamera3D;
-  set2D(x: number, y: number, options?: Camera2DOptions | number): void;
-  set3D(position: Vector3, target: Vector3, options?: Camera3DOptions | number): void;
+  set2D(x: number, y: number, options?: Camera2DOptions): void;
+  set3D(position: Vector3, target: Vector3, options?: Camera3DOptions): void;
 }
