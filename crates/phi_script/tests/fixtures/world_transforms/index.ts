@@ -1,3 +1,4 @@
+import { LastPose } from './LastPose';
 import { registerComponents } from 'phi-engine/scene';
 import { DestroyAfterWorldMove } from './DestroyAfterWorldMove';
 import { MoveChild } from './MoveChild';
@@ -11,11 +12,14 @@ import { RejectBadWorldMove } from './RejectBadWorldMove';
 import { RetryWorld } from './RetryWorld';
 import { RetryLocal } from './RetryLocal';
 
-registerComponents({ DestroyAfterWorldMove, MoveChild, ObserveExternalTree, ReadDetachedRoot, ReadOnDestroy, ReadRetainedChild, ReadWorld, ReadWorldMove, RejectBadWorldMove, RetryWorld, RetryLocal });
+registerComponents({ LastPose, DestroyAfterWorldMove, MoveChild, ObserveExternalTree, ReadDetachedRoot, ReadOnDestroy, ReadRetainedChild, ReadWorld, ReadWorldMove, RejectBadWorldMove, RetryWorld, RetryLocal });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;
 bridge.__phiStep = (payload) => {
+  if (payload.includes('"world_transforms":') || payload.includes('"world_transform2d":') || payload.includes('"world_transform3d":')) {
+    throw new Error('Step input still includes world transforms.');
+  }
   const { local_transforms: applied, last_step_failed: retry } = JSON.parse(payload) as {
     local_transforms: { id: number }[];
     last_step_failed: boolean;

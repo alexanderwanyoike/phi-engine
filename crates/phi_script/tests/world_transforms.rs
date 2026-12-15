@@ -350,3 +350,24 @@ fn a_removing_parent_reads_the_survivor_snapshot_before_its_link_is_cleared() {
         11.0
     );
 }
+
+#[test]
+fn a_removed_child_can_read_its_last_pose_for_the_first_time_in_on_destroy() {
+    let (mut app, root, child) = start(
+        "LastPose",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    let scripts = app
+        .world
+        .remove_component::<ScriptComponents>(root)
+        .unwrap();
+    app.world.insert_component(child, scripts);
+    app.world.insert_component(root, Name("reader".into()));
+    app.tick(0.0);
+    assert_scripts_succeeded(&app);
+    app.world.despawn(child);
+    app.tick(0.0);
+    assert_scripts_succeeded(&app);
+    assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 7.0);
+}
