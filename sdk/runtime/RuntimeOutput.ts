@@ -80,12 +80,7 @@ export class RuntimeOutput implements EngineOutputBus {
     if (!this.inFixedUpdate) {
       throw new Error('CharacterBody3D.moveAndSlide works only in onFixedUpdate.');
     }
-    return moveCharacter(
-      entity,
-      velocity,
-      settings,
-      (id) => this.world.sync.entities.get(id) ?? this.world.destroyedDuringPhase.get(id),
-    );
+    return moveCharacter(entity, velocity, settings, this.resolveQueryEntity);
   }
 
   playAnimation(args: PlayAnimationWire): void {
