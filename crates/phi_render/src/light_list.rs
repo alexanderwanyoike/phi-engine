@@ -27,28 +27,30 @@ impl LightList {
     /// in a mesh list when its range reaches the box, its intensity is not 0, and its
     /// spot cone can reach the box.
     pub fn for_frame(frame: &FrameDesc) -> Vec<Self> {
-        let lights: Vec<_> = frame.local_lights().take(MAX_FRAME_LIGHTS).collect();
-        Self::for_local_lights(&frame.meshes, &lights, &frame.assets)
-    }
-
-    fn for_local_lights(
-        meshes: &[MeshInstanceDesc],
-        lights: &[LocalLightDesc],
-        assets: &RenderAssets,
-    ) -> Vec<Self> {
-        meshes
+        if frame.meshes.is_empty() {
+            return Vec::new();
+        }
+        // Keep the original indices because the shader reads the complete light buffer.
+        let lights: Vec<_> = frame
+            .local_lights()
+            .take(MAX_FRAME_LIGHTS)
+            .zip(0..=u8::MAX)
+            .filter(|(light, _)| light.intensity != 0.0)
+            .map(|(light, index)| (PreparedLight::new(light), index))
+            .collect();
+        frame
+            .meshes
             .iter()
             .map(|mesh| {
-                let Some((min, max)) = world_box(mesh, assets) else {
+                let Some((min, max)) = world_box(mesh, &frame.assets) else {
                     return Self::default();
                 };
                 let mut list = Self::default();
                 let reaching = lights
                     .iter()
-                    .zip(0..=u8::MAX)
-                    .filter(|(light, _)| light.intensity != 0.0 && reaches(light, min, max))
+                    .filter(|(light, _)| reaches(light, min, max))
                     .take(MAX_MESH_LIGHTS);
-                for (_, index) in reaching {
+                for &(_, index) in reaching {
                     list.indices[usize::from(list.len)] = index;
                     list.len += 1;
                 }
@@ -69,29 +71,55 @@ fn world_box(mesh: &MeshInstanceDesc, assets: &RenderAssets) -> Option<(Vec3, Ve
     Some(transform_box(mesh.bounds(assets)?, mesh.transform))
 }
 
-fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
+struct PreparedLight {
+    position: Vec3,
+    range_squared: f32,
+    spot: Option<PreparedSpot>,
+}
+
+struct PreparedSpot {
+    direction: Vec3,
+    cos_outer: f32,
+    sin_outer: f32,
+}
+
+impl PreparedLight {
+    fn new(light: LocalLightDesc) -> Self {
+        let spot = light.spot.and_then(|(direction, cone)| {
+            #[cfg(test)]
+            tests::SPOT_PREPARATIONS.set(tests::SPOT_PREPARATIONS.get() + 1);
+            let direction = direction.normalize_or_zero();
+            (direction != Vec3::ZERO).then(|| PreparedSpot {
+                direction,
+                cos_outer: cone.cos_outer,
+                sin_outer: (1.0 - cone.cos_outer * cone.cos_outer).max(0.0).sqrt(),
+            })
+        });
+        Self {
+            position: light.position,
+            range_squared: light.range * light.range,
+            spot,
+        }
+    }
+}
+
+fn reaches(light: &PreparedLight, min: Vec3, max: Vec3) -> bool {
     let nearest = light.position.clamp(min, max);
-    let reaches_range = nearest.distance_squared(light.position) < light.range * light.range;
+    let reaches_range = nearest.distance_squared(light.position) < light.range_squared;
     if !reaches_range {
         return false;
     }
-    let Some((direction, cone)) = light.spot else {
+    let Some(spot) = &light.spot else {
         return true;
     };
-    #[cfg(test)]
-    tests::SPOT_PREPARATIONS.set(tests::SPOT_PREPARATIONS.get() + 1);
-    let direction = direction.normalize_or_zero();
-    if direction == Vec3::ZERO {
-        return true;
-    }
+    let direction = spot.direction;
     // The sphere around the box encloses the mesh. In the cone's axial plane the
     // signed distance from the sphere centre to the cone side must not exceed its radius.
     let centre = (min + max) * 0.5 - light.position;
     let radius = ((max - min) * 0.5).length();
     let axial = centre.dot(direction);
     let radial = (centre - axial * direction).length();
-    let sin_outer = (1.0 - cone.cos_outer * cone.cos_outer).max(0.0).sqrt();
-    axial >= -radius && radial * cone.cos_outer - axial * sin_outer <= radius
+    axial >= -radius && radial * spot.cos_outer - axial * spot.sin_outer <= radius
 }
 
 #[cfg(test)]
