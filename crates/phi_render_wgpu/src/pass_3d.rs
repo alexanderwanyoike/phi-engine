@@ -198,7 +198,7 @@ impl Pass3D {
         let batches = MeshBatches::prepare(
             frame,
             &self.meshes,
-            view,
+            projection,
             &light_lists,
             &mut self.skin_warnings,
             MeshViewFilter {
@@ -244,7 +244,7 @@ impl Pass3D {
             let batches = MeshBatches::prepare(
                 frame,
                 &self.meshes,
-                projection.view,
+                projection,
                 &light_lists,
                 &mut self.skin_warnings,
                 MeshViewFilter {

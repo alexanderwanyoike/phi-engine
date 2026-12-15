@@ -4,7 +4,8 @@ use std::ops::Range;
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Mat4, Vec3};
 use phi_render::{
-    FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings, MAX_MESH_LIGHTS,
+    CameraProjection, FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings,
+    MAX_MESH_LIGHTS,
 };
 use phi_scene::{AlphaMode, LayerMask, MeshSource3D, TextureMapping};
 
@@ -120,7 +121,7 @@ impl MeshBatches {
     pub(crate) fn prepare(
         frame: &FrameDesc,
         store: &MeshStore,
-        view: Mat4,
+        projection: CameraProjection,
         light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
         filter: MeshViewFilter,
@@ -168,7 +169,8 @@ impl MeshBatches {
                 let center = mesh
                     .bounds(&frame.assets)
                     .map_or(Vec3::ZERO, |(min, max)| min * 0.5 + max * 0.5);
-                let depth = view
+                let depth = projection
+                    .view
                     .transform_point3(mesh.transform.transform_point3(center))
                     .z;
                 transparent.push((depth, mesh.mesh, cull, material, instance, joints));
