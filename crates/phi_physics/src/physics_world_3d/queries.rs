@@ -150,4 +150,27 @@ mod tests {
         assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
         assert_eq!(physics.query_builds, 3);
     }
+
+    #[test]
+    fn a_query_between_fixed_and_script_sync_cannot_cache_the_old_pose() {
+        let mut world = World::new();
+        let wall = world.spawn();
+        world.insert_component(wall, Collider3D::default());
+        let mut physics = PhysicsWorld3D::default();
+        physics.prepare_queries(&world);
+        world.insert_component(wall, Transform3D::from_xyz(2.0, 8.0, 0.0));
+        physics.prepare_step(&mut world);
+        let ray = RayQuery3D {
+            from: Vec3::Y * 8.0,
+            direction: Vec3::X,
+            max_distance: 5.0,
+            options: QueryOptions3D::default(),
+        };
+        let _ = physics.intersect_ray(&ray).unwrap();
+        physics.prepare_queries(&world);
+        assert_eq!(
+            physics.intersect_ray(&ray).unwrap().map(|hit| hit.entity),
+            Some(wall)
+        );
+    }
 }
