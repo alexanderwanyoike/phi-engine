@@ -32,3 +32,7 @@ web-sys = { workspace = true, features = ["console"] }
 phi_animation.workspace = true
 tracing-subscriber.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+notify-debouncer-mini.workspace = true
+tempfile.workspace = true

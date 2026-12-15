@@ -1,5 +1,8 @@
 //! Tests that Rust stops the scripts of a `phi-engine` package with another script protocol.
 
+#[path = "support/reload.rs"]
+mod reload;
+
 use std::fs::{self, File};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -142,6 +145,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
         .unwrap()
         .set_modified(SystemTime::now() + Duration::from_secs(10))
         .unwrap();
+    reload::wait(&mut app);
     app.step_frames(3, 1.0 / 60.0);
     expect_stopped(&app);
 }

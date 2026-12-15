@@ -1,3 +1,6 @@
+#[path = "support/reload.rs"]
+mod reload;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -189,6 +192,7 @@ globalThis.__phiStep = () => {
         .unwrap()
         .set_modified(SystemTime::now() + Duration::from_secs(10))
         .unwrap();
+    reload::wait(&mut app);
     app.step_frames(3, 1.0 / 60.0);
     assert!(!app
         .world

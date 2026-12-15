@@ -1,3 +1,6 @@
+#[path = "support/reload.rs"]
+mod reload;
+
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -184,6 +187,7 @@ fn a_reload_resends_the_library_to_a_new_script_session() {
         .unwrap()
         .set_modified(SystemTime::now() + Duration::from_secs(10))
         .unwrap();
+    reload::wait(&mut app);
     app.tick(0.0);
     assert_eq!(runtime(&app).reload_count, 2);
     assert_eq!(runtime(&app).first_error(), None);

@@ -1,5 +1,8 @@
 //! Tests the interface elements that components make with phi-engine/ui.
 
+#[path = "support/reload.rs"]
+mod reload;
+
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -175,6 +178,7 @@ fn a_reload_removes_the_elements_that_the_scripts_made() {
         .unwrap()
         .set_modified(later)
         .unwrap();
+    reload::wait(&mut app);
     run(&mut app, 2);
 
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
@@ -316,6 +320,7 @@ fn the_text_scale_stays_after_a_reload_of_the_scripts() {
         .unwrap()
         .set_modified(later)
         .unwrap();
+    reload::wait(&mut app);
     run(&mut app, 3);
 
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();

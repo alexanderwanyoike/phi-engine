@@ -1,5 +1,8 @@
 //! Tests how entities move between the Rust world and the scripts.
 
+#[path = "support/reload.rs"]
+mod reload;
+
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -377,6 +380,7 @@ fn a_reload_sends_the_current_data_of_all_entities_again() {
         .unwrap()
         .set_modified(later)
         .unwrap();
+    reload::wait(&mut app);
     run(&mut app);
 
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
