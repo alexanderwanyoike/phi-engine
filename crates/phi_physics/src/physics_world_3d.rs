@@ -108,7 +108,7 @@ impl PhysicsWorld3D {
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
-        self.sync(world, KinematicSync::Teleport);
+        self.prepare_queries(world);
         for body in self.bodies.values() {
             if body.is_moving()
                 && has_interpolated_body_3d(world, body.entity)
