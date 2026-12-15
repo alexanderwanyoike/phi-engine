@@ -299,7 +299,6 @@ impl AssetServer {
             }
         }
         for (path, result) in done {
-            self.revision = revision::next();
             self.pending.remove(&path);
             match result {
                 Ok(context) => self.apply(context),
@@ -397,6 +396,7 @@ impl AssetServer {
     }
 
     fn apply(&mut self, context: LoadContext) {
+        self.revision = revision::next();
         let file = context.path;
         let mut parts = context.parts;
         for warning in context.warnings {
@@ -466,6 +466,7 @@ impl AssetServer {
     }
 
     fn fail_file(&mut self, file: &AssetPath, error: AssetError) {
+        self.revision = revision::next();
         tracing::error!(path = %file, %error);
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {
