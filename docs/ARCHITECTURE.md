@@ -61,7 +61,7 @@ Startup (runs once at boot)
 After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
-The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
+`App` keeps one system list per stage in a fixed array. The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
 While `Time::paused` is `Some`, the frame starts no fixed steps and `Time::elapsed` does not increase. If a system pauses the game in `FixedUpdate`, `FixedPostUpdate` still finishes that step. If this is before the step limit, the time for later steps stays in the accumulator until the game resumes. The other frame stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`. `Time::fixed_fraction()` divides the time left by the duration of one fixed step. If a pause leaves one full step or more, the result is 1. After eight fixed steps in one frame, Phi discards the unused whole steps and keeps only the fraction. During slow frames the fixed simulation runs slower than real time and does not catch up later.
 
