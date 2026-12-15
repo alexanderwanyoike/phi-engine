@@ -15,6 +15,8 @@ pub(crate) use depth_pipelines::make_depth_pipelines;
 const MAX_SHADOW_SLOTS: usize =
     MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT + MAX_SPOT_SHADOWS;
 
+const _: () = assert!(MAX_SHADOW_SLOTS <= u64::BITS as usize);
+
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 #[repr(C)]

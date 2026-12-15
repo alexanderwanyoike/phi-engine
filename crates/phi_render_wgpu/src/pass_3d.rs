@@ -440,7 +440,7 @@ impl Pass3D {
             );
             view.buffers.scene_bindings.bind(rpass, draw.joint_offset);
             self.bind_material(rpass, draw.pass.material);
-            self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
+            self.draw_mesh(rpass, draw, std::iter::once(draw.instances.clone()));
         }
     }
 
@@ -452,7 +452,7 @@ impl Pass3D {
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         draw: &MeshDrawRange,
-        ranges: &[std::ops::Range<u32>],
+        ranges: impl IntoIterator<Item = std::ops::Range<u32>>,
     ) {
         if let Some(gpu_mesh) = self.meshes.get(draw.mesh) {
             rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
@@ -465,7 +465,7 @@ impl Pass3D {
             }
             rpass.set_index_buffer(gpu_mesh.ib.slice(..), gpu_mesh.index_format);
             for range in ranges {
-                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());
+                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range);
             }
         }
     }
