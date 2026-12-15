@@ -40,11 +40,18 @@ impl WatchedScripts {
     /// Gives a host with the scripts when they changed since the last call. After a failed
     /// load, it waits for the next change.
     pub(crate) fn new_host(&mut self) -> Option<Result<QuickJsHost, ScriptError>> {
-        if !std::mem::take(&mut self.initial) && !self.watch.as_ref()?.changed() {
+        if !std::mem::take(&mut self.initial) && !self.watch.as_mut()?.changed() {
             return None;
         }
-        if !self.entry_path.exists() {
-            return None;
+        match self.entry_path.try_exists() {
+            Ok(false) => return None,
+            Err(error) => {
+                return Some(Err(ScriptError::Transpile(format!(
+                    "cannot check {}: {error}",
+                    self.entry_path.display()
+                ))))
+            }
+            Ok(true) => {}
         }
         let host = bundle_script(&self.entry_path, BundleStyle::Readable)
             .and_then(|js| QuickJsHost::new(&js));
@@ -57,45 +64,68 @@ impl WatchedScripts {
 
 struct ScriptWatch {
     _debouncer: Debouncer<RecommendedWatcher>,
+    folder: PathBuf,
     events: Receiver<DebounceEventResult>,
 }
 
 impl ScriptWatch {
     fn new(entry: &Path) -> notify::Result<Self> {
+        let mut folder = std::path::absolute(entry)?;
+        folder.pop();
+        Self::watch(folder)
+    }
+
+    fn watch(folder: PathBuf) -> notify::Result<Self> {
         let (tx, events) = mpsc::channel();
         let mut debouncer = notify_debouncer_mini::new_debouncer(Duration::from_millis(100), tx)?;
-        // Editors can replace the file by rename. The directory watch survives that save.
-        let folder = entry
-            .parent()
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        debouncer
-            .watcher()
-            .watch(folder, RecursiveMode::Recursive)?;
+        // A project can start without scripts. Watch the nearest parent for a new folder.
+        if let Some(parent) = folder.ancestors().skip(1).find(|path| path.is_dir()) {
+            debouncer
+                .watcher()
+                .watch(parent, RecursiveMode::NonRecursive)?;
+        }
+        // A folder watch survives an editor's replacement of the entry file by rename.
+        if folder.try_exists()? {
+            debouncer
+                .watcher()
+                .watch(&folder, RecursiveMode::Recursive)?;
+        }
         Ok(Self {
             _debouncer: debouncer,
+            folder,
             events,
         })
     }
 
-    fn changed(&self) -> bool {
+    fn changed(&mut self) -> bool {
         let mut changed = false;
+        let mut rewatch = false;
         for batch in self.events.try_iter() {
             match batch {
                 Ok(DebouncedEventBatch::Events(events)) => {
-                    changed |= events.iter().any(|event| {
-                        event.kind == DebouncedEventKind::Any
+                    for event in events {
+                        if event.kind != DebouncedEventKind::Any {
+                            continue;
+                        }
+                        rewatch |= self.folder.starts_with(&event.path);
+                        changed |= event.path.starts_with(&self.folder)
                             && event.path.extension().is_some_and(|ext| {
                                 ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
-                            })
-                    });
+                            });
+                    }
                 }
-                Ok(DebouncedEventBatch::Rescan) => changed = true,
+                Ok(DebouncedEventBatch::Rescan) => rewatch = true,
                 Ok(_) => {}
                 Err(error) => tracing::warn!(%error, "Could not watch scripts"),
             }
         }
-        changed
+        if rewatch {
+            match Self::watch(self.folder.clone()) {
+                Ok(watch) => *self = watch,
+                Err(error) => tracing::warn!(%error, "Could not restore the script watch"),
+            }
+        }
+        changed || rewatch
     }
 }
 
