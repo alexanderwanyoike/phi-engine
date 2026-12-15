@@ -1,0 +1,241 @@
+import type { ViewLayerSelection } from '../render/ViewLayerSelection';
+import type { PlayAnimationWire, SetAnimationLayerWire, StopAnimationWire } from './AnimationWire';
+import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
+import { validateRayOptions } from './validateRayOptions';
+import type { Entity } from '../scene/Entity';
+import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
+import { RuntimeEntity } from './RuntimeEntity';
+import { Vector3 } from '../math/Vector3';
+import type { RayHit } from '../physics/RayHit';
+import type { RayOptions } from '../physics/RayOptions';
+import { castShape, intersectRay, intersectShape } from './physicsQueries';
+import type { ColliderShape3D } from '../physics/ColliderShape3D';
+import type { ShapeHit } from '../physics/ShapeHit';
+import { InterpolationHistory } from './InterpolationHistory';
+import type { EngineOutputBus } from './EngineOutputBus';
+import type { PostProcessPatch } from '../render/PostProcessPatch';
+import { engineData } from './internal';
+import type { SoundPath } from '../assets/SoundPath';
+import type { CursorMode } from '../input/CursorMode';
+import type { SkyLightPatch } from '../render/SkyLightPatch';
+import { runtimeTime } from './RuntimeTime';
+import { moveCharacter, type CharacterMovement } from './moveCharacter';
+import type { OutCommand } from './StepInputWire';
+import { spawnIds } from './StepInputWire';
+import type { RuntimeWorld } from './RuntimeWorld';
+
+export class RuntimeOutput implements EngineOutputBus {
+  pendingCommands: OutCommand[] = [];
+
+  pendingImpulses: {
+    op: 'apply_impulse';
+    id: number;
+    impulse: [number, number, number];
+  }[] = [];
+
+  readonly interpolation = new InterpolationHistory();
+
+  readonly pendingInterpolationResets = new Set<number>();
+
+  private nextSoundId = 1;
+
+  inFixedUpdate = false;
+
+  constructor(private readonly world: RuntimeWorld) {}
+
+  private readonly resolveQueryEntity = (id: number): RuntimeEntity | undefined =>
+    this.world.sync.entities.get(id) ?? this.world.destroyedDuringPhase.get(id);
+
+  intersectRay(
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): RayHit | null {
+    validateRayOptions(options, this.world.collisionLayers);
+    return intersectRay(from, direction, maxDistance, options, this.resolveQueryEntity);
+  }
+
+  castShape(
+    shape: ColliderShape3D,
+    from: Vector3,
+    direction: Vector3,
+    maxDistance: number,
+    options: RayOptions,
+  ): ShapeHit | null {
+    validateRayOptions(options, this.world.collisionLayers, 'Physics.castShape');
+    return castShape(shape, from, direction, maxDistance, options, this.resolveQueryEntity);
+  }
+
+  intersectShape(shape: ColliderShape3D, position: Vector3, options: RayOptions): Entity[] {
+    validateRayOptions(options, this.world.collisionLayers, 'Physics.intersectShape');
+    return intersectShape(shape, position, options, this.resolveQueryEntity);
+  }
+
+  moveCharacter(
+    entity: Entity,
+    velocity: Vector3,
+    settings: Required<CharacterBodyOptions>,
+  ): CharacterMovement {
+    if (!this.inFixedUpdate) {
+      throw new Error('CharacterBody3D.moveAndSlide works only in onFixedUpdate.');
+    }
+    return moveCharacter(
+      entity,
+      velocity,
+      settings,
+      (id) => this.world.sync.entities.get(id) ?? this.world.destroyedDuringPhase.get(id),
+    );
+  }
+
+  playAnimation(args: PlayAnimationWire): void {
+    this.pendingCommands.push({ op: 'play_animation', ...args });
+  }
+
+  setAnimationLayer(args: SetAnimationLayerWire): void {
+    this.pendingCommands.push({ op: 'set_animation_layer', ...args });
+  }
+
+  stopAnimation(args: StopAnimationWire): void {
+    this.pendingCommands.push({ op: 'stop_animation', ...args });
+  }
+
+  preloadAssets(paths: readonly string[]): void {
+    this.pendingCommands.push({ op: 'preload', paths: [...paths] });
+  }
+
+  playSound(path: SoundPath, volume: number, looped: boolean): number {
+    const id = this.nextSoundId;
+    this.nextSoundId += 1;
+    this.pendingCommands.push({ op: 'play_sound', id, path, volume, loop: looped });
+    return id;
+  }
+
+  stopSound(id: number): void {
+    this.pendingCommands.push({ op: 'stop_sound', id });
+  }
+
+  setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void {
+    this.pendingCommands.push({
+      op: 'set_camera_2d',
+      x,
+      y,
+      half_height: halfHeight ?? null,
+      layers: layers ?? null,
+    });
+  }
+
+  setCamera3D(
+    pos: [number, number, number],
+    target: [number, number, number],
+    fovDegrees?: number,
+    layers?: ViewLayerSelection,
+  ): void {
+    this.pendingCommands.push({
+      op: 'set_camera_3d',
+      position: pos,
+      target,
+      fov_y_degrees: fovDegrees ?? null,
+      layers: layers ?? null,
+    });
+  }
+
+  setPostProcess(patch: PostProcessPatch): void {
+    this.pendingCommands.push({
+      op: 'set_post_process',
+      bloom_intensity: patch.bloomIntensity ?? null,
+      saturation: patch.saturation ?? null,
+      exposure: patch.exposure ?? null,
+      tonemap: patch.tonemap ?? null,
+      vignette: patch.vignette ?? null,
+    });
+  }
+
+  setEnvironment(patch: SkyLightPatch): void {
+    this.pendingCommands.push({
+      op: 'set_environment',
+      patch: {
+        sky_light_intensity: patch.skyLightIntensity ?? null,
+        sky_light_rotation: patch.skyLightRotation ?? null,
+      },
+    });
+  }
+
+  setPaused(paused: boolean): void {
+    this.pendingCommands.push({ op: 'set_paused', paused });
+  }
+
+  setCursor(mode: CursorMode, freeInMenus: boolean): void {
+    this.pendingCommands.push({ op: 'set_cursor', mode, free_in_menus: freeInMenus });
+  }
+
+  setTextScale(scale: number): void {
+    this.pendingCommands.push({ op: 'set_text_scale', scale });
+  }
+
+  quit(): void {
+    this.pendingCommands.push({ op: 'quit' });
+  }
+
+  canInterpolate(entity: RuntimeEntity | undefined): entity is RuntimeEntity {
+    return this.interpolation.canInterpolate(entity, (id) =>
+      this.world.pendingSpawns.some((command) => spawnIds(command).includes(id)),
+    );
+  }
+
+  interpolatedPosition(id: number): Vector3 | null {
+    const entity = this.world.sync.entities.get(id);
+    if (!this.canInterpolate(entity)) return null;
+    if (!this.interpolation.enabled) {
+      // A script edit made in this phase takes precedence over the incoming world position.
+      if (this.world.sync.sharedValues.get(id)?.hasPositionChange(entity) !== false) {
+        return entity.transform3d.position;
+      }
+      return this.interpolation.position(id, 1) ?? entity.transform3d.position;
+    }
+    return (
+      this.interpolation.position(id, runtimeTime.fixedFraction) ?? entity.transform3d.position
+    );
+  }
+
+  resetPhysicsInterpolation(id: number): void {
+    const entity = this.world.sync.entities.get(id);
+    if (!this.canInterpolate(entity)) {
+      throw new RangeError(
+        `Physics.resetPhysicsInterpolation needs a moving root 3D body, such as a dynamic crate. It got entity ${id}.`,
+      );
+    }
+    this.interpolation.reset(id, entity.transform3d.position);
+    this.pendingInterpolationResets.add(id);
+  }
+
+  applyImpulse(id: number, impulse: [number, number, number]): void {
+    const entity = this.world.sync.entities.get(id);
+    if (!entity || (!entity.hasTransform3d && !entity[engineData].collider3d)) {
+      throw new RangeError(
+        'Physics.applyImpulse needs a 3D entity, such as one with transform3d. ' +
+          `It got entity ${id} with no 3D transform or collider.`,
+      );
+    }
+    this.pendingImpulses.push({ op: 'apply_impulse', id, impulse });
+  }
+
+  changeScene(path: string): void {
+    this.pendingCommands.push({ op: 'change_scene', path });
+  }
+
+  setShadowMarkers(id: number, patch: ShadowMarkerPatch): void {
+    this.pendingCommands.push({
+      op: 'set_shadow_markers',
+      id,
+      patch: {
+        not_shadow_caster: patch.notShadowCaster,
+        not_shadow_receiver: patch.notShadowReceiver,
+      },
+    });
+  }
+
+  log(message: string): void {
+    this.pendingCommands.push({ op: 'log', message: String(message) });
+  }
+}
