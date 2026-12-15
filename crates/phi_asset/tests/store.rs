@@ -396,3 +396,29 @@ fn a_batch_with_the_source_and_its_dependency_reloads_each_handle_once() {
     assert_eq!(images.get(image).unwrap().as_slice(), &[2, 3]);
     assert_eq!(**labels.get(label).unwrap(), 2);
 }
+
+#[test]
+fn revisions_follow_load_failure_retry_and_server_replacement() {
+    let (mut assets, reader) = server();
+    let path = AssetPath::new("assets/images/test.png").unwrap();
+    let empty = assets.revision();
+    assets.hold([path.clone()]);
+    let loading = assets.revision();
+    assert!(loading > empty);
+    assets.poll();
+    assert!(matches!(assets.state(&path), Some(LoadState::Failed(_))));
+    let failed = assets.revision();
+    assert!(failed > loading);
+    reader.insert(&path.to_string(), vec![42]).unwrap();
+    assets.reload(path.file());
+    let retry = assets.revision();
+    assert!(retry > failed);
+    assets.poll();
+    assert_eq!(assets.state(&path), Some(&LoadState::Ready));
+    let ready = assets.revision();
+    assert!(ready > retry);
+    assets.poll();
+    assets.load::<Vec<u8>>(&path.to_string()).unwrap();
+    assert_eq!(assets.revision(), ready);
+    assert!(AssetServer::default().revision() > ready);
+}
