@@ -1,0 +1,84 @@
+use std::path::Path;
+
+use phi_core::{App, Transform2D, Transform3D};
+use phi_input::InputPlugin;
+use phi_scene::{
+    Material3D, Mesh3D, MeshShape3D, ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D,
+};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+
+#[test]
+fn movement_keeps_external_edits_until_the_script_changes_render_data() {
+    let mut app = App::new();
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mesh_delta/index.ts");
+    app.add_plugin(ScenePlugin)
+        .add_plugin(InputPlugin::default())
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
+    let id = app.world.spawn();
+    app.world.insert_component(id, Transform2D::default());
+    app.world.insert_component(id, Transform3D::default());
+    app.world.insert_component(id, Sprite2D::default());
+    app.world
+        .insert_component(id, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    app.world.insert_component(
+        id,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "Mover".to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    let update = |app: &mut App| {
+        app.tick(1.0 / 60.0);
+        assert_eq!(
+            app.world
+                .get_resource::<ScriptRuntime>()
+                .unwrap()
+                .last_error(),
+            None
+        );
+    };
+    update(&mut app);
+    app.world.get_component_mut::<Sprite2D>(id).unwrap().visible = false;
+    app.world.get_component_mut::<Mesh3D>(id).unwrap().visible = false;
+    update(&mut app);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(id)
+            .unwrap()
+            .position
+            .x,
+        4.0
+    );
+    assert!(!app.world.get_component::<Sprite2D>(id).unwrap().visible);
+    update(&mut app);
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(id)
+            .unwrap()
+            .position
+            .y,
+        7.0
+    );
+    assert!(!app.world.get_component::<Mesh3D>(id).unwrap().visible);
+    app.world.get_component_mut::<Sprite2D>(id).unwrap().visible = true;
+    app.world.get_component_mut::<Mesh3D>(id).unwrap().visible = true;
+    update(&mut app);
+    assert!(!app.world.get_component::<Sprite2D>(id).unwrap().visible);
+    assert!(!app.world.get_component::<Mesh3D>(id).unwrap().visible);
+    assert_eq!(
+        app.world
+            .get_component::<Transform2D>(id)
+            .unwrap()
+            .position
+            .y,
+        5.0
+    );
+    assert_eq!(
+        app.world
+            .get_component::<Transform3D>(id)
+            .unwrap()
+            .position
+            .z,
+        9.0
+    );
+}
