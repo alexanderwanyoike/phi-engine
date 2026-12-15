@@ -27,7 +27,9 @@ pub use crate::wire_render_data::WireRenderData;
 #[cfg(test)]
 pub use crate::wire_sprite2d::WireSprite2D;
 pub use runtime_command::RuntimeCommand;
-pub use step_payload::{serialize_world_entities, StepPayload, WireEntity, WireScriptAttachment};
+#[cfg(test)]
+pub use step_payload::WireEntity;
+pub use step_payload::{serialize_world_entities, StepPayload, WireScriptAttachment};
 
 pub(crate) fn script_parent(
     world: &World,
