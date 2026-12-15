@@ -117,6 +117,15 @@ mod tests {
         assert_eq!(physics.intersect_ray(&query).unwrap().unwrap().entity, wall);
     }
 
+    fn ray_at_height(y: f32) -> RayQuery3D {
+        RayQuery3D {
+            from: Vec3::Y * y,
+            direction: Vec3::X,
+            max_distance: 5.0,
+            options: QueryOptions3D::default(),
+        }
+    }
+
     #[test]
     fn queries_reuse_the_tree_until_a_collider_moves_or_leaves() {
         let mut world = World::new();
@@ -124,12 +133,7 @@ mod tests {
         world.insert_component(wall, Transform3D::from_xyz(2.0, 0.0, 0.0));
         world.insert_component(wall, Collider3D::default());
         let mut physics = PhysicsWorld3D::default();
-        let mut ray = RayQuery3D {
-            from: Vec3::ZERO,
-            direction: Vec3::X,
-            max_distance: 5.0,
-            options: QueryOptions3D::default(),
-        };
+        let mut ray = ray_at_height(0.0);
         physics.prepare_queries(&world);
         assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
         physics.prepare_step(&mut world);
@@ -160,12 +164,7 @@ mod tests {
         physics.prepare_queries(&world);
         world.insert_component(wall, Transform3D::from_xyz(2.0, 8.0, 0.0));
         physics.prepare_step(&mut world);
-        let ray = RayQuery3D {
-            from: Vec3::Y * 8.0,
-            direction: Vec3::X,
-            max_distance: 5.0,
-            options: QueryOptions3D::default(),
-        };
+        let ray = ray_at_height(8.0);
         let _ = physics.intersect_ray(&ray).unwrap();
         physics.prepare_queries(&world);
         assert_eq!(
@@ -192,12 +191,7 @@ mod tests {
         world.insert_component(child, Collider3D::default());
         set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
         let mut physics = PhysicsWorld3D::default();
-        let mut ray = RayQuery3D {
-            from: Vec3::ZERO,
-            direction: Vec3::X,
-            max_distance: 5.0,
-            options: QueryOptions3D::default(),
-        };
+        let mut ray = ray_at_height(0.0);
         physics.prepare_queries(&world);
         assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
         for _ in 0..60 {
