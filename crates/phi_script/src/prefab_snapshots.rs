@@ -82,3 +82,32 @@ impl PrefabSnapshots {
         self.pending = false;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replacing_a_library_at_the_same_path_retries_until_accepted() {
+        let mut world = World::new();
+        let mut snapshots = PrefabSnapshots::default();
+        let path = "prefabs/room.pfb";
+        for name in ["room", "hall"] {
+            let document = include_str!("../tests/fixtures/prefab_spawn/room.pfb")
+                .replace("\"room\"", &format!("\"{name}\""));
+            let prefab = serde_json::from_str(&document).unwrap();
+            world.insert_resource(PrefabLibrary::new([(path.to_owned(), prefab)].into()).unwrap());
+            for _ in 0..2 {
+                let snapshot = snapshots
+                    .prepare(&mut world)
+                    .unwrap()
+                    .expect("a new library");
+                let wire = serde_json::to_value(snapshot.wire()).unwrap();
+                assert_eq!(wire[path][0]["name"], name);
+            }
+            let snapshot = snapshots.prepare(&mut world).unwrap().unwrap();
+            snapshots.accept(snapshot);
+            assert!(snapshots.prepare(&mut world).unwrap().is_none());
+        }
+    }
+}
