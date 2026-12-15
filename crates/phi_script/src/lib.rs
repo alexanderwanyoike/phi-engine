@@ -8,6 +8,7 @@
 mod animation_catalog;
 mod animation_layer_commands;
 mod asset_preload;
+mod asset_revisions;
 mod asset_states;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
