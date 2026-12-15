@@ -24,6 +24,8 @@ pub struct PhysicsWorld3D {
     query_layers: CollisionLayerNames,
     #[cfg(test)]
     input_reads: usize,
+    #[cfg(test)]
+    query_builds: usize,
 }
 
 fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {

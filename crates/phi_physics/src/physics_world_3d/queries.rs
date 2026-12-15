@@ -67,6 +67,10 @@ impl PhysicsWorld3D {
     pub(super) fn query_pipeline<'a>(&'a mut self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
         // The simulation broad phase also tracks collision pairs. Queries must not change it.
         let bvh = self.query_bvh.get_or_insert_with(|| {
+            #[cfg(test)]
+            {
+                self.query_builds += 1;
+            }
             let mut bvh = Bvh::new();
             for (handle, collider) in self.rapier.colliders.iter() {
                 if collider.is_enabled() {
@@ -111,5 +115,39 @@ mod tests {
             },
         };
         assert_eq!(physics.intersect_ray(&query).unwrap().unwrap().entity, wall);
+    }
+
+    #[test]
+    fn queries_reuse_the_tree_until_a_collider_moves_or_leaves() {
+        let mut world = World::new();
+        let wall = world.spawn();
+        world.insert_component(wall, Transform3D::from_xyz(2.0, 0.0, 0.0));
+        world.insert_component(wall, Collider3D::default());
+        let mut physics = PhysicsWorld3D::default();
+        let mut ray = RayQuery3D {
+            from: Vec3::ZERO,
+            direction: Vec3::X,
+            max_distance: 5.0,
+            options: QueryOptions3D::default(),
+        };
+        physics.prepare_queries(&world);
+        assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
+        physics.prepare_step(&mut world);
+        physics.step(&mut world);
+        physics.prepare_queries(&world);
+        assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
+        assert_eq!(physics.query_builds, 1);
+
+        world.insert_component(wall, Transform3D::from_xyz(2.0, 8.0, 0.0));
+        physics.prepare_queries(&world);
+        assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
+        ray.from.y = 8.0;
+        assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, wall);
+        assert_eq!(physics.query_builds, 2);
+
+        world.remove_component::<Collider3D>(wall);
+        physics.prepare_queries(&world);
+        assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
+        assert_eq!(physics.query_builds, 3);
     }
 }
