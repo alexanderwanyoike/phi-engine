@@ -32,6 +32,8 @@ pub(crate) struct WireAssetState {
 
 #[derive(Default)]
 pub(crate) struct AssetStates {
+    #[cfg(test)]
+    scans: usize,
     accepted: BTreeMap<String, State>,
     pending: BTreeSet<String>,
     prefab_assets: Option<BTreeMap<String, BTreeSet<AssetPath>>>,
@@ -45,6 +47,10 @@ pub(crate) struct AssetSnapshot {
 impl AssetStates {
     pub fn snapshot(&mut self, world: &World) -> AssetSnapshot {
         let server = world.get_resource::<AssetServer>();
+        #[cfg(test)]
+        {
+            self.scans += 1;
+        }
         let mut current = BTreeMap::new();
         if let Some(server) = server {
             current.extend(
@@ -179,5 +185,35 @@ mod tests {
             prefab_state(Some(&server), &assets),
             State::Failed(_)
         ));
+    }
+
+    #[test]
+    fn accepted_snapshots_need_no_scan_until_a_resource_changes() {
+        let mut world = World::new();
+        world.insert_resource(AssetServer::default());
+        let mut states = AssetStates::default();
+        let first = states.snapshot(&world);
+        states.accept(first);
+        for _ in 0..3 {
+            let same = states.snapshot(&world);
+            assert!(same.changes.is_empty());
+            states.accept(same);
+        }
+        assert_eq!(states.scans, 1);
+        world.insert_resource(AssetServer::default());
+        let next = states.snapshot(&world);
+        states.accept(next);
+        assert_eq!(states.scans, 2);
+        let path = "prefabs/room.pfb";
+        let prefab =
+            serde_json::from_str(include_str!("../tests/fixtures/prefab_spawn/room.pfb")).unwrap();
+        world.insert_resource(PrefabLibrary::new([(path.to_owned(), prefab)].into()).unwrap());
+        let snapshot = states.snapshot(&world);
+        assert_eq!(snapshot.changes[0].path, path);
+        assert_eq!(snapshot.changes[0].state, State::Ready);
+        let retry = states.snapshot(&world);
+        assert_eq!(retry.changes[0].path, path);
+        states.accept(retry);
+        assert!(states.snapshot(&world).changes.is_empty());
     }
 }
