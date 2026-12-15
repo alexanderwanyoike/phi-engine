@@ -348,3 +348,37 @@ fn a_fixed_step_interpolation_reset_marks_a_kinematic_teleport() {
         );
     }
 }
+
+#[test]
+fn sync_reads_each_physics_entity_once_and_skips_scenery() {
+    use phi_core::{Transform3D, World};
+    use phi_scene::{Body, CharacterBody, Collider2D, Collider3D, Material3D, Mesh3D, MeshShape3D};
+
+    let mut world = World::new();
+    let body = world.spawn();
+    world.insert_component(body, Transform3D::from_xyz(1.0, 2.0, 3.0));
+    world.insert_component(body, Body::default());
+    for _ in 0..1000 {
+        let prop = world.spawn();
+        world.insert_component(prop, Transform3D::default());
+        world.insert_component(prop, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    }
+    let wall = world.spawn();
+    world.insert_component(wall, Collider3D::default());
+    let player = world.spawn();
+    world.insert_component(player, CharacterBody::default());
+    world.insert_component(player, Collider3D::default());
+    let sprite = world.spawn();
+    world.insert_component(sprite, Collider2D::default());
+
+    let mut physics = PhysicsWorld3D::default();
+    physics.prepare_queries(&world);
+    assert_eq!(
+        physics.body(body).unwrap().translation().to_array(),
+        [1.0, 2.0, 3.0]
+    );
+    assert!(physics.body(wall).unwrap().is_fixed());
+    assert!(physics.body(player).unwrap().is_kinematic());
+    assert!(physics.body(sprite).is_none());
+    assert_eq!(physics.input_reads, 3);
+}

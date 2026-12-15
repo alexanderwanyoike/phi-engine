@@ -21,6 +21,8 @@ pub struct PhysicsWorld3D {
     triggers: TriggerCollector3D,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
+    #[cfg(test)]
+    input_reads: usize,
 }
 
 impl PhysicsWorld3D {
@@ -32,9 +34,10 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        let mut inputs: BTreeMap<_, _> = world
-            .entities()
-            .into_iter()
+        let candidates = world.entities().into_iter();
+        #[cfg(test)]
+        let candidates = candidates.inspect(|_| self.input_reads += 1);
+        let mut inputs: BTreeMap<_, _> = candidates
             .filter_map(|entity| match BodyInput::read(world, entity) {
                 Ok(input) => input.map(|input| (entity.index, (entity, input))),
                 Err(error) => {
