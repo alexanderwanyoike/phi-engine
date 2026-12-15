@@ -9,6 +9,7 @@ use phi_render::{
 };
 use phi_scene::{AlphaMode, LayerMask, MeshSource3D, TextureMapping};
 
+use crate::frustum::{Bounds, Frustum};
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::material_bindings::DrawMaterial;
 use crate::mesh_store::MeshStore;
@@ -127,15 +128,26 @@ impl MeshBatches {
         filter: MeshViewFilter,
         mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
+        let frustum = Frustum::new(projection.view_projection());
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut shadow_opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut shadow_skinned = Vec::new();
         let mut transparent = Vec::new();
         for (index, (mesh, lights)) in frame.meshes.iter().zip(light_lists).enumerate() {
-            let visible = filter.mask.includes(mesh.layer_bit);
+            let in_layer = filter.mask.includes(mesh.layer_bit);
             let casts = mesh.casts_shadow();
-            if !(visible || filter.include_shadow_casters && casts) || !include(index, mesh) {
+            if !(in_layer || filter.include_shadow_casters && casts) || !include(index, mesh) {
+                continue;
+            }
+            // A custom vertex hook can move the mesh outside the asset bounds.
+            let bounds = if mesh.material.file.is_some() {
+                None
+            } else {
+                Bounds::of(mesh, &frame.assets)
+            };
+            let visible = in_layer && bounds.as_ref().is_none_or(|bounds| frustum.touches(bounds));
+            if !(visible || filter.include_shadow_casters && casts) {
                 continue;
             }
             let Some(gpu_mesh) = store.get(mesh.mesh) else {
