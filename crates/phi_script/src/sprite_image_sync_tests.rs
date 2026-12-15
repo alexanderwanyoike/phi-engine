@@ -1,4 +1,6 @@
 use phi_asset::AssetServer;
+use phi_core::Color;
+use phi_scene::{Camera2D, Sprite2D};
 use phi_scene::{Image, ImageFilter, ImageRegion, Shape2D};
 
 use super::*;
