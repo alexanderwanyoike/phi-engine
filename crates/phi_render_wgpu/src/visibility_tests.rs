@@ -117,3 +117,18 @@ fn touch_keeps_a_box_on_each_clip_plane_and_rejects_boxes_outside() {
         assert!(!clip.touches(&Bounds::of(&mesh, &frame.assets).unwrap()));
     }
 }
+
+#[test]
+fn a_material_without_a_vertex_hook_uses_the_mesh_bounds() {
+    use phi_asset::AssetServer;
+    use phi_scene::GameMaterial;
+    let renderer = HeadlessRenderer::new_with_level(16, 16, Some(RenderLevel::Standard)).unwrap();
+    let store = MeshStore::new(&renderer.device);
+    let mut frame = scene();
+    let file = AssetServer::default()
+        .load::<GameMaterial>("assets/materials/fallback.mat")
+        .unwrap();
+    frame.meshes[0].material.file = Some(file);
+    let camera = prepare(&frame, &store, frame.camera_3d.projection(1.0));
+    assert!(camera.instances.is_empty());
+}
