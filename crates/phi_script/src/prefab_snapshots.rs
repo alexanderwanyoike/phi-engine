@@ -8,6 +8,8 @@ use crate::wire_prefab::{WirePrefabNode, WirePrefabs};
 
 #[derive(Default)]
 pub(crate) struct PrefabSnapshots {
+    #[cfg(test)]
+    scans: usize,
     accepted: Option<BTreeMap<String, Vec<u32>>>,
     pending: bool,
     library_revision: Option<u64>,
@@ -38,6 +40,10 @@ impl PrefabSnapshots {
         &mut self,
         world: &mut World,
     ) -> Result<Option<PrefabSnapshot>, SceneError> {
+        #[cfg(test)]
+        {
+            self.scans += 1;
+        }
         let library_revision = world
             .get_resource::<PrefabLibrary>()
             .map(PrefabLibrary::revision);
@@ -123,4 +129,18 @@ mod tests {
             assert!(snapshots.prepare(&mut world).unwrap().is_none());
         }
     }
+}
+
+#[test]
+fn repeated_steps_do_not_scan_assets_after_acceptance() {
+    let mut world = World::new();
+    world.insert_resource(AssetServer::default());
+    let mut catalog = PrefabSnapshots::default();
+    let first = catalog.prepare(&mut world).unwrap().unwrap();
+    catalog.accept(first);
+    let _same = catalog.prepare(&mut world).unwrap();
+    assert_eq!(catalog.scans, 1);
+    world.insert_resource(AssetServer::default());
+    let _replaced = catalog.prepare(&mut world).unwrap();
+    assert_eq!(catalog.scans, 2);
 }

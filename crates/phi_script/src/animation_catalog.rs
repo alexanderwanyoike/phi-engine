@@ -24,6 +24,8 @@ pub(crate) type WireAnimationModels = BTreeMap<String, WireAnimationModel>;
 
 #[derive(Default)]
 pub(crate) struct AnimationCatalog {
+    #[cfg(test)]
+    scans: usize,
     accepted: BTreeMap<String, u32>,
     pending: bool,
 }
@@ -35,6 +37,10 @@ pub(crate) struct AnimationCatalogSnapshot {
 
 impl AnimationCatalog {
     pub fn prepare(&mut self, world: &World) -> AnimationCatalogSnapshot {
+        #[cfg(test)]
+        {
+            self.scans += 1;
+        }
         let Some(server) = world.get_resource::<AssetServer>() else {
             let versions = BTreeMap::new();
             let models = (self.pending || versions != self.accepted).then(BTreeMap::new);
@@ -101,4 +107,18 @@ impl AnimationCatalog {
         self.accepted = snapshot.versions;
         self.pending = false;
     }
+}
+
+#[test]
+fn repeated_steps_do_not_scan_assets_after_acceptance() {
+    let mut world = World::new();
+    world.insert_resource(AssetServer::default());
+    let mut catalog = AnimationCatalog::default();
+    let first = catalog.prepare(&world);
+    catalog.accept(first);
+    let _same = catalog.prepare(&world);
+    assert_eq!(catalog.scans, 1);
+    world.insert_resource(AssetServer::default());
+    let _replaced = catalog.prepare(&world);
+    assert_eq!(catalog.scans, 2);
 }
