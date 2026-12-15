@@ -2,7 +2,8 @@ use js_sys::{Function, Reflect};
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
-use crate::physics_calls::{PhysicsCallSlot, PHYSICS_GLOBAL};
+use crate::phase_calls::PhaseCalls;
+use crate::physics_calls::PHYSICS_GLOBAL;
 use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
 use crate::world_reads::WORLD_GLOBAL;
 use crate::ScriptError;
@@ -12,7 +13,7 @@ use crate::ScriptError;
 /// from text.
 pub struct BrowserHost {
     step: Function,
-    physics: PhysicsCallSlot,
+    calls: PhaseCalls,
     _world_function: Closure<dyn Fn(f64) -> String>,
     _physics_function: Closure<dyn Fn(String) -> String>,
 }
@@ -28,25 +29,25 @@ impl BrowserHost {
         })?;
         let version = global(PROTOCOL_GLOBAL)?.as_f64();
         check_version(version.and_then(protocol_number))?;
-        let physics = PhysicsCallSlot::default();
-        let calls = physics.clone();
+        let slot = PhaseCalls::default();
+        let calls = slot.clone();
         let function =
             Closure::<dyn Fn(String) -> String>::new(move |input: String| calls.call(&input));
-        let reads = physics.clone();
+        let reads = slot.clone();
         let world_function =
             Closure::<dyn Fn(f64) -> String>::new(move |id: f64| reads.world_transform(id));
         install(PHYSICS_GLOBAL, function.as_ref())?;
         install(WORLD_GLOBAL, world_function.as_ref())?;
         Ok(Self {
             step,
-            physics,
+            calls: slot,
             _world_function: world_function,
             _physics_function: function,
         })
     }
 
-    pub(crate) fn physics(&self) -> &PhysicsCallSlot {
-        &self.physics
+    pub(crate) fn calls(&self) -> &PhaseCalls {
+        &self.calls
     }
 
     pub fn step(&self, payload: &StepPayload<'_>) -> Result<Vec<RuntimeCommand>, ScriptError> {

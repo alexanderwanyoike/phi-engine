@@ -15,7 +15,7 @@ use crate::asset_states::AssetStates;
 use crate::bridge::{apply_runtime_commands, serialize_world_entities, StepPayload};
 use crate::command_error::CommandError;
 use crate::image_sizes::image_sizes;
-use crate::physics_calls::PhysicsCallContext;
+use crate::phase_calls::PhaseContext;
 use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
@@ -296,7 +296,7 @@ impl ScriptSession {
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };
-            let context = PhysicsCallContext {
+            let context = PhaseContext {
                 world_reads: std::mem::take(&mut transforms.reads),
                 physics,
                 phase,
@@ -306,7 +306,7 @@ impl ScriptSession {
             };
             let (result, mut context) = self
                 .host
-                .physics()
+                .calls()
                 .with_context(context, || self.host.step(&payload));
             transforms.reads = std::mem::take(&mut context.world_reads);
             (result, context, transforms)

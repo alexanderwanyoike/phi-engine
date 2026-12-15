@@ -1,30 +1,17 @@
-use std::cell::RefCell;
+use crate::phase_calls::PhaseCalls;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use crate::script_phase::ScriptPhase;
 use phi_core::{Entity, EntityHashMap, Quat, Vec3};
 use phi_physics::{
-    CharacterMove3D, CharacterMoveError, CharacterMovement3D, PhysicsQueryError, PhysicsWorld3D,
-    QueryOptions3D, RayHit3D, RayQuery3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
+    CharacterMove3D, CharacterMoveError, CharacterMovement3D, PhysicsQueryError, QueryOptions3D,
+    RayHit3D, RayQuery3D, ShapeCastQuery3D, ShapeOverlapQuery3D,
 };
 use phi_scene::CharacterBody;
 use phi_scene::ColliderShape3D;
 use serde::{Deserialize, Serialize};
 
 pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
-
-pub(crate) struct PhysicsCallContext {
-    pub world_reads: crate::world_reads::WorldReads,
-    pub physics: Option<PhysicsWorld3D>,
-    pub phase: ScriptPhase,
-    pub fixed_dt: f32,
-    pub js_to_world: HashMap<i64, Entity>,
-    pub world_to_js: EntityHashMap<i64>,
-}
-
-#[derive(Clone, Default)]
-pub(crate) struct PhysicsCallSlot(Rc<RefCell<Option<PhysicsCallContext>>>);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -198,34 +185,7 @@ fn wire_hit(hit: Option<RayHit3D>, ids: &EntityHashMap<i64>) -> Result<Response,
     .map(Response::Hit)
 }
 
-impl PhysicsCallSlot {
-    pub(crate) fn with_context<T>(
-        &self,
-        context: PhysicsCallContext,
-        run: impl FnOnce() -> T,
-    ) -> (T, PhysicsCallContext) {
-        let old = self.0.replace(Some(context));
-        assert!(old.is_none(), "a script phase cannot be nested");
-        let result = run();
-        let context = self.0.take().expect("the script phase owns its context");
-        (result, context)
-    }
-
-    pub(crate) fn world_transform(&self, id: f64) -> String {
-        let slot = self.0.borrow();
-        let result = slot
-            .as_ref()
-            .ok_or("World transforms need an active script phase.")
-            .map(|context| {
-                context
-                    .world_reads
-                    .read(id as i64)
-                    .map(|pose| pose.wire())
-                    .unwrap_or_default()
-            });
-        serde_json::to_string(&result).expect("world transforms contain only JSON values")
-    }
-
+impl PhaseCalls {
     pub(crate) fn call(&self, input: &str) -> String {
         let response = self.dispatch(input).map_err(|error| error.to_string());
         serde_json::to_string(&response).expect("physics responses contain only JSON values")

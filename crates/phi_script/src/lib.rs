@@ -22,6 +22,7 @@ mod image_sizes;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod phase_calls;
 mod physics_calls;
 mod play_animation;
 mod prefab_snapshots;
