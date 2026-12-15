@@ -172,4 +172,16 @@ mod tests {
         let first = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
         assert_eq!(first.paths, [marker]);
     }
+
+    #[test]
+    fn a_project_without_scripts_loads_its_first_script_when_the_folder_appears() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("scripts");
+        let entry = folder.join("index.js");
+        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.clone()));
+        assert!(scripts.new_host().is_none());
+        fs::create_dir(folder).unwrap();
+        fs::write(entry, format!("globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '[]';")).unwrap();
+        next_load(&mut scripts).unwrap();
+    }
 }
