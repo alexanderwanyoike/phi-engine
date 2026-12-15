@@ -10,9 +10,11 @@ use crate::wire_prefab::{WirePrefabNode, WirePrefabs};
 pub(crate) struct PrefabSnapshots {
     accepted: Option<BTreeMap<String, Vec<u32>>>,
     pending: bool,
+    library_revision: Option<u64>,
 }
 
 pub(crate) struct PrefabSnapshot {
+    library_revision: Option<u64>,
     prefabs: BTreeMap<String, Vec<ExpandedPrefabNode>>,
     versions: BTreeMap<String, Vec<u32>>,
 }
@@ -36,6 +38,9 @@ impl PrefabSnapshots {
         &mut self,
         world: &mut World,
     ) -> Result<Option<PrefabSnapshot>, SceneError> {
+        let library_revision = world
+            .get_resource::<PrefabLibrary>()
+            .map(PrefabLibrary::revision);
         let server = world.get_resource::<AssetServer>();
         let versions: BTreeMap<_, _> = world
             .get_resource::<PrefabLibrary>()
@@ -59,7 +64,10 @@ impl PrefabSnapshots {
                     .map(|versions| (path.to_owned(), versions))
             })
             .collect();
-        if !self.pending && self.accepted.as_ref() == Some(&versions) {
+        if !self.pending
+            && self.library_revision == library_revision
+            && self.accepted.as_ref() == Some(&versions)
+        {
             return Ok(None);
         }
 
@@ -74,10 +82,15 @@ impl PrefabSnapshots {
             }
         }
         self.pending = true;
-        Ok(Some(PrefabSnapshot { prefabs, versions }))
+        Ok(Some(PrefabSnapshot {
+            prefabs,
+            versions,
+            library_revision,
+        }))
     }
 
     pub(crate) fn accept(&mut self, snapshot: PrefabSnapshot) {
+        self.library_revision = snapshot.library_revision;
         self.accepted = Some(snapshot.versions);
         self.pending = false;
     }

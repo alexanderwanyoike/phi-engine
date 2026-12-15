@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use thiserror::Error;
@@ -6,12 +7,28 @@ use thiserror::Error;
 use crate::{PrefabDocument, ProjectPath, ProjectPathError};
 
 /// Holds the project prefabs by path, with `/` between path parts.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct PrefabLibrary {
+    revision: u64,
     prefabs: BTreeMap<String, Arc<PrefabDocument>>,
 }
 
+impl Default for PrefabLibrary {
+    fn default() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self {
+            revision: NEXT.fetch_add(1, Ordering::Relaxed),
+            prefabs: BTreeMap::new(),
+        }
+    }
+}
+
 impl PrefabLibrary {
+    /// Identifies this immutable library and its clones. The number is not stable between runs.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// Makes a library from prefabs keyed by project paths.
     ///
     /// # Errors
@@ -32,6 +49,7 @@ impl PrefabLibrary {
         }
         Ok(Self {
             prefabs: normalized,
+            ..Self::default()
         })
     }
 
