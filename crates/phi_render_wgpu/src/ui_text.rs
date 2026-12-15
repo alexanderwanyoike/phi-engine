@@ -15,6 +15,10 @@ pub(crate) struct UiText {
     renderers: Vec<TextRenderer>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
+    #[cfg(test)]
+    preparations: usize,
+    #[cfg(test)]
+    trims: usize,
 }
 
 impl UiText {
@@ -33,6 +37,10 @@ impl UiText {
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
+            #[cfg(test)]
+            preparations: 0,
+            #[cfg(test)]
+            trims: 0,
         }
     }
 
@@ -75,6 +83,10 @@ impl UiText {
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
             }
+            #[cfg(test)]
+            {
+                self.preparations += 1;
+            }
             let prepared = renderer
                 .prepare(
                     device,
@@ -109,6 +121,10 @@ impl UiText {
     /// Lets the atlas remove the glyphs that this frame did not use. A text renderer keeps its
     /// glyphs until the next `prepare`, so no layer is ready until the next frame prepares it.
     pub(crate) fn finish_frame(&mut self) {
+        #[cfg(test)]
+        {
+            self.trims += 1;
+        }
         self.atlas.trim();
         self.ready.clear();
     }
@@ -133,15 +149,7 @@ mod tests {
 
     #[test]
     fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
-        let adapter =
-            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps =
-            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
-                .expect("Standard capabilities");
-        let (device, queue) = pollster::block_on(
-            adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
-        )
-        .expect("headless GPU device");
+        let (device, queue) = device();
         let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
         assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
 
@@ -165,5 +173,80 @@ mod tests {
             "two additional layers get renderers"
         );
         assert_eq!(live_pipelines(), 1, "all layers use the warmed pipeline");
+    }
+
+    fn device() -> (wgpu::Device, wgpu::Queue) {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps =
+            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
+                .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
+        )
+        .expect("headless GPU device");
+        (device, queue)
+    }
+
+    #[test]
+    fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
+        use phi_ui::{TextProps, TextSize, UiRect, UiTextArea, UiViewport};
+        use std::sync::Arc;
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut ui = UiFrameDesc::default();
+        let label = ElementId(2);
+        let color = UiColor::hex(0xffffff);
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
+                color,
+            }],
+        });
+        let size = (160, 100);
+        for (index, content) in ["Ready", "Paused"].into_iter().enumerate() {
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    content: content.to_owned(),
+                    size: TextSize::Body,
+                    color,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            for _ in 0..2 {
+                text.prepare(&device, &queue, &ui, &mut fonts, size)
+                    .unwrap();
+                assert_eq!(text.ready, [true]);
+                text.finish_frame();
+                assert_eq!(text.preparations, index + 1);
+                assert_eq!(text.trims, index + 1);
+            }
+        }
+        ui.draw_list.layers[0].texts[0].color = UiColor::hex(0x00ff00);
+        text.prepare(&device, &queue, &ui, &mut fonts, size)
+            .unwrap();
+        text.finish_frame();
+        assert_eq!(text.preparations, 3);
+        text.prepare(&device, &queue, &ui, &mut fonts, (320, 200))
+            .unwrap();
+        text.finish_frame();
+        assert_eq!(text.preparations, 4);
+
+        ui.texts.clear();
+        for _ in 0..2 {
+            assert!(
+                matches!(text.prepare(&device,&queue,&ui,&mut fonts,size), Err(UiTextError::MissingText(id)) if id == label)
+            );
+            text.finish_frame();
+        }
+        assert_eq!(text.preparations, 6);
     }
 }
