@@ -159,3 +159,65 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Stage::{FixedPostUpdate, FixedUpdate, PostUpdate, PreUpdate, Render, Startup, Update};
+
+    #[test]
+    fn stage_slots_keep_system_order_across_fixed_steps_and_frames() {
+        let mut app = App::new();
+        let stages = [
+            Startup,
+            PreUpdate,
+            FixedUpdate,
+            FixedPostUpdate,
+            Update,
+            PostUpdate,
+            Render,
+        ];
+        assert_eq!(
+            app.stages.len(),
+            stages.len(),
+            "each stage starts with a slot"
+        );
+        app.insert_resource(Time {
+            fixed_dt: 0.0625,
+            ..Time::default()
+        });
+        for stage in stages.into_iter().rev() {
+            for index in 0..2 {
+                app.add_system(stage, move |world| {
+                    world
+                        .resource_or_default::<Vec<(Stage, u8)>>()
+                        .push((stage, index));
+                });
+            }
+        }
+        app.tick(0.125);
+        app.tick(0.0);
+        let expected = [
+            Startup,
+            PreUpdate,
+            FixedUpdate,
+            FixedPostUpdate,
+            FixedUpdate,
+            FixedPostUpdate,
+            Update,
+            PostUpdate,
+            Render,
+            PreUpdate,
+            Update,
+            PostUpdate,
+            Render,
+        ]
+        .into_iter()
+        .flat_map(|stage| [(stage, 0), (stage, 1)])
+        .collect::<Vec<_>>();
+        assert_eq!(
+            app.world.get_resource::<Vec<(Stage, u8)>>().unwrap(),
+            &expected
+        );
+    }
+}
