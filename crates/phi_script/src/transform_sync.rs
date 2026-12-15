@@ -276,7 +276,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_retry_resends_only_snapshots_that_could_have_changed() {
+    fn a_retry_reads_the_current_pose_without_sending_a_delta() {
         let mut world = World::new();
         let root = world.spawn();
         let child = world.spawn();
@@ -299,16 +299,12 @@ mod tests {
         world.insert_component(child, Transform2D::default());
         propagate_transforms(&mut world);
         let retry = sync.prepare(&world, &ids, &entities, 3);
-        assert_eq!(retry.world_updates.len(), 1);
-        assert_eq!(retry.world_updates[0].id, 2);
-        assert_eq!(
-            retry.world_updates[0].transforms.transform2d.unwrap().x,
-            0.0
-        );
+        assert!(retry.world_updates.is_empty());
+        assert_eq!(retry.world_value(2).transform2d.unwrap().x, 0.0);
     }
 
     #[test]
-    fn a_child_delta_is_sent_again_until_a_phase_accepts_it() {
+    fn moving_a_parent_does_not_add_pose_data_to_the_step() {
         let mut world = World::new();
         let root = world.spawn();
         let child = world.spawn();
@@ -323,7 +319,7 @@ mod tests {
         let first = sync.prepare(&world, &ids, &entities, 0);
         assert!(
             first.world_updates.is_empty(),
-            "new children have their own data"
+            "new children use the parent link"
         );
         sync.accept(&world, &entities, first);
         assert!(sync
@@ -335,11 +331,8 @@ mod tests {
         propagate_transforms(&mut world);
         for _ in 0..2 {
             let phase = sync.prepare(&world, &ids, &entities, 2);
-            let [update] = &phase.world_updates[..] else {
-                panic!("send only the changed child");
-            };
-            assert_eq!(update.id, 2);
-            assert_eq!(update.transforms.transform2d.unwrap().x, 10.0);
+            assert!(phase.world_updates.is_empty());
+            assert_eq!(phase.world_value(2).transform2d.unwrap().x, 10.0);
         }
         sync.accept(&world, &entities, sync.prepare(&world, &ids, &entities, 2));
         assert!(sync
