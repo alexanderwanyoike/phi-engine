@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::math::{PauseReason, Time};
 use crate::world::World;
 
@@ -13,6 +11,7 @@ pub enum Stage {
     FixedPostUpdate,
     Update,
     PostUpdate,
+    // Keep Render last. Its index determines the size of the stage array.
     Render,
 }
 
@@ -32,7 +31,7 @@ pub trait Plugin {
 pub struct App {
     pub world: World,
     plugins: Vec<&'static str>,
-    stages: HashMap<Stage, Vec<SystemFn>>,
+    stages: [Vec<SystemFn>; Stage::Render as usize + 1],
     started: bool,
 }
 
@@ -47,7 +46,7 @@ impl App {
         Self {
             world: World::new(),
             plugins: Vec::new(),
-            stages: HashMap::new(),
+            stages: std::array::from_fn(|_| Vec::new()),
             started: false,
         }
     }
@@ -75,7 +74,7 @@ impl App {
     where
         F: FnMut(&mut World) + 'static,
     {
-        self.stages.entry(stage).or_default().push(Box::new(system));
+        self.stages[stage as usize].push(Box::new(system));
         self
     }
 
@@ -151,11 +150,8 @@ impl App {
     }
 
     fn run_stage(&mut self, stage: Stage) {
-        if let Some(mut systems) = self.stages.remove(&stage) {
-            for sys in &mut systems {
-                sys(&mut self.world);
-            }
-            self.stages.insert(stage, systems);
+        for system in &mut self.stages[stage as usize] {
+            system(&mut self.world);
         }
     }
 }
