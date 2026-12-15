@@ -78,6 +78,8 @@ fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
     let Some((direction, cone)) = light.spot else {
         return true;
     };
+    #[cfg(test)]
+    tests::SPOT_PREPARATIONS.set(tests::SPOT_PREPARATIONS.get() + 1);
     let direction = direction.normalize_or_zero();
     if direction == Vec3::ZERO {
         return true;
@@ -91,3 +93,6 @@ fn reaches(light: &LocalLightDesc, min: Vec3, max: Vec3) -> bool {
     let sin_outer = (1.0 - cone.cos_outer * cone.cos_outer).max(0.0).sqrt();
     axial >= -radius && radial * cone.cos_outer - axial * sin_outer <= radius
 }
+
+#[cfg(test)]
+mod tests;
