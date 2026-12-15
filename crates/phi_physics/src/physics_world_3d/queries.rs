@@ -173,4 +173,44 @@ mod tests {
             Some(wall)
         );
     }
+
+    #[test]
+    fn the_cached_tree_follows_a_dynamic_body_and_its_child_collider() {
+        use phi_scene::{set_parent, Body, BodyKind, KeepTransform};
+        let mut world = World::new();
+        let parent = world.spawn();
+        world.insert_component(parent, Transform3D::from_xyz(2.0, 0.0, 0.0));
+        world.insert_component(
+            parent,
+            Body {
+                kind: BodyKind::Dynamic,
+                ..Body::default()
+            },
+        );
+        let child = world.spawn();
+        world.insert_component(child, Transform3D::default());
+        world.insert_component(child, Collider3D::default());
+        set_parent(&mut world, child, Some(parent), KeepTransform::Local).unwrap();
+        let mut physics = PhysicsWorld3D::default();
+        let mut ray = RayQuery3D {
+            from: Vec3::ZERO,
+            direction: Vec3::X,
+            max_distance: 5.0,
+            options: QueryOptions3D::default(),
+        };
+        physics.prepare_queries(&world);
+        assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+        for _ in 0..60 {
+            physics.step(&mut world);
+        }
+        physics.prepare_queries(&world);
+        assert_eq!(physics.intersect_ray(&ray).unwrap(), None);
+        ray.from.y = physics.body(parent).unwrap().translation().y;
+        assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+        world.insert_component(child, Transform3D::from_xyz(0.0, 3.0, 0.0));
+        physics.prepare_queries(&world);
+        ray.from.y += 3.0;
+        assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+        assert_eq!(physics.query_builds, 3);
+    }
 }
