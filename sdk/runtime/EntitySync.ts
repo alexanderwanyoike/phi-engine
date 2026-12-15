@@ -1,3 +1,4 @@
+import type { EntityChange } from './EntityChange';
 import type { Component } from '../scene/Component';
 import { EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
@@ -8,9 +9,10 @@ import type { OutCommand, SpawnCommand } from './StepInputWire';
 export function serializeEntity(
   e: RuntimeEntity,
   layers: readonly string[],
+  change: NonNullable<EntityChange> = 'all',
 ): Record<string, unknown> {
   const data: Record<string, unknown> = {};
-  if (e.hasTransform2d) {
+  if (e.hasTransform2d && change !== 'transform3d') {
     data.transform2d = {
       x: e.transform2d.x,
       y: e.transform2d.y,
@@ -20,7 +22,7 @@ export function serializeEntity(
       z: e.transform2d.z,
     };
   }
-  if (e.hasTransform3d) {
+  if (e.hasTransform3d && change !== 'transform2d') {
     data.transform3d = {
       x: e.transform3d.x,
       y: e.transform3d.y,
@@ -31,6 +33,7 @@ export function serializeEntity(
       scale_z: e.transform3d.scaleZ,
     };
   }
+  if (change !== 'all') return data;
   return { ...data, ...serializeRenderData(e), ...serializePhysicsData(e, layers) };
 }
 
@@ -122,12 +125,13 @@ export class EntitySync {
       .filter((entity) => this.isCurrent(entity))
       .sort((a, b) => (this.creationOrder.get(a) ?? 0) - (this.creationOrder.get(b) ?? 0));
     for (const e of candidates) {
-      if (this.hasChanged(e, layers)) {
+      const change = this.changes(e, layers);
+      if (change) {
         this.lastSentIds.push(e.id);
         commands.push({
           op: 'sync_entity',
           id: e.id,
-          ...serializeEntity(e, layers),
+          ...serializeEntity(e, layers, change),
         });
       }
     }
@@ -149,7 +153,7 @@ export class EntitySync {
   }
 
   /** Finds out if an entity changed since the last call, and stores its current values. */
-  private hasChanged(e: RuntimeEntity, layers: readonly string[]): boolean {
+  private changes(e: RuntimeEntity, layers: readonly string[]): EntityChange {
     let values = this.sharedValues.get(e.id);
     if (!values) {
       values = new EntityValues();
