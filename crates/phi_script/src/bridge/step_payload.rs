@@ -72,7 +72,7 @@ pub struct StepPayload<'a> {
     pub sound_paths: Option<&'a BTreeSet<String>>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
-    pub image_sizes: BTreeMap<String, [u32; 2]>,
+    pub image_sizes: Cow<'a, BTreeMap<String, [u32; 2]>>,
     pub(crate) prefabs: Option<WirePrefabs<'a>>,
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) animation_models: Option<&'a crate::animation_catalog::WireAnimationModels>,

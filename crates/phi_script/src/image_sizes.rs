@@ -4,7 +4,7 @@ use phi_asset::AssetServer;
 use phi_core::World;
 use phi_scene::Image;
 
-pub(crate) fn image_sizes(world: &World) -> BTreeMap<String, [u32; 2]> {
+fn image_sizes(world: &World) -> BTreeMap<String, [u32; 2]> {
     let Some(server) = world.get_resource::<AssetServer>() else {
         return BTreeMap::new();
     };
@@ -21,17 +21,27 @@ pub(crate) fn image_sizes(world: &World) -> BTreeMap<String, [u32; 2]> {
 
 #[derive(Default)]
 pub(crate) struct ImageSizes {
+    revision: Option<u64>,
+    sizes: BTreeMap<String, [u32; 2]>,
     #[cfg(test)]
     scans: usize,
 }
 
 impl ImageSizes {
-    pub fn snapshot(&mut self, world: &World) -> BTreeMap<String, [u32; 2]> {
+    pub fn snapshot(&mut self, world: &World) -> &BTreeMap<String, [u32; 2]> {
+        let revision = world
+            .get_resource::<AssetServer>()
+            .map(AssetServer::revision);
+        if self.revision == revision {
+            return &self.sizes;
+        }
         #[cfg(test)]
         {
             self.scans += 1;
         }
-        image_sizes(world)
+        self.sizes = image_sizes(world);
+        self.revision = revision;
+        &self.sizes
     }
 }
 
