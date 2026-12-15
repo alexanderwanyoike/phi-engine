@@ -75,6 +75,15 @@ export class EntitySync {
    */
   scriptedEntities: RuntimeEntity[] = [];
 
+  clearScene(): void {
+    this.entities.clear();
+    this.scriptedEntities = [];
+    this.sharedValues.clear();
+    this.changedEntities.clear();
+    this.watchedEntities.clear();
+    this.pending.clear();
+  }
+
   /** Adds the entity in the creation order, and marks it so that flush compares it once. */
   addEntity(entity: RuntimeEntity): void {
     const replaced = this.entities.get(entity.id);

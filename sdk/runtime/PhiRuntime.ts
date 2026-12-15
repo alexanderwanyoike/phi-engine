@@ -277,17 +277,8 @@ export class PhiRuntime {
     try {
       this.world.destroyEntities(new Set(this.sync.entities.values()));
     } finally {
-      this.sync.entities.clear();
-      this.sync.scriptedEntities = [];
+      this.world.clearScene();
       this.rustIds.clear();
-      this.sync.sharedValues.clear();
-      this.sync.changedEntities.clear();
-      this.sync.watchedEntities.clear();
-      this.world.pendingSpawns = [];
-      this.world.pendingTreeCommands = [];
-      this.world.acceptedLocalIds.clear();
-      this.world.prefabs.clear();
-      this.world.deferredDestructions.clear();
       interfaceBridge.clear();
     }
   }
