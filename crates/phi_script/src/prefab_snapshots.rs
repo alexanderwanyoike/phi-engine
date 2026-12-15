@@ -1,3 +1,4 @@
+use crate::asset_revisions::AssetRevisions;
 use std::collections::BTreeMap;
 
 use phi_asset::{AssetKind, AssetServer, LoadState};
@@ -12,11 +13,11 @@ pub(crate) struct PrefabSnapshots {
     scans: usize,
     accepted: Option<BTreeMap<String, Vec<u32>>>,
     pending: bool,
-    library_revision: Option<u64>,
+    revisions: Option<AssetRevisions>,
 }
 
 pub(crate) struct PrefabSnapshot {
-    library_revision: Option<u64>,
+    revisions: AssetRevisions,
     prefabs: BTreeMap<String, Vec<ExpandedPrefabNode>>,
     versions: BTreeMap<String, Vec<u32>>,
 }
@@ -40,13 +41,14 @@ impl PrefabSnapshots {
         &mut self,
         world: &mut World,
     ) -> Result<Option<PrefabSnapshot>, SceneError> {
+        let revisions = AssetRevisions::read(world);
+        if !self.pending && self.revisions == Some(revisions) {
+            return Ok(None);
+        }
         #[cfg(test)]
         {
             self.scans += 1;
         }
-        let library_revision = world
-            .get_resource::<PrefabLibrary>()
-            .map(PrefabLibrary::revision);
         let server = world.get_resource::<AssetServer>();
         let versions: BTreeMap<_, _> = world
             .get_resource::<PrefabLibrary>()
@@ -71,9 +73,12 @@ impl PrefabSnapshots {
             })
             .collect();
         if !self.pending
-            && self.library_revision == library_revision
+            && self.revisions.is_some_and(|last| last.library == revisions.library)
+            // A replacement server can reuse the model versions of the previous server.
+            && versions.values().all(Vec::is_empty)
             && self.accepted.as_ref() == Some(&versions)
         {
+            self.revisions = Some(revisions);
             return Ok(None);
         }
 
@@ -91,12 +96,12 @@ impl PrefabSnapshots {
         Ok(Some(PrefabSnapshot {
             prefabs,
             versions,
-            library_revision,
+            revisions,
         }))
     }
 
     pub(crate) fn accept(&mut self, snapshot: PrefabSnapshot) {
-        self.library_revision = snapshot.library_revision;
+        self.revisions = Some(snapshot.revisions);
         self.accepted = Some(snapshot.versions);
         self.pending = false;
     }
