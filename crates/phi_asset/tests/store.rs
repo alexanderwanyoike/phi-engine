@@ -422,3 +422,38 @@ fn revisions_follow_load_failure_retry_and_server_replacement() {
     assert_eq!(assets.revision(), ready);
     assert!(AssetServer::default().revision() > ready);
 }
+
+#[test]
+fn a_refused_decode_job_advances_the_revision_after_loading() {
+    use phi_asset::{FileReader, ReadError, ReadResult};
+
+    struct RefuseJob(MemoryReader);
+
+    impl FileReader for RefuseJob {
+        fn start(&mut self, path: &AssetPath) {
+            self.0.start(path);
+        }
+
+        fn poll(&mut self) -> Vec<ReadResult> {
+            self.0.poll()
+        }
+
+        fn run(&mut self, _job: Box<dyn FnOnce() + Send>) -> Result<(), ReadError> {
+            Err(ReadError::Io("worker stopped".to_owned()))
+        }
+    }
+
+    let reader = MemoryReader::default();
+    reader.insert(IMAGE, vec![1]).unwrap();
+    let mut server = AssetServer::new(RefuseJob(reader));
+    server.add_loader(ImageLoader);
+    let image = server.load::<Vec<u8>>(IMAGE).unwrap();
+    assert_eq!(server.handle_state(image), Some(LoadState::Loading));
+    let loading = server.revision();
+    server.poll();
+    assert!(matches!(
+        server.handle_state(image),
+        Some(LoadState::Failed(AssetError::Read { .. }))
+    ));
+    assert!(server.revision() > loading);
+}
