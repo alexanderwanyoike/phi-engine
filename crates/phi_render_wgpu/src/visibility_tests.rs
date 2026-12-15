@@ -37,7 +37,7 @@ fn prepare(frame: &FrameDesc, store: &MeshStore, projection: CameraProjection) -
         &mut SkinningWarnings::default(),
         MeshViewFilter {
             mask: frame.camera_3d.layer_mask,
-            include_shadow_casters: false,
+            shadow_views: &[],
         },
         |_, _| true,
     )

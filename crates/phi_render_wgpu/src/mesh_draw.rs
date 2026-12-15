@@ -107,9 +107,9 @@ impl MeshInstance3D {
     }
 }
 
-pub(crate) struct MeshViewFilter {
+pub(crate) struct MeshViewFilter<'a> {
     pub(crate) mask: LayerMask,
-    pub(crate) include_shadow_casters: bool,
+    pub(crate) shadow_views: &'a [Frustum],
 }
 
 pub(crate) struct MeshBatches {
@@ -125,7 +125,7 @@ impl MeshBatches {
         projection: CameraProjection,
         light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
-        filter: MeshViewFilter,
+        filter: MeshViewFilter<'_>,
         mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
         let frustum = Frustum::new(projection.view_projection());
@@ -137,7 +137,7 @@ impl MeshBatches {
         for (index, (mesh, lights)) in frame.meshes.iter().zip(light_lists).enumerate() {
             let in_layer = filter.mask.includes(mesh.layer_bit);
             let casts = mesh.casts_shadow();
-            if !(in_layer || filter.include_shadow_casters && casts) || !include(index, mesh) {
+            if !(in_layer || !filter.shadow_views.is_empty() && casts) || !include(index, mesh) {
                 continue;
             }
             // A custom vertex hook can move the mesh outside the asset bounds.
@@ -147,7 +147,7 @@ impl MeshBatches {
                 Bounds::of(mesh, &frame.assets)
             };
             let visible = in_layer && bounds.as_ref().is_none_or(|bounds| frustum.touches(bounds));
-            if !(visible || filter.include_shadow_casters && casts) {
+            if !(visible || !filter.shadow_views.is_empty() && casts) {
                 continue;
             }
             let Some(gpu_mesh) = store.get(mesh.mesh) else {

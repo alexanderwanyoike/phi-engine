@@ -203,7 +203,7 @@ impl Pass3D {
             &mut self.skin_warnings,
             MeshViewFilter {
                 mask: cam.layer_mask,
-                include_shadow_casters: self.shadows.slot_count() > 0,
+                shadow_views: self.shadows.frusta(),
             },
             |_, _| true,
         );
@@ -249,7 +249,7 @@ impl Pass3D {
                 &mut self.skin_warnings,
                 MeshViewFilter {
                     mask: camera.camera.layer_mask,
-                    include_shadow_casters: false,
+                    shadow_views: &[],
                 },
                 |index, mesh| {
                     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
