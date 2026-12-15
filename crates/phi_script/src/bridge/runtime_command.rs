@@ -1,0 +1,154 @@
+use crate::wire_prefab::SpawnPrefabCommand;
+use crate::wire_render_data::WireRenderData;
+use crate::wire_transforms::{WireTransform2D, WireTransform3D};
+use crate::wire_ui_create::WireUiCreate;
+use phi_core::{Vec2, Vec3};
+use phi_input::CursorMode;
+use phi_scene::{EnvironmentPatch, PhysicsFields, ShadowMarkerPatch, Tonemap, ViewLayerSelection};
+use phi_ui::ElementId;
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum RuntimeCommand {
+    PlayAnimation(Value),
+    SetAnimationLayer(Value),
+    StopAnimation(Value),
+    Spawn {
+        local_id: i64,
+        parent: Option<i64>,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        tag: Option<String>,
+        #[serde(default)]
+        transform2d: Option<WireTransform2D>,
+        #[serde(default)]
+        transform3d: Option<WireTransform3D>,
+        #[serde(flatten)]
+        render: WireRenderData,
+        #[serde(flatten)]
+        physics: PhysicsFields,
+    },
+    SpawnPrefab(SpawnPrefabCommand),
+    SyncEntity {
+        id: i64,
+        #[serde(default)]
+        transform2d: Option<WireTransform2D>,
+        #[serde(default)]
+        transform3d: Option<WireTransform3D>,
+        #[serde(flatten)]
+        render: WireRenderData,
+        #[serde(flatten)]
+        physics: PhysicsFields,
+    },
+    ResetInterpolation {
+        id: i64,
+    },
+    ApplyImpulse {
+        id: i64,
+        impulse: [f32; 3],
+    },
+    Despawn {
+        id: i64,
+    },
+    SetParent {
+        id: i64,
+        parent: Option<i64>,
+        keep_world: bool,
+    },
+    SetWorldPosition {
+        id: i64,
+        position2d: Option<Vec2>,
+        position3d: Option<Vec3>,
+    },
+    SetShadowMarkers {
+        id: i64,
+        patch: ShadowMarkerPatch,
+    },
+    #[serde(rename = "set_camera_2d")]
+    SetCamera2d {
+        x: f32,
+        y: f32,
+        #[serde(default)]
+        half_height: Option<f32>,
+        #[serde(default)]
+        layers: Option<ViewLayerSelection>,
+    },
+    #[serde(rename = "set_camera_3d")]
+    SetCamera3d {
+        position: [f32; 3],
+        target: [f32; 3],
+        #[serde(default)]
+        fov_y_degrees: Option<f32>,
+        #[serde(default)]
+        layers: Option<ViewLayerSelection>,
+    },
+    SetPostProcess {
+        #[serde(default)]
+        bloom_intensity: Option<f32>,
+        #[serde(default)]
+        saturation: Option<f32>,
+        #[serde(default)]
+        exposure: Option<f32>,
+        #[serde(default)]
+        tonemap: Option<Tonemap>,
+        vignette: Option<f32>,
+    },
+    SetEnvironment {
+        patch: EnvironmentPatch,
+    },
+    PlaySound {
+        id: u64,
+        path: String,
+        volume: f32,
+        #[serde(rename = "loop")]
+        looped: bool,
+    },
+    StopSound {
+        id: u64,
+    },
+    Preload {
+        paths: Vec<String>,
+    },
+    SetPaused {
+        paused: bool,
+    },
+    SetCursor {
+        mode: CursorMode,
+        free_in_menus: bool,
+    },
+    SetTextScale {
+        scale: f32,
+    },
+    Quit,
+    ChangeScene {
+        path: String,
+    },
+    UiCreate(WireUiCreate),
+    UiUpdate {
+        id: ElementId,
+        props: Map<String, Value>,
+    },
+    UiRemove {
+        id: ElementId,
+    },
+    Log {
+        message: String,
+    },
+    LifecycleError {
+        message: String,
+    },
+}
+
+impl RuntimeCommand {
+    /// The script ids of the entities that this command spawns.
+    pub(crate) fn spawn_ids(&self) -> &[i64] {
+        match self {
+            Self::Spawn { local_id, .. } => std::slice::from_ref(local_id),
+            Self::SpawnPrefab(command) => command.local_ids(),
+            _ => &[],
+        }
+    }
+}
