@@ -410,6 +410,8 @@ Press F3 in the game window or browser canvas to turn the stats overlay on or of
 
 ## Light Lists
 
+The renderer calculates squared light ranges, spot directions and cone factors once per frame. It keeps the original light indices when it skips lights with zero intensity. The sun cascades share one scan of the shadow casters. Each cascade still fits its own depth interval and snaps to its texel grid.
+
 The 3D pass gives each mesh a short list of the point and spot lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
 
 ```mermaid
