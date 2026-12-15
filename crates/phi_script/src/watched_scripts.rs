@@ -1,14 +1,21 @@
-use std::path::PathBuf;
-use std::time::SystemTime;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
+
+use notify_debouncer_mini::notify::{self, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEventBatch, DebouncedEventKind, Debouncer,
+};
 
 use crate::quickjs_host::QuickJsHost;
-use crate::transpile::{bundle_script, latest_script_mtime};
+use crate::transpile::bundle_script;
 use crate::{BundleStyle, ScriptError, ScriptSource};
 
 /// The scripts of a project folder. They load again after each change to a script file.
 pub(crate) struct WatchedScripts {
     entry_path: PathBuf,
-    last_modified: Option<SystemTime>,
+    initial: bool,
+    watch: Option<ScriptWatch>,
 }
 
 impl WatchedScripts {
@@ -16,20 +23,29 @@ impl WatchedScripts {
 
     pub(crate) fn new(source: ScriptSource) -> Self {
         let ScriptSource::Watched(entry_path) = source;
+        let watch = match ScriptWatch::new(&entry_path) {
+            Ok(watch) => Some(watch),
+            Err(error) => {
+                tracing::warn!(%error, path = %entry_path.display(), "Could not watch scripts");
+                None
+            }
+        };
         Self {
             entry_path,
-            last_modified: None,
+            initial: true,
+            watch,
         }
     }
 
     /// Gives a host with the scripts when they changed since the last call. After a failed
     /// load, it waits for the next change.
     pub(crate) fn new_host(&mut self) -> Option<Result<QuickJsHost, ScriptError>> {
-        let modified = latest_script_mtime(&self.entry_path)?;
-        if self.last_modified == Some(modified) {
+        if !std::mem::take(&mut self.initial) && !self.watch.as_ref()?.changed() {
             return None;
         }
-        self.last_modified = Some(modified);
+        if !self.entry_path.exists() {
+            return None;
+        }
         let host = bundle_script(&self.entry_path, BundleStyle::Readable)
             .and_then(|js| QuickJsHost::new(&js));
         if host.is_ok() {
@@ -39,13 +55,56 @@ impl WatchedScripts {
     }
 }
 
+struct ScriptWatch {
+    _debouncer: Debouncer<RecommendedWatcher>,
+    events: Receiver<DebounceEventResult>,
+}
+
+impl ScriptWatch {
+    fn new(entry: &Path) -> notify::Result<Self> {
+        let (tx, events) = mpsc::channel();
+        let mut debouncer = notify_debouncer_mini::new_debouncer(Duration::from_millis(100), tx)?;
+        // Editors can replace the file by rename. The directory watch survives that save.
+        let folder = entry
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        debouncer
+            .watcher()
+            .watch(folder, RecursiveMode::Recursive)?;
+        Ok(Self {
+            _debouncer: debouncer,
+            events,
+        })
+    }
+
+    fn changed(&self) -> bool {
+        let mut changed = false;
+        for batch in self.events.try_iter() {
+            match batch {
+                Ok(DebouncedEventBatch::Events(events)) => {
+                    changed |= events.iter().any(|event| {
+                        event.kind == DebouncedEventKind::Any
+                            && event.path.extension().is_some_and(|ext| {
+                                ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
+                            })
+                    });
+                }
+                Ok(DebouncedEventBatch::Rescan) => changed = true,
+                Ok(_) => {}
+                Err(error) => tracing::warn!(%error, "Could not watch scripts"),
+            }
+        }
+        changed
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::protocol::SCRIPT_PROTOCOL_VERSION;
     use std::fs;
-    use std::path::Path;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     fn start(folder: &Path) -> WatchedScripts {
         let entry = folder.join("index.ts");
