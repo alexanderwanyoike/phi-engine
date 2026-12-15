@@ -110,6 +110,7 @@ impl MeshInstance3D {
 pub(crate) struct MeshViewFilter<'a> {
     pub(crate) mask: LayerMask,
     pub(crate) shadow_views: &'a [Frustum],
+    pub(crate) bounds: &'a [Option<Bounds>],
 }
 
 impl MeshDrawRange {
@@ -149,12 +150,7 @@ impl MeshBatches {
             if !(in_layer || !filter.shadow_views.is_empty() && casts) || !include(index, mesh) {
                 continue;
             }
-            // A custom vertex hook can move the mesh outside the asset bounds.
-            let bounds = if mesh.material.file.is_some() {
-                None
-            } else {
-                Bounds::of(mesh, &frame.assets)
-            };
+            let bounds = &filter.bounds[index];
             let visible = in_layer && bounds.as_ref().is_none_or(|bounds| frustum.touches(bounds));
             let mut slots = 0_u64;
             if casts {

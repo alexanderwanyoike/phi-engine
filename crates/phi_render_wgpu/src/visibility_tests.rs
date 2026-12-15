@@ -36,6 +36,7 @@ fn prepare(frame: &FrameDesc, store: &MeshStore, projection: CameraProjection) -
         &LightList::for_frame(frame),
         &mut SkinningWarnings::default(),
         MeshViewFilter {
+            bounds: &crate::frustum::Bounds::for_frame(frame, |_| false),
             mask: frame.camera_3d.layer_mask,
             shadow_views: &[],
         },
@@ -80,6 +81,7 @@ fn a_mesh_outside_the_camera_casts_only_in_a_shadow_view_that_contains_it() {
             &LightList::for_frame(&frame),
             &mut SkinningWarnings::default(),
             MeshViewFilter {
+                bounds: &crate::frustum::Bounds::for_frame(&frame, |_| false),
                 mask: camera.layer_mask,
                 shadow_views: views,
             },

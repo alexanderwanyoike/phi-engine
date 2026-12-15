@@ -9,6 +9,24 @@ pub(crate) struct Bounds {
 }
 
 impl Bounds {
+    pub(crate) fn for_frame(
+        frame: &phi_render::FrameDesc,
+        displaces: impl Fn(&MeshInstanceDesc) -> bool,
+    ) -> Vec<Option<Self>> {
+        frame
+            .meshes
+            .iter()
+            .map(|mesh| {
+                // A game vertex hook can move a mesh outside its posed or asset bounds.
+                if displaces(mesh) {
+                    None
+                } else {
+                    Self::of(mesh, &frame.assets)
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn of(mesh: &MeshInstanceDesc, assets: &RenderAssets) -> Option<Self> {
         let (min, max) = mesh.bounds(assets)?;
         let matrix = if mesh.skin.is_some() {

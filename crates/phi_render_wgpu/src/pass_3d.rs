@@ -194,6 +194,18 @@ impl Pass3D {
             sky_light: self.sky_light.prepare(queue, environment),
             view_size_time: [size.0 as f32, size.1 as f32, frame.time, 0.0],
         };
+        let bounds = crate::frustum::Bounds::for_frame(frame, |mesh| {
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+            {
+                crate::material_bindings::GameMaterialKey::for_mesh(frame, mesh)
+                    .is_some_and(|key| self.game_materials.has_vertex_hook(key))
+            }
+            #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+            {
+                let _ = mesh;
+                false
+            }
+        });
         let light_lists = LightList::for_frame(frame);
         let batches = MeshBatches::prepare(
             frame,
@@ -202,6 +214,7 @@ impl Pass3D {
             &light_lists,
             &mut self.skin_warnings,
             MeshViewFilter {
+                bounds: &bounds,
                 mask: cam.layer_mask,
                 shadow_views: self.shadows.frusta(),
             },
@@ -248,6 +261,7 @@ impl Pass3D {
                 &light_lists,
                 &mut self.skin_warnings,
                 MeshViewFilter {
+                    bounds: &bounds,
                     mask: camera.camera.layer_mask,
                     shadow_views: &[],
                 },
