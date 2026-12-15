@@ -82,6 +82,8 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 
 The asset store uses the design of [Bevy AssetServer](https://docs.rs/bevy_asset/latest/bevy_asset/struct.AssetServer.html). One project path has one typed handle. Handles do not count users. The data stays in the store until the game ends.
 
+`AssetServer::revision()` changes when a path appears or a load starts or finishes. This includes failures and retries. Each new server has a different revision. Each immutable `PrefabLibrary` has a revision that its clones share. Both counters follow the revision pattern of `UiTree`. Their numbers are not stable between runs. Do not store them in scene data or replays.
+
 A loader registers its file extensions, requests file dependencies and sets the main asset and its labelled parts. The desktop reader reads and decodes on one worker thread. The asset plugin applies completed results in path order in `PreUpdate`. A failed reload keeps the previous data and reports the error. A successful reload replaces data at the same handle and raises its version. The render extract step shares the new view with the renderer. A sound that plays keeps its old encoded byte stream. Its next playback reads the new data.
 
 `MemoryReader` supplies files to headless tests. `DirReader` reads project files from `assets/`. `wait_ready` waits for a load without a game tick.
