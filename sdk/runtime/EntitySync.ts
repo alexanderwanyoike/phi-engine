@@ -53,7 +53,7 @@ export class EntitySync {
 
   readonly sharedValues = new Map<number, EntityValues>();
 
-  lastSentIds: number[] = [];
+  private readonly pending = new Map<RuntimeEntity, NonNullable<EntityChange>>();
 
   /** Entities whose transform changed. flush compares them with the values that Rust has. */
   readonly changedEntities = new Set<RuntimeEntity>();
@@ -127,7 +127,7 @@ export class EntitySync {
     for (const e of candidates) {
       const change = this.changes(e, layers);
       if (change) {
-        this.lastSentIds.push(e.id);
+        this.pending.set(e, change);
         commands.push({
           op: 'sync_entity',
           id: e.id,
@@ -143,12 +143,15 @@ export class EntitySync {
     return entity.isAlive && this.entities.get(entity.id) === entity;
   }
 
-  /** Makes the scripts send the changes from the last step again. */
-  forgetLastSentValues(): void {
-    for (const id of this.lastSentIds) {
-      this.sharedValues.delete(id);
-      const entity = this.entities.get(id);
-      if (entity) this.changedEntities.add(entity);
+  finishStep(failed: boolean): void {
+    if (!failed) {
+      this.pending.clear();
+      return;
+    }
+    // Keep each field selection until Rust accepts the step, even if another hook throws.
+    for (const entity of this.pending.keys()) {
+      if (this.isCurrent(entity)) this.changedEntities.add(entity);
+      else this.pending.delete(entity);
     }
   }
 
@@ -159,6 +162,10 @@ export class EntitySync {
       values = new EntityValues();
       this.sharedValues.set(e.id, values);
     }
-    return values.update(e, layers);
+    const change = values.update(e, layers);
+    const previous = this.pending.get(e);
+    if (!previous || previous === change) return change;
+    if (!change) return previous;
+    return previous === 'all' || change === 'all' ? 'all' : 'transforms';
   }
 }
