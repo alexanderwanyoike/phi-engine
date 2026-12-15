@@ -93,4 +93,27 @@ fn a_mesh_outside_the_camera_casts_only_in_a_shadow_view_that_contains_it() {
     assert!(with_shadows(std::slice::from_ref(&away))
         .instances
         .is_empty());
+
+    let mixed = with_shadows(&[away, facing]);
+    assert_eq!(mixed.instances.len(), 1);
+    assert!(mixed.ranges[0].shadow_ranges(0).next().is_none());
+    assert!(mixed.ranges[0].shadow_ranges(1).eq(std::iter::once(0..1)));
+}
+
+#[test]
+fn touch_keeps_a_box_on_each_clip_plane_and_rejects_boxes_outside() {
+    use crate::frustum::{Bounds, Frustum};
+    use phi_core::Mat4;
+    let frame = scene();
+    let mut mesh = frame.meshes[0];
+    let clip = Frustum::new(Mat4::IDENTITY);
+    let (min, max) = mesh.bounds(&frame.assets).unwrap();
+    for axis in [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z] {
+        let edge = if axis == -Vec3::Z { 0.0 } else { 1.0 };
+        let centre = axis * (edge + (max - min).dot(axis).abs() * 0.5);
+        mesh.transform = Mat4::from_translation(centre);
+        assert!(clip.touches(&Bounds::of(&mesh, &frame.assets).unwrap()));
+        mesh.transform = Mat4::from_translation(centre + axis);
+        assert!(!clip.touches(&Bounds::of(&mesh, &frame.assets).unwrap()));
+    }
 }
