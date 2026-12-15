@@ -96,3 +96,26 @@ fn the_smallest_full_slot_contains_biased_receivers_and_filter_taps() {
         "biased receiver or Gaussian filter crosses the slot edge: {clip:?}"
     );
 }
+
+#[test]
+fn the_sun_cascades_share_one_scan_of_the_shadow_casters() {
+    use crate::sun_projection::CASTER_READS;
+    use phi_core::{Transform3D, World};
+    use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
+    use phi_scene::{Material3D, Mesh3D, MeshShape3D};
+    let mut world = World::new();
+    for _ in 0..3 {
+        let id = world.spawn();
+        world.insert_component(id, Transform3D::default());
+        world.insert_component(id, Mesh3D::new(MeshShape3D::Cube, Material3D::default()));
+    }
+    let mut frame = FrameDesc::extract(&world);
+    frame.meshes[0].not_shadow_caster = true;
+    frame.sun.shadows = true;
+    frame.graphics.shadow_quality = ShadowQuality::High;
+    let mut renderer =
+        crate::HeadlessRenderer::new_with_level(32, 32, Some(RenderLevel::Standard)).unwrap();
+    CASTER_READS.set(0);
+    renderer.render_to_rgba8(&frame, None).unwrap();
+    assert_eq!(CASTER_READS.get(), 2);
+}

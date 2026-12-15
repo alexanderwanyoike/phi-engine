@@ -130,11 +130,18 @@ fn normal_bias_texels(normal_bias: f32) -> f32 {
     normal_bias * std::f32::consts::SQRT_2
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static CASTER_READS: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};
+}
+
 fn closest_depth(
     mesh: &MeshInstanceDesc,
     light_from_world: Mat4,
     assets: &RenderAssets,
 ) -> Option<f32> {
+    #[cfg(test)]
+    CASTER_READS.set(CASTER_READS.get() + 1);
     let (min, max) = mesh.bounds(assets)?;
     let transform = light_from_world * mesh.transform;
     let centre = transform.transform_point3((min + max) * 0.5).z;
