@@ -1,3 +1,4 @@
+use crate::sun_projection::SunView;
 use phi_core::{Vec2, Vec3, World};
 use phi_render::FrameDesc;
 
@@ -26,7 +27,12 @@ fn the_sun_projection_stays_on_its_texels_when_the_camera_moves() {
     frame.sun.direction = Vec3::NEG_Z;
     frame.camera_3d.position = Vec3::ZERO;
     frame.camera_3d.target = Vec3::NEG_Z;
-    let fit = |frame: &FrameDesc| SunProjection::fit(frame, 1.0, 0.1..10.0, 1024).unwrap();
+    let fit = |frame: &FrameDesc| {
+        SunView::new(frame, 1.0)
+            .unwrap()
+            .fit(0.1..10.0, 1024)
+            .unwrap()
+    };
     let first = fit(&frame);
     let uv = |projection: SunProjection| {
         let clip = projection
@@ -61,7 +67,10 @@ fn the_smallest_full_slot_contains_the_frustum_after_snapping() {
     let half_height = 10.0 * 30.0_f32.to_radians().tan();
     let far_corner = camera.position + Vec3::new(half_height * aspect, half_height, -10.0);
 
-    let projection = SunProjection::fit(&frame, aspect, 0.1..10.0, 64).unwrap();
+    let projection = SunView::new(&frame, aspect)
+        .unwrap()
+        .fit(0.1..10.0, 64)
+        .unwrap();
     let clip = projection.clip_from_world.project_point3(far_corner);
 
     assert!(
@@ -85,7 +94,10 @@ fn the_smallest_full_slot_contains_biased_receivers_and_filter_taps() {
     let half_height = distance * 30.0_f32.to_radians().tan() * 0.995;
     let receiver = camera.position + Vec3::new(half_height * aspect, half_height, -distance);
     let resolution = 64;
-    let projection = SunProjection::fit(&frame, aspect, 0.1..10.0, resolution).unwrap();
+    let projection = SunView::new(&frame, aspect)
+        .unwrap()
+        .fit(0.1..10.0, resolution)
+        .unwrap();
     let offset = Vec3::Y * projection.normal_offset(frame.sun.shadow_normal_bias)
         - frame.sun.direction.normalize() * frame.sun.shadow_depth_bias;
     let clip = projection.clip_from_world.project_point3(receiver + offset);
