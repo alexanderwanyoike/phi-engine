@@ -59,18 +59,39 @@ pub(crate) struct WireTransforms {
     pub(crate) transform3d: Option<WireTransform3D>,
 }
 
-impl WireTransforms {
-    pub(crate) fn world(world: &World, entity: Entity) -> Self {
+#[derive(Clone, Copy)]
+pub(crate) struct WorldPose {
+    two: Option<GlobalTransform2D>,
+    three: Option<GlobalTransform3D>,
+}
+
+impl WorldPose {
+    pub(crate) fn capture(world: &World, entity: Entity) -> Self {
+        // Removing a local transform can leave an old global component.
         Self {
-            // A removed local transform can leave a global component in the world.
-            transform2d: world
+            two: world
                 .get_component::<Transform2D>(entity)
-                .and_then(|_| read_world_2d(world.get_component::<GlobalTransform2D>(entity)?)),
-            transform3d: world
+                .and_then(|_| world.get_component::<GlobalTransform2D>(entity))
+                .copied(),
+            three: world
                 .get_component::<Transform3D>(entity)
-                .and_then(|_| read_world_3d(world.get_component::<GlobalTransform3D>(entity)?)),
+                .and_then(|_| world.get_component::<GlobalTransform3D>(entity))
+                .copied(),
         }
     }
+
+    pub(crate) fn wire(&self) -> WireTransforms {
+        WireTransforms {
+            transform2d: self.two.as_ref().and_then(read_world_2d),
+            transform3d: self.three.as_ref().and_then(read_world_3d),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct WorldLink {
+    pub(crate) id: i64,
+    pub(crate) use_local: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -78,26 +99,6 @@ pub(crate) struct TransformUpdate {
     pub(crate) id: i64,
     #[serde(flatten)]
     pub(crate) transforms: WireTransforms,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    use_local: Option<bool>,
-}
-
-impl TransformUpdate {
-    pub(crate) fn snapshot(id: i64, transforms: WireTransforms) -> Self {
-        Self {
-            id,
-            transforms,
-            use_local: None,
-        }
-    }
-
-    pub(crate) fn use_local(id: i64, transforms: WireTransforms) -> Self {
-        Self {
-            id,
-            transforms,
-            use_local: Some(true),
-        }
-    }
 }
 
 fn read_world_2d(global: &GlobalTransform2D) -> Option<WireTransform2D> {

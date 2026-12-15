@@ -11,6 +11,7 @@ import {
 
 /** The scene of the runtime, with the engine calls that an entity needs. */
 export interface EntityWorld extends SceneAccessor {
+  readonly phase: number;
   [componentName](type: ComponentConstructor): string;
   destroy(entity: RuntimeEntity): void;
   [queueEntityParent](

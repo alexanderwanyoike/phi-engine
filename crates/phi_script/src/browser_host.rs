@@ -4,6 +4,7 @@ use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::physics_calls::{PhysicsCallSlot, PHYSICS_GLOBAL};
 use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
+use crate::world_reads::WORLD_GLOBAL;
 use crate::ScriptError;
 
 /// Runs the scripts in the JavaScript engine of the page, through the step function that
@@ -12,6 +13,7 @@ use crate::ScriptError;
 pub struct BrowserHost {
     step: Function,
     physics: PhysicsCallSlot,
+    _world_function: Closure<dyn Fn(f64) -> String>,
     _physics_function: Closure<dyn Fn(String) -> String>,
 }
 
@@ -30,20 +32,15 @@ impl BrowserHost {
         let calls = physics.clone();
         let function =
             Closure::<dyn Fn(String) -> String>::new(move |input: String| calls.call(&input));
-        let installed = Reflect::set(
-            &js_sys::global(),
-            &JsValue::from_str(PHYSICS_GLOBAL),
-            function.as_ref(),
-        )
-        .map_err(|error| ScriptError::Runtime(exception_message(&error)))?;
-        if !installed {
-            return Err(ScriptError::Runtime(format!(
-                "could not install {PHYSICS_GLOBAL}"
-            )));
-        }
+        let reads = physics.clone();
+        let world_function =
+            Closure::<dyn Fn(f64) -> String>::new(move |id: f64| reads.world_transform(id));
+        install(PHYSICS_GLOBAL, function.as_ref())?;
+        install(WORLD_GLOBAL, world_function.as_ref())?;
         Ok(Self {
             step,
             physics,
+            _world_function: world_function,
             _physics_function: function,
         })
     }
@@ -90,4 +87,13 @@ fn exception_message(value: &JsValue) -> String {
         Some(error) => String::from(error.to_string()),
         None => value.as_string().unwrap_or_else(|| format!("{value:?}")),
     }
+}
+
+fn install(name: &str, function: &JsValue) -> Result<(), ScriptError> {
+    let installed = Reflect::set(&js_sys::global(), &JsValue::from_str(name), function)
+        .map_err(|error| ScriptError::Runtime(exception_message(&error)))?;
+    if !installed {
+        return Err(ScriptError::Runtime(format!("could not install {name}")));
+    }
+    Ok(())
 }

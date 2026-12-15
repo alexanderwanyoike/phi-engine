@@ -34,7 +34,6 @@ export interface WireTransforms {
 
 export interface WireTransformUpdate extends WireTransforms {
   id: number;
-  use_local?: boolean;
 }
 
 export function setLocalTransforms(
@@ -118,14 +117,21 @@ function readWorld3d(t: WireTransform3D): WorldTransform3D {
   );
 }
 
-export function setWorldTransforms(
-  entity: RuntimeEntity,
-  world: WireTransforms,
-  usesSnapshot: boolean,
-): void {
-  entity[setEntityWorldTransforms](
-    usesSnapshot,
-    world.transform2d && readWorld2d(world.transform2d),
-    world.transform3d && readWorld3d(world.transform3d),
-  );
+export function setWorldTransforms(entity: RuntimeEntity, usesSnapshot: boolean): void {
+  entity[setEntityWorldTransforms](usesSnapshot);
+}
+
+type WorldHost = typeof globalThis & { __phiWorldTransform?: (id: number) => string };
+type WorldResult = { Ok: WireTransforms } | { Err: string };
+
+export function readWorld(id: number): { two?: WorldTransform2D; three?: WorldTransform3D } {
+  const { __phiWorldTransform: read } = globalThis as WorldHost;
+  if (!read) throw new Error('World transforms need an active script phase.');
+  const result = JSON.parse(read(id)) as WorldResult;
+  if ('Err' in result) throw new Error(result.Err);
+  const { transform2d, transform3d } = result.Ok;
+  return {
+    two: transform2d && readWorld2d(transform2d),
+    three: transform3d && readWorld3d(transform3d),
+  };
 }

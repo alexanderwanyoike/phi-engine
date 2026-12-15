@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) const PHYSICS_GLOBAL: &str = "__phiPhysics";
 
 pub(crate) struct PhysicsCallContext {
+    pub world_reads: crate::world_reads::WorldReads,
     pub physics: Option<PhysicsWorld3D>,
     pub phase: ScriptPhase,
     pub fixed_dt: f32,
@@ -208,6 +209,21 @@ impl PhysicsCallSlot {
         let result = run();
         let context = self.0.take().expect("the script phase owns its context");
         (result, context)
+    }
+
+    pub(crate) fn world_transform(&self, id: f64) -> String {
+        let slot = self.0.borrow();
+        let result = slot
+            .as_ref()
+            .ok_or("World transforms need an active script phase.")
+            .map(|context| {
+                context
+                    .world_reads
+                    .read(id as i64)
+                    .map(|pose| pose.wire())
+                    .unwrap_or_default()
+            });
+        serde_json::to_string(&result).expect("world transforms contain only JSON values")
     }
 
     pub(crate) fn call(&self, input: &str) -> String {

@@ -43,8 +43,6 @@ fn host() -> QuickJsHost {
 
 fn reporter<'a>(id: i64, name: &'a str, props: &'a Map<String, Value>) -> WireEntity<'a> {
     WireEntity {
-        world_transform2d: None,
-        world_transform3d: None,
         id,
         parent: None,
         name: Some(name),
@@ -97,7 +95,7 @@ fn step(
         asset_states: &[],
         animation_models: None,
         animator_updates: Vec::new(),
-        world_transforms: &[],
+        world_links: &[],
         local_transforms: &[],
         stale_tree: false,
         removed_ids: &[],

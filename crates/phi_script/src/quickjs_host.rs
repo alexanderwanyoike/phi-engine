@@ -28,6 +28,13 @@ impl QuickJsHost {
                     Func::from(move |input: String| calls.call(&input)),
                 )
                 .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            let reads = physics.clone();
+            ctx.globals()
+                .set(
+                    crate::world_reads::WORLD_GLOBAL,
+                    Func::from(move |id: f64| reads.world_transform(id)),
+                )
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
             ctx.eval::<(), _>(COMMONJS_SHIM)
                 .catch(&ctx)
                 .map_err(|error| {

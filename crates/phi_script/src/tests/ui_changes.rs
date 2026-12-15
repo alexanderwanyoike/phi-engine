@@ -65,7 +65,7 @@ fn step_with(
         asset_states: &[],
         animation_models: None,
         animator_updates: Vec::new(),
-        world_transforms: &[],
+        world_links: &[],
         local_transforms: &[],
         stale_tree: false,
         removed_ids: &[],
@@ -92,8 +92,6 @@ fn step_with(
 
 fn entity_with<'a>(component: &'a str, props: &'a Map<String, Value>) -> WireEntity<'a> {
     WireEntity {
-        world_transform2d: None,
-        world_transform3d: None,
         id: 1,
         parent: None,
         name: None,

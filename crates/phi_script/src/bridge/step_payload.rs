@@ -27,10 +27,6 @@ pub struct WireScriptAttachment<'a> {
 pub struct WireEntity<'a> {
     pub id: i64,
     pub parent: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) world_transform2d: Option<WireTransform2D>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) world_transform3d: Option<WireTransform3D>,
     pub name: Option<&'a str>,
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -77,7 +73,7 @@ pub struct StepPayload<'a> {
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) animation_models: Option<&'a crate::animation_catalog::WireAnimationModels>,
     pub animator_updates: Vec<WireAnimatorUpdate>,
-    pub(crate) world_transforms: &'a [TransformUpdate],
+    pub(crate) world_links: &'a [crate::wire_transforms::WorldLink],
     pub(crate) local_transforms: &'a [TransformUpdate],
     pub(crate) stale_tree: bool,
     pub(crate) removed_ids: &'a [i64],
@@ -153,8 +149,6 @@ pub fn serialize_world_entities<'a>(
         out.push(WireEntity {
             id: js_id,
             parent,
-            world_transform2d: None,
-            world_transform3d: None,
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             animator: WireAnimatorData::read_new(world, entity)?,

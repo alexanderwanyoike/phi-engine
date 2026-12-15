@@ -60,6 +60,7 @@ mod wire_transforms;
 mod wire_ui_create;
 mod wire_view_data;
 mod wire_viewport;
+mod world_reads;
 
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;
