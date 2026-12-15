@@ -1,10 +1,41 @@
+use std::sync::Arc;
+
 use glyphon::{
     Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
 };
-use phi_ui::{UiColor, UiFonts};
+use phi_ui::{UiColor, UiFonts, UiTextArea};
 
 use crate::ui_text_error::UiTextError;
 use phi_render::UiFrameDesc;
+
+struct PreparedText {
+    size: (u32, u32),
+    // A strong reference prevents a replacement buffer from reusing the same address.
+    layers: Vec<Vec<(UiTextArea, Arc<glyphon::Buffer>)>>,
+}
+
+impl PreparedText {
+    fn matches(&self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
+        self.size == size
+            && self.layers.len() == ui.layers().count()
+            && self
+                .layers
+                .iter()
+                .zip(ui.layers())
+                .all(|(old, (layer, texts))| {
+                    old.len() == layer.texts.len()
+                        && old
+                            .iter()
+                            .zip(&layer.texts)
+                            .all(|((area, buffer), current)| {
+                                area == current
+                                    && texts
+                                        .get(&current.element)
+                                        .is_some_and(|next| Arc::ptr_eq(buffer, next))
+                            })
+                })
+    }
+}
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
@@ -15,6 +46,8 @@ pub(crate) struct UiText {
     renderers: Vec<TextRenderer>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
+    previous: Option<PreparedText>,
+    needs_trim: bool,
     #[cfg(test)]
     preparations: usize,
     #[cfg(test)]
@@ -37,6 +70,8 @@ impl UiText {
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
+            previous: None,
+            needs_trim: false,
             #[cfg(test)]
             preparations: 0,
             #[cfg(test)]
@@ -55,6 +90,17 @@ impl UiText {
         fonts: &mut UiFonts,
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
+        let size = (width, height);
+        if self
+            .previous
+            .as_ref()
+            .is_some_and(|last| last.matches(ui, size))
+        {
+            return Ok(());
+        }
+        self.invalidate();
+        self.needs_trim = true;
+        let mut layers = Vec::with_capacity(ui.layers().count());
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < ui.layers().count() {
             self.renderers
@@ -69,17 +115,21 @@ impl UiText {
         let mut result = Ok(());
         for ((layer, texts), renderer) in ui.layers().zip(&mut self.renderers) {
             let mut areas = Vec::with_capacity(layer.texts.len());
+            let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in &layer.texts {
                 match texts.get(&text.element) {
-                    Some(buffer) => areas.push(TextArea {
-                        buffer,
-                        left: text.rect.x,
-                        top: text.rect.y,
-                        scale: 1.0,
-                        bounds,
-                        default_color: glyph_color(text.color),
-                        custom_glyphs: &[],
-                    }),
+                    Some(buffer) => {
+                        inputs.push((*text, Arc::clone(buffer)));
+                        areas.push(TextArea {
+                            buffer,
+                            left: text.rect.x,
+                            top: text.rect.y,
+                            scale: 1.0,
+                            bounds,
+                            default_color: glyph_color(text.color),
+                            custom_glyphs: &[],
+                        });
+                    }
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
             }
@@ -87,6 +137,7 @@ impl UiText {
             {
                 self.preparations += 1;
             }
+            layers.push(inputs);
             let prepared = renderer
                 .prepare(
                     device,
@@ -101,7 +152,15 @@ impl UiText {
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }
+        if result.is_ok() {
+            self.previous = Some(PreparedText { size, layers });
+        }
         result
+    }
+
+    pub(crate) fn invalidate(&mut self) {
+        self.previous = None;
+        self.ready.clear();
     }
 
     /// Draws the text of one layer, if it is ready.
@@ -118,15 +177,16 @@ impl UiText {
         }
     }
 
-    /// Lets the atlas remove the glyphs that this frame did not use. A text renderer keeps its
-    /// glyphs until the next `prepare`, so no layer is ready until the next frame prepares it.
+    // Glyphon keeps the uploaded vertices and atlas entries until the next prepare.
     pub(crate) fn finish_frame(&mut self) {
+        if !std::mem::take(&mut self.needs_trim) {
+            return;
+        }
         #[cfg(test)]
         {
             self.trims += 1;
         }
         self.atlas.trim();
-        self.ready.clear();
     }
 }
 
@@ -190,8 +250,7 @@ mod tests {
 
     #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
-        use phi_ui::{TextProps, TextSize, UiRect, UiTextArea, UiViewport};
-        use std::sync::Arc;
+        use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
