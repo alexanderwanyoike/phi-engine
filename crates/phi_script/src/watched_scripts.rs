@@ -64,18 +64,17 @@ impl WatchedScripts {
 
 struct ScriptWatch {
     _debouncer: Debouncer<RecommendedWatcher>,
-    folder: PathBuf,
+    entry: PathBuf,
     events: Receiver<DebounceEventResult>,
 }
 
 impl ScriptWatch {
     fn new(entry: &Path) -> notify::Result<Self> {
-        let mut folder = std::path::absolute(entry)?;
-        folder.pop();
-        Self::watch(folder)
+        Self::watch(std::path::absolute(entry)?)
     }
 
-    fn watch(folder: PathBuf) -> notify::Result<Self> {
+    fn watch(entry: PathBuf) -> notify::Result<Self> {
+        let folder = entry.parent().unwrap_or(&entry);
         let (tx, events) = mpsc::channel();
         let mut debouncer = notify_debouncer_mini::new_debouncer(Duration::from_millis(100), tx)?;
         // A project can start without scripts. Watch the nearest parent for a new folder.
@@ -88,16 +87,17 @@ impl ScriptWatch {
         if folder.try_exists()? {
             debouncer
                 .watcher()
-                .watch(&folder, RecursiveMode::Recursive)?;
+                .watch(folder, RecursiveMode::Recursive)?;
         }
         Ok(Self {
             _debouncer: debouncer,
-            folder,
+            entry,
             events,
         })
     }
 
     fn changed(&mut self) -> bool {
+        let folder = self.entry.parent().unwrap_or(&self.entry);
         let mut changed = false;
         let mut rewatch = false;
         for batch in self.events.try_iter() {
@@ -107,11 +107,12 @@ impl ScriptWatch {
                         if event.kind != DebouncedEventKind::Any {
                             continue;
                         }
-                        rewatch |= self.folder.starts_with(&event.path);
-                        changed |= event.path.starts_with(&self.folder)
-                            && event.path.extension().is_some_and(|ext| {
-                                ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
-                            });
+                        rewatch |= folder.starts_with(&event.path);
+                        changed |= event.path == self.entry
+                            || event.path.starts_with(folder)
+                                && event.path.extension().is_some_and(|ext| {
+                                    ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
+                                });
                     }
                 }
                 Ok(DebouncedEventBatch::Rescan) => rewatch = true,
@@ -120,7 +121,7 @@ impl ScriptWatch {
             }
         }
         if rewatch {
-            match Self::watch(self.folder.clone()) {
+            match Self::watch(self.entry.clone()) {
                 Ok(watch) => *self = watch,
                 Err(error) => tracing::warn!(%error, "Could not restore the script watch"),
             }
