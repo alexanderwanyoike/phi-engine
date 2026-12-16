@@ -214,10 +214,8 @@ impl TransformSync {
     }
 
     pub(crate) fn retry(&mut self, phase: PhaseTransforms) {
-        // A new child can reach onDestroy before its first successful step.
-        for (id, pose) in phase.reads.children {
-            self.retained_world.entry(id).or_insert(pose);
-        }
+        // An update can see a new pose before it throws. Cleanup must see that pose too.
+        self.retained_world.extend(phase.reads.children);
         // The script host can fail before or after applying any of these deltas.
         self.unaccepted_world
             .extend(phase.world_updates.into_iter().map(|update| update.id));
