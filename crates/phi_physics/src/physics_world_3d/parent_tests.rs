@@ -331,3 +331,38 @@ fn a_kinematic_child_keeps_motion_from_a_simulated_parent_between_phases() {
     assert!(physics.rapier.bodies[platform_handle].linvel().x > 0.0);
     assert!(world_position(&world, pushed).x > 3.5);
 }
+
+#[test]
+fn a_query_finds_a_kinematic_child_after_its_moving_parent_stops() {
+    let mut world = world();
+    let parent = spawn(&mut world, Transform3D::default());
+    body(&mut world, parent, BodyKind::Dynamic);
+    let child = spawn(&mut world, Transform3D::from_xyz(2.0, 0.0, 0.0));
+    body(&mut world, child, BodyKind::Kinematic);
+    world.insert_component(child, Collider3D::default());
+    attach(&mut world, child, parent);
+    let mut physics = PhysicsWorld3D::default();
+    let mut ray = RayQuery3D {
+        from: Vec3::ZERO,
+        direction: Vec3::X,
+        max_distance: 20.0,
+        options: QueryOptions3D::default(),
+    };
+    physics.step(&mut world);
+    let parent_handle = physics.bodies[&parent.index].handle;
+    // One step moves the parent far enough that the child leaves its old tree box.
+    physics.rapier.bodies[parent_handle]
+        .set_linvel(crate::rapier_math::vector(Vec3::Y * 600.0), true);
+    physics.prepare_queries(&world);
+    physics.step(&mut world);
+    physics.prepare_queries(&world);
+    let _ = physics.intersect_ray(&ray).unwrap();
+    physics.rapier.bodies[parent_handle].set_linvel(crate::rapier_math::vector(Vec3::ZERO), true);
+
+    physics.step(&mut world);
+    physics.prepare_queries(&world);
+
+    ray.from.y = physics.body(child).unwrap().translation().y;
+    assert!(ray.from.y > 1.0);
+    assert_eq!(physics.intersect_ray(&ray).unwrap().unwrap().entity, child);
+}
