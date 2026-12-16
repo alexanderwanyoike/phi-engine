@@ -28,7 +28,12 @@ fn scene() -> FrameDesc {
     FrameDesc::extract(&world)
 }
 
-fn prepare(frame: &FrameDesc, store: &MeshStore, projection: CameraProjection) -> MeshBatches {
+fn prepare(
+    frame: &FrameDesc,
+    store: &MeshStore,
+    projection: CameraProjection,
+    shadow_views: &[crate::frustum::Frustum],
+) -> MeshBatches {
     MeshBatches::prepare(
         frame,
         store,
@@ -38,7 +43,7 @@ fn prepare(frame: &FrameDesc, store: &MeshStore, projection: CameraProjection) -
         MeshViewFilter {
             bounds: &crate::frustum::Bounds::for_frame(frame, |_| false),
             mask: frame.camera_3d.layer_mask,
-            shadow_views: &[],
+            shadow_views,
         },
         |_, _| true,
     )
@@ -52,9 +57,9 @@ fn a_mesh_behind_the_main_camera_still_draws_in_a_reverse_texture_view() {
     let main = frame.camera_3d;
     let mut reverse = main;
     reverse.target = Vec3::Z;
-    let texture = prepare(&frame, &store, reverse.projection(1.0));
+    let texture = prepare(&frame, &store, reverse.projection(1.0), &[]);
     assert_eq!(texture.instances.len(), 1);
-    let camera = prepare(&frame, &store, main.projection(1.0));
+    let camera = prepare(&frame, &store, main.projection(1.0), &[]);
     assert!(
         camera.ranges.is_empty(),
         "the main view drew a mesh behind it"
@@ -73,21 +78,7 @@ fn a_mesh_outside_the_camera_casts_only_in_a_shadow_view_that_contains_it() {
     reverse.target = Vec3::Z;
     let facing = Frustum::new(reverse.view_projection(1.0));
     let away = Frustum::new(camera.view_projection(1.0));
-    let with_shadows = |views: &[Frustum]| {
-        MeshBatches::prepare(
-            &frame,
-            &store,
-            camera.projection(1.0),
-            &LightList::for_frame(&frame),
-            &mut SkinningWarnings::default(),
-            MeshViewFilter {
-                bounds: &crate::frustum::Bounds::for_frame(&frame, |_| false),
-                mask: camera.layer_mask,
-                shadow_views: views,
-            },
-            |_, _| true,
-        )
-    };
+    let with_shadows = |views: &[Frustum]| prepare(&frame, &store, camera.projection(1.0), views);
     let shadow_only = with_shadows(std::slice::from_ref(&facing));
     assert_eq!(shadow_only.ranges.len(), 1);
     assert!(!shadow_only.ranges[0].pass.visible);
