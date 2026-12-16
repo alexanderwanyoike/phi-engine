@@ -277,17 +277,8 @@ export class PhiRuntime {
     try {
       this.world.destroyEntities(new Set(this.sync.entities.values()));
     } finally {
-      this.sync.entities.clear();
-      this.sync.scriptedEntities = [];
+      this.world.clearScene();
       this.rustIds.clear();
-      this.sync.sharedValues.clear();
-      this.sync.changedEntities.clear();
-      this.sync.watchedEntities.clear();
-      this.world.pendingSpawns = [];
-      this.world.pendingTreeCommands = [];
-      this.world.acceptedLocalIds.clear();
-      this.world.prefabs.clear();
-      this.world.deferredDestructions.clear();
       interfaceBridge.clear();
     }
   }
@@ -358,8 +349,8 @@ export class PhiRuntime {
     interfaceBridge.sync(payload.viewport);
     runtimeSettings.sync(payload.viewport.text_scale);
     interfaceBridge.begin(payload.last_step_failed);
-    if (payload.last_step_failed) this.sync.forgetLastSentValues();
-    else {
+    this.sync.finishStep(payload.last_step_failed);
+    if (!payload.last_step_failed) {
       this.appliedLocalTransforms.clear();
       this.appliedParentUpdates.clear();
       for (const command of this.world.pendingSpawns) {
@@ -371,8 +362,6 @@ export class PhiRuntime {
       this.world.pendingSpawns = [];
       this.world.pendingTreeCommands = [];
     }
-    // A script error can end this step before the flush, so clear the list here.
-    this.sync.lastSentIds = [];
     if (payload.phase === 'end_scene') {
       // The last query snapshot can include new colliders. Give them identities, not scripts.
       this.addNewEntities(payload.new_entities, false);

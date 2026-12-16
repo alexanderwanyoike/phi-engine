@@ -66,6 +66,15 @@ export class RuntimeWorld implements EntityWorld {
 
   private nextLocalId = -1;
 
+  clearScene(): void {
+    this.sync.clearScene();
+    this.pendingSpawns = [];
+    this.pendingTreeCommands = [];
+    this.acceptedLocalIds.clear();
+    this.prefabs.clear();
+    this.deferredDestructions.clear();
+  }
+
   register(components: Record<string, ComponentConstructor>): void {
     for (const [name, ctor] of Object.entries(components)) {
       this.registry.set(name, ctor);
