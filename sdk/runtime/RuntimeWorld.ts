@@ -23,17 +23,20 @@ import {
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
+  setUseWorldSnapshot,
   syncAnimator,
   watchEntity,
 } from './internal';
 import { assetBridge } from './AssetBridge';
-import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
+import { setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
 import type { WireEntity, WirePrefabNode, SpawnCommand, TreeCommand } from './StepInputWire';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
 export class RuntimeWorld implements EntityWorld {
+  phase = 0;
+
   readonly sync = new EntitySync();
 
   readonly output = new RuntimeOutput(this);
@@ -130,7 +133,7 @@ export class RuntimeWorld implements EntityWorld {
         );
         entities.push(entity);
         entity[setEntityParent](nodeParent);
-        if (nodeParent) setWorldTransforms(entity, {}, true);
+        if (nodeParent) entity[setUseWorldSnapshot](true);
         this.sync.sharedValues.delete(id);
       }
       const [root] = entities;
@@ -233,7 +236,7 @@ export class RuntimeWorld implements EntityWorld {
 
     this.sync.addEntity(entity);
     entity[setEntityParent](parent);
-    if (parent) setWorldTransforms(entity, {}, true);
+    if (parent) entity[setUseWorldSnapshot](true);
     this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
     for (const child of prepared.children) {
       this.spawnOne(child, entity);

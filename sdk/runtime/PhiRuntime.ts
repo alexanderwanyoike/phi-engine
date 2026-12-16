@@ -13,6 +13,7 @@ import {
   physicsRotation,
   physicsVelocity,
   setEntityParent,
+  setUseWorldSnapshot,
   syncAnimator,
 } from './internal';
 import { assetBridge } from './AssetBridge';
@@ -26,7 +27,7 @@ import { runtimeEnvironment } from '../render/Environment';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
 import { runtimeSettings } from './RuntimeSettings';
-import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
+import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
 import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
 import { spawnIds } from './StepInputWire';
@@ -95,13 +96,13 @@ export class PhiRuntime {
     for (const { id } of newEntities) {
       this.sync.entities.get(id)?.[setEntityParent](null);
     }
-    for (const { id, parent, world_transform2d: twoD, world_transform3d: threeD } of newEntities) {
+    for (const { id, parent } of newEntities) {
       const entity = this.sync.entities.get(id);
       if (entity) {
         if (parent !== null) {
           entity[setEntityParent](this.sync.entities.get(parent) ?? null);
         }
-        setWorldTransforms(entity, { transform2d: twoD, transform3d: threeD }, parent !== null);
+        entity[setUseWorldSnapshot](parent !== null);
       }
     }
   }
@@ -140,9 +141,9 @@ export class PhiRuntime {
         this.appliedParentUpdates.add(update.id);
       }
     }
-    for (const update of payload.world_transforms) {
+    for (const update of payload.world_links) {
       const entity = this.sync.entities.get(update.id);
-      if (entity) setWorldTransforms(entity, update, !update.use_local || entity.parent !== null);
+      if (entity) entity[setUseWorldSnapshot](!update.use_local || entity.parent !== null);
     }
     for (const update of payload.local_transforms) {
       const entity = this.sync.entities.get(update.id);
@@ -320,6 +321,7 @@ export class PhiRuntime {
 
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
+    this.world.phase += 1;
 
     syncViewNames(payload.views.view_layers, payload.views.render_textures);
     runtimeCamera.sync(payload.views);
@@ -379,10 +381,10 @@ export class PhiRuntime {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);
     } finally {
       // A removed parent's onDestroy still reads the snapshot until the runtime unlinks the child.
-      for (const update of payload.world_transforms) {
+      for (const update of payload.world_links) {
         if (update.use_local) {
           const entity = this.sync.entities.get(update.id);
-          if (entity) setWorldTransforms(entity, {}, false);
+          if (entity) entity[setUseWorldSnapshot](false);
         }
       }
     }

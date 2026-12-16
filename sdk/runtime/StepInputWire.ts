@@ -14,18 +14,13 @@ import { type WireRenderData } from './RenderWire';
 export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderData {
   id: number;
   parent: number | null;
-  world_transform2d?: WireTransforms['transform2d'];
-  world_transform3d?: WireTransforms['transform3d'];
   name: string | null;
   tag: string | null;
   animator?: AnimatorWire;
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
-export type WirePrefabNode = Omit<
-  WireEntity,
-  'id' | 'parent' | 'world_transform2d' | 'world_transform3d'
-> & {
+export type WirePrefabNode = Omit<WireEntity, 'id' | 'parent'> & {
   parent_index: number | null;
 };
 export interface WireBodyPose3D {
@@ -67,7 +62,7 @@ export interface StepInputWire {
   asset_states: AssetStateWire[];
   animation_models: Record<string, AnimationModelWire> | null;
   animator_updates: AnimatorUpdateWire[];
-  world_transforms: WireTransformUpdate[];
+  world_links: { id: number; use_local: boolean }[];
   local_transforms: WireTransformUpdate[];
   stale_tree: boolean;
   removed_ids: number[];

@@ -35,7 +35,7 @@ fn step<'a>(
         views: crate::wire_main_views::WireMainViews::from_world(&phi_core::World::new()).unwrap(),
         image_sizes: Default::default(),
         prefabs: None,
-        world_transforms: &[],
+        world_links: &[],
         local_transforms: &[],
         stale_tree: false,
         removed_ids: &[],
@@ -67,8 +67,6 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
     let entity = WireEntity {
         id: 1,
         parent: None,
-        world_transform2d: None,
-        world_transform3d: None,
         name: None,
         tag: None,
         animator: None,
@@ -117,8 +115,6 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
     let entity = WireEntity {
         id: 1,
         parent: None,
-        world_transform2d: None,
-        world_transform3d: None,
         name: None,
         tag: None,
         animator: None,
