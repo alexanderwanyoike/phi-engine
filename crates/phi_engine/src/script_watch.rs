@@ -23,8 +23,9 @@ impl ScriptWatch {
         }
     }
 
-    /// The folders that show each change to the scripts, as they are now.
-    pub(crate) fn folders(&mut self) -> Vec<(PathBuf, RecursiveMode)> {
+    /// Reads the link of the entry again, and gives the folders that show each change to the
+    /// scripts.
+    pub(crate) fn update_folders(&mut self) -> Vec<(PathBuf, RecursiveMode)> {
         let mut folders = Vec::new();
         match self.folder.try_exists() {
             // A folder watch survives an editor's replacement of a script by rename.
@@ -148,7 +149,7 @@ mod tests {
         let project = project.path().canonicalize().unwrap();
         let mut watch = ScriptWatch::new(&project, "index.ts");
         let folders: Vec<_> = watch
-            .folders()
+            .update_folders()
             .into_iter()
             .map(|(folder, _)| folder)
             .collect();

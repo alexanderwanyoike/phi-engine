@@ -217,7 +217,7 @@ impl ProjectWatch {
             }
         }
 
-        for (folder, mode) in self.scripts.folders() {
+        for (folder, mode) in self.scripts.update_folders() {
             // Notify keeps one watch for each path, so a second watch would replace the first.
             if folder == self.project_dir
                 || self.folder_watches.contains(&folder)
