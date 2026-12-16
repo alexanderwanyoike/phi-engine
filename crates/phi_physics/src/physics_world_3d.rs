@@ -24,6 +24,8 @@ pub struct PhysicsWorld3D {
     query_layers: CollisionLayerNames,
     #[cfg(test)]
     input_reads: usize,
+    #[cfg(test)]
+    query_builds: usize,
 }
 
 fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
@@ -43,7 +45,6 @@ fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
 
 impl PhysicsWorld3D {
     pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
-        self.query_bvh = None;
         self.reset_on_scene_load(world);
         self.query_layers = world
             .get_resource::<CollisionLayerNames>()
@@ -74,6 +75,7 @@ impl PhysicsWorld3D {
             {
                 true
             } else {
+                self.query_bvh = None;
                 self.rapier.remove_body(body.handle);
                 false
             }
@@ -84,11 +86,15 @@ impl PhysicsWorld3D {
             let parts = parts.remove(&entity.index).unwrap_or_default();
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
-                    entry
+                    if entry
                         .get_mut()
                         .sync(&input, &parts, &mut self.rapier, layers, motion)
+                    {
+                        self.query_bvh = None;
+                    }
                 }
                 Entry::Vacant(entry) => {
+                    self.query_bvh = None;
                     entry.insert(Body3D::insert(
                         entity,
                         &input,
@@ -102,7 +108,7 @@ impl PhysicsWorld3D {
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
-        self.sync(world, KinematicSync::Teleport);
+        self.prepare_queries(world);
         for body in self.bodies.values() {
             if body.is_moving()
                 && has_interpolated_body_3d(world, body.entity)
@@ -175,6 +181,9 @@ impl PhysicsWorld3D {
                 .collect();
             order.sort_unstable();
             for (_, index) in order {
+                if self.query_bvh.is_some() && self.bodies[&index].moved_in_step(&self.rapier) {
+                    self.query_bvh = None;
+                }
                 if let Some(pose) = self
                     .bodies
                     .get_mut(&index)
