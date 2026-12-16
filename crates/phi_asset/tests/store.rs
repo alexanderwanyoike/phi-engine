@@ -424,7 +424,7 @@ fn revisions_follow_load_failure_retry_and_server_replacement() {
 }
 
 #[test]
-fn a_refused_decode_job_advances_the_revision_after_loading() {
+fn a_refused_worker_job_advances_the_revision_after_loading() {
     use phi_asset::{FileReader, ReadError, ReadResult};
 
     struct RefuseJob(MemoryReader);
