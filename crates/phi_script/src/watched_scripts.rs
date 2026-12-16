@@ -77,23 +77,38 @@ impl ScriptWatch {
         let folder = entry.parent().unwrap_or(&entry);
         let (tx, events) = mpsc::channel();
         let mut debouncer = notify_debouncer_mini::new_debouncer(Duration::from_millis(100), tx)?;
-        // A project can start without scripts. Watch the nearest parent for a new folder.
-        if let Some(parent) = folder.ancestors().skip(1).find(|path| path.is_dir()) {
-            debouncer
-                .watcher()
-                .watch(parent, RecursiveMode::NonRecursive)?;
-        }
+        let parent_watch = Self::watch_parent(&mut debouncer, folder);
         // A folder watch survives an editor's replacement of the entry file by rename.
         if folder.try_exists()? {
             debouncer
                 .watcher()
                 .watch(folder, RecursiveMode::Recursive)?;
+            if let Err(error) = parent_watch {
+                tracing::warn!(%error, "Could not watch for replacement of the scripts folder");
+            }
+        } else {
+            parent_watch?;
         }
         Ok(Self {
             _debouncer: debouncer,
             entry,
             events,
         })
+    }
+
+    fn watch_parent(
+        debouncer: &mut Debouncer<RecommendedWatcher>,
+        folder: &Path,
+    ) -> notify::Result<()> {
+        // A project can start before its scripts folder exists.
+        for parent in folder.ancestors().skip(1) {
+            if parent.try_exists()? {
+                return debouncer
+                    .watcher()
+                    .watch(parent, RecursiveMode::NonRecursive);
+            }
+        }
+        Ok(())
     }
 
     fn changed(&mut self) -> bool {
