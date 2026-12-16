@@ -198,8 +198,7 @@ export class PhiRuntime {
   private removeRejectedSpawns(ids: number[]): void {
     for (const id of ids) {
       const entity = this.sync.entities.get(id);
-      this.sync.entities.delete(id);
-      this.sync.sharedValues.delete(id);
+      this.sync.removeEntity(id);
       if (entity?.isAlive) {
         for (const message of entity[markEntityDestroyed]()) {
           this.output.pendingCommands.push({ op: 'lifecycle_error', message });

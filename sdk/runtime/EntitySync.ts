@@ -148,8 +148,19 @@ export class EntitySync {
     this.changedEntities.clear();
   }
 
+  removeEntity(id: number): void {
+    this.entities.delete(id);
+    this.sharedValues.delete(id);
+  }
+
   isCurrent(entity: RuntimeEntity): boolean {
     return entity.isAlive && this.entities.get(entity.id) === entity;
+  }
+
+  hasPendingPosition(entity: RuntimeEntity): boolean {
+    const change = this.pending.get(entity);
+    if (change && change !== 'transform2d') return true;
+    return this.sharedValues.get(entity.id)?.hasPositionChange(entity) !== false;
   }
 
   finishStep(failed: boolean): void {

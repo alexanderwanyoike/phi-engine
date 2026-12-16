@@ -156,8 +156,7 @@ export class RuntimeWorld implements EntityWorld {
     } catch (error) {
       for (const entity of entities.reverse()) {
         entity[setEntityParent](null);
-        this.sync.entities.delete(entity.id);
-        this.sync.sharedValues.delete(entity.id);
+        this.sync.removeEntity(entity.id);
       }
       throw error;
     }
@@ -405,8 +404,7 @@ export class RuntimeWorld implements EntityWorld {
         errors.push(error);
       } finally {
         this.destroyedDuringPhase.set(entity.id, entity);
-        this.sync.entities.delete(entity.id);
-        this.sync.sharedValues.delete(entity.id);
+        this.sync.removeEntity(entity.id);
         this.acceptedLocalIds.delete(entity.id);
         this.deferredDestructions.delete(entity);
         this.destroying.delete(entity);
