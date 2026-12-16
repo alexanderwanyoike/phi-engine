@@ -1,3 +1,4 @@
+import type { EntityChange } from './EntityChange';
 import { TextureCamera2D } from '../render/TextureCamera2D';
 import type { TextureCamera3D } from '../render/TextureCamera3D';
 import { MeshSource } from './MeshSource';
@@ -39,7 +40,7 @@ function transform3DValues(t: Transform3D): Transform3DValues {
 /**
  * The last values of an entity that Rust and the scripts both had.
  *
- * This runs for each entity in each phase. It reads the fields directly because QuickJS was
+ * This runs for changed and watched entities. It reads the fields directly because QuickJS was
  * much slower when it listed the fields or made JSON text.
  */
 export class EntityValues {
@@ -51,8 +52,9 @@ export class EntityValues {
 
   private hasChanged = false;
 
-  /** Stores the current values. Returns true if one is different from the last call. */
-  update(entity: RuntimeEntity, layers: readonly string[]): boolean {
+  private incomplete = false;
+
+  update(entity: RuntimeEntity, layers: readonly string[]): EntityChange {
     const {
       textureCamera2d,
       textureCamera3d,
@@ -68,10 +70,18 @@ export class EntityValues {
     } = entity[engineData];
     if (collider2d) validateColliderLayers(collider2d, 'Collider2D', layers);
     if (collider3d) validateColliderLayers(collider3d, 'Collider3D', layers);
+    // A failed comparison can leave a partial snapshot. Send the full entity on retry.
+    const retry = this.incomplete;
+    this.incomplete = true;
     this.index = 0;
+    this.hasChanged = false;
     this.readTransform2D(entity);
-    this.readSprite2D(sprite2d);
+    const twoD = this.hasChanged;
+    this.hasChanged = false;
     this.readTransform3D(entity);
+    const threeD = this.hasChanged;
+    this.hasChanged = false;
+    this.readSprite2D(sprite2d);
     this.readMesh3D(mesh3d);
     this.readTextureCamera(textureCamera2d);
     this.readTextureCamera(textureCamera3d);
@@ -83,15 +93,15 @@ export class EntityValues {
     this.readCollider3D(collider3d);
     this.readCharacterBody(characterBody);
 
-    // An error above keeps the flag, so the next call still reports the change.
-    const { hasChanged } = this;
-    this.hasChanged = false;
-    return hasChanged;
+    this.incomplete = false;
+    if (retry || this.hasChanged) return 'all';
+    if (twoD && threeD) return 'transforms';
+    if (twoD) return 'transform2d';
+    return threeD ? 'transform3d' : null;
   }
 
   /** Accepts transform fields that came from Rust without clearing any unsent changes. */
   acceptTransforms(entity: RuntimeEntity, twoD: boolean, threeD: boolean): void {
-    const dirty = this.hasChanged;
     if (twoD && this.values[0] === true) {
       this.index = 0;
       this.readTransform2D(entity);
@@ -99,7 +109,6 @@ export class EntityValues {
     if (threeD && this.transform3d !== null) {
       this.transform3d = transform3DValues(entity.transform3d);
     }
-    this.hasChanged = dirty;
   }
 
   private readTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): void {
