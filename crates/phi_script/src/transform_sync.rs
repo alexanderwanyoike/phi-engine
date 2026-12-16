@@ -9,7 +9,7 @@ use crate::world_reads::WorldReads;
 
 #[derive(Default)]
 pub(crate) struct TransformSync {
-    accepted_world: HashMap<i64, WorldPose>,
+    retained_world: HashMap<i64, WorldPose>,
     pending_local: BTreeMap<i64, WireTransforms>,
     script_parents: HashMap<i64, i64>,
     rejected_parents: BTreeMap<i64, ParentUpdate>,
@@ -46,7 +46,7 @@ impl TransformSync {
     pub(crate) fn reset_for_scene(&mut self, retry_cleanup: bool) {
         let outgoing = std::mem::take(self);
         if retry_cleanup {
-            self.accepted_world = outgoing.accepted_world;
+            self.retained_world = outgoing.retained_world;
             self.removed_ids = outgoing.removed_ids;
         }
     }
@@ -103,14 +103,14 @@ impl TransformSync {
             .filter(|&&id| {
                 id <= last_accepted_id
                     && (self.unaccepted_world.contains(&id)
-                        || !self.accepted_world.contains_key(&id))
+                        || !self.retained_world.contains_key(&id))
             })
             .map(|&id| WorldLink {
                 id,
                 use_local: false,
             })
             .collect();
-        let previous_ids = self.accepted_world.keys().chain(&self.unaccepted_world);
+        let previous_ids = self.retained_world.keys().chain(&self.unaccepted_world);
         let roots: HashSet<_> = previous_ids
             .copied()
             .filter(|id| {
@@ -177,12 +177,12 @@ impl TransformSync {
         ending_scene: bool,
     ) {
         if ending_scene {
-            // The outgoing scripts still have the links of the last accepted phase.
-            reads.children.extend(&self.accepted_world);
+            // Outgoing scripts can still read their child poses during cleanup.
+            reads.children.extend(&self.retained_world);
             return;
         }
         for id in dead_ids.iter().chain(&self.removed_ids) {
-            if let Some(pose) = self.accepted_world.get(id) {
+            if let Some(pose) = self.retained_world.get(id) {
                 reads.retiring.insert(*id, *pose);
             }
         }
@@ -206,7 +206,7 @@ impl TransformSync {
                 self.script_parents.remove(&update.id);
             }
         }
-        self.accepted_world = phase.reads.children;
+        self.retained_world = phase.reads.children;
         self.unaccepted_world.clear();
         self.pending_local.clear();
         self.rejected_parents.clear();
@@ -216,7 +216,7 @@ impl TransformSync {
     pub(crate) fn retry(&mut self, phase: PhaseTransforms) {
         // A new child can reach onDestroy before its first successful step.
         for (id, pose) in phase.reads.children {
-            self.accepted_world.entry(id).or_insert(pose);
+            self.retained_world.entry(id).or_insert(pose);
         }
         // The script host can fail before or after applying any of these deltas.
         self.unaccepted_world
