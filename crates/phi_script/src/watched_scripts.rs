@@ -178,17 +178,24 @@ mod tests {
         }
     }
 
+    fn save_entry(entry: &Path, value: &str) {
+        fs::write(
+            entry,
+            format!(
+                "globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '{value}';"
+            ),
+        )
+        .unwrap();
+    }
+
     #[test]
     fn edits_to_the_configured_module_entry_reload_the_scripts() {
         let dir = tempfile::tempdir().unwrap();
         let entry = dir.path().join("entry.mjs");
-        let save = |value| {
-            fs::write(&entry, format!("globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '{value}';")).unwrap();
-        };
-        save("[]");
+        save_entry(&entry, "[]");
         let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.clone()));
         scripts.new_host().unwrap().unwrap();
-        save("[ ]");
+        save_entry(&entry, "[ ]");
         next_load(&mut scripts).unwrap();
     }
 
@@ -265,7 +272,7 @@ mod tests {
         let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.clone()));
         assert!(scripts.new_host().is_none());
         fs::create_dir(folder).unwrap();
-        fs::write(entry, format!("globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '[]';")).unwrap();
+        save_entry(&entry, "[]");
         next_load(&mut scripts).unwrap();
     }
 }
