@@ -120,12 +120,7 @@ impl ScriptWatch {
             Ok(path) => path,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let path = root.join(entry.read_link()?);
-                match (path.parent(), path.file_name()) {
-                    (Some(parent), Some(name)) if parent.try_exists()? => {
-                        parent.canonicalize()?.join(name)
-                    }
-                    _ => path,
-                }
+                Self::resolve_missing_target(&path)?
             }
             Err(error) => return Err(error.into()),
         };
@@ -133,6 +128,17 @@ impl ScriptWatch {
             Self::watch_parent(debouncer, &target)?;
         }
         Ok(Some(target))
+    }
+
+    fn resolve_missing_target(path: &Path) -> std::io::Result<PathBuf> {
+        // A relative link can leave the scripts folder before the missing part starts.
+        for parent in path.ancestors().skip(1) {
+            if parent.try_exists()? {
+                let suffix = path.strip_prefix(parent).expect("an ancestor is a prefix");
+                return Ok(parent.canonicalize()?.join(suffix));
+            }
+        }
+        Err(std::io::ErrorKind::NotFound.into())
     }
 
     fn watch_parent(
