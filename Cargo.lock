@@ -2945,7 +2945,6 @@ dependencies = [
  "glam 0.29.3",
  "gltf-json",
  "js-sys",
- "notify-debouncer-mini",
  "phi_animation",
  "phi_asset",
  "phi_audio",

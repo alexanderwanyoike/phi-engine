@@ -547,6 +547,7 @@ impl LoadedProject {
             match ProjectWatch::new(
                 folder,
                 &self.manifest.project.entry_scene,
+                &self.manifest.project.scripts_entry,
                 self.last_names_error.clone(),
                 &mut app.world,
             ) {
