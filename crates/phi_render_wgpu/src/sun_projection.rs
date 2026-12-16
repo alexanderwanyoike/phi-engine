@@ -36,18 +36,21 @@ impl SunProjection {
     pub(crate) fn normal_offset(self, normal_bias: f32) -> f32 {
         self.texel_size * normal_bias_texels(normal_bias)
     }
+}
 
-    pub(crate) fn fit(
-        frame: &FrameDesc,
-        aspect: f32,
-        depth: Range<f32>,
-        resolution: u32,
-    ) -> Option<Self> {
+pub(crate) struct SunView {
+    light_from_world: Mat4,
+    light_from_view: Mat4,
+    tangent: f32,
+    aspect: f32,
+    caster_near: f32,
+    margin: f32,
+}
+
+impl SunView {
+    pub(crate) fn new(frame: &FrameDesc, aspect: f32) -> Option<Self> {
         let camera = frame.camera_3d;
         let direction = frame.sun.direction.try_normalize()?;
-        if depth.start <= 0.0 || depth.end <= depth.start || resolution <= 2 {
-            return None;
-        }
         let light_up = if direction.y.abs() < 0.99 {
             Vec3::Y
         } else {
@@ -59,6 +62,34 @@ impl SunProjection {
         let light_from_view = light_from_world * world_from_view;
         let tangent = projection.tangent;
         let aspect = projection.aspect;
+        let filter_margin = if frame.graphics.shadow_quality == ShadowQuality::High {
+            3.0
+        } else {
+            0.5
+        };
+        let margin = 1.0 + normal_bias_texels(frame.sun.shadow_normal_bias).abs() + filter_margin;
+        let caster_near = frame
+            .meshes
+            .iter()
+            .filter(|mesh| mesh.casts_shadow())
+            .filter_map(|mesh| closest_depth(mesh, light_from_world, &frame.assets))
+            .fold(f32::NEG_INFINITY, f32::max);
+        Some(Self {
+            light_from_world,
+            light_from_view,
+            tangent,
+            aspect,
+            caster_near,
+            margin,
+        })
+    }
+
+    pub(crate) fn fit(&self, depth: Range<f32>, resolution: u32) -> Option<SunProjection> {
+        if depth.start <= 0.0 || depth.end <= depth.start || resolution <= 2 {
+            return None;
+        }
+        let tangent = self.tangent;
+        let aspect = self.aspect;
         let corners = [depth.start, depth.end].into_iter().flat_map(|distance| {
             let h = distance * tangent;
             let w = h * aspect;
@@ -70,7 +101,7 @@ impl SunProjection {
             ]
         });
         let (min, max) = corners
-            .map(|corner| light_from_view.transform_point3(corner))
+            .map(|corner| self.light_from_view.transform_point3(corner))
             .fold(
                 (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
                 |(min, max), corner| (min.min(corner), max.max(corner)),
@@ -86,13 +117,7 @@ impl SunProjection {
         let sides = (depth.start + depth.end) * tangent;
         let diagonal = Vec3::new(sides * aspect, sides, depth.end - depth.start);
         // Reserve space for the snap, receiver offset and the comparison filter footprint.
-        let filter_margin = if frame.graphics.shadow_quality == ShadowQuality::High {
-            3.0
-        } else {
-            0.5
-        };
-        let margin = 1.0 + normal_bias_texels(frame.sun.shadow_normal_bias).abs() + filter_margin;
-        let interior_fraction = 1.0 - 2.0 * margin / resolution as f32;
+        let interior_fraction = 1.0 - 2.0 * self.margin / resolution as f32;
         if interior_fraction <= 0.0 {
             return None;
         }
@@ -104,12 +129,7 @@ impl SunProjection {
         // Move the box only by whole texels so sub-texel camera motion keeps the same grid.
         let centre = ((((min + max) * 0.5) / texel_size).floor()) * texel_size;
         let half = diameter * 0.5;
-        let caster_near = frame
-            .meshes
-            .iter()
-            .filter(|mesh| mesh.casts_shadow())
-            .filter_map(|mesh| closest_depth(mesh, light_from_world, &frame.assets))
-            .fold(max.z, f32::max);
+        let caster_near = max.z.max(self.caster_near);
         let clip_from_light = Mat4::orthographic_rh(
             centre.x - half,
             centre.x + half,
@@ -118,8 +138,8 @@ impl SunProjection {
             -caster_near - 0.01,
             -min.z + 0.01,
         );
-        Some(Self {
-            clip_from_world: clip_from_light * light_from_world,
+        Some(SunProjection {
+            clip_from_world: clip_from_light * self.light_from_world,
             texel_size,
         })
     }
@@ -130,11 +150,18 @@ fn normal_bias_texels(normal_bias: f32) -> f32 {
     normal_bias * std::f32::consts::SQRT_2
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static CASTER_READS: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};
+}
+
 fn closest_depth(
     mesh: &MeshInstanceDesc,
     light_from_world: Mat4,
     assets: &RenderAssets,
 ) -> Option<f32> {
+    #[cfg(test)]
+    CASTER_READS.set(CASTER_READS.get() + 1);
     let (min, max) = mesh.bounds(assets)?;
     let transform = light_from_world * mesh.transform;
     let centre = transform.transform_point3((min + max) * 0.5).z;

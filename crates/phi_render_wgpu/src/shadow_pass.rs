@@ -6,7 +6,7 @@ use crate::joint_buffer::JointBuffer;
 use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
 use crate::spot_shadow::{selected_spot_lights, SpotProjection, MAX_SPOT_SHADOWS};
-use crate::sun_projection::{cascade_depths, SunProjection, MAX_CASCADES};
+use crate::sun_projection::{cascade_depths, SunView, MAX_CASCADES};
 
 mod depth_pipelines;
 
@@ -190,7 +190,12 @@ impl ShadowPass {
                 device.limits().max_texture_dimension_2d,
             );
             uniform.quality = quality;
-            if frame.sun.shadows {
+            if let Some(sun) = frame
+                .sun
+                .shadows
+                .then(|| SunView::new(frame, aspect))
+                .flatten()
+            {
                 let camera = frame.camera_3d;
                 let camera_forward = (camera.target - camera.position).normalize_or_zero();
                 uniform.camera_depth = camera_forward
@@ -201,9 +206,7 @@ impl ShadowPass {
                     let Some(slot) = layout.sun_slot(index as u32) else {
                         break;
                     };
-                    let Some(projection) =
-                        SunProjection::fit(frame, aspect, depth.clone(), slot.side)
-                    else {
+                    let Some(projection) = sun.fit(depth.clone(), slot.side) else {
                         break;
                     };
                     let clip_from_world = projection.clip_from_world.to_cols_array_2d();
