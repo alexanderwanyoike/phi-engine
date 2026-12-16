@@ -21,10 +21,14 @@ bridge.__phiStep = (payload) => {
   if (payload.includes('"world_transforms":') || payload.includes('"world_transform2d":') || payload.includes('"world_transform3d":')) {
     throw new Error('Step input still includes world transforms.');
   }
-  const { local_transforms: applied, last_step_failed: retry } = JSON.parse(payload) as {
+  const { local_transforms: applied, last_step_failed: retry, phase } = JSON.parse(payload) as {
     local_transforms: { id: number }[];
     last_step_failed: boolean;
+    phase: string;
   };
+  if (phase === 'end_scene' && (globalThis as typeof globalThis & { rejectEnd?: boolean }).rejectEnd) {
+    throw new Error('End rejected before cleanup');
+  }
   const result = step(payload);
   if (retry) return result;
   const commands = JSON.parse(result) as { op: string; id?: number }[];

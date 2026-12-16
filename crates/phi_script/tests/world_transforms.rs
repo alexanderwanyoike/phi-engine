@@ -441,3 +441,37 @@ fn ending_the_scene_after_detaching_a_child_keeps_its_last_pose() {
         None
     );
 }
+
+#[test]
+fn a_failed_end_step_keeps_the_pose_until_the_new_scene_runs_cleanup() {
+    use phi_scene::{SceneDocument, SceneLibrary};
+    let (mut app, _, child) = detached_child(true);
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(child)
+        .unwrap();
+    scripts.0[0].props.insert("rejectEnd".into(), true.into());
+    let next: SceneDocument = serde_json::from_value(serde_json::json!({"version":16,"entities":[{"name":"next","transform2d":{"position":[0,0],"rotation":0,"scale":[1,1],"z":0}}]})).unwrap();
+    app.insert_resource(SceneLibrary::new(
+        [("scenes/next.scn".to_owned(), next)].into(),
+    ));
+    app.tick(0.0);
+    app.tick(0.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert!(runtime
+        .first_error()
+        .unwrap()
+        .contains("End rejected before cleanup"));
+    let (next, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "next")
+        .unwrap();
+    assert_eq!(
+        app.world.get_component::<Transform2D>(next).unwrap().z,
+        7.0,
+        "{:?}",
+        runtime.last_error()
+    );
+}
