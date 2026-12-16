@@ -65,6 +65,7 @@ impl WatchedScripts {
 struct ScriptWatch {
     _debouncer: Debouncer<RecommendedWatcher>,
     entry: PathBuf,
+    linked_target: Option<PathBuf>,
     events: Receiver<DebounceEventResult>,
 }
 
@@ -89,11 +90,40 @@ impl ScriptWatch {
         } else {
             parent_watch?;
         }
+        let linked_target = match Self::watch_link(&mut debouncer, &entry) {
+            Ok(target) => target,
+            Err(error) => {
+                tracing::warn!(%error, path = %entry.display(), "Could not watch the linked entry");
+                None
+            }
+        };
         Ok(Self {
+            linked_target,
             _debouncer: debouncer,
             entry,
             events,
         })
+    }
+
+    fn watch_link(
+        debouncer: &mut Debouncer<RecommendedWatcher>,
+        entry: &Path,
+    ) -> notify::Result<Option<PathBuf>> {
+        match entry.symlink_metadata() {
+            Ok(info) if !info.is_symlink() => return Ok(None),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+            Ok(_) => {}
+        }
+        let target = entry.canonicalize()?;
+        if let Some(folder) = target.parent() {
+            if !entry.parent().is_some_and(|root| folder.starts_with(root)) {
+                debouncer
+                    .watcher()
+                    .watch(folder, RecursiveMode::NonRecursive)?;
+            }
+        }
+        Ok(Some(target))
     }
 
     fn watch_parent(
@@ -122,8 +152,9 @@ impl ScriptWatch {
                         if event.kind != DebouncedEventKind::Any {
                             continue;
                         }
-                        rewatch |= folder.starts_with(&event.path);
-                        changed |= event.path == self.entry
+                        // Replacing the entry can also change the target of a link.
+                        rewatch |= self.entry.starts_with(&event.path);
+                        changed |= self.linked_target.as_ref() == Some(&event.path)
                             || event.path.starts_with(folder)
                                 && event.path.extension().is_some_and(|ext| {
                                     ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
