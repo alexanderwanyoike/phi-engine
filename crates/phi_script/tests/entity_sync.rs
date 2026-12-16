@@ -1,11 +1,7 @@
 //! Tests how entities move between the Rust world and the scripts.
 
-#[path = "support/reload.rs"]
-mod reload;
-
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
 
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Transform3D, Vec2};
@@ -16,7 +12,7 @@ use phi_scene::{
     MeshShape3D, NotShadowCaster, NotShadowReceiver, PointLight, ScenePlugin, ScriptAttachment,
     ScriptComponents, Shape2D, SpotLight, Sprite2D,
 };
-use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource};
 
 #[path = "entity_sync/fields.rs"]
 mod fields;
@@ -373,14 +369,7 @@ fn a_reload_sends_the_current_data_of_all_entities_again() {
     assert_eq!(position(&app, counter).x, 1.0);
 
     set_x(&mut app, counter, 9.0);
-    let later = SystemTime::now() + Duration::from_secs(10);
-    File::options()
-        .write(true)
-        .open(&entry_file)
-        .unwrap()
-        .set_modified(later)
-        .unwrap();
-    reload::wait(&mut app);
+    app.world.resource_or_default::<ScriptChanges>().record();
     run(&mut app);
 
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();

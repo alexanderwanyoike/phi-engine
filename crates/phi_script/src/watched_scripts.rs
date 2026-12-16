@@ -198,180 +198,88 @@ impl ScriptWatch {
 mod tests {
     use super::*;
     use crate::protocol::SCRIPT_PROTOCOL_VERSION;
+    use crate::ScriptChanges;
+    use phi_core::World;
     use std::fs;
-    use std::time::Instant;
+    use std::path::Path;
 
-    fn start(folder: &Path) -> WatchedScripts {
-        let entry = folder.join("index.ts");
-        fs::create_dir(folder.join("lib")).unwrap();
-        fs::write(folder.join("lib/value.ts"), "export const value = 1;").unwrap();
+    fn save(file: &Path, body: &str) {
         fs::write(
-            &entry,
+            file,
             format!(
-                "import {{ value }} from './lib/value'; globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => value;"
-            ),
-        ).unwrap();
-        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry));
-        scripts.new_host().expect("initial load").unwrap();
-        scripts
-    }
-
-    fn next_load(scripts: &mut WatchedScripts) -> Result<QuickJsHost, ScriptError> {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            if let Some(result) = scripts.new_host() {
-                return result;
-            }
-            assert!(Instant::now() < deadline, "no script change arrived");
-            std::thread::yield_now();
-        }
-    }
-
-    fn save_entry(entry: &Path, value: &str) {
-        fs::write(
-            entry,
-            format!(
-                "globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '{value}';"
+                "{body}\nglobalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '[]';"
             ),
         )
         .unwrap();
     }
 
-    #[test]
-    fn edits_to_the_configured_module_entry_reload_the_scripts() {
-        let dir = tempfile::tempdir().unwrap();
-        let entry = dir.path().join("entry.mjs");
-        save_entry(&entry, "[]");
-        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.clone()));
-        scripts.new_host().unwrap().unwrap();
-        save_entry(&entry, "[ ]");
-        next_load(&mut scripts).unwrap();
+    fn record(world: &mut World) {
+        world.resource_or_default::<ScriptChanges>().record();
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn saving_the_target_of_a_linked_entry_reloads_the_scripts() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("scripts");
-        let shared = dir.path().join("shared");
-        fs::create_dir(&folder).unwrap();
-        fs::create_dir(&shared).unwrap();
-        let target = shared.join("main.ts");
-        save_entry(&target, "[]");
-        let entry = folder.join("index.ts");
-        std::os::unix::fs::symlink("../shared/main.ts", &entry).unwrap();
-        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry));
-        scripts.new_host().unwrap().unwrap();
-        save_entry(&target, "[ ]");
-        next_load(&mut scripts).unwrap();
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_linked_entry_loads_when_its_target_appears() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("scripts");
-        fs::create_dir(&folder).unwrap();
-        let shared = tempfile::tempdir().unwrap();
-        let target = shared.path().join("main.ts");
-        let entry = folder.join("index.ts");
-        std::os::unix::fs::symlink(&target, &entry).unwrap();
-        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry));
-        assert!(scripts.new_host().is_none());
-        save_entry(&target, "[]");
-        next_load(&mut scripts).unwrap();
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_relative_link_loads_when_the_target_folder_appears() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("scripts");
-        fs::create_dir(&folder).unwrap();
-        let entry = folder.join("index.ts");
-        std::os::unix::fs::symlink("../shared/src/main.ts", &entry).unwrap();
-        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry));
-        assert!(scripts.new_host().is_none());
-        let shared = dir.path().join("shared/src");
-        fs::create_dir_all(&shared).unwrap();
-        save_entry(&shared.join("main.ts"), "[]");
-        next_load(&mut scripts).unwrap();
+    fn start(entry: &Path, world: &World) -> WatchedScripts {
+        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.to_path_buf()));
+        scripts.new_host(world).expect("a first load").unwrap();
+        scripts
     }
 
     #[test]
-    fn a_replaced_module_reloads_and_a_failed_bundle_waits_for_a_fix() {
+    fn a_save_without_a_recorded_change_does_not_load_the_scripts_again() {
         let dir = tempfile::tempdir().unwrap();
-        let mut scripts = start(dir.path());
-        let module = dir.path().join("lib/value.ts");
-        let replacement = dir.path().join("lib/save.tmp");
-        fs::write(&replacement, "export const value = ;").unwrap();
-        fs::rename(replacement, &module).unwrap();
+        let entry = dir.path().join("index.js");
+        save(&entry, "");
+        let world = World::new();
+        let mut scripts = start(&entry, &world);
+        save(&entry, "globalThis.__value = 2;");
+        assert!(scripts.new_host(&world).is_none());
+    }
+
+    #[test]
+    fn a_recorded_change_loads_the_scripts_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = dir.path().join("index.js");
+        save(&entry, "");
+        let mut world = World::new();
+        let mut scripts = start(&entry, &world);
+        record(&mut world);
+        scripts.new_host(&world).expect("a load").unwrap();
+        assert!(scripts.new_host(&world).is_none());
+    }
+
+    #[test]
+    fn a_failed_bundle_waits_for_the_next_recorded_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = dir.path().join("index.ts");
+        let module = dir.path().join("value.ts");
+        fs::write(&module, "export const value = 1;").unwrap();
+        save(
+            &entry,
+            "import { value } from './value'; globalThis.__value = value;",
+        );
+        let mut world = World::new();
+        let mut scripts = start(&entry, &world);
+        fs::write(&module, "export const value = ;").unwrap();
+        record(&mut world);
         assert!(matches!(
-            next_load(&mut scripts),
-            Err(ScriptError::Transpile(_))
+            scripts.new_host(&world),
+            Some(Err(ScriptError::Transpile(_)))
         ));
-        assert!(scripts.new_host().is_none());
-        fs::write(module, "export const value = 2;").unwrap();
-        next_load(&mut scripts).unwrap();
+        assert!(scripts.new_host(&world).is_none());
+        fs::write(&module, "export const value = 2;").unwrap();
+        record(&mut world);
+        scripts.new_host(&world).expect("a load").unwrap();
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
-    fn the_script_watch_survives_a_parent_without_read_permission() {
-        use std::os::unix::fs::PermissionsExt;
-
-        let parent = tempfile::tempdir().unwrap();
-        let folder = parent.path().join("scripts");
-        fs::create_dir(&folder).unwrap();
-        let entry = folder.join("index.js");
-        fs::set_permissions(parent.path(), fs::Permissions::from_mode(0o111)).unwrap();
-        let watch = ScriptWatch::new(&entry);
-        fs::set_permissions(parent.path(), fs::Permissions::from_mode(0o700)).unwrap();
-        let mut watch = watch.unwrap();
-        fs::write(entry, "export const value = 1;").unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !watch.changed() {
-            assert!(
-                Instant::now() < deadline,
-                "no event from the scripts folder"
-            );
-            std::thread::yield_now();
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn idle_frames_do_not_open_the_script_directory() {
-        use notify_debouncer_mini::notify::{
-            Config, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher,
-        };
+    fn a_missing_entry_loads_after_the_recorded_change_that_adds_it() {
         let dir = tempfile::tempdir().unwrap();
-        let mut scripts = start(dir.path());
-        let (tx, rx) = std::sync::mpsc::channel();
-        let config = Config::default().with_event_kinds(EventKindMask::ACCESS_OPEN);
-        let mut observer = RecommendedWatcher::new(tx, config).unwrap();
-        observer
-            .watch(dir.path(), RecursiveMode::NonRecursive)
-            .unwrap();
-        for _ in 0..10 {
-            assert!(scripts.new_host().is_none());
-        }
-        // The first open must be this marker. A directory scan opens the directory first.
-        let marker = dir.path().join("index.ts");
-        fs::File::open(&marker).unwrap();
-        let first = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
-        assert_eq!(first.paths, [marker]);
-    }
-
-    #[test]
-    fn a_project_without_scripts_loads_its_first_script_when_the_folder_appears() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("scripts");
-        let entry = folder.join("index.js");
+        let entry = dir.path().join("index.js");
+        let mut world = World::new();
         let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.clone()));
-        assert!(scripts.new_host().is_none());
-        fs::create_dir(folder).unwrap();
-        save_entry(&entry, "[]");
-        next_load(&mut scripts).unwrap();
+        assert!(scripts.new_host(&world).is_none());
+        save(&entry, "");
+        assert!(scripts.new_host(&world).is_none());
+        record(&mut world);
+        scripts.new_host(&world).expect("a load").unwrap();
     }
 }

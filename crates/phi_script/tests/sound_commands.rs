@@ -1,6 +1,3 @@
-#[path = "support/reload.rs"]
-mod reload;
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -8,7 +5,7 @@ use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
 use phi_audio::{AudioPlugin, PlaySound, Sound};
 use phi_core::{App, Stage};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
-use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
+use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
 
 const JUMP: &str = "assets/sounds/jump.wav";
 
@@ -120,8 +117,7 @@ fn scripts_check_volume_and_stop_the_sound_by_its_id() {
 #[test]
 fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
     use std::collections::BTreeMap;
-    use std::fs::{self, File};
-    use std::time::SystemTime;
+    use std::fs;
 
     use phi_audio::{AudioOutput, SoundId};
     use phi_core::Name;
@@ -186,13 +182,7 @@ globalThis.__phiStep = () => {
         "globalThis.__phiProtocolVersion = 35; globalThis.__phiStep = () => '[]';",
     )
     .unwrap();
-    File::options()
-        .write(true)
-        .open(&entry)
-        .unwrap()
-        .set_modified(SystemTime::now() + Duration::from_secs(10))
-        .unwrap();
-    reload::wait(&mut app);
+    app.world.resource_or_default::<ScriptChanges>().record();
     app.step_frames(3, 1.0 / 60.0);
     assert!(!app
         .world

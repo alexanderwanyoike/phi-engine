@@ -1,17 +1,13 @@
-#[path = "support/reload.rs"]
-mod reload;
-
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Entity, Name, Tag, Transform2D, Transform3D, Vec2, Vec3};
 use phi_scene::{
     Body, ChildOf, Collider3D, PrefabDocument, PrefabInstance, PrefabLibrary, ScenePlugin,
     ScriptAttachment, ScriptComponents,
 };
-use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource};
 
 const PREFAB: &str = include_str!("fixtures/prefab_spawn/room.pfb");
 
@@ -181,13 +177,7 @@ fn a_reload_resends_the_library_to_a_new_script_session() {
     let (mut app, _) = start(path.clone(), "BuildPrefab");
     app.tick(0.0);
     let old = named(&app, "instance");
-    File::options()
-        .write(true)
-        .open(path)
-        .unwrap()
-        .set_modified(SystemTime::now() + Duration::from_secs(10))
-        .unwrap();
-    reload::wait(&mut app);
+    app.world.resource_or_default::<ScriptChanges>().record();
     app.tick(0.0);
     assert_eq!(runtime(&app).reload_count, 2);
     assert_eq!(runtime(&app).first_error(), None);

@@ -1,15 +1,11 @@
 //! Tests that Rust stops the scripts of a `phi-engine` package with another script protocol.
 
-#[path = "support/reload.rs"]
-mod reload;
-
-use std::fs::{self, File};
+use std::fs;
 use std::path::Path;
-use std::time::{Duration, SystemTime};
 
 use phi_core::{App, Name};
 use phi_scene::ScenePlugin;
-use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn run_fixture(fixture: &str) -> App {
     let entry_file = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -139,13 +135,7 @@ fn a_reload_with_another_protocol_version_stops_the_old_scripts() {
     assert!(spawned_while_running(&app) > 0, "the scripts did not run");
 
     fs::write(&entry_file, other_protocol).unwrap();
-    File::options()
-        .write(true)
-        .open(&entry_file)
-        .unwrap()
-        .set_modified(SystemTime::now() + Duration::from_secs(10))
-        .unwrap();
-    reload::wait(&mut app);
+    app.world.resource_or_default::<ScriptChanges>().record();
     app.step_frames(3, 1.0 / 60.0);
     expect_stopped(&app);
 }

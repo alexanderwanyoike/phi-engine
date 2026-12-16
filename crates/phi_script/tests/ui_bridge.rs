@@ -1,16 +1,13 @@
 //! Tests the interface elements that components make with phi-engine/ui.
 
-#[path = "support/reload.rs"]
-mod reload;
-
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use phi_core::{App, Entity, Transform2D};
 use phi_input::{InputPlugin, InputState};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
-use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource};
 use phi_ui::{ElementId, ElementProps, UiPlugin, UiTree, UiViewport};
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -170,15 +167,7 @@ fn a_reload_removes_the_elements_that_the_scripts_made() {
     run(&mut app, 2);
     press(&mut app, "oil");
     assert_eq!(texts(&app), ["oil 1"]);
-
-    let later = SystemTime::now() + Duration::from_secs(10);
-    File::options()
-        .write(true)
-        .open(&entry_file)
-        .unwrap()
-        .set_modified(later)
-        .unwrap();
-    reload::wait(&mut app);
+    app.world.resource_or_default::<ScriptChanges>().record();
     run(&mut app, 2);
 
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
@@ -312,15 +301,7 @@ fn the_text_scale_stays_after_a_reload_of_the_scripts() {
         press(&mut app, action);
     }
     assert_eq!(text_scale(&app), 1.5);
-
-    let later = SystemTime::now() + Duration::from_secs(10);
-    File::options()
-        .write(true)
-        .open(&entry_file)
-        .unwrap()
-        .set_modified(later)
-        .unwrap();
-    reload::wait(&mut app);
+    app.world.resource_or_default::<ScriptChanges>().record();
     run(&mut app, 3);
 
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
