@@ -23,7 +23,7 @@ import {
   queueEntityParent,
   queueEntityWorldPosition,
   setEntityParent,
-  setEntityWorldTransforms,
+  setUseWorldSnapshot,
   syncAnimator,
   watchEntity,
 } from './internal';
@@ -133,7 +133,7 @@ export class RuntimeWorld implements EntityWorld {
         );
         entities.push(entity);
         entity[setEntityParent](nodeParent);
-        if (nodeParent) entity[setEntityWorldTransforms](true);
+        if (nodeParent) entity[setUseWorldSnapshot](true);
         this.sync.sharedValues.delete(id);
       }
       const [root] = entities;
@@ -236,7 +236,7 @@ export class RuntimeWorld implements EntityWorld {
 
     this.sync.addEntity(entity);
     entity[setEntityParent](parent);
-    if (parent) entity[setEntityWorldTransforms](true);
+    if (parent) entity[setUseWorldSnapshot](true);
     this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
     for (const child of prepared.children) {
       this.spawnOne(child, entity);

@@ -13,7 +13,7 @@ import {
   physicsRotation,
   physicsVelocity,
   setEntityParent,
-  setEntityWorldTransforms,
+  setUseWorldSnapshot,
   syncAnimator,
 } from './internal';
 import { assetBridge } from './AssetBridge';
@@ -102,7 +102,7 @@ export class PhiRuntime {
         if (parent !== null) {
           entity[setEntityParent](this.sync.entities.get(parent) ?? null);
         }
-        entity[setEntityWorldTransforms](parent !== null);
+        entity[setUseWorldSnapshot](parent !== null);
       }
     }
   }
@@ -143,7 +143,7 @@ export class PhiRuntime {
     }
     for (const update of payload.world_links) {
       const entity = this.sync.entities.get(update.id);
-      if (entity) entity[setEntityWorldTransforms](!update.use_local || entity.parent !== null);
+      if (entity) entity[setUseWorldSnapshot](!update.use_local || entity.parent !== null);
     }
     for (const update of payload.local_transforms) {
       const entity = this.sync.entities.get(update.id);
@@ -384,7 +384,7 @@ export class PhiRuntime {
       for (const update of payload.world_links) {
         if (update.use_local) {
           const entity = this.sync.entities.get(update.id);
-          if (entity) entity[setEntityWorldTransforms](false);
+          if (entity) entity[setUseWorldSnapshot](false);
         }
       }
     }

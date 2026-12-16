@@ -227,7 +227,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this.world[internal.queueEntityWorldPosition](this.id, [x, y, z]);
   }
 
-  [internal.setEntityWorldTransforms](usesSnapshot: boolean): void {
+  [internal.setUseWorldSnapshot](usesSnapshot: boolean): void {
     this.usesWorldSnapshot = usesSnapshot;
     this.snapshotPhase = -1;
   }
