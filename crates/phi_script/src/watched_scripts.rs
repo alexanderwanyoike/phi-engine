@@ -115,13 +115,22 @@ impl ScriptWatch {
             Err(error) => return Err(error.into()),
             Ok(_) => {}
         }
-        let target = entry.canonicalize()?;
-        if let Some(folder) = target.parent() {
-            if !entry.parent().is_some_and(|root| folder.starts_with(root)) {
-                debouncer
-                    .watcher()
-                    .watch(folder, RecursiveMode::NonRecursive)?;
+        let root = entry.parent().unwrap_or(entry);
+        let target = match entry.canonicalize() {
+            Ok(path) => path,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let path = root.join(entry.read_link()?);
+                match (path.parent(), path.file_name()) {
+                    (Some(parent), Some(name)) if parent.try_exists()? => {
+                        parent.canonicalize()?.join(name)
+                    }
+                    _ => path,
+                }
             }
+            Err(error) => return Err(error.into()),
+        };
+        if !target.starts_with(root) {
+            Self::watch_parent(debouncer, &target)?;
         }
         Ok(Some(target))
     }
@@ -153,12 +162,15 @@ impl ScriptWatch {
                             continue;
                         }
                         // Replacing the entry can also change the target of a link.
-                        rewatch |= self.entry.starts_with(&event.path);
-                        changed |= self.linked_target.as_ref() == Some(&event.path)
-                            || event.path.starts_with(folder)
-                                && event.path.extension().is_some_and(|ext| {
-                                    ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
-                                });
+                        rewatch |= self.entry.starts_with(&event.path)
+                            || self
+                                .linked_target
+                                .as_ref()
+                                .is_some_and(|target| target.starts_with(&event.path));
+                        changed |= event.path.starts_with(folder)
+                            && event.path.extension().is_some_and(|ext| {
+                                ext.eq_ignore_ascii_case("ts") || ext.eq_ignore_ascii_case("js")
+                            });
                     }
                 }
                 Ok(DebouncedEventBatch::Rescan) => rewatch = true,
