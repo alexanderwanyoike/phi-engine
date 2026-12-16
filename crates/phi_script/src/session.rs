@@ -152,7 +152,7 @@ impl ScriptSession {
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
         self.script_spawned.clear();
-        self.transforms = TransformSync::default();
+        self.transforms.reset_for_scene(ended.is_err());
         self.prefab_snapshots = PrefabSnapshots::default();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {

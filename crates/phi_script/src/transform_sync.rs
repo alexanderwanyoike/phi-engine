@@ -43,6 +43,14 @@ impl PhaseTransforms {
 }
 
 impl TransformSync {
+    pub(crate) fn reset_for_scene(&mut self, retry_cleanup: bool) {
+        let outgoing = std::mem::take(self);
+        if retry_cleanup {
+            self.accepted_world = outgoing.accepted_world;
+            self.removed_ids = outgoing.removed_ids;
+        }
+    }
+
     pub(crate) fn prepare(
         &self,
         world: &World,
