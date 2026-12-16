@@ -308,4 +308,59 @@ mod tests {
         }
         assert_eq!(text.preparations, 6);
     }
+
+    #[test]
+    fn a_hidden_layer_does_not_prepare_the_same_visible_glyphs_again() {
+        use phi_ui::{
+            Element, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiDrawList, UiLayout,
+            UiTree, UiViewport,
+        };
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut tree = UiTree::new();
+        let mut layout = UiLayout::default();
+        let mut ui = UiFrameDesc::default();
+        let label = ElementId(2);
+        let layer = |visible| Element {
+            owner: OwnerId(1),
+            parent: None,
+            props: ElementProps::Layer(LayerProps {
+                visible,
+                ..LayerProps::default()
+            }),
+        };
+        tree.insert(ElementId(1), layer(true)).unwrap();
+        tree.insert(
+            label,
+            Element {
+                owner: OwnerId(1),
+                parent: Some(ElementId(1)),
+                props: ElementProps::Text(TextProps {
+                    content: "Ready".to_owned(),
+                    size: TextSize::Body,
+                    color: UiColor::hex(0xffffff),
+                }),
+            },
+        )
+        .unwrap();
+        let viewport = UiViewport::default();
+        let size = (viewport.width, viewport.height);
+        for id in [None, Some(ElementId(3))] {
+            if let Some(id) = id {
+                tree.insert(id, layer(false)).unwrap();
+            }
+            assert!(layout.update(&tree, &viewport, &mut fonts));
+            ui.draw_list = UiDrawList::build(&tree, &layout, None);
+            assert_eq!(ui.draw_list.layers[0].texts.len(), 1);
+            ui.texts
+                .insert(label, Arc::clone(layout.text(label).unwrap()));
+            text.prepare(&device, &queue, &ui, &mut fonts, size)
+                .unwrap();
+            text.finish_frame();
+        }
+        assert_eq!(text.preparations, 1);
+        assert_eq!(text.trims, 1);
+    }
 }
