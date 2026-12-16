@@ -143,13 +143,20 @@ impl UiPass {
     ) -> Result<(), UiTextError> {
         let prepared = match fonts {
             Some(fonts) => self.text.prepare(device, queue, ui, fonts, target.size),
-            None if ui.layers().any(|(layer, _)| !layer.texts.is_empty()) => {
-                Err(UiTextError::NoFonts)
+            None => {
+                self.text.invalidate();
+                if ui.layers().any(|(layer, _)| !layer.texts.is_empty()) {
+                    Err(UiTextError::NoFonts)
+                } else {
+                    Ok(())
+                }
             }
-            None => Ok(()),
         };
         let drawn = self.draw(device, queue, encoder, ui, target);
         self.text.finish_frame();
+        if drawn.is_err() {
+            self.text.invalidate();
+        }
         prepared.and(drawn.map_err(UiTextError::from))
     }
 

@@ -24,59 +24,66 @@ pub(crate) type WireAnimationModels = BTreeMap<String, WireAnimationModel>;
 
 #[derive(Default)]
 pub(crate) struct AnimationCatalog {
-    accepted: BTreeMap<String, u32>,
+    #[cfg(test)]
+    scans: usize,
+    accepted: Option<u64>,
+    has_models: bool,
     pending: bool,
 }
 
 pub(crate) struct AnimationCatalogSnapshot {
-    versions: BTreeMap<String, u32>,
+    revision: Option<u64>,
     pub models: Option<WireAnimationModels>,
 }
 
 impl AnimationCatalog {
     pub fn prepare(&mut self, world: &World) -> AnimationCatalogSnapshot {
-        let Some(server) = world.get_resource::<AssetServer>() else {
-            let versions = BTreeMap::new();
-            let models = (self.pending || versions != self.accepted).then(BTreeMap::new);
-            self.pending |= models.is_some();
-            return AnimationCatalogSnapshot { versions, models };
+        let server = world.get_resource::<AssetServer>();
+        let revision = server.map(AssetServer::revision);
+        if !self.pending && self.accepted == revision {
+            return AnimationCatalogSnapshot {
+                revision,
+                models: None,
+            };
+        }
+        #[cfg(test)]
+        {
+            self.scans += 1;
+        }
+        let Some(server) = server else {
+            self.pending |= self.has_models;
+            return AnimationCatalogSnapshot {
+                revision,
+                models: self.pending.then(BTreeMap::new),
+            };
         };
         let models = server.assets::<Model>();
         let clips = server.assets::<AnimationClip>();
         let available_models: Vec<_> = models
             .iter()
-            .filter_map(|(handle, version, model)| {
+            .filter_map(|(handle, _, model)| {
                 let path = server.path(handle)?;
-                Some((path, version, model))
+                Some((path, model))
             })
             .collect();
         let available_clips: BTreeMap<_, _> = clips
             .iter()
-            .filter_map(|(handle, version, clip)| {
+            .filter_map(|(handle, _, clip)| {
                 let path = server.path(handle)?;
-                Some((path, (version, clip)))
+                Some((path, clip))
             })
             .collect();
-        let versions = available_models
-            .iter()
-            .map(|(path, version, _)| (path.to_string(), *version))
-            .chain(
-                available_clips
-                    .iter()
-                    .map(|(path, (version, _))| (path.to_string(), *version)),
-            )
-            .collect();
-        let changed = self.pending || versions != self.accepted;
-        self.pending |= changed;
-        let models = changed.then(|| {
+        // Equal local model versions can refer to different data after server replacement.
+        self.pending |= self.has_models || !available_models.is_empty();
+        let models = self.pending.then(|| {
             available_models
                 .into_iter()
-                .map(|(path, _, model)| {
+                .map(|(path, model)| {
                     let clips = model
                         .clips
                         .iter()
                         .filter_map(|(name, label)| {
-                            let (_, clip) = available_clips.get(label)?;
+                            let clip = available_clips.get(label)?;
                             Some(WireClip {
                                 name: name.clone(),
                                 label: label.to_string(),
@@ -94,11 +101,28 @@ impl AnimationCatalog {
                 })
                 .collect()
         });
-        AnimationCatalogSnapshot { versions, models }
+        AnimationCatalogSnapshot { revision, models }
     }
 
     pub fn accept(&mut self, snapshot: AnimationCatalogSnapshot) {
-        self.accepted = snapshot.versions;
+        self.accepted = snapshot.revision;
+        if let Some(models) = snapshot.models {
+            self.has_models = !models.is_empty();
+        }
         self.pending = false;
     }
+}
+
+#[test]
+fn repeated_steps_do_not_scan_assets_after_acceptance() {
+    let mut world = World::new();
+    world.insert_resource(AssetServer::default());
+    let mut catalog = AnimationCatalog::default();
+    let first = catalog.prepare(&world);
+    catalog.accept(first);
+    let _same = catalog.prepare(&world);
+    assert_eq!(catalog.scans, 1);
+    world.insert_resource(AssetServer::default());
+    let _replaced = catalog.prepare(&world);
+    assert_eq!(catalog.scans, 2);
 }

@@ -2,8 +2,9 @@ use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    ancestors, has_interpolated_body_3d, BodyImpulses3D, BodyPoses3D, CollisionLayerNames,
-    InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D, SceneRevision,
+    ancestors, has_interpolated_body_3d, Body, BodyImpulses3D, BodyPoses3D, CharacterBody,
+    Collider3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D,
+    SceneRevision,
 };
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
@@ -21,20 +22,39 @@ pub struct PhysicsWorld3D {
     triggers: TriggerCollector3D,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
+    #[cfg(test)]
+    input_reads: usize,
+    #[cfg(test)]
+    query_builds: usize,
+}
+
+fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
+    let without_collider = |entity: &Entity| world.get_component::<Collider3D>(*entity).is_none();
+    let bodies = world.query::<Body>().into_iter().map(|(entity, _)| entity);
+    let characters = world
+        .query::<CharacterBody>()
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .filter(|entity| world.get_component::<Body>(*entity).is_none());
+    world
+        .query::<Collider3D>()
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .chain(bodies.chain(characters).filter(without_collider))
 }
 
 impl PhysicsWorld3D {
     pub(crate) fn sync(&mut self, world: &World, motion: KinematicSync) {
-        self.query_bvh = None;
         self.reset_on_scene_load(world);
         self.query_layers = world
             .get_resource::<CollisionLayerNames>()
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        let mut inputs: BTreeMap<_, _> = world
-            .entities()
-            .into_iter()
+        let candidates = physics_entities(world);
+        #[cfg(test)]
+        let candidates = candidates.inspect(|_| self.input_reads += 1);
+        let mut inputs: BTreeMap<_, _> = candidates
             .filter_map(|entity| match BodyInput::read(world, entity) {
                 Ok(input) => input.map(|input| (entity.index, (entity, input))),
                 Err(error) => {
@@ -55,6 +75,7 @@ impl PhysicsWorld3D {
             {
                 true
             } else {
+                self.query_bvh = None;
                 self.rapier.remove_body(body.handle);
                 false
             }
@@ -65,11 +86,15 @@ impl PhysicsWorld3D {
             let parts = parts.remove(&entity.index).unwrap_or_default();
             match self.bodies.entry(entity.index) {
                 Entry::Occupied(mut entry) => {
-                    entry
+                    if entry
                         .get_mut()
                         .sync(&input, &parts, &mut self.rapier, layers, motion)
+                    {
+                        self.query_bvh = None;
+                    }
                 }
                 Entry::Vacant(entry) => {
+                    self.query_bvh = None;
                     entry.insert(Body3D::insert(
                         entity,
                         &input,
@@ -83,7 +108,7 @@ impl PhysicsWorld3D {
     }
 
     pub fn prepare_step(&mut self, world: &mut World) {
-        self.sync(world, KinematicSync::Teleport);
+        self.prepare_queries(world);
         for body in self.bodies.values() {
             if body.is_moving()
                 && has_interpolated_body_3d(world, body.entity)
@@ -156,6 +181,9 @@ impl PhysicsWorld3D {
                 .collect();
             order.sort_unstable();
             for (_, index) in order {
+                if self.query_bvh.is_some() && self.bodies[&index].moved_in_step(&self.rapier) {
+                    self.query_bvh = None;
+                }
                 if let Some(pose) = self
                     .bodies
                     .get_mut(&index)

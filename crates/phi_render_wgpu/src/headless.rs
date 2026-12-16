@@ -467,3 +467,7 @@ mod texture_store_tests;
 #[cfg(all(test, target_os = "linux", feature = "shader-composer"))]
 #[path = "vertex_memory_tests.rs"]
 mod vertex_memory_tests;
+
+#[cfg(test)]
+#[path = "visibility_tests.rs"]
+mod visibility_tests;

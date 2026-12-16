@@ -12,7 +12,11 @@ impl Pass3D {
             for index in 0..self.shadows.slot_count() {
                 self.shadows.set_slot(&mut pass, index);
                 pass.set_vertex_buffer(1, self.main.instance_buf.slice(..));
-                for draw in draw_ranges.iter().filter(|draw| !draw.casters.is_empty()) {
+                for draw in draw_ranges {
+                    let mut ranges = draw.shadow_ranges(index).peekable();
+                    if ranges.peek().is_none() {
+                        continue;
+                    }
                     let game = self.vertex_draw(
                         draw.pass.material.for_shadow(),
                         DepthPass::Shadow,
@@ -27,7 +31,7 @@ impl Pass3D {
                     if let Some(group) = game.and_then(|game| game.material) {
                         pass.set_bind_group(MaterialShaderLayout::GROUP, group, &[]);
                     }
-                    self.draw_mesh(&mut pass, draw, &draw.casters);
+                    self.draw_mesh(&mut pass, draw, ranges);
                 }
             }
         }
@@ -55,7 +59,7 @@ impl Pass3D {
                     } else {
                         self.materials.bind(&mut pass, draw.pass.material.maps);
                     }
-                    self.draw_mesh(&mut pass, draw, std::slice::from_ref(&draw.instances));
+                    self.draw_mesh(&mut pass, draw, std::iter::once(draw.instances.clone()));
                 }
             }
             ao.compute(encoder);

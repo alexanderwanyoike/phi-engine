@@ -8,6 +8,7 @@
 mod animation_catalog;
 mod animation_layer_commands;
 mod asset_preload;
+mod asset_revisions;
 mod asset_states;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
@@ -22,6 +23,7 @@ mod image_sizes;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod phase_calls;
 mod physics_calls;
 mod play_animation;
 mod prefab_snapshots;
@@ -60,6 +62,7 @@ mod wire_transforms;
 mod wire_ui_create;
 mod wire_view_data;
 mod wire_viewport;
+mod world_reads;
 
 use phi_core::{App, Plugin, Stage, World};
 use thiserror::Error;

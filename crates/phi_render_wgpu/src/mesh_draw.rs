@@ -4,10 +4,12 @@ use std::ops::Range;
 use bytemuck::{Pod, Zeroable};
 use phi_core::{Mat4, Vec3};
 use phi_render::{
-    FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings, MAX_MESH_LIGHTS,
+    CameraProjection, FrameDesc, LightList, MeshInstanceDesc, SkinningError, SkinningWarnings,
+    MAX_MESH_LIGHTS,
 };
 use phi_scene::{AlphaMode, LayerMask, MeshSource3D, TextureMapping};
 
+use crate::frustum::{Bounds, Frustum};
 use crate::joint_buffer::{append_palette, JointMatrix};
 use crate::material_bindings::DrawMaterial;
 use crate::mesh_store::MeshStore;
@@ -57,7 +59,7 @@ pub(crate) struct MeshDrawRange {
     pub(crate) mesh: MeshSource3D,
     pub(crate) pass: MeshPass,
     pub(crate) instances: Range<u32>,
-    pub(crate) casters: Vec<Range<u32>>,
+    pub(crate) casters: Vec<(u64, Range<u32>)>,
     pub(crate) joint_offset: Option<u32>,
 }
 
@@ -105,9 +107,19 @@ impl MeshInstance3D {
     }
 }
 
-pub(crate) struct MeshViewFilter {
+pub(crate) struct MeshViewFilter<'a> {
     pub(crate) mask: LayerMask,
-    pub(crate) include_shadow_casters: bool,
+    pub(crate) shadow_views: &'a [Frustum],
+    pub(crate) bounds: &'a [Option<Bounds>],
+}
+
+impl MeshDrawRange {
+    pub(crate) fn shadow_ranges(&self, slot: usize) -> impl Iterator<Item = Range<u32>> + '_ {
+        self.casters
+            .iter()
+            .filter(move |(mask, _)| mask & (1 << slot) != 0)
+            .map(|(_, instances)| instances.clone())
+    }
 }
 
 pub(crate) struct MeshBatches {
@@ -120,21 +132,35 @@ impl MeshBatches {
     pub(crate) fn prepare(
         frame: &FrameDesc,
         store: &MeshStore,
-        view: Mat4,
+        projection: CameraProjection,
         light_lists: &[LightList],
         warnings: &mut SkinningWarnings,
-        filter: MeshViewFilter,
+        filter: MeshViewFilter<'_>,
         mut include: impl FnMut(usize, &MeshInstanceDesc) -> bool,
     ) -> Self {
+        let frustum = Frustum::new(projection.view_projection());
         let mut opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut shadow_opaque: HashMap<_, Vec<_>> = HashMap::new();
         let mut skinned = Vec::new();
         let mut shadow_skinned = Vec::new();
         let mut transparent = Vec::new();
         for (index, (mesh, lights)) in frame.meshes.iter().zip(light_lists).enumerate() {
-            let visible = filter.mask.includes(mesh.layer_bit);
+            let in_layer = filter.mask.includes(mesh.layer_bit);
             let casts = mesh.casts_shadow();
-            if !(visible || filter.include_shadow_casters && casts) || !include(index, mesh) {
+            if !(in_layer || !filter.shadow_views.is_empty() && casts) || !include(index, mesh) {
+                continue;
+            }
+            let bounds = &filter.bounds[index];
+            let visible = in_layer && bounds.as_ref().is_none_or(|bounds| frustum.touches(bounds));
+            let mut slots = 0_u64;
+            if casts {
+                for (slot, view) in filter.shadow_views.iter().enumerate() {
+                    if bounds.as_ref().is_none_or(|bounds| view.touches(bounds)) {
+                        slots |= 1 << slot;
+                    }
+                }
+            }
+            if !visible && slots == 0 {
                 continue;
             }
             let Some(gpu_mesh) = store.get(mesh.mesh) else {
@@ -168,7 +194,8 @@ impl MeshBatches {
                 let center = mesh
                     .bounds(&frame.assets)
                     .map_or(Vec3::ZERO, |(min, max)| min * 0.5 + max * 0.5);
-                let depth = view
+                let depth = projection
+                    .view
                     .transform_point3(mesh.transform.transform_point3(center))
                     .z;
                 transparent.push((depth, mesh.mesh, cull, material, instance, joints));
@@ -179,12 +206,12 @@ impl MeshBatches {
                     (&mut shadow_opaque, &mut shadow_skinned)
                 };
                 if let Some(joints) = joints {
-                    skinned.push((mesh.mesh, cull, material, instance, casts, joints));
+                    skinned.push((mesh.mesh, cull, material, instance, slots, joints));
                 } else {
                     opaque
                         .entry((mesh.mesh, cull, material))
                         .or_default()
-                        .push((instance, casts));
+                        .push((instance, slots));
                 }
             }
         }
@@ -213,7 +240,7 @@ impl MeshBatches {
                     None,
                 );
             }
-            for (mesh, cull, material, instance, casts, joints) in skinned {
+            for (mesh, cull, material, instance, slots, joints) in skinned {
                 batches.append(
                     mesh,
                     MeshPass {
@@ -222,7 +249,7 @@ impl MeshBatches {
                         transparent: false,
                         visible,
                     },
-                    [(instance, casts)],
+                    [(instance, slots)],
                     Some(joints),
                 );
             }
@@ -238,7 +265,7 @@ impl MeshBatches {
                             transparent: true,
                             visible,
                         },
-                        [(instance, false)],
+                        [(instance, 0)],
                         joints,
                     );
                 }
@@ -251,21 +278,24 @@ impl MeshBatches {
         &mut self,
         mesh: MeshSource3D,
         pass: MeshPass,
-        instances: impl IntoIterator<Item = (MeshInstance3D, bool)>,
+        instances: impl IntoIterator<Item = (MeshInstance3D, u64)>,
         joints: Option<&[Mat4]>,
     ) {
         let start = self.instances.len() as u32;
-        let mut casters: Vec<Range<u32>> = Vec::new();
-        for (instance, casts) in instances {
+        let mut casters: Vec<(u64, Range<u32>)> = Vec::new();
+        for (instance, slots) in instances {
             if self.instances.len() >= MAX_INSTANCES_3D {
                 break;
             }
             let index = self.instances.len() as u32;
-            if casts {
-                if let Some(last) = casters.last_mut().filter(|range| range.end == index) {
+            if slots != 0 {
+                if let Some((_, last)) = casters
+                    .last_mut()
+                    .filter(|(mask, range)| *mask == slots && range.end == index)
+                {
                     last.end += 1;
                 } else {
-                    casters.push(index..index + 1);
+                    casters.push((slots, index..index + 1));
                 }
             }
             self.instances.push(instance);

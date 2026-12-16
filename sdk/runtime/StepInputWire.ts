@@ -1,0 +1,96 @@
+import type { MainViewsWire } from './MainViewsWire';
+import type { AnimationModelWire, AnimatorUpdateWire, AnimatorWire } from './AnimationWire';
+import { type WirePhysicsData } from './PhysicsWire';
+import { type WireInterpolatedPose3D } from './InterpolationHistory';
+import type { AssetStateWire } from './AssetStateWire';
+import type { InputSnapshotWire } from './InputSnapshotWire';
+import type { PauseReason } from '../game/PauseReason';
+import type { ViewportWire } from './ViewportWire';
+import type { UiEventWire } from './UiEventWire';
+import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
+import { type ImageSizesWire } from './ImageSizes';
+import { type WireRenderData } from './RenderWire';
+
+export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderData {
+  id: number;
+  parent: number | null;
+  name: string | null;
+  tag: string | null;
+  animator?: AnimatorWire;
+  scripts?: { component: string; props: Record<string, unknown> }[];
+}
+
+export type WirePrefabNode = Omit<WireEntity, 'id' | 'parent'> & {
+  parent_index: number | null;
+};
+export interface WireBodyPose3D {
+  id: number;
+  position: [number, number, number];
+  rotation: [number, number, number, number];
+  linear_velocity: [number, number, number];
+  angular_velocity: [number, number, number];
+}
+
+export interface WirePhysicsEvent {
+  kind: 'trigger_enter' | 'trigger_exit';
+  first: number;
+  second: number;
+}
+
+export interface StepInputWire {
+  phase: 'fixed_update' | 'physics' | 'update' | 'end_scene';
+  dt: number;
+  fixed_dt: number;
+  fixed_fraction: number;
+  interpolation_enabled: boolean;
+  elapsed: number;
+  frame: number;
+  paused: boolean;
+  pause_reason: PauseReason | null;
+  input: InputSnapshotWire;
+  viewport: ViewportWire;
+  /** The element events of this frame, in the update phase only. */
+  ui_events: UiEventWire[];
+  can_quit: boolean;
+  collision_layers: readonly string[];
+  views: MainViewsWire;
+  sound_paths?: string[];
+  /** The current data of the entities that the scripts have not accepted, in tree order. */
+  new_entities: WireEntity[];
+  image_sizes: ImageSizesWire;
+  prefabs: Record<string, WirePrefabNode[]> | null;
+  asset_states: AssetStateWire[];
+  animation_models: Record<string, AnimationModelWire> | null;
+  animator_updates: AnimatorUpdateWire[];
+  world_links: { id: number; use_local: boolean }[];
+  local_transforms: WireTransformUpdate[];
+  stale_tree: boolean;
+  removed_ids: number[];
+  parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
+  body_poses: WireBodyPose3D[];
+  physics_events?: WirePhysicsEvent[];
+  interpolated_poses: WireInterpolatedPose3D[];
+  rejected_spawns: number[];
+  /** Entities that left the world without a script despawn and refused spawns, sorted by id. */
+  dead_ids: number[];
+  last_step_failed: boolean;
+}
+
+export interface OutCommand {
+  op: string;
+  [key: string]: unknown;
+}
+
+export type SpawnCommand =
+  | (OutCommand & { op: 'spawn'; local_id: number; parent: number | null })
+  | (OutCommand & { op: 'spawn_prefab'; local_ids: number[]; parent: number | null; path: string });
+
+export function spawnIds(command: SpawnCommand): number[] {
+  return command.op === 'spawn' ? [command.local_id] : command.local_ids;
+}
+
+export type TreeCommand =
+  | { op: 'despawn'; id: number }
+  | { op: 'set_parent'; id: number; parent: number | null; keep_world: boolean }
+  | { op: 'set_world_position'; id: number; position2d: [number, number] }
+  | { op: 'set_world_position'; id: number; position3d: [number, number, number] };

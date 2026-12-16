@@ -138,3 +138,54 @@ fn surface(input: SurfaceInput) -> Surface {
         );
     }
 }
+
+#[test]
+fn offscreen_surface_materials_leave_room_for_the_visible_instance() {
+    let mut frame = FrameDesc::extract(&world(GREEN));
+    frame.graphics.shadow_quality = ShadowQuality::Off;
+    let visible = *frame
+        .meshes
+        .iter()
+        .find(|mesh| mesh.material.file.is_some())
+        .unwrap();
+    let mut hidden = visible;
+    hidden.transform.w_axis.x += 20.0;
+    // These share one batch and exceed the instance buffer if the surface shader disables culling.
+    frame.meshes = vec![hidden; 5000];
+    frame.meshes.push(visible);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+    let left = sample(&pixels, WIDTH / 2 - 32);
+    assert!(
+        left[1] > left[0].saturating_add(60),
+        "missing green cube: {left:?}"
+    );
+}
+
+#[test]
+fn a_vertex_hook_can_bring_an_offscreen_mesh_into_view() {
+    const SOURCE: &str = r#"
+import phi::material::hooks::Vertex;
+import phi::view::clip;
+
+fn vertex(input: Vertex) -> Vertex {
+    var out = input;
+    out.position.x -= 20.0;
+    out.clip = clip(out.position);
+    return out;
+}
+"#;
+    let mut frame = FrameDesc::extract(&world(SOURCE));
+    frame.graphics.shadow_quality = ShadowQuality::Off;
+    frame.meshes.retain(|mesh| mesh.material.file.is_some());
+    frame.meshes[0].transform.w_axis.x += 20.0;
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+    let left = sample(&pixels, WIDTH / 2 - 32);
+    assert!(
+        left[0] > left[1].saturating_add(60),
+        "missing red cube: {left:?}"
+    );
+}

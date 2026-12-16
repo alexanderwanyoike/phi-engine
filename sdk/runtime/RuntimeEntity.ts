@@ -11,7 +11,7 @@ import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
 import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { describeTransformValue } from './transformCoordinates';
-import { worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
+import { readWorld, worldFromLocal2d, worldFromLocal3d } from './WireTransforms';
 import type { Body } from '../physics/Body';
 import type { Collider2D } from '../physics/Collider2D';
 import type { Collider3D } from '../physics/Collider3D';
@@ -114,6 +114,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   private usesWorldSnapshot = false;
 
+  private snapshotPhase = -1;
+
   private phaseWorld2d: WorldTransform2D | undefined;
 
   private phaseWorld3d: WorldTransform3D | undefined;
@@ -184,6 +186,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   /** The 2D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform2d(): WorldTransform2D {
+    this.readWorldSnapshot();
     if (this.usesWorldSnapshot && this.phaseWorld2d) return this.phaseWorld2d;
     if (!this.usesWorldSnapshot && this.hasTransform2d) return worldFromLocal2d(this.transform2d);
     throw new Error(`Entity "${this.name}" has no 2D world transform.`);
@@ -191,6 +194,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   /** The 3D world transform at the start of the phase. A root shows its current local transform. */
   get worldTransform3d(): WorldTransform3D {
+    this.readWorldSnapshot();
     if (this.usesWorldSnapshot && this.phaseWorld3d) return this.phaseWorld3d;
     if (!this.usesWorldSnapshot && this.hasTransform3d) return worldFromLocal3d(this.transform3d);
     throw new Error(`Entity "${this.name}" has no 3D world transform.`);
@@ -223,14 +227,17 @@ export class RuntimeEntity implements Entity, TransformOwner {
     this.world[internal.queueEntityWorldPosition](this.id, [x, y, z]);
   }
 
-  [internal.setEntityWorldTransforms](
-    usesSnapshot: boolean,
-    twoD: WorldTransform2D | undefined,
-    threeD: WorldTransform3D | undefined,
-  ): void {
+  [internal.setUseWorldSnapshot](usesSnapshot: boolean): void {
     this.usesWorldSnapshot = usesSnapshot;
-    this.phaseWorld2d = twoD;
-    this.phaseWorld3d = threeD;
+    this.snapshotPhase = -1;
+  }
+
+  private readWorldSnapshot(): void {
+    if (!this.usesWorldSnapshot || this.snapshotPhase === this.world.phase) return;
+    const { two, three } = readWorld(this.id);
+    this.phaseWorld2d = two;
+    this.phaseWorld3d = three;
+    this.snapshotPhase = this.world.phase;
   }
 
   /** Finds the first descendant with this name, in depth-first order as in Godot's find_child. */
