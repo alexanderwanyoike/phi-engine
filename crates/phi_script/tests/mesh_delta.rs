@@ -130,3 +130,32 @@ fn movement_keeps_external_edits_until_the_script_changes_render_data() {
         9.0
     );
 }
+
+#[test]
+fn disabled_interpolation_reads_the_queued_move_on_retry() {
+    use phi_scene::{Body, BodyKind, PhysicsInterpolationEnabled};
+
+    let (mut app, id) = scene("retry.ts");
+    app.insert_resource(PhysicsInterpolationEnabled(false));
+    app.world.insert_component(
+        id,
+        Body {
+            kind: BodyKind::Kinematic,
+            ..Body::default()
+        },
+    );
+    app.tick(0.0);
+    app.tick(0.0);
+    assert!(app
+        .world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+        .unwrap()
+        .contains("Rejected after flush"));
+    app.tick(0.0);
+    let position = app.world.get_component::<Transform3D>(id).unwrap().position;
+    let seen = app.world.get_component::<Transform2D>(id).unwrap().position;
+    assert_eq!(position.x, 7.0);
+    assert_eq!(seen.x, 7.0);
+}
