@@ -14,7 +14,7 @@ use crate::animation_catalog::AnimationCatalog;
 use crate::asset_states::AssetStates;
 use crate::bridge::{apply_runtime_commands, serialize_world_entities, StepPayload};
 use crate::command_error::CommandError;
-use crate::image_sizes::image_sizes;
+use crate::image_sizes::ImageSizes;
 use crate::phase_calls::PhaseContext;
 use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
@@ -53,6 +53,7 @@ pub struct ScriptSession {
     /// accepted step, sorted.
     dead_ids: Vec<i64>,
     asset_states: AssetStates,
+    image_sizes: ImageSizes,
     animation_catalog: AnimationCatalog,
     accepted_animation_targets: AnimatorTargets,
 }
@@ -76,6 +77,7 @@ impl ScriptSession {
             rejected_spawns: Vec::new(),
             dead_ids: Vec::new(),
             asset_states: AssetStates::default(),
+            image_sizes: ImageSizes::default(),
             animation_catalog: AnimationCatalog::default(),
             accepted_animation_targets: AnimatorTargets::default(),
         }
@@ -278,7 +280,7 @@ impl ScriptSession {
                     .filter(|_| sound_paths_revision.is_some())
                     .map(SoundPaths::paths),
                 new_entities,
-                image_sizes: image_sizes(world),
+                image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
                 asset_states: &asset_snapshot.changes,
                 animation_models: animation_snapshot.models.as_ref(),

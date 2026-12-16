@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::asset_revisions::AssetRevisions;
 use phi_asset::{AssetPath, AssetServer, LoadState};
 use phi_core::World;
 use phi_scene::PrefabLibrary;
@@ -32,19 +33,34 @@ pub(crate) struct WireAssetState {
 
 #[derive(Default)]
 pub(crate) struct AssetStates {
+    #[cfg(test)]
+    scans: usize,
+    revisions: Option<AssetRevisions>,
     accepted: BTreeMap<String, State>,
     pending: BTreeSet<String>,
-    prefab_assets: Option<BTreeMap<String, BTreeSet<AssetPath>>>,
 }
 
 pub(crate) struct AssetSnapshot {
-    current: BTreeMap<String, State>,
+    revisions: AssetRevisions,
+    current: Option<BTreeMap<String, State>>,
     pub changes: Vec<WireAssetState>,
 }
 
 impl AssetStates {
     pub fn snapshot(&mut self, world: &World) -> AssetSnapshot {
+        let revisions = AssetRevisions::read(world);
+        if self.pending.is_empty() && self.revisions == Some(revisions) {
+            return AssetSnapshot {
+                revisions,
+                current: None,
+                changes: Vec::new(),
+            };
+        }
         let server = world.get_resource::<AssetServer>();
+        #[cfg(test)]
+        {
+            self.scans += 1;
+        }
         let mut current = BTreeMap::new();
         if let Some(server) = server {
             current.extend(
@@ -54,8 +70,7 @@ impl AssetStates {
                     .map(|asset| (asset.path.to_string(), State::from(&asset.state))),
             );
         }
-        // The project prefab library is fixed for the lifetime of a script session.
-        let prefab_assets = self.prefab_assets.get_or_insert_with(|| {
+        let prefab_assets: BTreeMap<_, _> = {
             world
                 .get_resource::<PrefabLibrary>()
                 .map_or_else(BTreeMap::new, |library| {
@@ -64,7 +79,7 @@ impl AssetStates {
                         .map(|(path, prefab)| (path.to_owned(), prefab.asset_paths()))
                         .collect()
                 })
-        });
+        };
         current.extend(
             prefab_assets
                 .iter()
@@ -83,11 +98,18 @@ impl AssetStates {
         // A failed step can have seen these states, even if a later load restores the accepted state.
         self.pending
             .extend(changes.iter().map(|change| change.path.clone()));
-        AssetSnapshot { current, changes }
+        AssetSnapshot {
+            revisions,
+            current: Some(current),
+            changes,
+        }
     }
 
     pub fn accept(&mut self, snapshot: AssetSnapshot) {
-        self.accepted = snapshot.current;
+        if let Some(current) = snapshot.current {
+            self.accepted = current;
+            self.revisions = Some(snapshot.revisions);
+        }
         self.pending.clear();
     }
 }
@@ -179,5 +201,35 @@ mod tests {
             prefab_state(Some(&server), &assets),
             State::Failed(_)
         ));
+    }
+
+    #[test]
+    fn accepted_snapshots_need_no_scan_until_a_resource_changes() {
+        let mut world = World::new();
+        world.insert_resource(AssetServer::default());
+        let mut states = AssetStates::default();
+        let first = states.snapshot(&world);
+        states.accept(first);
+        for _ in 0..3 {
+            let same = states.snapshot(&world);
+            assert!(same.changes.is_empty());
+            states.accept(same);
+        }
+        assert_eq!(states.scans, 1);
+        world.insert_resource(AssetServer::default());
+        let next = states.snapshot(&world);
+        states.accept(next);
+        assert_eq!(states.scans, 2);
+        let path = "prefabs/room.pfb";
+        let prefab =
+            serde_json::from_str(include_str!("../tests/fixtures/prefab_spawn/room.pfb")).unwrap();
+        world.insert_resource(PrefabLibrary::new([(path.to_owned(), prefab)].into()).unwrap());
+        let snapshot = states.snapshot(&world);
+        assert_eq!(snapshot.changes[0].path, path);
+        assert_eq!(snapshot.changes[0].state, State::Ready);
+        let retry = states.snapshot(&world);
+        assert_eq!(retry.changes[0].path, path);
+        states.accept(retry);
+        assert!(states.snapshot(&world).changes.is_empty());
     }
 }

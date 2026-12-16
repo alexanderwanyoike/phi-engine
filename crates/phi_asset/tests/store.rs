@@ -396,3 +396,64 @@ fn a_batch_with_the_source_and_its_dependency_reloads_each_handle_once() {
     assert_eq!(images.get(image).unwrap().as_slice(), &[2, 3]);
     assert_eq!(**labels.get(label).unwrap(), 2);
 }
+
+#[test]
+fn revisions_follow_load_failure_retry_and_server_replacement() {
+    let (mut assets, reader) = server();
+    let path = AssetPath::new("assets/images/test.png").unwrap();
+    let empty = assets.revision();
+    assets.hold([path.clone()]);
+    let loading = assets.revision();
+    assert!(loading > empty);
+    assets.poll();
+    assert!(matches!(assets.state(&path), Some(LoadState::Failed(_))));
+    let failed = assets.revision();
+    assert!(failed > loading);
+    reader.insert(&path.to_string(), vec![42]).unwrap();
+    assets.reload(path.file());
+    let retry = assets.revision();
+    assert!(retry > failed);
+    assets.poll();
+    assert_eq!(assets.state(&path), Some(&LoadState::Ready));
+    let ready = assets.revision();
+    assert!(ready > retry);
+    assets.poll();
+    assets.load::<Vec<u8>>(&path.to_string()).unwrap();
+    assert_eq!(assets.revision(), ready);
+    assert!(AssetServer::default().revision() > ready);
+}
+
+#[test]
+fn a_refused_worker_job_advances_the_revision_after_loading() {
+    use phi_asset::{FileReader, ReadError, ReadResult};
+
+    struct RefuseJob(MemoryReader);
+
+    impl FileReader for RefuseJob {
+        fn start(&mut self, path: &AssetPath) {
+            self.0.start(path);
+        }
+
+        fn poll(&mut self) -> Vec<ReadResult> {
+            self.0.poll()
+        }
+
+        fn run(&mut self, _job: Box<dyn FnOnce() + Send>) -> Result<(), ReadError> {
+            Err(ReadError::Io("worker stopped".to_owned()))
+        }
+    }
+
+    let reader = MemoryReader::default();
+    reader.insert(IMAGE, vec![1]).unwrap();
+    let mut server = AssetServer::new(RefuseJob(reader));
+    server.add_loader(ImageLoader);
+    let image = server.load::<Vec<u8>>(IMAGE).unwrap();
+    assert_eq!(server.handle_state(image), Some(LoadState::Loading));
+    let loading = server.revision();
+    server.poll();
+    assert!(matches!(
+        server.handle_state(image),
+        Some(LoadState::Failed(AssetError::Read { .. }))
+    ));
+    assert!(server.revision() > loading);
+}
