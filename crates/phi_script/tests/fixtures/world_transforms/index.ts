@@ -1,3 +1,4 @@
+import { DetachChild } from './DetachChild';
 import { LastPose } from './LastPose';
 import { registerComponents } from 'phi-engine/scene';
 import { DestroyAfterWorldMove } from './DestroyAfterWorldMove';
@@ -12,7 +13,7 @@ import { RejectBadWorldMove } from './RejectBadWorldMove';
 import { RetryWorld } from './RetryWorld';
 import { RetryLocal } from './RetryLocal';
 
-registerComponents({ LastPose, DestroyAfterWorldMove, MoveChild, ObserveExternalTree, ReadDetachedRoot, ReadOnDestroy, ReadRetainedChild, ReadWorld, ReadWorldMove, RejectBadWorldMove, RetryWorld, RetryLocal });
+registerComponents({ DetachChild, LastPose, DestroyAfterWorldMove, MoveChild, ObserveExternalTree, ReadDetachedRoot, ReadOnDestroy, ReadRetainedChild, ReadWorld, ReadWorldMove, RejectBadWorldMove, RetryWorld, RetryLocal });
 
 const bridge = globalThis as typeof globalThis & { __phiStep: (payload: string) => string };
 const step = bridge.__phiStep;

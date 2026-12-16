@@ -371,3 +371,73 @@ fn a_removed_child_can_read_its_last_pose_for_the_first_time_in_on_destroy() {
     assert_scripts_succeeded(&app);
     assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 7.0);
 }
+
+fn detached_child(change_scene: bool) -> (App, Entity, Entity) {
+    let (mut app, root, child) = start(
+        "DetachChild",
+        Transform2D::from_xy(5.0, 0.0),
+        Transform3D::default(),
+    );
+    let mut scripts = app
+        .world
+        .remove_component::<ScriptComponents>(root)
+        .unwrap();
+    scripts.0[0]
+        .props
+        .insert("changeScene".into(), change_scene.into());
+    app.world.insert_component(child, scripts);
+    app.world.insert_component(root, Name("reader".into()));
+    (app, root, child)
+}
+
+#[test]
+fn a_deferred_script_despawn_keeps_the_child_pose_for_cleanup() {
+    let (mut app, root, child) = detached_child(false);
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    assert!(!app.world.is_alive(child));
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 7.0);
+}
+
+#[test]
+fn ending_the_scene_after_detaching_a_child_keeps_its_last_pose() {
+    use phi_scene::{SceneDocument, SceneLibrary};
+    let (mut app, _, child) = detached_child(true);
+    let next: SceneDocument =
+        serde_json::from_value(serde_json::json!({"version":16,"entities":[{"name":"next"}]}))
+            .unwrap();
+    app.insert_resource(SceneLibrary::new(
+        [("scenes/next.scn".to_owned(), next)].into(),
+    ));
+    app.tick(0.0);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    app.tick(0.0);
+    assert!(!app.world.is_alive(child));
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+}
