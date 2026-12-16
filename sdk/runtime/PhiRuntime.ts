@@ -13,6 +13,7 @@ import {
   physicsRotation,
   physicsVelocity,
   setEntityParent,
+  setEntityWorldTransforms,
   syncAnimator,
 } from './internal';
 import { assetBridge } from './AssetBridge';
@@ -26,7 +27,7 @@ import { runtimeEnvironment } from '../render/Environment';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
 import { runtimeSettings } from './RuntimeSettings';
-import { setLocalTransforms, setWorldTransforms } from './WireTransforms';
+import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
 import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
 import { spawnIds } from './StepInputWire';
@@ -101,7 +102,7 @@ export class PhiRuntime {
         if (parent !== null) {
           entity[setEntityParent](this.sync.entities.get(parent) ?? null);
         }
-        setWorldTransforms(entity, parent !== null);
+        entity[setEntityWorldTransforms](parent !== null);
       }
     }
   }
@@ -142,7 +143,7 @@ export class PhiRuntime {
     }
     for (const update of payload.world_links) {
       const entity = this.sync.entities.get(update.id);
-      if (entity) setWorldTransforms(entity, !update.use_local || entity.parent !== null);
+      if (entity) entity[setEntityWorldTransforms](!update.use_local || entity.parent !== null);
     }
     for (const update of payload.local_transforms) {
       const entity = this.sync.entities.get(update.id);
@@ -383,7 +384,7 @@ export class PhiRuntime {
       for (const update of payload.world_links) {
         if (update.use_local) {
           const entity = this.sync.entities.get(update.id);
-          if (entity) setWorldTransforms(entity, false);
+          if (entity) entity[setEntityWorldTransforms](false);
         }
       }
     }

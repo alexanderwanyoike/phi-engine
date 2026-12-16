@@ -6,7 +6,7 @@ import type { WorldTransform3D } from '../scene/WorldTransform3D';
 import { Quaternion } from '../math/Quaternion';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { physicsRotation, setEntityWorldTransforms } from './internal';
+import { physicsRotation } from './internal';
 
 interface WireTransform2D {
   x: number;
@@ -115,10 +115,6 @@ function readWorld3d(t: WireTransform3D): WorldTransform3D {
     t.scale_y,
     t.scale_z,
   );
-}
-
-export function setWorldTransforms(entity: RuntimeEntity, usesSnapshot: boolean): void {
-  entity[setEntityWorldTransforms](usesSnapshot);
 }
 
 type WorldHost = typeof globalThis & { __phiWorldTransform?: (id: number) => string };
