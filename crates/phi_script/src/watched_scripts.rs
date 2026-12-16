@@ -163,6 +163,20 @@ mod tests {
     }
 
     #[test]
+    fn edits_to_the_configured_module_entry_reload_the_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = dir.path().join("entry.mjs");
+        let save = |value| {
+            fs::write(&entry, format!("globalThis.__phiProtocolVersion = {SCRIPT_PROTOCOL_VERSION}; globalThis.__phiStep = () => '{value}';")).unwrap();
+        };
+        save("[]");
+        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry.clone()));
+        scripts.new_host().unwrap().unwrap();
+        save("[ ]");
+        next_load(&mut scripts).unwrap();
+    }
+
+    #[test]
     fn a_replaced_module_reloads_and_a_failed_bundle_waits_for_a_fix() {
         let dir = tempfile::tempdir().unwrap();
         let mut scripts = start(dir.path());
