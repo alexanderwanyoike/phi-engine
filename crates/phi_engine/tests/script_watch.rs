@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use phi_core::App;
 use phi_engine::{LoadedProject, MANIFEST_FILE};
-use phi_script::ScriptRuntime;
+use phi_script::{ScriptRuntime, SoundPaths};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -88,21 +88,21 @@ fn save_entry(entry: &Path, value: u32) {
     fs::write(entry, script(&format!("globalThis.__value = {value};"))).unwrap();
 }
 
-/// Steps frames for longer than the save delay of the project watch.
-fn step_for(app: &mut App, time: Duration) {
-    let end = Instant::now() + time;
-    while Instant::now() < end {
-        app.step_frames(1, FRAME);
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
 #[test]
 fn loading_the_scripts_does_not_load_them_again() {
     let project = project_with_module();
+    fs::create_dir(project.path().join("assets")).unwrap();
     let mut app = start(project.path());
     assert_eq!(loads(&app), 1);
-    step_for(&mut app, Duration::from_millis(500));
+    // The watch gives the events of the first load before the event of this later file.
+    fs::write(project.path().join("assets/marker.ogg"), "").unwrap();
+    wait_for(&mut app, "no marker event arrived", |app| {
+        app.world
+            .get_resource::<SoundPaths>()
+            .is_some_and(|sounds| sounds.contains("assets/marker.ogg"))
+    });
+    // The script runtime reads a change one frame after the watch records it.
+    app.step_frames(1, FRAME);
     assert_eq!(loads(&app), 1);
     assert_eq!(runtime(&app).last_error(), None);
 }
@@ -118,7 +118,6 @@ fn a_replaced_module_reloads_and_a_failed_bundle_waits_for_a_fix() {
     wait_for(&mut app, "no failed bundle arrived", |app| {
         runtime(app).last_error().is_some()
     });
-    step_for(&mut app, Duration::from_millis(300));
     assert_eq!(loads(&app), 1);
     fs::write(module, "export const value = 2;").unwrap();
     wait_for_load(&mut app, 1);
