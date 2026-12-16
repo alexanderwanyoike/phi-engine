@@ -162,8 +162,18 @@ impl TransformSync {
         }
     }
 
-    pub(crate) fn retain_removed(&self, reads: &mut WorldReads, dead_ids: &[i64]) {
-        for id in dead_ids {
+    pub(crate) fn retain_for_cleanup(
+        &self,
+        reads: &mut WorldReads,
+        dead_ids: &[i64],
+        ending_scene: bool,
+    ) {
+        if ending_scene {
+            // The outgoing scripts still have the links of the last accepted phase.
+            reads.children.extend(&self.accepted_world);
+            return;
+        }
+        for id in dead_ids.iter().chain(&self.removed_ids) {
             if let Some(pose) = self.accepted_world.get(id) {
                 reads.retiring.insert(*id, *pose);
             }

@@ -235,8 +235,11 @@ impl ScriptSession {
                     &self.js_to_world,
                     self.last_accepted_id,
                 );
-                self.transforms
-                    .retain_removed(&mut transforms.reads, &self.dead_ids);
+                self.transforms.retain_for_cleanup(
+                    &mut transforms.reads,
+                    &self.dead_ids,
+                    phase == ScriptPhase::EndScene,
+                );
                 (new_entities, transforms)
             };
             current_body_poses = read_body_poses(world, &self.world_to_js);
