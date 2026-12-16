@@ -2,8 +2,9 @@ use std::collections::{btree_map::Entry, BTreeMap};
 
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    ancestors, has_interpolated_body_3d, BodyImpulses3D, BodyPoses3D, CollisionLayerNames,
-    InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D, SceneRevision,
+    ancestors, has_interpolated_body_3d, Body, BodyImpulses3D, BodyPoses3D, CharacterBody,
+    Collider3D, CollisionLayerNames, InterpolatedPose3D, PhysicsEvents, PhysicsTeleport3D,
+    SceneRevision,
 };
 use rapier3d::dynamics::RigidBody;
 use rapier3d::parry::partitioning::Bvh;
@@ -21,6 +22,23 @@ pub struct PhysicsWorld3D {
     triggers: TriggerCollector3D,
     query_bvh: Option<Bvh>,
     query_layers: CollisionLayerNames,
+    #[cfg(test)]
+    input_reads: usize,
+}
+
+fn physics_entities(world: &World) -> impl Iterator<Item = Entity> + '_ {
+    let without_collider = |entity: &Entity| world.get_component::<Collider3D>(*entity).is_none();
+    let bodies = world.query::<Body>().into_iter().map(|(entity, _)| entity);
+    let characters = world
+        .query::<CharacterBody>()
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .filter(|entity| world.get_component::<Body>(*entity).is_none());
+    world
+        .query::<Collider3D>()
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .chain(bodies.chain(characters).filter(without_collider))
 }
 
 impl PhysicsWorld3D {
@@ -32,9 +50,10 @@ impl PhysicsWorld3D {
             .cloned()
             .unwrap_or_default();
         let layers = &self.query_layers;
-        let mut inputs: BTreeMap<_, _> = world
-            .entities()
-            .into_iter()
+        let candidates = physics_entities(world);
+        #[cfg(test)]
+        let candidates = candidates.inspect(|_| self.input_reads += 1);
+        let mut inputs: BTreeMap<_, _> = candidates
             .filter_map(|entity| match BodyInput::read(world, entity) {
                 Ok(input) => input.map(|input| (entity.index, (entity, input))),
                 Err(error) => {

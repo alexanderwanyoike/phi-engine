@@ -10,7 +10,7 @@ export const setEntityParent = Symbol('setEntityParent');
 
 export const answer = Symbol('answer');
 
-export const setEntityWorldTransforms = Symbol('setEntityWorldTransforms');
+export const setUseWorldSnapshot = Symbol('setUseWorldSnapshot');
 export const queueEntityWorldPosition = Symbol('queueEntityWorldPosition');
 
 export const engineData = Symbol('engineData');

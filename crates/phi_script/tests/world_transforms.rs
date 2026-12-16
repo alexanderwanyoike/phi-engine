@@ -350,3 +350,6 @@ fn a_removing_parent_reads_the_survivor_snapshot_before_its_link_is_cleared() {
         11.0
     );
 }
+
+#[path = "world_transforms/cleanup.rs"]
+mod cleanup;

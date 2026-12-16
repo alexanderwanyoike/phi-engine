@@ -4,11 +4,12 @@ use phi_core::{Entity, EntityHashMap, Transform2D, Transform3D, World};
 use phi_scene::{ChildOf, Children, WorldPosition};
 use serde::Serialize;
 
-use crate::wire_transforms::{TransformUpdate, WireTransforms};
+use crate::wire_transforms::{TransformUpdate, WireTransforms, WorldLink, WorldPose};
+use crate::world_reads::WorldReads;
 
 #[derive(Default)]
 pub(crate) struct TransformSync {
-    accepted_world: HashMap<i64, WireTransforms>,
+    retained_world: HashMap<i64, WorldPose>,
     pending_local: BTreeMap<i64, WireTransforms>,
     script_parents: HashMap<i64, i64>,
     rejected_parents: BTreeMap<i64, ParentUpdate>,
@@ -18,12 +19,12 @@ pub(crate) struct TransformSync {
 
 #[derive(Default)]
 pub(crate) struct PhaseTransforms {
-    pub(crate) world_updates: Vec<TransformUpdate>,
+    pub(crate) world_updates: Vec<WorldLink>,
     pub(crate) local_updates: Vec<TransformUpdate>,
     pub(crate) parent_updates: Vec<ParentUpdate>,
     pub(crate) stale_tree: bool,
     pub(crate) removed_ids: Vec<i64>,
-    world_values: HashMap<i64, WireTransforms>,
+    pub(crate) reads: WorldReads,
     new_parents: HashMap<i64, i64>,
 }
 
@@ -34,13 +35,22 @@ pub(crate) struct ParentUpdate {
     parent_index: Option<usize>,
 }
 
+#[cfg(test)]
 impl PhaseTransforms {
     pub(crate) fn world_value(&self, id: i64) -> WireTransforms {
-        self.world_values.get(&id).copied().unwrap_or_default()
+        self.reads.read(id).unwrap().wire()
     }
 }
 
 impl TransformSync {
+    pub(crate) fn reset_for_scene(&mut self, retry_cleanup: bool) {
+        let outgoing = std::mem::take(self);
+        if retry_cleanup {
+            self.retained_world = outgoing.retained_world;
+            self.removed_ids = outgoing.removed_ids;
+        }
+    }
+
     pub(crate) fn prepare(
         &self,
         world: &World,
@@ -59,7 +69,7 @@ impl TransformSync {
             let Some(&id) = world_to_js.get(&entity) else {
                 continue;
             };
-            world_values.insert(id, WireTransforms::world(world, entity));
+            world_values.insert(id, WorldPose::capture(world, entity));
             if let Some(&parent_id) = world_to_js.get(&parent) {
                 if id > last_accepted_id {
                     new_parents.insert(id, parent_id);
@@ -84,20 +94,23 @@ impl TransformSync {
                 }
                 world_values
                     .entry(id)
-                    .or_insert_with(|| WireTransforms::world(world, entity));
+                    .or_insert_with(|| WorldPose::capture(world, entity));
             }
         }
 
         let mut world_updates: Vec<_> = world_values
-            .iter()
-            .filter(|(&id, transforms)| {
+            .keys()
+            .filter(|&&id| {
                 id <= last_accepted_id
                     && (self.unaccepted_world.contains(&id)
-                        || self.accepted_world.get(&id) != Some(transforms))
+                        || !self.retained_world.contains_key(&id))
             })
-            .map(|(&id, &transforms)| TransformUpdate::snapshot(id, transforms))
+            .map(|&id| WorldLink {
+                id,
+                use_local: false,
+            })
             .collect();
-        let previous_ids = self.accepted_world.keys().chain(&self.unaccepted_world);
+        let previous_ids = self.retained_world.keys().chain(&self.unaccepted_world);
         let roots: HashSet<_> = previous_ids
             .copied()
             .filter(|id| {
@@ -108,14 +121,16 @@ impl TransformSync {
                         .is_some_and(|&entity| world.is_alive(entity))
             })
             .collect();
-        world_updates.extend(roots.into_iter().map(|id| {
-            let latest = if self.script_parents.contains_key(&id) {
-                WireTransforms::world(world, js_to_world[&id])
-            } else {
-                WireTransforms::default()
-            };
-            TransformUpdate::use_local(id, latest)
-        }));
+        let mut retiring = HashMap::new();
+        for id in roots {
+            if self.script_parents.contains_key(&id) {
+                retiring.insert(id, WorldPose::capture(world, js_to_world[&id]));
+            }
+            world_updates.push(WorldLink {
+                id,
+                use_local: true,
+            });
+        }
         world_updates.sort_unstable_by_key(|update| update.id);
 
         let local_updates = self
@@ -126,7 +141,7 @@ impl TransformSync {
                     .get(id)
                     .is_some_and(|&entity| world.is_alive(entity))
             })
-            .map(|(&id, &transforms)| TransformUpdate::snapshot(id, transforms))
+            .map(|(&id, &transforms)| TransformUpdate { id, transforms })
             .collect();
         let mut parent_updates: Vec<_> = self.rejected_parents.values().copied().collect();
         for update in &mut parent_updates {
@@ -147,8 +162,29 @@ impl TransformSync {
             parent_updates,
             stale_tree,
             removed_ids: self.removed_ids.clone(),
-            world_values,
+            reads: WorldReads {
+                children: world_values,
+                retiring,
+            },
             new_parents,
+        }
+    }
+
+    pub(crate) fn retain_for_cleanup(
+        &self,
+        reads: &mut WorldReads,
+        dead_ids: &[i64],
+        ending_scene: bool,
+    ) {
+        if ending_scene {
+            // Outgoing scripts can still read their child poses during cleanup.
+            reads.children.extend(&self.retained_world);
+            return;
+        }
+        for id in dead_ids.iter().chain(&self.removed_ids) {
+            if let Some(pose) = self.retained_world.get(id) {
+                reads.retiring.insert(*id, *pose);
+            }
         }
     }
 
@@ -159,7 +195,7 @@ impl TransformSync {
         phase: PhaseTransforms,
     ) {
         self.script_parents.retain(|id, &mut parent_id| {
-            phase.world_values.contains_key(id)
+            phase.reads.children.contains_key(id)
                 && script_knows_parent(world, js_to_world, parent_id)
         });
         self.script_parents.extend(phase.new_parents);
@@ -170,7 +206,7 @@ impl TransformSync {
                 self.script_parents.remove(&update.id);
             }
         }
-        self.accepted_world = phase.world_values;
+        self.retained_world = phase.reads.children;
         self.unaccepted_world.clear();
         self.pending_local.clear();
         self.rejected_parents.clear();
@@ -178,6 +214,8 @@ impl TransformSync {
     }
 
     pub(crate) fn retry(&mut self, phase: PhaseTransforms) {
+        // An update can see a new pose before it throws. Cleanup must see that pose too.
+        self.retained_world.extend(phase.reads.children);
         // The script host can fail before or after applying any of these deltas.
         self.unaccepted_world
             .extend(phase.world_updates.into_iter().map(|update| update.id));
@@ -276,7 +314,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_retry_resends_only_snapshots_that_could_have_changed() {
+    fn a_retry_reads_the_current_pose_without_sending_a_delta() {
         let mut world = World::new();
         let root = world.spawn();
         let child = world.spawn();
@@ -299,16 +337,12 @@ mod tests {
         world.insert_component(child, Transform2D::default());
         propagate_transforms(&mut world);
         let retry = sync.prepare(&world, &ids, &entities, 3);
-        assert_eq!(retry.world_updates.len(), 1);
-        assert_eq!(retry.world_updates[0].id, 2);
-        assert_eq!(
-            retry.world_updates[0].transforms.transform2d.unwrap().x,
-            0.0
-        );
+        assert!(retry.world_updates.is_empty());
+        assert_eq!(retry.world_value(2).transform2d.unwrap().x, 0.0);
     }
 
     #[test]
-    fn a_child_delta_is_sent_again_until_a_phase_accepts_it() {
+    fn moving_a_parent_does_not_add_pose_data_to_the_step() {
         let mut world = World::new();
         let root = world.spawn();
         let child = world.spawn();
@@ -323,7 +357,7 @@ mod tests {
         let first = sync.prepare(&world, &ids, &entities, 0);
         assert!(
             first.world_updates.is_empty(),
-            "new children have their own data"
+            "new children use the parent link"
         );
         sync.accept(&world, &entities, first);
         assert!(sync
@@ -335,11 +369,8 @@ mod tests {
         propagate_transforms(&mut world);
         for _ in 0..2 {
             let phase = sync.prepare(&world, &ids, &entities, 2);
-            let [update] = &phase.world_updates[..] else {
-                panic!("send only the changed child");
-            };
-            assert_eq!(update.id, 2);
-            assert_eq!(update.transforms.transform2d.unwrap().x, 10.0);
+            assert!(phase.world_updates.is_empty());
+            assert_eq!(phase.world_value(2).transform2d.unwrap().x, 10.0);
         }
         sync.accept(&world, &entities, sync.prepare(&world, &ids, &entities, 2));
         assert!(sync

@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::math::{PauseReason, Time};
 use crate::world::World;
 
@@ -13,6 +11,7 @@ pub enum Stage {
     FixedPostUpdate,
     Update,
     PostUpdate,
+    // Keep Render last. Its index determines the size of the stage array.
     Render,
 }
 
@@ -32,7 +31,7 @@ pub trait Plugin {
 pub struct App {
     pub world: World,
     plugins: Vec<&'static str>,
-    stages: HashMap<Stage, Vec<SystemFn>>,
+    stages: [Vec<SystemFn>; Stage::Render as usize + 1],
     started: bool,
 }
 
@@ -47,7 +46,7 @@ impl App {
         Self {
             world: World::new(),
             plugins: Vec::new(),
-            stages: HashMap::new(),
+            stages: std::array::from_fn(|_| Vec::new()),
             started: false,
         }
     }
@@ -75,7 +74,7 @@ impl App {
     where
         F: FnMut(&mut World) + 'static,
     {
-        self.stages.entry(stage).or_default().push(Box::new(system));
+        self.stages[stage as usize].push(Box::new(system));
         self
     }
 
@@ -151,11 +150,70 @@ impl App {
     }
 
     fn run_stage(&mut self, stage: Stage) {
-        if let Some(mut systems) = self.stages.remove(&stage) {
-            for sys in &mut systems {
-                sys(&mut self.world);
-            }
-            self.stages.insert(stage, systems);
+        for system in &mut self.stages[stage as usize] {
+            system(&mut self.world);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Stage::{FixedPostUpdate, FixedUpdate, PostUpdate, PreUpdate, Render, Startup, Update};
+
+    #[test]
+    fn stage_slots_keep_system_order_across_fixed_steps_and_frames() {
+        let mut app = App::new();
+        let stages = [
+            Startup,
+            PreUpdate,
+            FixedUpdate,
+            FixedPostUpdate,
+            Update,
+            PostUpdate,
+            Render,
+        ];
+        assert_eq!(
+            app.stages.len(),
+            stages.len(),
+            "each stage starts with a slot"
+        );
+        app.insert_resource(Time {
+            fixed_dt: 0.0625,
+            ..Time::default()
+        });
+        for stage in stages.into_iter().rev() {
+            for index in 0..2 {
+                app.add_system(stage, move |world| {
+                    world
+                        .resource_or_default::<Vec<(Stage, u8)>>()
+                        .push((stage, index));
+                });
+            }
+        }
+        app.tick(0.125);
+        app.tick(0.0);
+        let expected = [
+            Startup,
+            PreUpdate,
+            FixedUpdate,
+            FixedPostUpdate,
+            FixedUpdate,
+            FixedPostUpdate,
+            Update,
+            PostUpdate,
+            Render,
+            PreUpdate,
+            Update,
+            PostUpdate,
+            Render,
+        ]
+        .into_iter()
+        .flat_map(|stage| [(stage, 0), (stage, 1)])
+        .collect::<Vec<_>>();
+        assert_eq!(
+            app.world.get_resource::<Vec<(Stage, u8)>>().unwrap(),
+            &expected
+        );
     }
 }

@@ -12,6 +12,7 @@ mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
 mod frame_textures;
+mod frustum;
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 pub mod game_shader;
 mod gpu;

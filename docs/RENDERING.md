@@ -55,6 +55,12 @@ The forward mesh pass binds scene data and skin joints at group 0, the Standard 
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
+### Mesh visibility on Full and Standard
+
+The renderer prepares one box per mesh from the asset bounds and world transform. A skin uses its posed world box. Each view tests these boxes against its own projection. A texture camera includes its oblique clip plane. A box that touches a plane stays visible. Missing bounds and game vertex hooks keep the mesh eligible because a hook can change its position.
+
+The main view and shadow passes share instance data. A mesh outside the main view can still cast a shadow. Each sun cascade, point face and spot map selects its own instance ranges. The box test follows the frustum design in [Bevy Camera](https://docs.rs/bevy_camera/latest/src/bevy_camera/primitives.rs.html).
+
 #### Model fixture and texture memory
 
 The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, four 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame, the texture mip chains and the base and emissive maps on both GPU levels. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
@@ -409,6 +415,8 @@ Press F3 in the game window or browser canvas to turn the stats overlay on or of
 `render.stats` returns the resource as JSON and takes no parameters. The MCP tool is `render_stats`, and the CLI command is `phi rpc render-stats`. A headless RPC query can initialize the renderer and returns its actual level, adapter and pipeline count. A headless renderer that does not run its own frame loop has zero timing values.
 
 ## Light Lists
+
+The renderer calculates squared light ranges, spot directions and cone factors once per frame. It keeps the original light indices when it skips lights with zero intensity. The sun cascades share one scan of the shadow casters. Each cascade still fits its own depth interval and snaps to its texel grid.
 
 The 3D pass gives each mesh a short list of the point and spot lights that reach it. The shader loop of a mesh runs only for the lights in its list. Thus a scene with many lights stays fast when each light reaches only a few meshes. This design comes from the Compatibility renderer of Godot Engine 4 (MIT, see [THIRD_PARTY.md](../THIRD_PARTY.md)). It needs no compute shaders and no storage buffers, so it works on each level, also on WebGL2.
 
@@ -796,6 +804,7 @@ Give the model node the name `body`. The first node named `Tip` in the model tre
 - **Font errors**: `phi_ui` reads no files. `LoadedProject::from_sources` takes the bytes of the font files by their paths in the project, as it takes the scene text. On the desktop, `LoadedProject::load` reads the fonts of `phi.toml` from files. If a font file is missing or cannot be read, the project does not start, and the error gives the path and the cause. If a file has no font in it, the error gives its path. The web start gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error. Until the web build adds the font files, web games use only Hanken Grotesk.
 - **Sizes**: text has three size tokens. `body` letters are 18 UI units high, `heading` letters are 1.35 times that, and `title` letters are 1.8 times that. The letter height is the cap height in the font file, so the font size is the letter height divided by the cap height. Thus `body` letters are 18 pixels high at 1920x1080 and 36 pixels high at 3840x2160. The text scale of the player multiplies all three sizes. `body` uses Regular, and `heading` and `title` use SemiBold.
 - **Layout**: a taffy measure function shapes each text element with `cosmic-text` and gives taffy its size. Text wraps at words in the width that the layout gives it, and a line break starts a new line.
+- **Text reuse**: The GPU pass keeps the last successful text preparation for each layer. It checks the target size and text areas in draw order. If a layout replaces a shaped buffer, it compares the line positions, glyph keys, screen coordinates, colors and metadata. A match skips glyph preparation and atlas trimming. Graphics can still change. A missing font system or a text error prevents reuse.
 - **Atlas errors**: `glyphon` makes the glyph atlas larger when it is full, up to the largest texture of the GPU. If the atlas cannot become larger, the text of that layer does not draw, and the other layers still draw. The renderer logs the error once and keeps it in its own `UiStatus` (`HeadlessRenderer::ui_status()`). After a frame that draws all its text, the status has no text error, and the renderer logs the next error again.
 - **Other text errors**: a text area with no shaped text in the frame does not draw, and the other text areas still draw. Text in the draw list when the renderer gets no `UiFonts` does not draw. Each one is a text error in the status of the renderer.
 - **One version**: `phi_ui` and `glyphon` must use the same `cosmic-text` version. [ADR 0006](adr/0006-one-cosmic-text-version.md) gives the reason.
