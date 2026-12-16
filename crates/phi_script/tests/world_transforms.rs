@@ -351,10 +351,9 @@ fn a_removing_parent_reads_the_survivor_snapshot_before_its_link_is_cleared() {
     );
 }
 
-#[test]
-fn a_removed_child_can_read_its_last_pose_for_the_first_time_in_on_destroy() {
+fn start_child_script(component: &str) -> (App, Entity, Entity) {
     let (mut app, root, child) = start(
-        "LastPose",
+        component,
         Transform2D::from_xy(5.0, 0.0),
         Transform3D::default(),
     );
@@ -364,6 +363,12 @@ fn a_removed_child_can_read_its_last_pose_for_the_first_time_in_on_destroy() {
         .unwrap();
     app.world.insert_component(child, scripts);
     app.world.insert_component(root, Name("reader".into()));
+    (app, root, child)
+}
+
+#[test]
+fn a_removed_child_can_read_its_last_pose_for_the_first_time_in_on_destroy() {
+    let (mut app, root, child) = start_child_script("LastPose");
     app.tick(0.0);
     assert_scripts_succeeded(&app);
     app.world.despawn(child);
@@ -373,20 +378,14 @@ fn a_removed_child_can_read_its_last_pose_for_the_first_time_in_on_destroy() {
 }
 
 fn detached_child(change_scene: bool) -> (App, Entity, Entity) {
-    let (mut app, root, child) = start(
-        "DetachChild",
-        Transform2D::from_xy(5.0, 0.0),
-        Transform3D::default(),
-    );
-    let mut scripts = app
+    let (mut app, root, child) = start_child_script("DetachChild");
+    let scripts = app
         .world
-        .remove_component::<ScriptComponents>(root)
+        .get_component_mut::<ScriptComponents>(child)
         .unwrap();
     scripts.0[0]
         .props
         .insert("changeScene".into(), change_scene.into());
-    app.world.insert_component(child, scripts);
-    app.world.insert_component(root, Name("reader".into()));
     (app, root, child)
 }
 
