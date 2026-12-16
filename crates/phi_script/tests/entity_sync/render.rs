@@ -53,7 +53,6 @@ fn scripts_read_and_change_point_light_shadow_settings() {
     expect_no_error(&app);
 }
 
-/// Starts the scripts in a fixture folder, with the component on one entity.
 #[test]
 fn a_script_can_set_the_scene_tonemap() {
     use phi_scene::{PostProcessSettings, Tonemap};
