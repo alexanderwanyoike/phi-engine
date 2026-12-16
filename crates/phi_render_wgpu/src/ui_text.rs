@@ -15,26 +15,62 @@ struct PreparedText {
 }
 
 impl PreparedText {
-    fn matches(&self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
-        self.size == size
-            && self.layers.len() == ui.layers().count()
-            && self
-                .layers
-                .iter()
-                .zip(ui.layers())
-                .all(|(old, (layer, texts))| {
-                    old.len() == layer.texts.len()
-                        && old
-                            .iter()
-                            .zip(&layer.texts)
-                            .all(|((area, buffer), current)| {
-                                area == current
-                                    && texts
-                                        .get(&current.element)
-                                        .is_some_and(|next| Arc::ptr_eq(buffer, next))
-                            })
-                })
+    fn matches(&mut self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
+        if self.size != size || self.layers.len() != ui.layers().count() {
+            return false;
+        }
+        for (old, (layer, texts)) in self.layers.iter_mut().zip(ui.layers()) {
+            if old.len() != layer.texts.len() {
+                return false;
+            }
+            for ((area, buffer), current) in old.iter_mut().zip(&layer.texts) {
+                let Some(next) = texts.get(&current.element) else {
+                    return false;
+                };
+                if area != current {
+                    return false;
+                }
+                if !Arc::ptr_eq(buffer, next) {
+                    if !same_glyphs(buffer, next, area) {
+                        return false;
+                    }
+                    *buffer = Arc::clone(next);
+                }
+            }
+        }
+        true
     }
+}
+
+// Layout can replace a buffer without changing any of Glyphon's drawing inputs.
+fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) -> bool {
+    let glyph_key = |glyph: &glyphon::LayoutGlyph| {
+        let pixel = glyph.physical((area.rect.x, area.rect.y), 1.0);
+        (
+            pixel.cache_key,
+            pixel.x,
+            pixel.y,
+            glyph.color_opt,
+            glyph.metadata,
+        )
+    };
+    let mut previous = old.layout_runs();
+    for line in new.layout_runs() {
+        let Some(last) = previous.next() else {
+            return false;
+        };
+        if (line.line_top, line.line_y, line.line_height)
+            != (last.line_top, last.line_y, last.line_height)
+            || !line
+                .glyphs
+                .iter()
+                .map(glyph_key)
+                .eq(last.glyphs.iter().map(glyph_key))
+        {
+            return false;
+        }
+    }
+    previous.next().is_none()
 }
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
@@ -93,7 +129,7 @@ impl UiText {
         let size = (width, height);
         if self
             .previous
-            .as_ref()
+            .as_mut()
             .is_some_and(|last| last.matches(ui, size))
         {
             return Ok(());
