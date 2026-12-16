@@ -83,9 +83,8 @@ pub struct StepPayload<'a> {
     pub physics_events: Vec<WirePhysicsEvent>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
-    /// The entities that left the world without a script despawn, such as those that another
-    /// tool removed, and the spawns that Rust refused for a reason other than physics, since
-    /// the last step that the scripts accepted.
+    /// Entities removed without a script despawn since the last accepted step.
+    /// This also includes spawns that Rust refused for a reason other than physics.
     pub dead_ids: &'a [i64],
     /// The last step failed, so the world may not have its changes.
     pub last_step_failed: bool,
