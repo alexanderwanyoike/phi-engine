@@ -1,10 +1,77 @@
+use std::sync::Arc;
+
 use glyphon::{
     Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
 };
-use phi_ui::{UiColor, UiFonts};
+use phi_ui::{UiColor, UiFonts, UiTextArea};
 
 use crate::ui_text_error::UiTextError;
 use phi_render::UiFrameDesc;
+
+struct PreparedText {
+    size: (u32, u32),
+    // A strong reference prevents a replacement buffer from reusing the same address.
+    layers: Vec<Vec<(UiTextArea, Arc<glyphon::Buffer>)>>,
+}
+
+impl PreparedText {
+    fn matches(&mut self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
+        if self.size != size || self.layers.len() != ui.layers().count() {
+            return false;
+        }
+        for (old, (layer, texts)) in self.layers.iter_mut().zip(ui.layers()) {
+            if old.len() != layer.texts.len() {
+                return false;
+            }
+            for ((area, buffer), current) in old.iter_mut().zip(&layer.texts) {
+                let Some(next) = texts.get(&current.element) else {
+                    return false;
+                };
+                if area != current {
+                    return false;
+                }
+                if !Arc::ptr_eq(buffer, next) {
+                    if !same_glyphs(buffer, next, area) {
+                        return false;
+                    }
+                    *buffer = Arc::clone(next);
+                }
+            }
+        }
+        true
+    }
+}
+
+// Layout can replace a buffer without changing any of Glyphon's drawing inputs.
+fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) -> bool {
+    let glyph_key = |glyph: &glyphon::LayoutGlyph| {
+        let pixel = glyph.physical((area.rect.x, area.rect.y), 1.0);
+        (
+            pixel.cache_key,
+            pixel.x,
+            pixel.y,
+            glyph.color_opt,
+            glyph.metadata,
+        )
+    };
+    let mut previous = old.layout_runs();
+    for line in new.layout_runs() {
+        let Some(last) = previous.next() else {
+            return false;
+        };
+        if (line.line_top, line.line_y, line.line_height)
+            != (last.line_top, last.line_y, last.line_height)
+            || !line
+                .glyphs
+                .iter()
+                .map(glyph_key)
+                .eq(last.glyphs.iter().map(glyph_key))
+        {
+            return false;
+        }
+    }
+    previous.next().is_none()
+}
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
@@ -15,6 +82,12 @@ pub(crate) struct UiText {
     renderers: Vec<TextRenderer>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
+    previous: Option<PreparedText>,
+    needs_trim: bool,
+    #[cfg(test)]
+    preparations: usize,
+    #[cfg(test)]
+    trims: usize,
 }
 
 impl UiText {
@@ -33,6 +106,12 @@ impl UiText {
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
+            previous: None,
+            needs_trim: false,
+            #[cfg(test)]
+            preparations: 0,
+            #[cfg(test)]
+            trims: 0,
         }
     }
 
@@ -47,6 +126,17 @@ impl UiText {
         fonts: &mut UiFonts,
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
+        let size = (width, height);
+        if self
+            .previous
+            .as_mut()
+            .is_some_and(|last| last.matches(ui, size))
+        {
+            return Ok(());
+        }
+        self.invalidate();
+        self.needs_trim = true;
+        let mut layers = Vec::with_capacity(ui.layers().count());
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < ui.layers().count() {
             self.renderers
@@ -61,20 +151,29 @@ impl UiText {
         let mut result = Ok(());
         for ((layer, texts), renderer) in ui.layers().zip(&mut self.renderers) {
             let mut areas = Vec::with_capacity(layer.texts.len());
+            let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in &layer.texts {
                 match texts.get(&text.element) {
-                    Some(buffer) => areas.push(TextArea {
-                        buffer,
-                        left: text.rect.x,
-                        top: text.rect.y,
-                        scale: 1.0,
-                        bounds,
-                        default_color: glyph_color(text.color),
-                        custom_glyphs: &[],
-                    }),
+                    Some(buffer) => {
+                        inputs.push((*text, Arc::clone(buffer)));
+                        areas.push(TextArea {
+                            buffer,
+                            left: text.rect.x,
+                            top: text.rect.y,
+                            scale: 1.0,
+                            bounds,
+                            default_color: glyph_color(text.color),
+                            custom_glyphs: &[],
+                        });
+                    }
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
             }
+            #[cfg(test)]
+            {
+                self.preparations += 1;
+            }
+            layers.push(inputs);
             let prepared = renderer
                 .prepare(
                     device,
@@ -89,7 +188,15 @@ impl UiText {
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }
+        if result.is_ok() {
+            self.previous = Some(PreparedText { size, layers });
+        }
         result
+    }
+
+    pub(crate) fn invalidate(&mut self) {
+        self.previous = None;
+        self.ready.clear();
     }
 
     /// Draws the text of one layer, if it is ready.
@@ -106,11 +213,16 @@ impl UiText {
         }
     }
 
-    /// Lets the atlas remove the glyphs that this frame did not use. A text renderer keeps its
-    /// glyphs until the next `prepare`, so no layer is ready until the next frame prepares it.
+    // Glyphon keeps the uploaded vertices and atlas entries until the next prepare.
     pub(crate) fn finish_frame(&mut self) {
+        if !std::mem::take(&mut self.needs_trim) {
+            return;
+        }
+        #[cfg(test)]
+        {
+            self.trims += 1;
+        }
         self.atlas.trim();
-        self.ready.clear();
     }
 }
 
@@ -133,15 +245,7 @@ mod tests {
 
     #[test]
     fn warming_text_creates_one_pipeline_and_new_layers_reuse_it() {
-        let adapter =
-            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let caps =
-            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
-                .expect("Standard capabilities");
-        let (device, queue) = pollster::block_on(
-            adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
-        )
-        .expect("headless GPU device");
+        let (device, queue) = device();
         let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
         assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
 
@@ -165,5 +269,134 @@ mod tests {
             "two additional layers get renderers"
         );
         assert_eq!(live_pipelines(), 1, "all layers use the warmed pipeline");
+    }
+
+    fn device() -> (wgpu::Device, wgpu::Queue) {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps =
+            crate::RenderCaps::from_adapter(adapter, Some(phi_render::RenderLevel::Standard))
+                .expect("Standard capabilities");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("text_pipeline_test", &caps)),
+        )
+        .expect("headless GPU device");
+        (device, queue)
+    }
+
+    #[test]
+    fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
+        use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut ui = UiFrameDesc::default();
+        let label = ElementId(2);
+        let color = UiColor::hex(0xffffff);
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
+                color,
+            }],
+        });
+        let size = (160, 100);
+        for (index, content) in ["Ready", "Paused"].into_iter().enumerate() {
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    content: content.to_owned(),
+                    size: TextSize::Body,
+                    color,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            for _ in 0..2 {
+                text.prepare(&device, &queue, &ui, &mut fonts, size)
+                    .unwrap();
+                assert_eq!(text.ready, [true]);
+                text.finish_frame();
+                assert_eq!(text.preparations, index + 1);
+                assert_eq!(text.trims, index + 1);
+            }
+        }
+        ui.draw_list.layers[0].texts[0].color = UiColor::hex(0x00ff00);
+        text.prepare(&device, &queue, &ui, &mut fonts, size)
+            .unwrap();
+        text.finish_frame();
+        assert_eq!(text.preparations, 3);
+        text.prepare(&device, &queue, &ui, &mut fonts, (320, 200))
+            .unwrap();
+        text.finish_frame();
+        assert_eq!(text.preparations, 4);
+
+        ui.texts.clear();
+        for _ in 0..2 {
+            assert!(
+                matches!(text.prepare(&device,&queue,&ui,&mut fonts,size), Err(UiTextError::MissingText(id)) if id == label)
+            );
+            text.finish_frame();
+        }
+        assert_eq!(text.preparations, 6);
+    }
+
+    #[test]
+    fn a_hidden_layer_does_not_prepare_the_same_visible_glyphs_again() {
+        use phi_ui::{
+            Element, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiDrawList, UiLayout,
+            UiTree, UiViewport,
+        };
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut tree = UiTree::new();
+        let mut layout = UiLayout::default();
+        let mut ui = UiFrameDesc::default();
+        let label = ElementId(2);
+        let layer = |visible| Element {
+            owner: OwnerId(1),
+            parent: None,
+            props: ElementProps::Layer(LayerProps {
+                visible,
+                ..LayerProps::default()
+            }),
+        };
+        tree.insert(ElementId(1), layer(true)).unwrap();
+        tree.insert(
+            label,
+            Element {
+                owner: OwnerId(1),
+                parent: Some(ElementId(1)),
+                props: ElementProps::Text(TextProps {
+                    content: "Ready".to_owned(),
+                    size: TextSize::Body,
+                    color: UiColor::hex(0xffffff),
+                }),
+            },
+        )
+        .unwrap();
+        let viewport = UiViewport::default();
+        let size = (viewport.width, viewport.height);
+        for id in [None, Some(ElementId(3))] {
+            if let Some(id) = id {
+                tree.insert(id, layer(false)).unwrap();
+            }
+            assert!(layout.update(&tree, &viewport, &mut fonts));
+            ui.draw_list = UiDrawList::build(&tree, &layout, None);
+            assert_eq!(ui.draw_list.layers[0].texts.len(), 1);
+            ui.texts
+                .insert(label, Arc::clone(layout.text(label).unwrap()));
+            text.prepare(&device, &queue, &ui, &mut fonts, size)
+                .unwrap();
+            text.finish_frame();
+        }
+        assert_eq!(text.preparations, 1);
+        assert_eq!(text.trims, 1);
     }
 }

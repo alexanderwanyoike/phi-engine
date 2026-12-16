@@ -1,0 +1,191 @@
+import type { EntityChange } from './EntityChange';
+import type { Component } from '../scene/Component';
+import { EntityValues } from './EntityValues';
+import { RuntimeEntity } from './RuntimeEntity';
+import { serializePhysicsData } from './PhysicsWire';
+import { serializeRenderData } from './RenderWire';
+import type { OutCommand, SpawnCommand } from './StepInputWire';
+
+export function serializeEntity(
+  e: RuntimeEntity,
+  layers: readonly string[],
+  change: NonNullable<EntityChange> = 'all',
+): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  if (e.hasTransform2d && change !== 'transform3d') {
+    data.transform2d = {
+      x: e.transform2d.x,
+      y: e.transform2d.y,
+      rotation: e.transform2d.rotation,
+      scale_x: e.transform2d.scaleX,
+      scale_y: e.transform2d.scaleY,
+      z: e.transform2d.z,
+    };
+  }
+  if (e.hasTransform3d && change !== 'transform2d') {
+    data.transform3d = {
+      x: e.transform3d.x,
+      y: e.transform3d.y,
+      z: e.transform3d.z,
+      rotation: e.transform3d.rotation.toArray(),
+      scale_x: e.transform3d.scaleX,
+      scale_y: e.transform3d.scaleY,
+      scale_z: e.transform3d.scaleZ,
+    };
+  }
+  if (change !== 'all') return data;
+  return { ...data, ...serializeRenderData(e), ...serializePhysicsData(e, layers) };
+}
+
+export function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): SpawnCommand {
+  return {
+    op: 'spawn',
+    local_id: e.id,
+    parent: e.parent?.id ?? null,
+    name: e.name || null,
+    tag: e.tag || null,
+    ...serializeEntity(e, layers),
+  };
+}
+
+export class EntitySync {
+  readonly entities = new Map<number, RuntimeEntity>();
+
+  readonly sharedValues = new Map<number, EntityValues>();
+
+  private readonly pending = new Map<RuntimeEntity, NonNullable<EntityChange>>();
+
+  /** Entities whose transform changed. flush compares them with the values that Rust has. */
+  readonly changedEntities = new Set<RuntimeEntity>();
+
+  /** Entities whose engine data a script got. flush compares them in each phase. */
+  readonly watchedEntities = new Set<RuntimeEntity>();
+
+  /**
+   * The position of each entity in `entities`, which is the order of the sync commands and of
+   * the hook passes.
+   */
+  private readonly creationOrder = new WeakMap<RuntimeEntity, number>();
+
+  private nextCreationOrder = 0;
+
+  /**
+   * The entities with components, in creation order. The hook passes visit only these. An entity
+   * that left `entities` stays here until the next snapshot.
+   */
+  scriptedEntities: RuntimeEntity[] = [];
+
+  clearScene(): void {
+    this.entities.clear();
+    this.scriptedEntities = [];
+    this.sharedValues.clear();
+    this.changedEntities.clear();
+    this.watchedEntities.clear();
+    this.pending.clear();
+  }
+
+  /** Adds the entity in the creation order, and marks it so that flush compares it once. */
+  addEntity(entity: RuntimeEntity): void {
+    const replaced = this.entities.get(entity.id);
+    // A Map keeps the place of a key that it already has.
+    const order = replaced ? this.creationOrder.get(replaced) : undefined;
+    this.creationOrder.set(entity, order ?? this.nextCreationOrder);
+    if (order === undefined) this.nextCreationOrder += 1;
+    this.entities.set(entity.id, entity);
+    this.changedEntities.add(entity);
+    if (entity.components.length > 0) this.insertScripted(entity);
+  }
+
+  /** The component list of each entity with components, in creation order. */
+  hookSnapshot(): Map<RuntimeEntity, Component[]> {
+    this.scriptedEntities = this.scriptedEntities.filter(
+      (entity) => this.entities.get(entity.id) === entity,
+    );
+    return new Map(this.scriptedEntities.map((entity) => [entity, [...entity.components]]));
+  }
+
+  insertScripted(entity: RuntimeEntity): void {
+    const order = this.creationIndex(entity);
+    let low = 0;
+    let high = this.scriptedEntities.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (this.creationIndex(this.scriptedEntities[middle]) <= order) low = middle + 1;
+      else high = middle;
+    }
+    this.scriptedEntities.splice(low, 0, entity);
+  }
+
+  creationIndex(entity: RuntimeEntity): number {
+    const index = this.creationOrder.get(entity);
+    if (index === undefined) throw new Error(`Entity ${entity.id} has no creation order.`);
+    return index;
+  }
+
+  /**
+   * Sends each entity that a script changed. Only the changed and watched entities can differ
+   * from the values that Rust has, so the other entities of the level cost nothing here.
+   */
+  flushEntityStateUpdates(commands: OutCommand[], layers: readonly string[]): void {
+    for (const entity of this.watchedEntities) {
+      if (!this.isCurrent(entity)) this.watchedEntities.delete(entity);
+    }
+    const candidates = [...new Set([...this.changedEntities, ...this.watchedEntities])]
+      .filter((entity) => this.isCurrent(entity))
+      .sort((a, b) => (this.creationOrder.get(a) ?? 0) - (this.creationOrder.get(b) ?? 0));
+    for (const e of candidates) {
+      const change = this.changes(e, layers);
+      if (change) {
+        this.pending.set(e, change);
+        commands.push({
+          op: 'sync_entity',
+          id: e.id,
+          ...serializeEntity(e, layers, change),
+        });
+      }
+    }
+    // After an error above, the next flush compares the same entities again.
+    this.changedEntities.clear();
+  }
+
+  removeEntity(id: number): void {
+    this.entities.delete(id);
+    this.sharedValues.delete(id);
+  }
+
+  isCurrent(entity: RuntimeEntity): boolean {
+    return entity.isAlive && this.entities.get(entity.id) === entity;
+  }
+
+  hasPendingPosition(entity: RuntimeEntity): boolean {
+    const change = this.pending.get(entity);
+    if (change && change !== 'transform2d') return true;
+    return this.sharedValues.get(entity.id)?.hasPositionChange(entity) !== false;
+  }
+
+  finishStep(failed: boolean): void {
+    if (!failed) {
+      this.pending.clear();
+      return;
+    }
+    // Keep each field selection until Rust accepts the step, even if another hook throws.
+    for (const entity of this.pending.keys()) {
+      if (this.isCurrent(entity)) this.changedEntities.add(entity);
+      else this.pending.delete(entity);
+    }
+  }
+
+  /** Finds out if an entity changed since the last call, and stores its current values. */
+  private changes(e: RuntimeEntity, layers: readonly string[]): EntityChange {
+    let values = this.sharedValues.get(e.id);
+    if (!values) {
+      values = new EntityValues();
+      this.sharedValues.set(e.id, values);
+    }
+    const change = values.update(e, layers);
+    const previous = this.pending.get(e);
+    if (!previous || previous === change) return change;
+    if (!change) return previous;
+    return previous === 'all' || change === 'all' ? 'all' : 'transforms';
+  }
+}

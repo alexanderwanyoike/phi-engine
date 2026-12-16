@@ -1,5 +1,6 @@
 mod links;
 mod reload;
+mod revision;
 mod views;
 #[cfg(not(target_arch = "wasm32"))]
 mod wait;
@@ -52,6 +53,7 @@ pub struct AssetListing {
 
 /// One identity for every asset path, independent of the source of the bytes.
 pub struct AssetServer {
+    revision: u64,
     reader: Box<dyn FileReader>,
     entries: BTreeMap<AssetPath, Entry>,
     paths: Vec<AssetPath>,
@@ -77,6 +79,7 @@ impl AssetServer {
     pub fn new(reader: impl FileReader) -> Self {
         let (send, receive) = mpsc::channel();
         Self {
+            revision: revision::next(),
             reader: Box::new(reader),
             entries: BTreeMap::new(),
             paths: Vec::new(),
@@ -139,6 +142,7 @@ impl AssetServer {
             return Ok(entry.id);
         }
         let id = u32::try_from(self.paths.len()).map_err(|_| AssetPathError::NoFreeHandle)?;
+        self.revision = revision::next();
         self.paths.push(path.clone());
         self.entries.insert(
             path.clone(),
@@ -221,6 +225,7 @@ impl AssetServer {
     }
 
     fn start(&mut self, file: AssetPath) {
+        self.revision = revision::next();
         let Some(loader) = self
             .loaders
             .get(&file.extension().to_ascii_lowercase())
@@ -391,6 +396,7 @@ impl AssetServer {
     }
 
     fn apply(&mut self, context: LoadContext) {
+        self.revision = revision::next();
         let file = context.path;
         let mut parts = context.parts;
         for warning in context.warnings {
@@ -460,6 +466,7 @@ impl AssetServer {
     }
 
     fn fail_file(&mut self, file: &AssetPath, error: AssetError) {
+        self.revision = revision::next();
         tracing::error!(path = %file, %error);
         for (path, entry) in &mut self.entries {
             if path.file() == file.file() {

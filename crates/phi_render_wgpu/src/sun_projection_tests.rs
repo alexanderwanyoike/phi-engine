@@ -1,3 +1,4 @@
+use crate::sun_projection::SunView;
 use phi_core::{Vec2, Vec3, World};
 use phi_render::{Camera3DDesc, FrameDesc};
 
@@ -30,7 +31,10 @@ fn the_sun_projection_contains_both_ends_of_the_camera_view() {
         camera_3d: camera,
         ..FrameDesc::extract(&World::new())
     };
-    let projection = SunProjection::fit(&frame, aspect, z.clone(), 1024).unwrap();
+    let projection = SunView::new(&frame, aspect)
+        .unwrap()
+        .fit(z.clone(), 1024)
+        .unwrap();
 
     for distance in [z.start, z.end] {
         let half_height = distance * (camera.fov_y_degrees.to_radians() * 0.5).tan();

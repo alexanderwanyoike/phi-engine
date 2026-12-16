@@ -14,8 +14,8 @@ use crate::animation_catalog::AnimationCatalog;
 use crate::asset_states::AssetStates;
 use crate::bridge::{apply_runtime_commands, serialize_world_entities, StepPayload};
 use crate::command_error::CommandError;
-use crate::image_sizes::image_sizes;
-use crate::physics_calls::PhysicsCallContext;
+use crate::image_sizes::ImageSizes;
+use crate::phase_calls::PhaseContext;
 use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
@@ -53,6 +53,7 @@ pub struct ScriptSession {
     /// accepted step, sorted.
     dead_ids: Vec<i64>,
     asset_states: AssetStates,
+    image_sizes: ImageSizes,
     animation_catalog: AnimationCatalog,
     accepted_animation_targets: AnimatorTargets,
 }
@@ -76,6 +77,7 @@ impl ScriptSession {
             rejected_spawns: Vec::new(),
             dead_ids: Vec::new(),
             asset_states: AssetStates::default(),
+            image_sizes: ImageSizes::default(),
             animation_catalog: AnimationCatalog::default(),
             accepted_animation_targets: AnimatorTargets::default(),
         }
@@ -152,7 +154,7 @@ impl ScriptSession {
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
         self.script_spawned.clear();
-        self.transforms = TransformSync::default();
+        self.transforms.reset_for_scene(ended.is_err());
         self.prefab_snapshots = PrefabSnapshots::default();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
@@ -207,14 +209,14 @@ impl ScriptSession {
         }
         let current_body_poses;
         let (cmds_result, context, transforms) = {
-            let (new_entities, transforms) = {
+            let (new_entities, mut transforms) = {
                 self.dead_ids.extend(forget_removed_entities(
                     world,
                     &mut self.world_to_js,
                     &mut self.js_to_world,
                 ));
                 self.dead_ids.sort_unstable();
-                let mut new_entities = match serialize_world_entities(
+                let new_entities = match serialize_world_entities(
                     world,
                     &mut self.world_to_js,
                     &mut self.js_to_world,
@@ -229,17 +231,17 @@ impl ScriptSession {
                         return Err(error.into());
                     }
                 };
-                let transforms = self.transforms.prepare(
+                let mut transforms = self.transforms.prepare(
                     world,
                     &self.world_to_js,
                     &self.js_to_world,
                     self.last_accepted_id,
                 );
-                for entity in &mut new_entities {
-                    let value = transforms.world_value(entity.id);
-                    entity.world_transform2d = value.transform2d;
-                    entity.world_transform3d = value.transform3d;
-                }
+                self.transforms.retain_for_cleanup(
+                    &mut transforms.reads,
+                    &self.dead_ids,
+                    phase == ScriptPhase::EndScene,
+                );
                 (new_entities, transforms)
             };
             current_body_poses = read_body_poses(world, &self.world_to_js);
@@ -278,12 +280,12 @@ impl ScriptSession {
                     .filter(|_| sound_paths_revision.is_some())
                     .map(SoundPaths::paths),
                 new_entities,
-                image_sizes: image_sizes(world),
+                image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
                 asset_states: &asset_snapshot.changes,
                 animation_models: animation_snapshot.models.as_ref(),
                 animator_updates: animator_snapshot.updates,
-                world_transforms: &transforms.world_updates,
+                world_links: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
@@ -299,17 +301,19 @@ impl ScriptSession {
                 rejected_spawns: &self.rejected_spawns,
                 last_step_failed: self.last_step_failed,
             };
-            let context = PhysicsCallContext {
+            let context = PhaseContext {
+                world_reads: std::mem::take(&mut transforms.reads),
                 physics,
                 phase,
                 fixed_dt: time.fixed_dt,
                 js_to_world: std::mem::take(&mut self.js_to_world),
                 world_to_js: std::mem::take(&mut self.world_to_js),
             };
-            let (result, context) = self
+            let (result, mut context) = self
                 .host
-                .physics()
+                .calls()
                 .with_context(context, || self.host.step(&payload));
+            transforms.reads = std::mem::take(&mut context.world_reads);
             (result, context, transforms)
         };
         self.js_to_world = context.js_to_world;

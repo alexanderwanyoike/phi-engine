@@ -173,11 +173,13 @@ impl ColliderBindings {
         body: RigidBodyHandle,
         layers: &CollisionLayerNames,
         parts: &[ColliderPart<'_>],
-    ) {
+    ) -> bool {
+        let mut changed = false;
         let was_empty = self.0.is_empty();
         self.0.retain(|_, bound| {
             let keep = parts.iter().any(|part| part.entity == bound.entity);
             if !keep {
+                changed = true;
                 rapier.remove_collider(bound.handle);
             }
             keep
@@ -186,6 +188,7 @@ impl ColliderBindings {
             if let Some(bound) = self.0.get_mut(&part.entity.index) {
                 if &bound.data == part.data && bound.relative.scale == part.relative.scale {
                     if bound.relative != part.relative {
+                        changed = true;
                         let local = part.pose();
                         let world = *rapier.bodies[body].position() * local;
                         let collider = &mut rapier.colliders[bound.handle];
@@ -198,6 +201,7 @@ impl ColliderBindings {
                 }
                 rapier.remove_collider(bound.handle);
             }
+            changed = true;
             let builder = part.builder(layers);
             let handle = rapier.insert_collider(builder, Some(body));
             self.0.insert(
@@ -214,6 +218,7 @@ impl ColliderBindings {
             rapier.bodies[body]
                 .set_additional_mass(if self.0.is_empty() { 1.0 } else { 0.0 }, true);
         }
+        changed
     }
 
     pub fn handle(&self, entity: Entity) -> Option<ColliderHandle> {

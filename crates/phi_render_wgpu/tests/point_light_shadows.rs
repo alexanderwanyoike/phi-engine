@@ -132,3 +132,42 @@ fn camera_motion_changes_the_four_lights_that_cast_shadows_on_standard() {
         "the lamp casts shadows when it becomes nearer"
     );
 }
+
+#[test]
+fn a_cube_outside_the_camera_still_shadows_the_visible_floor() {
+    use phi_core::Vec3;
+    use phi_render::AmbientOcclusion;
+    use phi_scene::{MeshShape3D, MeshSource3D};
+
+    let mut frame = point_shadow_scene::frame(true);
+    frame.graphics.shadow_quality = ShadowQuality::High;
+    frame.graphics.ambient_occlusion = AmbientOcclusion::Off;
+    // At the floor the left edge is beyond x=0.9. The cube ends at x=0.8.
+    frame.camera_3d.position = Vec3::new(1.9, 3.0, -0.5);
+    frame.camera_3d.target = Vec3::new(1.9, 0.0, -0.6);
+    frame.camera_3d.fov_y_degrees = 20.0;
+    let mut no_caster = frame.clone();
+    no_caster
+        .meshes
+        .iter_mut()
+        .find(|mesh| mesh.mesh == MeshSource3D::Shape(MeshShape3D::Cube))
+        .unwrap()
+        .not_shadow_caster = true;
+    let mut floor = no_caster.clone();
+    floor
+        .meshes
+        .retain(|mesh| mesh.mesh == MeshSource3D::Shape(MeshShape3D::Plane));
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let lit = renderer.render_to_rgba8(&no_caster, None).unwrap();
+        assert!(
+            lit == renderer.render_to_rgba8(&floor, None).unwrap(),
+            "{level:?} visible cube"
+        );
+        let shadowed = renderer.render_to_rgba8(&frame, None).unwrap();
+        assert!(
+            darkened_pixels(&lit, &shadowed) > 100,
+            "{level:?} missing shadow"
+        );
+    }
+}

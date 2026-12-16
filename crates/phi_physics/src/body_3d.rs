@@ -127,7 +127,7 @@ impl Body3D {
         rapier: &mut PhysicsWorld,
         layers: &CollisionLayerNames,
         motion: KinematicSync,
-    ) {
+    ) -> bool {
         let rigid_body = &mut rapier.bodies[self.handle];
         let changed_kind = self.settings.kind != input.settings.kind;
         if changed_kind {
@@ -178,10 +178,10 @@ impl Body3D {
                     |goal| goal.world_rotation,
                 );
         }
-        if changed_kind
+        let pose_changed = changed_kind
             || self.world_transform.position != target.position
-            || self.world_transform.rotation != target.rotation
-        {
+            || self.world_transform.rotation != target.rotation;
+        if pose_changed {
             let pose = rapier_math::pose(target);
             if !changed_kind
                 && input.settings.kind == BodyKind::Kinematic
@@ -200,7 +200,16 @@ impl Body3D {
         self.parent = input.parent;
         self.is_character = input.is_character;
 
-        self.colliders.sync(rapier, self.handle, layers, parts);
+        // An inherited kinematic target can wait through a query phase before Rapier applies it.
+        let pending_move = motion == KinematicSync::Move
+            && rigid_body.is_kinematic()
+            && rigid_body.next_position() != rigid_body.position();
+        self.colliders.sync(rapier, self.handle, layers, parts) || pose_changed || pending_move
+    }
+
+    pub fn moved_in_step(&self, rapier: &PhysicsWorld) -> bool {
+        self.settings.kind == BodyKind::Dynamic
+            && *rapier.bodies[self.handle].position() != rapier_math::pose(self.world_transform)
     }
 
     pub fn own_collider(&self) -> Option<ColliderHandle> {
