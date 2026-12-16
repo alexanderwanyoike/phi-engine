@@ -35,6 +35,7 @@ struct PipelineSet {
     active_textures: [[bool; MaterialShaderLayout::TEXTURE_COUNT]; 2],
     vertex_reads: [[bool; MaterialShaderLayout::TEXTURE_COUNT]; 2],
     vertex: Option<GameVertexPipelines>,
+    vertex_hook: bool,
 }
 
 type PassPipelines = Vec<Shared<PipelineSet>>;
@@ -293,6 +294,7 @@ impl GameMaterialPipelines {
         let rigid = shader_for(source, usage(false), self.level)?;
         let parameters = rigid.material_layout().clone();
         let skinned = shader_variant(source, usage(true), self.level, &parameters)?;
+        let vertex_hook = rigid.declares_vertex_hook() || skinned.declares_vertex_hook();
         let vertex_shaders = (!extra && rigid.declares_vertex_hook())
             .then(|| self.vertex_factory.compose(source, self.level, &parameters))
             .transpose()?;
@@ -336,6 +338,7 @@ impl GameMaterialPipelines {
             bind_layout,
             active_textures,
             vertex_reads,
+            vertex_hook,
             vertex,
         })
     }
@@ -360,6 +363,13 @@ impl GameMaterialPipelines {
             cached.pipelines.as_ref().ok()?.get(key.pipeline_index())?,
             params.get(key.pipeline_index())?,
         ))
+    }
+
+    pub(super) fn has_vertex_hook(&self, key: GameMaterialKey) -> bool {
+        self.materials
+            .get(&key.file)
+            .and_then(|asset| asset.pipelines.as_ref().ok())
+            .is_some_and(|passes| passes.iter().any(|pass| pass.vertex_hook))
     }
 
     pub(super) fn passes(&self, key: GameMaterialKey) -> &[phi_scene::MaterialPass] {

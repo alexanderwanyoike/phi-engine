@@ -1,6 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, RenderLevel, ShadowQuality};
 
+use crate::frustum::Frustum;
 use crate::joint_buffer::JointBuffer;
 use crate::point_shadow::{point_shadow_projections, selected_point_lights, MAX_POINT_SHADOWS};
 use crate::shadow_atlas_layout::{ShadowAtlasLayout, ShadowSlot, POINT_FACE_COUNT};
@@ -13,6 +14,8 @@ pub(crate) use depth_pipelines::make_depth_pipelines;
 
 const MAX_SHADOW_SLOTS: usize =
     MAX_CASCADES + MAX_POINT_SHADOWS * POINT_FACE_COUNT + MAX_SPOT_SHADOWS;
+
+const _: () = assert!(MAX_SHADOW_SLOTS <= u64::BITS as usize);
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -88,6 +91,7 @@ pub(crate) struct ShadowPass {
     atlas: wgpu::TextureView,
     size: u32,
     slots: Vec<ShadowSlot>,
+    frusta: Vec<Frustum>,
 }
 
 impl ShadowPass {
@@ -159,6 +163,7 @@ impl ShadowPass {
             atlas,
             size,
             slots: Vec::with_capacity(MAX_SHADOW_SLOTS),
+            frusta: Vec::with_capacity(MAX_SHADOW_SLOTS),
         }
     }
 
@@ -171,6 +176,7 @@ impl ShadowPass {
         aspect: f32,
     ) {
         self.slots.clear();
+        self.frusta.clear();
         let quality = match frame.graphics.shadow_quality {
             ShadowQuality::Off => 0,
             ShadowQuality::Low => 1,
@@ -298,6 +304,8 @@ impl ShadowPass {
             bytemuck::bytes_of(&uniform),
         );
         self.slots.push(slot);
+        self.frusta
+            .push(Frustum::new(phi_core::Mat4::from_cols_array_2d(&view_proj)));
     }
 
     pub(crate) fn begin<'a>(
@@ -321,6 +329,10 @@ impl ShadowPass {
             ..Default::default()
         });
         Some(pass)
+    }
+
+    pub(crate) fn frusta(&self) -> &[Frustum] {
+        &self.frusta
     }
 
     pub(crate) fn slot_count(&self) -> usize {

@@ -194,16 +194,29 @@ impl Pass3D {
             sky_light: self.sky_light.prepare(queue, environment),
             view_size_time: [size.0 as f32, size.1 as f32, frame.time, 0.0],
         };
+        let bounds = crate::frustum::Bounds::for_frame(frame, |mesh| {
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+            {
+                crate::material_bindings::GameMaterialKey::for_mesh(frame, mesh)
+                    .is_some_and(|key| self.game_materials.has_vertex_hook(key))
+            }
+            #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+            {
+                let _ = mesh;
+                false
+            }
+        });
         let light_lists = LightList::for_frame(frame);
         let batches = MeshBatches::prepare(
             frame,
             &self.meshes,
-            view,
+            projection,
             &light_lists,
             &mut self.skin_warnings,
             MeshViewFilter {
+                bounds: &bounds,
                 mask: cam.layer_mask,
-                include_shadow_casters: self.shadows.slot_count() > 0,
+                shadow_views: self.shadows.frusta(),
             },
             |_, _| true,
         );
@@ -244,12 +257,13 @@ impl Pass3D {
             let batches = MeshBatches::prepare(
                 frame,
                 &self.meshes,
-                projection.view,
+                projection,
                 &light_lists,
                 &mut self.skin_warnings,
                 MeshViewFilter {
+                    bounds: &bounds,
                     mask: camera.camera.layer_mask,
-                    include_shadow_casters: false,
+                    shadow_views: &[],
                 },
                 |index, mesh| {
                     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -440,7 +454,7 @@ impl Pass3D {
             );
             view.buffers.scene_bindings.bind(rpass, draw.joint_offset);
             self.bind_material(rpass, draw.pass.material);
-            self.draw_mesh(rpass, draw, std::slice::from_ref(&draw.instances));
+            self.draw_mesh(rpass, draw, std::iter::once(draw.instances.clone()));
         }
     }
 
@@ -452,7 +466,7 @@ impl Pass3D {
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         draw: &MeshDrawRange,
-        ranges: &[std::ops::Range<u32>],
+        ranges: impl IntoIterator<Item = std::ops::Range<u32>>,
     ) {
         if let Some(gpu_mesh) = self.meshes.get(draw.mesh) {
             rpass.set_vertex_buffer(0, gpu_mesh.vb.slice(..));
@@ -465,34 +479,11 @@ impl Pass3D {
             }
             rpass.set_index_buffer(gpu_mesh.ib.slice(..), gpu_mesh.index_format);
             for range in ranges {
-                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range.clone());
+                rpass.draw_indexed(0..gpu_mesh.index_count, 0, range);
             }
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Scene3DUniform;
-
-    #[test]
-    fn the_scene_uniform_has_the_size_of_the_shader_struct() {
-        let module = wgpu::naga::front::wgsl::parse_str(include_str!(concat!(
-            env!("OUT_DIR"),
-            "/pbr3d-standard.wgsl"
-        )))
-        .expect("the 3D shader parses");
-        let (_, scene) = module
-            .global_variables
-            .iter()
-            .find(|(_, variable)| {
-                variable
-                    .binding
-                    .as_ref()
-                    .is_some_and(|binding| binding.group == 0 && binding.binding == 0)
-            })
-            .expect("the 3D shader has the scene uniform");
-        let size = module.types[scene.ty].inner.size(module.to_ctx());
-        assert_eq!(size as usize, std::mem::size_of::<Scene3DUniform>());
-    }
-}
+mod tests;

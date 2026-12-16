@@ -55,6 +55,12 @@ The forward mesh pass binds scene data and skin joints at group 0, the Standard 
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
+### Mesh visibility on Full and Standard
+
+The renderer prepares one box per mesh from the asset bounds and world transform. A skin uses its posed world box. Each view tests these boxes against its own projection. A texture camera includes its oblique clip plane. A box that touches a plane stays visible. Missing bounds and game vertex hooks keep the mesh eligible because a hook can change its position.
+
+The main view and shadow passes share instance data. A mesh outside the main view can still cast a shadow. Each sun cascade, point face and spot map selects its own instance ranges. The box test follows the frustum design in [Bevy Camera](https://docs.rs/bevy_camera/latest/src/bevy_camera/primitives.rs.html).
+
 #### Model fixture and texture memory
 
 The Meshy model test generates a 30,000-triangle GLB with 90,000 indexed vertices. It has normals, UVs, four 256 x 256 JPEG maps and no tangents. The test checks the generated tangent frame, the texture mip chains and the base and emissive maps on both GPU levels. The same GLB draws on Full, Standard and Basic. The web test build writes it to the test project and captures it in Chrome.
