@@ -466,3 +466,20 @@ fn a_failed_end_step_keeps_the_pose_until_the_new_scene_runs_cleanup() {
         runtime.last_error()
     );
 }
+
+#[test]
+fn a_child_removed_after_its_first_failed_step_can_read_its_pose() {
+    let (mut app, root, child) = start_child_script("LastPose");
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(child)
+        .unwrap();
+    scripts.0[0].props.insert("rejectFirst".into(), true.into());
+    app.tick(0.0);
+    assert_step_failed(&app, "reject first update");
+    app.world.despawn(child);
+    app.tick(0.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.last_error(), runtime.first_error());
+    assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 7.0);
+}
