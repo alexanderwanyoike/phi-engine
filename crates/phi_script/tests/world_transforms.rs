@@ -390,71 +390,63 @@ fn detached_child(change_scene: bool) -> (App, Entity, Entity) {
     (app, root, child)
 }
 
+fn assert_no_cleanup_error(app: &App) {
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+}
+
+fn add_next_scene(app: &mut App) {
+    use phi_scene::{SceneDocument, SceneLibrary};
+
+    let next: SceneDocument = serde_json::from_value(serde_json::json!({
+        "version": 16,
+        "entities": [{
+            "name": "next",
+            "transform2d": {"position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0}
+        }]
+    }))
+    .unwrap();
+    app.insert_resource(SceneLibrary::new(
+        [("scenes/next.scn".to_owned(), next)].into(),
+    ));
+}
+
 #[test]
 fn a_deferred_script_despawn_keeps_the_child_pose_for_cleanup() {
     let (mut app, root, child) = detached_child(false);
     app.tick(0.0);
-    assert_eq!(
-        app.world
-            .get_resource::<ScriptRuntime>()
-            .unwrap()
-            .last_error(),
-        None
-    );
+    assert_no_cleanup_error(&app);
     assert!(!app.world.is_alive(child));
     app.tick(0.0);
-    assert_eq!(
-        app.world
-            .get_resource::<ScriptRuntime>()
-            .unwrap()
-            .last_error(),
-        None
-    );
+    assert_no_cleanup_error(&app);
     assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 7.0);
 }
 
 #[test]
 fn ending_the_scene_after_detaching_a_child_keeps_its_last_pose() {
-    use phi_scene::{SceneDocument, SceneLibrary};
     let (mut app, _, child) = detached_child(true);
-    let next: SceneDocument =
-        serde_json::from_value(serde_json::json!({"version":16,"entities":[{"name":"next"}]}))
-            .unwrap();
-    app.insert_resource(SceneLibrary::new(
-        [("scenes/next.scn".to_owned(), next)].into(),
-    ));
+    add_next_scene(&mut app);
     app.tick(0.0);
-    assert_eq!(
-        app.world
-            .get_resource::<ScriptRuntime>()
-            .unwrap()
-            .last_error(),
-        None
-    );
+    assert_no_cleanup_error(&app);
     app.tick(0.0);
     assert!(!app.world.is_alive(child));
-    assert_eq!(
-        app.world
-            .get_resource::<ScriptRuntime>()
-            .unwrap()
-            .last_error(),
-        None
-    );
+    assert_no_cleanup_error(&app);
 }
 
 #[test]
 fn a_failed_end_step_keeps_the_pose_until_the_new_scene_runs_cleanup() {
-    use phi_scene::{SceneDocument, SceneLibrary};
     let (mut app, _, child) = detached_child(true);
     let scripts = app
         .world
         .get_component_mut::<ScriptComponents>(child)
         .unwrap();
     scripts.0[0].props.insert("rejectEnd".into(), true.into());
-    let next: SceneDocument = serde_json::from_value(serde_json::json!({"version":16,"entities":[{"name":"next","transform2d":{"position":[0,0],"rotation":0,"scale":[1,1],"z":0}}]})).unwrap();
-    app.insert_resource(SceneLibrary::new(
-        [("scenes/next.scn".to_owned(), next)].into(),
-    ));
+    add_next_scene(&mut app);
     app.tick(0.0);
     app.tick(0.0);
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
