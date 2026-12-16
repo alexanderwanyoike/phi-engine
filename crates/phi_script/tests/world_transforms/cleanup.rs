@@ -132,3 +132,43 @@ fn a_child_removed_after_its_first_failed_step_can_read_its_pose() {
     assert_eq!(runtime.last_error(), runtime.first_error());
     assert_eq!(app.world.get_component::<Transform2D>(root).unwrap().z, 7.0);
 }
+
+fn remove_after_rejected_update(reject_at: f32) {
+    let (mut app, root, child) = start_child_script("LastPose");
+    let scripts = app
+        .world
+        .get_component_mut::<ScriptComponents>(child)
+        .unwrap();
+    scripts.0[0]
+        .props
+        .insert("rejectAt".into(), reject_at.into());
+    app.tick(0.0);
+    if reject_at == 7.0 {
+        assert_step_failed(&app, "reject pose 7");
+    } else {
+        assert_scripts_succeeded(&app);
+    }
+    app.world
+        .get_component_mut::<Transform2D>(root)
+        .unwrap()
+        .position
+        .x = 9.0;
+    app.tick(0.0);
+    assert_step_failed(&app, "reject pose 11");
+    app.world.despawn(child);
+    app.tick(0.0);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(root).unwrap().z,
+        11.0
+    );
+}
+
+#[test]
+fn cleanup_reads_the_last_pose_after_two_failed_updates() {
+    remove_after_rejected_update(7.0);
+}
+
+#[test]
+fn cleanup_reads_the_last_pose_after_a_successful_update_then_a_failure() {
+    remove_after_rejected_update(11.0);
+}
