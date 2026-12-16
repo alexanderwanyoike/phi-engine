@@ -196,6 +196,30 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    fn the_script_watch_survives_a_parent_without_read_permission() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let parent = tempfile::tempdir().unwrap();
+        let folder = parent.path().join("scripts");
+        fs::create_dir(&folder).unwrap();
+        let entry = folder.join("index.js");
+        fs::set_permissions(parent.path(), fs::Permissions::from_mode(0o111)).unwrap();
+        let watch = ScriptWatch::new(&entry);
+        fs::set_permissions(parent.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        let mut watch = watch.unwrap();
+        fs::write(entry, "export const value = 1;").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !watch.changed() {
+            assert!(
+                Instant::now() < deadline,
+                "no event from the scripts folder"
+            );
+            std::thread::yield_now();
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn idle_frames_do_not_open_the_script_directory() {
         use notify_debouncer_mini::notify::{
             Config, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher,
