@@ -182,8 +182,8 @@ export class RuntimeOutput implements EngineOutputBus {
     const entity = this.world.sync.entities.get(id);
     if (!this.canInterpolate(entity)) return null;
     if (!this.interpolation.enabled) {
-      // A script edit made in this phase takes precedence over the incoming world position.
-      if (this.world.sync.sharedValues.get(id)?.hasPositionChange(entity) !== false) {
+      // A failed step can leave a move in the queue after its comparison snapshot changed.
+      if (this.world.sync.hasPendingPosition(entity)) {
         return entity.transform3d.position;
       }
       return this.interpolation.position(id, 1) ?? entity.transform3d.position;
