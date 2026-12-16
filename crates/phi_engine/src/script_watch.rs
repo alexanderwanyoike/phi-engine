@@ -35,7 +35,9 @@ impl ScriptWatch {
             }
         }
         // A project can start before its scripts folder exists, and an editor can replace it.
-        folders.extend(nearest_folder(&self.folder));
+        if self.folder != self.project_dir {
+            folders.extend(nearest_folder(&self.folder));
+        }
         self.linked_target = match linked_target(&self.entry, &self.folder) {
             Ok(target) => target,
             Err(error) => {
@@ -62,15 +64,25 @@ impl ScriptWatch {
             && (is_parent(&self.entry) || self.linked_target.as_deref().is_some_and(is_parent))
     }
 
-    /// True when the event changes a file that the scripts can use.
+    /// True when the event changes a file that the scripts can use. A declaration file, such as
+    /// `phi-names.d.ts`, has no code for the bundle.
     pub(crate) fn changes_scripts(&self, path: &Path) -> bool {
         path == self.entry
             || self.linked_target.as_deref() == Some(path)
-            || (path.starts_with(&self.folder)
-                && path.extension().is_some_and(|extension| {
-                    extension.eq_ignore_ascii_case("ts") || extension.eq_ignore_ascii_case("js")
-                }))
+            || (path.starts_with(&self.folder) && is_module(path))
     }
+}
+
+fn is_module(path: &Path) -> bool {
+    let has_extension = |path: &Path, wanted: &str| {
+        path.extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case(wanted))
+    };
+    let is_declaration = || {
+        path.file_stem()
+            .is_some_and(|stem| has_extension(Path::new(stem), "d"))
+    };
+    has_extension(path, "js") || (has_extension(path, "ts") && !is_declaration())
 }
 
 /// The nearest folder above a path that exists.
