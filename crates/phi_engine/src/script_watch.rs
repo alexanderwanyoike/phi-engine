@@ -116,3 +116,30 @@ fn missing_target(path: &Path) -> io::Result<PathBuf> {
     }
     Err(io::ErrorKind::NotFound.into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_declaration_file_does_not_change_the_scripts() {
+        let project = Path::new("/game");
+        let watch = ScriptWatch::new(project, "index.ts");
+        assert!(watch.changes_scripts(&project.join("lib/value.ts")));
+        assert!(!watch.changes_scripts(&project.join("phi-names.d.ts")));
+        assert!(!watch.changes_scripts(&project.join("lib/types.D.TS")));
+    }
+
+    #[test]
+    fn an_entry_in_the_project_folder_watches_no_folder_above_the_project() {
+        let project = tempfile::tempdir().unwrap();
+        let project = project.path().canonicalize().unwrap();
+        let mut watch = ScriptWatch::new(&project, "index.ts");
+        let folders: Vec<_> = watch
+            .folders()
+            .into_iter()
+            .map(|(folder, _)| folder)
+            .collect();
+        assert_eq!(folders, [project]);
+    }
+}
