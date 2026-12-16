@@ -199,6 +199,24 @@ mod tests {
         next_load(&mut scripts).unwrap();
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn saving_the_target_of_a_linked_entry_reloads_the_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("scripts");
+        let shared = dir.path().join("shared");
+        fs::create_dir(&folder).unwrap();
+        fs::create_dir(&shared).unwrap();
+        let target = shared.join("main.ts");
+        save_entry(&target, "[]");
+        let entry = folder.join("index.ts");
+        std::os::unix::fs::symlink("../shared/main.ts", &entry).unwrap();
+        let mut scripts = WatchedScripts::new(ScriptSource::Watched(entry));
+        scripts.new_host().unwrap().unwrap();
+        save_entry(&target, "[ ]");
+        next_load(&mut scripts).unwrap();
+    }
+
     #[test]
     fn a_replaced_module_reloads_and_a_failed_bundle_waits_for_a_fix() {
         let dir = tempfile::tempdir().unwrap();
