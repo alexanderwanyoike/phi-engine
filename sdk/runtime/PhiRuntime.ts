@@ -3,6 +3,7 @@ import type { AnimatorUpdateWire } from './AnimationWire';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
+import type { DataKey } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { Quaternion } from '../math/Quaternion';
 import { Vector3 } from '../math/Vector3';
@@ -150,9 +151,10 @@ export class PhiRuntime {
       // Replaying an acknowledgment could erase a local edit made before a script threw.
       if (entity && !this.appliedLocalTransforms.has(update.id)) {
         setLocalTransforms(entity, update);
-        this.sync.sharedValues
-          .get(entity.id)
-          ?.acceptTransforms(entity, Boolean(update.transform2d), Boolean(update.transform3d));
+        const keys: DataKey[] = [];
+        if (update.transform2d) keys.push('transform2d');
+        if (update.transform3d) keys.push('transform3d');
+        this.sync.sharedValues.get(entity.id)?.accept(entity, keys);
         this.appliedLocalTransforms.add(update.id);
       }
     }
