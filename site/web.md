@@ -134,7 +134,7 @@ If the game uses cursor lock and the frame has a `sandbox` attribute, include `a
 
 ## Build your own game
 
-Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
+Make the project and install its packages as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
 
 ```bash
 phi build --web . --out dist/web

@@ -12,7 +12,7 @@ You need these tools:
 
 - [Rust](https://www.rust-lang.org/tools/install) to build the engine
 - [Bun](https://bun.com/docs/installation) 1.1.30 or later to bundle the TypeScript files
-- [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to link the `phi-engine` SDK package
+- [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to install the packages
 
 On Ubuntu or Debian, also install the C compiler and the sound, input and graphics packages:
 
@@ -20,7 +20,7 @@ On Ubuntu or Debian, also install the C compiler and the sound, input and graphi
 sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
 ```
 
-CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
+CI builds and tests Phi on Ubuntu. Before a release, CI also runs the render tests on Windows and macOS. We did not test Phi on Windows or macOS hardware.
 
 ## Run the example
 
@@ -158,7 +158,7 @@ Run the game again and stand near the fire. Your lantern now fills about two tim
 
 To change a colour, find an entity that has a mesh. Change the `albedo` values in its material. Colour values are linear. They are not the sRGB values that most colour pickers show.
 
-3D meshes can be a `cube`, `sphere`, `plane`, `cylinder` or `pyramid`. A `plane` always shows a blue grid. To make a plain floor, use a flat `cube` as this scene does.
+3D meshes can be a `cube`, `sphere`, `plane`, `cylinder` or `pyramid`.
 
 ## Write a component
 
@@ -184,10 +184,6 @@ cargo run -p phi_cli -- run examples/lampwarden --screenshot lampwarden.png --fr
 
 The image uses the window size in `phi.toml`. Add `--size 1920x1080` to save the image at a different size.
 
-::: warning Check the display scale
-The limit for a window is also 2048 physical pixels. The display scale changes the number of physical pixels. At 200% scale, a 1280 by 800 window needs 2560 by 1600 physical pixels. Phi can stop if the window is larger than the limit.
-:::
-
 ## Make a new project
 
 Install the `phi` command from your copy of the repository. Do this again after you update the repository. Then `phi --version` shows the version that you installed.
@@ -206,14 +202,10 @@ phi new my-game --template 3d
 
 The new project is a normal project with its own lint, format and type checks. It does not depend on the place of the repository. If `yarn` is not on PATH, `phi new` says how to install it with Node.js and `npm install --global yarn`.
 
-::: warning The SDK package is not on npm yet
-The project asks for the `phi-engine` package. Until that package is on npm, link the SDK from your copy of the repository, then run the game:
+Then install the packages of the project and run the game. Yarn gets the `phi-engine` SDK package from npm.
 
 ```bash
 cd my-game
-yarn add phi-engine@file:/path/to/phi-engine/sdk
+yarn install
 phi run .
 ```
-
-Change `/path/to/phi-engine` to the place of your copy.
-:::
