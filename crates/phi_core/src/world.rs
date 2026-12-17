@@ -199,6 +199,14 @@ impl World {
             .and_then(|map| map.data.remove(&entity))
     }
 
+    /// The table of one component, so a reader of many entities finds the table once.
+    pub fn components<T: 'static>(&self) -> Option<&EntityHashMap<T>> {
+        self.components
+            .get(&TypeId::of::<T>())
+            .and_then(|b| b.as_any().downcast_ref::<ComponentMap<T>>())
+            .map(|map| &map.data)
+    }
+
     pub fn query<T: 'static>(&self) -> Vec<(Entity, &T)> {
         let Some(map) = self
             .components
