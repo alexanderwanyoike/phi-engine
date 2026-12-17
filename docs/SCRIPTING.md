@@ -572,6 +572,13 @@ export class RoomLoader extends Component {
 
 The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
 
+To find out why a file does not become ready, use `Assets.state(path)`. It gives the state at the start of the current script step, as `isReady` does. The state is `unknown` before Phi starts to load the file, then `loading`, then `ready` or `failed`. A failed state has a `reason`, for example that the file is not in the project or is not a valid image. A prefab fails with the reason of one of its failed files.
+
+```ts
+const load = Assets.state('prefabs/room.pfb');
+if (load.state === 'failed') this.showError(load.reason);
+```
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
