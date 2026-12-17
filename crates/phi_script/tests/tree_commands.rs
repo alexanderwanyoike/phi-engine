@@ -305,3 +305,36 @@ fn correction_after_an_external_edit_does_not_make_a_cycle() {
         1.0
     );
 }
+
+#[test]
+fn another_tool_removes_an_accepted_script_entity_from_the_scripts() {
+    let (mut app, counter) = start("WatchSpawned");
+    for _ in 0..3 {
+        app.tick(0.0);
+    }
+    let (watched, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "watched")
+        .expect("Rust accepted the script entity");
+    let before = *app.world.get_component::<Transform2D>(counter).unwrap();
+    assert_eq!((before.position.x, before.position.y), (1.0, 0.0));
+
+    phi_scene::despawn_tree(&mut app.world, watched);
+    for _ in 0..3 {
+        app.tick(0.0);
+    }
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .first_error(),
+        None
+    );
+    let after = *app.world.get_component::<Transform2D>(counter).unwrap();
+    assert_eq!((after.position.x, after.position.y), (0.0, 1.0));
+    app.tick(0.0);
+    let later = app.world.get_component::<Transform2D>(counter).unwrap().z;
+    assert_eq!(later, after.z, "the removed component must stop");
+}
