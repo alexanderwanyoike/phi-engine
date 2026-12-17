@@ -34,5 +34,5 @@ fn a_blueprint_with_a_bad_child_leaves_no_part_of_the_tree() {
         .into_iter()
         .map(|(_, name)| name.0.clone())
         .collect();
-    assert_eq!(names, vec!["after".to_owned()]);
+    assert_eq!(names, vec!["marker".to_owned(), "after".to_owned()]);
 }

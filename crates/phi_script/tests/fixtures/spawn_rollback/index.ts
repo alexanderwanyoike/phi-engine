@@ -26,8 +26,33 @@ class SpawnBadChild extends Component {
         throw new Error(`spawn left part of the tree after ${JSON.stringify(bad)}`);
       }
     }
+    const blueprint = {
+      name: 'parent',
+      parent: this.entity,
+      children: [
+        { name: 'good', components: [{ type: SpawnOnProp, props: { marker: 'marker' } }] },
+        { name: 'bad', mesh3d: { shape: 'cone' } },
+      ],
+    } as unknown as EntityBlueprint;
+    const children = this.entity.children.length;
+    let refused = false;
+    try {
+      this.scene.spawn(blueprint);
+    } catch {
+      refused = true;
+    }
+    if (!refused) throw new Error('spawn accepted a bad child under a parent');
+    if (this.entity.children.length !== children) {
+      throw new Error('the parent kept a child of the refused tree');
+    }
     this.scene.spawn({ name: 'after', transform3d: {} });
   }
 }
 
-registerComponents({ SpawnBadChild });
+class SpawnOnProp extends Component {
+  set marker(name: string) {
+    this.scene.spawn({ name });
+  }
+}
+
+registerComponents({ SpawnBadChild, SpawnOnProp });
