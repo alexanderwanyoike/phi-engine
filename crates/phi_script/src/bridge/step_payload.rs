@@ -75,6 +75,8 @@ pub struct StepPayload<'a> {
     pub animator_updates: Vec<WireAnimatorUpdate>,
     pub(crate) world_links: &'a [crate::wire_transforms::WorldLink],
     pub(crate) local_transforms: &'a [TransformUpdate],
+    /// The components that other tools changed after the scripts last had them.
+    pub(crate) entity_updates: Vec<crate::script_copies::WireEntityUpdate>,
     pub(crate) stale_tree: bool,
     pub(crate) removed_ids: &'a [i64],
     pub(crate) parent_updates: &'a [crate::transform_sync::ParentUpdate],

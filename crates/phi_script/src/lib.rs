@@ -35,6 +35,7 @@ mod removed_entities;
 mod scene_change;
 #[cfg(not(target_arch = "wasm32"))]
 mod script_changes;
+mod script_copies;
 mod script_phase;
 mod script_rotation;
 mod script_sounds;

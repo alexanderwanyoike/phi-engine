@@ -14,6 +14,7 @@ import { DestroyStaleTree } from './DestroyStaleTree';
 import { RetryCycle } from './RetryCycle';
 import { RejectStaleCycle } from './RejectStaleCycle';
 import { WatchSpawned } from './WatchSpawned';
+import { FailAfterCommands } from './FailAfterCommands';
 
 registerComponents({
   BuildTree,
@@ -30,4 +31,5 @@ registerComponents({
   RetryCycle,
   RejectStaleCycle,
   WatchSpawned,
+  FailAfterCommands,
 });

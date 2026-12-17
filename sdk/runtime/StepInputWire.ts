@@ -10,6 +10,7 @@ import type { UiEventWire } from './UiEventWire';
 import type { WireTransforms, WireTransformUpdate } from './WireTransforms';
 import { type ImageSizesWire } from './ImageSizes';
 import { type WireRenderData } from './RenderWire';
+import type { WireEntityUpdate } from './WireEntityUpdate';
 
 export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderData {
   id: number;
@@ -64,6 +65,8 @@ export interface StepInputWire {
   animator_updates: AnimatorUpdateWire[];
   world_links: { id: number; use_local: boolean }[];
   local_transforms: WireTransformUpdate[];
+  /** The components that other tools changed after the scripts last had them. */
+  entity_updates: WireEntityUpdate[];
   stale_tree: boolean;
   removed_ids: number[];
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];

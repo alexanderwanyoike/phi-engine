@@ -241,7 +241,7 @@ fn a_detached_child_reads_local_values_when_its_old_parent_dies() {
 }
 
 #[test]
-fn a_world_move_acknowledges_only_the_local_transform_it_set() {
+fn a_tool_change_after_a_world_move_reaches_the_scripts() {
     let (mut app, reader, child) = start(
         "ReadWorldMove",
         Transform2D::from_xy(5.0, 0.0),
@@ -257,7 +257,7 @@ fn a_world_move_acknowledges_only_the_local_transform_it_set() {
 
     assert_eq!(
         app.world.get_component::<Transform2D>(reader).unwrap().z,
-        10.0
+        33.0
     );
     assert_eq!(
         app.world

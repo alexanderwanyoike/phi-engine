@@ -32,10 +32,13 @@ impl TextureMapping {
 
 /// PBR material of a 3D mesh.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(bound(
-    serialize = "C: Serialize, T: Serialize, F: Serialize, P: Serialize",
-    deserialize = "C: Deserialize<'de>, T: Deserialize<'de>, F: Deserialize<'de>, P: Deserialize<'de>"
-))]
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "C: Serialize, T: Serialize, F: Serialize, P: Serialize",
+        deserialize = "C: Deserialize<'de>, T: Deserialize<'de>, F: Deserialize<'de>, P: Deserialize<'de>"
+    )
+)]
 pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub albedo: C,
     pub metallic: f32,

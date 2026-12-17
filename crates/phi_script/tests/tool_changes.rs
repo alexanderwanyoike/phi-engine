@@ -1,0 +1,245 @@
+//! Tests how the scripts see changes that other tools make to the Rust world.
+
+use std::path::Path;
+
+use phi_core::{App, Color, Entity, Name, Tag, Transform2D};
+use phi_input::InputPlugin;
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+
+fn start() -> App {
+    let mut app = App::new();
+    app.add_plugin(ScenePlugin)
+        .add_plugin(InputPlugin::default())
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tool_changes/index.ts"),
+        )));
+    app
+}
+
+fn add_scripted(app: &mut App, component: &str) -> Entity {
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform2D::default());
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_string(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    entity
+}
+
+fn run(app: &mut App) {
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(last_error(app), None);
+}
+
+fn last_error(app: &App) -> Option<&str> {
+    app.world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+}
+
+fn transform(app: &mut App, entity: Entity) -> &mut Transform2D {
+    app.world.get_component_mut::<Transform2D>(entity).unwrap()
+}
+
+fn x(app: &App, entity: Entity) -> f32 {
+    app.world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .x
+}
+
+fn set_x(app: &mut App, entity: Entity, x: f32) {
+    app.world
+        .get_component_mut::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .x = x;
+}
+
+#[test]
+fn a_script_sets_its_old_value_again_after_a_tool_change() {
+    let mut app = start();
+    let kept = add_scripted(&mut app, "KeepAtZero");
+    run(&mut app);
+
+    set_x(&mut app, kept, 3.0);
+    run(&mut app);
+
+    assert_eq!(x(&app, kept), 0.0);
+}
+
+#[test]
+fn scripts_see_a_tool_change_by_the_next_phase() {
+    let mut app = start();
+    let reporter = add_scripted(&mut app, "TargetReporter");
+    let target = app.world.spawn();
+    app.world
+        .insert_component(target, Tag("target".to_string()));
+    app.world.insert_component(target, Transform2D::default());
+    run(&mut app);
+
+    set_x(&mut app, target, 3.0);
+    run(&mut app);
+
+    assert_eq!(x(&app, reporter), 3.0);
+}
+
+#[test]
+fn a_tool_change_and_a_script_change_to_other_fields_both_stay() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "SetYToSeven");
+    run(&mut app);
+
+    set_x(&mut app, entity, 3.0);
+    run(&mut app);
+
+    let position = app
+        .world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position;
+    assert_eq!((position.x, position.y), (3.0, 7.0));
+}
+
+#[test]
+fn a_failed_step_keeps_the_script_change_that_rust_does_not_have() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "ThrowOnSignal");
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    // The runtime keeps the last error after later steps succeed.
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 5.0);
+}
+
+#[test]
+fn scripts_see_a_tool_change_to_an_entity_that_they_spawned() {
+    let mut app = start();
+    let follower = add_scripted(&mut app, "SpawnFollower");
+    run(&mut app);
+    let spawned = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "spawned")
+        .map(|(entity, _)| entity)
+        .unwrap();
+
+    set_x(&mut app, spawned, 4.0);
+    run(&mut app);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(follower).unwrap().z,
+        4.0
+    );
+}
+
+#[test]
+fn a_tool_that_removes_a_transform_keeps_its_other_changes() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "Idle");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+
+    let red = Color::rgb(1.0, 0.0, 0.0);
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = red;
+    app.world.remove_component::<Transform2D>(entity);
+    run(&mut app);
+
+    assert_eq!(
+        app.world.get_component::<Sprite2D>(entity).unwrap().color,
+        red
+    );
+}
+
+#[test]
+fn a_failed_sprite_change_does_not_undo_a_tool_move() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "RecolourAndThrowOnSignal");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 3.0);
+    assert_eq!(
+        app.world.get_component::<Sprite2D>(entity).unwrap().color,
+        Color::rgb(0.0, 0.0, 0.0)
+    );
+}
+
+#[test]
+fn a_sprite_change_from_a_failed_flush_does_not_undo_a_tool_move() {
+    let mut app = start();
+    let recoloured = add_scripted(&mut app, "RecolourOnSignal");
+    app.world.insert_component(recoloured, Sprite2D::default());
+    let breaker = add_scripted(&mut app, "BreakComparisonOnSignal");
+    app.world.insert_component(breaker, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, recoloured).z = 1.0;
+    transform(&mut app, breaker).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the flush did not fail");
+
+    set_x(&mut app, recoloured, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, recoloured), 3.0);
+    assert_eq!(
+        app.world
+            .get_component::<Sprite2D>(recoloured)
+            .unwrap()
+            .color,
+        Color::rgb(0.0, 0.0, 0.0)
+    );
+}
+
+#[test]
+fn a_script_move_from_a_failed_comparison_stays_after_a_tool_move() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "MoveAndBreakOnSignal");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the comparison did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 5.0);
+}
+
+#[test]
+fn a_tool_move_stays_when_a_comparison_fails_on_other_values() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "BreakComparisonOnSignal");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the comparison did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 3.0);
+}
