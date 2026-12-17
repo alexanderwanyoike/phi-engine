@@ -179,22 +179,25 @@ export class RuntimeWorld implements EntityWorld {
    */
   private removePartialTree(entities: RuntimeEntity[]): void {
     const ids = new Set(entities.map((entity) => entity.id));
-    // A parent is in the queue before its children, so one pass finds every descendant.
-    this.pendingSpawns = this.pendingSpawns.filter((command) => {
+    // In a refused `spawn()`, each parent is in the queue before its children, so one pass finds
+    // every descendant. A nested `spawnPrefab()` queues its parent last; Rust refuses that case.
+    const kept: SpawnCommand[] = [];
+    for (const command of this.pendingSpawns) {
       const commandIds = spawnIds(command);
-      if (
-        !commandIds.some((id) => ids.has(id)) &&
-        (command.parent === null || !ids.has(command.parent))
-      ) {
-        return true;
+      const inTree =
+        commandIds.some((id) => ids.has(id)) ||
+        (command.parent !== null && ids.has(command.parent));
+      if (inTree) {
+        for (const id of commandIds) {
+          const entity = this.sync.entities.get(id);
+          if (!ids.has(id) && entity) entities.push(entity);
+          ids.add(id);
+        }
+      } else {
+        kept.push(command);
       }
-      for (const id of commandIds) {
-        const entity = this.sync.entities.get(id);
-        if (!ids.has(id) && entity) entities.push(entity);
-        ids.add(id);
-      }
-      return false;
-    });
+    }
+    this.pendingSpawns = kept;
     for (const entity of entities.reverse()) {
       entity[setEntityParent](null);
       this.sync.removeEntity(entity.id);
