@@ -666,7 +666,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
-The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults:
+The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults. An unknown value is an error that gives its path, for example `environment.procedural_sky`:
 
 ```json
 "environment": {
