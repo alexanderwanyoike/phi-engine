@@ -2,7 +2,6 @@ import { Component } from 'phi-engine/scene';
 
 let failed = false;
 
-/** Destroys `target` and spawns `made`, then fails its first step. */
 export class FailAfterCommands extends Component {
   override onUpdate(): void {
     if (failed) {
