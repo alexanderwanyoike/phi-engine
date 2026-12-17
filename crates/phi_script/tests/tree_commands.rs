@@ -320,6 +320,7 @@ fn another_tool_removes_an_accepted_script_entity_from_the_scripts() {
         .expect("Rust accepted the script entity");
     let before = *app.world.get_component::<Transform2D>(counter).unwrap();
     assert_eq!((before.position.x, before.position.y), (1.0, 0.0));
+    assert!(before.z > 0.0, "the watched component did not update");
 
     phi_scene::despawn_tree(&mut app.world, watched);
     for _ in 0..3 {
