@@ -57,8 +57,8 @@ struct SharedData {
     spot_light: Option<SpotLight>,
 }
 
-/// The component tables that the copies compare. A pass finds each table one time, and skips a
-/// component that no entity has, so entities with only a transform cost two lookups.
+/// The component tables that the copies compare. A pass finds each table one time, and not one
+/// time for each entity.
 struct SharedTables<'w> {
     transform2d: Option<&'w EntityHashMap<Transform2D>>,
     transform3d: Option<&'w EntityHashMap<Transform3D>>,
@@ -71,10 +71,6 @@ struct SharedTables<'w> {
     spot_light: Option<&'w EntityHashMap<SpotLight>>,
 }
 
-fn table<T: 'static>(world: &World) -> Option<&EntityHashMap<T>> {
-    world.components::<T>().filter(|table| !table.is_empty())
-}
-
 fn copied<T: Copy>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<T> {
     table.and_then(|table| table.get(&entity)).copied()
 }
@@ -82,15 +78,15 @@ fn copied<T: Copy>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<T
 impl<'w> SharedTables<'w> {
     fn new(world: &'w World) -> Self {
         Self {
-            transform2d: table(world),
-            transform3d: table(world),
-            sprite2d: table(world),
-            mesh3d: table(world),
-            texture_camera2d: table(world),
-            texture_camera3d: table(world),
-            view_layer: table(world),
-            point_light: table(world),
-            spot_light: table(world),
+            transform2d: world.components(),
+            transform3d: world.components(),
+            sprite2d: world.components(),
+            mesh3d: world.components(),
+            texture_camera2d: world.components(),
+            texture_camera3d: world.components(),
+            view_layer: world.components(),
+            point_light: world.components(),
+            spot_light: world.components(),
         }
     }
 
