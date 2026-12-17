@@ -3,7 +3,7 @@
 > [!WARNING]
 > Phi is experimental. Its APIs and file formats change often. It is not tested on all platforms. Do not use it for production games yet.
 
-A minimal, plugin-based **2D and 3D game engine** written in **Rust** targeting **Windows, macOS, Linux, and WebAssembly**.
+A minimal, plugin-based **2D and 3D game engine** written in **Rust**. It runs on **Windows, macOS and Linux**, and in **web browsers** through WebAssembly.
 
 Game projects live in clean directories (`phi.toml`, `scenes/*.scn`, and object-oriented TypeScript `Component` classes) and run directly through the unified `phi` CLI with zero Rust boilerplate.
 
@@ -46,7 +46,8 @@ examples/crystal_runner_3d/
 │   └── main.scn                  # Declarative entities, transforms, sprites/meshes, lights, scripts
 └── scripts/
     ├── index.ts                  # Registers Component classes
-    ├── HoverCraftController.ts   # onStart / onFixedUpdate / onUpdate / onDestroy
+    ├── HoverCraftController.ts   # onStart / onFixedUpdate / onUpdate
+    ├── CraftHud.ts
     ├── EnergyShard.ts
     ├── PatrolSentinel.ts
     └── ArenaManager.ts
@@ -77,12 +78,16 @@ cargo run -p phi_cli -- run examples/neon_survivors --mcp
 
 ```text
 phi-engine/
-├── sdk/                  # TypeScript SDK modules: scene, math, game, input, audio and render
+├── sdk/                  # TypeScript SDK modules: scene, math, game, input, audio, render, ui, physics, animation and assets
 ├── crates/
 │   ├── phi_core/         # Non-plugin ECS kernel, resources, events, deterministic stages, Plugin trait
+│   ├── phi_asset/        # Asset store, typed handles and file loaders
 │   ├── phi_scene/        # Declarative 2D/3D .scn loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
-│   ├── phi_audio/        # Procedural synth SFX over rodio with headless fallback
+│   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with rodio. Works headless with no audio device
+│   ├── phi_animation/    # glTF clip playback, crossfades and layers
+│   ├── phi_physics/      # 3D physics with Rapier
+│   ├── phi_ui/           # Game interface: layout, text, focus and HUD
 │   ├── phi_render/       # Backend-independent frame description and renderer interface
 │   ├── phi_render_wgpu/  # GPU rendering, shaders, bloom, grading and interface drawing
 │   ├── phi_render_cpu/   # Basic desktop software renderer
@@ -90,8 +95,9 @@ phi-engine/
 │   ├── phi_net/          # Authoritative UDP dedicated server/client + LAN discovery
 │   ├── phi_rpc/          # Local TCP JSON-RPC 2.0 server & client
 │   ├── phi_mcp/          # Thin MCP adapter over phi_rpc
+│   ├── phi_web/          # Browser start point of the web engine
 │   ├── phi_engine/       # phi.toml project loader, window host, headless runner
-│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi --version`)
+│   └── phi_cli/          # Unified `phi` CLI (`phi run`, `phi new`, `phi rpc`, `phi build --web`, `phi types`, `phi asset inspect`, `phi --version`)
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
