@@ -43,9 +43,9 @@ Startup (runs once at boot)
 │                  commands, the scene change and  │
 │                  the script reload               │
 │  2. FixedUpdate: Start the input step, scripts   │
-│                  onFixedUpdate, and the netcode  │
-│                  of NetServerPlugin (fixed       │
-│                  timestep, 60 Hz)                │
+│                  onFixedUpdate (fixed timestep,  │
+│                  60 Hz), and the netcode if an   │
+│                  app adds NetServerPlugin        │
 │      FixedPostUpdate runs 3D physics, events     │
 │      and advances the animation clips.          │
 │  3. Update:      Scripts, UI events and sampled  │
