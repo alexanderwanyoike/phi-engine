@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 /// A light that shines along the local negative Z axis of its Transform3D.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SpotLight<C = Color> {
     pub color: C,
     pub intensity: f32,

@@ -82,13 +82,7 @@ impl<'de> Deserialize<'de> for MeshFileSource {
         }
 
         let Fields { shape, mesh } = Fields::deserialize(deserializer)?;
-        match (shape, mesh) {
-            (Some(shape), None) => Ok(Self::Shape(shape)),
-            (None, Some(mesh)) => Ok(Self::Asset(mesh)),
-            _ => Err(serde::de::Error::custom(
-                "mesh3d needs exactly one of shape or mesh",
-            )),
-        }
+        Self::from_fields(shape, mesh).map_err(serde::de::Error::custom)
     }
 }
 
@@ -99,6 +93,17 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
 }
 
 impl MeshFileSource {
+    fn from_fields(
+        shape: Option<MeshShape3D>,
+        mesh: Option<MeshPath>,
+    ) -> Result<Self, &'static str> {
+        match (shape, mesh) {
+            (Some(shape), None) => Ok(Self::Shape(shape)),
+            (None, Some(mesh)) => Ok(Self::Asset(mesh)),
+            _ => Err("mesh3d needs exactly one of shape or mesh"),
+        }
+    }
+
     /// Converts live geometry to its file form.
     ///
     /// # Errors
@@ -135,7 +140,7 @@ impl MeshFileSource {
 }
 
 /// A mesh component has the same material and visibility in a file and at runtime.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct MeshComponent<S, M> {
     #[serde(flatten)]
     pub source: S,
@@ -148,6 +153,34 @@ pub type Mesh3D = MeshComponent<MeshSource3D, Material3D>;
 
 /// Scene geometry names a path rather than a handle.
 pub type MeshFile = MeshComponent<MeshFileSource, MaterialFile>;
+
+// A derive cannot refuse unknown fields, because the source is flattened into the component.
+impl<'de> Deserialize<'de> for MeshFile {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Fields {
+            #[serde(default, deserialize_with = "present")]
+            shape: Option<MeshShape3D>,
+            #[serde(default, deserialize_with = "present")]
+            mesh: Option<MeshPath>,
+            material: MaterialFile,
+            visible: bool,
+        }
+
+        let Fields {
+            shape,
+            mesh,
+            material,
+            visible,
+        } = Fields::deserialize(deserializer)?;
+        Ok(Self {
+            source: MeshFileSource::from_fields(shape, mesh).map_err(serde::de::Error::custom)?,
+            material,
+            visible,
+        })
+    }
+}
 
 impl Mesh3D {
     /// Makes a visible built-in mesh.

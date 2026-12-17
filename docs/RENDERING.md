@@ -666,7 +666,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
-The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults:
+The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults. An unknown value is an error that gives its path, for example `environment.procedural_sky`:
 
 ```json
 "environment": {
@@ -700,7 +700,7 @@ flowchart LR
 
 Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene.
 
-Version 4 puts trees of entities in scene files. An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The upgrade from version 3 removes the old `id` field. The loader gives the JSON path for an unknown field in an entity or at the top level of a scene. This check applies to all supported scene versions.
+Version 4 puts trees of entities in scene files. An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The upgrade from version 3 removes the old `id` field. The loader gives the JSON path for an unknown field at the top level of a scene, in an entity, or in a part of an entity such as a light, a mesh, a material or a colour. This check applies to all supported scene versions.
 
 Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look.
 
