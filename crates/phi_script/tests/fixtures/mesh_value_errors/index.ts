@@ -1,6 +1,6 @@
 import type { MeshPath } from 'phi-engine/assets';
 import { Component, Mesh3D, registerComponents } from 'phi-engine/scene';
-import type { AlphaMode, Mesh3DOptions, MeshShape3D } from 'phi-engine/scene';
+import type { AlphaMode, EntityBlueprint, Mesh3DOptions, MeshShape3D } from 'phi-engine/scene';
 
 function rejects(call: () => void, words: readonly string[]): void {
   try {
@@ -49,6 +49,10 @@ export class MeshValueErrors extends Component {
     for (const options of ['x', 7, null, []]) {
       const value = options as unknown as Mesh3DOptions;
       rejects(() => new Mesh3D(value), ['Mesh3D needs options', "{ shape: 'sphere' }"]);
+    }
+    for (const options of ['x', null, 0n]) {
+      const blueprint = { transform3d: {}, mesh3d: options } as unknown as EntityBlueprint;
+      rejects(() => this.scene.spawn(blueprint), ['Mesh3D needs options', "{ shape: 'sphere' }"]);
     }
     if (mesh.shape !== 'cube' || mesh.alphaMode !== 'opaque') throw new Error('A refused value changed the mesh');
     mesh.mesh = 'assets/models/hero.gltf#Mesh4294967295/Primitive2';
