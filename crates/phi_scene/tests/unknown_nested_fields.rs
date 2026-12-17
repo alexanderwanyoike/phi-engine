@@ -133,3 +133,24 @@ fn an_unknown_mesh_material_field_is_an_error() {
         "metalic",
     );
 }
+
+#[test]
+fn an_unknown_mesh_field_is_an_error() {
+    assert_refused(
+        scene_with_entity(json!({ "mesh3d": { "shape": "cube", "material": {
+            "albedo": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0 },
+            "metallic": 0.0,
+            "roughness": 0.5,
+            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 },
+            "emissive_strength": 0.0
+        }, "visible": true, "cast_shadows": false } })),
+        "cast_shadows",
+    );
+}
+
+#[test]
+fn an_unknown_color_field_is_an_error() {
+    let mut environment = default_part("environment");
+    environment["fog_color"] = json!({ "r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0, "alpah": 0.5 });
+    assert_refused(scene_with("environment", environment), "alpah");
+}
