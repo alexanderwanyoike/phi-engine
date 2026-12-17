@@ -92,7 +92,16 @@ export class RuntimeWorld implements EntityWorld {
   }
 
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
-    return this.spawnOne(prepareBlueprintTransforms(blueprint), blueprint.parent ?? null);
+    const prepared = prepareBlueprintTransforms(blueprint);
+    const entities: RuntimeEntity[] = [];
+    const spawnCount = this.pendingSpawns.length;
+    try {
+      return this.spawnOne(prepared, blueprint.parent ?? null, entities);
+    } catch (error) {
+      this.pendingSpawns.length = spawnCount;
+      this.removePartialTree(entities);
+      throw error;
+    }
   }
 
   spawnPrefab(path: PrefabPath, options: PrefabSpawnOptions = {}): Entity {
@@ -155,11 +164,15 @@ export class RuntimeWorld implements EntityWorld {
       });
       return root;
     } catch (error) {
-      for (const entity of entities.reverse()) {
-        entity[setEntityParent](null);
-        this.sync.removeEntity(entity.id);
-      }
+      this.removePartialTree(entities);
       throw error;
+    }
+  }
+
+  private removePartialTree(entities: RuntimeEntity[]): void {
+    for (const entity of entities.reverse()) {
+      entity[setEntityParent](null);
+      this.sync.removeEntity(entity.id);
     }
   }
 
@@ -181,7 +194,11 @@ export class RuntimeWorld implements EntityWorld {
     }
   }
 
-  private spawnOne(prepared: PreparedBlueprint, parent: Entity | null): RuntimeEntity {
+  private spawnOne(
+    prepared: PreparedBlueprint,
+    parent: Entity | null,
+    entities: RuntimeEntity[],
+  ): RuntimeEntity {
     const { blueprint, transform2d, transform3d } = prepared;
     this.requireSpawnParent(parent, 'spawn');
     validateCollisionLayers(
@@ -235,11 +252,12 @@ export class RuntimeWorld implements EntityWorld {
     }
 
     this.sync.addEntity(entity);
+    entities.push(entity);
     entity[setEntityParent](parent);
     if (parent) entity[setUseWorldSnapshot](true);
     this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
     for (const child of prepared.children) {
-      this.spawnOne(child, entity);
+      this.spawnOne(child, entity, entities);
     }
     return entity;
   }
