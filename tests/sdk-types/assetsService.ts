@@ -18,3 +18,10 @@ service.isReady('assets/images/unknown.png');
 service.preload(['assets/models/hero.glb#Mesh0/Primitive0']);
 // @ts-expect-error The prefab is not in phi-names.d.ts.
 service.preload(['prefabs/unknown.pfb']);
+
+const load = service.state('assets/models/hero.glb');
+export const reason: string | null = load.state === 'failed' ? load.reason : null;
+// @ts-expect-error Only a failed load has a reason.
+export const noReason: { readonly reason: string } = service.state('prefabs/room.pfb');
+// @ts-expect-error The asset is not in phi-names.d.ts.
+service.state('assets/images/unknown.png');
