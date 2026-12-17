@@ -4,6 +4,7 @@ import { Idle } from "./Idle";
 import { KeepAtZero } from "./KeepAtZero";
 import { KeepSpriteWhite } from "./KeepSpriteWhite";
 import { LightReporter } from "./LightReporter";
+import { MeshReporter } from "./MeshReporter";
 import { MoveAndBreakOnSignal } from "./MoveAndBreakOnSignal";
 import { RecolourAndThrowOnSignal } from "./RecolourAndThrowOnSignal";
 import { RecolourOnSignal } from "./RecolourOnSignal";
@@ -19,6 +20,7 @@ registerComponents({
   KeepAtZero,
   KeepSpriteWhite,
   LightReporter,
+  MeshReporter,
   MoveAndBreakOnSignal,
   RecolourAndThrowOnSignal,
   RecolourOnSignal,

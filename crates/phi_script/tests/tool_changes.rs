@@ -4,7 +4,10 @@ use std::path::Path;
 
 use phi_core::{App, Color, Entity, Name, Tag, Transform2D};
 use phi_input::InputPlugin;
-use phi_scene::{PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D};
+use phi_scene::{
+    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
+    Sprite2D,
+};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> App {
@@ -328,4 +331,20 @@ fn a_tool_light_change_and_a_script_sprite_change_both_stay() {
             .intensity,
         5.0
     );
+}
+
+#[test]
+fn scripts_see_a_mesh_that_a_tool_adds() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "MeshReporter");
+    run(&mut app);
+    assert_eq!(x(&app, entity), -1.0);
+
+    app.world.insert_component(
+        entity,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::default()),
+    );
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 1.0);
 }
