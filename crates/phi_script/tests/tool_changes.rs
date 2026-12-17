@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use phi_core::{App, Entity, Tag, Transform2D};
+use phi_core::{App, Entity, Name, Tag, Transform2D};
 use phi_input::InputPlugin;
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
@@ -32,8 +32,18 @@ fn add_scripted(app: &mut App, component: &str) -> Entity {
 
 fn run(app: &mut App) {
     app.step_frames(2, 1.0 / 60.0);
-    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
-    assert_eq!(runtime.last_error(), None);
+    assert_eq!(last_error(app), None);
+}
+
+fn last_error(app: &App) -> Option<&str> {
+    app.world
+        .get_resource::<ScriptRuntime>()
+        .unwrap()
+        .last_error()
+}
+
+fn transform(app: &mut App, entity: Entity) -> &mut Transform2D {
+    app.world.get_component_mut::<Transform2D>(entity).unwrap()
 }
 
 fn x(app: &App, entity: Entity) -> f32 {
@@ -78,4 +88,59 @@ fn scripts_see_a_tool_change_by_the_next_phase() {
     run(&mut app);
 
     assert_eq!(x(&app, reporter), 3.0);
+}
+
+#[test]
+fn a_tool_change_and_a_script_change_to_other_fields_both_stay() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "SetYToSeven");
+    run(&mut app);
+
+    set_x(&mut app, entity, 3.0);
+    run(&mut app);
+
+    let position = app
+        .world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position;
+    assert_eq!((position.x, position.y), (3.0, 7.0));
+}
+
+#[test]
+fn a_failed_step_keeps_the_script_change_that_rust_does_not_have() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "ThrowOnSignal");
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    // The runtime keeps the last error after later steps succeed.
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 5.0);
+}
+
+#[test]
+fn scripts_see_a_tool_change_to_an_entity_that_they_spawned() {
+    let mut app = start();
+    let follower = add_scripted(&mut app, "SpawnFollower");
+    run(&mut app);
+    let spawned = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "spawned")
+        .map(|(entity, _)| entity)
+        .unwrap();
+
+    set_x(&mut app, spawned, 4.0);
+    run(&mut app);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(follower).unwrap().z,
+        4.0
+    );
 }
