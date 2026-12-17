@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 /// The sky, the ambient light and the fog of a 3D scene, as in the `Environment` resource of
 /// Godot (MIT). A value that a scene file does not give gets its default.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Environment {
     /// The sky colour straight up.
     pub sky_zenith: Color,

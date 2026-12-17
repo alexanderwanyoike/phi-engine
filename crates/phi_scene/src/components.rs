@@ -41,10 +41,13 @@ pub use crate::mesh_component::Mesh3D;
 
 /// The shared orthographic camera fields.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(bound(
-    serialize = "L: Serialize + Default + PartialEq",
-    deserialize = "L: Deserialize<'de> + Default"
-))]
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "L: Serialize + Default + PartialEq",
+        deserialize = "L: Deserialize<'de> + Default"
+    )
+)]
 pub struct Camera2DData<L> {
     pub position: Vec2,
     /// Half-height of the visible world in world units.
@@ -211,6 +214,7 @@ impl Default for DirectionalLight {
 
 /// Dynamic 3D point light component (attach alongside `Transform3D`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PointLight {
     pub color: Color,
     pub intensity: f32,
@@ -247,7 +251,7 @@ const fn point_normal_bias() -> f32 {
 
 /// Live-tunable HDR bloom and UE4-inspired color grading settings shared by 2D and 3D passes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct PostProcessSettings {
     pub tonemap: crate::Tonemap,
     pub bloom_enabled: bool,
@@ -287,6 +291,7 @@ fn deserialize_vignette<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f3
 /// Declarative script component attachment stored on an entity (analogous to a Unity
 /// `MonoBehaviour` or Godot attached script with exported inspector properties).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ScriptAttachment {
     pub component: String,
     #[serde(default)]

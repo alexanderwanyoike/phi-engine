@@ -72,6 +72,7 @@ pub struct Tag(pub String);
 
 /// 2D spatial transform with `z` ordering layer.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Transform2D {
     pub position: Vec2,
     pub rotation: f32,
@@ -116,6 +117,7 @@ impl Transform2D {
 
 /// 3D spatial transform used by the 3D PBR renderer and physics plugins.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Transform3D {
     pub position: Vec3,
     #[serde(deserialize_with = "deserialize_rotation")]
