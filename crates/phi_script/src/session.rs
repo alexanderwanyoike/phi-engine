@@ -20,6 +20,7 @@ use crate::prefab_snapshots::PrefabSnapshots;
 use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
+use crate::script_copies::ScriptCopies;
 use crate::script_phase::ScriptPhase;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
@@ -40,6 +41,7 @@ pub struct ScriptSession {
     script_spawned: Vec<Entity>,
     ui: ScriptUi,
     transforms: TransformSync,
+    copies: ScriptCopies,
     sounds: ScriptSounds,
     sound_paths_revision: Option<u64>,
     next_world_js_id: i64,
@@ -67,6 +69,7 @@ impl ScriptSession {
             script_spawned: Vec::new(),
             ui: ScriptUi::default(),
             transforms: TransformSync::default(),
+            copies: ScriptCopies::default(),
             sounds: ScriptSounds::default(),
             sound_paths_revision: None,
             next_world_js_id: 1,
@@ -155,6 +158,7 @@ impl ScriptSession {
         self.accepted_animation_targets.clear();
         self.script_spawned.clear();
         self.transforms.reset_for_scene(ended.is_err());
+        self.copies.clear();
         self.prefab_snapshots = PrefabSnapshots::default();
         let time = world.resource_or_default::<Time>();
         if time.paused == Some(PauseReason::Game) {
@@ -245,6 +249,12 @@ impl ScriptSession {
                 (new_entities, transforms)
             };
             current_body_poses = read_body_poses(world, &self.world_to_js);
+            let entity_updates = if phase == ScriptPhase::EndScene {
+                Vec::new()
+            } else {
+                self.copies
+                    .updates(world, &self.js_to_world, &current_body_poses)
+            };
             let body_poses = current_body_poses
                 .iter()
                 .copied()
@@ -287,6 +297,7 @@ impl ScriptSession {
                 animator_updates: animator_snapshot.updates,
                 world_links: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
+                entity_updates,
                 stale_tree: transforms.stale_tree,
                 removed_ids: &transforms.removed_ids,
                 parent_updates: &transforms.parent_updates,
@@ -379,6 +390,7 @@ impl ScriptSession {
         );
         self.dead_ids.sort_unstable();
         if phase != ScriptPhase::EndScene {
+            self.copies.refresh(world, &self.world_to_js);
             if let Some(mut change) = world.remove_resource::<SceneChange>() {
                 match change.request_assets(world) {
                     Ok(()) => world.insert_resource(change),

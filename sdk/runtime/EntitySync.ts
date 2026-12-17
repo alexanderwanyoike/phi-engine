@@ -1,10 +1,12 @@
 import type { EntityChange } from './EntityChange';
 import type { Component } from '../scene/Component';
-import { EntityValues } from './EntityValues';
+import { type ChangedTransforms, EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { serializePhysicsData } from './PhysicsWire';
 import { serializeRenderData } from './RenderWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
+import type { WireEntityUpdate } from './WireEntityUpdate';
+import { setLocalTransforms } from './WireTransforms';
 
 export function serializeEntity(
   e: RuntimeEntity,
@@ -55,6 +57,9 @@ export class EntitySync {
 
   private readonly pending = new Map<RuntimeEntity, NonNullable<EntityChange>>();
 
+  /** The transforms that the pending sync of each entity changed. */
+  private readonly pendingTransforms = new Map<RuntimeEntity, ChangedTransforms>();
+
   /** Entities whose transform changed. flush compares them with the values that Rust has. */
   readonly changedEntities = new Set<RuntimeEntity>();
 
@@ -82,6 +87,7 @@ export class EntitySync {
     this.changedEntities.clear();
     this.watchedEntities.clear();
     this.pending.clear();
+    this.pendingTransforms.clear();
   }
 
   /** Adds the entity in the creation order, and marks it so that flush compares it once. */
@@ -148,6 +154,42 @@ export class EntitySync {
     this.changedEntities.clear();
   }
 
+  /**
+   * Shows the changes of other tools to the scripts. A script change that Rust does not have yet
+   * stays, so the later writer in frame order wins each component.
+   */
+  applyRustChanges(updates: readonly WireEntityUpdate[]): void {
+    for (const update of updates) this.applyRustChange(update);
+  }
+
+  private applyRustChange(update: WireEntityUpdate): void {
+    const entity = this.entities.get(update.id);
+    if (!entity || !this.isCurrent(entity)) return;
+    const values = this.sharedValues.get(entity.id);
+    const sent = this.pendingTransforms.get(entity);
+    const stored = values?.incompleteTransforms;
+    const twoD =
+      update.changed.includes('transform2d') &&
+      sent?.twoD !== true &&
+      stored?.twoD !== true &&
+      values?.matchesTransform2D(entity) !== false;
+    const threeD =
+      update.changed.includes('transform3d') &&
+      sent?.threeD !== true &&
+      stored?.threeD !== true &&
+      values?.matchesTransform3D(entity) !== false;
+    // The flush compares the entity again, so it sends each script change that stays.
+    this.changedEntities.add(entity);
+    if (!twoD && !threeD) return;
+    setLocalTransforms(entity, {
+      transform2d: twoD ? update.transform2d : undefined,
+      transform3d: threeD ? update.transform3d : undefined,
+    });
+    if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
+    if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
+    values?.acceptTransforms(entity, twoD, threeD);
+  }
+
   removeEntity(id: number): void {
     this.entities.delete(id);
     this.sharedValues.delete(id);
@@ -166,12 +208,17 @@ export class EntitySync {
   finishStep(failed: boolean): void {
     if (!failed) {
       this.pending.clear();
+      this.pendingTransforms.clear();
       return;
     }
     // Keep each field selection until Rust accepts the step, even if another hook throws.
     for (const entity of this.pending.keys()) {
-      if (this.isCurrent(entity)) this.changedEntities.add(entity);
-      else this.pending.delete(entity);
+      if (this.isCurrent(entity)) {
+        this.changedEntities.add(entity);
+      } else {
+        this.pending.delete(entity);
+        this.pendingTransforms.delete(entity);
+      }
     }
   }
 
@@ -183,6 +230,14 @@ export class EntitySync {
       this.sharedValues.set(e.id, values);
     }
     const change = values.update(e, layers);
+    if (change) {
+      const sent = this.pendingTransforms.get(e);
+      const now = values.changedTransforms;
+      this.pendingTransforms.set(e, {
+        twoD: now.twoD || sent?.twoD === true,
+        threeD: now.threeD || sent?.threeD === true,
+      });
+    }
     const previous = this.pending.get(e);
     if (!previous || previous === change) return change;
     if (!change) return previous;

@@ -37,6 +37,7 @@ fn step<'a>(
         prefabs: None,
         world_links: &[],
         local_transforms: &[],
+        entity_updates: Vec::new(),
         stale_tree: false,
         removed_ids: &[],
         parent_updates: &[],
