@@ -1,3 +1,4 @@
+import { describeOption } from './describeOption';
 import { nearestField } from './nearestField';
 
 export function checkOptions(
@@ -9,7 +10,7 @@ export function checkOptions(
   if (options === undefined) return;
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError(
-      `${name} needs options, such as ${example}. It got ${JSON.stringify(options)}.`,
+      `${name} needs options, such as ${example}. It got ${describeOption(options)}.`,
     );
   }
   const key = Object.keys(options).find((field) => !fields.includes(field));

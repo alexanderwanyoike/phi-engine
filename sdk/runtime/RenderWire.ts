@@ -106,7 +106,7 @@ export function spawnRenderData(
   if (blueprint.sprite2d) {
     data.sprite2d = new Sprite2D(blueprint.sprite2d);
   }
-  if (blueprint.mesh3d) {
+  if (blueprint.mesh3d !== undefined) {
     data.mesh3d = new Mesh3D(blueprint.mesh3d);
   }
   if (blueprint.pointLight) {
