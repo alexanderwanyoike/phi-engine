@@ -117,7 +117,12 @@ export function spawnRenderData(
     data.mesh3d = new Mesh3D(blueprint.mesh3d);
   }
   if (blueprint.pointLight !== undefined) {
-    checkOptions('PointLight', blueprint.pointLight, PointLightFields, '{ intensity: 8 }');
+    checkOptions(
+      'PointLight',
+      blueprint.pointLight,
+      PointLightFields,
+      '{ color: Color.White, intensity: 8, radius: 14 }',
+    );
     data.pointLight = new PointLight(
       blueprint.pointLight.color,
       blueprint.pointLight.intensity,

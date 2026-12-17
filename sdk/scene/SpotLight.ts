@@ -49,7 +49,12 @@ export class SpotLight {
   private normalBias = 1.8;
 
   constructor(options: SpotLightOptions) {
-    checkOptions('SpotLight', options, OptionFields, '{ intensity: 8 }');
+    checkOptions(
+      'SpotLight',
+      options,
+      OptionFields,
+      '{ color: Color.White, intensity: 8, range: 10, innerAngle: 0.3, outerAngle: 0.6 }',
+    );
     this.color = options.color.clone();
     this.intensity = options.intensity;
     this.range = options.range;
