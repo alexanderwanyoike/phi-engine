@@ -111,6 +111,39 @@ export class EntityValues {
     }
   }
 
+  /** Finds out if the 2D transform has no change since the last comparison. */
+  matchesTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): boolean {
+    const v = this.values;
+    if (v[0] !== hasTransform2d) return false;
+    return (
+      !hasTransform2d ||
+      (v[1] === t.x &&
+        v[2] === t.y &&
+        v[3] === t.rotation &&
+        v[4] === t.scaleX &&
+        v[5] === t.scaleY &&
+        v[6] === t.z)
+    );
+  }
+
+  /** Finds out if the 3D transform has no change since the last comparison. */
+  matchesTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+    const old = this.transform3d;
+    if (!old || !hasTransform3d) return !old && !hasTransform3d;
+    return (
+      old.x === t.x &&
+      old.y === t.y &&
+      old.z === t.z &&
+      old.rotation.x === t.rotation.x &&
+      old.rotation.y === t.rotation.y &&
+      old.rotation.z === t.rotation.z &&
+      old.rotation.w === t.rotation.w &&
+      old.scaleX === t.scaleX &&
+      old.scaleY === t.scaleY &&
+      old.scaleZ === t.scaleZ
+    );
+  }
+
   private readTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): void {
     this.read(hasTransform2d);
     if (!hasTransform2d) return;

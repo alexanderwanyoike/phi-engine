@@ -5,6 +5,8 @@ import { RuntimeEntity } from './RuntimeEntity';
 import { serializePhysicsData } from './PhysicsWire';
 import { serializeRenderData } from './RenderWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
+import type { WireEntityUpdate } from './WireEntityUpdate';
+import { setLocalTransforms } from './WireTransforms';
 
 export function serializeEntity(
   e: RuntimeEntity,
@@ -146,6 +148,51 @@ export class EntitySync {
     }
     // After an error above, the next flush compares the same entities again.
     this.changedEntities.clear();
+  }
+
+  /**
+   * Shows the changes of other tools to the scripts. A script change that Rust does not have yet
+   * stays, so the later writer in frame order wins each component.
+   */
+  applyRustChanges(updates: readonly WireEntityUpdate[]): void {
+    for (const update of updates) this.applyRustChange(update);
+  }
+
+  private applyRustChange(update: WireEntityUpdate): void {
+    const entity = this.entities.get(update.id);
+    if (!entity || !this.isCurrent(entity)) return;
+    const values = this.sharedValues.get(entity.id);
+    const sent = this.pending.get(entity);
+    const twoD =
+      update.changed.includes('transform2d') &&
+      sent !== 'all' &&
+      sent !== 'transforms' &&
+      sent !== 'transform2d' &&
+      values?.matchesTransform2D(entity) !== false;
+    const threeD =
+      update.changed.includes('transform3d') &&
+      sent !== 'all' &&
+      sent !== 'transforms' &&
+      sent !== 'transform3d' &&
+      values?.matchesTransform3D(entity) !== false;
+    // The flush compares the entity again, so it sends each script change that stays.
+    this.changedEntities.add(entity);
+    if (!twoD && !threeD) return;
+    const had2d = entity.hasTransform2d;
+    const had3d = entity.hasTransform3d;
+    setLocalTransforms(entity, {
+      transform2d: twoD ? update.transform2d : undefined,
+      transform3d: threeD ? update.transform3d : undefined,
+    });
+    if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
+    if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
+    // A transform that Rust adds or removes changes the layout of the stored values, so the
+    // flush sends the entity once with the values that Rust already has.
+    values?.acceptTransforms(
+      entity,
+      twoD && had2d === entity.hasTransform2d,
+      threeD && had3d === entity.hasTransform3d,
+    );
   }
 
   removeEntity(id: number): void {

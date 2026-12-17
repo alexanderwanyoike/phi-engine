@@ -1,0 +1,194 @@
+//! The transforms that the scripts last had, so Rust can send the changes of other tools.
+//!
+//! Rust has no change ticks, and many writers (RPC, animation, prefab placement) change the world
+//! without the command bus. So this compares the world with a copy, as bevy_rapier compares with
+//! the last value that it synced (ADR 0018).
+
+use std::collections::HashMap;
+
+use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec3, World};
+use serde::Serialize;
+
+use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_transforms::{WireTransform2D, WireTransform3D, WireTransforms};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum WireDataKey {
+    Transform2d,
+    Transform3d,
+}
+
+/// The current value of each component that changed after the scripts last had it. A changed
+/// key with no value means that the entity lost the component.
+#[derive(Debug, Serialize)]
+pub(crate) struct WireEntityUpdate {
+    id: i64,
+    changed: Vec<WireDataKey>,
+    #[serde(flatten)]
+    transforms: WireTransforms,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+struct SharedData {
+    transform2d: Option<Transform2D>,
+    transform3d: Option<Transform3D>,
+}
+
+impl SharedData {
+    fn read(world: &World, entity: Entity) -> Self {
+        Self {
+            transform2d: world.get_component::<Transform2D>(entity).copied(),
+            transform3d: world.get_component::<Transform3D>(entity).copied(),
+        }
+    }
+
+    /// The scripts get each body pose in `body_poses`, so a pose is not a change.
+    fn with_pose(mut self, pose: Option<&WireBodyPose3D>) -> Self {
+        if let (Some(transform), Some(pose)) = (&mut self.transform3d, pose) {
+            transform.position = Vec3::from_array(pose.position);
+            transform.rotation = Quat::from_array(pose.rotation);
+        }
+        self
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ScriptCopies {
+    copies: HashMap<i64, SharedData>,
+}
+
+impl ScriptCopies {
+    /// Compares the world with the copies. The scripts get these updates until a step succeeds,
+    /// because `refresh` replaces the copies only after a successful step.
+    pub(crate) fn updates(
+        &self,
+        world: &World,
+        js_to_world: &HashMap<i64, Entity>,
+        body_poses: &[WireBodyPose3D],
+    ) -> Vec<WireEntityUpdate> {
+        let poses: HashMap<i64, &WireBodyPose3D> =
+            body_poses.iter().map(|pose| (pose.id, pose)).collect();
+        let mut updates: Vec<WireEntityUpdate> = self
+            .copies
+            .iter()
+            .filter_map(|(&id, copy)| {
+                let entity = *js_to_world.get(&id)?;
+                if !world.is_alive(entity) {
+                    return None;
+                }
+                let current = SharedData::read(world, entity);
+                let copy = copy.with_pose(poses.get(&id).copied());
+                let mut changed = Vec::new();
+                if current.transform2d != copy.transform2d {
+                    changed.push(WireDataKey::Transform2d);
+                }
+                if current.transform3d != copy.transform3d {
+                    changed.push(WireDataKey::Transform3d);
+                }
+                (!changed.is_empty()).then(|| WireEntityUpdate {
+                    id,
+                    changed,
+                    transforms: WireTransforms {
+                        transform2d: current.transform2d.as_ref().map(WireTransform2D::from),
+                        transform3d: current.transform3d.as_ref().map(WireTransform3D::from),
+                    },
+                })
+            })
+            .collect();
+        updates.sort_unstable_by_key(|update| update.id);
+        updates
+    }
+
+    /// After a successful step and its commands, the scripts have the values of the world, apart
+    /// from the values that Rust refused.
+    pub(crate) fn refresh(&mut self, world: &World, world_to_js: &EntityHashMap<i64>) {
+        self.copies.clear();
+        self.copies.extend(
+            world_to_js
+                .iter()
+                .filter(|(&entity, _)| world.is_alive(entity))
+                .map(|(&entity, &id)| (id, SharedData::read(world, entity))),
+        );
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.copies.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phi_core::Vec2;
+
+    fn world_with_entity() -> (World, Entity, EntityHashMap<i64>, HashMap<i64, Entity>) {
+        let mut world = World::default();
+        let entity = world.spawn();
+        world.insert_component(entity, Transform2D::default());
+        world.insert_component(entity, Transform3D::default());
+        let mut world_to_js = EntityHashMap::default();
+        world_to_js.insert(entity, 1);
+        let js_to_world = HashMap::from([(1, entity)]);
+        (world, entity, world_to_js, js_to_world)
+    }
+
+    #[test]
+    fn an_unchanged_world_gives_no_update() {
+        let (world, _, world_to_js, js_to_world) = world_with_entity();
+        let mut copies = ScriptCopies::default();
+        copies.refresh(&world, &world_to_js);
+
+        assert!(copies.updates(&world, &js_to_world, &[]).is_empty());
+    }
+
+    #[test]
+    fn an_update_lists_only_the_changed_component() {
+        let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
+        let mut copies = ScriptCopies::default();
+        copies.refresh(&world, &world_to_js);
+        world
+            .get_component_mut::<Transform2D>(entity)
+            .unwrap()
+            .position = Vec2::new(3.0, 0.0);
+
+        let updates = copies.updates(&world, &js_to_world, &[]);
+
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].changed, [WireDataKey::Transform2d]);
+    }
+
+    #[test]
+    fn a_removed_component_is_a_change_with_no_value() {
+        let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
+        let mut copies = ScriptCopies::default();
+        copies.refresh(&world, &world_to_js);
+        world.remove_component::<Transform3D>(entity);
+
+        let updates = copies.updates(&world, &js_to_world, &[]);
+
+        assert_eq!(updates[0].changed, [WireDataKey::Transform3d]);
+        assert!(updates[0].transforms.transform3d.is_none());
+    }
+
+    #[test]
+    fn a_body_pose_is_not_a_change() {
+        let (mut world, entity, world_to_js, js_to_world) = world_with_entity();
+        let mut copies = ScriptCopies::default();
+        copies.refresh(&world, &world_to_js);
+        let moved = Vec3::new(1.0, 2.0, 3.0);
+        world
+            .get_component_mut::<Transform3D>(entity)
+            .unwrap()
+            .position = moved;
+        let pose = WireBodyPose3D {
+            id: 1,
+            position: moved.to_array(),
+            rotation: Quat::IDENTITY.to_array(),
+            linear_velocity: [0.0; 3],
+            angular_velocity: [0.0; 3],
+        };
+
+        assert!(copies.updates(&world, &js_to_world, &[pose]).is_empty());
+    }
+}
