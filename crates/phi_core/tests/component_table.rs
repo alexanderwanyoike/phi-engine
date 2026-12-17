@@ -13,7 +13,9 @@ fn the_table_of_a_component_has_each_entity_that_has_it() {
     let still = world.spawn();
     world.insert_component(fast, Speed(9));
 
-    let table = world.components::<Speed>().expect("a table after the first insert");
+    let table = world
+        .components::<Speed>()
+        .expect("a table after the first insert");
 
     assert_eq!(table.get(&fast), Some(&Speed(9)));
     assert_eq!(table.get(&still), None);
