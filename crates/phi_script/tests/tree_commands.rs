@@ -323,6 +323,13 @@ fn a_failed_step_keeps_its_destroy_and_spawn_and_applies_each_once() {
     for _ in 0..3 {
         app.tick(0.0);
     }
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        Some(error.as_str())
+    );
     assert!(!app.world.is_alive(target));
     let made = app
         .world
