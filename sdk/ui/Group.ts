@@ -37,8 +37,8 @@ export abstract class Group extends Container {
     options: ContainerOptions,
     children: readonly Element[],
   ) {
-    super(kind, children);
     checkOptions(kind === 'row' ? 'Row' : 'Column', options, OptionFields, '{ gap: 8 }');
+    super(kind, children);
     this.gapValue = finiteNumber('gap', options.gap ?? Theme.gap);
     this.paddingValue = finiteNumber('padding', options.padding ?? 0);
     this.alignValue = options.align ?? 'start';

@@ -43,8 +43,8 @@ export class Layer extends Container {
   private visibleValue: boolean;
 
   constructor(options: LayerOptions = {}, children: readonly Element[] = []) {
-    super('layer', children);
     checkOptions('Layer', options, OptionFields, "{ anchor: 'center' }");
+    super('layer', children);
     this.anchorValue = options.anchor ?? 'top-left';
     this.offsetValue = Layer.finiteOffset(options.offset ?? [0, 0]);
     this.orderValue = wholeNumber('Layer.order', options.order ?? 0);
