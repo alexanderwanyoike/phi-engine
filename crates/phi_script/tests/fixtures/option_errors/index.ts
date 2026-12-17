@@ -2,13 +2,13 @@ import { Body, CharacterBody2D, CharacterBody3D, Collider2D, Collider3D } from '
 import { TextureCamera2D, TextureCamera3D } from 'phi-engine/render';
 import { Component, registerComponents, SpotLight, Sprite2D } from 'phi-engine/scene';
 import type { EntityBlueprint } from 'phi-engine/scene';
-import { Bar, Column, Layer, Row, Spacer } from 'phi-engine/ui';
+import { Bar, Button, Choice, Column, Icon, Image, Layer, Row, Slider, Spacer, Text, Toggle } from 'phi-engine/ui';
 
 function rejects(call: () => void, words: readonly string[]): void {
   try {
     call();
   } catch (error) {
-    if (error instanceof Error && words.every((word) => error.message.includes(word))) return;
+    if (error instanceof TypeError && words.every((word) => error.message.includes(word))) return;
     throw error;
   }
   throw new Error(`A constructor accepted options that need ${words.join(', ')}`);
@@ -32,13 +32,24 @@ const cases: readonly [string, Make, string, string][] = [
   ['Row', (o) => new Row(o), 'paddng', 'padding'],
   ['Column', (o) => new Column(o), 'paddng', 'padding'],
   ['Layer', (o) => new Layer(o), 'ordr', 'order'],
+  ['Text', (o) => new Text('Oil', o), 'szie', 'size'],
+  ['Icon', (o) => new Icon('heart', o), 'szie', 'size'],
+  ['Image', (o) => new Image('assets/lamp.png' as never, o), 'widht', 'width'],
+  ['Button', (o) => new Button('Go', () => {}, o), 'disabld', 'disabled'],
+  ['Toggle', (o) => new Toggle('Sound', () => {}, o), 'vlaue', 'value'],
+  ['Slider', (o) => new Slider('Volume', () => {}, o), 'stpe', 'step'],
+  ['Choice', (o) => new Choice('Mode', ['a'], () => {}, o), 'selectd', 'selected'],
 ];
 
-const blueprintCases: readonly [string, string, string, string][] = [
-  ['sprite2d', 'Sprite2D', 'colr', 'color'],
-  ['pointLight', 'PointLight', 'radus', 'radius'],
-  ['spotLight', 'SpotLight', 'rnage', 'range'],
-  ['viewLayer', 'ViewLayer', 'nmae', 'name'],
+/** The key, the class, a misspelt option, its nearest option, and the error words for `null`. */
+const blueprintCases: readonly [string, string, string, string, string][] = [
+  ['sprite2d', 'Sprite2D', 'colr', 'color', 'Sprite2D needs options'],
+  ['pointLight', 'PointLight', 'radus', 'radius', 'PointLight needs options'],
+  ['spotLight', 'SpotLight', 'rnage', 'range', 'SpotLight needs options'],
+  ['viewLayer', 'ViewLayer', 'nmae', 'name', 'ViewLayer needs options'],
+  ['body', 'Body', 'knd', 'kind', 'Body needs options'],
+  ['collider2d', 'Collider2D', 'sensr', 'sensor', 'collider2d must be an object'],
+  ['collider3d', 'Collider3D', 'sensr', 'sensor', 'collider3d must be an object'],
 ];
 
 export class OptionErrors extends Component {
@@ -48,11 +59,11 @@ export class OptionErrors extends Component {
       rejects(() => make(options), [name, `'${misspelt}'`, `Did you mean '${field}'`]);
       rejects(() => make(null as never), [`${name} needs options`]);
     }
-    for (const [key, name, misspelt, field] of blueprintCases) {
+    for (const [key, name, misspelt, field, nullWords] of blueprintCases) {
       const misspeltBlueprint = { transform3d: {}, [key]: { [misspelt]: 1 } } as unknown as EntityBlueprint;
       rejects(() => this.scene.spawn(misspeltBlueprint), [name, `'${misspelt}'`, `Did you mean '${field}'`]);
       const nullBlueprint = { transform3d: {}, [key]: null } as unknown as EntityBlueprint;
-      rejects(() => this.scene.spawn(nullBlueprint), [`${name} needs options`]);
+      rejects(() => this.scene.spawn(nullBlueprint), [nullWords]);
     }
   }
 }
