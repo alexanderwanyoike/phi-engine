@@ -1,9 +1,10 @@
+import type { AssetState } from '../assets/AssetState';
 import type { AssetsService, PreloadPath } from '../assets/AssetsService';
 import type { AnimationModelWire } from './AnimationWire';
 import type { AssetStateWire } from './AssetStateWire';
 import type { EngineOutputBus } from './EngineOutputBus';
 
-function checkedPath(value: unknown, operation: 'preload' | 'isReady'): string {
+function checkedPath(value: unknown, operation: 'preload' | 'isReady' | 'state'): string {
   if (typeof value === 'string') {
     const parts = value.split('/');
     const canonical = parts.every((part) => part !== '' && part !== '.' && part !== '..');
@@ -25,6 +26,10 @@ function checkedPath(value: unknown, operation: 'preload' | 'isReady'): string {
     `Assets.${operation} needs an asset or prefab path, such as assets/images/hero.png. It got ${String(value)}.`,
   );
 }
+
+const Unknown: AssetState = Object.freeze({ state: 'unknown' });
+const Loading: AssetState = Object.freeze({ state: 'loading' });
+const Ready: AssetState = Object.freeze({ state: 'ready' });
 
 class AssetBridge implements AssetsService {
   private bus: Pick<EngineOutputBus, 'preloadAssets'> | null = null;
@@ -76,6 +81,13 @@ class AssetBridge implements AssetsService {
 
   isReady(path: PreloadPath): boolean {
     return this.states.get(checkedPath(path, 'isReady'))?.state === 'ready';
+  }
+
+  state(path: PreloadPath): AssetState {
+    const entry = this.states.get(checkedPath(path, 'state'));
+    if (!entry) return Unknown;
+    if (entry.state === 'failed') return Object.freeze({ state: 'failed', reason: entry.error });
+    return entry.state === 'ready' ? Ready : Loading;
   }
 }
 
