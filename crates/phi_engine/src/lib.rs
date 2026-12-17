@@ -64,6 +64,8 @@ mod request_frame;
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
+#[cfg(not(target_arch = "wasm32"))]
+mod script_watch;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hook;
 #[cfg(not(target_arch = "wasm32"))]

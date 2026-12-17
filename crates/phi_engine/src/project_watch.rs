@@ -8,7 +8,7 @@ use notify_debouncer_mini::{
     DebounceEventResult, DebouncedEventBatch, DebouncedEventKind, Debouncer,
 };
 use phi_core::World;
-use phi_script::SoundPaths;
+use phi_script::{ScriptChanges, SoundPaths};
 
 use crate::asset_files::{
     expand_asset_changes, read_asset_inventory, read_asset_paths, visible_asset_paths,
@@ -19,6 +19,7 @@ use crate::names_file::{report_names_file_update, write_watched_names};
 use crate::project::{ProjectError, MANIFEST_FILE};
 use crate::project_sources::ProjectSources;
 use crate::scene_files::scene_folder;
+use crate::script_watch::ScriptWatch;
 use crate::NamesFileState;
 use phi_asset::{AssetServer, ProjectPath};
 
@@ -30,6 +31,7 @@ pub(crate) struct ProjectWatch {
     scene_dir: PathBuf,
     asset_dir: PathBuf,
     prefab_dir: PathBuf,
+    scripts: ScriptWatch,
     folder_watches: Vec<PathBuf>,
     debouncer: Debouncer<RecommendedWatcher>,
     events: Receiver<DebounceEventResult>,
@@ -42,6 +44,7 @@ impl ProjectWatch {
     pub(crate) fn new(
         project_dir: &Path,
         entry_scene: &str,
+        scripts_entry: &str,
         last_error: Option<String>,
         world: &mut World,
     ) -> notify::Result<Self> {
@@ -57,6 +60,7 @@ impl ProjectWatch {
             scene_dir: project_dir.join(scene_folder(entry_scene)),
             asset_dir: project_dir.join("assets"),
             prefab_dir: project_dir.join("prefabs"),
+            scripts: ScriptWatch::new(&project_dir, scripts_entry),
             project_dir,
             folder_watches: Vec::new(),
             debouncer,
@@ -74,6 +78,8 @@ impl ProjectWatch {
     pub(crate) fn check(&mut self, world: &mut World) {
         let mut refresh = false;
         let mut rewatch = false;
+        let mut scripts_changed = false;
+        let mut scripts_moved = false;
         let mut asset_changes = BTreeSet::new();
         for batch in self.events.try_iter() {
             match batch {
@@ -88,6 +94,8 @@ impl ProjectWatch {
                                 asset_changes.insert(file);
                             }
                         }
+                        scripts_changed |= self.scripts.changes_scripts(path);
+                        scripts_moved |= self.scripts.moves_folders(path);
                         rewatch |= path == self.asset_dir
                             || path == self.prefab_dir
                             || (path != self.project_dir && self.scene_dir.starts_with(path));
@@ -100,6 +108,7 @@ impl ProjectWatch {
                 }
                 Ok(DebouncedEventBatch::Rescan) => {
                     rewatch = true;
+                    scripts_changed = true;
                     asset_changes.insert(
                         ProjectPath::new("assets").expect("the asset folder is a project path"),
                     );
@@ -108,8 +117,12 @@ impl ProjectWatch {
                 Err(error) => tracing::warn!(%error, "Could not watch project files"),
             }
         }
-        if rewatch {
+        if rewatch || scripts_moved {
             self.watch_dirs();
+        }
+        // A new watch can miss a script that was saved before it started.
+        if scripts_changed || scripts_moved {
+            world.resource_or_default::<ScriptChanges>().record();
         }
         let previous = if refresh || rewatch {
             self.refresh(world)
@@ -189,7 +202,7 @@ impl ProjectWatch {
                     match watcher.watch(folder, RecursiveMode::Recursive) {
                         Ok(()) => {
                             self.folder_watches.push(folder.clone());
-                            recursive_watches.push(folder);
+                            recursive_watches.push(folder.clone());
                         }
                         Err(error) => {
                             tracing::warn!(%error, folder = %folder.display(), "Could not watch the project folder");
@@ -200,6 +213,29 @@ impl ProjectWatch {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => {
                     tracing::warn!(%error, folder = %folder.display(), "Could not read the project folder");
+                }
+            }
+        }
+
+        for (folder, mode) in self.scripts.update_folders() {
+            // Notify keeps one watch for each path, so a second watch would replace the first.
+            if folder == self.project_dir
+                || self.folder_watches.contains(&folder)
+                || recursive_watches
+                    .iter()
+                    .any(|watched| folder.starts_with(watched))
+            {
+                continue;
+            }
+            match watcher.watch(&folder, mode) {
+                Ok(()) => {
+                    if mode == RecursiveMode::Recursive {
+                        recursive_watches.push(folder.clone());
+                    }
+                    self.folder_watches.push(folder);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, folder = %folder.display(), "Could not watch the scripts folder");
                 }
             }
         }
@@ -220,6 +256,13 @@ impl ProjectWatch {
             }
             if !path.is_dir() {
                 break;
+            }
+            if self
+                .folder_watches
+                .iter()
+                .any(|folder| folder.as_path() == path)
+            {
+                continue;
             }
             match watcher.watch(path, RecursiveMode::NonRecursive) {
                 Ok(()) => self.folder_watches.push(path.to_path_buf()),

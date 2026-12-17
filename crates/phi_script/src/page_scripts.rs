@@ -1,3 +1,5 @@
+use phi_core::World;
+
 use crate::browser_host::BrowserHost;
 use crate::{ScriptError, ScriptSource};
 
@@ -16,7 +18,7 @@ impl PageScripts {
     }
 
     /// Gives a host for the scripts on the first call, and nothing after it.
-    pub(crate) fn new_host(&mut self) -> Option<Result<BrowserHost, ScriptError>> {
+    pub(crate) fn new_host(&mut self, _world: &World) -> Option<Result<BrowserHost, ScriptError>> {
         if self.has_loaded {
             return None;
         }
