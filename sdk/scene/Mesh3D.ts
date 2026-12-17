@@ -156,7 +156,7 @@ export class Mesh3D {
     const { mesh, shape } = init ?? {};
     if (mesh !== undefined && shape !== undefined) {
       throw new Error(
-        `Mesh3D needs a shape or a mesh, not both. It got shape ${JSON.stringify(shape)} and mesh ${JSON.stringify(mesh)}.`,
+        `Mesh3D needs a shape or a mesh, not both, such as { mesh: 'assets/models/hero.glb#Mesh0/Primitive0' }. It got shape ${JSON.stringify(shape)} and mesh ${JSON.stringify(mesh)}.`,
       );
     }
     this.source =
