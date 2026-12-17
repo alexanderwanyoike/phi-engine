@@ -41,7 +41,7 @@ export class MeshValueErrors extends Component {
       rejects(() => new Mesh3D({ alphaMode: value }), ['Mesh3D.alphaMode']);
     }
     const both = { shape: 'cube', mesh: 'assets/models/hero.glb#Mesh0/Primitive0' } as unknown as Mesh3DOptions;
-    rejects(() => new Mesh3D(both), ['Mesh3D', 'shape', 'mesh']);
+    rejects(() => new Mesh3D(both), ['Mesh3D', 'shape', 'mesh', "{ mesh: 'assets/models/hero.glb#Mesh0/Primitive0' }"]);
     if (mesh.shape !== 'cube' || mesh.alphaMode !== 'opaque') throw new Error('A refused value changed the mesh');
     mesh.mesh = 'assets/models/hero.gltf#Mesh4294967295/Primitive2';
     mesh.alphaMode = 'mask';
