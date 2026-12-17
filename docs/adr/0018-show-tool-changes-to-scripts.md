@@ -23,7 +23,7 @@ This follows bevy_rapier, which compares with the last value that it synced, and
 ## Consequences
 
 - The scripts see a tool change by the next phase, and a script that sets its old value again sends it.
-- Rust does one compare pass for each phase over the entities that the scripts have. Only the changed entities go on the wire.
+- In each phase, Rust reads the transforms of each entity that the scripts have twice: once to compare and once to refresh the copy after the step. Only the changed entities go on the wire.
 - Animated bones and other entities that a Rust system moves go to the scripts while they move.
 - Protocol 36 covers the 2D and 3D transforms. Sprites, meshes, lights, texture cameras, view layers, bodies, colliders and character bodies use the same mechanism in later changes, before the next release.
 - Rust still does not correct a script value that it refused.
