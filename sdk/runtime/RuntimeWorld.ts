@@ -173,11 +173,28 @@ export class RuntimeWorld implements EntityWorld {
     }
   }
 
+  /**
+   * Removes the entities of a refused spawn. A component prop setter can spawn while the tree
+   * builds, so this keeps the other spawns of the queue and removes only the spawns under the tree.
+   */
   private removePartialTree(entities: RuntimeEntity[]): void {
     const ids = new Set(entities.map((entity) => entity.id));
-    this.pendingSpawns = this.pendingSpawns.filter(
-      (command) => !spawnIds(command).some((id) => ids.has(id)),
-    );
+    // A parent is in the queue before its children, so one pass finds every descendant.
+    this.pendingSpawns = this.pendingSpawns.filter((command) => {
+      const commandIds = spawnIds(command);
+      if (
+        !commandIds.some((id) => ids.has(id)) &&
+        (command.parent === null || !ids.has(command.parent))
+      ) {
+        return true;
+      }
+      for (const id of commandIds) {
+        const entity = this.sync.entities.get(id);
+        if (!ids.has(id) && entity) entities.push(entity);
+        ids.add(id);
+      }
+      return false;
+    });
     for (const entity of entities.reverse()) {
       entity[setEntityParent](null);
       this.sync.removeEntity(entity.id);
