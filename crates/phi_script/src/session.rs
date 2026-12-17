@@ -252,8 +252,18 @@ impl ScriptSession {
             let entity_updates = if phase == ScriptPhase::EndScene {
                 Vec::new()
             } else {
-                self.copies
+                match self
+                    .copies
                     .updates(world, &self.js_to_world, &current_body_poses)
+                {
+                    Ok(updates) => updates,
+                    Err(error) => {
+                        if let Some(physics) = physics {
+                            world.insert_resource(physics);
+                        }
+                        return Err(error.into());
+                    }
+                }
             };
             let body_poses = current_body_poses
                 .iter()

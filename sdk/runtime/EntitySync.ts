@@ -3,7 +3,7 @@ import type { Component } from '../scene/Component';
 import { type DataKey, EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { serializePhysicsData } from './PhysicsWire';
-import { serializeRenderData } from './RenderWire';
+import { applyRenderChanges, serializeRenderData } from './RenderWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
 import type { WireEntityUpdate } from './WireEntityUpdate';
 import { setLocalTransforms } from './WireTransforms';
@@ -185,6 +185,7 @@ export class EntitySync {
     });
     if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
+    applyRenderChanges(entity, update, accepted);
     values?.accept(entity, accepted);
   }
 
