@@ -20,7 +20,7 @@ On Ubuntu or Debian, also install the C compiler and the sound, input and graphi
 sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
 ```
 
-CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
+CI builds and tests Phi on Ubuntu. Before a release, CI also runs the render tests on Windows and macOS. We did not test Phi on Windows or macOS hardware.
 
 ## Run the example
 
@@ -158,7 +158,7 @@ Run the game again and stand near the fire. Your lantern now fills about two tim
 
 To change a colour, find an entity that has a mesh. Change the `albedo` values in its material. Colour values are linear. They are not the sRGB values that most colour pickers show.
 
-3D meshes can be a `cube`, `sphere`, `plane`, `cylinder` or `pyramid`. A `plane` always shows a blue grid. To make a plain floor, use a flat `cube` as this scene does.
+3D meshes can be a `cube`, `sphere`, `plane`, `cylinder` or `pyramid`.
 
 ## Write a component
 
