@@ -1,4 +1,5 @@
 import { Component } from '../scene/Component';
+import { nearestField } from './nearestField';
 
 // Optional hooks and instance fields are not members of the JavaScript prototype.
 const engineMembers = new Set([
@@ -25,35 +26,6 @@ export function checkComponentProps(call: ComponentPropsCall, name: string, prop
       `${call}: Component '${name}' cannot set engine member '${key}'. Use a game-defined setting, such as { speed: 2 } on a component with a speed field.`,
     );
   }
-}
-
-function editDistance(left: string, right: string): number {
-  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-  for (let i = 0; i < left.length; i += 1) {
-    const row = [i + 1];
-    for (let j = 0; j < right.length; j += 1) {
-      row.push(
-        Math.min(row[j] + 1, previous[j + 1] + 1, previous[j] + (left[i] === right[j] ? 0 : 1)),
-      );
-    }
-    previous = row;
-  }
-  return previous[right.length];
-}
-
-function nearestField(key: string, fields: string[]): string | undefined {
-  let nearest: string | undefined;
-  let best = 3;
-  for (const field of fields) {
-    if (Math.abs(field.length - key.length) < best) {
-      const distance = editDistance(key, field);
-      if (distance < best) {
-        nearest = field;
-        best = distance;
-      }
-    }
-  }
-  return nearest;
 }
 
 function componentFields(instance: Component): string[] {
