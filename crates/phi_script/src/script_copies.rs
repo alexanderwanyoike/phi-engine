@@ -57,21 +57,59 @@ struct SharedData {
     spot_light: Option<SpotLight>,
 }
 
-impl SharedData {
-    fn read(world: &World, entity: Entity) -> Self {
+/// The component tables that the copies compare. A pass finds each table one time, and skips a
+/// component that no entity has, so entities with only a transform cost two lookups.
+struct SharedTables<'w> {
+    transform2d: Option<&'w EntityHashMap<Transform2D>>,
+    transform3d: Option<&'w EntityHashMap<Transform3D>>,
+    sprite2d: Option<&'w EntityHashMap<Sprite2D>>,
+    mesh3d: Option<&'w EntityHashMap<Mesh3D>>,
+    texture_camera2d: Option<&'w EntityHashMap<TextureCamera2D>>,
+    texture_camera3d: Option<&'w EntityHashMap<TextureCamera3D>>,
+    view_layer: Option<&'w EntityHashMap<ViewLayer>>,
+    point_light: Option<&'w EntityHashMap<PointLight>>,
+    spot_light: Option<&'w EntityHashMap<SpotLight>>,
+}
+
+fn table<T: 'static>(world: &World) -> Option<&EntityHashMap<T>> {
+    world.components::<T>().filter(|table| !table.is_empty())
+}
+
+fn copied<T: Copy>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<T> {
+    table.and_then(|table| table.get(&entity)).copied()
+}
+
+impl<'w> SharedTables<'w> {
+    fn new(world: &'w World) -> Self {
         Self {
-            transform2d: world.get_component::<Transform2D>(entity).copied(),
-            transform3d: world.get_component::<Transform3D>(entity).copied(),
-            sprite2d: world.get_component::<Sprite2D>(entity).copied(),
-            mesh3d: world.get_component::<Mesh3D>(entity).copied(),
-            texture_camera2d: world.get_component::<TextureCamera2D>(entity).copied(),
-            texture_camera3d: world.get_component::<TextureCamera3D>(entity).copied(),
-            view_layer: world.get_component::<ViewLayer>(entity).copied(),
-            point_light: world.get_component::<PointLight>(entity).copied(),
-            spot_light: world.get_component::<SpotLight>(entity).copied(),
+            transform2d: table(world),
+            transform3d: table(world),
+            sprite2d: table(world),
+            mesh3d: table(world),
+            texture_camera2d: table(world),
+            texture_camera3d: table(world),
+            view_layer: table(world),
+            point_light: table(world),
+            spot_light: table(world),
         }
     }
 
+    fn read(&self, entity: Entity) -> SharedData {
+        SharedData {
+            transform2d: copied(self.transform2d, entity),
+            transform3d: copied(self.transform3d, entity),
+            sprite2d: copied(self.sprite2d, entity),
+            mesh3d: copied(self.mesh3d, entity),
+            texture_camera2d: copied(self.texture_camera2d, entity),
+            texture_camera3d: copied(self.texture_camera3d, entity),
+            view_layer: copied(self.view_layer, entity),
+            point_light: copied(self.point_light, entity),
+            spot_light: copied(self.spot_light, entity),
+        }
+    }
+}
+
+impl SharedData {
     fn render_changes(&self, copy: &Self) -> [(bool, WireDataKey); 7] {
         [
             (self.sprite2d != copy.sprite2d, WireDataKey::Sprite2d),
@@ -119,6 +157,7 @@ impl ScriptCopies {
     ) -> Result<Vec<WireEntityUpdate>, SceneError> {
         let poses: HashMap<i64, &WireBodyPose3D> =
             body_poses.iter().map(|pose| (pose.id, pose)).collect();
+        let tables = SharedTables::new(world);
         let mut updates = Vec::new();
         for (&id, copy) in &self.copies {
             let Some(&entity) = js_to_world.get(&id) else {
@@ -127,7 +166,7 @@ impl ScriptCopies {
             if !world.is_alive(entity) {
                 continue;
             }
-            let current = SharedData::read(world, entity);
+            let current = tables.read(entity);
             let copy = copy.with_pose(poses.get(&id).copied());
             let mut changed = Vec::new();
             if current.transform2d != copy.transform2d {
@@ -166,12 +205,13 @@ impl ScriptCopies {
     /// After a successful step and its commands, the scripts have the values of the world, apart
     /// from the values that Rust refused.
     pub(crate) fn refresh(&mut self, world: &World, world_to_js: &EntityHashMap<i64>) {
+        let tables = SharedTables::new(world);
         self.copies.clear();
         self.copies.extend(
             world_to_js
                 .iter()
                 .filter(|(&entity, _)| world.is_alive(entity))
-                .map(|(&entity, &id)| (id, SharedData::read(world, entity))),
+                .map(|(&entity, &id)| (id, tables.read(entity))),
         );
     }
 
