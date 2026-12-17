@@ -59,6 +59,7 @@ const OptionFields = Object.keys({
   clear: true,
   clipPlane: true,
 } satisfies Record<keyof TextureCamera3DOptions, true>);
+
 /** Draws a 3D view down the entity's local -Z axis into a render texture. */
 export class TextureCamera3D {
   declare private readonly engineDataBrand: void;

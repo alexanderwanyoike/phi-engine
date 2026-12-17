@@ -29,6 +29,7 @@ const OptionFields = Object.keys({
   modal: true,
   visible: true,
 } satisfies Record<keyof LayerOptions, true>);
+
 /** The root of a tree of elements. Add it to the screen with `this.ui.add()` in a component. */
 export class Layer extends Container {
   private anchorValue: Anchor;

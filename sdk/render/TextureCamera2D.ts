@@ -14,6 +14,7 @@ const OptionFields = Object.keys({
   halfHeight: true,
   clearColor: true,
 } satisfies Record<keyof TextureCamera2DOptions, true>);
+
 /** Draws a 2D view from the entity's world position into a render texture. */
 export class TextureCamera2D {
   declare private readonly engineDataBrand: void;

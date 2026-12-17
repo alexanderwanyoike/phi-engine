@@ -17,6 +17,7 @@ const OptionFields = Object.keys({
   background: true,
   cornerRadius: true,
 } satisfies Record<keyof ContainerOptions, true>);
+
 /** The properties that a row and a column share. */
 export abstract class Group extends Container {
   private gapValue: number;

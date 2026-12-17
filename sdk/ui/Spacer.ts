@@ -14,6 +14,7 @@ const OptionFields = Object.keys({
   size: true,
   grow: true,
 } satisfies Record<keyof SpacerOptions, true>);
+
 /** Empty space in a row or a column. */
 export class Spacer extends Element {
   private sizeValue: number;

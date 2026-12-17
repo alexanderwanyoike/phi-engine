@@ -26,6 +26,7 @@ const OptionFields = Object.keys({
   fill: true,
   track: true,
 } satisfies Record<keyof BarOptions, true>);
+
 /** A bar that shows a value from 0 to 1, such as the oil of a lantern. Lengths are in UI units. */
 export class Bar extends Element {
   private level: number;
