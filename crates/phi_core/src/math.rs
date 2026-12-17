@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 /// Linear RGBA color. Channel values > 1.0 are valid HDR colors for bloom emission.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Color {
     pub r: f32,
     pub g: f32,
