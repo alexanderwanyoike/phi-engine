@@ -4,17 +4,9 @@ import { bindCharacter } from '../runtime/internal';
 import type { CharacterMovement } from '../runtime/moveCharacter';
 import { runtimePhysics } from './Physics';
 import type { SlideCollision3D } from './SlideCollision3D';
-import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import { characterBodyOptionFields, type CharacterBodyOptions } from './CharacterBodyOptions';
 import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
 import { checkOptions } from '../runtime/checkOptions';
-
-const OptionFields = Object.keys({
-  floorMaxAngle: true,
-  floorSnapLength: true,
-  safeMargin: true,
-  maxStepHeight: true,
-  minStepWidth: true,
-} satisfies Record<keyof CharacterBodyOptions, true>);
 /** The movement and limits of a 3D character. */
 export class CharacterBody3D {
   declare private readonly engineDataBrand: void;
@@ -126,7 +118,7 @@ export class CharacterBody3D {
   }
 
   constructor(init?: CharacterBodyOptions) {
-    checkOptions('CharacterBody3D', init, OptionFields, '{ maxStepHeight: 0.3 }');
+    checkOptions('CharacterBody3D', init, characterBodyOptionFields, '{ maxStepHeight: 0.3 }');
     this.floorMaxAngle = init?.floorMaxAngle ?? this.#floorMaxAngle;
     this.floorSnapLength = init?.floorSnapLength ?? this.#floorSnapLength;
     this.safeMargin = init?.safeMargin ?? this.#safeMargin;

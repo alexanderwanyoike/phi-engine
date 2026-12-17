@@ -33,6 +33,11 @@ const PointLightFields = Object.keys({
   shadowNormalBias: true,
 } satisfies Record<keyof PointLightOptions, true>);
 
+const ViewLayerFields = Object.keys({ name: true } satisfies Record<
+  keyof NonNullable<EntityBlueprint['viewLayer']>,
+  true
+>);
+
 function serializeSpotLight(light: SpotLight) {
   return {
     color: light.color.toArray(),
@@ -107,7 +112,7 @@ export function spawnRenderData(
   if (blueprint.textureCamera3d !== undefined)
     data.textureCamera3d = new TextureCamera3D(blueprint.textureCamera3d);
   if (blueprint.viewLayer !== undefined) {
-    checkOptions('ViewLayer', blueprint.viewLayer, ['name'], "{ name: 'default' }");
+    checkOptions('ViewLayer', blueprint.viewLayer, ViewLayerFields, "{ name: 'default' }");
     data.viewLayer = new ViewLayer(blueprint.viewLayer.name);
   }
   if (blueprint.sprite2d !== undefined) {
