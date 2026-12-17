@@ -4,6 +4,7 @@ import { Theme } from './Theme';
 import type { Color } from '../math/Color';
 import type { TextSize } from './TextSize';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface TextOptions {
   /** The default is `body`. */
@@ -11,6 +12,11 @@ export interface TextOptions {
   /** The default is `Theme.text`. */
   color?: Color;
 }
+
+const OptionFields = Object.keys({
+  size: true,
+  color: true,
+} satisfies Record<keyof TextOptions, true>);
 
 /** Text, such as a label or the night number. `\n` starts a new line. */
 export class Text extends Element {
@@ -22,6 +28,7 @@ export class Text extends Element {
 
   constructor(text: string, options: TextOptions = {}) {
     super('text');
+    checkOptions('Text', options, OptionFields, "{ size: 'title' }");
     this.textValue = text;
     this.sizeValue = options.size ?? 'body';
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);

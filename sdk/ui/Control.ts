@@ -5,6 +5,7 @@ import { finiteColor } from './finiteColor';
 import type { Color } from '../math/Color';
 import type { ElementKind } from './ElementKind';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 /** The look of a toggle, a slider or a choice. */
 export interface ControlOptions {
@@ -38,8 +39,10 @@ export abstract class Control extends Element {
     typeName: string,
     label: string,
     options: ControlOptions,
+    fields: readonly string[],
   ) {
     super(kind);
+    checkOptions(typeName, options, fields, '{ color: Theme.text }');
     this.typeName = typeName;
     this.backgroundValue = finiteColor(
       `${typeName}.background`,

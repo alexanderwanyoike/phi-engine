@@ -6,6 +6,12 @@ export interface ToggleOptions extends ControlOptions {
   value?: boolean;
 }
 
+const OptionFields = Object.keys({
+  background: true,
+  color: true,
+  value: true,
+} satisfies Record<keyof ToggleOptions, true>);
+
 /**
  * A toggle with a label, such as Sound on or off. A check mark in its box shows that it is
  * on. The player changes it with accept (Enter, Space or South) while it has the focus, or
@@ -18,7 +24,7 @@ export class Toggle extends Control {
   private isOn: boolean;
 
   constructor(label: string, onChange: (value: boolean) => void, options: ToggleOptions = {}) {
-    super('toggle', 'Toggle', label, options);
+    super('toggle', 'Toggle', label, options, OptionFields);
     this.onChange = onChange;
     this.isOn = options.value ?? false;
   }
