@@ -9,6 +9,7 @@ import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { MaterialTexture } from '../render/MaterialTexture';
 import type { Color } from '../math/Color';
+import type { Transform2D } from '../scene/Transform2D';
 import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
@@ -19,6 +20,12 @@ import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean | null;
+
+type Transform2DValues = Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>;
+
+function transform2DValues(t: Transform2D): Transform2DValues {
+  return { x: t.x, y: t.y, rotation: t.rotation, scaleX: t.scaleX, scaleY: t.scaleY, z: t.z };
+}
 
 type Transform3DValues = Pick<
   Transform3D,
@@ -45,6 +52,10 @@ function transform3DValues(t: Transform3D): Transform3DValues {
  */
 export class EntityValues {
   private readonly values: Value[] = [];
+
+  // The transforms are outside `values`, so a transform that Rust adds or removes does not move
+  // the place of the other values.
+  private transform2d: Transform2DValues | null = null;
 
   private transform3d: Transform3DValues | null = null;
 
@@ -100,29 +111,27 @@ export class EntityValues {
     return threeD ? 'transform3d' : null;
   }
 
-  /** Accepts transform fields that came from Rust without clearing any unsent changes. */
+  /** Accepts transforms that came from Rust without clearing any unsent changes. */
   acceptTransforms(entity: RuntimeEntity, twoD: boolean, threeD: boolean): void {
-    if (twoD && this.values[0] === true) {
-      this.index = 0;
-      this.readTransform2D(entity);
+    if (twoD) {
+      this.transform2d = entity.hasTransform2d ? transform2DValues(entity.transform2d) : null;
     }
-    if (threeD && this.transform3d !== null) {
-      this.transform3d = transform3DValues(entity.transform3d);
+    if (threeD) {
+      this.transform3d = entity.hasTransform3d ? transform3DValues(entity.transform3d) : null;
     }
   }
 
   /** Finds out if the 2D transform has no change since the last comparison. */
   matchesTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): boolean {
-    const v = this.values;
-    if (v[0] !== hasTransform2d) return false;
+    const old = this.transform2d;
+    if (!old || !hasTransform2d) return !old && !hasTransform2d;
     return (
-      !hasTransform2d ||
-      (v[1] === t.x &&
-        v[2] === t.y &&
-        v[3] === t.rotation &&
-        v[4] === t.scaleX &&
-        v[5] === t.scaleY &&
-        v[6] === t.z)
+      old.x === t.x &&
+      old.y === t.y &&
+      old.rotation === t.rotation &&
+      old.scaleX === t.scaleX &&
+      old.scaleY === t.scaleY &&
+      old.z === t.z
     );
   }
 
@@ -144,15 +153,10 @@ export class EntityValues {
     );
   }
 
-  private readTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): void {
-    this.read(hasTransform2d);
-    if (!hasTransform2d) return;
-    this.read(t.x);
-    this.read(t.y);
-    this.read(t.rotation);
-    this.read(t.scaleX);
-    this.read(t.scaleY);
-    this.read(t.z);
+  private readTransform2D(entity: RuntimeEntity): void {
+    if (this.matchesTransform2D(entity)) return;
+    this.transform2d = entity.hasTransform2d ? transform2DValues(entity.transform2d) : null;
+    this.hasChanged = true;
   }
 
   private readSprite2D(s: Sprite2D | null): void {

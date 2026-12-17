@@ -178,21 +178,13 @@ export class EntitySync {
     // The flush compares the entity again, so it sends each script change that stays.
     this.changedEntities.add(entity);
     if (!twoD && !threeD) return;
-    const had2d = entity.hasTransform2d;
-    const had3d = entity.hasTransform3d;
     setLocalTransforms(entity, {
       transform2d: twoD ? update.transform2d : undefined,
       transform3d: threeD ? update.transform3d : undefined,
     });
     if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
-    // A transform that Rust adds or removes changes the layout of the stored values, so the
-    // flush sends the entity once with the values that Rust already has.
-    values?.acceptTransforms(
-      entity,
-      twoD && had2d === entity.hasTransform2d,
-      threeD && had3d === entity.hasTransform3d,
-    );
+    values?.acceptTransforms(entity, twoD, threeD);
   }
 
   removeEntity(id: number): void {
