@@ -1,6 +1,6 @@
 # Plugin Architecture Guide
 
-Everything in Phi Engine beyond the small ECS core is a **Plugin**. Each subsystem is a plugin. The project loader adds the same plugins to each game.
+Everything in Phi Engine beyond the small ECS core is a **Plugin**. Most subsystems are plugins. The project loader adds the same plugins to each game.
 
 ## The `Plugin` Trait
 
@@ -29,7 +29,7 @@ impl Plugin for MyAwesomePlugin {
 
 ## Engine Plugins
 
-There are no plugin bundles. The project loader (`LoadedProject::build_app`) adds these plugins in this order: `AssetPlugin`, `InputPlugin`, `UiPlugin`, `ScenePlugin`, `AudioPlugin`, `Physics3DPlugin`, `ScriptPlugin`, `AnimationPlugin` and `RenderPlugin`. The live tools (RPC, MCP and netcode) are not plugins.
+There are no plugin bundles. The project loader (`LoadedProject::build_app`) adds these plugins in this order: `AssetPlugin`, `InputPlugin`, `UiPlugin`, `ScenePlugin`, `AudioPlugin`, `Physics3DPlugin`, `ScriptPlugin`, `AnimationPlugin` and `RenderPlugin`. RPC and MCP are not plugins. `phi_net` has `NetServerPlugin`, but the project loader does not add it.
 
 * **`AssetPlugin`**: The shared store for project assets. The project loader adds it before input. It applies completed loads and updates the loading pause in `PreUpdate`.
 * **`InputPlugin`**: The keyboard, mouse and gamepad state, and the actions and axes of the `[input]` map in `phi.toml`.
