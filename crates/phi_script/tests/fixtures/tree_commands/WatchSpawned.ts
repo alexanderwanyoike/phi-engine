@@ -13,7 +13,6 @@ class Watched extends Component {
   }
 }
 
-/** Spawns a watched entity, then reports its tag count, destroy count and update count. */
 export class WatchSpawned extends Component {
   override onStart(): void {
     this.scene.spawn({ name: 'watched', tag: 'watched', components: [{ type: Watched }] });
