@@ -21,6 +21,11 @@ import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean | null;
 
+export interface ChangedTransforms {
+  readonly twoD: boolean;
+  readonly threeD: boolean;
+}
+
 type Transform2DValues = Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>;
 
 function transform2DValues(t: Transform2D): Transform2DValues {
@@ -65,6 +70,13 @@ export class EntityValues {
 
   private incomplete = false;
 
+  private lastTransforms: ChangedTransforms = { twoD: false, threeD: false };
+
+  /** The transforms that the last `update` found changed. A retry counts as a change of both. */
+  get changedTransforms(): ChangedTransforms {
+    return this.lastTransforms;
+  }
+
   update(entity: RuntimeEntity, layers: readonly string[]): EntityChange {
     const {
       textureCamera2d,
@@ -105,6 +117,7 @@ export class EntityValues {
     this.readCharacterBody(characterBody);
 
     this.incomplete = false;
+    this.lastTransforms = { twoD: retry || twoD, threeD: retry || threeD };
     if (retry || this.hasChanged) return 'all';
     if (twoD && threeD) return 'transforms';
     if (twoD) return 'transform2d';
