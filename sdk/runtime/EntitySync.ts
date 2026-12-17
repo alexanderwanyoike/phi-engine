@@ -60,7 +60,7 @@ export class EntitySync {
   /** The keys that the pending sync of each entity changed. */
   private readonly pendingKeys = new Map<RuntimeEntity, Set<DataKey>>();
 
-  /** Entities whose transform changed. flush compares them with the values that Rust has. */
+  /** Entities whose engine data changed. flush compares them with the values that Rust has. */
   readonly changedEntities = new Set<RuntimeEntity>();
 
   /** Entities whose engine data a script got. flush compares them in each phase. */
