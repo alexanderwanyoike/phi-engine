@@ -227,3 +227,19 @@ fn a_script_move_from_a_failed_comparison_stays_after_a_tool_move() {
 
     assert_eq!(x(&app, entity), 5.0);
 }
+
+#[test]
+fn a_tool_move_stays_when_a_comparison_fails_on_other_values() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "BreakComparisonOnSignal");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the comparison did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 3.0);
+}
