@@ -307,6 +307,34 @@ fn the_running_game_updates_names_after_asset_changes() {
     assert!(!paths.contains("assets/sounds/first.ogg"));
 }
 
+#[test]
+fn the_running_game_updates_prefab_names_after_prefab_changes() {
+    const PREFAB: &str = r#"{ "version": 8, "root": { "name": "Room" } }"#;
+    let project = project("prefab_changes");
+    let mut app = start(&project);
+
+    fs::create_dir_all(project.join("prefabs")).unwrap();
+    fs::write(project.join("prefabs/room.pfb"), PREFAB).unwrap();
+    wait_for_names(&mut app, &project, "prefabs/room.pfb");
+
+    fs::create_dir_all(project.join("prefabs/props")).unwrap();
+    let crate_file = project.join("prefabs/props/crate.pfb");
+    fs::write(&crate_file, PREFAB).unwrap();
+    wait_for_names(&mut app, &project, "prefabs/props/crate.pfb");
+
+    fs::rename(&crate_file, project.join("prefabs/props/barrel.pfb")).unwrap();
+    let text = wait_for_names(&mut app, &project, "prefabs/props/barrel.pfb");
+    assert!(!text.contains("prefabs/props/crate.pfb"), "{text}");
+
+    fs::remove_file(project.join("prefabs/room.pfb")).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while names(&project).contains("prefabs/room.pfb") {
+        assert!(Instant::now() < deadline, "{}", names(&project));
+        app.step_frames(1, FRAME);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[path = "../../phi_scene/tests/gltf_fixture/clip_name_model.rs"]
 mod clip_name_model;
 #[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
