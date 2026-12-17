@@ -72,15 +72,17 @@ export class EntityValues {
 
   private lastTransforms: ChangedTransforms = { twoD: false, threeD: false };
 
+  private unsentTransforms: ChangedTransforms = { twoD: false, threeD: false };
+
   /**
-   * A comparison that threw can have stored values that Rust does not have yet. The next `update`
-   * sends the full entity.
+   * The changed transforms that a comparison stored before it threw. Rust does not have them yet,
+   * and the next `update` sends them.
    */
-  get hasUnsentValues(): boolean {
-    return this.incomplete;
+  get incompleteTransforms(): ChangedTransforms | null {
+    return this.incomplete ? this.unsentTransforms : null;
   }
 
-  /** The transforms that the last `update` found changed. A retry counts as a change of both. */
+  /** The transforms that the last `update` found changed, also in the comparisons that threw. */
   get changedTransforms(): ChangedTransforms {
     return this.lastTransforms;
   }
@@ -103,14 +105,20 @@ export class EntityValues {
     if (collider3d) validateColliderLayers(collider3d, 'Collider3D', layers);
     // A failed comparison can leave a partial snapshot. Send the full entity on retry.
     const retry = this.incomplete;
+    if (!retry) this.unsentTransforms = { twoD: false, threeD: false };
     this.incomplete = true;
     this.index = 0;
     this.hasChanged = false;
     this.readTransform2D(entity);
     const twoD = this.hasChanged;
+    this.unsentTransforms = { ...this.unsentTransforms, twoD: this.unsentTransforms.twoD || twoD };
     this.hasChanged = false;
     this.readTransform3D(entity);
     const threeD = this.hasChanged;
+    this.unsentTransforms = {
+      ...this.unsentTransforms,
+      threeD: this.unsentTransforms.threeD || threeD,
+    };
     this.hasChanged = false;
     this.readSprite2D(sprite2d);
     this.readMesh3D(mesh3d);
@@ -125,7 +133,7 @@ export class EntityValues {
     this.readCharacterBody(characterBody);
 
     this.incomplete = false;
-    this.lastTransforms = { twoD: retry || twoD, threeD: retry || threeD };
+    this.lastTransforms = this.unsentTransforms;
     if (retry || this.hasChanged) return 'all';
     if (twoD && threeD) return 'transforms';
     if (twoD) return 'transform2d';

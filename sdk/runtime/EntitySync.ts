@@ -166,16 +166,17 @@ export class EntitySync {
     const entity = this.entities.get(update.id);
     if (!entity || !this.isCurrent(entity)) return;
     const values = this.sharedValues.get(entity.id);
-    const sent = values?.hasUnsentValues
-      ? { twoD: true, threeD: true }
-      : this.pendingTransforms.get(entity);
+    const sent = this.pendingTransforms.get(entity);
+    const stored = values?.incompleteTransforms;
     const twoD =
       update.changed.includes('transform2d') &&
       sent?.twoD !== true &&
+      stored?.twoD !== true &&
       values?.matchesTransform2D(entity) !== false;
     const threeD =
       update.changed.includes('transform3d') &&
       sent?.threeD !== true &&
+      stored?.threeD !== true &&
       values?.matchesTransform3D(entity) !== false;
     // The flush compares the entity again, so it sends each script change that stays.
     this.changedEntities.add(entity);
