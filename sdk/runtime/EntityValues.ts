@@ -207,30 +207,9 @@ export class EntityValues {
     return !hasTransform3d || old.x !== t.x || old.y !== t.y || old.z !== t.z;
   }
 
-  private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
-    const old = this.transform3d;
-    if (!hasTransform3d) {
-      if (old) {
-        this.transform3d = null;
-        this.hasChanged = true;
-      }
-      return;
-    }
-    if (
-      old &&
-      old.x === t.x &&
-      old.y === t.y &&
-      old.z === t.z &&
-      old.rotation.x === t.rotation.x &&
-      old.rotation.y === t.rotation.y &&
-      old.rotation.z === t.rotation.z &&
-      old.rotation.w === t.rotation.w &&
-      old.scaleX === t.scaleX &&
-      old.scaleY === t.scaleY &&
-      old.scaleZ === t.scaleZ
-    )
-      return;
-    this.transform3d = transform3DValues(t);
+  private readTransform3D(entity: RuntimeEntity): void {
+    if (this.matchesTransform3D(entity)) return;
+    this.transform3d = entity.hasTransform3d ? transform3DValues(entity.transform3d) : null;
     this.hasChanged = true;
   }
 
