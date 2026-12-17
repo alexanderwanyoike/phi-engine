@@ -5,7 +5,7 @@ use phi_asset::{
     MemoryReader,
 };
 use phi_core::{App, Entity, Transform2D};
-use phi_scene::{ScriptAttachment, ScriptComponents};
+use phi_scene::{PrefabDocument, PrefabLibrary, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -44,8 +44,21 @@ fn start(component: &str) -> (App, Entity) {
     server.add_loader(Loader);
     let entry =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/asset_state_sdk/index.ts");
+    let room: PrefabDocument = serde_json::from_value(serde_json::json!({
+        "version": 16,
+        "root": {"name": "room", "sprite2d": {"color": {"r": 1, "g": 1, "b": 1, "a": 1}, "emissive": 1,
+            "shape": "quad", "visible": true, "image": "assets/images/missing.png"}}
+    }))
+    .unwrap();
     let mut app = App::new();
     app.insert_resource(server)
+        .insert_resource(
+            PrefabLibrary::new(std::collections::BTreeMap::from([(
+                "prefabs/room.pfb".to_owned(),
+                room,
+            )]))
+            .unwrap(),
+        )
         .add_plugin(AssetPlugin)
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(entry)));
     let entity = app.world.spawn();
