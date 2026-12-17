@@ -30,7 +30,7 @@ class SpawnBadChild extends Component {
       name: 'parent',
       parent: this.entity,
       children: [
-        { name: 'good', components: [{ type: SpawnOnProp, props: { marker: 'marker' } }] },
+        { name: 'good', components: [{ type: SpawnOnProp, props: { marker: 'marker', orphan: 'orphan' } }] },
         { name: 'bad', mesh3d: { shape: 'cone' } },
       ],
     } as unknown as EntityBlueprint;
@@ -45,6 +45,9 @@ class SpawnBadChild extends Component {
     if (this.entity.children.length !== children) {
       throw new Error('the parent kept a child of the refused tree');
     }
+    if (this.scene.findByName('orphan') !== null) {
+      throw new Error('a spawn under the refused tree stayed');
+    }
     this.scene.spawn({ name: 'after', transform3d: {} });
   }
 }
@@ -52,6 +55,10 @@ class SpawnBadChild extends Component {
 class SpawnOnProp extends Component {
   set marker(name: string) {
     this.scene.spawn({ name });
+  }
+
+  set orphan(name: string) {
+    this.scene.spawn({ name, parent: this.scene.findByName('parent') ?? undefined });
   }
 }
 
