@@ -33,6 +33,8 @@ mod quickjs_host;
 mod quit_control;
 mod removed_entities;
 mod scene_change;
+#[cfg(not(target_arch = "wasm32"))]
+mod script_changes;
 mod script_phase;
 mod script_rotation;
 mod script_sounds;
@@ -81,6 +83,8 @@ use crate::page_scripts::PageScripts as ScriptLoader;
 use crate::quickjs_host::QuickJsHost as ScriptHost;
 pub use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
+#[cfg(not(target_arch = "wasm32"))]
+pub use crate::script_changes::ScriptChanges;
 use crate::script_phase::ScriptPhase;
 pub use crate::script_source::ScriptSource;
 use crate::session::ScriptSession;
@@ -168,7 +172,7 @@ impl ScriptRuntime {
     /// Starts a new session when the scripts changed. The entities that the old session
     /// spawned go away.
     pub fn check_hot_reload(&mut self, world: &mut World) {
-        let Some(loaded) = self.scripts.new_host() else {
+        let Some(loaded) = self.scripts.new_host(world) else {
             return;
         };
         match loaded {
