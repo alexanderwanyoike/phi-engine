@@ -20,6 +20,18 @@ import type { RuntimeEntity } from './RuntimeEntity';
 import { engineData } from './internal';
 import { serializeMesh3D, deserializeMesh3D, type MeshWire } from './MeshWire';
 import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
+import { checkOptions } from './checkOptions';
+
+type PointLightOptions = NonNullable<EntityBlueprint['pointLight']>;
+
+const PointLightFields = Object.keys({
+  color: true,
+  intensity: true,
+  radius: true,
+  shadows: true,
+  shadowDepthBias: true,
+  shadowNormalBias: true,
+} satisfies Record<keyof PointLightOptions, true>);
 
 function serializeSpotLight(light: SpotLight) {
   return {
@@ -95,21 +107,17 @@ export function spawnRenderData(
   if (blueprint.textureCamera3d !== undefined)
     data.textureCamera3d = new TextureCamera3D(blueprint.textureCamera3d);
   if (blueprint.viewLayer !== undefined) {
-    const layer = blueprint.viewLayer;
-    if (layer === null || typeof layer !== 'object' || Array.isArray(layer)) {
-      throw new Error(
-        `ViewLayer needs options, such as { name: 'default' }. It got ${JSON.stringify(layer)}.`,
-      );
-    }
-    data.viewLayer = new ViewLayer(layer.name);
+    checkOptions('ViewLayer', blueprint.viewLayer, ['name'], "{ name: 'default' }");
+    data.viewLayer = new ViewLayer(blueprint.viewLayer.name);
   }
-  if (blueprint.sprite2d) {
+  if (blueprint.sprite2d !== undefined) {
     data.sprite2d = new Sprite2D(blueprint.sprite2d);
   }
   if (blueprint.mesh3d !== undefined) {
     data.mesh3d = new Mesh3D(blueprint.mesh3d);
   }
-  if (blueprint.pointLight) {
+  if (blueprint.pointLight !== undefined) {
+    checkOptions('PointLight', blueprint.pointLight, PointLightFields, '{ intensity: 8 }');
     data.pointLight = new PointLight(
       blueprint.pointLight.color,
       blueprint.pointLight.intensity,
@@ -122,7 +130,7 @@ export function spawnRenderData(
       blueprint.pointLight.shadowNormalBias ?? data.pointLight.shadowNormalBias;
   }
 
-  if (blueprint.spotLight) {
+  if (blueprint.spotLight !== undefined) {
     data.spotLight = new SpotLight(blueprint.spotLight);
   }
 }

@@ -4,6 +4,7 @@ import { imageSize } from '../runtime/ImageSizes';
 import { fromSpriteSnapshot } from '../runtime/internal';
 import type { ImageFilter } from './ImageFilter';
 import type { ImageRegion } from './ImageRegion';
+import { checkOptions } from '../runtime/checkOptions';
 
 type SpriteImage = [TextureLink, null][number];
 
@@ -12,6 +13,16 @@ export type Shape2D = 'quad' | 'circle' | 'ring' | 'diamond' | 'triangle';
 export type Sprite2DOptions = Partial<
   Pick<Sprite2D, 'color' | 'emissive' | 'shape' | 'visible' | 'image' | 'region' | 'filter'>
 >;
+
+const OptionFields = Object.keys({
+  color: true,
+  emissive: true,
+  shape: true,
+  visible: true,
+  image: true,
+  region: true,
+  filter: true,
+} satisfies Record<keyof Sprite2DOptions, true>);
 
 function checkRegion(region: ImageRegion, image: unknown, requireReady = true): ImageRegion {
   const rect =
@@ -65,6 +76,7 @@ export class Sprite2D {
   private currentFilter: ImageFilter = 'smooth';
 
   constructor(init?: Sprite2DOptions) {
+    checkOptions('Sprite2D', init, OptionFields, "{ shape: 'circle' }");
     this.color = init?.color ? init.color.clone() : Color.White.clone();
     this.emissive = init?.emissive ?? 1.0;
     this.visible = init?.visible ?? true;

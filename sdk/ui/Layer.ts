@@ -4,6 +4,7 @@ import { wholeNumber } from './wholeNumber';
 import type { Anchor } from './Anchor';
 import type { Element } from './Element';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface LayerOptions {
   /** The point of the screen where the layer stays. The default is `top-left`. */
@@ -21,6 +22,13 @@ export interface LayerOptions {
   visible?: boolean;
 }
 
+const OptionFields = Object.keys({
+  anchor: true,
+  offset: true,
+  order: true,
+  modal: true,
+  visible: true,
+} satisfies Record<keyof LayerOptions, true>);
 /** The root of a tree of elements. Add it to the screen with `this.ui.add()` in a component. */
 export class Layer extends Container {
   private anchorValue: Anchor;
@@ -35,6 +43,7 @@ export class Layer extends Container {
 
   constructor(options: LayerOptions = {}, children: readonly Element[] = []) {
     super('layer', children);
+    checkOptions('Layer', options, OptionFields, "{ anchor: 'center' }");
     this.anchorValue = options.anchor ?? 'top-left';
     this.offsetValue = Layer.finiteOffset(options.offset ?? [0, 0]);
     this.orderValue = wholeNumber('Layer.order', options.order ?? 0);

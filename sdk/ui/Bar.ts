@@ -4,6 +4,7 @@ import { finiteNumber } from './finiteNumber';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface BarOptions {
   /** The filled part, from 0 to 1. The default is 1. */
@@ -18,6 +19,13 @@ export interface BarOptions {
   track?: Color;
 }
 
+const OptionFields = Object.keys({
+  value: true,
+  width: true,
+  height: true,
+  fill: true,
+  track: true,
+} satisfies Record<keyof BarOptions, true>);
 /** A bar that shows a value from 0 to 1, such as the oil of a lantern. Lengths are in UI units. */
 export class Bar extends Element {
   private level: number;
@@ -32,6 +40,7 @@ export class Bar extends Element {
 
   constructor(options: BarOptions = {}) {
     super('bar');
+    checkOptions('Bar', options, OptionFields, '{ value: 0.5 }');
     this.level = finiteNumber('Bar.value', options.value ?? 1);
     this.widthValue = finiteNumber('Bar.width', options.width ?? Theme.barWidth);
     this.heightValue = finiteNumber('Bar.height', options.height ?? Theme.barHeight);

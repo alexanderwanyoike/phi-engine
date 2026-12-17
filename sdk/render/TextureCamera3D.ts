@@ -5,6 +5,7 @@ import type { RenderTextureName } from './RenderTextureName';
 import { TextureCameraState } from './TextureCameraState';
 import type { TextureCamera3DOptions } from './TextureCamera3DOptions';
 import type { ViewLayerSelection } from './ViewLayerSelection';
+import { checkOptions } from '../runtime/checkOptions';
 
 function checkNear(near: number, far: number): number {
   positiveCameraNumber('TextureCamera3D.near', near, 0.1);
@@ -47,6 +48,17 @@ function checkPlane(plane: ClipPlane | null): ClipPlane | null {
   return Object.freeze({ point: Object.freeze(point), normal: Object.freeze(normal) });
 }
 
+const OptionFields = Object.keys({
+  target: true,
+  order: true,
+  active: true,
+  layers: true,
+  fovDegrees: true,
+  near: true,
+  far: true,
+  clear: true,
+  clipPlane: true,
+} satisfies Record<keyof TextureCamera3DOptions, true>);
 /** Draws a 3D view down the entity's local -Z axis into a render texture. */
 export class TextureCamera3D {
   declare private readonly engineDataBrand: void;
@@ -64,6 +76,7 @@ export class TextureCamera3D {
   private plane: ClipPlane | null;
 
   constructor(init: TextureCamera3DOptions) {
+    checkOptions('TextureCamera3D', init, OptionFields, "{ target: 'minimap' }");
     this.state = new TextureCameraState('TextureCamera3D', init);
     this.fov = cameraFov(
       'TextureCamera3D.fovDegrees',

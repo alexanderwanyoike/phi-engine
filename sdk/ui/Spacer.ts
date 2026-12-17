@@ -1,6 +1,7 @@
 import { Element } from './Element';
 import { finiteNumber } from './finiteNumber';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface SpacerOptions {
   /** The length along the direction of the parent, in UI units. The default is 0. */
@@ -9,6 +10,10 @@ export interface SpacerOptions {
   grow?: boolean;
 }
 
+const OptionFields = Object.keys({
+  size: true,
+  grow: true,
+} satisfies Record<keyof SpacerOptions, true>);
 /** Empty space in a row or a column. */
 export class Spacer extends Element {
   private sizeValue: number;
@@ -17,6 +22,7 @@ export class Spacer extends Element {
 
   constructor(options: SpacerOptions = {}) {
     super('spacer');
+    checkOptions('Spacer', options, OptionFields, '{ grow: true }');
     this.sizeValue = finiteNumber('Spacer.size', options.size ?? 0);
     this.growValue = options.grow ?? false;
   }
