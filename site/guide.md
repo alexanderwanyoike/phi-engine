@@ -184,10 +184,6 @@ cargo run -p phi_cli -- run examples/lampwarden --screenshot lampwarden.png --fr
 
 The image uses the window size in `phi.toml`. Add `--size 1920x1080` to save the image at a different size.
 
-::: warning Check the display scale
-The limit for a window is also 2048 physical pixels. The display scale changes the number of physical pixels. At 200% scale, a 1280 by 800 window needs 2560 by 1600 physical pixels. Phi can stop if the window is larger than the limit.
-:::
-
 ## Make a new project
 
 Install the `phi` command from your copy of the repository. Do this again after you update the repository. Then `phi --version` shows the version that you installed.
@@ -206,14 +202,10 @@ phi new my-game --template 3d
 
 The new project is a normal project with its own lint, format and type checks. It does not depend on the place of the repository. If `yarn` is not on PATH, `phi new` says how to install it with Node.js and `npm install --global yarn`.
 
-::: warning The SDK package is not on npm yet
-The project asks for the `phi-engine` package. Until that package is on npm, link the SDK from your copy of the repository, then run the game:
+Then install the packages of the project and run the game. Yarn gets the `phi-engine` SDK package from npm.
 
 ```bash
 cd my-game
-yarn add phi-engine@file:/path/to/phi-engine/sdk
+yarn install
 phi run .
 ```
-
-Change `/path/to/phi-engine` to the place of your copy.
-:::
