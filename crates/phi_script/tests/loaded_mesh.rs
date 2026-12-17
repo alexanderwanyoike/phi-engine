@@ -198,3 +198,23 @@ fn scripts_reject_an_invalid_mesh_source_or_alpha_mode_at_the_call() {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     assert_eq!(runtime.last_error(), None);
 }
+
+#[test]
+fn sdk_option_objects_refuse_a_misspelt_option_or_null() {
+    let mut app = App::new();
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/option_errors/index.ts");
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)));
+    let entity = app.world.spawn();
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: "OptionErrors".to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    app.step_frames(1, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.last_error(), None);
+}
