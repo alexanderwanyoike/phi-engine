@@ -398,7 +398,7 @@ const mesh = new Mesh3D({
 mesh.alphaMode = "blend";
 ```
 
-The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
+The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call. An unknown shape or alpha mode, a path that does not name one glTF primitive, and a `Mesh3D` with both a `shape` and a `mesh` throw an error at the call. The error names the property and gives a valid example.
 
 The `baseColorTexture` and `emissiveTexture` properties take a `MaterialTexture` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
