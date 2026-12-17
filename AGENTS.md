@@ -23,7 +23,7 @@ Always keep these docs in sync when changing architecture or APIs:
 - `docs/RELEASING.md`: how to make a release.
 - `docs/MCP_SPEC.md` — JSON-RPC 2.0 MCP tool definitions and schemas
 - `docs/NETCODE.md` — Socket protocol for LAN, dedicated servers, and WASM clients
-- [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656): the only source for the plan, status and next tasks. Do not use `docs/ROADMAP.md` to plan work.
+- [Phi Project in Notion](https://app.notion.com/p/429b86307d1c8172b171d280de39d656): the only source for the plan, status and next tasks.
 - `docs/adr/` — Architecture Decision Records (add a new numbered ADR for major design decisions)
 
 ## Crate Dependency Rules (Strict Acyclic Graph)
