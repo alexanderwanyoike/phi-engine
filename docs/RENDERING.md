@@ -1039,6 +1039,6 @@ The choice applies to 2D and 3D. The `[post_process]` table in `phi.toml` overri
 Full writes linear HDR light into its scene buffer before the bloom and color-grading passes. Standard applies the tone map in the scene shader. The levels share the frame description and the scene-shading functions:
 
 1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, scene-selected tone mapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in and glTF meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point and spot lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
-2. **Future — Optional `RayTracingPlugin`**:
+2. **Future: optional `RayTracingPlugin`**
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!

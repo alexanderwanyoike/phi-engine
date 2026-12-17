@@ -25,7 +25,7 @@ impl Plugin for MyAwesomePlugin {
 
 ## Why the Core Kernel Is *Not* a Plugin
 
-`phi_core` (`App`, `World`, `Entity`, `Time`, `Stage`, and the `Plugin` trait itself) is the **non-plugin kernel** — the tiny host that everything else plugs into. Making the kernel itself a plugin would add indirection without benefit; keeping it small means every optional capability cleanly extends it via `app.add_plugin(...)`.
+`phi_core` (`App`, `World`, `Entity`, `Time`, `Stage`, and the `Plugin` trait itself) is the **non-plugin kernel**. It is the small host that everything else plugs into. Making the kernel itself a plugin would add indirection without benefit; keeping it small means every optional capability cleanly extends it via `app.add_plugin(...)`.
 
 ## Engine Plugins
 
