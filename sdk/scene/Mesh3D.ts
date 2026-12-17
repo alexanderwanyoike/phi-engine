@@ -7,6 +7,7 @@ import type { MeshPath } from '../assets/MeshPath';
 import { checkMeshPath } from '../assets/checkMeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
+import { checkOptions } from '../runtime/checkOptions';
 
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
@@ -15,6 +16,23 @@ export type AlphaMode = 'opaque' | 'mask' | 'blend';
 const Shapes: readonly unknown[] = ['cube', 'sphere', 'plane', 'cylinder', 'pyramid'];
 
 const AlphaModes: readonly unknown[] = ['opaque', 'mask', 'blend'];
+
+const OptionFields = Object.keys({
+  shape: true,
+  mesh: true,
+  albedo: true,
+  metallic: true,
+  roughness: true,
+  emissive: true,
+  emissiveStrength: true,
+  alphaMode: true,
+  alphaCutoff: true,
+  doubleSided: true,
+  visible: true,
+  baseColorTexture: true,
+  emissiveTexture: true,
+  textureMapping: true,
+} satisfies Record<keyof Mesh3DOptions, true>);
 
 function checkShape(value: unknown): MeshShape3D {
   if (!Shapes.includes(value)) {
@@ -153,6 +171,7 @@ export class Mesh3D {
   public visible: boolean;
 
   constructor(init?: Mesh3DOptions) {
+    checkOptions('Mesh3D', init, OptionFields, "{ shape: 'sphere' }");
     const { mesh, shape } = init ?? {};
     if (mesh !== undefined && shape !== undefined) {
       throw new Error(
