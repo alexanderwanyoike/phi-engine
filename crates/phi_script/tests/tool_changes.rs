@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use phi_core::{App, Entity, Name, Tag, Transform2D};
+use phi_core::{App, Color, Entity, Name, Tag, Transform2D};
 use phi_input::InputPlugin;
-use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> App {
@@ -142,5 +142,72 @@ fn scripts_see_a_tool_change_to_an_entity_that_they_spawned() {
     assert_eq!(
         app.world.get_component::<Transform2D>(follower).unwrap().z,
         4.0
+    );
+}
+
+#[test]
+fn a_tool_that_removes_a_transform_keeps_its_other_changes() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "Idle");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+
+    let red = Color::rgb(1.0, 0.0, 0.0);
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = red;
+    app.world.remove_component::<Transform2D>(entity);
+    run(&mut app);
+
+    assert_eq!(
+        app.world.get_component::<Sprite2D>(entity).unwrap().color,
+        red
+    );
+}
+
+#[test]
+fn a_failed_sprite_change_does_not_undo_a_tool_move() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "RecolourAndThrowOnSignal");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, entity).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the script step did not fail");
+
+    set_x(&mut app, entity, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, entity), 3.0);
+    assert_eq!(
+        app.world.get_component::<Sprite2D>(entity).unwrap().color,
+        Color::rgb(0.0, 0.0, 0.0)
+    );
+}
+
+#[test]
+fn a_sprite_change_from_a_failed_flush_does_not_undo_a_tool_move() {
+    let mut app = start();
+    let recoloured = add_scripted(&mut app, "RecolourOnSignal");
+    app.world.insert_component(recoloured, Sprite2D::default());
+    let breaker = add_scripted(&mut app, "BreakComparisonOnSignal");
+    app.world.insert_component(breaker, Sprite2D::default());
+    run(&mut app);
+    transform(&mut app, recoloured).z = 1.0;
+    transform(&mut app, breaker).z = 1.0;
+    app.step_frames(1, 1.0 / 60.0);
+    assert!(last_error(&app).is_some(), "the flush did not fail");
+
+    set_x(&mut app, recoloured, 3.0);
+    app.step_frames(2, 1.0 / 60.0);
+
+    assert_eq!(x(&app, recoloured), 3.0);
+    assert_eq!(
+        app.world
+            .get_component::<Sprite2D>(recoloured)
+            .unwrap()
+            .color,
+        Color::rgb(0.0, 0.0, 0.0)
     );
 }
