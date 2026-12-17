@@ -65,6 +65,19 @@ export class OptionErrors extends Component {
       const nullBlueprint = { transform3d: {}, [key]: null } as unknown as EntityBlueprint;
       rejects(() => this.scene.spawn(nullBlueprint), [nullWords]);
     }
+    const character = { transform3d: {}, collider3d: {}, characterBody: { safeMargn: 1 } } as unknown as EntityBlueprint;
+    rejects(() => this.scene.spawn(character), ['CharacterBody3D', "'safeMargn'", "Did you mean 'safeMargin'"]);
+    const noCharacter = { transform3d: {}, collider3d: {}, characterBody: null } as unknown as EntityBlueprint;
+    rejects(() => this.scene.spawn(noCharacter), ['CharacterBody3D needs options']);
+    for (const [name, make] of [
+      ['Row', (o: never, c: Text[]) => new Row(o, c)],
+      ['Column', (o: never, c: Text[]) => new Column(o, c)],
+      ['Layer', (o: never, c: Text[]) => new Layer(o, c)],
+    ] as const) {
+      const child = new Text('Oil');
+      rejects(() => make({ paddng: 4 } as never, [child]), [name, "'paddng'"]);
+      new Row({}, [child]);
+    }
   }
 }
 registerComponents({ OptionErrors });
