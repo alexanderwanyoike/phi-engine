@@ -72,6 +72,14 @@ export class EntityValues {
 
   private lastTransforms: ChangedTransforms = { twoD: false, threeD: false };
 
+  /**
+   * A comparison that threw can have stored values that Rust does not have yet. The next `update`
+   * sends the full entity.
+   */
+  get hasUnsentValues(): boolean {
+    return this.incomplete;
+  }
+
   /** The transforms that the last `update` found changed. A retry counts as a change of both. */
   get changedTransforms(): ChangedTransforms {
     return this.lastTransforms;

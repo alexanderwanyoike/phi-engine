@@ -166,7 +166,9 @@ export class EntitySync {
     const entity = this.entities.get(update.id);
     if (!entity || !this.isCurrent(entity)) return;
     const values = this.sharedValues.get(entity.id);
-    const sent = this.pendingTransforms.get(entity);
+    const sent = values?.hasUnsentValues
+      ? { twoD: true, threeD: true }
+      : this.pendingTransforms.get(entity);
     const twoD =
       update.changed.includes('transform2d') &&
       sent?.twoD !== true &&
