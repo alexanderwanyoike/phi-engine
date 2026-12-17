@@ -30,7 +30,13 @@ import {
 import { assetBridge } from './AssetBridge';
 import { setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
-import type { WireEntity, WirePrefabNode, SpawnCommand, TreeCommand } from './StepInputWire';
+import {
+  spawnIds,
+  type WireEntity,
+  type WirePrefabNode,
+  type SpawnCommand,
+  type TreeCommand,
+} from './StepInputWire';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
@@ -94,11 +100,9 @@ export class RuntimeWorld implements EntityWorld {
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
     const prepared = prepareBlueprintTransforms(blueprint);
     const entities: RuntimeEntity[] = [];
-    const spawnCount = this.pendingSpawns.length;
     try {
       return this.spawnOne(prepared, blueprint.parent ?? null, entities);
     } catch (error) {
-      this.pendingSpawns.length = spawnCount;
       this.removePartialTree(entities);
       throw error;
     }
@@ -170,6 +174,10 @@ export class RuntimeWorld implements EntityWorld {
   }
 
   private removePartialTree(entities: RuntimeEntity[]): void {
+    const ids = new Set(entities.map((entity) => entity.id));
+    this.pendingSpawns = this.pendingSpawns.filter(
+      (command) => !spawnIds(command).some((id) => ids.has(id)),
+    );
     for (const entity of entities.reverse()) {
       entity[setEntityParent](null);
       this.sync.removeEntity(entity.id);
