@@ -2,6 +2,7 @@ import { registerComponents } from "phi-engine/scene";
 import { BreakComparisonOnSignal } from "./BreakComparisonOnSignal";
 import { Idle } from "./Idle";
 import { KeepAtZero } from "./KeepAtZero";
+import { MoveAndBreakOnSignal } from "./MoveAndBreakOnSignal";
 import { RecolourAndThrowOnSignal } from "./RecolourAndThrowOnSignal";
 import { RecolourOnSignal } from "./RecolourOnSignal";
 import { SetYToSeven } from "./SetYToSeven";
@@ -13,6 +14,7 @@ registerComponents({
   BreakComparisonOnSignal,
   Idle,
   KeepAtZero,
+  MoveAndBreakOnSignal,
   RecolourAndThrowOnSignal,
   RecolourOnSignal,
   SetYToSeven,
