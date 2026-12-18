@@ -71,3 +71,17 @@ fn a_turning_emitter_blends_its_rotation_for_each_spawn() {
         assert!((angle - expected).abs() < 1e-3, "{degrees:?}");
     }
 }
+
+fn rate_per_unit_count(space: &str) -> usize {
+    let mut app = moving_emitter(json!({ "space": space, "rate_per_unit": 2 }));
+    for _ in 0..4 {
+        move_and_step(&mut app, Vec3::new(0.0, 3.0, 0.0));
+    }
+    app.emitter(0).store().len()
+}
+
+#[test]
+fn rate_per_unit_spawns_particles_for_each_unit_moved() {
+    assert_eq!(rate_per_unit_count("world"), 24);
+    assert_eq!(rate_per_unit_count("local"), 24);
+}
