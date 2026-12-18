@@ -69,8 +69,8 @@ fn rust_refuses_a_spawn_with_an_unknown_emitter() {
     let mut app = start(&[("Wraith", WRAITH_INK, &["BadEmitterSpawner"])]);
     app.step_frames(1, DT);
     let error = script_error(&app).unwrap_or_default();
-    let expected =
-        "Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?";
+    let expected = "script spawn -1 particles: Particles of assets/effects/wraith-ink.vfx has no \
+                    emitter 'trial'. Did you mean 'trail'?";
     assert!(error.contains(expected), "{error}");
     assert!(app
         .world
