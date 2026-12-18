@@ -134,7 +134,11 @@ impl ParticlePass {
         if prepared.is_empty() {
             return Ok(prepared);
         }
-        self.write_instances(device, queue, &frame.particles.draws.instances);
+        self.write_instances(
+            device,
+            queue,
+            &[&frame.particles.draws.instances, &prepared.copies],
+        );
         self.write_uniforms(device, queue, &prepared.uniform_bytes());
         let keys = || {
             prepared
@@ -250,17 +254,23 @@ impl ParticlePass {
         true
     }
 
+    /// Writes the parts one after the other.
     fn write_instances(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        instances: &[ParticleInstance],
+        parts: &[&[ParticleInstance]],
     ) {
+        let count = parts.iter().map(|part| part.len()).sum::<usize>();
         let capacity = self.instances.size() as usize / size_of::<ParticleInstance>();
-        if instances.len() > capacity {
-            self.instances = instance_buffer(device, instances.len().next_power_of_two());
+        if count > capacity {
+            self.instances = instance_buffer(device, count.next_power_of_two());
         }
-        queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(instances));
+        let mut offset = 0;
+        for part in parts {
+            queue.write_buffer(&self.instances, offset, bytemuck::cast_slice(part));
+            offset += size_of_val(*part) as wgpu::BufferAddress;
+        }
     }
 
     fn write_uniforms(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) {

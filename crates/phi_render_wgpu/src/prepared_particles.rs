@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use phi_core::Entity;
 use phi_render::{FrameDesc, ViewCamera};
+use phi_scene::ParticleInstance;
 
 use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
 
@@ -11,6 +12,9 @@ use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
 pub(crate) struct PreparedParticles {
     pub(crate) main: ParticleBatch,
     pub(crate) textures: HashMap<Entity, ParticleBatch>,
+    /// The alpha particles of the texture views, sorted for each view. They go after the frame
+    /// instances in the instance buffer.
+    pub(crate) copies: Vec<ParticleInstance>,
 }
 
 impl PreparedParticles {
@@ -18,13 +22,18 @@ impl PreparedParticles {
         let mut prepared = Self {
             main: ParticleBatch::new(&frame.particles, &frame.camera_3d),
             textures: HashMap::new(),
+            copies: Vec::new(),
         };
         let mut slot = prepared.main.uniforms.len();
         for view in &frame.views {
             let ViewCamera::ThreeD(camera) = view.camera else {
                 continue;
             };
-            let mut batch = ParticleBatch::new(&frame.particles, &camera.camera);
+            let mut batch = ParticleBatch::for_texture_view(
+                &frame.particles,
+                &camera.camera,
+                &mut prepared.copies,
+            );
             batch.first_slot = slot;
             slot += batch.uniforms.len();
             prepared.textures.insert(view.entity, batch);
