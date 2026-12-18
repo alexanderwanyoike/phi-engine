@@ -38,7 +38,16 @@ impl FrameDesc {
         transform_3d: TransformLookup<GlobalTransform3D>,
     ) -> Self {
         let camera_2d = resource_or_default::<Camera2D>(world);
-        let camera_3d = resource_or_default::<Camera3D>(world);
+        let camera = resource_or_default::<Camera3D>(world);
+        let camera_3d = Camera3DDesc {
+            position: camera.position,
+            target: camera.target,
+            up: camera.up,
+            fov_y_degrees: camera.fov_y_degrees,
+            near: camera.near,
+            far: camera.far,
+            layer_mask: camera.layers,
+        };
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (mut meshes, joint_matrices) = meshes(world, transform_3d, &assets);
@@ -60,15 +69,7 @@ impl FrameDesc {
                 clear_color: camera_2d.clear_color,
                 layer_mask: camera_2d.layers,
             },
-            camera_3d: Camera3DDesc {
-                position: camera_3d.position,
-                target: camera_3d.target,
-                up: camera_3d.up,
-                fov_y_degrees: camera_3d.fov_y_degrees,
-                near: camera_3d.near,
-                far: camera_3d.far,
-                layer_mask: camera_3d.layers,
-            },
+            camera_3d,
             views,
             skipped_views,
             texture_entity_names,
@@ -94,6 +95,7 @@ impl FrameDesc {
                     .get_resource::<ParticleDraws>()
                     .cloned()
                     .unwrap_or_default(),
+                &camera_3d,
             ),
             ui: ui(world),
             debug_lines: world
@@ -400,7 +402,8 @@ pub(crate) fn extract_frame(world: &mut World, extract: fn(&World) -> FrameDesc)
     let draws = world.remove_resource::<ParticleDraws>();
     let mut frame = extract(world);
     if let Some(draws) = draws {
-        frame.particles = std::mem::take(&mut frame.particles).with_draws(world, draws);
+        frame.particles =
+            std::mem::take(&mut frame.particles).with_draws(world, draws, &frame.camera_3d);
     }
     world.insert_resource(frame);
 }
