@@ -6,11 +6,27 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetPlugin, AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name};
-use phi_scene::{ParticleEffect, Particles, ScenePlugin};
+use phi_scene::{
+    apply_scene_command, EmitterStatus, ParticleEffect, Particles, ParticlesState, SceneCommand,
+    ScenePlugin, SetParticlesArgs,
+};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
+
+/// Keeps the script id of the gate, and runs `body` only in the update phase.
+const GATE_STEP: &str = r"
+let gate = null;
+let step = 0;
+globalThis.__phiStep = (json) => {
+  const payload = JSON.parse(json);
+  gate ??= payload.new_entities.find((entity) => entity.name === 'gate')?.id ?? null;
+  if (payload.phase !== 'update') return '[]';
+  step += 1;
+  return JSON.stringify(commands(payload));
+};
+";
 
 /// An app with the entity `gate`, which plays the loaded effect `SPARKS`, and the script.
 fn start(test: &str, script: &str) -> (App, Entity) {
@@ -80,4 +96,57 @@ globalThis.__phiStep = (json) => {
     app.tick(0.0);
     assert_eq!(last_error(&app), None);
     assert_eq!(reports(&app), vec![sparks_state(true, false, true, 0)]);
+}
+
+#[test]
+fn the_scripts_get_the_particles_of_an_entity_only_when_they_change() {
+    let script = format!(
+        "{GATE_STEP}
+const commands = (payload) => [{{
+  op: 'spawn', local_id: -step,
+  name: JSON.stringify(payload.particles_updates.map(({{ id, particles }}) =>
+    ({{ gate: id === gate, particles }}))),
+}}];"
+    );
+    let (mut app, gate) = start("particles_updates", &script);
+    app.tick(0.0);
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::SetParticles(SetParticlesArgs {
+            id: gate.to_u64(),
+            playing: Some(false),
+            ..SetParticlesArgs::default()
+        }),
+    )
+    .unwrap();
+    app.tick(0.0);
+    app.tick(0.0);
+    app.world.insert_component(
+        gate,
+        ParticlesState {
+            playing: false,
+            finished: true,
+            emitters: vec![EmitterStatus {
+                name: "sparks".to_owned(),
+                emitting: true,
+                count: 3,
+            }],
+            error: None,
+        },
+    );
+    app.tick(0.0);
+    app.world.remove_component::<Particles>(gate);
+    app.tick(0.0);
+    assert_eq!(last_error(&app), None);
+    let update = |particles: Value| json!([{ "gate": true, "particles": particles }]);
+    assert_eq!(
+        reports(&app),
+        vec![
+            json!([]),
+            update(sparks_state(false, false, true, 0)),
+            json!([]),
+            update(sparks_state(false, true, true, 3)),
+            update(Value::Null),
+        ]
+    );
 }
