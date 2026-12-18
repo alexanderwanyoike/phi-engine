@@ -19,6 +19,16 @@ export interface ParticlesUpdateWire {
   particles: ParticlesWire | null;
 }
 
+/** The `particles` field of a scene file. */
+export interface SpawnParticlesWire {
+  effect: string;
+  playing?: boolean;
+  seed?: number;
+  tint?: [number, number, number, number];
+  despawn_when_done?: boolean;
+  emitters?: Record<string, Record<string, unknown>>;
+}
+
 export interface SetParticlesWire {
   id: number;
   playing?: boolean;
