@@ -47,7 +47,7 @@ done
 install_dir="$work/home/.phi/bin"
 run_install() {
   set +e
-  PHI_DOWNLOAD_URL="http://127.0.0.1:$port" PHI_INSTALL_DIR="$install_dir" sh "$work/staged/install.sh" > "$work/out.txt" 2>&1
+  PHI_DOWNLOAD_URL="${1:-http://127.0.0.1:$port}" PHI_INSTALL_DIR="$install_dir" sh "$work/staged/install.sh" > "$work/out.txt" 2>&1
   status=$?
   set -e
 }
@@ -79,6 +79,34 @@ run_install
 check test "$status" = 1
 check grep -q "sha256.sum has no line for $archive" "$work/out.txt"
 write_checksums
+
+description='an HTTP address that is not the local server stops the install'
+run_install 'http://localhost:@example.com'
+check test "$status" = 1
+check grep -q 'The download address must use HTTPS' "$work/out.txt"
+
+description='a damaged archive with a correct checksum stops the install with exit code 1'
+cp "$work/release/$archive" "$work/good.tar.gz"
+printf 'not an archive' > "$work/release/$archive"
+write_checksums
+run_install
+check test "$status" = 1
+check grep -q "phi install: error: $archive is not a valid archive" "$work/out.txt"
+check test "$(sha256 "$install_dir/phi")" = "$before"
+mv "$work/good.tar.gz" "$work/release/$archive"
+write_checksums
+
+description='a system with no SHA-256 tool stops the install'
+mkdir -p "$work/tools"
+for tool in uname ldd head awk curl mktemp rm mkdir tar gzip find cp mv chmod cut tr basename sysctl; do
+  if command -v "$tool" >/dev/null 2>&1; then ln -sf "$(command -v "$tool")" "$work/tools/$tool"; fi
+done
+set +e
+PATH="$work/tools" PHI_DOWNLOAD_URL="http://127.0.0.1:$port" PHI_INSTALL_DIR="$install_dir" "$(command -v sh)" "$work/staged/install.sh" > "$work/out.txt" 2>&1
+status=$?
+set -e
+check test "$status" = 1
+check grep -q 'The installer needs sha256sum or shasum' "$work/out.txt"
 
 if [ "$(uname -s)" = Linux ]; then
   description='an older glibc than the build stops the install'
