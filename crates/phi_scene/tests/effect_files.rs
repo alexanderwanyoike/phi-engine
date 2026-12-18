@@ -6,8 +6,11 @@ use std::time::Duration;
 
 use phi_asset::{AssetError, AssetKind, AssetPath, AssetServer, MemoryReader, WaitError};
 use phi_core::App;
-use phi_scene::{ParticleEffect, ScenePlugin};
+use phi_scene::{EmitterDesc, ParticleEffect, ScenePlugin};
 use serde_json::{json, Value};
+
+#[path = "effect_files/emitter_fields.rs"]
+mod emitter_fields;
 
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
 
@@ -28,6 +31,18 @@ fn load_effect(path: &str, file: &Value) -> Result<Arc<ParticleEffect>, AssetErr
         Err(WaitError::Failed(error)) => Err(error),
         Err(error) => panic!("{path} did not load: {error}"),
     }
+}
+
+/// Loads one emitter named `sparks` with a lifetime of 1 and the given fields.
+fn load_emitter(fields: Value) -> EmitterDesc {
+    let mut emitter = json!({ "name": "sparks", "lifetime": 1 });
+    emitter
+        .as_object_mut()
+        .unwrap()
+        .extend(fields.as_object().unwrap().clone());
+    let effect = load_effect(SPARKS, &json!({ "emitters": [emitter] }))
+        .unwrap_or_else(|error| panic!("the emitter must load: {error}"));
+    effect.emitters()[0].clone()
 }
 
 /// Gives the message that the user sees: the file and the cause of the parse error.
