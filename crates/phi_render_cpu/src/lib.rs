@@ -16,6 +16,7 @@ mod post_process;
 mod rasterizer;
 mod scene_2d;
 mod scene_3d;
+mod shape_sdf;
 mod sprite_placement;
 mod ui_image;
 mod ui_pass;

@@ -10,6 +10,7 @@ use crate::{
     hdr_image::HdrImage,
     image_sprite,
     paths::{polygon, rounded_rect},
+    shape_sdf::{shape_distance, smoothstep},
     sprite_placement::SpritePlacement,
     CpuRenderError,
 };
@@ -91,7 +92,8 @@ fn draw_sprite(
             if quad_edge > 1.0 {
                 continue;
             }
-            let d = distance(sprite.shape, p);
+            // The sprite shader's SDF is used only for its emissive halo and core.
+            let d = shape_distance(sprite.shape, p);
             let inside = mask.data()[(y * width + x) as usize] as f32 / 255.0;
             // Mask coverage comes from tiny-skia; the local, shader-defined halo and hot core
             // preserve the luminous sprite appearance before the shared bloom curve.
@@ -135,32 +137,4 @@ fn shape_path(shape: Shape2D) -> Option<Path> {
             polygon(&[(-2.0 * h, 0.0), (h, side), (h, -side)])
         }
     }
-}
-
-// The sprite shader's SDF is used only for its emissive halo and core.
-fn distance(shape: Shape2D, p: Vec2) -> f32 {
-    match shape {
-        Shape2D::Quad => {
-            let q = p.abs() - Vec2::splat(0.82 - 0.16);
-            q.max(Vec2::ZERO).length() + q.max_element().min(0.0) - 0.16
-        }
-        Shape2D::Circle => p.length() - 0.82,
-        Shape2D::Ring => (p.length() - 0.68).abs() - 0.11,
-        Shape2D::Diamond => (p.x.abs() + p.y.abs()) * FRAC_1_SQRT_2 - 0.58,
-        Shape2D::Triangle => {
-            let k = 3.0_f32.sqrt();
-            let p = p * 1.05;
-            let mut q = Vec2::new(p.y.abs() - 0.72, -p.x + 0.72 / k);
-            if q.x + k * q.y > 0.0 {
-                q = Vec2::new(q.x - k * q.y, -k * q.x - q.y) * 0.5;
-            }
-            q.x -= q.x.clamp(-1.44, 0.0);
-            -q.length() * q.y.signum()
-        }
-    }
-}
-
-fn smoothstep(a: f32, b: f32, value: f32) -> f32 {
-    let t = ((value - a) / (b - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
