@@ -349,6 +349,40 @@ jobs:
     if: needs.changes.outputs.release == 'true'
     uses: ./.github/workflows/release-dry-run.yml
 
+  # The installers run on clean user computers, so they are tested on each system.
+  installers:
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the shell scripts
+        if: runner.os == 'Linux'
+        run: shellcheck scripts/install/install.sh scripts/install/stage.sh scripts/install/tests/test-install.sh
+      - name: Check the PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer -Path scripts/install -Recurse
+          $issues | Format-Table -AutoSize
+          if ($issues) { exit 1 }
+      - name: Test install.sh
+        if: runner.os != 'Windows'
+        run: scripts/install/tests/test-install.sh
+      - name: Test install.ps1 with Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: scripts/install/tests/test-install.ps1
+      - name: Test install.ps1 with PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/install/tests/test-install.ps1
+
   # GitHub counts a skipped required check as passed, so this job must check each result.
   ci-result:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
@@ -357,7 +391,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
-    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run]
+    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run, installers]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -378,6 +412,7 @@ jobs:
           NPM_PACKAGE: ${{ needs.npm-package.result }}
           RELEASE: ${{ needs.changes.outputs.release }}
           RELEASE_DRY_RUN: ${{ needs.release-dry-run.result }}
+          INSTALLERS: ${{ needs.installers.result }}
           ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           # This also finds a failure in a job that does not have an expected result below.
@@ -411,8 +446,14 @@ jobs:
           expect release-build "$BUILD" "$full_job"
           expect npm-package "$NPM_PACKAGE" "$full_job"
           case "$RELEASE" in
-            true) expect release-dry-run "$RELEASE_DRY_RUN" success ;;
-            false) expect release-dry-run "$RELEASE_DRY_RUN" skipped ;;
+            true)
+              expect release-dry-run "$RELEASE_DRY_RUN" success
+              expect installers "$INSTALLERS" success
+              ;;
+            false)
+              expect release-dry-run "$RELEASE_DRY_RUN" skipped
+              expect installers "$INSTALLERS" skipped
+              ;;
             *) echo "::error::The release file change result is missing."; exit 1 ;;
           esac
 
