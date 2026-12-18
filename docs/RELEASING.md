@@ -40,16 +40,16 @@ The tag must be `v` and the version in `sdk/package.json` and `Cargo.toml`. The 
 1. `plan` (dist) and `custom-web-engine`. `web-engine.yml` builds the engine files one time.
 2. `build-local-artifacts` builds `phi` with the engine files on each target.
 3. `build-global-artifacts` makes `sha256.sum` and the installers. At the same time, two more jobs run:
-   - `custom-release-checks` runs `release-checks.yml`. It stops the release if the tag does not agree with the version in `sdk/package.json` or in `Cargo.toml`, or if the tagged commit is not on `main`. It also runs `yarn format:check`, `yarn typecheck` and `yarn lint`.
+   - `custom-release-checks` runs `release-checks.yml`. It stops the release if the tag does not agree with the version in `sdk/package.json` or in `Cargo.toml`. It also stops the release if the tagged commit is not on `main`. It also runs `yarn format:check`, `yarn typecheck` and `yarn lint`.
    - `custom-install-test` runs `install-test.yml` on the five targets.
 4. `host` runs only when the release checks and the install test pass.
-5. `custom-publish-npm` runs `publish-npm.yml`, which runs `npm publish` in `sdk/`.
+5. `custom-publish-npm` runs `publish-npm.yml`. It first makes sure that the run has the global release files. Then it runs `npm publish` in `sdk/`.
 6. `announce` makes the GitHub release with the files and their [attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).
-7. `custom-install-smoke` runs `install-smoke.yml`. It installs with the real one-line command and the SDK from npm on Linux, macOS and Windows. It cannot stop the release, but a failure shows a problem that users have.
+7. `custom-install-smoke` runs `install-smoke.yml`. It installs with the real one-line command and the SDK from npm on Linux, macOS and Windows. It cannot stop the release, but a failure shows a problem that users have. It does not run for a prerelease, because `latest/download` never gives a prerelease.
 
-The release checks and the install test are global artifacts jobs, because `host` checks their results. A failed host job does not stop the dist `announce` job.
+The release checks and the install test are global artifacts jobs, because `host` checks their results. A failed custom host job does not stop the dist `announce` job.
 
-The dist `host` job also runs when the jobs before it are skipped. Thus, if `custom-web-engine` or `build-local-artifacts` fails, `announce` can make a GitHub release with no files. If this occurs, delete that release at once with `gh release delete vX.Y.Z`, because `latest/download/install.sh` gives the newest release.
+The dist `host` job also runs when the jobs before it are skipped. For example, a failed `custom-web-engine` makes the builds skipped. So `publish-npm.yml` needs the `artifacts-build-global` artifact, which only a run with the builds has. Without it, the npm publish fails, and `announce` does not run. A prerelease skips `custom-publish-npm`, so this check does not protect a prerelease.
 
 npm checks the name of the calling workflow, so the trusted publisher names `release.yml`. The `custom-publish-npm` job in `release.yml` and the job in `publish-npm.yml` both have the `id-token: write` permission that trusted publishing needs.
 
@@ -69,7 +69,7 @@ Then make sure that GitHub has the release page:
 gh release view vX.Y.Z
 ```
 
-If a job fails before `custom-publish-npm`, npm has nothing. If GitHub shows a release with no files, delete it (see step 3). Then delete the tag, fix the problem on `dev`, and tag the new merge commit with the same version.
+If a job fails before `npm publish`, npm and GitHub have nothing. Delete the tag, fix the problem on `dev`, and tag the new merge commit with the same version.
 
 If `custom-publish-npm` passed and `announce` failed, npm has the version and GitHub has no release. Use "Re-run failed jobs" on the workflow run. Do not use "Re-run all jobs", because the npm publish fails when npm already has the version.
 
