@@ -4,25 +4,46 @@ name: Install test
 # The release dry run calls it, and the release calls it again at the tag (docs/RELEASING.md).
 on:
   workflow_call:
+    inputs:
+      # dist gives its plan to each custom job. The test does not read it.
+      plan:
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
-  pack-sdk:
+  # The release runs this test before its global job, so the test makes sha256.sum and the
+  # installers from the local builds, with the same stage.sh as the release.
+  prepare:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: artifacts-build-local-*
+          path: release/
+          merge-multiple: true
+      - name: Make sha256.sum and the installers
+        working-directory: release
+        run: |
+          sha256sum phi_cli-*.tar.gz phi_cli-*.zip > sha256.sum
+          ../scripts/install/stage.sh .
       - name: Pack the SDK of this release
         working-directory: sdk
         run: npm pack --pack-destination "$RUNNER_TEMP/sdk-package"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-test-release
+          path: release/
       - uses: actions/upload-artifact@v4
         with:
           name: sdk-package
           path: ${{ runner.temp }}/sdk-package/
 
   test:
-    needs: pack-sdk
+    needs: prepare
     name: test (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -56,9 +77,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: artifacts-*
+          name: install-test-release
           path: release/
-          merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
           name: web-engine
