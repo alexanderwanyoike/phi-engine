@@ -164,6 +164,31 @@ mod tests {
         assert!((color.x - 0.5).abs() < 1e-4, "{color}");
     }
 
+    /// A flipbook of 2 frames of 2 by 1 texels. Frame 0 is white and frame 1 is black.
+    fn white_then_black() -> LinearRegion {
+        let pixels: Vec<u8> = [255, 255, 0, 0]
+            .into_iter()
+            .flat_map(|value| [value, value, value, 255])
+            .collect();
+        let region = ImageRegion {
+            x: 0,
+            y: 0,
+            width: 4,
+            height: 1,
+        };
+        LinearRegion::new(Arc::from(vec![pixels]), 4, region).unwrap()
+    }
+
+    /// The samples of a small particle near the edge of its frame stay in the frame, so no
+    /// black of the next frame shows.
+    #[test]
+    fn a_small_flipbook_particle_samples_only_its_own_frame() {
+        let region = white_then_black();
+        let look = QuadLook::Image(&region, ImageFilter::Smooth, [2, 1]);
+        let color = look.sample(Vec2::new(0.9, 0.0), Vec2::splat(0.25), 0.0);
+        assert!((color.x - 1.0).abs() < 1e-4, "{color}");
+    }
+
     const SHAPE: QuadDraw<'static> = QuadDraw {
         look: QuadLook::Shape(Shape2D::Quad),
         blend: ParticleBlend::Add,

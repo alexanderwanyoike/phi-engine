@@ -197,21 +197,39 @@ fn particles_decayed_streak_on_basic() {
     );
 }
 
-/// Each particle shows the colour of its own cell at its centre. The 2D camera shows 3 units
-/// above and below its centre.
+fn is_cell_color(pixel: [u8; 4], color: [u8; 3]) -> bool {
+    color
+        .iter()
+        .zip(pixel)
+        .all(|(&want, got)| if want > 0 { got > 150 } else { got < 80 })
+}
+
+/// Each particle shows the colour of its own cell at its centre, and no pixel of a particle
+/// shows another cell. The 2D camera shows 3 units above and below its centre.
 fn each_cell_shows(_: &str, image: &RgbaImage) -> Option<String> {
     let pixels_per_unit = HEIGHT as f32 / 6.0;
-    let wrong: Vec<String> = particle_scene::CELL_COLORS
+    let colors = particle_scene::CELL_COLORS;
+    let wrong: Vec<String> = colors
         .iter()
         .enumerate()
-        .filter_map(|(frame, color)| {
+        .filter_map(|(frame, &color)| {
             let x = WIDTH as f32 / 2.0 + particle_scene::cell_x(frame) * pixels_per_unit;
-            let pixel = image.get_pixel(x as u32, HEIGHT / 2).0;
-            let matches = color
-                .iter()
-                .zip(pixel)
-                .all(|(&want, got)| if want > 0 { got > 150 } else { got < 80 });
-            (!matches).then(|| format!("frame {frame} shows {pixel:?}"))
+            let centre = image.get_pixel(x as u32, HEIGHT / 2).0;
+            if !is_cell_color(centre, color) {
+                return Some(format!("frame {frame} shows {centre:?}"));
+            }
+            // The particle is 1.2 units wide.
+            let half = (0.6 * pixels_per_unit).ceil() as u32 + 1;
+            let area = (
+                x as u32 - half..x as u32 + half,
+                HEIGHT / 2 - half..HEIGHT / 2 + half,
+            );
+            let foreign = pixels_in(image, area, |pixel| {
+                colors
+                    .iter()
+                    .any(|&other| other != color && is_cell_color(pixel, other))
+            });
+            (foreign > 0).then(|| format!("frame {frame} shows {foreign} pixels of other cells"))
         })
         .collect();
     (!wrong.is_empty()).then(|| wrong.join(", "))
