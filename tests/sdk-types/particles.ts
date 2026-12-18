@@ -40,3 +40,7 @@ scene.spawn({
   // @ts-expect-error A misspelt emitter name in a blueprint.
   particles: { effect: 'assets/effects/wraith-ink.vfx', emitters: { trial: { rate: 20 } } },
 });
+scene.spawn({
+  // @ts-expect-error The names follow the effect in a blueprint too.
+  particles: { effect: 'assets/effects/wraith-ink.vfx', emitters: { ring: { rate: 20 } } },
+});
