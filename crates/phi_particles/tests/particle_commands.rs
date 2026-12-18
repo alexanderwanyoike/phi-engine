@@ -198,20 +198,21 @@ fn set_space(test: &mut ParticleApp, space: &str) {
     );
 }
 
-/// The drawn position, size and rotation of each particle.
-fn drawn(test: &ParticleApp) -> Vec<[f32; 5]> {
+/// The drawn position, size, stretch axis and rotation of each particle.
+fn drawn(test: &ParticleApp) -> Vec<[f32; 8]> {
     let draws = test.app.world.get_resource::<ParticleDraws>().unwrap();
     draws
         .instances
         .iter()
         .map(|instance| {
             let [x, y, z, size] = instance.position_size;
-            [x, y, z, size, instance.axis_rotation[3]]
+            let [ax, ay, az, rotation] = instance.axis_rotation;
+            [x, y, z, size, ax, ay, az, rotation]
         })
         .collect()
 }
 
-fn assert_same_draws(left: &[[f32; 5]], right: &[[f32; 5]]) {
+fn assert_same_draws(left: &[[f32; 8]], right: &[[f32; 8]]) {
     assert_eq!(left.len(), right.len());
     for (left, right) in left.iter().zip(right) {
         let near = left
@@ -222,19 +223,22 @@ fn assert_same_draws(left: &[[f32; 5]], right: &[[f32; 5]]) {
     }
 }
 
-/// Eight still particles with sizes and rotations in a sphere around the emitter.
-fn still_sparks(space: &str) -> ParticleApp {
+/// Eight moving particles with sizes and rotations in a sphere around the emitter. The velocity
+/// draw shows the velocity of each particle in its stretch axis.
+fn moving_sparks(space: &str) -> ParticleApp {
     ParticleApp::new(json!({
         "name": "sparks", "lifetime": 10, "space": space,
         "bursts": [{ "time": 0, "count": 8 }],
         "emission_shape": { "kind": "sphere", "radius": 1 },
+        "speed": [1, 2], "spread_degrees": 90,
+        "draw": { "kind": "velocity", "stretch": 0.5 },
         "size": [0.1, 0.3], "rotation_degrees": [0, 90],
     }))
 }
 
 #[test]
 fn a_new_space_keeps_the_live_3d_particles_where_they_are_drawn() {
-    let mut test = still_sparks("local");
+    let mut test = moving_sparks("local");
     let transform = Transform3D::from_xyz(3.0, 1.0, -2.0)
         .with_rotation(Quat::from_rotation_y(0.7))
         .with_uniform_scale(2.0);
@@ -242,6 +246,9 @@ fn a_new_space_keeps_the_live_3d_particles_where_they_are_drawn() {
     test.step(1, STEP);
     let before = drawn(&test);
     assert_eq!(before.len(), 8);
+    assert!(before
+        .iter()
+        .all(|draw| draw[4..7].iter().any(|axis| *axis != 0.0)));
     set_space(&mut test, "world");
     test.step(1, 0.0);
     assert_same_draws(&drawn(&test), &before);
@@ -249,7 +256,7 @@ fn a_new_space_keeps_the_live_3d_particles_where_they_are_drawn() {
 
 #[test]
 fn a_new_space_keeps_the_live_2d_particles_where_they_are_drawn() {
-    let mut test = still_sparks("world");
+    let mut test = moving_sparks("world");
     let transform = Transform2D::from_xy(3.0, 4.0)
         .with_rotation(0.5)
         .with_scale(2.0, 2.0);
@@ -257,8 +264,13 @@ fn a_new_space_keeps_the_live_2d_particles_where_they_are_drawn() {
     test.step(1, STEP);
     let before = drawn(&test);
     assert_eq!(before.len(), 8);
+    assert!(before
+        .iter()
+        .all(|draw| draw[4..7].iter().any(|axis| *axis != 0.0)));
     set_space(&mut test, "local");
     test.step(1, 0.0);
     assert_same_draws(&drawn(&test), &before);
-    assert!(test.emitter(0).store().positions()[0].length() <= 1.0 + 1e-5);
+    // A local particle starts in the unit sphere and moves at most 2 units each second.
+    let reach = 1.0 + 2.0 * STEP + 1e-5;
+    assert!(test.emitter(0).store().positions()[0].length() <= reach);
 }
