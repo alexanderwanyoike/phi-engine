@@ -26,6 +26,7 @@ version = "0.10.1"
 edition = "2021"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/alexanderwanyoike/phi-engine"
 
 [workspace.dependencies]
 # docs/ARCHITECTURE.md (World Transforms) gives the reason for scalar-math and libm.
