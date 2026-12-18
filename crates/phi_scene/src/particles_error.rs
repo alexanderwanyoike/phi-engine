@@ -7,6 +7,9 @@ use crate::particle_effect::nearest_name;
 pub enum ParticlesError {
     #[error("The entity {0} has no Particles. Give an effect with particles.set.")]
     NoParticles(u64),
+    /// A patch that makes a bad emitter, with the path and the message of an effect file.
+    #[error("{0}")]
+    BadPatch(String),
     #[error(
         "Particles of {effect} has no emitter '{emitter}'. {}",
         hint(emitter, known)

@@ -1,6 +1,7 @@
 use phi_asset::Handle;
 use phi_core::Vec3;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::effect_vector::read_optional_vector;
 use super::{
@@ -101,6 +102,23 @@ pub struct EmitterPatch {
 }
 
 impl EmitterPatch {
+    /// This patch with the given values of `other` in place of its values.
+    pub fn merged(&self, other: &EmitterPatch) -> EmitterPatch {
+        let (Value::Object(mut fields), Value::Object(given)) = (to_value(self), to_value(other))
+        else {
+            unreachable!("a patch writes a JSON object");
+        };
+        fields.extend(given);
+        let mut merged: EmitterPatch = serde_json::from_value(Value::Object(fields))
+            .expect("the fields of two read patches make a patch");
+        merged.image_handle = if other.image.is_some() {
+            other.image_handle
+        } else {
+            self.image_handle
+        };
+        merged
+    }
+
     /// `desc` with the given values of this patch in place of its values.
     pub fn apply(&self, desc: &EmitterDesc) -> EmitterDesc {
         let mut desc = desc.clone();
@@ -158,4 +176,8 @@ fn set_given<T: Clone>(field: &mut Option<T>, value: &Option<T>) {
     if value.is_some() {
         field.clone_from(value);
     }
+}
+
+fn to_value(patch: &EmitterPatch) -> Value {
+    serde_json::to_value(patch).expect("a patch writes JSON")
 }

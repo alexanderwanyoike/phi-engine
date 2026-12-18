@@ -1,7 +1,7 @@
 use phi_core::World;
 use phi_scene::{
     apply_scene_command, BurstParticlesArgs, ParticlesError, SceneCommand, SceneError,
-    SetParticlesArgs,
+    SetParticleEmitterArgs, SetParticlesArgs,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -34,6 +34,12 @@ pub(crate) fn burst(world: &mut World, params: Value) -> Result<Value, RpcErrorO
     command(world, SceneCommand::BurstParticles(args))
 }
 
+pub(crate) fn set_emitter(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: SetParticleEmitterArgs =
+        serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    command(world, SceneCommand::SetParticleEmitter(Box::new(args)))
+}
+
 /// Waits for the effect file, so that the next step plays it. An effect that never loaded
 /// gives its load error.
 #[cfg(not(target_arch = "wasm32"))]
@@ -61,7 +67,7 @@ fn command(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorOb
 fn command_error(error: SceneError) -> RpcErrorObject {
     if matches!(
         &error,
-        SceneError::Particles(ParticlesError::UnknownEmitter { .. })
+        SceneError::Particles(ParticlesError::UnknownEmitter { .. } | ParticlesError::BadPatch(_))
     ) {
         RpcErrorObject::invalid_params(error)
     } else {

@@ -31,6 +31,21 @@ pub(crate) fn particle_tool_definitions() -> Vec<Value> {
             "inputSchema": id_schema()
         }),
         json!({
+            "name": "particles_set_emitter",
+            "rpcMethod": "particles.set_emitter",
+            "description": "Change the values of one emitter of the Particles of an entity. set takes the emitter fields of an effect file, except name, such as {\"rate\": 20, \"emitting\": false}. A value that is not given keeps its value. reset removes the values of the entity first, so the emitter has the values of the effect file.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "emitter"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "emitter": { "type": "string" },
+                    "set": { "type": "object" },
+                    "reset": { "type": "boolean" }
+                }
+            }
+        }),
+        json!({
             "name": "particles_burst",
             "rpcMethod": "particles.burst",
             "description": "Spawn count particles of one emitter at the next step, also when the emitter does not emit. A one-shot effect with despawn_when_done despawns its entity when the burst is over.",

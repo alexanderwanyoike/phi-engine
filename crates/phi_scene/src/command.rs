@@ -15,8 +15,8 @@ use crate::{
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
     BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
     EnvironmentPatch, KeepTransform, PhysicsFields, PlayAnimationArgs, ScenePhysicsError,
-    SetAnimationLayerArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
-    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    SetAnimationLayerArgs, SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs,
+    ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -182,6 +182,7 @@ pub enum SceneCommand {
     ClearParticles {
         id: u64,
     },
+    SetParticleEmitter(Box<SetParticleEmitterArgs>),
     BurstParticles(BurstParticlesArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
@@ -288,6 +289,8 @@ pub enum SceneError {
     MaterialAssetStore(String),
     #[error("the world has no path for material handle {0}")]
     UnknownMaterialHandle(u32),
+    #[error("the world has no asset store for image {0}")]
+    ImageAssetStore(String),
     #[error("the world has no asset store for effect {0}")]
     EffectAssetStore(String),
     #[error("the world has no path for effect handle {0}")]
@@ -380,6 +383,7 @@ pub fn apply_scene_command(
         SceneCommand::StopAnimation(args) => animation_layer_command::stop(world, args),
         SceneCommand::SetParticles(args) => particles_command::set(world, args),
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
+        SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
         SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
