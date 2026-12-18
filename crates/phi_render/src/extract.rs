@@ -18,7 +18,8 @@ use crate::{
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
 
 impl FrameDesc {
-    /// Reads a fresh frame from the world without changing the cached transforms.
+    /// Reads a fresh frame from the world without changing the cached transforms. It copies the
+    /// `ParticleDraws` resource. Only the extract step of `RenderPlugin` takes them with no copy.
     pub fn extract(world: &World) -> Self {
         Self::read(world, render_world_transform_2d, render_world_transform_3d)
     }
