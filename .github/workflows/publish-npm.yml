@@ -1,0 +1,23 @@
+name: Publish the SDK to npm
+
+# release.yml calls this workflow. npm trusted publishing checks the name of the calling workflow,
+# so the trusted publisher names release.yml, and the calling job also needs id-token: write.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/npm-publish-tools
+      # No dependency install, because the SDK has no build step.
+      - name: Publish the package to npm
+        working-directory: sdk
+        run: npm publish
