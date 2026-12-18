@@ -1,6 +1,9 @@
 use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
-use phi_scene::{GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect, Particles};
+use phi_scene::{
+    apply_scene_command, GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect,
+    Particles, SceneCommand,
+};
 
 use crate::emitter_pose::EmitterPose;
 use crate::{EffectInstance, ParticleWorld};
@@ -24,9 +27,10 @@ pub(crate) fn simulate_particles(world: &mut World) {
                 playing,
                 seed,
                 tint,
+                despawn_when_done,
                 ..
             } = *particles;
-            (entity, effect, seed, playing, tint)
+            (entity, effect, seed, playing, tint, despawn_when_done)
         })
         .collect();
     // The query has the order of a hash map. The entity order gives each new effect the same
@@ -41,7 +45,8 @@ pub(crate) fn simulate_particles(world: &mut World) {
         .instances
         .retain(|entity, _| entities.iter().any(|(live, ..)| live == entity));
     let mut draws = ParticleDraws::default();
-    for (entity, effect, seed, playing, tint) in entities {
+    let mut done = Vec::new();
+    for (entity, effect, seed, playing, tint, despawn_when_done) in entities {
         if !particle_world.instances.contains_key(&entity) {
             // The actions wait on the component until the effect loads.
             let Some(effect) = effects.get(effect) else {
@@ -59,11 +64,22 @@ pub(crate) fn simulate_particles(world: &mut World) {
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, pose(world, entity));
             instance.write_draws(entity, tint, &mut draws);
-            world.insert_component(entity, instance.state(playing));
+            let state = instance.state(playing);
+            if state.finished && despawn_when_done {
+                done.push(entity);
+            }
+            world.insert_component(entity, state);
         }
     }
     world.insert_resource(particle_world);
     world.insert_resource(draws);
+    for entity in done {
+        let id = entity.to_u64();
+        // As the command queue of ScenePlugin, a refused command is a SceneError event.
+        if let Err(error) = apply_scene_command(world, SceneCommand::DespawnEntity { id }) {
+            world.send_event(error);
+        }
+    }
 }
 
 fn pose(world: &World, entity: Entity) -> EmitterPose {

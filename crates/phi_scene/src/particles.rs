@@ -13,6 +13,8 @@ pub struct Particles {
     pub seed: Option<u32>,
     /// Multiplies the colour of each particle.
     pub tint: Color,
+    /// The entity despawns when the effect is finished.
+    pub despawn_when_done: bool,
     // Only the methods below add actions, so `phi_particles` takes each action once.
     actions: Vec<ParticleAction>,
 }
@@ -24,6 +26,7 @@ impl Particles {
             playing: true,
             seed: None,
             tint: Color::WHITE,
+            despawn_when_done: false,
             actions: Vec::new(),
         }
     }
