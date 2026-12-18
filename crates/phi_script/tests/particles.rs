@@ -5,10 +5,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetPlugin, AssetServer, MemoryReader};
-use phi_core::{App, Entity, Name};
+use phi_core::{App, Color, Entity, Name};
 use phi_scene::{
-    apply_scene_command, EmitterStatus, ParticleEffect, Particles, ParticlesState, SceneCommand,
-    ScenePlugin, SetParticlesArgs,
+    apply_scene_command, EmitterPatch, EmitterStatus, ParticleAction, ParticleEffect, Particles,
+    ParticlesState, SceneCommand, ScenePlugin, SetParticlesArgs,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
@@ -67,6 +67,10 @@ fn reports(app: &App) -> Vec<Value> {
         .collect();
     found.sort_by_key(|(id, _)| *id);
     found.into_iter().map(|(_, report)| report).collect()
+}
+
+fn particles(app: &App, gate: Entity) -> &Particles {
+    app.world.get_component::<Particles>(gate).unwrap()
 }
 
 fn last_error(app: &App) -> Option<String> {
@@ -149,4 +153,79 @@ const commands = (payload) => [{{
             update(Value::Null),
         ]
     );
+}
+
+#[test]
+fn each_particles_command_of_the_scripts_changes_the_particles() {
+    let script = format!(
+        "{GATE_STEP}
+const commands = () => step === 1 ? [
+  {{ op: 'set_particles', id: gate, playing: false, tint: [1, 0.5, 0.25, 1] }},
+  {{ op: 'set_particle_emitter', id: gate, emitter: 'sparks', set: {{ rate: 12, emitting: false }} }},
+  {{ op: 'burst_particles', id: gate, emitter: 'sparks', count: 5 }},
+  {{ op: 'clear_particles', id: gate }},
+] : [{{ op: 'set_particle_emitter', id: gate, emitter: 'sparks', reset: true }}];"
+    );
+    let (mut app, gate) = start("particles_commands", &script);
+    app.tick(0.0);
+    assert_eq!(last_error(&app), None);
+    let patch: EmitterPatch =
+        serde_json::from_value(json!({ "rate": 12, "emitting": false })).unwrap();
+    let found = particles(&app, gate);
+    assert!(!found.playing);
+    assert_eq!(found.tint, Color::rgba(1.0, 0.5, 0.25, 1.0));
+    assert_eq!(found.emitters.get("sparks"), Some(&patch));
+    let actions = app
+        .world
+        .get_component_mut::<Particles>(gate)
+        .unwrap()
+        .take_actions();
+    let burst = ParticleAction::Burst {
+        emitter: "sparks".to_owned(),
+        count: 5,
+    };
+    assert_eq!(actions, vec![burst, ParticleAction::Clear]);
+    app.tick(0.0);
+    assert_eq!(last_error(&app), None);
+    assert!(particles(&app, gate).emitters.is_empty());
+}
+
+#[test]
+fn a_refused_particles_command_does_not_stop_the_other_commands() {
+    let script = format!(
+        "{GATE_STEP}
+const commands = () => [
+  [{{ op: 'set_particles', id: 99, playing: false }}],
+  [{{ op: 'set_particles', id: gate, playing: false, speed: 2 }}],
+  [{{ op: 'burst_particles', id: gate, emitter: 'sprks', count: 1 }}],
+  [
+    {{ op: 'set_particle_emitter', id: gate, emitter: 'sparks', set: {{ spread_degrees: 200 }} }},
+    {{ op: 'set_particles', id: gate, playing: false }},
+  ],
+][step - 1] ?? [];"
+    );
+    let (mut app, gate) = start("particles_refused", &script);
+    let mut errors = Vec::new();
+    for _ in 0..4 {
+        app.tick(0.0);
+        errors.push(last_error(&app).unwrap_or_default());
+    }
+    assert_eq!(
+        errors[0],
+        "the scripts cannot change the particles of unknown entity 99"
+    );
+    assert!(
+        errors[1].starts_with("invalid set_particles command: unknown field `speed`"),
+        "{}",
+        errors[1]
+    );
+    assert_eq!(
+        errors[2],
+        "Particles of assets/effects/rift-sparks.vfx has no emitter 'sprks'. Did you mean 'sparks'?"
+    );
+    assert_eq!(
+        errors[3],
+        "set.spread_degrees: needs a value from 0 to 180. It got 200."
+    );
+    assert!(!particles(&app, gate).playing);
 }
