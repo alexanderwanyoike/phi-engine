@@ -175,17 +175,17 @@ impl GameNames {
             .clips
             .iter()
             .map(|(model, names)| (model, names.iter()));
-        push_model_names(&mut text, "clips", clips);
+        push_name_map(&mut text, "clips", clips);
         let bones = self
             .bones
             .iter()
             .map(|(model, names)| (model, names.iter()));
-        push_model_names(&mut text, "bones", bones);
+        push_name_map(&mut text, "bones", bones);
         let emitters = self
             .emitters
             .iter()
             .map(|(effect, names)| (effect, names.iter()));
-        push_model_names(&mut text, "emitters", emitters);
+        push_name_map(&mut text, "emitters", emitters);
         text.push_str(FOOTER);
         text
     }
@@ -193,25 +193,25 @@ impl GameNames {
 
 /// Writes a map from each model or effect path to a union of its names.
 ///
-/// The models come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
+/// The paths and names come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
 /// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
-fn push_model_names<'a, N>(
+fn push_name_map<'a, N>(
     text: &mut String,
     kind: &str,
-    models: impl ExactSizeIterator<Item = (&'a String, N)>,
+    files: impl ExactSizeIterator<Item = (&'a String, N)>,
 ) where
     N: Iterator<Item = &'a String>,
 {
     text.push_str("    ");
     text.push_str(kind);
-    if models.len() == 0 {
+    if files.len() == 0 {
         text.push_str(": Record<never, never>;\n");
         return;
     }
     text.push_str(": {\n");
-    for (model, names) in models {
+    for (file, names) in files {
         text.push_str("      ");
-        text.push_str(&serde_json::Value::from(model.as_str()).to_string());
+        text.push_str(&serde_json::Value::from(file.as_str()).to_string());
         text.push_str(": ");
         let mut empty = true;
         for name in names {
