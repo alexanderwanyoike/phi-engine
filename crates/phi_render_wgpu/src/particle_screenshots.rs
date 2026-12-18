@@ -111,3 +111,26 @@ fn a_camera_draws_only_the_particles_on_its_view_layers() {
         },
     );
 }
+
+#[test]
+fn particles_draw_in_a_3d_scene_with_no_mesh() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = particle_scene::ring_sparks();
+    frame.meshes.clear();
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels).unwrap();
+        let (shapes, images) = (
+            bright_pixels(&image, 0..WIDTH / 2),
+            bright_pixels(&image, WIDTH / 2..WIDTH),
+        );
+        assert!(
+            shapes > 100 && images > 100,
+            "{level:?}: shapes {shapes}, images {images}"
+        );
+    }
+}
