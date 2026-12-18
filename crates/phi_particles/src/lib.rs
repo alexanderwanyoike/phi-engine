@@ -14,6 +14,7 @@ mod particle_rng;
 mod particle_store;
 mod particle_world;
 mod plugin;
+mod ribbon;
 mod simulate;
 
 pub use effect_instance::EffectInstance;

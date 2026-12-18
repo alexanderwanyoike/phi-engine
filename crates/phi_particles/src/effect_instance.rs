@@ -1,6 +1,8 @@
 use glam::Affine3A;
 use phi_core::{Color, Entity};
-use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect, ParticlesState};
+use phi_scene::{
+    ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticleEffect, ParticlesState,
+};
 
 use crate::emitter_path::EmitterPath;
 use crate::emitter_pose::EmitterPose;
@@ -103,6 +105,7 @@ impl EffectInstance {
                 quad: pose.quad_kind(desc.draw),
                 flipbook: desc
                     .flipbook
+                    .filter(|_| desc.draw != ParticleDrawKind::Ribbon)
                     .map(|flipbook| [flipbook.columns, flipbook.rows]),
                 emissive: desc.emissive,
                 instances: start..instance_index(&draws.instances),

@@ -53,9 +53,8 @@ impl EmitterPose {
                 x: self.transform.matrix3.x_axis.normalize_or_zero().into(),
                 y: self.transform.matrix3.y_axis.normalize_or_zero().into(),
             },
-            ParticleDrawKind::Billboard | ParticleDrawKind::Flat | ParticleDrawKind::Ribbon => {
-                ParticleQuadKind::Billboard
-            }
+            ParticleDrawKind::Ribbon => ParticleQuadKind::Ribbon,
+            ParticleDrawKind::Billboard | ParticleDrawKind::Flat => ParticleQuadKind::Billboard,
         }
     }
 
