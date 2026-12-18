@@ -6,11 +6,11 @@ use std::time::Duration;
 
 use common::{ParticleApp, STEP};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::App;
+use phi_core::{App, Quat, Transform2D, Transform3D};
 use phi_particles::{ParticleWorld, ParticlesPlugin};
 use phi_scene::{
-    apply_scene_command, EffectPath, ParticleEffect, Particles, ParticlesState, SceneCommand,
-    ScenePlugin, SetParticleEmitterArgs, SetParticlesArgs,
+    apply_scene_command, EffectPath, ParticleDraws, ParticleEffect, Particles, ParticlesState,
+    SceneCommand, ScenePlugin, SetParticleEmitterArgs, SetParticlesArgs,
 };
 use serde_json::{json, Value};
 
@@ -183,4 +183,82 @@ fn a_play_starts_a_finished_effect_again() {
     );
     test.step(1, STEP);
     assert_eq!(test.emitter(0).store().len(), 4);
+}
+
+fn set_space(test: &mut ParticleApp, space: &str) {
+    let id = test.entity.to_u64();
+    run(
+        test,
+        SceneCommand::SetParticleEmitter(Box::new(SetParticleEmitterArgs {
+            id,
+            emitter: "sparks".to_owned(),
+            set: Some(serde_json::from_value(json!({ "space": space })).unwrap()),
+            reset: false,
+        })),
+    );
+}
+
+/// The drawn position, size and rotation of each particle.
+fn drawn(test: &ParticleApp) -> Vec<[f32; 5]> {
+    let draws = test.app.world.get_resource::<ParticleDraws>().unwrap();
+    draws
+        .instances
+        .iter()
+        .map(|instance| {
+            let [x, y, z, size] = instance.position_size;
+            [x, y, z, size, instance.axis_rotation[3]]
+        })
+        .collect()
+}
+
+fn assert_same_draws(left: &[[f32; 5]], right: &[[f32; 5]]) {
+    assert_eq!(left.len(), right.len());
+    for (left, right) in left.iter().zip(right) {
+        let near = left
+            .iter()
+            .zip(right)
+            .all(|(left, right)| (left - right).abs() < 1e-4);
+        assert!(near, "{left:?} is not drawn at {right:?}");
+    }
+}
+
+/// Eight still particles with sizes and rotations in a sphere around the emitter.
+fn still_sparks(space: &str) -> ParticleApp {
+    ParticleApp::new(json!({
+        "name": "sparks", "lifetime": 10, "space": space,
+        "bursts": [{ "time": 0, "count": 8 }],
+        "emission_shape": { "kind": "sphere", "radius": 1 },
+        "size": [0.1, 0.3], "rotation_degrees": [0, 90],
+    }))
+}
+
+#[test]
+fn a_new_space_keeps_the_live_3d_particles_where_they_are_drawn() {
+    let mut test = still_sparks("local");
+    let transform = Transform3D::from_xyz(3.0, 1.0, -2.0)
+        .with_rotation(Quat::from_rotation_y(0.7))
+        .with_uniform_scale(2.0);
+    test.app.world.insert_component(test.entity, transform);
+    test.step(1, STEP);
+    let before = drawn(&test);
+    assert_eq!(before.len(), 8);
+    set_space(&mut test, "world");
+    test.step(1, 0.0);
+    assert_same_draws(&drawn(&test), &before);
+}
+
+#[test]
+fn a_new_space_keeps_the_live_2d_particles_where_they_are_drawn() {
+    let mut test = still_sparks("world");
+    let transform = Transform2D::from_xy(3.0, 4.0)
+        .with_rotation(0.5)
+        .with_scale(2.0, 2.0);
+    test.app.world.insert_component(test.entity, transform);
+    test.step(1, STEP);
+    let before = drawn(&test);
+    assert_eq!(before.len(), 8);
+    set_space(&mut test, "local");
+    test.step(1, 0.0);
+    assert_same_draws(&drawn(&test), &before);
+    assert!(test.emitter(0).store().positions()[0].length() <= 1.0 + 1e-5);
 }
