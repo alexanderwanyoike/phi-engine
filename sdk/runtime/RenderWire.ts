@@ -16,6 +16,7 @@ import { SpotLight } from '../scene/SpotLight';
 import { Sprite2D } from '../scene/Sprite2D';
 import { Color } from '../math/Color';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
+import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
 import type { RuntimeEntity } from './RuntimeEntity';
 import { engineData } from './internal';
 import type { WireDataKey } from './WireEntityUpdate';
@@ -218,54 +219,29 @@ export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): vo
   Object.assign(entity[engineData], readRenderData(we));
 }
 
-const renderFields: Partial<Record<WireDataKey, keyof RenderValues>> = {
-  texture_camera2d: 'textureCamera2d',
-  texture_camera3d: 'textureCamera3d',
-  view_layer: 'viewLayer',
-  sprite2d: 'sprite2d',
-  mesh3d: 'mesh3d',
-  point_light: 'pointLight',
-  spot_light: 'spotLight',
-};
-
-function replaceValue<K extends keyof RenderValues>(
-  entity: RuntimeEntity,
-  field: K,
-  next: RenderValues[K],
-): void {
-  const data: RenderValues = entity[engineData];
-  const current = data[field];
-  // A script can keep the object that `get(Type)` gave, so a change of values keeps the object.
-  if (current !== null && next !== null && current.constructor === next.constructor) {
-    Object.assign(current, next);
-  } else {
-    data[field] = next;
-  }
+function renderPart<K extends keyof RenderValues>(field: K): WirePart<WireRenderData> {
+  return (entity, we) => {
+    const data: RenderValues = entity[engineData];
+    data[field] = keepHeldObject(data[field], renderReaders[field](we), Object.assign);
+  };
 }
 
-/**
- * Gives the entity the render values of the keys from Rust. A part that the SDK refuses keeps the
- * script value, and its error goes in `refused`, so one bad tool value does not stop the phases.
- * Returns the keys that the entity got.
- */
+const renderParts: Partial<Record<WireDataKey, WirePart<WireRenderData>>> = {
+  texture_camera2d: renderPart('textureCamera2d'),
+  texture_camera3d: renderPart('textureCamera3d'),
+  view_layer: renderPart('viewLayer'),
+  sprite2d: renderPart('sprite2d'),
+  mesh3d: renderPart('mesh3d'),
+  point_light: renderPart('pointLight'),
+  spot_light: renderPart('spotLight'),
+};
+
+/** Gives the entity the render values of the keys from Rust, as `applyWireParts` says. */
 export function applyRenderChanges(
   entity: RuntimeEntity,
   we: WireRenderData,
   keys: readonly WireDataKey[],
   refused: string[],
 ): WireDataKey[] {
-  const applied: WireDataKey[] = [];
-  for (const key of keys) {
-    const field = renderFields[key];
-    try {
-      if (field !== undefined) replaceValue(entity, field, renderReaders[field](we));
-      applied.push(key);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      refused.push(
-        `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`,
-      );
-    }
-  }
-  return applied;
+  return applyWireParts(entity, we, keys, renderParts, refused);
 }

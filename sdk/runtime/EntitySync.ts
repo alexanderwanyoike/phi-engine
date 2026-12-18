@@ -2,7 +2,7 @@ import type { EntityChange } from './EntityChange';
 import type { Component } from '../scene/Component';
 import { type DataKey, EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
-import { serializePhysicsData } from './PhysicsWire';
+import { applyPhysicsChanges, serializePhysicsData } from './PhysicsWire';
 import { applyRenderChanges, serializeRenderData } from './RenderWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
 import type { WireEntityUpdate } from './WireEntityUpdate';
@@ -187,7 +187,8 @@ export class EntitySync {
     });
     if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
-    values?.accept(entity, applyRenderChanges(entity, update, accepted, refused));
+    const kept = applyRenderChanges(entity, update, accepted, refused);
+    values?.accept(entity, applyPhysicsChanges(entity, update, kept, refused));
   }
 
   removeEntity(id: number): void {

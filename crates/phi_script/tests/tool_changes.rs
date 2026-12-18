@@ -2,11 +2,11 @@
 
 use std::path::Path;
 
-use phi_core::{App, Color, Entity, Name, Tag, Transform2D};
+use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
-    Sprite2D,
+    Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, Material3D, Mesh3D,
+    MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -381,4 +381,67 @@ fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
     set_sprite_red(&mut app, entity, 0.25);
     app.step_frames(2, 1.0 / 60.0);
     assert_eq!(x(&app, entity), 0.25);
+}
+
+#[test]
+fn a_kept_body_reference_sees_a_tool_change_to_the_body_kind() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "BodyReporter");
+    app.world.insert_component(entity, Body::default());
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 0.0);
+
+    app.world.get_component_mut::<Body>(entity).unwrap().kind = BodyKind::Dynamic;
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 1.0);
+}
+
+#[test]
+fn scripts_see_a_tool_change_to_a_collider_size() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "ColliderReporter");
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 0.5);
+
+    app.world
+        .get_component_mut::<Collider2D>(entity)
+        .unwrap()
+        .shape = ColliderShape2D::Rectangle {
+        half_extents: Vec2::new(2.0, 1.0),
+    };
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 2.0);
+}
+
+#[test]
+fn scripts_see_that_a_tool_removed_a_collider() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "ColliderReporter");
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+
+    app.world.remove_component::<Collider2D>(entity);
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), -1.0);
+}
+
+#[test]
+fn scripts_get_a_2d_character_body_when_a_tool_swaps_the_collider_to_2d() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "CharacterReporter");
+    app.world.insert_component(entity, Collider3D::default());
+    app.world.insert_component(entity, CharacterBody::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 3.0);
+
+    app.world.remove_component::<Collider3D>(entity);
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 2.0);
 }

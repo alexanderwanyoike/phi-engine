@@ -13,4 +13,4 @@ export const characterBodyOptionFields = Object.keys({
   safeMargin: true,
   maxStepHeight: true,
   minStepWidth: true,
-} satisfies Record<keyof CharacterBodyOptions, true>);
+} satisfies Record<keyof CharacterBodyOptions, true>) as (keyof CharacterBodyOptions)[];
