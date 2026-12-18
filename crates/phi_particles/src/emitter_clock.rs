@@ -56,3 +56,20 @@ impl EmitterClock {
         step
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::EmitterClock;
+
+    #[test]
+    fn an_emitter_with_no_duration_keeps_its_rate_after_a_long_time() {
+        let mut clock = EmitterClock {
+            time: 1_048_576.0,
+            ended: false,
+        };
+        let dt = 1.0 / 60.0;
+        for _ in 0..3 {
+            assert_eq!(clock.advance(dt, None, false, &[]).active, dt);
+        }
+    }
+}
