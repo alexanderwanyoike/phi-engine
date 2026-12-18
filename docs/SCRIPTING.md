@@ -1349,7 +1349,9 @@ Rust keeps a copy of the shared data that the scripts last had ([ADR 0018](adr/0
 - A tool change and a script change to two different components both stay.
 - If a script sets its old value again, the scripts send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, x is 0 in Rust.
 
-Protocol 36 sends the 2D and 3D transforms in `entity_updates`. For the other engine data, the script copy keeps its own values until a script changes them.
+Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights and spot lights in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed` and gives all render data of the entity. For bodies, colliders and character bodies, the script copy keeps its own values until a script changes them.
+
+The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera or view layer, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values.
 
 A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
 

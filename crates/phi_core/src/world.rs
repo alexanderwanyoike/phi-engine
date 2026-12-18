@@ -176,10 +176,7 @@ impl World {
         if !self.is_alive(entity) {
             return None;
         }
-        self.components
-            .get(&TypeId::of::<T>())
-            .and_then(|b| b.as_any().downcast_ref::<ComponentMap<T>>())
-            .and_then(|map| map.data.get(&entity))
+        self.components::<T>()?.get(&entity)
     }
 
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
@@ -199,15 +196,18 @@ impl World {
             .and_then(|map| map.data.remove(&entity))
     }
 
-    pub fn query<T: 'static>(&self) -> Vec<(Entity, &T)> {
-        let Some(map) = self
-            .components
+    /// The table of one component, so a reader of many entities finds the table once.
+    pub fn components<T: 'static>(&self) -> Option<&EntityHashMap<T>> {
+        self.components
             .get(&TypeId::of::<T>())
             .and_then(|b| b.as_any().downcast_ref::<ComponentMap<T>>())
-        else {
-            return Vec::new();
-        };
-        map.data.iter().map(|(&e, c)| (e, c)).collect()
+            .map(|map| &map.data)
+    }
+
+    pub fn query<T: 'static>(&self) -> Vec<(Entity, &T)> {
+        self.components::<T>().map_or_else(Vec::new, |table| {
+            table.iter().map(|(&e, c)| (e, c)).collect()
+        })
     }
 
     pub fn insert_resource<R: 'static>(&mut self, resource: R) {

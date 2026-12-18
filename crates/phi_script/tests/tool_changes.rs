@@ -4,7 +4,10 @@ use std::path::Path;
 
 use phi_core::{App, Color, Entity, Name, Tag, Transform2D};
 use phi_input::InputPlugin;
-use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D};
+use phi_scene::{
+    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
+    Sprite2D,
+};
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
 fn start() -> App {
@@ -242,4 +245,106 @@ fn a_tool_move_stays_when_a_comparison_fails_on_other_values() {
     app.step_frames(2, 1.0 / 60.0);
 
     assert_eq!(x(&app, entity), 3.0);
+}
+
+fn light() -> PointLight {
+    PointLight {
+        color: Color::WHITE,
+        intensity: 1.0,
+        radius: 10.0,
+        shadows: false,
+        shadow_depth_bias: 0.0,
+        shadow_normal_bias: 0.0,
+    }
+}
+
+fn sprite_color(app: &App, entity: Entity) -> Color {
+    app.world.get_component::<Sprite2D>(entity).unwrap().color
+}
+
+#[test]
+fn a_kept_sprite_reference_sees_a_tool_colour() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "SpriteReporter");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = Color::rgb(0.5, 0.0, 0.0);
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 0.5);
+}
+
+#[test]
+fn a_script_sets_its_old_sprite_colour_again_after_a_tool_change() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "KeepSpriteWhite");
+    app.world.insert_component(entity, Sprite2D::default());
+    run(&mut app);
+
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = Color::rgb(1.0, 0.0, 0.0);
+    run(&mut app);
+
+    assert_eq!(sprite_color(&app, entity), Color::WHITE);
+}
+
+#[test]
+fn scripts_see_that_a_tool_removed_a_light() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "LightReporter");
+    app.world.insert_component(entity, light());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 1.0);
+
+    app.world.remove_component::<PointLight>(entity);
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), -1.0);
+}
+
+#[test]
+fn a_tool_light_change_and_a_script_sprite_change_both_stay() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "RecolourOnSignal");
+    app.world.insert_component(entity, Sprite2D::default());
+    app.world.insert_component(entity, light());
+    run(&mut app);
+
+    transform(&mut app, entity).z = 1.0;
+    app.world
+        .get_component_mut::<PointLight>(entity)
+        .unwrap()
+        .intensity = 5.0;
+    run(&mut app);
+
+    assert_eq!(sprite_color(&app, entity), Color::BLACK);
+    assert_eq!(
+        app.world
+            .get_component::<PointLight>(entity)
+            .unwrap()
+            .intensity,
+        5.0
+    );
+}
+
+#[test]
+fn scripts_see_a_mesh_that_a_tool_adds() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "MeshReporter");
+    run(&mut app);
+    assert_eq!(x(&app, entity), -1.0);
+
+    app.world.insert_component(
+        entity,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::default()),
+    );
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 1.0);
 }

@@ -18,6 +18,7 @@ import { Color } from '../math/Color';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import type { RuntimeEntity } from './RuntimeEntity';
 import { engineData } from './internal';
+import type { WireDataKey } from './WireEntityUpdate';
 import { serializeMesh3D, deserializeMesh3D, type MeshWire } from './MeshWire';
 import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
 
@@ -127,8 +128,27 @@ export function spawnRenderData(
   }
 }
 
-export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): void {
-  const data = entity[engineData];
+type RenderValues = Pick<
+  RuntimeEntity[typeof engineData],
+  | 'textureCamera2d'
+  | 'textureCamera3d'
+  | 'viewLayer'
+  | 'sprite2d'
+  | 'mesh3d'
+  | 'pointLight'
+  | 'spotLight'
+>;
+
+function readRenderData(we: WireRenderData): RenderValues {
+  const data: RenderValues = {
+    textureCamera2d: null,
+    textureCamera3d: null,
+    viewLayer: null,
+    sprite2d: null,
+    mesh3d: null,
+    pointLight: null,
+    spotLight: null,
+  };
   if (we.texture_camera2d) data.textureCamera2d = textureCamera2dFromWire(we.texture_camera2d);
   if (we.texture_camera3d) data.textureCamera3d = textureCamera3dFromWire(we.texture_camera3d);
   if (we.view_layer !== undefined) data.viewLayer = new ViewLayer(we.view_layer);
@@ -167,5 +187,49 @@ export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): vo
       shadowDepthBias,
       shadowNormalBias,
     });
+  }
+  return data;
+}
+
+export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): void {
+  Object.assign(entity[engineData], readRenderData(we));
+}
+
+const renderFields: Partial<Record<WireDataKey, keyof RenderValues>> = {
+  texture_camera2d: 'textureCamera2d',
+  texture_camera3d: 'textureCamera3d',
+  view_layer: 'viewLayer',
+  sprite2d: 'sprite2d',
+  mesh3d: 'mesh3d',
+  point_light: 'pointLight',
+  spot_light: 'spotLight',
+};
+
+function replaceValue<K extends keyof RenderValues>(
+  entity: RuntimeEntity,
+  fresh: RenderValues,
+  field: K,
+): void {
+  const data: RenderValues = entity[engineData];
+  const current = data[field];
+  const next = fresh[field];
+  // A script can keep the object that `get(Type)` gave, so a change of values keeps the object.
+  if (current !== null && next !== null && current.constructor === next.constructor) {
+    Object.assign(current, next);
+  } else {
+    data[field] = next;
+  }
+}
+
+/** Gives the entity the render values of the keys from Rust. */
+export function applyRenderChanges(
+  entity: RuntimeEntity,
+  we: WireRenderData,
+  keys: readonly WireDataKey[],
+): void {
+  const fresh = readRenderData(we);
+  for (const key of keys) {
+    const field = renderFields[key];
+    if (field !== undefined) replaceValue(entity, fresh, field);
   }
 }
