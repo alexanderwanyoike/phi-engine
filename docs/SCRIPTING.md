@@ -593,7 +593,7 @@ this.scene.spawn({
 An emitter patch of a spawn cannot give `emitting`. To turn an emitter on or off, use `emitter.emitting` after the spawn. The effect of a one-shot burst needs a `duration`, or it never finishes. With no `seed`, the engine gives the next seed in spawn order. The spawn call checks the fields as the other calls do. `get(Particles.of(effect))` on the new entity works at once. Its emitter names and counts come in the next phase, after the effect loads. Rust checks the emitter names and the patches against the effect file in two ways:
 
 - When the effect is already loaded, an unknown emitter name or a patch that the effect refuses refuses the spawn. The scripts get a script error, and they get the entity as dead.
-- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in the `error` of the particles state that `particles.state` gives. The scripts get no error.
+- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in the `error` of the particles state that the RPC method `particles.state` (MCP `particles_get_state`) gives. The scripts get no error, and they cannot read this error yet.
 
 To get the first behaviour every time, load the effect before the spawn, for example with an entity in the scene that uses it.
 
