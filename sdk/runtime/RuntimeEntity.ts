@@ -8,7 +8,7 @@ import type { EffectPath } from '../assets/EffectPath';
 import type { ModelPath } from '../assets/ModelPath';
 import { Particles } from '../particles/Particles';
 import type { ParticlesBus } from '../particles/ParticlesBus';
-import type { ParticlesKey } from '../particles/ParticlesKey';
+import { isParticlesKey, type ParticlesKey } from '../particles/ParticlesKey';
 import type { AnimatorWire } from './AnimationWire';
 import type { ParticlesWire } from './ParticlesWire';
 import type { Vector2 } from '../math/Vector2';
@@ -335,7 +335,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   get(type: EngineDataClass<EngineData> | AnimatorKey<string> | ParticlesKey<string>): unknown {
     if (typeof type !== 'function') {
-      if (type && internal.particlesKey in type) return this.#particlesOf(type);
+      if (isParticlesKey(type)) return this.#particlesOf(type);
       if (!type || type[internal.animatorKey] !== true) {
         throw new TypeError(
           'get() needs a data class, Animator.of(model) or Particles.of(effect).',
