@@ -37,3 +37,24 @@ fn flipbook_frame_follows_life_fraction() {
     }
     assert_eq!(frames, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
 }
+
+/// The frames at the ages 0.125, 0.25 and so on to 0.875 s.
+fn frames_each_eighth(app: &mut ParticleApp) -> Vec<f32> {
+    (0..7)
+        .map(|_| {
+            app.step(8, STEP);
+            frame_and_age(app).0
+        })
+        .collect()
+}
+
+#[test]
+fn flipbook_frames_loop_at_fps() {
+    let mut app = ParticleApp::new(flipbook(json!({
+        "flipbook": { "columns": 4, "rows": 2, "fps": 16 },
+    })));
+    assert_eq!(
+        frames_each_eighth(&mut app),
+        [2.0, 4.0, 6.0, 0.0, 2.0, 4.0, 6.0]
+    );
+}
