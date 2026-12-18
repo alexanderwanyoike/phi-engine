@@ -9,8 +9,8 @@ use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
 use phi_particles::{ParticleWorld, ParticlesPlugin};
 use phi_scene::{
-    apply_scene_command, EffectPath, ParticleEffect, Particles, SceneCommand, ScenePlugin,
-    SetParticleEmitterArgs, SetParticlesArgs,
+    apply_scene_command, EffectPath, ParticleEffect, Particles, ParticlesState, SceneCommand,
+    ScenePlugin, SetParticleEmitterArgs, SetParticlesArgs,
 };
 use serde_json::{json, Value};
 
@@ -161,4 +161,26 @@ fn new_values_after_a_reload_with_other_emitters_start_the_effect_again() {
         .map(|emitter| (emitter.desc().name.as_str(), emitter.store().len()))
         .collect();
     assert_eq!(counts, vec![("second", 0), ("first", 2)]);
+}
+
+#[test]
+fn a_play_starts_a_finished_effect_again() {
+    let mut test = ParticleApp::new(json!({
+        "name": "hit", "lifetime": 0.125, "duration": 0.125,
+        "bursts": [{ "time": 0, "count": 4 }],
+    }));
+    test.step(16, STEP);
+    let state = test.app.world.get_component::<ParticlesState>(test.entity);
+    assert!(state.is_some_and(|state| state.finished));
+    let id = test.entity.to_u64();
+    run(
+        &mut test,
+        SceneCommand::SetParticles(SetParticlesArgs {
+            id,
+            playing: Some(true),
+            ..SetParticlesArgs::default()
+        }),
+    );
+    test.step(1, STEP);
+    assert_eq!(test.emitter(0).store().len(), 4);
 }
