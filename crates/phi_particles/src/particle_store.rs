@@ -3,6 +3,7 @@
 pub struct ParticleStore {
     age: Vec<f32>,
     lifetime: Vec<f32>,
+    seed: Vec<u32>,
 }
 
 impl ParticleStore {
@@ -22,9 +23,15 @@ impl ParticleStore {
         &self.lifetime
     }
 
-    pub(crate) fn push(&mut self, age: f32, lifetime: f32) {
+    /// The seed that gave the random values of each particle.
+    pub fn seeds(&self) -> &[u32] {
+        &self.seed
+    }
+
+    pub(crate) fn push(&mut self, age: f32, lifetime: f32, seed: u32) {
         self.age.push(age);
         self.lifetime.push(lifetime);
+        self.seed.push(seed);
     }
 
     /// Ages each particle and removes the particles at the end of their life.
@@ -39,10 +46,12 @@ impl ParticleStore {
             if self.age[index] < self.lifetime[index] {
                 self.age.swap(kept, index);
                 self.lifetime.swap(kept, index);
+                self.seed.swap(kept, index);
                 kept += 1;
             }
         }
         self.age.truncate(kept);
         self.lifetime.truncate(kept);
+        self.seed.truncate(kept);
     }
 }

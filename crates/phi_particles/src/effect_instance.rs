@@ -1,6 +1,6 @@
 use phi_scene::ParticleEffect;
 
-use crate::EmitterState;
+use crate::{EmitterState, ParticleRng};
 
 /// The live emitters of one entity with `Particles`.
 #[derive(Debug, Clone)]
@@ -9,13 +9,13 @@ pub struct EffectInstance {
 }
 
 impl EffectInstance {
-    pub(crate) fn new(effect: &ParticleEffect) -> Self {
+    pub(crate) fn new(effect: &ParticleEffect, seed: u32) -> Self {
         Self {
-            emitters: effect
-                .emitters()
-                .iter()
-                .cloned()
-                .map(EmitterState::new)
+            emitters: (0_u32..)
+                .zip(effect.emitters())
+                .map(|(index, desc)| {
+                    EmitterState::new(desc.clone(), ParticleRng::hash(seed.wrapping_add(index)))
+                })
                 .collect(),
         }
     }
