@@ -40,13 +40,20 @@ impl EmitterPath {
             .distance(self.current.transform.translation)
     }
 
-    /// The world velocity of the emitter in the step.
+    /// The world velocity of the emitter in the step. A jump that gives an infinite velocity
+    /// gives 0, because `inherit_velocity` times infinity can be NaN.
     pub(crate) fn velocity(&self) -> Vec3 {
         if self.dt == 0.0 {
             return Vec3::ZERO;
         }
-        Vec3::from(self.current.transform.translation - self.previous.transform.translation)
-            / self.dt
+        let velocity =
+            Vec3::from(self.current.transform.translation - self.previous.transform.translation)
+                / self.dt;
+        if velocity.is_finite() {
+            velocity
+        } else {
+            Vec3::ZERO
+        }
     }
 
     /// The pose at the time of a particle with `age` at the end of the step. The position
