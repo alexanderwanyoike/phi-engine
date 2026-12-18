@@ -1,4 +1,4 @@
-use glam::{Affine3A, Vec3};
+use glam::{Affine3A, Quat, Vec3};
 
 use crate::emitter_pose::EmitterPose;
 
@@ -58,19 +58,19 @@ impl EmitterPath {
         let s = 1.0 - age / self.dt;
         let (previous, current) = (self.previous.transform, self.current.transform);
         let translation = previous.translation.lerp(current.translation, s);
-        // A transform with a scale of 0 has no rotation to blend.
-        let transform = if previous.matrix3.determinant() == 0.0
-            || current.matrix3.determinant() == 0.0
-        {
-            Affine3A::from_mat3_translation(current.matrix3.into(), translation.into())
-        } else {
-            let (previous_scale, previous_rotation, _) = previous.to_scale_rotation_translation();
-            let (scale, rotation, _) = current.to_scale_rotation_translation();
-            Affine3A::from_scale_rotation_translation(
-                previous_scale.lerp(scale, s),
-                previous_rotation.slerp(rotation, s),
-                translation.into(),
-            )
+        let transform = match (scale_rotation(previous), scale_rotation(current)) {
+            (Some((previous_scale, previous_rotation)), Some((scale, rotation)))
+                if previous_scale.signum() == scale.signum() =>
+            {
+                Affine3A::from_scale_rotation_translation(
+                    previous_scale.lerp(scale, s),
+                    previous_rotation.slerp(rotation, s),
+                    translation.into(),
+                )
+            }
+            // A blend from a transform to its mirror would take the scale through 0. A transform
+            // with no scale and rotation cannot blend either.
+            _ => Affine3A::from_mat3_translation(current.matrix3.into(), translation.into()),
         };
         EmitterPose {
             transform,
@@ -78,3 +78,28 @@ impl EmitterPath {
         }
     }
 }
+
+/// The scale and the rotation of a transform, when they give the transform again. A scale of 0
+/// has no rotation, and a shear has no scale and rotation.
+fn scale_rotation(transform: Affine3A) -> Option<(Vec3, Quat)> {
+    if transform.matrix3.determinant() == 0.0 {
+        return None;
+    }
+    let (scale, rotation, _) = transform.to_scale_rotation_translation();
+    let again = Affine3A::from_scale_rotation_translation(scale, rotation, Vec3::ZERO).matrix3;
+    let largest = [
+        transform.matrix3.x_axis,
+        transform.matrix3.y_axis,
+        transform.matrix3.z_axis,
+    ]
+    .map(|axis| axis.abs().max_element())
+    .into_iter()
+    .fold(0.0, f32::max);
+    again
+        .abs_diff_eq(transform.matrix3, largest * ROUND_TRIP)
+        .then_some((scale, rotation))
+}
+
+/// The error of a scale and a rotation that give the transform again, for each unit of its
+/// largest value.
+const ROUND_TRIP: f32 = 1e-4;

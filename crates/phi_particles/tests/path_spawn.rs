@@ -208,3 +208,114 @@ fn a_fast_2d_emitter_spawns_even_gaps_along_its_path() {
         .collect();
     assert_eq!(y, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
 }
+
+#[test]
+fn a_2d_emitter_that_turns_to_a_mirror_keeps_the_size_of_its_particles() {
+    let base = json!({ "name": "trail", "lifetime": 10, "space": "world", "rate": 256, "size": 1 });
+    let mut app = ParticleApp::new(base);
+    app.app
+        .world
+        .insert_component(app.entity, Transform2D::default());
+    app.step(1, STEP);
+    let transform = app
+        .app
+        .world
+        .get_component_mut::<Transform2D>(app.entity)
+        .unwrap();
+    transform.position = Vec2::new(4.0, 0.0);
+    transform.scale.x = -1.0;
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().sizes()[4..], [1.0; 4]);
+}
+
+/// A turned child of a parent with a scale that is not the same on each axis has a shear,
+/// which a scale and a rotation cannot give. The emitter moves along z, so the shape of each
+/// new particle stays in the x and y plane of the current transform.
+#[test]
+fn a_sheared_emitter_keeps_its_current_shape_along_the_path() {
+    let mut app = moving_emitter(json!({
+        "rate": 256, "axis": [0, 0, 1],
+        "emission_shape": { "kind": "ring", "radius": 1, "thickness": 0 },
+    }));
+    let parent = app.app.world.spawn();
+    app.app.world.insert_component(
+        parent,
+        Transform3D::default().with_scale(Vec3::new(2.0, 1.0, 1.0)),
+    );
+    app.app.world.insert_component(
+        app.entity,
+        Transform3D::default().with_rotation(Quat::from_rotation_z(0.6)),
+    );
+    set_parent(
+        &mut app.app.world,
+        app.entity,
+        Some(parent),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    app.step(1, STEP);
+    let first = app.emitter(0).store().len();
+    move_and_step(&mut app, Vec3::new(0.0, 0.0, 4.0));
+    let world = app
+        .app
+        .world
+        .get_resource::<phi_particles::ParticleWorld>()
+        .unwrap()
+        .instance(app.entity)
+        .unwrap()
+        .transform();
+    let to_local = world.matrix3.inverse();
+    let new = &app.emitter(0).store().positions()[first..];
+    assert_eq!(new.len(), 4);
+    for position in new {
+        let local = to_local.mul_vec3(Vec3::new(position.x, position.y, 0.0));
+        assert!(
+            (local.length() - 1.0).abs() < 1e-4,
+            "{position} is off the ring"
+        );
+    }
+}
+
+#[test]
+fn a_far_jump_with_no_reset_fills_the_store_to_max() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 1, "max": 8 }));
+    move_and_step(&mut app, Vec3::new(1.0e6, 0.0, 0.0));
+    assert_eq!(app.emitter(0).store().len(), 8);
+}
+
+/// A jump from the largest x to the smallest x has an infinite distance.
+#[test]
+fn an_emitter_keeps_its_rate_after_a_jump_of_infinite_distance() {
+    let mut app = moving_emitter(json!({
+        "rate": 64, "rate_per_unit": 1, "lifetime": 0.05, "max": 64,
+    }));
+    for x in [f32::MAX, -f32::MAX] {
+        let transform = app
+            .app
+            .world
+            .get_component_mut::<Transform3D>(app.entity)
+            .unwrap();
+        transform.position.x = x;
+        app.step(1, STEP);
+    }
+    app.step(16, STEP);
+    // One particle each step, and each lives 3.2 steps.
+    assert_eq!(app.emitter(0).store().len(), 4);
+}
+
+#[test]
+fn set_parent_with_the_local_transform_resets_the_path() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 2 }));
+    let parent = app.app.world.spawn();
+    app.app
+        .world
+        .insert_component(parent, Transform3D::from_xyz(100.0, 0.0, 0.0));
+    let command = SceneCommand::SetParent {
+        id: app.entity.to_u64(),
+        parent: Some(parent.to_u64()),
+        keep_world: false,
+    };
+    apply_scene_command(&mut app.app.world, command).unwrap();
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 0);
+}
