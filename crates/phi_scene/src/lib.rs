@@ -21,6 +21,7 @@ mod command;
 mod components;
 mod debug_line_source;
 mod debug_lines;
+mod effect_loader;
 mod entity_node;
 mod environment;
 mod environment_patch;
@@ -56,6 +57,7 @@ mod model_path;
 mod model_placement;
 mod model_placement_node;
 mod model_report;
+mod particle_effect;
 mod physics;
 mod play_animation_args;
 mod playback;
@@ -132,6 +134,7 @@ pub use components::{
 };
 pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
+pub use effect_loader::EffectLoader;
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
@@ -169,6 +172,7 @@ pub use model_report::{
     ModelBoneReport, ModelClipReport, ModelInterpolationReport, ModelMeshReport, ModelReport,
     ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
 };
+pub use particle_effect::{EffectFieldError, EmitterDesc, ParticleEffect};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
@@ -261,6 +265,9 @@ impl Plugin for ScenePlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(GameMaterialLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(EffectLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());
