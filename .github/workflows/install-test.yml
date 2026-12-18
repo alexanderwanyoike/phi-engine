@@ -15,7 +15,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Pack the SDK of this release
         working-directory: sdk
-        run: npm pack --pack-destination "$RUNNER_TEMP/sdk-package"
+        run: |
+          mkdir -p "$RUNNER_TEMP/sdk-package"
+          npm pack --pack-destination "$RUNNER_TEMP/sdk-package"
       - uses: actions/upload-artifact@v4
         with:
           name: sdk-package
