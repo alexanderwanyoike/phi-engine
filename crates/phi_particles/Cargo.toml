@@ -10,6 +10,8 @@ phi_core.workspace = true
 phi_asset.workspace = true
 phi_scene.workspace = true
 tracing.workspace = true
+# docs/ARCHITECTURE.md (Particles) gives the reason for libm.
+libm = "0.2"
 
 [dev-dependencies]
 serde_json.workspace = true

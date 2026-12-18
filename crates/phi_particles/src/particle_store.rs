@@ -1,9 +1,12 @@
+use phi_core::Vec3;
+
 /// The live particles of one emitter, one `Vec` for each field as in bevy_enoki, in spawn order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParticleStore {
     age: Vec<f32>,
     lifetime: Vec<f32>,
     seed: Vec<u32>,
+    position: Vec<Vec3>,
 }
 
 impl ParticleStore {
@@ -28,16 +31,23 @@ impl ParticleStore {
         &self.seed
     }
 
+    /// In the space of the emitter for `local` particles, and in the world for `world` particles.
+    pub fn positions(&self) -> &[Vec3] {
+        &self.position
+    }
+
     pub(crate) fn clear(&mut self) {
         self.age.clear();
         self.lifetime.clear();
         self.seed.clear();
+        self.position.clear();
     }
 
-    pub(crate) fn push(&mut self, age: f32, lifetime: f32, seed: u32) {
+    pub(crate) fn push(&mut self, age: f32, lifetime: f32, seed: u32, position: Vec3) {
         self.age.push(age);
         self.lifetime.push(lifetime);
         self.seed.push(seed);
+        self.position.push(position);
     }
 
     /// Ages each particle and removes the particles at the end of their life.
@@ -53,11 +63,13 @@ impl ParticleStore {
                 self.age.swap(kept, index);
                 self.lifetime.swap(kept, index);
                 self.seed.swap(kept, index);
+                self.position.swap(kept, index);
                 kept += 1;
             }
         }
         self.age.truncate(kept);
         self.lifetime.truncate(kept);
         self.seed.truncate(kept);
+        self.position.truncate(kept);
     }
 }

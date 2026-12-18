@@ -1,5 +1,6 @@
 use phi_scene::EmitterDesc;
 
+use crate::emission_sampler::sample_shape;
 use crate::emitter_clock::EmitterClock;
 use crate::{ParticleRng, ParticleStore};
 
@@ -82,10 +83,12 @@ impl EmitterState {
         self.spawned = self.spawned.wrapping_add(1);
         let mut rng = ParticleRng::new(seed);
         let lifetime = rng.range(self.desc.lifetime);
+        let axis = self.desc.axis.normalize();
+        let position = sample_shape(self.desc.emission_shape, axis, &mut rng);
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
-            self.store.push(age, lifetime, seed);
+            self.store.push(age, lifetime, seed, position);
         }
     }
 }

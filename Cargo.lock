@@ -2812,6 +2812,7 @@ dependencies = [
 name = "phi_particles"
 version = "0.10.1"
 dependencies = [
+ "libm",
  "phi_asset",
  "phi_core",
  "phi_scene",
