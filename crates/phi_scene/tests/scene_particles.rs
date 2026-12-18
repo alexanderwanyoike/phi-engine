@@ -178,10 +178,11 @@ fn an_unknown_patch_field_gives_its_json_path() {
         "emitters": { "sparks": { "spred_degrees": 3 } }
     }));
     assert!(
-        error.contains("entities[0].particles.emitters.sparks"),
+        error.contains(
+            r#"entities[0].particles.emitters.sparks: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
+        ),
         "{error}"
     );
-    assert!(error.contains("unknown field `spred_degrees`"), "{error}");
 }
 
 #[test]
@@ -191,11 +192,9 @@ fn a_patch_value_of_the_wrong_form_gives_the_effect_file_message() {
         "emitters": { "sparks": { "lifetime": "long" } }
     }));
     assert!(
-        error.contains("entities[0].particles.emitters.sparks.lifetime"),
-        "{error}"
-    );
-    assert!(
-        error.contains("needs a number or [min, max], such as [1.5, 2.5]."),
+        error.contains(
+            "entities[0].particles.emitters.sparks: lifetime: needs a number or [min, max], such as [1.5, 2.5]."
+        ),
         "{error}"
     );
 }
@@ -314,6 +313,35 @@ fn a_bad_prefab_emitter_prop_gives_its_path() {
         "emitters": { "sparks": { "sped": 2.0 } }
     } }))
     .unwrap_err();
-    assert!(error.contains("emitters.sparks"), "{error}");
-    assert!(error.contains("unknown field `sped`"), "{error}");
+    assert!(
+        error.contains(r#"emitters.sparks: unknown field "sped". Did you mean "speed"?"#),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_patch_number_past_the_f32_range_is_an_error() {
+    let error = read_error(json!({
+        "effect": SPARKS,
+        "emitters": { "sparks": { "gravity": [0.0, -1e39, 0.0] } }
+    }));
+    assert!(
+        error.contains(
+            "entities[0].particles.emitters.sparks: gravity[1]: needs a number from -3.4e38 to 3.4e38. It got -1e39."
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_prefab_emitter_prop_past_the_f32_range_is_an_error() {
+    let error = export_prefab_instance(json!({ "Particles": {
+        "emitters": { "sparks": { "rate": 1e39 } }
+    } }))
+    .unwrap_err();
+    assert!(
+        error
+            .contains("emitters.sparks: rate: needs a number from -3.4e38 to 3.4e38. It got 1e39."),
+        "{error}"
+    );
 }
