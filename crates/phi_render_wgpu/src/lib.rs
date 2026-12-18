@@ -34,6 +34,7 @@ mod particle_pass;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
+mod prepared_particles;
 mod present_mode;
 mod readback;
 mod render_caps;
@@ -178,6 +179,8 @@ mod sun_projection;
 
 #[cfg(test)]
 mod particle_batch_tests;
+#[cfg(test)]
+mod prepared_particles_tests;
 #[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]

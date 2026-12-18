@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_render::{Camera3DDesc, ParticleFrame};
-use phi_scene::{ParticleBlend, ParticleLook, ParticlePlace};
+use phi_render::{sort_far_to_near, Camera3DDesc, ParticleFrame};
+use phi_scene::{ParticleBlend, ParticleInstance, ParticleLook, ParticlePlace};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -34,6 +34,8 @@ pub(crate) struct ParticleBatchDraw {
 pub(crate) struct ParticleBatch {
     pub(crate) draws: Vec<ParticleBatchDraw>,
     pub(crate) uniforms: Vec<ParticleDrawUniform>,
+    /// The uniform slot of the first draw, in the buffer that all views share.
+    pub(crate) first_slot: usize,
 }
 
 impl ParticleBatch {
@@ -69,6 +71,31 @@ impl ParticleBatch {
                 },
                 _pad: [0; 2],
             });
+        }
+        batch
+    }
+
+    /// The draws of a texture view. The extract sorts alpha particles for the main camera, so
+    /// each alpha draw gets a copy of its particles, sorted for this camera, at the end of
+    /// `copies`. The copies go after the frame instances in the instance buffer.
+    pub(crate) fn for_texture_view(
+        particles: &ParticleFrame,
+        camera: &Camera3DDesc,
+        copies: &mut Vec<ParticleInstance>,
+    ) -> Self {
+        let mut batch = Self::new(particles, camera);
+        let frame_instances = &particles.draws.instances;
+        for draw in &mut batch.draws {
+            if draw.blend != ParticleBlend::Alpha {
+                continue;
+            }
+            let start = copies.len();
+            copies.extend_from_slice(
+                &frame_instances[draw.instances.start as usize..draw.instances.end as usize],
+            );
+            sort_far_to_near(&mut copies[start..], camera);
+            let first = (frame_instances.len() + start) as u32;
+            draw.instances = first..first + (copies.len() - start) as u32;
         }
         batch
     }

@@ -136,6 +136,11 @@ impl Pass3D {
         self.main.scene_buffer()
     }
 
+    /// The `Scene3DUniform` buffer of a prepared 3D texture view.
+    pub(crate) fn texture_scene_buffer(&self, entity: Entity) -> Option<&wgpu::Buffer> {
+        self.views.get(&entity).map(ViewResources::scene_buffer)
+    }
+
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
         self.views.retain(|entity, _| {
             views
@@ -414,16 +419,18 @@ impl Pass3D {
         );
     }
 
+    /// Draws a texture view. `farther` works as in `draw`.
     pub(crate) fn draw_texture(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         view: &PreparedTextureView,
         forward: Option<&wgpu::BindGroup>,
+        farther: impl FnMut(&mut wgpu::RenderPass<'_>, f32) -> bool,
     ) {
         self.draw_view(
             rpass,
             &view.ranges,
-            |_, _| false,
+            farther,
             ViewDraw {
                 buffers: &self.views[&view.entity],
                 pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),

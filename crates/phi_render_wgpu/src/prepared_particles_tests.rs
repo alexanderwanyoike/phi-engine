@@ -1,0 +1,92 @@
+use phi_core::{Entity, Vec3, World};
+use phi_render::{Camera3DDesc, FrameDesc, TextureView3D, ViewCamera, ViewDesc};
+use phi_scene::{
+    CameraClear, ParticleBlend, ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook,
+    ParticlePlace, RenderTextureSize, RenderTextures, Shape2D, ViewLayerNames, ViewLayerSelection,
+};
+
+use crate::particle_batch::DRAW_STRIDE;
+use crate::prepared_particles::PreparedParticles;
+
+fn view(entity: u64, camera: Camera3DDesc, target: phi_scene::RenderTextureId) -> ViewDesc {
+    ViewDesc {
+        entity: Entity::from_u64(entity),
+        target,
+        order: 0,
+        camera: ViewCamera::ThreeD(TextureView3D {
+            camera,
+            clear: CameraClear::Sky,
+            clip_plane: None,
+        }),
+    }
+}
+
+/// An alpha draw on the portal layer and an add draw on the default layer. The main view and
+/// view A draw both layers, and view B draws only the portal layer.
+#[test]
+fn each_texture_view_has_its_own_slots_and_alpha_copies() {
+    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+    let portal = names.layer("portal").unwrap().bit();
+    let default = names.layer("default").unwrap().bit();
+    let only_portal = names
+        .mask(&ViewLayerSelection::Names(vec!["portal".to_owned()]))
+        .unwrap();
+    let draw = |blend, emissive, instances| ParticleDraw {
+        entity: Entity::from_u64(1),
+        emitter: 0,
+        place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
+        blend,
+        look: ParticleLook::Shape(Shape2D::Circle),
+        emissive,
+        instances,
+    };
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.camera_3d.position = Vec3::new(0.0, 0.0, 5.0);
+    frame.particles.draws = ParticleDraws {
+        draws: vec![
+            draw(ParticleBlend::Alpha, 1.0, 0..2),
+            draw(ParticleBlend::Add, 2.0, 2..3),
+        ],
+        instances: vec![ParticleInstance::default(); 3],
+    };
+    frame.particles.layer_bits = vec![portal, default];
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(8, 8))].into()).unwrap();
+    let target = textures.get("view").unwrap().0;
+    let side = Camera3DDesc {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        ..frame.camera_3d
+    };
+    frame.views = vec![
+        view(10, side, target),
+        view(
+            11,
+            Camera3DDesc {
+                layer_mask: only_portal,
+                ..side
+            },
+            target,
+        ),
+    ];
+
+    let prepared = PreparedParticles::new(&frame);
+    let (a, b) = (
+        &prepared.textures[&Entity::from_u64(10)],
+        &prepared.textures[&Entity::from_u64(11)],
+    );
+    assert_eq!(
+        (prepared.main.first_slot, a.first_slot, b.first_slot),
+        (0, 2, 4)
+    );
+    assert_eq!(a.draws[0].instances, 3..5);
+    assert_eq!(b.draws[0].instances, 5..7);
+    assert_eq!(b.draws.len(), 1);
+    assert_eq!(prepared.copies.len(), 4);
+
+    let bytes = prepared.uniform_bytes();
+    let emissive: Vec<f32> = bytes
+        .chunks_exact(DRAW_STRIDE)
+        .map(|slot| f32::from_le_bytes(slot[..4].try_into().unwrap()))
+        .collect();
+    assert_eq!(emissive, [1.0, 2.0, 1.0, 2.0, 1.0]);
+}

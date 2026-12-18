@@ -134,6 +134,92 @@ fn particles_alpha_behind_glass() {
     );
 }
 
+/// The main view shows the texture of the texture camera on a screen. The texture has the
+/// portal sparks and not the sparks of the default layer.
+#[test]
+fn particles_in_3d_texture_view() {
+    compare_cases(
+        &[(
+            "particles-texture-view",
+            particle_scene::texture_view_sparks(),
+        )],
+        |_, image| {
+            let (portal, default) = (cyan_pixels(image, 0..WIDTH), orange_pixels(image, 0..WIDTH));
+            (portal < 30 || default > 0)
+                .then(|| format!("the screen has {portal} cyan pixels and {default} orange pixels"))
+        },
+    );
+}
+
+/// The far sparks are in the rows above `FAR_ROWS_END`, and the near sparks below it.
+const FAR_ROWS_END: u32 = 50;
+
+/// The number of pixels in the given columns and rows that pass `test`.
+fn pixels_in(
+    image: &RgbaImage,
+    (columns, rows): (std::ops::Range<u32>, std::ops::Range<u32>),
+    test: impl Fn([u8; 4]) -> bool,
+) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, y, pixel)| columns.contains(x) && rows.contains(y) && test(pixel.0))
+        .count()
+}
+
+/// The 8-bit sRGB channels of a linear colour.
+fn srgb8(color: phi_core::Color) -> [u8; 3] {
+    [color.r, color.g, color.b].map(|linear| {
+        let srgb = if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055 * linear.powf(1.0 / 2.4) - 0.055
+        };
+        (srgb * 255.0).round() as u8
+    })
+}
+
+/// In dense fog, far alpha sparks take the fog colour and far additive sparks fade to 0. The
+/// near sparks keep most of their colour.
+#[test]
+fn particles_fade_into_fog() {
+    compare_cases(
+        &[("particles-fog", particle_scene::fog_sparks())],
+        |_, image| {
+            let orange = |[r, _, b, _]: [u8; 4]| r > 150 && u16::from(r) > u16::from(b) + 80;
+            // Standard tone maps the near cyan sparks over the fog to near white, so the
+            // check asks only for a bright blue channel.
+            let blue = |[_, _, b, _]: [u8; 4]| b > 200;
+            // The alpha sparks are on the left and the additive sparks on the right. The far
+            // alpha sparks take the grey fog colour, so only the right side has the far blue
+            // check.
+            let (left, right) = (0..WIDTH / 2, WIDTH / 2..WIDTH);
+            let (far, near) = (0..FAR_ROWS_END, FAR_ROWS_END..HEIGHT);
+            // The far alpha ring must also be there, in the fog colour on the sky.
+            let fog = srgb8(particle_scene::FOG);
+            let in_fog = |pixel: [u8; 4]| (0..3).all(|c| pixel[c].abs_diff(fog[c]) <= 40);
+            let counts = [
+                pixels_in(image, (0..WIDTH, far.clone()), orange),
+                pixels_in(image, (right.clone(), far.clone()), blue),
+                pixels_in(image, (left.clone(), far), in_fog),
+                pixels_in(image, (left, near.clone()), orange),
+                pixels_in(image, (right, near), blue),
+            ];
+            let [far_orange, far_blue, far_fog, near_orange, near_blue] = counts;
+            let failed = far_orange > 0
+                || far_blue > 0
+                || far_fog < 20
+                || near_orange < 30
+                || near_blue < 30;
+            failed.then(|| {
+                format!(
+                    "far: {far_orange} orange, {far_blue} blue and {far_fog} fog pixels; \
+                     near: {near_orange} orange and {near_blue} blue pixels"
+                )
+            })
+        },
+    );
+}
+
 #[test]
 fn a_camera_draws_only_the_particles_on_its_view_layers() {
     compare_cases(

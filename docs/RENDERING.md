@@ -188,6 +188,7 @@ flowchart TD
 - Each view has its own camera and instance buffers. A 3D view also has joint buffers and clears the depth of the target.
 - Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
 - An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
+- Texture views draw the 3D particles on their view layers (see [Particles in 3D texture views](#particles-in-3d-texture-views)).
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can have no sun shadow outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
@@ -308,7 +309,7 @@ The pass uses the 4 bind groups that WebGL2 allows:
 
 | Group | Bindings |
 | :--- | :--- |
-| 0 | The `Scene3DUniform` buffer of the main view, for the camera |
+| 0 | The `Scene3DUniform` buffer of the view, for the camera and the fog. A texture view binds the buffer of that view in `Pass3D` |
 | 1 | On Standard, the tone map group, as for meshes and sprites. On Full, no group |
 | 2 | The image texture and its sampler from `Texture2DBindings`. A shape binds a white 1×1 texture, so shapes and images use one pipeline |
 | 3 | The draw uniform (`emissive` and the shape) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment` |
@@ -317,7 +318,21 @@ A later particle feature that needs more data must add bindings to group 3, not 
 
 `particle.wesl` draws each particle as a billboard. The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
 
-The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Fog, texture views, 2D draws and Basic come with the later cards of the Particles HLDD.
+The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. 2D draws and Basic come with the later cards of the Particles HLDD.
+
+### Particles in fog
+
+The particle shader uses `fog_amount` of `view.wesl`, the same exponential fog as meshes. An `alpha` particle blends to the fog colour, as a mesh does. An `add` particle fades to 0, because the fog hides the light that it adds. The sky has no fog, so a far `alpha` particle in front of the sky shows in the fog colour. The screenshot case `particles_fade_into_fog` checks this on Full and Standard.
+
+### Particles in 3D texture views
+
+Each 3D texture view draws the 3D particles on the view layers of its camera, in the same far-to-near list as its transparent meshes. Texture views use their own particle pipelines for the render texture format, with one sample.
+
+- **One uniform buffer.** The batches of the main view and of each texture view share one draw uniform buffer. Each batch starts at its own slot.
+- **The sort for each view.** The extract sorts `alpha` particles for the main camera. For each texture view, `ParticlePass::prepare` copies the particles of each `alpha` draw, sorts the copy for the camera of that view, and writes the copies after the frame instances in the instance buffer.
+- **The view group.** `Pass3D` makes the scene buffer of a texture view in its `prepare`, after the particle `prepare`. Then `ParticlePass::bind_texture_views` makes a view group over that buffer, and keeps it while the buffer stays the same.
+
+The screenshot case `particles_in_3d_texture_view` checks that the sparks of the portal layer show in the texture and the sparks of the default layer do not.
 
 ### Transparent order
 

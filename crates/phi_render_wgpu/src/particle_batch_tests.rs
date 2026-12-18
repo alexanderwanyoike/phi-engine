@@ -1,7 +1,8 @@
 use phi_core::{Entity, Vec3};
 use phi_render::{Camera3DDesc, ParticleFrame};
 use phi_scene::{
-    LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleLook, ParticlePlace, Shape2D,
+    LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook,
+    ParticlePlace, Shape2D,
 };
 
 use crate::particle_batch::{ParticleBatch, ParticleBatchDraw, DRAW_STRIDE};
@@ -121,4 +122,39 @@ fn farther_gives_the_next_draws_behind_a_view_depth() {
     assert_eq!(batch.farther(0, -5.0), 0..1);
     assert_eq!(batch.farther(1, -6.0), 1..1);
     assert_eq!(batch.farther(1, f32::INFINITY), 1..3);
+}
+
+/// The main camera looks along -z and the texture camera along -x. The frame has the alpha
+/// particles in the order of the main camera.
+#[test]
+fn a_texture_view_sorts_a_copy_of_each_alpha_draw_for_its_camera() {
+    let mut alpha = draw(1, 0, 0..3);
+    alpha.blend = ParticleBlend::Alpha;
+    let mut frame = frame(vec![alpha, draw(1, 1, 3..5)]);
+    frame.draws.instances = [
+        [2.0, -1.0],
+        [-3.0, 0.0],
+        [0.0, 1.0],
+        [-3.0, 0.0],
+        [2.0, 0.0],
+    ]
+    .map(|[x, z]| ParticleInstance {
+        position_size: [x, 0.0, z, 0.5],
+        ..ParticleInstance::default()
+    })
+    .to_vec();
+    let side = Camera3DDesc {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        ..camera()
+    };
+    let mut copies = Vec::new();
+    let batch = ParticleBatch::for_texture_view(&frame, &side, &mut copies);
+    let ranges: Vec<_> = batch
+        .draws
+        .iter()
+        .map(|draw| draw.instances.clone())
+        .collect();
+    assert_eq!(ranges, [5..8, 3..5]);
+    let xs: Vec<_> = copies.iter().map(|copy| copy.position_size[0]).collect();
+    assert_eq!(xs, [-3.0, 0.0, 2.0]);
 }
