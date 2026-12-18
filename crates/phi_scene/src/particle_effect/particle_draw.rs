@@ -22,14 +22,14 @@ pub enum ParticleDraw {
 enum DrawForm {
     Billboard {},
     Velocity {
-        #[serde(default = "one")]
+        #[serde(default = "default_stretch")]
         stretch: f32,
     },
     Flat {},
     Ribbon {},
 }
 
-fn one() -> f32 {
+fn default_stretch() -> f32 {
     1.0
 }
 

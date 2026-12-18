@@ -16,7 +16,7 @@ use crate::{Image, ImageFilter, ImagePath};
 #[serde(deny_unknown_fields)]
 pub struct EmitterDesc {
     pub name: String,
-    #[serde(default = "yes")]
+    #[serde(default = "default_emitting")]
     pub emitting: bool,
     #[serde(default = "default_max")]
     pub max: u32,
@@ -202,7 +202,7 @@ fn check_name(path: &str, name: &str) -> Checked {
     Ok(())
 }
 
-fn yes() -> bool {
+fn default_emitting() -> bool {
     true
 }
 
