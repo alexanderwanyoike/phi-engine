@@ -1,0 +1,90 @@
+# Installs phi from a GitHub release of Phi Engine, after a check of its SHA-256.
+#
+#   powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+#
+# PHI_INSTALL_DIR sets the folder for phi (default %LOCALAPPDATA%\Phi\bin).
+# PHI_DOWNLOAD_URL sets the address of the release files (the tests use a local server).
+
+# A script block, so that iex does not change the variables and settings of the user's shell.
+& {
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+
+    # scripts/install/stage.sh writes this value into the release copy of this script.
+    $phiVersion = '@PHI_VERSION@'
+
+    $architecture = $env:PROCESSOR_ARCHITECTURE
+    if ($env:PROCESSOR_ARCHITEW6432) { $architecture = $env:PROCESSOR_ARCHITEW6432 }
+    # Windows on ARM64 runs the x86-64 phi with its x86-64 emulation.
+    if ($architecture -notin 'AMD64', 'ARM64') {
+        throw "phi install: Phi has no release for the $architecture processor."
+    }
+    $target = 'x86_64-pc-windows-msvc'
+
+    $baseUrl = $env:PHI_DOWNLOAD_URL
+    if (-not $baseUrl) { $baseUrl = "https://github.com/alexanderwanyoike/phi-engine/releases/download/v$phiVersion" }
+    # Only the local server of the tests uses HTTP.
+    if ($baseUrl -notmatch '^https://' -and $baseUrl -notmatch '^http://(127\.0\.0\.1|localhost):') {
+        throw "phi install: The download address must use HTTPS: $baseUrl"
+    }
+    $installDir = $env:PHI_INSTALL_DIR
+    if (-not $installDir) { $installDir = Join-Path $env:LOCALAPPDATA 'Phi\bin' }
+    $archive = "phi_cli-$target.zip"
+
+    # Windows PowerShell 5.1 does not always allow TLS 1.2.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+    $work = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
+    New-Item -ItemType Directory -Path $work | Out-Null
+    try {
+        Write-Output "phi install: Downloading Phi $phiVersion for $target"
+        $archivePath = Join-Path $work $archive
+        $sumPath = Join-Path $work 'sha256.sum'
+        Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$archive" -OutFile $archivePath
+        Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/sha256.sum" -OutFile $sumPath
+
+        $expected = $null
+        foreach ($line in Get-Content -LiteralPath $sumPath) {
+            $fields = $line -split '\s+', 2
+            if ($fields.Count -eq 2 -and ($fields[1] -eq $archive -or $fields[1] -eq "*$archive")) {
+                $expected = $fields[0].ToLowerInvariant()
+                break
+            }
+        }
+        if (-not $expected) {
+            throw "phi install: sha256.sum has no line for $archive. Nothing is installed."
+        }
+        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash.ToLowerInvariant()
+        if ($actual -ne $expected) {
+            throw "phi install: The SHA-256 of $archive is $actual, and the release says $expected. The installer deleted the file and changed nothing."
+        }
+
+        $files = Join-Path $work 'files'
+        Expand-Archive -LiteralPath $archivePath -DestinationPath $files
+        $newPhi = Get-ChildItem -LiteralPath $files -Recurse -File -Filter 'phi.exe' | Select-Object -First 1
+        if (-not $newPhi) {
+            throw "phi install: $archive has no phi.exe."
+        }
+        $version = & $newPhi.FullName --version
+        if ($LASTEXITCODE -ne 0) {
+            throw 'phi install: The new phi does not start. Nothing is installed.'
+        }
+
+        New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+        try {
+            Copy-Item -LiteralPath $newPhi.FullName -Destination (Join-Path $installDir 'phi.exe') -Force
+        } catch {
+            throw "phi install: Could not replace $installDir\phi.exe. Stop phi, then run the installer again."
+        }
+        Write-Output "phi install: Installed $version in $installDir"
+
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $onPath = @(($env:Path -split ';') + ($userPath -split ';')) -contains $installDir
+        if (-not $onPath) {
+            Write-Output 'phi install: To use phi, run this command, then open a new terminal:'
+            Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$installDir;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+        }
+    } finally {
+        Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
+    }
+}
