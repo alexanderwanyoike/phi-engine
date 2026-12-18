@@ -345,3 +345,34 @@ fn a_prefab_emitter_prop_past_the_f32_range_is_an_error() {
         "{error}"
     );
 }
+
+#[test]
+fn a_bad_tint_is_an_error() {
+    for (tint, message) in [
+        (
+            json!([-1.0, 0.0, 0.0, 1.0]),
+            "entities[0].particles.tint: needs colour values of 0 or more. It got -1.",
+        ),
+        (
+            json!([1.0, 1.0, 1.0, 2.0]),
+            "entities[0].particles.tint: needs an alpha from 0 to 1. It got 2.",
+        ),
+        (
+            json!([1e39, 0.0, 0.0, 1.0]),
+            "entities[0].particles.tint: [0]: needs a number from -3.4e38 to 3.4e38. It got 1e39.",
+        ),
+    ] {
+        let error = read_error(json!({ "effect": SPARKS, "tint": tint }));
+        assert!(error.contains(message), "{error}");
+    }
+}
+
+#[test]
+fn a_bad_prefab_tint_prop_is_an_error() {
+    let error = export_prefab_instance(json!({ "Particles": { "tint": [0.0, -2.0, 0.0, 1.0] } }))
+        .unwrap_err();
+    assert!(
+        error.contains("tint: needs colour values of 0 or more. It got -2."),
+        "{error}"
+    );
+}
