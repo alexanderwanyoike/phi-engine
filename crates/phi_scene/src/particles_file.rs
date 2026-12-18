@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 
 use phi_asset::{AssetPath, AssetServer, Handle};
 use phi_core::Color;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value};
 
+use crate::prefab_component_override::RootPropertyError;
 use crate::prepared_images::PreparedImages;
 use crate::{EffectPath, EmitterPatch, ParticleEffect, Particles, SceneError};
 
@@ -40,6 +42,58 @@ impl ParticlesFile {
                 .filter_map(|patch| patch.image.as_ref())
                 .map(|image| image.asset_path().clone()),
         )
+    }
+
+    /// This file with the `props` of a prefab instance. A patch of `emitters` gives values
+    /// for each emitter, over the values of the prefab.
+    pub(crate) fn with_props(&self, props: &Map<String, Value>) -> Result<Self, RootPropertyError> {
+        let mut file = self.clone();
+        for (name, value) in props {
+            match name.as_str() {
+                "playing" => file.playing = read_prop(name, value)?,
+                "seed" => file.seed = read_prop(name, value)?,
+                "tint" => {
+                    file.tint = read_rgba(value).map_err(|source| invalid(name, source))?;
+                }
+                "emitters" => file.emitters = self.patched_emitters(value)?,
+                _ => return Err(RootPropertyError::UnknownProperty(name.clone())),
+            }
+        }
+        Ok(file)
+    }
+
+    fn patched_emitters(
+        &self,
+        value: &Value,
+    ) -> Result<BTreeMap<String, EmitterPatch>, RootPropertyError> {
+        let Value::Object(patches) = value else {
+            return Err(RootPropertyError::ExpectedObject("emitters".to_owned()));
+        };
+        let Value::Object(mut emitters) =
+            serde_json::to_value(&self.emitters).expect("emitter patches serialize to JSON")
+        else {
+            unreachable!("a map of patches serializes as an object");
+        };
+        for (name, patch) in patches {
+            let Value::Object(fields) = patch else {
+                return Err(RootPropertyError::ExpectedObject(format!(
+                    "emitters.{name}"
+                )));
+            };
+            let Value::Object(base) = emitters
+                .entry(name.clone())
+                .or_insert_with(|| Value::Object(Map::new()))
+            else {
+                unreachable!("an emitter patch serializes as an object");
+            };
+            base.extend(fields.clone());
+        }
+        serde_path_to_error::deserialize(Value::Object(emitters)).map_err(|error| {
+            RootPropertyError::InvalidProperty {
+                path: format!("emitters.{}", error.path()),
+                source: error.into_inner(),
+            }
+        })
     }
 
     pub(crate) fn to_component(
@@ -106,4 +160,15 @@ fn write_rgba<S: Serializer>(color: &Color, serializer: S) -> Result<S::Ok, S::E
 fn read_rgba<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
     let [r, g, b, a] = <[f32; 4]>::deserialize(deserializer)?;
     Ok(Color::rgba(r, g, b, a))
+}
+
+fn read_prop<T: DeserializeOwned>(name: &str, value: &Value) -> Result<T, RootPropertyError> {
+    T::deserialize(value).map_err(|source| invalid(name, source))
+}
+
+fn invalid(name: &str, source: serde_json::Error) -> RootPropertyError {
+    RootPropertyError::InvalidProperty {
+        path: name.to_owned(),
+        source,
+    }
 }

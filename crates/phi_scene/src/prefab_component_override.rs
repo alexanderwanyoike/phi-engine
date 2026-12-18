@@ -3,8 +3,8 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 use crate::{
-    Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, PointLight, SpotLight,
-    SpriteAssetError, SpriteFile,
+    Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, ParticlesFile, PointLight,
+    SpotLight, SpriteAssetError, SpriteFile,
 };
 
 pub(crate) enum PrefabComponentOverride {
@@ -16,6 +16,7 @@ pub(crate) enum PrefabComponentOverride {
     Collider2D(Collider2D),
     Collider3D(Collider3D),
     CharacterBody(CharacterBody),
+    Particles(ParticlesFile),
 }
 
 impl PrefabComponentOverride {
@@ -69,6 +70,11 @@ impl PrefabComponentOverride {
                 .character_body
                 .map(|base| with_properties(base, props, false, false).map(Self::CharacterBody))
                 .transpose(),
+            "Particles" => root
+                .particles
+                .as_ref()
+                .map(|base| base.with_props(props).map(Self::Particles))
+                .transpose(),
             _ => Ok(None),
         }
     }
@@ -83,6 +89,7 @@ impl PrefabComponentOverride {
             Self::Collider2D(value) => root.collider2d = Some(value),
             Self::Collider3D(value) => root.collider3d = Some(value),
             Self::CharacterBody(value) => root.character_body = Some(value),
+            Self::Particles(value) => root.particles = Some(value),
         }
     }
 }
