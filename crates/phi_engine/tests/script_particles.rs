@@ -9,7 +9,7 @@ use phi_core::{App, Color, Entity, Name};
 use phi_engine::LoadedProject;
 use phi_particles::ParticleWorld;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{EmitterPatch, Particles, ParticlesState};
+use phi_scene::{EmitterPatch, ParticleEffect, Particles, ParticlesState};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -294,4 +294,29 @@ fn every_field() -> Value {
         },
         "blend": "alpha", "space": "world", "soft_distance": 0.25,
     })
+}
+
+#[test]
+fn get_names_an_effect_with_no_file_path() {
+    let mut app = start(&[("Gate", RIFT_SPARKS, &["SparkProbe"])]);
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    // A handle of another asset server has no path in the server of the game.
+    let mut other = AssetServer::new(MemoryReader::default());
+    let mut handle = other.load::<ParticleEffect>(RIFT_SPARKS).unwrap();
+    for index in 0..100 {
+        handle = other
+            .load::<ParticleEffect>(&format!("assets/effects/{index}.vfx"))
+            .unwrap();
+    }
+    let gate = named(&app, "Gate");
+    app.world
+        .get_component_mut::<Particles>(gate)
+        .unwrap()
+        .effect = handle;
+    app.step_frames(1, DT);
+    let error = script_error(&app).unwrap_or_default();
+    let expected = "get(Particles.of('assets/effects/rift-sparks.vfx')) found Particles whose \
+                    effect has no file path.";
+    assert!(error.contains(expected), "{error}");
 }
