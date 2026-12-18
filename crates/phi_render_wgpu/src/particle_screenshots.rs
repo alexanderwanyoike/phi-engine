@@ -1,6 +1,8 @@
 use image::RgbaImage;
 use phi_render::{FrameDesc, Msaa, RenderLevel};
 
+use phi_render_cpu::CpuRenderer;
+
 use super::{compare, screenshot_gpu, HeadlessRenderer, HEIGHT, WIDTH};
 
 #[path = "../tests/support/particle_scene.rs"]
@@ -44,6 +46,23 @@ fn compare_cases(cases: &[(&str, FrameDesc)], check: impl Fn(&str, &RgbaImage) -
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Compares each case with its Basic reference. Basic needs no GPU, so these checks run on
+/// each host.
+fn compare_basic(cases: &[(&str, FrameDesc)], check: impl Fn(&str, &RgbaImage) -> Option<String>) {
+    let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
+    let mut failures = Vec::new();
+    for (case, frame) in cases {
+        renderer.render(frame, None).expect("draw Basic");
+        let pixels = renderer.rgba().to_vec();
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+        if let Some(failure) = check(case, &image) {
+            failures.push(format!("basic-{case}: {failure}"));
+        }
+        compare("basic", case, pixels, &mut failures);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// The number of pixels in the given columns whose brightest channel is above 200.
 fn bright_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
     image
@@ -56,16 +75,25 @@ fn bright_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
 fn particles_additive_ring_sparks() {
     compare_cases(
         &[("particles-ring", particle_scene::ring_sparks())],
-        |_, image| {
-            let (shapes, images) = (
-                bright_pixels(image, 0..WIDTH / 2),
-                bright_pixels(image, WIDTH / 2..WIDTH),
-            );
-            (shapes < 100 || images < 100).then(|| {
-                format!("the rings have too few bright pixels: shapes {shapes}, images {images}")
-            })
-        },
+        bright_rings,
     );
+}
+
+#[test]
+fn particles_additive_ring_sparks_on_basic() {
+    compare_basic(
+        &[("particles-ring", particle_scene::ring_sparks())],
+        bright_rings,
+    );
+}
+
+fn bright_rings(_: &str, image: &RgbaImage) -> Option<String> {
+    let (shapes, images) = (
+        bright_pixels(image, 0..WIDTH / 2),
+        bright_pixels(image, WIDTH / 2..WIDTH),
+    );
+    (shapes < 100 || images < 100)
+        .then(|| format!("the rings have too few bright pixels: shapes {shapes}, images {images}"))
 }
 
 /// The number of bright cyan pixels in the given columns.
