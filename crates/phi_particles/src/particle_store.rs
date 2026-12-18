@@ -98,6 +98,22 @@ impl ParticleStore {
         }
     }
 
+    /// Gives the position, the velocity, the start size and the rotation of each particle to
+    /// `change`.
+    pub(crate) fn change_each(
+        &mut self,
+        mut change: impl FnMut(&mut Vec3, &mut Vec3, &mut f32, &mut f32),
+    ) {
+        for index in 0..self.age.len() {
+            change(
+                &mut self.position[index],
+                &mut self.velocity[index],
+                &mut self.size[index],
+                &mut self.rotation[index],
+            );
+        }
+    }
+
     /// Turns each particle by its spin times `scale` at its life fraction, for `dt`.
     pub(crate) fn turn_each(&mut self, dt: f32, scale: impl Fn(f32) -> f32) {
         for index in 0..self.rotation.len() {

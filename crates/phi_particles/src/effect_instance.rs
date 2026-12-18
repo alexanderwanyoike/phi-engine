@@ -77,7 +77,7 @@ impl EffectInstance {
         (emitters, error): (Vec<EmitterDesc>, Option<String>),
     ) {
         for (state, desc) in self.emitters.iter_mut().zip(emitters) {
-            state.set_desc(desc);
+            state.set_desc(desc, self.pose.as_ref());
         }
         self.patches = patches;
         self.error = error;
