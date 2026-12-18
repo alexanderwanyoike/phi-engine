@@ -473,5 +473,7 @@ fn a_new_entity_with_a_refused_light_value_does_not_stop_the_script_phases() {
         .position
         .y;
     assert_eq!(y, 7.0, "the other scripts still run");
-    assert!(last_error(&app).is_some_and(|error| error.contains("point_light")));
+    assert!(
+        last_error(&app).is_some_and(|error| error.contains("has no point_light in the scripts"))
+    );
 }
