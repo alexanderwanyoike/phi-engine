@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use phi_asset::{AssetServer, MemoryReader};
-use phi_core::{App, Name};
+use phi_core::{App, Color, Entity, Name};
 use phi_engine::LoadedProject;
-use phi_scene::Particles;
+use phi_particles::ParticleWorld;
+use phi_scene::{EmitterPatch, Particles, ParticlesState};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -16,11 +17,29 @@ const DT: f32 = 1.0 / 64.0;
 
 const RIFT_SPARKS: &str = "assets/effects/rift-sparks.vfx";
 
+const WRAITH_INK: &str = "assets/effects/wraith-ink.vfx";
+
+const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
+
 fn rift_sparks() -> Value {
     json!({ "emitters": [{
         "name": "sparks", "lifetime": 0.5, "rate": 640,
         "speed": [0.5, 1], "spread_degrees": 30,
     }] })
+}
+
+fn wraith_ink() -> Value {
+    json!({ "emitters": [
+        {
+            "name": "plume", "lifetime": 0.5, "rate": 640,
+            "speed": [0.5, 1], "spread_degrees": 30,
+        },
+        { "name": "trail", "lifetime": 0.5, "rate": 640, "emitting": false },
+    ] })
+}
+
+fn hit_burst() -> Value {
+    json!({ "emitters": [{ "name": "shards", "lifetime": 1 }] })
 }
 
 /// The game with one entity for each `(name, effect, components)`. Each entity plays its
@@ -47,7 +66,11 @@ fn start(entities: &[(&str, &str, &[&str])]) -> App {
         .collect();
     let scene = json!({ "version": 21, "entities": entities });
     let reader = MemoryReader::default();
-    for (path, effect) in [(RIFT_SPARKS, rift_sparks())] {
+    for (path, effect) in [
+        (RIFT_SPARKS, rift_sparks()),
+        (WRAITH_INK, wraith_ink()),
+        (HIT_BURST, hit_burst()),
+    ] {
         reader
             .insert(path, effect.to_string().into_bytes())
             .unwrap();
@@ -64,14 +87,33 @@ fn start(entities: &[(&str, &str, &[&str])]) -> App {
     .unwrap()
 }
 
-fn particles<'a>(app: &'a App, name: &str) -> &'a Particles {
+fn named(app: &App, name: &str) -> Entity {
     let (entity, _) = app
         .world
         .query::<Name>()
         .into_iter()
         .find(|(_, candidate)| candidate.0 == name)
         .unwrap();
-    app.world.get_component::<Particles>(entity).unwrap()
+    entity
+}
+
+fn particles<'a>(app: &'a App, name: &str) -> &'a Particles {
+    app.world
+        .get_component::<Particles>(named(app, name))
+        .unwrap()
+}
+
+/// The live particle count of each emitter after the last step.
+fn counts(app: &App, name: &str) -> Vec<u32> {
+    let state = app
+        .world
+        .get_component::<ParticlesState>(named(app, name))
+        .unwrap();
+    state.emitters.iter().map(|emitter| emitter.count).collect()
+}
+
+fn patch(value: Value) -> EmitterPatch {
+    serde_json::from_value(value).unwrap()
 }
 
 /// The names of the entities that the scripts spawned, in spawn order, as JSON.
@@ -123,4 +165,45 @@ fn particles_getters_read_the_state_from_the_start_of_the_phase() {
             json!({ "update": 3, "before": state(false, 10), "after": state(false, 10) }),
         ]
     );
+}
+
+#[test]
+fn the_wraith_compresses_its_plume_and_trails_ink() {
+    let mut app = start(&[("Wraith", WRAITH_INK, &["WraithDash"])]);
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    let emitters = &particles(&app, "Wraith").emitters;
+    let compressed = patch(json!({ "spread_degrees": 6, "speed": [0.1, 0.2] }));
+    assert_eq!(emitters.get("plume"), Some(&compressed));
+    assert_eq!(
+        emitters.get("trail"),
+        Some(&patch(json!({ "emitting": true })))
+    );
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(particles(&app, "Wraith").emitters.get("plume"), None);
+    let wraith = named(&app, "Wraith");
+    let instance = app
+        .world
+        .get_resource::<ParticleWorld>()
+        .unwrap()
+        .instance(wraith)
+        .unwrap();
+    assert_eq!(instance.emitters()[0].desc().spread_degrees, 30.0);
+    assert_eq!(counts(&app, "Wraith"), vec![20, 20]);
+}
+
+#[test]
+fn a_script_bursts_tints_and_clears_an_effect() {
+    let mut app = start(&[("Hit", HIT_BURST, &["HitFlash"])]);
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(counts(&app, "Hit"), vec![5]);
+    assert_eq!(
+        particles(&app, "Hit").tint,
+        Color::rgba(1.0, 0.5, 0.25, 1.0)
+    );
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(counts(&app, "Hit"), vec![0]);
 }
