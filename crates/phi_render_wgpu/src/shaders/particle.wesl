@@ -1,7 +1,7 @@
 import super::view::{scene, fog_amount};
 import super::scene_color::scene_color;
 import super::particle_look::{
-    ParticleIn, QUAD_FLAT, draw, quad_corner, particle_offset, is_streak, streak_offset,
+    ParticleIn, QUAD_FLAT, MIN_SQUARED_LENGTH, draw, quad_corner, particle_offset, is_streak, streak_offset,
     particle_uv, particle_color,
 };
 
@@ -28,8 +28,8 @@ fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOu
         world = centre + draw.flat_x.xyz * offset.x + draw.flat_y.xyz * offset.y;
     } else if (is_streak(particle)) {
         // The streak turns around its axis to face the camera.
-        var side = cross(particle.axis_rotation.xyz, scene.camera_pos.xyz - centre);
-        if (dot(side, side) < 1e-12) {
+        var side = cross(normalize(particle.axis_rotation.xyz), scene.camera_pos.xyz - centre);
+        if (dot(side, side) <= MIN_SQUARED_LENGTH) {
             side = right;
         }
         world = centre + streak_offset(corner, particle, normalize(side));

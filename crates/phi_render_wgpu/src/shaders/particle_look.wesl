@@ -12,6 +12,10 @@ struct ParticleIn {
 const QUAD_VELOCITY: u32 = 1u;
 const QUAD_FLAT: u32 = 2u;
 
+// A shorter stretch axis, or a streak side, cannot be normalized safely. Basic uses the same
+// value in `particle_axes.rs`.
+const MIN_SQUARED_LENGTH: f32 = 1e-12;
+
 struct ParticleDraw {
     emissive: f32,
     // The `Shape2D` index, or -1 for an image.
@@ -64,7 +68,7 @@ fn streak_offset(corner: vec2<f32>, particle: ParticleIn, side: vec3<f32>) -> ve
 // True for a velocity draw of a moving particle. A particle at rest draws as a billboard.
 fn is_streak(particle: ParticleIn) -> bool {
     let axis = particle.axis_rotation.xyz;
-    return draw.kind == QUAD_VELOCITY && dot(axis, axis) > 0.0;
+    return draw.kind == QUAD_VELOCITY && dot(axis, axis) > MIN_SQUARED_LENGTH;
 }
 
 // The image position of the corner in the flipbook frame of the particle. Frames go along

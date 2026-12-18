@@ -25,10 +25,12 @@ pub(crate) fn world_axes(
         ParticleQuadKind::Velocity => {
             let axis = stretch_axis(particle)?;
             // The streak turns around its axis to face the camera.
-            let side = axis
-                .cross(camera - Vec3::new(x, y, z))
-                .try_normalize()
-                .unwrap_or(right);
+            let side = axis.normalize().cross(camera - Vec3::new(x, y, z));
+            let side = if side.length_squared() > MIN_SQUARED_LENGTH {
+                side.normalize()
+            } else {
+                right
+            };
             Some(streak_axes(axis, size, side))
         }
         ParticleQuadKind::Billboard => None,
@@ -38,8 +40,8 @@ pub(crate) fn world_axes(
 /// The world offsets of the corners of a 2D streak in the screen plane. A particle at rest
 /// gives `None`.
 pub(crate) fn streak_axes_2d(particle: &ParticleInstance) -> Option<[Vec3; 2]> {
-    let axis = stretch_axis(particle)?.with_z(0.0);
-    let along = axis.try_normalize()?;
+    let axis = stretch_axis(particle)?;
+    let along = axis.normalize();
     let side = Vec3::new(along.y, -along.x, 0.0);
     Some(streak_axes(axis, particle.position_size[3], side))
 }
@@ -52,11 +54,16 @@ fn streak_axes(axis: Vec3, size: f32, side: Vec3) -> [Vec3; 2] {
     ]
 }
 
+/// The stretch axis, if it is long enough to normalize, with the threshold of `is_streak` in
+/// `particle_look.wesl`.
 fn stretch_axis(particle: &ParticleInstance) -> Option<Vec3> {
     let [x, y, z, _] = particle.axis_rotation;
     let axis = Vec3::new(x, y, z);
-    (axis != Vec3::ZERO).then_some(axis)
+    (axis.length_squared() > MIN_SQUARED_LENGTH).then_some(axis)
 }
+
+/// The same value as `MIN_SQUARED_LENGTH` in `particle_look.wesl`.
+const MIN_SQUARED_LENGTH: f32 = 1e-12;
 
 #[cfg(test)]
 mod tests {
