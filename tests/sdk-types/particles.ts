@@ -44,3 +44,6 @@ scene.spawn({
   // @ts-expect-error The names follow the effect in a blueprint too.
   particles: { effect: 'assets/effects/wraith-ink.vfx', emitters: { ring: { rate: 20 } } },
 });
+
+declare const anyEffect: EffectPath;
+scene.spawn({ particles: { effect: anyEffect, despawnWhenDone: true } });
