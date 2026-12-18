@@ -1355,7 +1355,7 @@ Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, vi
 
 The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera or view layer, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values.
 
-A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
+If the SDK refuses a value from another tool, for example a light bias that is not finite, that component keeps its script value. The other components of the update still change, and the phase reports a lifecycle error that names the entity and the component. A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
 
 ### Add a Field That Scripts Can Change
 
