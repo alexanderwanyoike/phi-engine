@@ -1,11 +1,12 @@
 use glam::{Vec2, Vec3, Vec4};
 use phi_render::FrameDesc;
-use phi_scene::{ParticleDraw, ParticleInstance, ParticleLook, TextureLink};
+use phi_scene::{ParticleDraw, ParticleInstance, ParticleLook, ParticleQuadKind, TextureLink};
 
 use crate::{
     cpu_images::CpuImages,
     hdr_image::HdrImage,
     lighting::fog_amount,
+    particle_axes::{streak_axes_2d, world_axes},
     particle_quad::{blend_quad, turned_square, ParticleQuad, QuadDraw, QuadLook},
     scene_2d::View2d,
     scene_3d::Scene3d,
@@ -25,6 +26,7 @@ pub(crate) fn draw_3d(
     let camera = frame.camera_3d;
     let size = Vec2::new(scene.width as f32, scene.height as f32);
     let view_projection = camera.view_projection(size.x / size.y);
+    let right = camera.view().row(0).truncate();
     let up = camera.view().row(1).truncate();
     let screen = |position: Vec3| {
         let clip = view_projection * position.extend(1.0);
@@ -53,12 +55,25 @@ pub(crate) fn draw_3d(
             if !(0.0..=1.0).contains(&depth) {
                 continue;
             }
-            let Some((edge, _)) = screen(position + up * particle_size * 0.5) else {
-                continue;
+            let axes = match world_axes(draw.quad, particle, camera.position, right) {
+                Some([x_axis, y_axis]) => {
+                    let (Some((x_end, _)), Some((y_end, _))) =
+                        (screen(position + x_axis), screen(position + y_axis))
+                    else {
+                        continue;
+                    };
+                    [x_end - centre, y_end - centre]
+                }
+                None => {
+                    let Some((edge, _)) = screen(position + up * particle_size * 0.5) else {
+                        continue;
+                    };
+                    turned_square(centre.distance(edge), particle.axis_rotation[3])
+                }
             };
             let quad = ParticleQuad {
                 centre,
-                axes: turned_square(centre.distance(edge), particle.axis_rotation[3]),
+                axes,
                 color: color(particle, draw),
                 fog: fog_amount(frame, position),
                 frame: particle.frame_u[0],
@@ -90,9 +105,19 @@ pub(crate) fn draw_2d(
     };
     for particle in instances(frame, draw) {
         let [x, y, _, size] = particle.position_size;
+        let centre = view.screen(Vec2::new(x, y));
+        let streak = (draw.quad == ParticleQuadKind::Velocity)
+            .then(|| streak_axes_2d(particle))
+            .flatten();
+        let axes = match streak {
+            Some(world) => {
+                world.map(|offset| view.screen(Vec2::new(x, y) + offset.truncate()) - centre)
+            }
+            None => turned_square(size * 0.5 / view.units_per_pixel, particle.axis_rotation[3]),
+        };
         let quad = ParticleQuad {
-            centre: view.screen(Vec2::new(x, y)),
-            axes: turned_square(size * 0.5 / view.units_per_pixel, particle.axis_rotation[3]),
+            centre,
+            axes,
             color: color(particle, draw),
             fog: 0.0,
             frame: particle.frame_u[0],
