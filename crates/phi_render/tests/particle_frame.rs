@@ -144,3 +144,44 @@ fn the_extract_sorts_alpha_3d_draws_far_to_near_and_keeps_the_order_of_other_dra
     assert_eq!(xs_of(4..8), xs);
     assert_eq!(xs_of(8..12), xs);
 }
+
+/// Particles at the same view depth keep their spawn order. The camera looks along -x, so the
+/// y values only name the particles.
+#[test]
+fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
+    let mut app = App::new();
+    app.add_plugin(RenderPlugin);
+    app.world.insert_resource(Camera3D {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    let entity = app.world.spawn();
+    let instances = [(0.0, 1.0), (-4.0, 2.0), (0.0, 3.0), (-4.0, 4.0), (0.0, 5.0)]
+        .map(|(x, y)| ParticleInstance {
+            position_size: [x, y, 0.0, 0.5],
+            ..ParticleInstance::default()
+        })
+        .to_vec();
+    let draws = vec![ParticleDraw {
+        entity,
+        emitter: 0,
+        place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
+        blend: ParticleBlend::Alpha,
+        look: ParticleLook::Shape(Shape2D::Circle),
+        emissive: 1.0,
+        instances: 0..5,
+    }];
+    app.world
+        .insert_resource(ParticleDraws { draws, instances });
+    app.step_frames(1, 1.0 / 60.0);
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    let ys: Vec<f32> = frame
+        .particles
+        .draws
+        .instances
+        .iter()
+        .map(|instance| instance.position_size[1])
+        .collect();
+    assert_eq!(ys, [2.0, 4.0, 1.0, 3.0, 5.0]);
+}
