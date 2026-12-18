@@ -208,3 +208,22 @@ fn a_fast_2d_emitter_spawns_even_gaps_along_its_path() {
         .collect();
     assert_eq!(y, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
 }
+
+#[test]
+fn a_2d_emitter_that_turns_to_a_mirror_keeps_the_size_of_its_particles() {
+    let base = json!({ "name": "trail", "lifetime": 10, "space": "world", "rate": 256, "size": 1 });
+    let mut app = ParticleApp::new(base);
+    app.app
+        .world
+        .insert_component(app.entity, Transform2D::default());
+    app.step(1, STEP);
+    let transform = app
+        .app
+        .world
+        .get_component_mut::<Transform2D>(app.entity)
+        .unwrap();
+    transform.position = Vec2::new(4.0, 0.0);
+    transform.scale.x = -1.0;
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().sizes()[4..], [1.0; 4]);
+}
