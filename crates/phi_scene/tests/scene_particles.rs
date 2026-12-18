@@ -150,3 +150,55 @@ fn a_patch_image_is_an_asset_of_the_scene_and_round_trips() {
     );
     assert_eq!(exported_particles(&particles), Ok(particles));
 }
+
+fn read_error(particles: Value) -> String {
+    serde_json::from_value::<SceneDocument>(json!({
+        "version": 21,
+        "entities": [{ "particles": particles }]
+    }))
+    .expect_err("the particles field must be an error")
+    .to_string()
+}
+
+#[test]
+fn an_unknown_particles_field_gives_its_json_path() {
+    let error = read_error(json!({ "effect": SPARKS, "seeds": 3 }));
+    assert!(error.contains("entities[0].particles"), "{error}");
+    assert!(error.contains("unknown field `seeds`"), "{error}");
+}
+
+#[test]
+fn an_unknown_patch_field_gives_its_json_path() {
+    let error = read_error(json!({
+        "effect": SPARKS,
+        "emitters": { "sparks": { "spred_degrees": 3 } }
+    }));
+    assert!(
+        error.contains("entities[0].particles.emitters.sparks"),
+        "{error}"
+    );
+    assert!(error.contains("unknown field `spred_degrees`"), "{error}");
+}
+
+#[test]
+fn a_patch_value_of_the_wrong_form_gives_the_effect_file_message() {
+    let error = read_error(json!({
+        "effect": SPARKS,
+        "emitters": { "sparks": { "lifetime": "long" } }
+    }));
+    assert!(
+        error.contains("entities[0].particles.emitters.sparks.lifetime"),
+        "{error}"
+    );
+    assert!(
+        error.contains("needs a number or [min, max], such as [1.5, 2.5]."),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_effect_must_be_an_effect_file() {
+    let error = read_error(json!({ "effect": "assets/materials/stone.mat" }));
+    assert!(error.contains("entities[0].particles.effect"), "{error}");
+    assert!(error.contains("assets/materials/stone.mat"), "{error}");
+}
