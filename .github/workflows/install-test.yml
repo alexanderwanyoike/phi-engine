@@ -98,6 +98,19 @@ jobs:
       - name: Install Yarn when the computer has none
         if: runner.os != 'Windows'
         run: command -v yarn || npm install --global yarn
+      # The release test removes the Rust and Bun folders from PATH. The Intel macOS image also
+      # links cargo and rustc into /usr/local/bin, which holds tools that the test needs, so the
+      # job deletes these programs. The runner is new for each job.
+      - name: Delete the Rust and Bun programs on macOS
+        if: runner.os == 'macOS'
+        run: |
+          for tool in cargo rustc wasm-bindgen wasm-opt bun; do
+            while path="$(command -v "$tool")"; do
+              sudo rm -f "$path"
+              hash -r
+              if [ "$(command -v "$tool")" = "$path" ]; then echo "Cannot delete $path"; exit 1; fi
+            done
+          done
       - name: Test the release on Linux or macOS
         if: runner.os != 'Windows'
         shell: bash
