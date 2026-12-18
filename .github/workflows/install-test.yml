@@ -1,7 +1,7 @@
 name: Install test
 
 # Installs the release files of this workflow run on clean computers, before anything is public.
-# The release dry run calls it, and the release calls it again at the tag (docs/RELEASING.md).
+# The release dry run calls it (docs/RELEASING.md).
 on:
   workflow_call:
     inputs:
@@ -66,15 +66,21 @@ jobs:
     steps:
       - name: Install the programs that a new developer has
         if: matrix.container
+        env:
+          # tzdata asks for a time zone, and a container step has no terminal.
+          DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl python3 unzip nodejs npm \
+          apt-get install -y --no-install-recommends ca-certificates curl python3 unzip \
             libasound2t64 libudev1 mesa-vulkan-drivers
-          npm install --global yarn
       - name: Install the Vulkan software driver
         if: runner.os == 'Linux' && !matrix.container
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
       - uses: actions/checkout@v4
+      # The packages in the template lockfiles need Node.js 20.19 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: install-test-release
@@ -87,8 +93,8 @@ jobs:
         with:
           name: sdk-package
           path: sdk-package/
-      - name: Install Yarn when the runner has none
-        if: runner.os != 'Windows' && !matrix.container
+      - name: Install Yarn when the computer has none
+        if: runner.os != 'Windows'
         run: command -v yarn || npm install --global yarn
       - name: Test the release on Linux or macOS
         if: runner.os != 'Windows'
