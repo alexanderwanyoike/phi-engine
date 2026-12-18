@@ -56,6 +56,8 @@ fn invalid_particle_arguments_are_refused_before_connecting() {
         vec!["particles-set", "12", "--typo"],
         vec!["particles-clear", "12", "extra"],
         vec!["particles-emitter", "12"],
+        vec!["particles-emitter", "12", "", "--reset"],
+        vec!["particles-burst", "12", "", "1"],
         vec!["particles-emitter", "12", "sparks", "--set", "{bad"],
         vec!["particles-emitter", "12", "sparks", "--set", "[1]"],
         vec!["particles-emitter", "12", "sparks", "--reset", "--reset"],
