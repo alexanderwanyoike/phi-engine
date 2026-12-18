@@ -3,9 +3,11 @@
 use std::path::Path;
 
 use phi_asset::{AssetServer, MemoryReader};
+use phi_core::Color;
 use phi_core::{App, Entity};
+use phi_rpc::INVALID_PARAMS;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::ScenePlugin;
+use phi_scene::{Particles, ScenePlugin};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/sparks.vfx";
@@ -46,6 +48,31 @@ impl ParticleRpc {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.rpc.dispatch(&mut self.app, method, params)
     }
+
+    /// The error message and the JSON-RPC code of a call that must fail.
+    fn refuse(&mut self, method: &str, params: Value) -> (String, i32) {
+        let error = self
+            .rpc
+            .dispatch_with_code(&mut self.app, method, params)
+            .expect_err("the call must fail");
+        (error.message, error.code)
+    }
+
+    fn particles(&self) -> &Particles {
+        self.app
+            .world
+            .get_component::<Particles>(self.entity)
+            .expect("the entity has Particles")
+    }
+
+    /// Puts `SPARKS` on the entity.
+    fn with_sparks() -> Self {
+        let mut test = Self::new();
+        let id = test.id();
+        test.call("particles.set", json!({ "id": id, "effect": SPARKS }))
+            .unwrap();
+        test
+    }
 }
 
 #[test]
@@ -62,4 +89,64 @@ fn particles_set_adds_the_component() {
         export["entities"][0]["particles"],
         json!({ "effect": SPARKS, "seed": 3, "despawn_when_done": true })
     );
+}
+
+#[test]
+fn particles_set_changes_only_the_given_values() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    test.call(
+        "particles.set",
+        json!({ "id": id, "playing": false, "tint": [1.0, 0.5, 0.25, 1.0] }),
+    )
+    .unwrap();
+    test.call("particles.set", json!({ "id": id, "seed": 9 }))
+        .unwrap();
+    let particles = test.particles();
+    assert!(!particles.playing);
+    assert_eq!(particles.tint, Color::rgba(1.0, 0.5, 0.25, 1.0));
+    assert_eq!(particles.seed, Some(9));
+    assert!(!particles.despawn_when_done);
+}
+
+#[test]
+fn particles_set_with_no_effect_needs_particles_on_the_entity() {
+    let mut test = ParticleRpc::new();
+    let id = test.id();
+    let (message, _) = test.refuse("particles.set", json!({ "id": id, "playing": true }));
+    assert_eq!(
+        message,
+        format!("The entity {id} has no Particles. Give an effect with particles.set.")
+    );
+}
+
+#[test]
+fn particles_set_checks_the_tint_as_an_effect_file_colour() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let (message, code) = test.refuse(
+        "particles.set",
+        json!({ "id": id, "tint": [1e39, 1.0, 1.0, 1.0] }),
+    );
+    assert_eq!(
+        message,
+        "tint[0]: needs a number from -3.4e38 to 3.4e38. It got 1e39."
+    );
+    assert_eq!(code, INVALID_PARAMS);
+}
+
+#[test]
+fn particles_set_gives_the_load_error_of_an_effect_file() {
+    let mut test = ParticleRpc::new();
+    let id = test.id();
+    let (message, _) = test.refuse(
+        "particles.set",
+        json!({ "id": id, "effect": "assets/effects/missing.vfx" }),
+    );
+    assert!(message.contains("assets/effects/missing.vfx"), "{message}");
+    assert!(test
+        .app
+        .world
+        .get_component::<Particles>(test.entity)
+        .is_none());
 }
