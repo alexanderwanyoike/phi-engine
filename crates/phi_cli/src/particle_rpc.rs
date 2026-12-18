@@ -35,7 +35,7 @@ pub(crate) fn request(
             Ok(("particles.set", params))
         }
         ("particles-clear", [id]) => Ok(("particles.clear", json!({ "id": entity_id(id)? }))),
-        ("particles-emitter", [id, emitter, options @ ..]) => {
+        ("particles-emitter", [id, emitter, options @ ..]) if !emitter.is_empty() => {
             let mut params = json!({ "id": entity_id(id)?, "emitter": emitter });
             let mut options = options.iter().copied();
             while let Some(option) = options.next() {
@@ -56,7 +56,7 @@ pub(crate) fn request(
             }
             Ok(("particles.set_emitter", params))
         }
-        ("particles-burst", [id, emitter, count]) => {
+        ("particles-burst", [id, emitter, count]) if !emitter.is_empty() => {
             let count: u32 = count.parse().map_err(|_| InvalidArguments)?;
             if count == 0 {
                 return Err(InvalidArguments);
