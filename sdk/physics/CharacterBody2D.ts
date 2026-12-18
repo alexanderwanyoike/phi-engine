@@ -1,6 +1,6 @@
-import type { CharacterBodyOptions } from './CharacterBodyOptions';
+import { characterBodyOptionFields, type CharacterBodyOptions } from './CharacterBodyOptions';
 import { characterFloorAngle, physicsNumber } from './PhysicsValidation';
-
+import { checkOptions } from '../runtime/checkOptions';
 /** The movement limits of a 2D character. */
 export class CharacterBody2D {
   declare private readonly engineDataBrand: void;
@@ -56,6 +56,7 @@ export class CharacterBody2D {
   }
 
   constructor(init?: CharacterBodyOptions) {
+    checkOptions('CharacterBody2D', init, characterBodyOptionFields, '{ maxStepHeight: 0.3 }');
     this.floorMaxAngle = init?.floorMaxAngle ?? this.#floorMaxAngle;
     this.floorSnapLength = init?.floorSnapLength ?? this.#floorSnapLength;
     this.safeMargin = init?.safeMargin ?? this.#safeMargin;

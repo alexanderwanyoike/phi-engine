@@ -1,11 +1,23 @@
 import type { Color } from '../math/Color';
 import { checkShadowBias } from './checkShadowBias';
+import { checkOptions } from '../runtime/checkOptions';
 
 export type SpotLightOptions = Pick<
   SpotLight,
   'color' | 'intensity' | 'range' | 'innerAngle' | 'outerAngle'
 > &
   Partial<Pick<SpotLight, 'shadows' | 'shadowDepthBias' | 'shadowNormalBias'>>;
+
+const OptionFields = Object.keys({
+  color: true,
+  intensity: true,
+  range: true,
+  innerAngle: true,
+  outerAngle: true,
+  shadows: true,
+  shadowDepthBias: true,
+  shadowNormalBias: true,
+} satisfies Record<keyof SpotLightOptions, true>);
 
 function checkAngle(call: string, value: number, min: number, max: number): void {
   if (!Number.isFinite(value) || value < min || value > max) {
@@ -37,6 +49,12 @@ export class SpotLight {
   private normalBias = 1.8;
 
   constructor(options: SpotLightOptions) {
+    checkOptions(
+      'SpotLight',
+      options,
+      OptionFields,
+      '{ color: Color.White, intensity: 8, range: 10, innerAngle: 0.3, outerAngle: 0.6 }',
+    );
     this.color = options.color.clone();
     this.intensity = options.intensity;
     this.range = options.range;

@@ -596,6 +596,8 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
+Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
+
 ### Image sprites
 
 A sprite uses `image` (a typed `ImagePath` or `null`), `region` (an `ImageRegion` or `null`) and `filter` (`smooth` or `pixelated`). Set the shape to `quad` for an image. A null region draws the full image. A null image draws the shape.

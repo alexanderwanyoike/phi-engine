@@ -3,6 +3,7 @@ import { finiteColor } from './finiteColor';
 import { Color } from '../math/Color';
 import { copyTextureLink, wireTextureLink, type TextureLink } from '../render/TextureLink';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface ImageOptions {
   /** The width in UI units. */
@@ -21,6 +22,12 @@ function positiveSize(property: string, value: number): number {
   return value;
 }
 
+const OptionFields = Object.keys({
+  width: true,
+  height: true,
+  tint: true,
+} satisfies Record<keyof ImageOptions, true>);
+
 /** An image file or a render texture in a box. */
 export class Image extends Element {
   private sourceValue: TextureLink;
@@ -33,6 +40,7 @@ export class Image extends Element {
 
   constructor(source: TextureLink, options: ImageOptions) {
     super('image');
+    checkOptions('Image', options, OptionFields, '{ width: 160, height: 90 }');
     this.sourceValue = copyTextureLink<'image'>('Image.source', source);
     this.widthValue = positiveSize('Image.width', options.width);
     this.heightValue = positiveSize('Image.height', options.height);

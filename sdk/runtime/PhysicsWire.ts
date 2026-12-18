@@ -199,10 +199,10 @@ export function spawnPhysicsData(
         `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
     );
   }
-  if (blueprint.body) data.body = new Body(blueprint.body);
-  if (blueprint.collider2d) data.collider2d = new Collider2D(blueprint.collider2d);
-  if (blueprint.collider3d) data.collider3d = new Collider3D(blueprint.collider3d);
-  if (blueprint.characterBody) {
+  if (blueprint.body !== undefined) data.body = new Body(blueprint.body);
+  if (blueprint.collider2d !== undefined) data.collider2d = new Collider2D(blueprint.collider2d);
+  if (blueprint.collider3d !== undefined) data.collider3d = new Collider3D(blueprint.collider3d);
+  if (blueprint.characterBody !== undefined) {
     data.characterBody = data.collider2d
       ? new CharacterBody2D(blueprint.characterBody)
       : makeCharacter3D(entity, blueprint.characterBody);

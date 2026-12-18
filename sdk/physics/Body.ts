@@ -1,6 +1,7 @@
 import { Vector3 } from '../math/Vector3';
 import { physicsVelocity } from '../runtime/internal';
 import { physicsNumber } from './PhysicsValidation';
+import { checkOptions } from '../runtime/checkOptions';
 
 export type BodyKind = 'static' | 'kinematic' | 'dynamic';
 
@@ -12,6 +13,15 @@ export interface BodyOptions {
   ccd?: boolean;
   lockRotation?: boolean;
 }
+
+const OptionFields = Object.keys({
+  kind: true,
+  linearDamping: true,
+  angularDamping: true,
+  gravityScale: true,
+  ccd: true,
+  lockRotation: true,
+} satisfies Record<keyof BodyOptions, true>);
 
 /** The movement settings and latest simulation velocity of a body. */
 export class Body {
@@ -58,6 +68,7 @@ export class Body {
   #angularVelocity = Vector3.Zero.clone();
 
   constructor(init?: BodyOptions) {
+    checkOptions('Body', init, OptionFields, "{ kind: 'dynamic' }");
     this.kind = init?.kind ?? 'static';
     this.linearDamping = init?.linearDamping ?? this.#linearDamping;
     this.angularDamping = init?.angularDamping ?? this.#angularDamping;

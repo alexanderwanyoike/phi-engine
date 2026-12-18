@@ -45,6 +45,17 @@ function checkedRange(range: Range): Range {
   return range;
 }
 
+const OptionFields = Object.keys({
+  background: true,
+  color: true,
+  min: true,
+  max: true,
+  step: true,
+  value: true,
+  width: true,
+  track: true,
+} satisfies Record<keyof SliderOptions, true>);
+
 /**
  * A slider with a label, such as a volume from 0 to 100. The thumb on the track shows the
  * value. While it has the focus, left and right change the value by one step, and up and down
@@ -61,7 +72,7 @@ export class Slider extends Control {
   private trackValue: Color;
 
   constructor(label: string, onChange: (value: number) => void, options: SliderOptions = {}) {
-    super('slider', 'Slider', label, options);
+    super('slider', 'Slider', label, options, OptionFields);
     this.onChange = onChange;
     const min = options.min ?? 0;
     this.range = checkedRange({

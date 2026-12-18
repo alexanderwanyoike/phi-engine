@@ -4,6 +4,16 @@ import type { RenderTextureName } from './RenderTextureName';
 import { TextureCameraState } from './TextureCameraState';
 import type { TextureCamera2DOptions } from './TextureCamera2DOptions';
 import type { ViewLayerSelection } from './ViewLayerSelection';
+import { checkOptions } from '../runtime/checkOptions';
+
+const OptionFields = Object.keys({
+  target: true,
+  order: true,
+  active: true,
+  layers: true,
+  halfHeight: true,
+  clearColor: true,
+} satisfies Record<keyof TextureCamera2DOptions, true>);
 
 /** Draws a 2D view from the entity's world position into a render texture. */
 export class TextureCamera2D {
@@ -16,6 +26,7 @@ export class TextureCamera2D {
   private clear: Readonly<Color>;
 
   constructor(init: TextureCamera2DOptions) {
+    checkOptions('TextureCamera2D', init, OptionFields, "{ target: 'minimap' }");
     this.state = new TextureCameraState('TextureCamera2D', init);
     this.height = positiveCameraNumber(
       'TextureCamera2D.halfHeight',

@@ -17,6 +17,12 @@ function checkedSelection(options: readonly string[], selected: number): number 
   return selected;
 }
 
+const OptionFields = Object.keys({
+  background: true,
+  color: true,
+  selected: true,
+} satisfies Record<keyof ChoiceOptions, true>);
+
 /**
  * A choice with a label and a list of options, such as a text size of 100%, 150% or 200%. It
  * shows the selected option between two arrows. While it has the focus, left and right select
@@ -37,7 +43,7 @@ export class Choice extends Control {
     onChange: (selected: number) => void,
     choiceOptions: ChoiceOptions = {},
   ) {
-    super('choice', 'Choice', label, choiceOptions);
+    super('choice', 'Choice', label, choiceOptions, OptionFields);
     this.onChange = onChange;
     this.optionList = [...options];
     this.selectedIndex = checkedSelection(this.optionList, choiceOptions.selected ?? 0);
