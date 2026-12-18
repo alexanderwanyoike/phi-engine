@@ -3,6 +3,11 @@ name: Release checks
 # release.yml calls this workflow on a release tag. docs/RELEASING.md explains the checks.
 on:
   workflow_call:
+    inputs:
+      # dist gives its plan to each custom job. The checks do not read it.
+      plan:
+        required: false
+        type: string
 
 permissions:
   contents: read
