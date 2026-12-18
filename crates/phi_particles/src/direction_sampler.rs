@@ -1,6 +1,6 @@
 use std::f32::consts::TAU;
 
-use phi_core::Vec3;
+use phi_core::{Vec2, Vec3};
 
 use crate::ParticleRng;
 
@@ -23,4 +23,22 @@ pub(crate) fn sample_direction(
     let binormal = Vec3::Y.cross(direction).try_normalize().unwrap_or(Vec3::Z);
     let normal = binormal.cross(direction);
     direction * cos_angle + (binormal * libm::cosf(turn) + normal * libm::sinf(turn)) * sin_angle
+}
+
+/// A direction of length 1 in the screen plane, up to `spread_degrees` to each side of
+/// `direction`, as the spread of Godot 4.5 `scene/2d/cpu_particles_2d.cpp`. A direction with
+/// no `x` and no `y` points along `x`, as the angle of a zero vector is 0 in Godot.
+pub(crate) fn sample_direction_2d(
+    direction: Vec3,
+    spread_degrees: f32,
+    rng: &mut ParticleRng,
+) -> Vec3 {
+    let base = direction.truncate().try_normalize().unwrap_or(Vec2::X);
+    let angle = (rng.next_f32() * 2.0 - 1.0) * spread_degrees.to_radians();
+    let (sin, cos) = (libm::sinf(angle), libm::cosf(angle));
+    Vec3::new(
+        base.x * cos - base.y * sin,
+        base.x * sin + base.y * cos,
+        0.0,
+    )
 }

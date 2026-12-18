@@ -1,5 +1,4 @@
 use phi_core::Vec3;
-use phi_scene::EmitterDesc;
 
 /// The forces on the particles of one emitter, in the space of their positions.
 ///
@@ -8,27 +7,16 @@ use phi_scene::EmitterDesc;
 /// the step rate does not change the result.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ParticleForces {
-    gravity: Vec3,
-    origin: Vec3,
+    pub(crate) gravity: Vec3,
+    pub(crate) origin: Vec3,
     /// Length 1.
-    axis: Vec3,
-    radial: f32,
-    tangential: f32,
-    drag: f32,
+    pub(crate) axis: Vec3,
+    pub(crate) radial: f32,
+    pub(crate) tangential: f32,
+    pub(crate) drag: f32,
 }
 
 impl ParticleForces {
-    pub(crate) fn new(desc: &EmitterDesc, origin: Vec3, axis: Vec3) -> Self {
-        Self {
-            gravity: desc.gravity,
-            origin,
-            axis,
-            radial: desc.radial_acceleration,
-            tangential: desc.tangential_acceleration,
-            drag: desc.drag,
-        }
-    }
-
     pub(crate) fn step(&self, position: &mut Vec3, velocity: &mut Vec3, dt: f32) {
         let diff = *position - self.origin;
         let force = self.gravity
