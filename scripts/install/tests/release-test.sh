@@ -61,6 +61,7 @@ templates="$("$phi" new --list | awk 'NF { print $1 }')"
 [ -n "$templates" ] || fail 'phi new --list gave no templates'
 
 step 'A build without Bun gives the Bun message'
+# phi build --web checks Bun first, with the same message as phi run, and needs no GPU adapter.
 first="$(printf '%s\n' "$templates" | head -n 1)"
 "$phi" new "$work/no-bun" --template "$first" >/dev/null
 if "$phi" build --web "$work/no-bun" --out "$work/no-bun-web" >"$work/no-bun.txt" 2>&1; then
