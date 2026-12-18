@@ -2,10 +2,8 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::Entity;
-use phi_render::{draw_order_2d, sort_far_to_near, Camera3DDesc, ParticleFrame};
-use phi_scene::{
-    LayerMask, ParticleBlend, ParticleDraw, ParticleInstance, ParticleLook, ParticlePlace,
-};
+use phi_render::{sort_far_to_near, Camera3DDesc, ParticleFrame};
+use phi_scene::{LayerMask, ParticleBlend, ParticleDraw, ParticleInstance, ParticleLook};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -46,37 +44,12 @@ pub(crate) struct ParticleBatch {
 impl ParticleBatch {
     /// The draws of 3D emitters on the view layers of the camera.
     pub(crate) fn new(particles: &ParticleFrame, camera: &Camera3DDesc) -> Self {
-        let view = camera.view();
-        let mut draws: Vec<_> = particles
-            .draws
-            .draws
-            .iter()
-            .zip(&particles.layer_bits)
-            .filter_map(|(draw, &layer_bit)| match draw.place {
-                ParticlePlace::ThreeD { centre } if camera.layer_mask.includes(layer_bit) => {
-                    Some((draw, view.transform_point3(centre).z))
-                }
-                _ => None,
-            })
-            .collect();
-        draws.sort_by(|(_, a), (_, b)| a.total_cmp(b));
-        Self::from_draws(draws)
+        Self::from_draws(particles.draws_3d(camera))
     }
 
     /// The draws of 2D emitters on the view layers of `mask`, in the sprite order.
     pub(crate) fn new_2d(particles: &ParticleFrame, mask: LayerMask) -> Self {
-        let mut draws: Vec<_> = particles
-            .draws
-            .draws
-            .iter()
-            .zip(&particles.layer_bits)
-            .filter_map(|(draw, &layer_bit)| match draw.place {
-                ParticlePlace::TwoD { z } if mask.includes(layer_bit) => Some((draw, z)),
-                _ => None,
-            })
-            .collect();
-        draws.sort_by(|(a, a_z), (b, b_z)| draw_order_2d((*a_z, a.entity), (*b_z, b.entity)));
-        Self::from_draws(draws)
+        Self::from_draws(particles.draws_2d(mask))
     }
 
     fn from_draws(draws: Vec<(&ParticleDraw, f32)>) -> Self {

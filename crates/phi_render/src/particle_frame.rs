@@ -1,11 +1,12 @@
 use phi_asset::AssetServer;
 use phi_core::World;
 use phi_scene::{
-    ParticleBlend, ParticleDraws, ParticleEffect, ParticleInstance, ParticlePlace, Particles,
+    LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance,
+    ParticlePlace, Particles,
 };
 
 use crate::extract::layer_bit;
-use crate::Camera3DDesc;
+use crate::{draw_order_2d, Camera3DDesc};
 
 /// The particles of the last simulation step.
 #[derive(Debug, Clone, Default)]
@@ -45,6 +46,44 @@ impl ParticleFrame {
             layer_bits,
             ..self
         }
+    }
+
+    /// The 3D draws on the view layers of the camera with the view depth of their emitter
+    /// centre, far to near. The view looks along -z, so a lower depth is farther. The sort is
+    /// stable, so draws at one depth keep their order.
+    pub fn draws_3d(&self, camera: &Camera3DDesc) -> Vec<(&ParticleDraw, f32)> {
+        let view = camera.view();
+        let mut draws: Vec<_> = self
+            .draws
+            .draws
+            .iter()
+            .zip(&self.layer_bits)
+            .filter_map(|(draw, &layer_bit)| match draw.place {
+                ParticlePlace::ThreeD { centre } if camera.layer_mask.includes(layer_bit) => {
+                    Some((draw, view.transform_point3(centre).z))
+                }
+                _ => None,
+            })
+            .collect();
+        draws.sort_by(|(_, a), (_, b)| a.total_cmp(b));
+        draws
+    }
+
+    /// The 2D draws on the view layers of `mask` with their `z`, in the sprite order
+    /// (`draw_order_2d`). The sort is stable, so the emitters of one entity keep their order.
+    pub fn draws_2d(&self, mask: LayerMask) -> Vec<(&ParticleDraw, f32)> {
+        let mut draws: Vec<_> = self
+            .draws
+            .draws
+            .iter()
+            .zip(&self.layer_bits)
+            .filter_map(|(draw, &layer_bit)| match draw.place {
+                ParticlePlace::TwoD { z } if mask.includes(layer_bit) => Some((draw, z)),
+                _ => None,
+            })
+            .collect();
+        draws.sort_by(|(a, a_z), (b, b_z)| draw_order_2d((*a_z, a.entity), (*b_z, b.entity)));
+        draws
     }
 }
 
