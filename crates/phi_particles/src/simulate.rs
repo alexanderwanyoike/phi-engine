@@ -1,0 +1,35 @@
+use phi_asset::AssetServer;
+use phi_core::{Time, World};
+use phi_scene::{ParticleEffect, Particles};
+
+use crate::{EffectInstance, ParticleWorld};
+
+/// Steps each effect by the frame time.
+pub(crate) fn simulate_particles(world: &mut World) {
+    let dt = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
+    let effects = world
+        .get_resource::<AssetServer>()
+        .map(AssetServer::assets::<ParticleEffect>)
+        .unwrap_or_default();
+    let playing: Vec<_> = world
+        .query::<Particles>()
+        .into_iter()
+        .map(|(entity, particles)| (entity, particles.effect))
+        .collect();
+    let Some(particle_world) = world.get_resource_mut::<ParticleWorld>() else {
+        return;
+    };
+    for (entity, effect) in playing {
+        if !particle_world.instances.contains_key(&entity) {
+            let Some(effect) = effects.get(effect) else {
+                continue;
+            };
+            particle_world
+                .instances
+                .insert(entity, EffectInstance::new(effect));
+        }
+        if let Some(instance) = particle_world.instances.get_mut(&entity) {
+            instance.step(dt);
+        }
+    }
+}

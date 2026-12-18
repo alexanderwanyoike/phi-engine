@@ -58,6 +58,7 @@ mod model_placement;
 mod model_placement_node;
 mod model_report;
 mod particle_effect;
+mod particles;
 mod physics;
 mod play_animation_args;
 mod playback;
@@ -177,6 +178,7 @@ pub use particle_effect::{
     ParticleDraw, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape,
     ParticleSpace,
 };
+pub use particles::Particles;
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
