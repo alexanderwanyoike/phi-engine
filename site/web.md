@@ -144,7 +144,7 @@ Make the project and install its packages as in [Make a new project](/guide#make
 phi build --web . --out dist/web
 ```
 
-An installed `phi` writes the engine files of its own version. A `phi` from the repository compiles the engine from the copy of the repository that you installed it from, so keep that copy in the same place.
+An installed `phi` writes the engine files of its own version. A `phi` from the repository compiles the engine from the copy of the repository that you installed it from. Keep that copy in the same place.
 
 The page shows a table of the controls from the input map in `phi.toml`. Give each action and axis a name for the player in an `[input.labels]` table. Without a label, the table shows the name from `phi.toml`, such as "Move x" for `move_x`. Lampwarden uses these labels:
 

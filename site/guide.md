@@ -20,7 +20,7 @@ Run this command on Windows:
 powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 ```
 
-The installer downloads `phi` from the newest GitHub release and checks its SHA-256. If the SHA-256 is not correct, the installer stops and changes nothing. It puts `phi` in `~/.phi/bin`, or in `%LOCALAPPDATA%\Phi\bin` on Windows. You do not need administrator rights. If that folder is not on `PATH`, the installer shows the line to add for your shell. Then open a new terminal and make sure that `phi` works:
+The installer downloads `phi` from the newest GitHub release and checks its SHA-256. If the SHA-256 is not correct, the installer stops and changes nothing. It puts `phi` in `~/.phi/bin`, or in `%LOCALAPPDATA%\Phi\bin` on Windows. You do not need administrator rights. If that folder is not on `PATH`, the installer shows the line to add for your shell. Then open a new terminal. Make sure that `phi` works:
 
 ```bash
 phi --version
@@ -41,17 +41,25 @@ Linux builds need glibc 2.35 or later, for example Ubuntu 22.04, Debian 12 or Fe
 
 ### Install a given version
 
-Each release has its own installers. Put the version in the address, for example:
+Each release from 0.10.2 has its own installers. Put the version in the address. For example, on Linux or macOS:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/download/v0.10.2/install.sh | sh
+```
+
+On Windows:
+
+```powershell
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/download/v0.10.2/install.ps1 | iex"
 ```
 
 ### Update or remove Phi
 
 To update Phi, run the install command again. On Windows, stop all `phi` programs first, because Windows cannot replace a program that runs.
 
-To remove Phi, delete `~/.phi` (on Windows, `%LOCALAPPDATA%\Phi`), and remove the `PATH` line that you added.
+To remove Phi, delete `~/.phi`. Then remove the `PATH` line that you added to your shell file.
+
+On Windows, delete `%LOCALAPPDATA%\Phi`. Then remove the `Phi\bin` folder from your user `Path`.
 
 ### Check a download
 
@@ -63,7 +71,7 @@ gh attestation verify phi_cli-x86_64-unknown-linux-gnu.tar.gz --repo alexanderwa
 
 ## Run the example
 
-Get the repository at its `main` branch, which has the newest release. Then install the packages and start the game:
+Get the repository at its `main` branch, which has the newest release. Install the packages. Then start the game:
 
 ```bash
 git clone --branch main https://github.com/alexanderwanyoike/phi-engine.git
@@ -250,7 +258,7 @@ To change Phi itself, build it with Rust. You need [Rust](https://www.rust-lang.
 sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
 ```
 
-In your copy of the repository, run a game with `cargo run -p phi_cli -- run examples/lampwarden`, or install `phi` from the repository. Do this again after you update the repository.
+In your copy of the repository, run a game with `cargo run -p phi_cli -- run examples/lampwarden`, or install `phi` from the repository. Install `phi` again after you update the repository.
 
 ```bash
 cargo install --locked --path crates/phi_cli
