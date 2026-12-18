@@ -1,0 +1,53 @@
+//! Tests that `.vfx` effect files load through `ScenePlugin` and that a bad field gives the
+//! file, the JSON path and the message of the Particles HLDD.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use phi_asset::{AssetError, AssetKind, AssetPath, AssetServer, MemoryReader, WaitError};
+use phi_core::App;
+use phi_scene::{ParticleEffect, ScenePlugin};
+use serde_json::{json, Value};
+
+const SPARKS: &str = "assets/effects/rift-sparks.vfx";
+
+fn load_effect(path: &str, file: &Value) -> Result<Arc<ParticleEffect>, AssetError> {
+    let reader = MemoryReader::default();
+    reader.insert(path, file.to_string().into_bytes()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let handle = server.load::<ParticleEffect>(path).unwrap();
+    match server.wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2)) {
+        Ok(()) => Ok(server
+            .assets::<ParticleEffect>()
+            .get(handle)
+            .unwrap()
+            .clone()),
+        Err(WaitError::Failed(error)) => Err(error),
+        Err(error) => panic!("{path} did not load: {error}"),
+    }
+}
+
+/// Gives the message that the user sees: the file and the cause of the parse error.
+fn effect_error(path: &str, file: &Value) -> String {
+    match load_effect(path, file) {
+        Ok(_) => panic!("{path} must not load"),
+        Err(AssetError::Parse {
+            path,
+            kind: AssetKind::Effect,
+            cause,
+        }) => format!("{path}: {cause}"),
+        Err(error) => panic!("{path} must give a parse error of an effect: {error:?}"),
+    }
+}
+
+#[test]
+fn effect_file_reports_unknown_field_with_json_path() {
+    let file = json!({ "emitters": [{ "name": "sparks", "lifetime": 1, "spred_degrees": 30 }] });
+    assert_eq!(
+        effect_error(SPARKS, &file),
+        r#"assets/effects/rift-sparks.vfx: emitters[0]: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
+    );
+}
