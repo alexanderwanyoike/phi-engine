@@ -1,0 +1,12 @@
+name: Download the web engine files
+description: >-
+  Puts the engine files from the web-engine job in crates/phi_cli/web-engine, where the
+  prebuilt-web-engine feature of phi_cli reads them.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: web-engine
+        path: crates/phi_cli/web-engine
