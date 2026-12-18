@@ -1,14 +1,16 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use phi_core::{Vec2, Vec3};
-use phi_render::{FrameDesc, SpriteDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE};
+use phi_render::{
+    draw_order_2d, FrameDesc, SpriteDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
+};
 use phi_scene::Shape2D;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Point, Rect};
 
 use crate::{
     cpu_images::CpuImages,
     hdr_image::HdrImage,
-    image_sprite,
+    image_sprite, particles,
     paths::{polygon, rounded_rect},
     shape_sdf::{shape_distance, smoothstep},
     sprite_placement::SpritePlacement,
@@ -26,22 +28,56 @@ pub(crate) fn draw(
     draw_sprites(scene, frame, images)
 }
 
+/// Maps 2D world positions to scene pixels for the 2D camera.
+pub(crate) struct View2d {
+    centre: Vec2,
+    camera: Vec2,
+    pub units_per_pixel: f32,
+}
+
+impl View2d {
+    fn new(scene: &HdrImage, frame: &FrameDesc) -> Self {
+        let camera = frame.camera_2d;
+        Self {
+            centre: Vec2::new(scene.width as f32, scene.height as f32) * 0.5,
+            camera: camera.position,
+            units_per_pixel: 2.0 * camera.half_height.max(0.001) / scene.height as f32,
+        }
+    }
+
+    pub fn screen(&self, position: Vec2) -> Vec2 {
+        self.centre + (position - self.camera) * Vec2::new(1.0, -1.0) / self.units_per_pixel
+    }
+}
+
+/// Draws the sprites and the 2D particle draws in one order, by `z`, then by entity. A
+/// particle draw with the key of a sprite draws after it, as on Full and Standard.
 pub(crate) fn draw_sprites(
     scene: &mut HdrImage,
     frame: &FrameDesc,
     images: &mut CpuImages,
 ) -> Result<(), CpuRenderError> {
     let camera = frame.camera_2d;
-    let units_per_pixel = 2.0 * camera.half_height.max(0.001) / scene.height as f32;
+    let view = View2d::new(scene, frame);
+    let particles = frame.particles.draws_2d(camera.layer_mask);
+    let mut next = 0;
     for sprite in frame
         .sprites
         .iter()
         .filter(|sprite| camera.layer_mask.includes(sprite.layer_bit))
     {
-        let centre = Vec2::new(scene.width as f32, scene.height as f32) * 0.5
-            + (sprite.transform.position - camera.position) * Vec2::new(1.0, -1.0)
-                / units_per_pixel;
-        let Some(placement) = SpritePlacement::new(scene, sprite, centre, units_per_pixel.recip())
+        if let Some(entity) = sprite.entity {
+            while let Some(&(draw, z)) = particles.get(next) {
+                if draw_order_2d((z, draw.entity), (sprite.transform.z, entity)).is_ge() {
+                    break;
+                }
+                particles::draw_2d(scene, frame, &view, images, draw)?;
+                next += 1;
+            }
+        }
+        let centre = view.screen(sprite.transform.position);
+        let Some(placement) =
+            SpritePlacement::new(scene, sprite, centre, view.units_per_pixel.recip())
         else {
             continue;
         };
@@ -55,6 +91,9 @@ pub(crate) fn draw_sprites(
         } else {
             draw_sprite(scene, sprite, &placement)?;
         }
+    }
+    for &(draw, _) in &particles[next..] {
+        particles::draw_2d(scene, frame, &view, images, draw)?;
     }
     Ok(())
 }

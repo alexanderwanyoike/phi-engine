@@ -7,6 +7,7 @@ use crate::{
     hdr_image::HdrImage,
     lighting::fog_amount,
     particle_quad::{blend_quad, ParticleQuad, QuadDraw, QuadLook},
+    scene_2d::View2d,
     scene_3d::Scene3d,
     CpuRenderError,
 };
@@ -64,6 +65,37 @@ pub(crate) fn draw_3d(
                 depth < scene_3d.depth_at(x, y)
             });
         }
+    }
+    Ok(())
+}
+
+/// Draws one 2D draw in spawn order, so new particles draw over old ones. 2D particles have
+/// no fog, as sprites.
+pub(crate) fn draw_2d(
+    scene: &mut HdrImage,
+    frame: &FrameDesc,
+    view: &View2d,
+    images: &mut CpuImages,
+    draw: &ParticleDraw,
+) -> Result<(), CpuRenderError> {
+    let Some(look) = look(frame, images, draw)? else {
+        return Ok(());
+    };
+    let quad_draw = QuadDraw {
+        look,
+        blend: draw.blend,
+        fog_color: Vec3::ZERO,
+    };
+    for particle in instances(frame, draw) {
+        let [x, y, _, size] = particle.position_size;
+        let quad = ParticleQuad {
+            centre: view.screen(Vec2::new(x, y)),
+            half: size * 0.5 / view.units_per_pixel,
+            rotation: particle.axis_rotation[3],
+            color: color(particle, draw),
+            fog: 0.0,
+        };
+        blend_quad(scene, &quad, &quad_draw, |_, _| true);
     }
     Ok(())
 }
