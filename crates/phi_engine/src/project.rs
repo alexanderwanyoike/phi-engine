@@ -534,6 +534,7 @@ impl LoadedProject {
             .add_plugin(Physics3DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(phi_animation::AnimationPlugin)
+            .add_plugin(phi_particles::ParticlesPlugin)
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
@@ -685,6 +686,20 @@ mod tests {
         let app = project.build_app(true).unwrap();
         // The systems of a stage run in the order that the plugins add them.
         assert_eq!(&app.registered_plugins()[..2], &["phi_asset", "phi_input"]);
+    }
+
+    #[test]
+    fn the_particles_run_after_the_clips_and_before_the_render_extract() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        let app = project.build_app(true).unwrap();
+        let plugins = app.registered_plugins();
+        let position = |name: &str| plugins.iter().position(|plugin| *plugin == name);
+        let particles = position("phi_particles").expect("the app has the particles plugin");
+        assert!(position("phi_animation") < Some(particles));
+        assert!(Some(particles) < position("phi_render"));
     }
 
     #[test]
