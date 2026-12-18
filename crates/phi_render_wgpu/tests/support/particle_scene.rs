@@ -17,9 +17,11 @@ use phi_scene::{
 use serde_json::{json, Value};
 
 const SPARK: &str = "assets/images/spark.png";
+/// The images that each scene loads, with the function that makes each one.
+const IMAGES: [(&str, fn() -> Vec<u8>); 1] = [(SPARK, spark_png)];
 const STEP: f32 = 1.0 / 64.0;
 
-/// An app that loads the given effect files and the spark image.
+/// An app that loads the given effect files and the test images.
 pub struct ParticleScene {
     pub app: App,
 }
@@ -60,7 +62,9 @@ impl ParticleScene {
     /// centre.
     pub fn new_2d(effects: &[(&str, Value)]) -> Self {
         let reader = MemoryReader::default();
-        reader.insert(SPARK, spark_png()).unwrap();
+        for (path, png) in IMAGES {
+            reader.insert(path, png()).unwrap();
+        }
         for (path, effect) in effects {
             reader
                 .insert(path, effect.to_string().into_bytes())
@@ -76,14 +80,16 @@ impl ParticleScene {
             ..Default::default()
         });
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        server.load::<Image>(SPARK).unwrap();
+        for (path, _) in IMAGES {
+            server.load::<Image>(path).unwrap();
+        }
         let paths: Vec<AssetPath> = effects
             .iter()
             .map(|(path, _)| {
                 server.load::<ParticleEffect>(path).unwrap();
                 AssetPath::new(path).unwrap()
             })
-            .chain([AssetPath::new(SPARK).unwrap()])
+            .chain(IMAGES.map(|(path, _)| AssetPath::new(path).unwrap()))
             .collect();
         server.wait_ready(&paths, Duration::from_secs(5)).unwrap();
         Self { app }
