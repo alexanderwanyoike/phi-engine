@@ -5,6 +5,7 @@ use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
 use crate::emitter_clock::EmitterClock;
 use crate::emitter_pose::EmitterPose;
+use crate::flipbook_frame::flipbook_frame;
 use crate::new_particle::NewParticle;
 use crate::particle_forces::ParticleForces;
 use crate::{ParticleRng, ParticleStore};
@@ -72,6 +73,11 @@ impl EmitterState {
                 .alpha
                 .as_ref()
                 .map_or(1.0, |alpha| alpha.sample(life));
+            let frame = self
+                .desc
+                .flipbook
+                .as_ref()
+                .map_or(0.0, |flipbook| flipbook_frame(flipbook, life));
             instances.push(ParticleInstance {
                 position_size: [position.x, position.y, position.z, size],
                 axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians() + turn],
@@ -81,7 +87,7 @@ impl EmitterState {
                     color.b * tint.b,
                     color.a * alpha * tint.a,
                 ],
-                ..ParticleInstance::default()
+                frame_u: [frame, 0.0, 0.0, 0.0],
             });
         }
     }
