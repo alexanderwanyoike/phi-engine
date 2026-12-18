@@ -2747,6 +2747,7 @@ dependencies = [
  "phi_input",
  "phi_mcp",
  "phi_net",
+ "phi_particles",
  "phi_physics",
  "phi_render",
  "phi_render_cpu",
@@ -2804,6 +2805,17 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "phi_particles"
+version = "0.10.2"
+dependencies = [
+ "phi_asset",
+ "phi_core",
+ "phi_scene",
+ "serde_json",
  "tracing",
 ]
 

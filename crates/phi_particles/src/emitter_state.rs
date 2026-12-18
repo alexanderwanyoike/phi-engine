@@ -1,0 +1,91 @@
+use phi_scene::EmitterDesc;
+
+use crate::emitter_clock::EmitterClock;
+use crate::{ParticleRng, ParticleStore};
+
+/// One emitter of a live effect.
+#[derive(Debug, Clone)]
+pub struct EmitterState {
+    desc: EmitterDesc,
+    store: ParticleStore,
+    seed: u32,
+    /// The index of the next particle, which gives the seed of that particle.
+    spawned: u32,
+    /// The part of a particle that the rate gave and that did not spawn yet, as
+    /// `spawn_remainder` in bevy_hanabi.
+    remainder: f32,
+    clock: EmitterClock,
+}
+
+impl EmitterState {
+    pub(crate) fn new(desc: EmitterDesc, seed: u32) -> Self {
+        Self {
+            desc,
+            store: ParticleStore::default(),
+            seed,
+            spawned: 0,
+            remainder: 0.0,
+            clock: EmitterClock::default(),
+        }
+    }
+
+    pub fn desc(&self) -> &EmitterDesc {
+        &self.desc
+    }
+
+    pub fn store(&self) -> &ParticleStore {
+        &self.store
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.store.clear();
+    }
+
+    /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
+    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32) {
+        self.store.add_age(dt);
+        if playing && self.desc.emitting {
+            self.emit(dt);
+        }
+        for _ in 0..burst {
+            self.spawn(0.0);
+        }
+    }
+
+    fn emit(&mut self, dt: f32) {
+        let clock =
+            self.clock
+                .advance(dt, self.desc.duration, self.desc.looping, &self.desc.bursts);
+        let wanted = self.desc.rate * clock.active + self.remainder;
+        let count = wanted.floor();
+        self.remainder = wanted - count;
+        // Spawn k of n is born at (k + 1) / n of the active time, so the step keeps the rest of
+        // the frame as its age, as Godot `fract_delta`.
+        let n = count as u32;
+        for k in 0..n {
+            self.spawn(dt - (k + 1) as f32 / n as f32 * clock.active);
+        }
+        for (count, age) in clock.bursts {
+            for _ in 0..count {
+                self.spawn(age);
+            }
+        }
+    }
+
+    /// Each particle takes its random values in one fixed order from its own seed. So a change
+    /// of the rate or of another particle does not change its values.
+    fn spawn(&mut self, age: f32) {
+        if self.store.len() >= self.desc.max as usize {
+            return;
+        }
+        let seed = ParticleRng::hash(self.seed.wrapping_add(self.spawned));
+        self.spawned = self.spawned.wrapping_add(1);
+        let mut rng = ParticleRng::new(seed);
+        let lifetime = rng.range(self.desc.lifetime);
+        // The particle ended inside the step. It keeps its seed, so the next particles keep
+        // their values.
+        if age < lifetime {
+            self.store.push(age, lifetime, seed);
+        }
+    }
+}

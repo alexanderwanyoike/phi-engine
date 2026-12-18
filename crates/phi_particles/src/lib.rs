@@ -1,0 +1,17 @@
+//! CPU particle simulation for the `Particles` component of `phi_scene`.
+
+mod effect_instance;
+mod emitter_clock;
+mod emitter_state;
+mod particle_rng;
+mod particle_store;
+mod particle_world;
+mod plugin;
+mod simulate;
+
+pub use effect_instance::EffectInstance;
+pub use emitter_state::EmitterState;
+pub use particle_rng::ParticleRng;
+pub use particle_store::ParticleStore;
+pub use particle_world::ParticleWorld;
+pub use plugin::ParticlesPlugin;

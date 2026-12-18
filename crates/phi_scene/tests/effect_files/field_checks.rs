@@ -126,6 +126,11 @@ fn each_emitter_check_refuses_a_bad_value() {
             "needs a value of 0 or more. It got -1.",
         ),
         (
+            json!({ "duration": 1, "bursts": [{ "time": 0.5, "count": 1 }, { "time": 1, "count": 1 }] }),
+            "bursts[1].time",
+            "needs a value less than the duration, 1. It got 1.",
+        ),
+        (
             json!({ "bursts": [{ "time": 0, "count": 0 }] }),
             "bursts[0].count",
             "needs a value from 1 to 256. It got 0.",
