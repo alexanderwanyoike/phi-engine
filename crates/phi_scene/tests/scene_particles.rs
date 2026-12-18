@@ -5,7 +5,9 @@ use std::time::Duration;
 use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
-use phi_scene::{export_scene, load_scene_into_world, PrefabLibrary, SceneDocument, ScenePlugin};
+use phi_scene::{
+    export_scene, load_scene_into_world, Particles, PrefabLibrary, SceneDocument, ScenePlugin,
+};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
@@ -201,4 +203,37 @@ fn the_effect_must_be_an_effect_file() {
     let error = read_error(json!({ "effect": "assets/materials/stone.mat" }));
     assert!(error.contains("entities[0].particles.effect"), "{error}");
     assert!(error.contains("assets/materials/stone.mat"), "{error}");
+}
+
+#[test]
+fn a_patch_image_draws_with_the_image_of_the_scene() {
+    let document: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "entities": [{ "particles": {
+            "effect": SPARKS,
+            "emitters": { "sparks": { "image": GLOW } }
+        } }]
+    }))
+    .unwrap();
+    let mut app = app();
+    let entity = load_scene_into_world(&mut app.world, &document).unwrap()[0];
+    let particles = app.world.get_component::<Particles>(entity).unwrap();
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    let effect = server.get(particles.effect).unwrap();
+    let image = effect.patched_emitters(&particles.emitters)[0]
+        .image_handle()
+        .unwrap();
+    assert_eq!(server.path(image).unwrap().to_string(), GLOW);
+}
+
+#[test]
+fn a_version_20_scene_loads_and_exports_with_no_change() {
+    let entities = json!([{ "name": "lamp", "transform3d": {
+        "position": [1.0, 2.0, 3.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0]
+    } }]);
+    let exported = export_after_load(json!({ "version": 20, "entities": entities }));
+    assert_eq!(
+        exported.map(|scene| (scene["version"].clone(), scene["entities"].clone())),
+        Ok((json!(21), entities))
+    );
 }
