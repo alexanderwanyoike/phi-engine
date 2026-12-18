@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_scene::{propagate_transforms, DebugLineSource};
+use phi_scene::{propagate_transforms, DebugLineSource, ParticleDraws};
 use phi_ui::UiFonts;
 
 use crate::FrameDesc;
@@ -32,7 +32,14 @@ pub fn with_current_frame<T>(
 ) -> T {
     propagate_transforms(world);
     DebugLineSource::refresh(world);
-    let frame = FrameDesc::extract_propagated(world);
+    let mut frame = FrameDesc::extract_propagated(world);
+    // The extract step moved the particle draws of the last step into its frame.
+    if let (None, Some(last)) = (
+        world.get_resource::<ParticleDraws>(),
+        world.get_resource::<FrameDesc>(),
+    ) {
+        frame.particles = last.particles.clone();
+    }
     with_fonts(world, |_, fonts| draw(&frame, fonts))
 }
 
