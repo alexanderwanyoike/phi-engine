@@ -134,6 +134,23 @@ fn particles_alpha_behind_glass() {
     );
 }
 
+/// The main view shows the texture of the texture camera on a screen. The texture has the
+/// portal sparks and not the sparks of the default layer.
+#[test]
+fn particles_in_3d_texture_view() {
+    compare_cases(
+        &[(
+            "particles-texture-view",
+            particle_scene::texture_view_sparks(),
+        )],
+        |_, image| {
+            let (portal, default) = (cyan_pixels(image, 0..WIDTH), orange_pixels(image, 0..WIDTH));
+            (portal < 30 || default > 0)
+                .then(|| format!("the screen has {portal} cyan pixels and {default} orange pixels"))
+        },
+    );
+}
+
 #[test]
 fn a_camera_draws_only_the_particles_on_its_view_layers() {
     compare_cases(

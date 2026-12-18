@@ -9,8 +9,9 @@ use phi_core::{App, Color, Entity, Transform3D, Vec3};
 use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
-    AlphaMode, Camera3D, DirectionalLight, Environment, Image, Material3D, Mesh3D, MeshShape3D,
-    ParticleEffect, Particles, ScenePlugin, ViewLayerNames, ViewLayerSelection,
+    AlphaMode, Camera3D, CameraClear, DirectionalLight, Environment, Image, Material3D, Mesh3D,
+    MeshShape3D, ParticleEffect, Particles, RenderTextureSize, RenderTextures, ScenePlugin,
+    TextureCamera3D, TextureLink, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::{json, Value};
 
@@ -207,6 +208,62 @@ pub fn layer_sparks() -> FrameDesc {
     scene.effect(default, Transform3D::from_xyz(-1.2, 0.7, 0.0));
     let entity = scene.effect(portal, Transform3D::from_xyz(1.2, 0.7, 0.0));
     scene.app.world.insert_component(entity, layer);
+    scene.frame(1)
+}
+
+/// A texture camera far to the right of the main view sees cyan sparks on the portal layer and
+/// orange sparks on the default layer. It draws only the portal layer. A screen in the main
+/// view shows its texture.
+pub fn texture_view_sparks() -> FrameDesc {
+    let portal = "assets/effects/portal.vfx";
+    let default = "assets/effects/default.vfx";
+    let mut scene = ParticleScene::new(&[
+        (portal, ring(json!({ "shape": "circle" }), CYAN)),
+        (default, ring(json!({ "shape": "circle" }), ORANGE)),
+    ]);
+    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+    let mask = |name: &str| {
+        names
+            .mask(&ViewLayerSelection::Names(vec![name.to_owned()]))
+            .unwrap()
+    };
+    let (portal_mask, default_mask) = (mask("portal"), mask("default"));
+    let layer = names.layer("portal").unwrap();
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(128, 72))].into())
+            .unwrap();
+    let target = textures.get("view").unwrap().0;
+    let world = &mut scene.app.world;
+    world.insert_resource(names);
+    world.insert_resource(textures);
+    world.get_resource_mut::<Camera3D>().unwrap().layers = default_mask;
+    let camera = world.spawn();
+    world.insert_component(camera, Transform3D::from_xyz(20.0, 0.7, 4.0));
+    world.insert_component(
+        camera,
+        TextureCamera3D {
+            clear: CameraClear::Color(Color::BLACK),
+            layers: portal_mask,
+            ..TextureCamera3D::new(target)
+        },
+    );
+    let sparks = scene.effect(portal, Transform3D::from_xyz(19.0, 0.7, 0.0));
+    scene.app.world.insert_component(sparks, layer);
+    scene.effect(default, Transform3D::from_xyz(21.0, 0.7, 0.0));
+    let screen = scene.mesh(
+        Transform3D::from_xyz(0.0, 0.7, 0.0).with_scale(Vec3::new(3.2, 1.8, 0.05)),
+        MeshShape3D::Cube,
+        Color::BLACK,
+    );
+    let material = &mut scene
+        .app
+        .world
+        .get_component_mut::<Mesh3D>(screen)
+        .unwrap()
+        .material;
+    material.emissive = Color::WHITE;
+    material.emissive_strength = 1.0;
+    material.emissive_texture = Some(TextureLink::Render(target));
     scene.frame(1)
 }
 
