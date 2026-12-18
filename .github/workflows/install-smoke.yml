@@ -54,7 +54,6 @@ jobs:
             echo "::error::phi --version gives '$actual', not '$expected'."
             exit 1
           fi
-      # npm can take minutes to serve a new version, and a staged publish waits for the owner (docs/RELEASING.md).
       - name: Wait until npm serves the tag version
         shell: bash
         run: |
