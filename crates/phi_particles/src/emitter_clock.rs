@@ -26,11 +26,44 @@ impl EmitterClock {
         looping: bool,
         bursts: &[ParticleBurst],
     ) -> ClockStep {
+        match duration {
+            Some(duration) => self.advance_in_cycle(dt, duration, looping, bursts),
+            None => self.advance_with_no_end(dt, bursts),
+        }
+    }
+
+    /// With no end, a subtraction from the time would lose the precision of `dt` as the time
+    /// grows. So the whole step is active, and the time stops after the last burst.
+    fn advance_with_no_end(&mut self, dt: f32, bursts: &[ParticleBurst]) -> ClockStep {
+        let mut step = ClockStep {
+            active: dt,
+            bursts: Vec::new(),
+        };
+        let end = self.time + dt;
+        for burst in bursts {
+            if (self.time..end).contains(&burst.time) {
+                step.bursts
+                    .push((burst.count, dt - (burst.time - self.time)));
+            }
+        }
+        if bursts.iter().any(|burst| burst.time >= self.time) {
+            self.time = end;
+        }
+        step
+    }
+
+    /// The time stays from 0 to `duration`, so it keeps its precision.
+    fn advance_in_cycle(
+        &mut self,
+        dt: f32,
+        duration: f32,
+        looping: bool,
+        bursts: &[ParticleBurst],
+    ) -> ClockStep {
         let mut step = ClockStep::default();
         let mut elapsed = 0.0;
         while !self.ended && elapsed < dt {
-            let left = dt - elapsed;
-            let end = duration.map_or(self.time + left, |duration| duration.min(self.time + left));
+            let end = duration.min(self.time + (dt - elapsed));
             for burst in bursts {
                 if (self.time..end).contains(&burst.time) {
                     let age = dt - (elapsed + burst.time - self.time);
@@ -39,13 +72,13 @@ impl EmitterClock {
             }
             let next = elapsed + (end - self.time);
             step.active += end - self.time;
-            match duration {
-                Some(duration) if end >= duration && looping => self.time = 0.0,
-                Some(duration) if end >= duration => {
-                    self.time = duration;
-                    self.ended = true;
-                }
-                _ => self.time = end,
+            if end < duration {
+                self.time = end;
+            } else if looping {
+                self.time = 0.0;
+            } else {
+                self.time = duration;
+                self.ended = true;
             }
             // A cycle shorter than the precision of the step time cannot advance the step.
             if next == elapsed {
