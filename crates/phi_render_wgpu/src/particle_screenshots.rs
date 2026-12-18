@@ -268,40 +268,47 @@ fn srgb8(color: phi_core::Color) -> [u8; 3] {
 fn particles_fade_into_fog() {
     compare_cases(
         &[("particles-fog", particle_scene::fog_sparks())],
-        |_, image| {
-            let orange = |[r, _, b, _]: [u8; 4]| r > 150 && u16::from(r) > u16::from(b) + 80;
-            // Standard tone maps the near cyan sparks over the fog to near white, so the
-            // check asks only for a bright blue channel.
-            let blue = |[_, _, b, _]: [u8; 4]| b > 200;
-            // The alpha sparks are on the left and the additive sparks on the right. The far
-            // alpha sparks take the grey fog colour, so only the right side has the far blue
-            // check.
-            let (left, right) = (0..WIDTH / 2, WIDTH / 2..WIDTH);
-            let (far, near) = (0..FAR_ROWS_END, FAR_ROWS_END..HEIGHT);
-            // The far alpha ring must also be there, in the fog colour on the sky.
-            let fog = srgb8(particle_scene::FOG);
-            let in_fog = |pixel: [u8; 4]| (0..3).all(|c| pixel[c].abs_diff(fog[c]) <= 40);
-            let counts = [
-                pixels_in(image, (0..WIDTH, far.clone()), orange),
-                pixels_in(image, (right.clone(), far.clone()), blue),
-                pixels_in(image, (left.clone(), far), in_fog),
-                pixels_in(image, (left, near.clone()), orange),
-                pixels_in(image, (right, near), blue),
-            ];
-            let [far_orange, far_blue, far_fog, near_orange, near_blue] = counts;
-            let failed = far_orange > 0
-                || far_blue > 0
-                || far_fog < 20
-                || near_orange < 30
-                || near_blue < 30;
-            failed.then(|| {
-                format!(
-                    "far: {far_orange} orange, {far_blue} blue and {far_fog} fog pixels; \
-                     near: {near_orange} orange and {near_blue} blue pixels"
-                )
-            })
-        },
+        sparks_fade_into_fog,
     );
+}
+
+#[test]
+fn particles_fade_into_fog_on_basic() {
+    compare_basic(
+        &[("particles-fog", particle_scene::fog_sparks())],
+        sparks_fade_into_fog,
+    );
+}
+
+fn sparks_fade_into_fog(_: &str, image: &RgbaImage) -> Option<String> {
+    let orange = |[r, _, b, _]: [u8; 4]| r > 150 && u16::from(r) > u16::from(b) + 80;
+    // Standard tone maps the near cyan sparks over the fog to near white, so the
+    // check asks only for a bright blue channel.
+    let blue = |[_, _, b, _]: [u8; 4]| b > 200;
+    // The alpha sparks are on the left and the additive sparks on the right. The far
+    // alpha sparks take the grey fog colour, so only the right side has the far blue
+    // check.
+    let (left, right) = (0..WIDTH / 2, WIDTH / 2..WIDTH);
+    let (far, near) = (0..FAR_ROWS_END, FAR_ROWS_END..HEIGHT);
+    // The far alpha ring must also be there, in the fog colour on the sky.
+    let fog = srgb8(particle_scene::FOG);
+    let in_fog = |pixel: [u8; 4]| (0..3).all(|c| pixel[c].abs_diff(fog[c]) <= 40);
+    let counts = [
+        pixels_in(image, (0..WIDTH, far.clone()), orange),
+        pixels_in(image, (right.clone(), far.clone()), blue),
+        pixels_in(image, (left.clone(), far), in_fog),
+        pixels_in(image, (left, near.clone()), orange),
+        pixels_in(image, (right, near), blue),
+    ];
+    let [far_orange, far_blue, far_fog, near_orange, near_blue] = counts;
+    let failed =
+        far_orange > 0 || far_blue > 0 || far_fog < 20 || near_orange < 30 || near_blue < 30;
+    failed.then(|| {
+        format!(
+            "far: {far_orange} orange, {far_blue} blue and {far_fog} fog pixels; \
+             near: {near_orange} orange and {near_blue} blue pixels"
+        )
+    })
 }
 
 #[test]
