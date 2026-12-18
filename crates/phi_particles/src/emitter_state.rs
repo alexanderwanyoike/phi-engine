@@ -1,5 +1,5 @@
 use phi_core::Vec3;
-use phi_scene::{EmitterDesc, ParticleSpace};
+use phi_scene::{EmitterDesc, ParticleInstance, ParticleSpace};
 
 use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
@@ -40,6 +40,28 @@ impl EmitterState {
 
     pub fn store(&self) -> &ParticleStore {
         &self.store
+    }
+
+    /// Adds one instance for each live particle, in spawn order.
+    pub(crate) fn write_instances(
+        &self,
+        pose: &EmitterPose,
+        instances: &mut Vec<ParticleInstance>,
+    ) {
+        let store = &self.store;
+        for index in 0..store.len() {
+            let life = store.ages()[index] / store.lifetimes()[index];
+            let position = match self.desc.space {
+                ParticleSpace::Local => pose.transform.transform_point3(store.positions()[index]),
+                ParticleSpace::World => store.positions()[index],
+            };
+            let size = store.sizes()[index] * self.desc.size.scale_at(life);
+            instances.push(ParticleInstance {
+                position_size: [position.x, position.y, position.z, size],
+                color: [1.0; 4],
+                ..ParticleInstance::default()
+            });
+        }
     }
 
     pub(crate) fn clear(&mut self) {
@@ -129,6 +151,7 @@ impl EmitterState {
             (position, sample_direction(direction, spread, &mut rng))
         };
         let mut velocity = direction * rng.range(self.desc.speed);
+        let size = rng.range(self.desc.size.start);
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
             velocity = pose.transform.transform_vector3(velocity);
@@ -139,7 +162,8 @@ impl EmitterState {
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
-            self.store.push(age, lifetime, seed, position, velocity);
+            self.store
+                .push(age, lifetime, seed, position, velocity, size);
         }
     }
 }

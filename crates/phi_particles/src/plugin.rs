@@ -13,6 +13,7 @@ impl Plugin for ParticlesPlugin {
 
     fn build(&self, app: &mut App) {
         app.world.resource_or_default::<crate::ParticleWorld>();
+        app.world.resource_or_default::<phi_scene::ParticleDraws>();
         app.add_system(Stage::PostUpdate, simulate_particles);
     }
 }

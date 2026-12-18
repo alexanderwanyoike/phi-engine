@@ -19,6 +19,11 @@ impl LifeValue {
     pub fn constant(value: f32) -> Self {
         Self::new(ParticleRange::constant(value), None)
     }
+
+    /// The factor at life fraction `t` for the start value of a particle.
+    pub fn scale_at(&self, t: f32) -> f32 {
+        self.curve.as_ref().map_or(1.0, |curve| curve.sample(t))
+    }
 }
 
 #[derive(Deserialize)]

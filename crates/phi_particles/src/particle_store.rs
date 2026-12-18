@@ -8,6 +8,8 @@ pub struct ParticleStore {
     seed: Vec<u32>,
     position: Vec<Vec3>,
     velocity: Vec<Vec3>,
+    /// The start value of the life value `size`.
+    size: Vec<f32>,
 }
 
 impl ParticleStore {
@@ -42,12 +44,18 @@ impl ParticleStore {
         &self.velocity
     }
 
+    /// The start value of the life value `size` of each particle.
+    pub fn sizes(&self) -> &[f32] {
+        &self.size
+    }
+
     pub(crate) fn clear(&mut self) {
         self.age.clear();
         self.lifetime.clear();
         self.seed.clear();
         self.position.clear();
         self.velocity.clear();
+        self.size.clear();
     }
 
     pub(crate) fn push(
@@ -57,12 +65,14 @@ impl ParticleStore {
         seed: u32,
         position: Vec3,
         velocity: Vec3,
+        size: f32,
     ) {
         self.age.push(age);
         self.lifetime.push(lifetime);
         self.seed.push(seed);
         self.position.push(position);
         self.velocity.push(velocity);
+        self.size.push(size);
     }
 
     /// Gives the position and the velocity of each particle to `step`.
@@ -87,6 +97,7 @@ impl ParticleStore {
                 self.seed.swap(kept, index);
                 self.position.swap(kept, index);
                 self.velocity.swap(kept, index);
+                self.size.swap(kept, index);
                 kept += 1;
             }
         }
@@ -95,5 +106,6 @@ impl ParticleStore {
         self.seed.truncate(kept);
         self.position.truncate(kept);
         self.velocity.truncate(kept);
+        self.size.truncate(kept);
     }
 }

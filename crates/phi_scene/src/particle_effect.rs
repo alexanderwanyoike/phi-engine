@@ -5,6 +5,7 @@ mod effect_vector;
 mod emission_shape;
 mod emitter_desc;
 mod field_checks;
+mod key_sampler;
 mod life_value;
 mod nearest_name;
 mod particle_blend;

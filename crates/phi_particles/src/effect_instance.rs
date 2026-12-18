@@ -1,5 +1,6 @@
 use glam::Affine3A;
-use phi_scene::{ParticleAction, ParticleEffect};
+use phi_core::Entity;
+use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect};
 
 use crate::emitter_pose::EmitterPose;
 use crate::{EmitterState, ParticleRng};
@@ -63,4 +64,30 @@ impl EffectInstance {
             emitter.step(dt, playing, burst, &pose);
         }
     }
+
+    /// Adds a draw for each emitter with live particles.
+    pub(crate) fn write_draws(&self, entity: Entity, draws: &mut ParticleDraws) {
+        for (index, emitter) in (0_u16..).zip(&self.emitters) {
+            if emitter.store().is_empty() {
+                continue;
+            }
+            let start = instance_index(&draws.instances);
+            emitter.write_instances(&self.pose, &mut draws.instances);
+            let desc = emitter.desc();
+            draws.draws.push(ParticleDraw {
+                entity,
+                emitter: index,
+                place: self.pose.place(),
+                blend: desc.blend,
+                emissive: desc.emissive,
+                instances: start..instance_index(&draws.instances),
+            });
+        }
+    }
+}
+
+/// A store holds at most 16384 particles and an effect at most 16 emitters, so the index of an
+/// instance fits in a `u32` for each entity count that fits in memory.
+fn instance_index<T>(instances: &[T]) -> u32 {
+    u32::try_from(instances.len()).expect("the instance count fits in a u32")
 }

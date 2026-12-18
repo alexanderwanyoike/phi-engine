@@ -1,6 +1,6 @@
 use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
-use phi_scene::{GlobalTransform2D, GlobalTransform3D, ParticleEffect, Particles};
+use phi_scene::{GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect, Particles};
 
 use crate::emitter_pose::EmitterPose;
 use crate::{EffectInstance, ParticleWorld};
@@ -31,6 +31,7 @@ pub(crate) fn simulate_particles(world: &mut World) {
     particle_world
         .instances
         .retain(|entity, _| entities.iter().any(|(live, ..)| live == entity));
+    let mut draws = ParticleDraws::default();
     for (entity, effect, seed, playing) in entities {
         if !particle_world.instances.contains_key(&entity) {
             // The actions wait on the component until the effect loads.
@@ -48,9 +49,11 @@ pub(crate) fn simulate_particles(world: &mut World) {
             .unwrap_or_default();
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, pose(world, entity));
+            instance.write_draws(entity, &mut draws);
         }
     }
     world.insert_resource(particle_world);
+    world.insert_resource(draws);
 }
 
 fn pose(world: &World, entity: Entity) -> EmitterPose {

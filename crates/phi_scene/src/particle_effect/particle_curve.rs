@@ -1,6 +1,7 @@
 use serde::Deserialize;
 
 use super::field_checks::{between, item, key_times, Checked};
+use super::key_sampler::sample_keys;
 
 /// A value over the life of a particle: `(t, value)` keys with a linear blend, `t` from 0 at
 /// birth to 1 at death.
@@ -13,6 +14,11 @@ pub struct ParticleCurve {
 impl ParticleCurve {
     pub fn new(keys: Vec<(f32, f32)>) -> Self {
         Self { keys }
+    }
+
+    /// The value at life fraction `t`.
+    pub fn sample(&self, t: f32) -> f32 {
+        sample_keys(&self.keys, t, |from, to, part| from + (to - from) * part)
     }
 }
 
