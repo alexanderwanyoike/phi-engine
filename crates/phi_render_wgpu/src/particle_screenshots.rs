@@ -200,26 +200,32 @@ const NEW_OVER_OLD: (std::ops::Range<u32>, std::ops::Range<u32>) = (206..222, 22
 fn particles_2d_bursts_among_sprites() {
     compare_cases(
         &[("particles-2d-sprites", particle_scene::sprite_sparks())],
-        |_, image| {
-            let behind_on_square = orange_pixels(image, SQUARE_COLUMNS);
-            let behind_beside = orange_pixels(image, 0..SQUARE_COLUMNS.start);
-            let front_on_square = cyan_pixels(image, SQUARE_COLUMNS);
-            let new = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| g > r + 60);
-            let old = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| r > g);
-            (behind_on_square > 0
-                || behind_beside < 10
-                || front_on_square < 20
-                || new < 150
-                || old > 0)
-                .then(|| {
-                    format!(
-                        "orange: {behind_on_square} on the square and {behind_beside} beside \
-                         it; cyan on the square: {front_on_square}; new over old: {new} new \
-                         and {old} old pixels"
-                    )
-                })
-        },
+        bursts_among_sprites,
     );
+}
+
+#[test]
+fn particles_2d_bursts_among_sprites_on_basic() {
+    compare_basic(
+        &[("particles-2d-sprites", particle_scene::sprite_sparks())],
+        bursts_among_sprites,
+    );
+}
+
+fn bursts_among_sprites(_: &str, image: &RgbaImage) -> Option<String> {
+    let behind_on_square = orange_pixels(image, SQUARE_COLUMNS);
+    let behind_beside = orange_pixels(image, 0..SQUARE_COLUMNS.start);
+    let front_on_square = cyan_pixels(image, SQUARE_COLUMNS);
+    let new = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| g > r + 60);
+    let old = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| r > g);
+    (behind_on_square > 0 || behind_beside < 10 || front_on_square < 20 || new < 150 || old > 0)
+        .then(|| {
+            format!(
+                "orange: {behind_on_square} on the square and {behind_beside} beside \
+                 it; cyan on the square: {front_on_square}; new over old: {new} new \
+                 and {old} old pixels"
+            )
+        })
 }
 
 /// The main view shows the texture of the texture camera on a screen. The texture has the
