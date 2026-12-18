@@ -29,6 +29,8 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum 
 write_checksums() { printf '%s  %s\n' "$(sha256 "$work/release/$archive")" "$archive" > "$work/release/sha256.sum"; }
 write_checksums
 printf '%s\n' '{"systems":{"build":{"build_environment":{"linux":{"glibc_version":{"major":2,"series":17}}}}}}' > "$work/distrib/x86_64-unknown-linux-gnu-dist-manifest.json"
+# The release also downloads the manifest of the plan job, which ran on another computer.
+printf '%s\n' '{"systems":{"plan":{"build_environment":{"linux":{"glibc_version":{"major":2,"series":99}}}}}}' > "$work/distrib/plan-dist-manifest.json"
 
 stage() {
   mkdir -p "$work/staged"
@@ -51,6 +53,9 @@ run_install() {
   status=$?
   set -e
 }
+
+description='the staged installer has the glibc of the Linux builds, not of the plan job'
+check grep -q "^PHI_MIN_GLIBC='2.17'\$" "$work/staged/install.sh"
 
 description='the staged installer has the release version'
 version="$(awk '/^\[workspace.package\]/ { s = 1; next } /^\[/ { s = 0 } s && /^version *=/ { gsub(/"/, "", $3); print $3 }' "$install_folder/../../Cargo.toml")"
