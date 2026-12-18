@@ -24,6 +24,7 @@ mod image_sizes;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod particle_commands;
 mod phase_calls;
 mod physics_calls;
 mod play_animation;

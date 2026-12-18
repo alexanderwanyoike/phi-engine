@@ -81,6 +81,18 @@ pub fn apply_runtime_commands(
             RuntimeCommand::StopAnimation(raw) => {
                 errors.extend(crate::animation_layer_commands::stop(world, js_to_world, raw).err());
             }
+            RuntimeCommand::SetParticles(raw) => {
+                errors.extend(crate::particle_commands::set(world, js_to_world, raw).err());
+            }
+            RuntimeCommand::ClearParticles(raw) => {
+                errors.extend(crate::particle_commands::clear(world, js_to_world, raw).err());
+            }
+            RuntimeCommand::SetParticleEmitter(raw) => {
+                errors.extend(crate::particle_commands::set_emitter(world, js_to_world, raw).err());
+            }
+            RuntimeCommand::BurstParticles(raw) => {
+                errors.extend(crate::particle_commands::burst(world, js_to_world, raw).err());
+            }
             RuntimeCommand::Spawn {
                 local_id,
                 parent,

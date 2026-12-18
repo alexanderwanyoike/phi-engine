@@ -15,6 +15,10 @@ pub enum RuntimeCommand {
     PlayAnimation(Value),
     SetAnimationLayer(Value),
     StopAnimation(Value),
+    SetParticles(Value),
+    ClearParticles(Value),
+    SetParticleEmitter(Value),
+    BurstParticles(Value),
     Spawn {
         local_id: i64,
         parent: Option<i64>,
