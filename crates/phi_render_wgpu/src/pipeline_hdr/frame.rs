@@ -155,7 +155,8 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let prepared = (!frame.meshes.is_empty() || has_3d_view || prepass)
+        let main_3d = !frame.meshes.is_empty() || !particles.is_empty();
+        let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
                     device,
@@ -168,7 +169,7 @@ impl HdrPipeline {
             .transpose()?;
         let draw_ranges = prepared
             .as_ref()
-            .filter(|_| !frame.meshes.is_empty())
+            .filter(|_| main_3d)
             .map(|views| views.main.as_slice());
         if let Some(views) = &prepared {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
