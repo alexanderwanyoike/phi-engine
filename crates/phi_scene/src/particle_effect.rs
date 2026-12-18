@@ -19,6 +19,8 @@ mod particle_range;
 mod particle_shape;
 mod particle_space;
 
+use std::collections::BTreeMap;
+
 use phi_asset::{AssetError, AssetPath, Handle};
 use serde::Deserialize;
 use serde_json::Value;
@@ -91,6 +93,17 @@ impl ParticleEffect {
 
     pub fn emitters(&self) -> &[EmitterDesc] {
         &self.emitters
+    }
+
+    /// The emitters with the patches of an entity, by emitter name.
+    pub fn patched_emitters(&self, patches: &BTreeMap<String, EmitterPatch>) -> Vec<EmitterDesc> {
+        self.emitters
+            .iter()
+            .map(|emitter| match patches.get(&emitter.name) {
+                Some(patch) => patch.apply(emitter),
+                None => emitter.clone(),
+            })
+            .collect()
     }
 
     pub(crate) fn link_images(

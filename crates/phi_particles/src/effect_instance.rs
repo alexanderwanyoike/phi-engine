@@ -1,7 +1,7 @@
 use glam::Affine3A;
 use phi_core::{Color, Entity};
 use phi_scene::{
-    ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticleEffect, ParticlesState,
+    EmitterDesc, ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticlesState,
 };
 
 use crate::emitter_path::EmitterPath;
@@ -17,12 +17,12 @@ pub struct EffectInstance {
 }
 
 impl EffectInstance {
-    pub(crate) fn new(effect: &ParticleEffect, seed: u32) -> Self {
+    pub(crate) fn new(emitters: Vec<EmitterDesc>, seed: u32) -> Self {
         Self {
             emitters: (0_u32..)
-                .zip(effect.emitters())
+                .zip(emitters)
                 .map(|(index, desc)| {
-                    EmitterState::new(desc.clone(), ParticleRng::hash(seed.wrapping_add(index)))
+                    EmitterState::new(desc, ParticleRng::hash(seed.wrapping_add(index)))
                 })
                 .collect(),
             pose: None,

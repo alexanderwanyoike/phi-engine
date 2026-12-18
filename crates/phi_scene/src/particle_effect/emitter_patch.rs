@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::effect_vector::read_optional_vector;
 use super::{
-    EmissionShape, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve, ParticleDrawKind,
-    ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
+    EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
+    ParticleDrawKind, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape,
+    ParticleSpace,
 };
 use crate::{Image, ImageFilter, ImagePath};
 
@@ -95,4 +96,64 @@ pub struct EmitterPatch {
     pub space: Option<ParticleSpace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soft_distance: Option<f32>,
+}
+
+impl EmitterPatch {
+    /// `desc` with the given values of this patch in place of its values.
+    pub fn apply(&self, desc: &EmitterDesc) -> EmitterDesc {
+        let mut desc = desc.clone();
+        set(&mut desc.emitting, self.emitting);
+        set(&mut desc.max, self.max);
+        set(&mut desc.rate, self.rate);
+        set(&mut desc.rate_per_unit, self.rate_per_unit);
+        set(&mut desc.bursts, self.bursts.clone());
+        set_given(&mut desc.duration, &self.duration);
+        set(&mut desc.looping, self.looping);
+        set(&mut desc.prewarm, self.prewarm);
+        set(&mut desc.lifetime, self.lifetime);
+        set(&mut desc.emission_shape, self.emission_shape);
+        set(&mut desc.axis, self.axis);
+        set(&mut desc.direction, self.direction);
+        set(&mut desc.spread_degrees, self.spread_degrees);
+        set(&mut desc.speed, self.speed);
+        set(&mut desc.inherit_velocity, self.inherit_velocity);
+        set(&mut desc.gravity, self.gravity);
+        set(&mut desc.drag, self.drag);
+        set(&mut desc.radial_acceleration, self.radial_acceleration);
+        set(
+            &mut desc.tangential_acceleration,
+            self.tangential_acceleration,
+        );
+        set(&mut desc.size, self.size.clone());
+        set(&mut desc.rotation_degrees, self.rotation_degrees);
+        set(&mut desc.spin_degrees, self.spin_degrees.clone());
+        set(&mut desc.color, self.color.clone());
+        set_given(&mut desc.alpha, &self.alpha);
+        set(&mut desc.emissive, self.emissive);
+        set(&mut desc.draw, self.draw);
+        if self.image.is_some() {
+            set_given(&mut desc.image, &self.image);
+            desc.image_handle = self.image_handle;
+        }
+        set_given(&mut desc.shape, &self.shape);
+        set_given(&mut desc.filter, &self.filter);
+        set_given(&mut desc.flipbook, &self.flipbook);
+        set(&mut desc.blend, self.blend);
+        set(&mut desc.space, self.space);
+        set(&mut desc.soft_distance, self.soft_distance);
+        desc
+    }
+}
+
+fn set<T>(field: &mut T, value: Option<T>) {
+    if let Some(value) = value {
+        *field = value;
+    }
+}
+
+/// A patch cannot take away an optional value of the file. It can only give one.
+fn set_given<T: Clone>(field: &mut Option<T>, value: &Option<T>) {
+    if value.is_some() {
+        field.clone_from(value);
+    }
 }

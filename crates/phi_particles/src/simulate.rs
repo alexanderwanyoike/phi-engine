@@ -60,9 +60,14 @@ pub(crate) fn simulate_particles(world: &mut World) {
                 continue;
             };
             let seed = seed.unwrap_or_else(|| particle_world.next_seed());
+            let emitters = world
+                .get_component::<Particles>(entity)
+                .map_or_else(Vec::new, |particles| {
+                    effect.patched_emitters(&particles.emitters)
+                });
             particle_world
                 .instances
-                .insert(entity, EffectInstance::new(effect, seed));
+                .insert(entity, EffectInstance::new(emitters, seed));
         }
         let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)
