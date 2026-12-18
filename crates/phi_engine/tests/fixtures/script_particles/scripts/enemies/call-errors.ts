@@ -158,6 +158,16 @@ export class CallErrors extends Component {
       "Particles.of needs an effect path, such as 'assets/effects/hit-burst.vfx'. It got 42.",
     );
     expectError(
+      () => this.get('x' as unknown as typeof RiftSparks),
+      TypeError,
+      'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+    );
+    expectError(
+      () => this.entity.get(7 as unknown as typeof RiftSparks),
+      TypeError,
+      'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+    );
+    expectError(
       () => this.get({} as unknown as typeof RiftSparks),
       TypeError,
       'get() needs a data class, Animator.of(model) or Particles.of(effect).',
