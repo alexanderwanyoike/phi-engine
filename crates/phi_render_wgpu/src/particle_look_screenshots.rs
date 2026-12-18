@@ -50,7 +50,8 @@ fn checker_is_pixelated(image: &RgbaImage, columns: Range<u32>) -> Option<String
     let area = (columns, 0..HEIGHT);
     let red = pixels_in(image, area.clone(), |p| p[0] > 120 && p[2] < 50);
     let blue = pixels_in(image, area.clone(), |p| p[2] > 120 && p[0] < 50);
-    let mixed = pixels_in(image, area, |p| p[0] >= 50 && p[2] >= 50);
+    // Purple, so that the grey floor does not count.
+    let mixed = pixels_in(image, area, |p| p[0] >= 90 && p[2] >= 90 && p[1] < 40);
     if red < 200 || blue < 200 {
         return Some(format!("the checker has {red} red and {blue} blue pixels"));
     }
