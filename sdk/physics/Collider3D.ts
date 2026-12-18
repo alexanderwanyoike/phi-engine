@@ -21,7 +21,7 @@ export const collider3dOptionFields = Object.keys({
   mask: true,
   shape: true,
   offset: true,
-} satisfies Record<keyof Collider3DOptions, true>);
+} satisfies Record<keyof Collider3DOptions, true>) as (keyof Collider3DOptions)[];
 
 function copyShape(shape: ColliderShape3D): ColliderShape3D {
   if (shape.kind === 'box')

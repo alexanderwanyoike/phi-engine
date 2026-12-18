@@ -21,7 +21,7 @@ export const collider2dOptionFields = Object.keys({
   mask: true,
   shape: true,
   offset: true,
-} satisfies Record<keyof Collider2DOptions, true>);
+} satisfies Record<keyof Collider2DOptions, true>) as (keyof Collider2DOptions)[];
 
 function copyShape(shape: ColliderShape2D): ColliderShape2D {
   if (shape.kind === 'rectangle')

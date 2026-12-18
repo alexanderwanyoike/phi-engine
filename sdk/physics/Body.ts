@@ -21,7 +21,7 @@ export const bodyOptionFields = Object.keys({
   gravityScale: true,
   ccd: true,
   lockRotation: true,
-} satisfies Record<keyof BodyOptions, true>);
+} satisfies Record<keyof BodyOptions, true>) as (keyof BodyOptions)[];
 
 /** The movement settings and latest simulation velocity of a body. */
 export class Body {

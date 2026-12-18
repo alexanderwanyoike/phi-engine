@@ -16,6 +16,7 @@ import {
   characterBodyOptionFields,
   type CharacterBodyOptions,
 } from '../physics/CharacterBodyOptions';
+import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { WireDataKey } from './WireEntityUpdate';
 import { validateColliderLayers } from './validateCollisionLayers';
@@ -198,62 +199,48 @@ export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData)
   if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
 }
 
-/** Copies the option values, so a script that kept the object sees them. */
-function copyOptions(target: object, source: object, fields: readonly string[]): void {
-  for (const field of fields) Reflect.set(target, field, Reflect.get(source, field));
+/** Copies the option values. `Object.assign` uses the setters, which check each value. */
+function copyOptions<T extends object>(fields: readonly (keyof T)[]) {
+  return (target: T, source: T): void => {
+    const values: Partial<T> = {};
+    for (const field of fields) values[field] = source[field];
+    Object.assign(target, values);
+  };
 }
 
-type PhysicsValues = Pick<
-  RuntimeEntity[typeof engineData],
-  'body' | 'collider2d' | 'collider3d' | 'characterBody'
->;
-
-function replacePhysicsValue<K extends keyof PhysicsValues>(
-  entity: RuntimeEntity,
-  field: K,
-  next: PhysicsValues[K],
-  fields: readonly string[],
-): void {
-  const data: PhysicsValues = entity[engineData];
-  const current = data[field];
-  if (current !== null && next !== null && current.constructor === next.constructor) {
-    copyOptions(current, next, fields);
-  } else {
-    data[field] = next;
-  }
-}
-
-const physicsParts: Partial<
-  Record<WireDataKey, (entity: RuntimeEntity, wire: WirePhysicsData) => void>
-> = {
-  body: (entity, wire) =>
-    replacePhysicsValue(
-      entity,
-      'body',
-      wire.body ? bodyFromWire(wire.body) : null,
-      bodyOptionFields,
-    ),
-  collider2d: (entity, wire) =>
-    replacePhysicsValue(
-      entity,
-      'collider2d',
-      wire.collider2d ? collider2dFromWire(wire.collider2d) : null,
-      collider2dOptionFields,
-    ),
-  collider3d: (entity, wire) =>
-    replacePhysicsValue(
-      entity,
-      'collider3d',
-      wire.collider3d ? collider3dFromWire(wire.collider3d) : null,
-      collider3dOptionFields,
-    ),
-  character_body: (entity, wire) =>
-    replacePhysicsValue(
-      entity,
-      'characterBody',
-      wire.character_body ? characterFromWire(entity, wire.character_body) : null,
-      characterBodyOptionFields,
-    ),
+const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
+  body: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.body ? bodyFromWire(wire.body) : null;
+    data.body = keepHeldObject(data.body, next, copyOptions<Body>(bodyOptionFields));
+  },
+  collider2d: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.collider2d ? collider2dFromWire(wire.collider2d) : null;
+    data.collider2d = keepHeldObject(
+      data.collider2d,
+      next,
+      copyOptions<Collider2D>(collider2dOptionFields),
+    );
+  },
+  collider3d: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.collider3d ? collider3dFromWire(wire.collider3d) : null;
+    data.collider3d = keepHeldObject(
+      data.collider3d,
+      next,
+      copyOptions<Collider3D>(collider3dOptionFields),
+    );
+  },
+  character_body: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.character_body ? characterFromWire(entity, wire.character_body) : null;
+    data.characterBody = keepHeldObject(
+      data.characterBody,
+      next,
+      copyOptions<CharacterBody2D | CharacterBody3D>(characterBodyOptionFields),
+    );
+  },
 };
 
 /**
@@ -268,8 +255,8 @@ function characterClassIsOld(entity: RuntimeEntity): boolean {
 }
 
 /**
- * Gives the entity the physics values of the keys from Rust. A part that the SDK refuses keeps
- * the script value, and its error goes in `refused`. Returns the keys that the entity got.
+ * Gives the entity the physics values of the keys from Rust, as `applyWireParts` says. A new
+ * collider dimension also gives a new character body class.
  */
 export function applyPhysicsChanges(
   entity: RuntimeEntity,
@@ -277,20 +264,9 @@ export function applyPhysicsChanges(
   keys: readonly WireDataKey[],
   refused: string[],
 ): WireDataKey[] {
-  const applied: WireDataKey[] = [];
-  for (const key of keys) {
-    try {
-      physicsParts[key]?.(entity, wire);
-      applied.push(key);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      refused.push(
-        `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`,
-      );
-    }
-  }
+  const applied = applyWireParts(entity, wire, keys, physicsParts, refused);
   if (!applied.includes('character_body') && characterClassIsOld(entity)) {
-    applied.push(...applyPhysicsChanges(entity, wire, ['character_body'], refused));
+    applied.push(...applyWireParts(entity, wire, ['character_body'], physicsParts, refused));
   }
   return applied;
 }
