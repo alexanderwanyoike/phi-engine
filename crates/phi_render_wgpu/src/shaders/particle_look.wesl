@@ -86,7 +86,9 @@ fn particle_uv(corner: vec2<f32>, particle: ParticleIn) -> vec4<f32> {
 // The colour and alpha of the particle at this pixel, not multiplied by alpha.
 fn particle_color(corner: vec2<f32>, uv: vec4<f32>, color: vec4<f32>) -> vec4<f32> {
     // With MSAA, an edge pixel runs at its centre, which can be outside the quad, and a smooth
-    // filter reads the next texel. So the sample stays half a texel inside the frame cell. The
+    // filter reads the next texel. So the sample stays half a texel of the full-size image
+    // inside the frame cell. This stops the bleed only at mip level 0. At a lower mip level a
+    // texel is larger, so a smooth flipbook can still blend in some of the next cell. The
     // gradients of the position before the clamp keep the mip level.
     let inset = 0.5 / vec2<f32>(textureDimensions(image_texture));
     let low = uv.zw / draw.grid + inset;
