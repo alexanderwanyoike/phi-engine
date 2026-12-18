@@ -8,7 +8,6 @@ use phi_render::{
 use crate::camera_2d_resources::Camera2DResources;
 use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
-use crate::particle_batch::ParticleBatch;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::prepared_particles::PreparedParticles;
 use crate::render_texture_targets;
@@ -141,7 +140,7 @@ impl SpritePass {
                 frame,
                 camera.layer_mask,
                 |index, sprite| !textures.feedback.skip_sprite(frame, view, index, sprite),
-                &ParticleBatch::default(),
+                &particles.textures[&view.entity],
             );
             let resources = self
                 .views
@@ -199,6 +198,7 @@ impl SpritePass {
         view: &ViewDesc,
         forward: Option<&wgpu::BindGroup>,
         batch: &SpriteBatch,
+        particles: DrawParticles<'_>,
     ) {
         let resources = &self.views[&view.entity];
         self.draw_batch(
@@ -211,7 +211,7 @@ impl SpritePass {
                 forward,
                 samples: Msaa::Off,
             },
-            &mut |_, _, _| {},
+            particles,
         );
     }
 

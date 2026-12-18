@@ -42,6 +42,8 @@ pub(crate) struct ParticlePass {
     texture_pipelines: Option<BlendPipelines>,
     /// The 2D pipelines bind the `Camera2DResources` group as the view group.
     pipelines_2d: BlendPipelines,
+    /// The 2D pipelines for render textures, when they differ from the main 2D pipelines.
+    texture_pipelines_2d: Option<BlendPipelines>,
     view_layout: wgpu::BindGroupLayout,
     view: wgpu::BindGroup,
     /// The view group of each 3D texture view, with the scene buffer that it binds.
@@ -146,6 +148,7 @@ impl ParticlePass {
                 ),
             };
         let texture_format = crate::render_texture_targets::format(shaders.level);
+        let texture_2d = texture_format != format || depth_2d.is_some();
         Self {
             pipelines: pipelines(
                 &shader_3d,
@@ -157,6 +160,8 @@ impl ParticlePass {
             texture_pipelines: (texture_format != format)
                 .then(|| pipelines(&shader_3d, &layout, texture_format, depth_3d, false)),
             pipelines_2d: pipelines(&shader_2d, &layout_2d, format, depth_2d, msaa4_available),
+            texture_pipelines_2d: texture_2d
+                .then(|| pipelines(&shader_2d, &layout_2d, texture_format, None, false)),
             view_layout,
             view,
             texture_views: HashMap::new(),
@@ -277,6 +282,27 @@ impl ParticlePass {
             group: camera,
             pipelines: &self.pipelines_2d,
             samples,
+        };
+        self.draw_view(rpass, view, batch, draws, forward)
+    }
+
+    /// Draws the given draws of the batch of a 2D texture view, and tells if the range has a
+    /// draw. `camera` is the `Camera2DResources` group of the view.
+    pub(crate) fn draw_texture_2d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        camera: &wgpu::BindGroup,
+        batch: &ParticleBatch,
+        draws: std::ops::Range<usize>,
+        forward: Option<&wgpu::BindGroup>,
+    ) -> bool {
+        let view = ViewTarget {
+            group: camera,
+            pipelines: self
+                .texture_pipelines_2d
+                .as_ref()
+                .unwrap_or(&self.pipelines_2d),
+            samples: Msaa::Off,
         };
         self.draw_view(rpass, view, batch, draws, forward)
     }

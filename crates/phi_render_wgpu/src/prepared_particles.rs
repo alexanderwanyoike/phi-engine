@@ -6,8 +6,8 @@ use phi_scene::ParticleInstance;
 
 use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
 
-/// The particle batches of the main view and of each 3D texture view. All batches share one
-/// uniform buffer, and each batch starts at its own slot in it.
+/// The particle batches of the main view, 3D and 2D, and of each texture view. All batches
+/// share one uniform buffer, and each batch starts at its own slot in it.
 #[derive(Debug, Default)]
 pub(crate) struct PreparedParticles {
     pub(crate) main: ParticleBatch,
@@ -30,14 +30,16 @@ impl PreparedParticles {
         prepared.main_2d.first_slot = prepared.main.uniforms.len();
         let mut slot = prepared.main_2d.first_slot + prepared.main_2d.uniforms.len();
         for view in &frame.views {
-            let ViewCamera::ThreeD(camera) = view.camera else {
-                continue;
+            let mut batch = match view.camera {
+                ViewCamera::TwoD(camera) => {
+                    ParticleBatch::new_2d(&frame.particles, camera.layer_mask)
+                }
+                ViewCamera::ThreeD(camera) => ParticleBatch::for_texture_view(
+                    &frame.particles,
+                    &camera.camera,
+                    &mut prepared.copies,
+                ),
             };
-            let mut batch = ParticleBatch::for_texture_view(
-                &frame.particles,
-                &camera.camera,
-                &mut prepared.copies,
-            );
             batch.first_slot = slot;
             slot += batch.uniforms.len();
             prepared.textures.insert(view.entity, batch);
