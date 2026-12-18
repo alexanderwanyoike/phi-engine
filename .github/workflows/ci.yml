@@ -367,7 +367,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Force -Scope CurrentUser
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
           $issues = Invoke-ScriptAnalyzer -Path scripts/install -Recurse
           $issues | Format-Table -AutoSize
           if ($issues) { exit 1 }
