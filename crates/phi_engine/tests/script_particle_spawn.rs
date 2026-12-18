@@ -20,6 +20,8 @@ fn script_spawns_one_shot_burst_that_despawns() {
     let spawned = spawned.unwrap();
     assert!(spawned.despawn_when_done);
     assert_eq!(spawned.tint, Color::rgba(1.0, 0.5, 0.25, 1.0));
+    wait_for(&mut app, HIT_SPARK);
+    app.step_frames(1, DT);
     assert_eq!(counts(&app, "Hit"), vec![24]);
     // The burst ends at 0.1 s and its shards live 0.25 s, so the entity goes after 0.35 s.
     app.step_frames(24, DT);

@@ -6,8 +6,9 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::Duration;
 
-use phi_asset::{AssetServer, MemoryReader};
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name};
 use phi_engine::LoadedProject;
 use phi_scene::{EmitterPatch, Particles, ParticlesState};
@@ -123,6 +124,14 @@ pub fn start_scene(entities: Vec<Value>) -> App {
     .unwrap()
     .build_app_with_assets(true, AssetServer::new(reader))
     .unwrap()
+}
+
+/// Waits until the asset server has loaded `path`. A script spawn starts the load of its
+/// effect, and the load ends on another thread.
+pub fn wait_for(app: &mut App, path: &str) {
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new(path).unwrap();
+    server.wait_ready(&[path], Duration::from_secs(5)).unwrap();
 }
 
 pub fn named(app: &App, name: &str) -> Entity {
