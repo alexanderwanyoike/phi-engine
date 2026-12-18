@@ -7,7 +7,7 @@ use phi_core::Color;
 use phi_core::{App, Entity};
 use phi_rpc::INVALID_PARAMS;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{Particles, ScenePlugin};
+use phi_scene::{ParticleAction, Particles, ScenePlugin};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/sparks.vfx";
@@ -56,6 +56,14 @@ impl ParticleRpc {
             .dispatch_with_code(&mut self.app, method, params)
             .expect_err("the call must fail");
         (error.message, error.code)
+    }
+
+    fn actions(&mut self) -> Vec<ParticleAction> {
+        self.app
+            .world
+            .get_component_mut::<Particles>(self.entity)
+            .expect("the entity has Particles")
+            .take_actions()
     }
 
     fn particles(&self) -> &Particles {
@@ -149,4 +157,24 @@ fn particles_set_gives_the_load_error_of_an_effect_file() {
         .world
         .get_component::<Particles>(test.entity)
         .is_none());
+}
+
+#[test]
+fn particles_clear_removes_the_live_particles_at_the_next_step() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let result = test.call("particles.clear", json!({ "id": id }));
+    assert_eq!(result, Ok(json!({ "kind": "updated", "id": id })));
+    assert_eq!(test.actions(), vec![ParticleAction::Clear]);
+}
+
+#[test]
+fn particles_clear_needs_particles_on_the_entity() {
+    let mut test = ParticleRpc::new();
+    let id = test.id();
+    let (message, _) = test.refuse("particles.clear", json!({ "id": id }));
+    assert_eq!(
+        message,
+        format!("The entity {id} has no Particles. Give an effect with particles.set.")
+    );
 }
