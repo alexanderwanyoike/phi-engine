@@ -4,7 +4,7 @@ use serde::Serialize;
 use crate::components::{PointLight, ScriptAttachment};
 use crate::{
     animator_state, Animator, AnimatorState, Body, CharacterBody, Collider2D, Collider3D,
-    EntityNode, MeshFile, SceneError, SpotLight, SpriteFile,
+    EntityNode, MeshFile, ParticlesFile, SceneError, SpotLight, SpriteFile,
 };
 
 /// One entity of the RPC listing. Scene files use `EntityNode`.
@@ -39,6 +39,9 @@ pub struct EntitySnapshot {
     pub scripts: Vec<ScriptAttachment>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animator: Option<AnimatorState>,
+    /// In the form of the scene file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub particles: Option<ParticlesFile>,
 }
 
 pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneError> {
@@ -66,6 +69,7 @@ pub fn snapshot_entities(world: &World) -> Result<Vec<EntitySnapshot>, SceneErro
                     .get_component::<Animator>(entity)
                     .map(|_| animator_state(world, entity.to_u64()))
                     .transpose()?,
+                particles: node.particles,
             })
         })
         .collect()
