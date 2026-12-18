@@ -17,6 +17,11 @@ struct IdArgs {
 pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: SetParticlesArgs =
         serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    if !world.is_alive(Entity::from_u64(args.id)) {
+        return Err(RpcErrorObject::server_error(SceneError::EntityNotFound(
+            args.id,
+        )));
+    }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(effect) = &args.effect {
         wait_for_effect(world, effect).map_err(RpcErrorObject::server_error)?;
