@@ -5,7 +5,7 @@ use std::time::Duration;
 use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use phi_asset::{AssetLoader, AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::App;
-use phi_scene::{EffectLoader, ScenePlugin};
+use phi_scene::{EffectLoader, Image, ParticleEffect, ScenePlugin};
 use serde_json::json;
 
 const SMOKE: &str = "assets/effects/smoke.vfx";
@@ -65,4 +65,31 @@ fn a_held_effect_loads_its_images() {
             "{image}"
         );
     }
+}
+
+#[test]
+fn a_loaded_effect_holds_the_handle_of_each_image() {
+    let reader = MemoryReader::default();
+    reader.insert(SMOKE, smoke_file()).unwrap();
+    reader.insert(SMOKE_IMAGE, png()).unwrap();
+    reader.insert(GLOW_IMAGE, png()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let effect = server.load::<ParticleEffect>(SMOKE).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(SMOKE).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    let smoke = server.load::<Image>(SMOKE_IMAGE).unwrap();
+    let glow = server.load::<Image>(GLOW_IMAGE).unwrap();
+    let effects = server.assets::<ParticleEffect>();
+    let handles: Vec<_> = effects
+        .get(effect)
+        .unwrap()
+        .emitters()
+        .iter()
+        .map(|emitter| emitter.image_handle())
+        .collect();
+    assert_eq!(handles, [Some(smoke), Some(smoke), None, Some(glow)]);
 }
