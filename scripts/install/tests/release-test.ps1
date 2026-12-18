@@ -47,7 +47,7 @@ try {
     $installDir = Join-Path $work 'Phi\bin'
     $phi = Join-Path $installDir 'phi.exe'
     function Invoke-Installer([string]$Output) {
-        # With Stop, the error output of the child shell would stop this script, so its exit code decides.
+        # With Stop, the error output of the child shell would stop this script, so only its exit code tells if the install failed.
         $ErrorActionPreference = 'Continue'
         $env:PHI_DOWNLOAD_URL = "http://127.0.0.1:$port"
         $env:PHI_INSTALL_DIR = $installDir

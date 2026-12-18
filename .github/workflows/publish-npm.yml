@@ -13,8 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # dist runs host, and so this workflow, also when a failed plan job made the builds skipped.
-  # Only a run that built the release has the global artifacts, so the publish needs them.
+  # A run with no builds must not publish (docs/RELEASING.md).
   release-files:
     runs-on: ubuntu-latest
     steps:
