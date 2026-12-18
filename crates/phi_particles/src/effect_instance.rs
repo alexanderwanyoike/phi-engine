@@ -1,5 +1,5 @@
 use glam::Affine3A;
-use phi_core::Entity;
+use phi_core::{Color, Entity};
 use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect};
 
 use crate::emitter_pose::EmitterPose;
@@ -66,13 +66,13 @@ impl EffectInstance {
     }
 
     /// Adds a draw for each emitter with live particles.
-    pub(crate) fn write_draws(&self, entity: Entity, draws: &mut ParticleDraws) {
+    pub(crate) fn write_draws(&self, entity: Entity, tint: Color, draws: &mut ParticleDraws) {
         for (index, emitter) in (0_u16..).zip(&self.emitters) {
             if emitter.store().is_empty() {
                 continue;
             }
             let start = instance_index(&draws.instances);
-            emitter.write_instances(&self.pose, &mut draws.instances);
+            emitter.write_instances(&self.pose, tint, &mut draws.instances);
             let desc = emitter.desc();
             draws.draws.push(ParticleDraw {
                 entity,

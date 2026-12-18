@@ -1,4 +1,5 @@
 use phi_asset::Handle;
+use phi_core::Color;
 
 use crate::{ParticleAction, ParticleEffect};
 
@@ -10,6 +11,8 @@ pub struct Particles {
     pub playing: bool,
     /// With no seed, Phi gives the next seed in the order of the entities.
     pub seed: Option<u32>,
+    /// Multiplies the colour of each particle.
+    pub tint: Color,
     // Only the methods below add actions, so `phi_particles` takes each action once.
     actions: Vec<ParticleAction>,
 }
@@ -20,6 +23,7 @@ impl Particles {
             effect,
             playing: true,
             seed: None,
+            tint: Color::WHITE,
             actions: Vec::new(),
         }
     }

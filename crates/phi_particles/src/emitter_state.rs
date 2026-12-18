@@ -1,4 +1,4 @@
-use phi_core::Vec3;
+use phi_core::{Color, Vec3};
 use phi_scene::{EmitterDesc, ParticleInstance, ParticleSpace};
 
 use crate::direction_sampler::{sample_direction, sample_direction_2d};
@@ -46,6 +46,7 @@ impl EmitterState {
     pub(crate) fn write_instances(
         &self,
         pose: &EmitterPose,
+        tint: Color,
         instances: &mut Vec<ParticleInstance>,
     ) {
         let store = &self.store;
@@ -56,9 +57,20 @@ impl EmitterState {
                 ParticleSpace::World => store.positions()[index],
             };
             let size = store.sizes()[index] * self.desc.size.scale_at(life);
+            let color = self.desc.color.sample(life);
+            let alpha = self
+                .desc
+                .alpha
+                .as_ref()
+                .map_or(1.0, |alpha| alpha.sample(life));
             instances.push(ParticleInstance {
                 position_size: [position.x, position.y, position.z, size],
-                color: [1.0; 4],
+                color: [
+                    color.r * tint.r,
+                    color.g * tint.g,
+                    color.b * tint.b,
+                    color.a * alpha * tint.a,
+                ],
                 ..ParticleInstance::default()
             });
         }

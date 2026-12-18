@@ -18,7 +18,16 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let mut entities: Vec<_> = world
         .query::<Particles>()
         .into_iter()
-        .map(|(entity, particles)| (entity, particles.effect, particles.seed, particles.playing))
+        .map(|(entity, particles)| {
+            let Particles {
+                effect,
+                playing,
+                seed,
+                tint,
+                ..
+            } = *particles;
+            (entity, effect, seed, playing, tint)
+        })
         .collect();
     // The query has the order of a hash map. The entity order gives each new effect the same
     // seed in each run.
@@ -32,7 +41,7 @@ pub(crate) fn simulate_particles(world: &mut World) {
         .instances
         .retain(|entity, _| entities.iter().any(|(live, ..)| live == entity));
     let mut draws = ParticleDraws::default();
-    for (entity, effect, seed, playing) in entities {
+    for (entity, effect, seed, playing, tint) in entities {
         if !particle_world.instances.contains_key(&entity) {
             // The actions wait on the component until the effect loads.
             let Some(effect) = effects.get(effect) else {
@@ -49,7 +58,7 @@ pub(crate) fn simulate_particles(world: &mut World) {
             .unwrap_or_default();
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, pose(world, entity));
-            instance.write_draws(entity, &mut draws);
+            instance.write_draws(entity, tint, &mut draws);
         }
     }
     world.insert_resource(particle_world);
