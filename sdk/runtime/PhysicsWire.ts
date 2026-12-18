@@ -1,10 +1,10 @@
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { Body, type BodyKind } from '../physics/Body';
+import { Body, bodyOptionFields, type BodyKind } from '../physics/Body';
 import { CharacterBody2D } from '../physics/CharacterBody2D';
 import { CharacterBody3D } from '../physics/CharacterBody3D';
-import { Collider2D } from '../physics/Collider2D';
-import { Collider3D } from '../physics/Collider3D';
+import { Collider2D, collider2dOptionFields } from '../physics/Collider2D';
+import { Collider3D, collider3dOptionFields } from '../physics/Collider3D';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { LayerName } from '../physics/LayerName';
@@ -12,8 +12,12 @@ import { checkShape2D, checkShape3D } from '../physics/ColliderShapeValidation';
 import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { bindCharacter, engineData } from './internal';
-import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
+import {
+  characterBodyOptionFields,
+  type CharacterBodyOptions,
+} from '../physics/CharacterBodyOptions';
 import type { RuntimeEntity } from './RuntimeEntity';
+import type { WireDataKey } from './WireEntityUpdate';
 import { validateColliderLayers } from './validateCollisionLayers';
 
 interface WireBody {
@@ -192,6 +196,89 @@ export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData)
   if (wire.collider2d) data.collider2d = collider2dFromWire(wire.collider2d);
   if (wire.collider3d) data.collider3d = collider3dFromWire(wire.collider3d);
   if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
+}
+
+/** Copies the option values, so a script that kept the object sees them. */
+function copyOptions(target: object, source: object, fields: readonly string[]): void {
+  for (const field of fields) Reflect.set(target, field, Reflect.get(source, field));
+}
+
+type PhysicsValues = Pick<
+  RuntimeEntity[typeof engineData],
+  'body' | 'collider2d' | 'collider3d' | 'characterBody'
+>;
+
+function replacePhysicsValue<K extends keyof PhysicsValues>(
+  entity: RuntimeEntity,
+  field: K,
+  next: PhysicsValues[K],
+  fields: readonly string[],
+): void {
+  const data: PhysicsValues = entity[engineData];
+  const current = data[field];
+  if (current !== null && next !== null && current.constructor === next.constructor) {
+    copyOptions(current, next, fields);
+  } else {
+    data[field] = next;
+  }
+}
+
+const physicsParts: Partial<
+  Record<WireDataKey, (entity: RuntimeEntity, wire: WirePhysicsData) => void>
+> = {
+  body: (entity, wire) =>
+    replacePhysicsValue(
+      entity,
+      'body',
+      wire.body ? bodyFromWire(wire.body) : null,
+      bodyOptionFields,
+    ),
+  collider2d: (entity, wire) =>
+    replacePhysicsValue(
+      entity,
+      'collider2d',
+      wire.collider2d ? collider2dFromWire(wire.collider2d) : null,
+      collider2dOptionFields,
+    ),
+  collider3d: (entity, wire) =>
+    replacePhysicsValue(
+      entity,
+      'collider3d',
+      wire.collider3d ? collider3dFromWire(wire.collider3d) : null,
+      collider3dOptionFields,
+    ),
+  character_body: (entity, wire) =>
+    replacePhysicsValue(
+      entity,
+      'characterBody',
+      wire.character_body ? characterFromWire(entity, wire.character_body) : null,
+      characterBodyOptionFields,
+    ),
+};
+
+/**
+ * Gives the entity the physics values of the keys from Rust. A part that the SDK refuses keeps
+ * the script value, and its error goes in `refused`. Returns the keys that the entity got.
+ */
+export function applyPhysicsChanges(
+  entity: RuntimeEntity,
+  wire: WirePhysicsData,
+  keys: readonly WireDataKey[],
+  refused: string[],
+): WireDataKey[] {
+  const applied: WireDataKey[] = [];
+  for (const key of keys) {
+    try {
+      physicsParts[key]?.(entity, wire);
+      applied.push(key);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      refused.push(
+        `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`,
+      );
+    }
+  }
+  return applied;
 }
 
 export function spawnPhysicsData(
