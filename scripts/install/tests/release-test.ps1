@@ -140,3 +140,5 @@ try {
     Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
 }
+# The last installer run fails on purpose, and GitHub Actions exits with its LASTEXITCODE.
+exit 0
