@@ -4,7 +4,7 @@
 mod common;
 
 use common::{merged, ParticleApp, STEP};
-use phi_core::{Entity, Quat, Transform3D, Vec3};
+use phi_core::{Entity, Quat, Transform2D, Transform3D, Vec2, Vec3};
 use phi_scene::{
     apply_scene_command, set_parent, Body, BodyKind, KeepTransform, Particles, SceneCommand,
     WorldPosition,
@@ -184,4 +184,27 @@ fn a_step_with_no_time_gives_no_nan_and_counts_no_distance() {
     assert_eq!(store.len(), 3);
     assert_eq!(store.positions(), [Vec3::new(5.0, 0.0, 0.0); 3]);
     assert_eq!(store.velocities(), [Vec3::ZERO; 3]);
+}
+
+#[test]
+fn a_fast_2d_emitter_spawns_even_gaps_along_its_path() {
+    let base = json!({ "name": "trail", "lifetime": 10, "space": "world", "rate": 256 });
+    let mut app = ParticleApp::new(base);
+    app.app
+        .world
+        .insert_component(app.entity, Transform2D::default());
+    app.step(1, STEP);
+    for _ in 0..2 {
+        app.app
+            .world
+            .get_component_mut::<Transform2D>(app.entity)
+            .unwrap()
+            .position += Vec2::new(0.0, 4.0);
+        app.step(1, STEP);
+    }
+    let y: Vec<f32> = app.emitter(0).store().positions()[4..]
+        .iter()
+        .map(|position| position.y)
+        .collect();
+    assert_eq!(y, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
 }
