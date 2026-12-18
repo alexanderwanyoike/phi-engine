@@ -1,0 +1,23 @@
+name: Web engine files
+
+# A release builds the engine files one time, so each target build puts the same files in phi.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-build-tools
+      - name: Build the engine files
+        run: scripts/build-web-engine.sh "$RUNNER_TEMP/web-engine"
+      # The name does not start with artifacts-, so dist does not put the files in the release.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-engine
+          path: ${{ runner.temp }}/web-engine
+          if-no-files-found: error

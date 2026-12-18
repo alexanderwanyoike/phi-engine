@@ -1,0 +1,106 @@
+name: Release dry run
+
+# ci.yml calls this workflow. It builds the release files with the same dist settings as a release,
+# and it publishes nothing.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  web-engine:
+    uses: ./.github/workflows/web-engine.yml
+
+  plan:
+    runs-on: ubuntu-22.04
+    outputs:
+      manifest: ${{ steps.plan.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dist
+        run: |
+          version="$(python3 -c "import tomllib; print(tomllib.load(open('dist-workspace.toml', 'rb'))['dist']['cargo-dist-version'])")"
+          curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/axodotdev/cargo-dist/releases/download/v$version/cargo-dist-installer.sh" | sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-binary
+          path: ~/.cargo/bin/dist
+      - name: Plan the release files
+        id: plan
+        run: |
+          dist plan --output-format=json > plan-dist-manifest.json
+          echo "manifest=$(jq -c . plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ join(matrix.targets, ', ') }})
+    needs: [plan, web-engine]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.manifest).ci.github.artifacts_matrix }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the engine files
+        uses: actions/download-artifact@v4
+        with:
+          name: web-engine
+          path: crates/phi_cli/web-engine
+      - name: Install dist
+        run: ${{ matrix.install_dist.run }}
+      - name: Install the Linux libraries
+        if: matrix.packages_install
+        run: ${{ matrix.packages_install }}
+      - name: Build the release files
+        id: dist
+        shell: bash
+        run: |
+          dist build --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
+          echo "paths<<EOF" >> "$GITHUB_OUTPUT"
+          dist print-upload-files-from-manifest --manifest dist-manifest.json >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          cp dist-manifest.json "$BUILD_MANIFEST_NAME"
+      - name: Report the archive size
+        shell: bash
+        run: |
+          {
+            echo "| File | Bytes |"
+            echo "| --- | --- |"
+            for file in target/distrib/phi_cli-*; do
+              echo "| $(basename "$file") | $(wc -c < "$file" | tr -d ' ') |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artifacts-build-local-${{ join(matrix.targets, '_') }}
+          path: |
+            ${{ steps.dist.outputs.paths }}
+            ${{ env.BUILD_MANIFEST_NAME }}
+
+  build-global:
+    needs: [plan, build]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download dist from the plan job
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-binary
+          path: ~/.cargo/bin/
+      - run: chmod +x ~/.cargo/bin/dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: artifacts-*
+          path: target/distrib/
+          merge-multiple: true
+      - name: Build the checksum file
+        run: dist build --output-format=json --artifacts=global > dist-manifest.json
+      - name: Check the archives against sha256.sum
+        working-directory: target/distrib
+        run: sha256sum -c sha256.sum
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artifacts-build-global
+          path: target/distrib/sha256.sum
