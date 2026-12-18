@@ -63,6 +63,7 @@ fn each_emitter_is_one_draw_over_its_instances() {
             instances: 0..5,
             depth: -5.0,
             entity: Entity::from_u64(1),
+            ribbon: false,
         }
     );
 }
