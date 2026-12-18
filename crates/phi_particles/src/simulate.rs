@@ -1,7 +1,8 @@
 use phi_asset::AssetServer;
-use phi_core::{Time, World};
-use phi_scene::{ParticleEffect, Particles};
+use phi_core::{Entity, Time, World};
+use phi_scene::{GlobalTransform2D, GlobalTransform3D, ParticleEffect, Particles};
 
+use crate::emitter_pose::EmitterPose;
 use crate::{EffectInstance, ParticleWorld};
 
 /// Steps each effect by the frame time.
@@ -46,8 +47,17 @@ pub(crate) fn simulate_particles(world: &mut World) {
             .map(Particles::take_actions)
             .unwrap_or_default();
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
-            instance.step(dt, playing, &actions);
+            instance.step(dt, playing, &actions, pose(world, entity));
         }
     }
     world.insert_resource(particle_world);
+}
+
+fn pose(world: &World, entity: Entity) -> EmitterPose {
+    if let Some(global) = world.get_component::<GlobalTransform3D>(entity) {
+        return (*global).into();
+    }
+    world
+        .get_component::<GlobalTransform2D>(entity)
+        .map_or(EmitterPose::ORIGIN, |global| (*global).into())
 }

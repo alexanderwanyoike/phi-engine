@@ -1,10 +1,13 @@
 //! Tests that fixed cases give the stated `f32` bits on the desktop, as
 //! `crates/phi_scene/tests/world_transform_bits.rs` does for transforms. The expected values
-//! come from the C arithmetic of Godot `rand_from_seed` and `idhash`, done again by hand.
+//! come from the C arithmetic of Godot `rand_from_seed` and `idhash`, done again by hand. The
+//! shape and force case comes from the same steps done again in numpy `float32`, with `sinf`,
+//! `cosf`, `expf` and `cbrtf` as the rounded value of the `f64` function.
 
 mod common;
 
 use common::{ParticleApp, STEP};
+use phi_core::Vec3;
 use phi_particles::ParticleRng;
 use serde_json::json;
 
@@ -79,4 +82,43 @@ fn an_emitter_gives_the_stated_seeds_lifetimes_and_ages() {
     );
     let ages: Vec<f32> = (0..16).rev().map(|step| step as f32 * STEP).collect();
     assert_eq!(store.ages(), ages);
+}
+
+/// The bits of each part of each vector.
+fn vector_bits(vectors: &[Vec3]) -> Vec<[u32; 3]> {
+    vectors
+        .iter()
+        .map(|vector| vector.to_array().map(f32::to_bits))
+        .collect()
+}
+
+#[test]
+fn a_sphere_with_spread_and_forces_gives_the_stated_bits() {
+    let mut app = ParticleApp::new(json!({
+        "name": "sparks", "lifetime": 10, "rate": 64,
+        "emission_shape": { "kind": "sphere", "radius": 2 },
+        "direction": [0, 1, 1], "spread_degrees": 30, "speed": [1, 3],
+        "gravity": [0, -9.8, 0], "drag": 0.5,
+        "radial_acceleration": 1.5, "tangential_acceleration": 2,
+    }));
+    app.step(4, STEP);
+    let store = app.emitter(0).store();
+    assert_eq!(
+        vector_bits(store.positions()),
+        [
+            [0x3e98_6003, 0x3f9b_6f7f, 0x3f04_2761],
+            [0xbeee_a98f, 0x3f85_6295, 0x3f00_1b3f],
+            [0x3fae_4549, 0x3e83_cabb, 0xbd94_6846],
+            [0xbfa5_d8f6, 0x3fb8_2399, 0x3ece_44d8],
+        ]
+    );
+    assert_eq!(
+        vector_bits(store.velocities()),
+        [
+            [0xbddb_dcbc, 0x3f3c_d361, 0x3f91_30c3],
+            [0x3f16_5c01, 0x3eff_0a54, 0x3fa8_c6f2],
+            [0xbeb7_9d6b, 0x3f9a_5402, 0x3ff1_1a49],
+            [0x3f32_ddfc, 0x3f81_42e8, 0x3f77_ace6],
+        ]
+    );
 }

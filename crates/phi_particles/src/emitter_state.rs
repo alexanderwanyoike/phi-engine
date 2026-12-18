@@ -1,6 +1,11 @@
-use phi_scene::EmitterDesc;
+use phi_core::Vec3;
+use phi_scene::{EmitterDesc, ParticleSpace};
 
+use crate::direction_sampler::{sample_direction, sample_direction_2d};
+use crate::emission_sampler::{sample_shape, sample_shape_2d};
 use crate::emitter_clock::EmitterClock;
+use crate::emitter_pose::EmitterPose;
+use crate::particle_forces::ParticleForces;
 use crate::{ParticleRng, ParticleStore};
 
 /// One emitter of a live effect.
@@ -42,17 +47,45 @@ impl EmitterState {
     }
 
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
-    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32) {
+    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
         self.store.add_age(dt);
+        let forces = self.forces(pose);
+        self.store
+            .move_each(|position, velocity| forces.step(position, velocity, dt));
         if playing && self.desc.emitting {
-            self.emit(dt);
+            self.emit(dt, pose, &forces);
         }
         for _ in 0..burst {
-            self.spawn(0.0);
+            self.spawn(0.0, pose, &forces);
         }
     }
 
-    fn emit(&mut self, dt: f32) {
+    /// Forces in the space of the positions. `docs/ARCHITECTURE.md` (Particles) gives the rules
+    /// for each space and for 2D.
+    fn forces(&self, pose: &EmitterPose) -> ParticleForces {
+        let (axis, gravity) = if pose.flat {
+            (Vec3::Z, self.desc.gravity.with_z(0.0))
+        } else {
+            (self.desc.axis.normalize(), self.desc.gravity)
+        };
+        let (origin, axis) = match self.desc.space {
+            ParticleSpace::Local => (Vec3::ZERO, axis),
+            ParticleSpace::World => (
+                pose.transform.translation.into(),
+                pose.transform.transform_vector3(axis).normalize_or_zero(),
+            ),
+        };
+        ParticleForces {
+            gravity,
+            origin,
+            axis,
+            radial: self.desc.radial_acceleration,
+            tangential: self.desc.tangential_acceleration,
+            drag: self.desc.drag,
+        }
+    }
+
+    fn emit(&mut self, dt: f32, pose: &EmitterPose, forces: &ParticleForces) {
         let clock =
             self.clock
                 .advance(dt, self.desc.duration, self.desc.looping, &self.desc.bursts);
@@ -63,18 +96,18 @@ impl EmitterState {
         // the frame as its age, as Godot `fract_delta`.
         let n = count as u32;
         for k in 0..n {
-            self.spawn(dt - (k + 1) as f32 / n as f32 * clock.active);
+            self.spawn(dt - (k + 1) as f32 / n as f32 * clock.active, pose, forces);
         }
         for (count, age) in clock.bursts {
             for _ in 0..count {
-                self.spawn(age);
+                self.spawn(age, pose, forces);
             }
         }
     }
 
     /// Each particle takes its random values in one fixed order from its own seed. So a change
     /// of the rate or of another particle does not change its values.
-    fn spawn(&mut self, age: f32) {
+    fn spawn(&mut self, age: f32, pose: &EmitterPose, forces: &ParticleForces) {
         if self.store.len() >= self.desc.max as usize {
             return;
         }
@@ -82,10 +115,31 @@ impl EmitterState {
         self.spawned = self.spawned.wrapping_add(1);
         let mut rng = ParticleRng::new(seed);
         let lifetime = rng.range(self.desc.lifetime);
+        let shape = self.desc.emission_shape;
+        let spread = self.desc.spread_degrees;
+        let (mut position, direction) = if pose.flat {
+            let position = sample_shape_2d(shape, &mut rng);
+            (
+                position,
+                sample_direction_2d(self.desc.direction, spread, &mut rng),
+            )
+        } else {
+            let position = sample_shape(shape, self.desc.axis.normalize(), &mut rng);
+            let direction = self.desc.direction.normalize();
+            (position, sample_direction(direction, spread, &mut rng))
+        };
+        let mut velocity = direction * rng.range(self.desc.speed);
+        if self.desc.space == ParticleSpace::World {
+            position = pose.transform.transform_point3(position);
+            velocity = pose.transform.transform_vector3(velocity);
+        }
+        // A particle born inside the step moves for the rest of the step, as Godot
+        // `fract_delta`.
+        forces.step(&mut position, &mut velocity, age);
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
-            self.store.push(age, lifetime, seed);
+            self.store.push(age, lifetime, seed, position, velocity);
         }
     }
 }

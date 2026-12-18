@@ -63,3 +63,18 @@ impl ParticleApp {
             .emitters()[index]
     }
 }
+
+/// `base` with `fields` in place of its fields of the same name.
+#[allow(
+    dead_code,
+    reason = "each test file compiles this module, and only some of them use this function"
+)]
+pub fn merged(mut base: Value, fields: Value) -> Value {
+    let Value::Object(fields) = fields else {
+        panic!("the fields are not an object: {fields}");
+    };
+    base.as_object_mut()
+        .expect("the base is an object")
+        .extend(fields);
+    base
+}

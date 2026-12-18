@@ -1,11 +1,14 @@
+use glam::Affine3A;
 use phi_scene::{ParticleAction, ParticleEffect};
 
+use crate::emitter_pose::EmitterPose;
 use crate::{EmitterState, ParticleRng};
 
 /// The live emitters of one entity with `Particles`.
 #[derive(Debug, Clone)]
 pub struct EffectInstance {
     emitters: Vec<EmitterState>,
+    pose: EmitterPose,
 }
 
 impl EffectInstance {
@@ -17,6 +20,7 @@ impl EffectInstance {
                     EmitterState::new(desc.clone(), ParticleRng::hash(seed.wrapping_add(index)))
                 })
                 .collect(),
+            pose: EmitterPose::ORIGIN,
         }
     }
 
@@ -24,8 +28,21 @@ impl EffectInstance {
         &self.emitters
     }
 
+    /// The world transform of the entity at the last step. The positions of `local` particles
+    /// are in this space.
+    pub fn transform(&self) -> Affine3A {
+        self.pose.transform
+    }
+
     /// Clears first, then steps each emitter, and spawns the bursts of the actions last.
-    pub(crate) fn step(&mut self, dt: f32, playing: bool, actions: &[ParticleAction]) {
+    pub(crate) fn step(
+        &mut self,
+        dt: f32,
+        playing: bool,
+        actions: &[ParticleAction],
+        pose: EmitterPose,
+    ) {
+        self.pose = pose;
         let mut bursts = vec![0_u32; self.emitters.len()];
         for action in actions {
             match action {
@@ -43,7 +60,7 @@ impl EffectInstance {
             }
         }
         for (emitter, burst) in self.emitters.iter_mut().zip(bursts) {
-            emitter.step(dt, playing, burst);
+            emitter.step(dt, playing, burst, &pose);
         }
     }
 }
