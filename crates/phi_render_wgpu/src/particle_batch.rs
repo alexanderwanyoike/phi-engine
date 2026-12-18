@@ -66,7 +66,9 @@ impl ParticleBatch {
         let mut batch = Self::default();
         for (draw, depth) in draws {
             let (kind, flat_x, flat_y) = match draw.quad {
-                ParticleQuadKind::Billboard => (0, Vec3::ZERO, Vec3::ZERO),
+                ParticleQuadKind::Billboard | ParticleQuadKind::Ribbon => {
+                    (0, Vec3::ZERO, Vec3::ZERO)
+                }
                 ParticleQuadKind::Velocity => (1, Vec3::ZERO, Vec3::ZERO),
                 ParticleQuadKind::Flat { x, y } => (2, x, y),
             };

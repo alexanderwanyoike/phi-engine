@@ -11,4 +11,7 @@ pub enum ParticleQuadKind {
     /// Lies in the plane of the X and Y axes of the emitter, as unit world vectors, and turns
     /// in it with the rotation of the particle.
     Flat { x: Vec3, y: Vec3 },
+    /// One strip through the instances in their order. Each instance is a point with a width,
+    /// a tangent and a texture `u`.
+    Ribbon,
 }
