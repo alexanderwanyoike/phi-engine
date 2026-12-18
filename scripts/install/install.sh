@@ -54,21 +54,31 @@ check_glibc() {
   fi
 }
 
+# Only the local server of the tests uses HTTP. Its address is a host, a port number and a path.
+check_address() {
+  case "$1" in
+    https://*) return ;;
+    http://127.0.0.1:* | http://localhost:*)
+      port="${1#http://*:}"
+      port="${port%%/*}"
+      case "$port" in
+        '' | *[!0-9]*) ;;
+        *) return ;;
+      esac
+      ;;
+  esac
+  fail "The download address must use HTTPS: $1"
+}
+
 download() {
   case "$1" in
     https://*) protocols='=https' ;;
-    # Only the local server of the tests uses HTTP.
-    http://127.0.0.1:* | http://localhost:*) protocols='=http' ;;
-    *) fail "The download address must use HTTPS: $1" ;;
+    *) protocols='=http' ;;
   esac
   if command -v curl >/dev/null 2>&1; then
-    curl --proto "$protocols" --tlsv1.2 -fsSL -o "$2" "$1" || fail "Could not download $1"
+    curl --proto "$protocols" --tlsv1.2 -fsSL -o "$2" "$1" || fail "The installer cannot download $1"
   elif command -v wget >/dev/null 2>&1; then
-    if [ "$protocols" = '=https' ]; then
-      wget --https-only -q -O "$2" "$1" || fail "Could not download $1"
-    else
-      wget -q -O "$2" "$1" || fail "Could not download $1"
-    fi
+    wget -q -O "$2" "$1" || fail "The installer cannot download $1"
   else
     fail 'The installer needs curl or wget to download phi.'
   fi
@@ -117,11 +127,14 @@ case "$target" in
 esac
 
 base_url="${PHI_DOWNLOAD_URL:-https://github.com/alexanderwanyoike/phi-engine/releases/download/v$PHI_VERSION}"
+check_address "$base_url"
 install_dir="${PHI_INSTALL_DIR:-$HOME/.phi/bin}"
 archive="phi_cli-$target.tar.gz"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# dash runs the EXIT trap only after an exit.
+trap 'exit 1' INT TERM HUP
 
 say "Downloading Phi $PHI_VERSION for $target"
 download "$base_url/$archive" "$work/$archive"
@@ -129,27 +142,32 @@ download "$base_url/sha256.sum" "$work/sha256.sum"
 
 expected="$(awk -v file="$archive" '$2 == file || $2 == "*" file { print $1; exit }' "$work/sha256.sum")"
 if [ -z "$expected" ]; then
-  fail "sha256.sum has no line for $archive. Nothing is installed."
+  fail "sha256.sum has no line for $archive. The installer changed nothing."
 fi
 actual="$(sha256_of "$work/$archive")"
 if [ "$actual" != "$expected" ]; then
-  fail "The SHA-256 of $archive is $actual, and the release says $expected. The installer deleted the file and changed nothing."
+  fail "The SHA-256 of $archive is $actual, and the release says $expected. The installer changed nothing."
 fi
 
 mkdir "$work/files"
-tar -xzf "$work/$archive" -C "$work/files"
+tar -xzf "$work/$archive" -C "$work/files" 2>/dev/null || fail "$archive is not a valid archive. The installer changed nothing."
 new_phi="$(find "$work/files" -type f -name phi | head -n 1)"
 if [ -z "$new_phi" ]; then
-  fail "$archive has no phi."
-fi
-chmod +x "$new_phi"
-if ! version="$("$new_phi" --version 2>&1)"; then
-  name_missing_libraries "$new_phi"
-  fail "The new phi does not start. Nothing is installed."
+  fail "$archive has no phi. The installer changed nothing."
 fi
 
-mkdir -p "$install_dir"
-cp "$new_phi" "$install_dir/phi.new"
-mv -f "$install_dir/phi.new" "$install_dir/phi"
+# The new phi starts from the install folder, because some systems do not run programs from /tmp.
+mkdir -p "$install_dir" || fail "The installer cannot make $install_dir"
+staged_phi="$install_dir/phi.new"
+if ! cp "$new_phi" "$staged_phi" || ! chmod +x "$staged_phi"; then
+  rm -f "$staged_phi"
+  fail "The installer cannot write $staged_phi. The installer changed nothing."
+fi
+if ! version="$("$staged_phi" --version 2>&1)"; then
+  name_missing_libraries "$staged_phi"
+  rm -f "$staged_phi"
+  fail "The new phi does not start ($version). The installer changed nothing."
+fi
+mv -f "$staged_phi" "$install_dir/phi" || fail "The installer cannot replace $install_dir/phi"
 say "Installed $version in $install_dir"
 path_help "$install_dir"

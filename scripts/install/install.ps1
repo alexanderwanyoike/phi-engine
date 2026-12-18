@@ -24,7 +24,7 @@
     $baseUrl = $env:PHI_DOWNLOAD_URL
     if (-not $baseUrl) { $baseUrl = "https://github.com/alexanderwanyoike/phi-engine/releases/download/v$phiVersion" }
     # Only the local server of the tests uses HTTP.
-    if ($baseUrl -notmatch '^https://' -and $baseUrl -notmatch '^http://(127\.0\.0\.1|localhost):') {
+    if ($baseUrl -notmatch '^https://' -and $baseUrl -notmatch '^http://(127\.0\.0\.1|localhost):\d+(/|$)') {
         throw "phi install: The download address must use HTTPS: $baseUrl"
     }
     $installDir = $env:PHI_INSTALL_DIR
@@ -52,29 +52,38 @@
             }
         }
         if (-not $expected) {
-            throw "phi install: sha256.sum has no line for $archive. Nothing is installed."
+            throw "phi install: sha256.sum has no line for $archive. The installer changed nothing."
         }
         $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash.ToLowerInvariant()
         if ($actual -ne $expected) {
-            throw "phi install: The SHA-256 of $archive is $actual, and the release says $expected. The installer deleted the file and changed nothing."
+            throw "phi install: The SHA-256 of $archive is $actual, and the release says $expected. The installer changed nothing."
         }
 
         $files = Join-Path $work 'files'
         Expand-Archive -LiteralPath $archivePath -DestinationPath $files
         $newPhi = Get-ChildItem -LiteralPath $files -Recurse -File -Filter 'phi.exe' | Select-Object -First 1
         if (-not $newPhi) {
-            throw "phi install: $archive has no phi.exe."
+            throw "phi install: $archive has no phi.exe. The installer changed nothing."
         }
         $version = & $newPhi.FullName --version
         if ($LASTEXITCODE -ne 0) {
-            throw 'phi install: The new phi does not start. Nothing is installed.'
+            throw 'phi install: The new phi does not start. The installer changed nothing.'
         }
 
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+        $installed = Join-Path $installDir 'phi.exe'
+        $staged = Join-Path $installDir 'phi.exe.new'
+        # A copy to a new file first, so that a failed write does not damage the old phi.
         try {
-            Copy-Item -LiteralPath $newPhi.FullName -Destination (Join-Path $installDir 'phi.exe') -Force
+            Copy-Item -LiteralPath $newPhi.FullName -Destination $staged -Force
+            if (Test-Path -LiteralPath $installed) {
+                [IO.File]::Replace($staged, $installed, [NullString]::Value)
+            } else {
+                Move-Item -LiteralPath $staged -Destination $installed
+            }
         } catch {
-            throw "phi install: Could not replace $installDir\phi.exe. Stop phi, then run the installer again."
+            Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+            throw "phi install: The installer cannot replace $installed ($($_.Exception.Message)). If phi is running, stop it, then run the installer again."
         }
         Write-Output "phi install: Installed $version in $installDir"
 
@@ -82,7 +91,8 @@
         $onPath = @(($env:Path -split ';') + ($userPath -split ';')) -contains $installDir
         if (-not $onPath) {
             Write-Output 'phi install: To use phi, run this command, then open a new terminal:'
-            Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$installDir;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+            $quoted = $installDir.Replace("'", "''")
+            Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$quoted;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
         }
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
