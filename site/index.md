@@ -132,17 +132,18 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## Run Lampwarden
 
-Install Rust, Bun, Node.js and Yarn first. The [guide](./guide) lists the packages that Ubuntu and Debian need.
+Install Phi with one command, and install Bun, Node.js and Yarn. The [guide](./guide#install-phi) has the command for Windows and the packages that Linux needs.
 
 Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it.
 
 </div>
 
 ```bash
-git clone https://github.com/alexanderwanyoike/phi-engine.git
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
+git clone --branch main https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
 yarn install
-cargo run -p phi_cli -- run examples/lampwarden
+phi run examples/lampwarden
 ```
 
 </section>
