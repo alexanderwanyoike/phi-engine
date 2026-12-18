@@ -1,0 +1,151 @@
+use image::RgbaImage;
+use phi_render::{FrameDesc, Msaa, RenderLevel};
+
+use super::{compare, screenshot_gpu, HeadlessRenderer, HEIGHT, WIDTH};
+
+#[path = "../tests/support/particle_scene.rs"]
+mod particle_scene;
+
+/// Compares each case with its references on Full and Standard, with four-sample MSAA and with
+/// FXAA. `check` also gets each image, for the parts of a case that a reference cannot show
+/// clearly.
+fn compare_cases(cases: &[(&str, FrameDesc)], check: impl Fn(&str, &RgbaImage) -> Option<String>) {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        for (case, frame) in cases {
+            for msaa in [Msaa::X4, Msaa::Off] {
+                if msaa == Msaa::X4 && !renderer.caps().msaa4_available {
+                    continue;
+                }
+                let mut frame = frame.clone();
+                frame.graphics.msaa = msaa;
+                frame.graphics.fxaa = msaa == Msaa::Off;
+                let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+                let reference = match msaa {
+                    Msaa::X4 => (*case).to_owned(),
+                    Msaa::Off => format!("{case}-fxaa"),
+                };
+                let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+                if let Some(failure) = check(case, &image) {
+                    failures.push(format!("{name}-{reference}: {failure}"));
+                }
+                compare(name, &reference, pixels, &mut failures);
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The number of pixels in the given columns whose brightest channel is above 200.
+fn bright_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[..3].iter().any(|&c| c > 200))
+        .count()
+}
+
+#[test]
+fn particles_additive_ring_sparks() {
+    compare_cases(
+        &[("particles-ring", particle_scene::ring_sparks())],
+        |_, image| {
+            let (shapes, images) = (
+                bright_pixels(image, 0..WIDTH / 2),
+                bright_pixels(image, WIDTH / 2..WIDTH),
+            );
+            (shapes < 100 || images < 100).then(|| {
+                format!("the rings have too few bright pixels: shapes {shapes}, images {images}")
+            })
+        },
+    );
+}
+
+/// The number of bright cyan pixels in the given columns.
+fn cyan_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[2] > 200 && pixel.0[0] < 120)
+        .count()
+}
+
+/// The right edge of the wall is near column 175 in the image. Bloom can make a few pixels
+/// next to the edge cyan, so the wall check stops before it.
+#[test]
+fn particles_hide_behind_an_opaque_wall_and_show_in_front_of_it() {
+    compare_cases(
+        &[("particles-wall", particle_scene::wall_sparks())],
+        |_, image| {
+            let hidden = cyan_pixels(image, 0..166);
+            let past_the_edge = cyan_pixels(image, 176..WIDTH);
+            let front = bright_pixels(image, 0..172);
+            (hidden > 0 || past_the_edge < 10 || front < 50).then(|| {
+                format!(
+                    "cyan pixels: {hidden} on the wall and {past_the_edge} past its edge; \
+                     bright pixels in front: {front}"
+                )
+            })
+        },
+    );
+}
+
+#[test]
+fn a_camera_draws_only_the_particles_on_its_view_layers() {
+    compare_cases(
+        &[("particles-layers", particle_scene::layer_sparks())],
+        |_, image| {
+            let (portal, default) = (
+                cyan_pixels(image, 0..WIDTH),
+                bright_pixels(image, 0..WIDTH / 2),
+            );
+            (portal > 0 || default < 50).then(|| {
+                format!("{portal} pixels of the portal layer and {default} of the default layer")
+            })
+        },
+    );
+}
+
+#[test]
+fn particles_draw_in_a_3d_scene_with_no_mesh() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = particle_scene::ring_sparks();
+    frame.meshes.clear();
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels).unwrap();
+        let (shapes, images) = (
+            bright_pixels(&image, 0..WIDTH / 2),
+            bright_pixels(&image, WIDTH / 2..WIDTH),
+        );
+        assert!(
+            shapes > 100 && images > 100,
+            "{level:?}: shapes {shapes}, images {images}"
+        );
+    }
+}
+
+#[test]
+fn the_same_seed_and_steps_give_the_same_capture() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let (first, second) = (particle_scene::ring_sparks(), particle_scene::ring_sparks());
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let first = renderer.render_to_rgba8(&first, None).expect("draw frame");
+        let second = renderer.render_to_rgba8(&second, None).expect("draw frame");
+        assert!(first == second, "{level:?}: the two captures differ");
+    }
+}

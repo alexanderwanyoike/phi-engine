@@ -1,5 +1,6 @@
 import super::sprite_geometry::{InstanceIn, VertexOut, sprite_vertex};
 import super::scene_color::scene_color;
+import super::shape_sdf::shape_distance;
 
 @id(0) override hot_core_scale: f32;
 @id(1) override hot_core_emissive_boost: f32;
@@ -9,47 +10,12 @@ fn vs_main(@builtin(vertex_index) vidx: u32, inst: InstanceIn) -> VertexOut {
     return sprite_vertex(vidx, inst);
 }
 
-fn sd_rounded_box(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-    let q = abs(p) - b + vec2<f32>(r);
-    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
-
-fn sd_equilateral_triangle(p_in: vec2<f32>) -> f32 {
-    // Ship chevron pointing along +X
-    let p = vec2<f32>(p_in.y, -p_in.x);
-    let k = 1.7320508;
-    var q = p;
-    q.x = abs(q.x) - 0.72;
-    q.y = q.y + 0.72 / k;
-    if (q.x + k * q.y > 0.0) {
-        q = vec2<f32>(q.x - k * q.y, -k * q.x - q.y) / 2.0;
-    }
-    q.x -= clamp(q.x, -1.44, 0.0);
-    return -length(q) * sign(q.y);
-}
-
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let p = in.local_uv;
     let shape = i32(round(in.shape_id));
 
-    var d: f32 = 0.0;
-    if (shape == 0) {
-        // Rounded Quad
-        d = sd_rounded_box(p, vec2<f32>(0.82, 0.82), 0.16);
-    } else if (shape == 1) {
-        // Circle / Glowing Orb
-        d = length(p) - 0.82;
-    } else if (shape == 2) {
-        // Neon Ring
-        d = abs(length(p) - 0.68) - 0.11;
-    } else if (shape == 3) {
-        // Diamond / Crystal
-        d = (abs(p.x) + abs(p.y)) * 0.7071 - 0.58;
-    } else {
-        // Triangle / Ship Chevron
-        d = sd_equilateral_triangle(p * 1.05);
-    }
+    let d = shape_distance(p, shape);
 
     let aa = max(fwidth(d), 0.015);
     let fill_alpha = 1.0 - smoothstep(-aa, aa, d);

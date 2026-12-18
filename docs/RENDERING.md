@@ -298,6 +298,27 @@ The default file name is `<texture name>.png` for a texture and `viewport.png` f
 
 The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
 
+## Particles on Full and Standard
+
+The extract step moves the `ParticleDraws` of the last simulation step into `FrameDesc.particles`, a `ParticleFrame`, with no copy. The frame also has the view layer bit of the entity of each draw, and `soft_effects`. `soft_effects` is true when an entity uses a loaded effect with an emitter that has a `soft_distance` above 0. A capture between two steps copies the particles of the last frame.
+
+`ParticlePass` (`crates/phi_render_wgpu/src/particle_pass.rs`) draws the particles. It writes all instances of the frame into one vertex buffer that grows to the next power of two. Each emitter is one instanced draw of 6 vertices over its instance range, as in [bevy_firework 0.10.0](https://github.com/mbrea-c/bevy_firework/blob/v0.10.0/src/render.rs) (MIT or Apache 2.0). The vertex layout is the 4 `Float32x4` values of `ParticleInstance`.
+
+The pass uses the 4 bind groups that WebGL2 allows:
+
+| Group | Bindings |
+| :--- | :--- |
+| 0 | The `Scene3DUniform` buffer of the main view, for the camera |
+| 1 | On Standard, the tone map group, as for meshes and sprites. On Full, no group |
+| 2 | The image texture and its sampler from `Texture2DBindings`. A shape binds a white 1×1 texture, so shapes and images use one pipeline |
+| 3 | The draw uniform (`emissive` and the shape) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment` |
+
+A later particle feature that needs more data must add bindings to group 3, not a new group.
+
+`particle.wesl` draws each particle as a billboard. The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha, and each has a four-sample MSAA variant.
+
+The 3D draws go into `phi_forward_scene_pass` after the mesh draws, with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Now the pass draws only the `add` draws of 3D emitters. The `alpha` blend, fog, texture views, 2D draws and Basic come with the later cards of the Particles HLDD.
+
 ## View layers
 
 Declare extra layers in `phi.toml`:
@@ -335,7 +356,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the main 3D scene. Active texture cameras can still draw the sky.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -400,7 +421,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. The renderer warms the forward pipelines when it receives a game material. A vertex hook also needs shadow pipelines and, on Full, ambient occlusion pipelines.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, particles, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. The renderer warms the forward pipelines when it receives a game material. A vertex hook also needs shadow pipelines and, on Full, ambient occlusion pipelines.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -999,6 +1020,8 @@ CI draws a fixed 2D sprite scene and a fixed 3D mesh scene at 256 by 144 pixels.
 The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 2 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
 
 The Linux job requires Vulkan lavapipe. A local Linux run still checks Basic if no Vulkan adapter opens. On Windows the tests request DX12 WARP. The macOS job builds the desktop workspace and runs Basic on every runner. It runs Full and Standard when Metal can open a device with the Standard limits. The job log states the reason when Metal is unavailable.
+
+The particle cases in `crates/phi_render_wgpu/src/particle_screenshots.rs` run the `phi_particles` simulation with a fixed seed for a fixed number of steps.
 
 Run `cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1` to compare the images locally. Set `PHI_SCREENSHOT_DIR` to save the actual PNGs for review. CI uploads them for all three systems.
 

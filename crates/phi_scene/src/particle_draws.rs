@@ -3,10 +3,12 @@
 
 mod particle_draw;
 mod particle_instance;
+mod particle_look;
 mod particle_place;
 
 pub use particle_draw::ParticleDraw;
 pub use particle_instance::ParticleInstance;
+pub use particle_look::ParticleLook;
 pub use particle_place::ParticlePlace;
 
 /// One draw for each emitter with live particles, in entity and emitter order, and the

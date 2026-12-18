@@ -91,6 +91,7 @@ impl EffectInstance {
                 emitter: index,
                 place: self.pose.place(),
                 blend: desc.blend,
+                look: desc.look(),
                 emissive: desc.emissive,
                 instances: start..instance_index(&draws.instances),
             });

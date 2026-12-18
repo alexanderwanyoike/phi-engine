@@ -143,6 +143,9 @@ impl HdrPipeline {
             encoder: &mut encoder,
         };
         let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
+        let particles = self
+            .particles
+            .prepare(device, queue, frame, &mut textures)?;
         self.ui_pass
             .prepare_images(device, queue, frame, &mut textures)?;
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -152,7 +155,8 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let prepared = (!frame.meshes.is_empty() || has_3d_view || prepass)
+        let main_3d = !frame.meshes.is_empty() || !particles.is_empty();
+        let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
                     device,
@@ -165,7 +169,7 @@ impl HdrPipeline {
             .transpose()?;
         let draw_ranges = prepared
             .as_ref()
-            .filter(|_| !frame.meshes.is_empty())
+            .filter(|_| main_3d)
             .map(|views| views.main.as_slice());
         if let Some(views) = &prepared {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
@@ -186,9 +190,22 @@ impl HdrPipeline {
             .screen
             .input(phi_scene::ScreenStage::BeforeTonemap, scene_view);
         if standard {
-            self.render_standard_scene(&mut encoder, scene_view, draw_ranges, &sprites.main);
+            self.render_standard_scene(
+                &mut encoder,
+                scene_view,
+                draw_ranges,
+                &particles,
+                &sprites.main,
+            );
         } else {
-            self.render_full_scene(&mut encoder, frame, scene_view, draw_ranges, &sprites.main);
+            self.render_full_scene(
+                &mut encoder,
+                frame,
+                scene_view,
+                draw_ranges,
+                &particles,
+                &sprites.main,
+            );
         }
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let context = {

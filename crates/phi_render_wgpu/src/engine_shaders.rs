@@ -11,6 +11,7 @@ pub(crate) struct EngineShaders {
     pub(crate) shadow_depth: [&'static str; 2],
     pub(crate) pbr3d: [&'static str; 2],
     pub(crate) ao_prepass: Option<[&'static str; 2]>,
+    pub(crate) particle: &'static str,
     pub(crate) postprocess: &'static str,
     pub(crate) sky_cube_filter: &'static str,
     pub(crate) sky3d: &'static str,
@@ -39,6 +40,7 @@ impl EngineShaders {
             include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full.wgsl")),
             include_str!(concat!(env!("OUT_DIR"), "/shadow_depth-full-skinned.wgsl")),
         ],
+        particle: include_str!(concat!(env!("OUT_DIR"), "/particle-full.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-full.wgsl")),
         sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-full.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-full.wgsl")),
@@ -68,6 +70,7 @@ impl EngineShaders {
                 "/shadow_depth-standard-skinned.wgsl"
             )),
         ],
+        particle: include_str!(concat!(env!("OUT_DIR"), "/particle-standard.wgsl")),
         postprocess: include_str!(concat!(env!("OUT_DIR"), "/postprocess-standard.wgsl")),
         sky_cube_filter: include_str!(concat!(env!("OUT_DIR"), "/sky_cube_filter-standard.wgsl")),
         sky3d: include_str!(concat!(env!("OUT_DIR"), "/sky3d-standard.wgsl")),

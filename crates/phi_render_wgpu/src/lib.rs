@@ -29,6 +29,8 @@ mod material_bindings;
 mod material_reflection;
 mod mesh_draw;
 mod mesh_store;
+mod particle_batch;
+mod particle_pass;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
@@ -174,6 +176,8 @@ mod shadowed_lights;
 mod spot_shadow;
 mod sun_projection;
 
+#[cfg(test)]
+mod particle_batch_tests;
 #[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]
