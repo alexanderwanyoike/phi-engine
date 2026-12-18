@@ -1,0 +1,8 @@
+# dist generates release.yml (docs/RELEASING.md), so its findings are fixed in dist and not here.
+paths:
+  .github/workflows/release.yml:
+    ignore:
+      # dist writes local reusable workflows as "$/.github/workflows/<name>.yml", which GitHub accepts.
+      - 'reusable workflow call ".+" at "uses" is not following the format'
+      # Style notes in the scripts of the dist template.
+      - 'shellcheck reported issue in this script: SC(2129|2086):'
