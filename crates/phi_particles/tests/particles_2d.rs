@@ -27,6 +27,12 @@ fn positions(emission_shape: Value) -> Vec<Vec3> {
 }
 
 #[test]
+fn a_2d_point_is_the_origin() {
+    let positions = positions(json!({ "kind": "point" }));
+    assert!(positions.iter().all(|position| *position == Vec3::ZERO));
+}
+
+#[test]
 fn a_2d_sphere_is_a_uniform_disc() {
     let positions = positions(json!({ "kind": "sphere", "radius": 2 }));
     assert!(positions.iter().all(|p| p.length() <= 2.0 + 1e-5));
