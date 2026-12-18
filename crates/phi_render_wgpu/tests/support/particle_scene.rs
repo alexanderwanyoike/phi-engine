@@ -425,6 +425,10 @@ fn spark_png() -> Vec<u8> {
         let alpha = (star * round * 2.0).min(1.0);
         Rgba([255, 255, 255, (alpha * 255.0).round() as u8])
     });
+    png_bytes(&image)
+}
+
+fn png_bytes(image: &RgbaImage) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     image.write_to(&mut bytes, ImageFormat::Png).unwrap();
     bytes.into_inner()
