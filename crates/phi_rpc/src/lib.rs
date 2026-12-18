@@ -13,6 +13,7 @@ mod dispatch;
 mod game_lock;
 mod graphics_status;
 mod line_reader;
+mod particle_effects;
 mod particle_tool_schemas;
 mod particles;
 mod project_folder;

@@ -65,6 +65,12 @@ pub(crate) fn particle_tool_definitions() -> Vec<Value> {
             "description": "Read the effect file of an entity and the state of its Particles after the last step: playing, finished, and the name, emitting and live particle count of each emitter. error is the first emitter value that the effect could not take. Before the first step, emitters is empty.",
             "inputSchema": id_schema()
         }),
+        json!({
+            "name": "particles_list_effects",
+            "rpcMethod": "particles.effects",
+            "description": "List each effect file that the game loaded, with its state (loading, ready or failed), its emitter names, the IDs of the entities that play it, and its load error.",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
     ]
 }
 
