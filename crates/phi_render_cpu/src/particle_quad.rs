@@ -13,7 +13,8 @@ use crate::{
 /// The look of the particles of one draw.
 pub(crate) enum QuadLook<'a> {
     Shape(Shape2D),
-    Image(&'a LinearRegion, ImageFilter),
+    /// The image, its filter, and the columns and rows of its flipbook grid.
+    Image(&'a LinearRegion, ImageFilter, [u32; 2]),
 }
 
 /// The look, blend and fog colour of the particles of one draw.
@@ -34,12 +35,14 @@ pub(crate) struct ParticleQuad {
     pub color: Vec4,
     /// The fog amount at the particle, from 0 to 1.
     pub fog: f32,
+    /// The flipbook frame. Frames go along the rows from the top left cell.
+    pub frame: f32,
 }
 
 impl QuadLook<'_> {
     /// The colour and alpha at a corner position from -1 to 1, not multiplied by alpha, as
     /// `particle_color` in `particle_look.wesl`.
-    fn sample(&self, corner: Vec2, half: f32) -> Vec4 {
+    fn sample(&self, corner: Vec2, half: f32, frame: f32) -> Vec4 {
         match *self {
             QuadLook::Shape(shape) => {
                 let d = shape_distance(shape, corner);
@@ -47,8 +50,11 @@ impl QuadLook<'_> {
                 let aa = half.recip().max(0.015);
                 Vec4::new(1.0, 1.0, 1.0, 1.0 - smoothstep(-aa, aa, d))
             }
-            QuadLook::Image(region, filter) => {
-                let size = Vec2::new(region.alpha.width() as f32, region.alpha.height() as f32);
+            QuadLook::Image(region, filter, [columns, rows]) => {
+                let image = Vec2::new(region.alpha.width() as f32, region.alpha.height() as f32);
+                let size = image / Vec2::new(columns as f32, rows as f32);
+                let columns = columns as f32;
+                let origin = Vec2::new(frame.rem_euclid(columns), (frame / columns).floor()) * size;
                 // Basic has no mip maps, so a small particle averages a grid of samples over
                 // its pixel instead.
                 let samples = (size.max_element() / (2.0 * half)).ceil().clamp(1.0, 4.0) as u32;
@@ -58,7 +64,7 @@ impl QuadLook<'_> {
                 for j in 0..samples {
                     for i in 0..samples {
                         let at = first + Vec2::new(i as f32, j as f32) * step;
-                        let point = Vec2::new(at.x + 1.0, 1.0 - at.y) * 0.5 * size;
+                        let point = origin + Vec2::new(at.x + 1.0, 1.0 - at.y) * 0.5 * size;
                         sum += region.rgba(Point::from_xy(point.x, point.y), filter);
                     }
                 }
@@ -96,7 +102,7 @@ pub(crate) fn blend_quad(
             if corner.abs().max_element() > 1.0 || !visible(x, y) {
                 continue;
             }
-            let texel = draw.look.sample(corner, quad.half);
+            let texel = draw.look.sample(corner, quad.half, quad.frame);
             let alpha = (quad.color.w * texel.w).clamp(0.0, 1.0);
             if alpha <= 0.0 {
                 continue;
@@ -143,8 +149,8 @@ mod tests {
     #[test]
     fn the_sample_grid_of_a_small_image_particle_is_centred() {
         let region = half_white();
-        let look = QuadLook::Image(&region, ImageFilter::Smooth);
-        let color = look.sample(Vec2::ZERO, 0.5);
+        let look = QuadLook::Image(&region, ImageFilter::Smooth, [1, 1]);
+        let color = look.sample(Vec2::ZERO, 0.5, 0.0);
         assert!((color.x - 0.5).abs() < 1e-4, "{color}");
     }
 
@@ -161,6 +167,7 @@ mod tests {
             rotation: 0.0,
             color: Vec4::ONE,
             fog: 0.0,
+            frame: 0.0,
         }
     }
 
@@ -181,7 +188,7 @@ mod tests {
     fn a_huge_particle_visits_each_scene_pixel_once() {
         let region = half_white();
         let draw = QuadDraw {
-            look: QuadLook::Image(&region, ImageFilter::Smooth),
+            look: QuadLook::Image(&region, ImageFilter::Smooth, [1, 1]),
             blend: ParticleBlend::Add,
             fog_color: Vec3::ZERO,
         };

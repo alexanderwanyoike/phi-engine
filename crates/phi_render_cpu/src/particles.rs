@@ -62,6 +62,7 @@ pub(crate) fn draw_3d(
                 rotation: particle.axis_rotation[3],
                 color: color(particle, draw),
                 fog: fog_amount(frame, position),
+                frame: particle.frame_u[0],
             };
             blend_quad(scene, &quad, &quad_draw, |x, y| {
                 depth < scene_3d.depth_at(x, y)
@@ -96,6 +97,7 @@ pub(crate) fn draw_2d(
             rotation: particle.axis_rotation[3],
             color: color(particle, draw),
             fog: 0.0,
+            frame: particle.frame_u[0],
         };
         blend_quad(scene, &quad, &quad_draw, |_, _| true);
     }
@@ -113,7 +115,7 @@ fn look<'a>(
         ParticleLook::Image(TextureLink::Render(_), _) => None,
         ParticleLook::Image(TextureLink::Image(handle), filter) => images
             .full_region(&frame.assets.images, handle)?
-            .map(|region| QuadLook::Image(region, filter)),
+            .map(|region| QuadLook::Image(region, filter, draw.flipbook.unwrap_or([1, 1]))),
     })
 }
 
