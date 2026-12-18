@@ -11,4 +11,5 @@ pub(crate) struct NewParticle {
     pub(crate) size: f32,
     pub(crate) rotation: f32,
     pub(crate) spin: f32,
+    pub(crate) first_frame: f32,
 }

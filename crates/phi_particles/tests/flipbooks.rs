@@ -96,5 +96,9 @@ fn random_start_picks_the_first_frame_from_the_particle_seed() {
     different.sort_by(f32::total_cmp);
     different.dedup();
     assert!(different.len() >= 6, "the first frames: {frames:?}");
-    assert_eq!(random_first_frames(), frames, "the same seeds give the same frames");
+    assert_eq!(
+        random_first_frames(),
+        frames,
+        "the same seeds give the same frames"
+    );
 }

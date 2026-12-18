@@ -76,7 +76,7 @@ impl EmitterState {
             let frame = self.desc.flipbook.as_ref().map_or(0.0, |flipbook| {
                 flipbook_frame(
                     flipbook,
-                    flipbook.start_frame as f32,
+                    store.first_frames()[index],
                     store.ages()[index],
                     store.lifetimes()[index],
                 )
@@ -223,6 +223,14 @@ impl EmitterState {
         let spin = rng.range(self.desc.spin_degrees.start);
         let mut rotation =
             start_rotation + spin * self.desc.spin_degrees.scale_at(age / lifetime) * age;
+        let first_frame = self.desc.flipbook.as_ref().map_or(0.0, |flipbook| {
+            if flipbook.random_start {
+                let frames = flipbook.frames() as f32;
+                (rng.next_f32() * frames).floor().min(frames - 1.0)
+            } else {
+                flipbook.start_frame as f32
+            }
+        });
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
             velocity = pose.transform.transform_vector3(velocity);
@@ -244,6 +252,7 @@ impl EmitterState {
                 size,
                 rotation,
                 spin,
+                first_frame,
             });
         }
     }
