@@ -10,6 +10,7 @@ use super::{
 use crate::{ImageFilter, ImagePath};
 
 /// One named emitter of an effect file. The Particles HLDD gives the meaning of each field.
+/// The fields follow Godot 4 `CPUParticles3D` and `ParticleProcessMaterial` (MIT).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EmitterDesc {
