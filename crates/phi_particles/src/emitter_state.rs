@@ -1,5 +1,5 @@
 use phi_core::{Color, Vec3};
-use phi_scene::{EmitterDesc, EmitterStatus, ParticleInstance, ParticleSpace};
+use phi_scene::{EmitterDesc, EmitterStatus, ParticleDrawKind, ParticleInstance, ParticleSpace};
 
 use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
@@ -62,9 +62,16 @@ impl EmitterState {
         };
         for index in 0..store.len() {
             let life = store.ages()[index] / store.lifetimes()[index];
-            let position = match self.desc.space {
-                ParticleSpace::Local => pose.transform.transform_point3(store.positions()[index]),
-                ParticleSpace::World => store.positions()[index],
+            let (position, velocity) = match self.desc.space {
+                ParticleSpace::Local => (
+                    pose.transform.transform_point3(store.positions()[index]),
+                    pose.transform.transform_vector3(store.velocities()[index]),
+                ),
+                ParticleSpace::World => (store.positions()[index], store.velocities()[index]),
+            };
+            let axis = match self.desc.draw {
+                ParticleDrawKind::Velocity { stretch } => velocity * stretch,
+                _ => Vec3::ZERO,
             };
             let size = store.sizes()[index] * self.desc.size.scale_at(life) * scale;
             let color = self.desc.color.sample(life);
@@ -83,7 +90,12 @@ impl EmitterState {
             });
             instances.push(ParticleInstance {
                 position_size: [position.x, position.y, position.z, size],
-                axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians() + turn],
+                axis_rotation: [
+                    axis.x,
+                    axis.y,
+                    axis.z,
+                    store.rotations()[index].to_radians() + turn,
+                ],
                 color: [
                     color.r * tint.r,
                     color.g * tint.g,
