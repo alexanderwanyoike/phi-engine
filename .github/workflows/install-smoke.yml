@@ -16,6 +16,8 @@ permissions:
 jobs:
   smoke:
     name: smoke (${{ matrix.os }})
+    # latest/download never gives a prerelease, and npm gets no prerelease.
+    if: ${{ !fromJson(inputs.plan).announcement_is_prerelease }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +54,21 @@ jobs:
         shell: bash
         working-directory: ${{ runner.temp }}
         run: |
+          version="${GITHUB_REF_NAME#v}"
           phi new smoke-game
           cd smoke-game
+          # The template lockfile has an older SDK, so the project gets the released SDK from npm.
+          node -e '
+            const fs = require("node:fs");
+            const manifest = require("./package.json");
+            delete manifest.dependencies["phi-engine"];
+            fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
           yarn install --frozen-lockfile
+          yarn add "phi-engine@$version"
+          installed="$(node -p 'require("./node_modules/phi-engine/package.json").version')"
+          if [ "$installed" != "$version" ]; then
+            echo "::error::The project has phi-engine $installed, not $version."
+            exit 1
+          fi
           phi build --web . --out web
