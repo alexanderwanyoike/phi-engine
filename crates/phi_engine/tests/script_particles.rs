@@ -320,20 +320,26 @@ fn get_names_an_effect_with_no_file_path() {
     let mut app = start(&[("Gate", RIFT_SPARKS, &["SparkProbe"])]);
     app.step_frames(1, DT);
     assert_eq!(script_error(&app), None);
-    // A handle of another asset server has no path in the server of the game.
+    // The asset server gives a path to each handle that it made. Handles of a second server
+    // have the ids 0, 1, 2 and so on, so the first id past the paths of the game has no path.
+    let game = app.world.get_resource::<AssetServer>().unwrap();
     let mut other = AssetServer::new(MemoryReader::default());
-    let mut handle = other.load::<ParticleEffect>(RIFT_SPARKS).unwrap();
-    for index in 0..100 {
-        handle = other
-            .load::<ParticleEffect>(&format!("assets/effects/{index}.vfx"))
-            .unwrap();
-    }
+    let handle = (0..)
+        .map(|index| {
+            other
+                .load::<ParticleEffect>(&format!("assets/effects/{index}.vfx"))
+                .unwrap()
+        })
+        .find(|handle| game.path(*handle).is_none())
+        .unwrap();
     let gate = named(&app, "Gate");
     app.world
         .get_component_mut::<Particles>(gate)
         .unwrap()
         .effect = handle;
     app.step_frames(1, DT);
+    let game = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(game.path(handle), None, "the step loaded no new asset");
     let error = script_error(&app).unwrap_or_default();
     let expected = "get(Particles.of('assets/effects/rift-sparks.vfx')) found Particles whose \
                     effect has no file path.";
