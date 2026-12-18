@@ -71,7 +71,8 @@ pub(crate) fn reset_particle_paths(world: &mut World, entity: Entity) {
 }
 
 /// The emitters of `effect` with the patches of the `Particles` on `entity`. A patch for an
-/// emitter that the effect does not have is not used, and the first one gives the error.
+/// emitter that the effect does not have, or a patch that makes a bad emitter, is not used. The
+/// first one gives the error.
 pub fn patched_emitters(
     world: &World,
     entity: Entity,
@@ -86,20 +87,24 @@ pub fn patched_emitters(
             .iter()
             .any(|emitter| emitter.name == **name)
     });
-    let error = unknown.map(|name| {
-        let names: Vec<&str> = effect
-            .emitters()
-            .iter()
-            .map(|emitter| emitter.name.as_str())
-            .collect();
-        format!(
-            "{}: {} has no emitter \"{name}\". It has {}.",
-            entity_label(world, entity),
-            effect_label(world, particles.effect),
-            names.join(", ")
-        )
-    });
-    (effect.patched_emitters(&particles.emitters), error)
+    let (emitters, bad) = effect.patched_emitters(&particles.emitters);
+    let error = match unknown {
+        Some(name) => {
+            let names: Vec<&str> = effect
+                .emitters()
+                .iter()
+                .map(|emitter| emitter.name.as_str())
+                .collect();
+            Some(format!(
+                "{} has no emitter \"{name}\". It has {}.",
+                effect_label(world, particles.effect),
+                names.join(", ")
+            ))
+        }
+        None => bad.map(|bad| bad.to_string()),
+    };
+    let error = error.map(|error| format!("{}: {error}", entity_label(world, entity)));
+    (emitters, error)
 }
 
 fn entity_label(world: &World, entity: Entity) -> String {

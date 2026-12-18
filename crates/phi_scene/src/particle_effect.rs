@@ -95,15 +95,31 @@ impl ParticleEffect {
         &self.emitters
     }
 
-    /// The emitters with the patches of an entity, by emitter name.
-    pub fn patched_emitters(&self, patches: &BTreeMap<String, EmitterPatch>) -> Vec<EmitterDesc> {
-        self.emitters
+    /// The emitters with the patches of an entity, by emitter name. A patch that makes a bad
+    /// emitter is not used, and the first one gives the error.
+    pub(crate) fn patched_emitters(
+        &self,
+        patches: &BTreeMap<String, EmitterPatch>,
+    ) -> (Vec<EmitterDesc>, Option<EffectFieldError>) {
+        let mut error = None;
+        let emitters = self
+            .emitters
             .iter()
-            .map(|emitter| match patches.get(&emitter.name) {
-                Some(patch) => patch.apply(emitter),
-                None => emitter.clone(),
+            .map(|emitter| {
+                let Some(patch) = patches.get(&emitter.name) else {
+                    return emitter.clone();
+                };
+                let patched = patch.apply(emitter);
+                match patched.check(&field("particles.emitters", &emitter.name)) {
+                    Ok(()) => patched,
+                    Err(bad) => {
+                        error.get_or_insert(bad);
+                        emitter.clone()
+                    }
+                }
             })
-            .collect()
+            .collect();
+        (emitters, error)
     }
 
     pub(crate) fn link_images(

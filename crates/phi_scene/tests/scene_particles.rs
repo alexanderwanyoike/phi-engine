@@ -6,7 +6,8 @@ use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
 use phi_scene::{
-    export_scene, load_scene_into_world, Particles, PrefabLibrary, SceneDocument, ScenePlugin,
+    export_scene, load_scene_into_world, patched_emitters, Particles, PrefabLibrary, SceneDocument,
+    ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -220,9 +221,9 @@ fn a_patch_image_draws_with_the_image_of_the_scene() {
     let particles = app.world.get_component::<Particles>(entity).unwrap();
     let server = app.world.get_resource::<AssetServer>().unwrap();
     let effect = server.get(particles.effect).unwrap();
-    let image = effect.patched_emitters(&particles.emitters)[0]
-        .image_handle()
-        .unwrap();
+    let (emitters, error) = patched_emitters(&app.world, entity, &effect);
+    assert_eq!(error, None);
+    let image = emitters[0].image_handle().unwrap();
     assert_eq!(server.path(image).unwrap().to_string(), GLOW);
 }
 
