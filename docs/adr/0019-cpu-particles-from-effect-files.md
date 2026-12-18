@@ -13,7 +13,7 @@ An effect is a text file (`.vfx`) in `assets/` with 1 to 16 named emitters. `phi
 
 The new crate `phi_particles` simulates the particles on the CPU on all levels and targets. It depends on `phi_core`, `phi_asset` and `phi_scene`, and only `phi_engine` depends on it. `ParticlesPlugin` adds `simulate_particles` to `PostUpdate`, after `propagate_transforms` and before `extract_frame`. The project adds it after `AnimationPlugin` and before `RenderPlugin`.
 
-Each particle takes its random values from its own seed with the `idhash` and `rand_from_seed` functions of Godot. The emitter seed is `idhash(entity seed + emitter index)`, and particle `n` gets `idhash(emitter seed + n)`. The later parts of the simulation (emission shapes and forces) call the `libm` crate for `expf`, `sinf`, `cosf` and `cbrtf`, so the desktop and the browser give the same bits.
+Each particle takes its random values from its own seed with the `idhash` and `rand_from_seed` functions of Godot. The emitter seed is `idhash(entity seed + emitter index)`, and particle `n` gets `idhash(emitter seed + n)`. The emission shapes, the spread and the forces call the `libm` crate for `expf`, `sinf`, `cosf` and `cbrtf`, so the desktop and the browser give the same bits.
 
 Full and Standard draw each emitter with one instanced draw, and each emitter has at most one ribbon (later cards).
 
