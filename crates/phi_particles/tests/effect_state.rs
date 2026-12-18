@@ -4,7 +4,8 @@
 mod common;
 
 use common::{merged, ParticleApp, STEP};
-use phi_scene::{EmitterStatus, Particles, ParticlesState};
+use phi_core::{Stage, World};
+use phi_scene::{set_parent, EmitterStatus, KeepTransform, Particles, ParticlesState, SceneError};
 use serde_json::{json, Value};
 
 fn app(fields: Value) -> ParticleApp {
@@ -107,4 +108,38 @@ fn an_effect_with_despawn_when_done_despawns_its_entity_when_it_finishes() {
     assert!(app.app.world.is_alive(app.entity));
     app.step(8, STEP);
     assert!(!app.app.world.is_alive(app.entity));
+}
+
+#[test]
+fn a_parent_and_its_child_that_finish_in_one_step_despawn_with_no_error() {
+    let mut app = app(json!({ "duration": 0.25 }));
+    particles(&mut app).despawn_when_done = true;
+    let parent = app.entity;
+    let effect = particles(&mut app).clone();
+    let child = app.app.world.spawn();
+    app.app.world.insert_component(child, effect);
+    set_parent(
+        &mut app.app.world,
+        child,
+        Some(parent),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    // The world clears its events at the end of each frame, so a Render system keeps them.
+    app.app.add_system(Stage::Render, keep_scene_errors);
+    app.step(40, STEP);
+    let errors = app.app.world.get_resource::<KeptErrors>();
+    assert!(errors.is_none(), "{errors:?}");
+    assert!(!app.app.world.is_alive(parent));
+    assert!(!app.app.world.is_alive(child));
+}
+
+#[derive(Debug, Default)]
+struct KeptErrors(Vec<SceneError>);
+
+fn keep_scene_errors(world: &mut World) {
+    let errors = world.drain_events::<SceneError>();
+    if !errors.is_empty() {
+        world.resource_or_default::<KeptErrors>().0.extend(errors);
+    }
 }
