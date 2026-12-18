@@ -1,7 +1,7 @@
 name: Install test
 
 # Installs the release files of this workflow run on clean computers, before anything is public.
-# The release dry run calls it (docs/RELEASING.md).
+# The release dry run and the release call it (docs/RELEASING.md).
 on:
   workflow_call:
     inputs:

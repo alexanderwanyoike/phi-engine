@@ -5,7 +5,7 @@ name: Install smoke test
 on:
   workflow_call:
     inputs:
-      # dist gives its plan to each custom job. The test does not read it.
+      # dist gives its plan to each custom job. The smoke job reads it to skip prereleases.
       plan:
         required: false
         type: string
