@@ -67,12 +67,17 @@ impl<'a> Lighting<'a> {
             .ground
             .lerp(self.sky, (normal.y * 0.5 + 0.5).clamp(0.0, 1.0));
         let color = self.albedo * (hemi + direct * FRAC_1_PI) + self.emissive;
-        let environment = &self.frame.environment;
-        let distance = self.frame.camera_3d.position.distance(position);
-        // Bevy's DistanceFog uses alpha to set the fog strength at long distances.
-        let fog = 1.0 - (-distance * environment.fog_density).exp();
         color
-            .lerp(self.fog, (fog * environment.fog_color.a).clamp(0.0, 1.0))
+            .lerp(self.fog, fog_amount(self.frame, position))
             .max(Vec3::ZERO)
     }
+}
+
+/// The amount of fog at a world position, from 0 to 1, as `fog_amount` in `view.wesl`.
+pub(crate) fn fog_amount(frame: &FrameDesc, position: Vec3) -> f32 {
+    let environment = &frame.environment;
+    let distance = frame.camera_3d.position.distance(position);
+    // Bevy's DistanceFog uses alpha to set the fog strength at long distances.
+    let fog = 1.0 - (-distance * environment.fog_density).exp();
+    (fog * environment.fog_color.a).clamp(0.0, 1.0)
 }
