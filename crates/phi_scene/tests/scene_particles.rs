@@ -1,13 +1,14 @@
 //! Tests that scenes and prefabs keep the `particles` field of an entity.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
 use phi_scene::{
-    export_scene, load_scene_into_world, patched_emitters, Particles, PrefabLibrary, SceneDocument,
-    ScenePlugin,
+    export_scene, load_scene_into_world, patched_emitters, Particles, PrefabDocument,
+    PrefabLibrary, SceneDocument, ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -236,5 +237,65 @@ fn a_version_20_scene_loads_and_exports_with_no_change() {
     assert_eq!(
         exported.map(|scene| (scene["version"].clone(), scene["entities"].clone())),
         Ok((json!(21), entities))
+    );
+}
+
+const PORTAL: &str = "prefabs/portal.pfb";
+
+/// Loads a scene with one instance of a prefab whose root plays the sparks effect.
+fn export_prefab_instance(props: Value) -> Result<Value, String> {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 21,
+        "root": { "particles": {
+            "effect": SPARKS,
+            "emitters": { "sparks": { "rate": 8.0, "speed": 1.0 } }
+        } }
+    }))
+    .unwrap();
+    let library = PrefabLibrary::new(BTreeMap::from([(PORTAL.to_owned(), prefab)])).unwrap();
+    let document: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "entities": [{ "prefab": PORTAL, "props": props }]
+    }))
+    .map_err(|e| e.to_string())?;
+    let mut app = app();
+    app.insert_resource(library);
+    load_scene_into_world(&mut app.world, &document).map_err(|e| e.to_string())?;
+    let exported = export_scene(&app.world).map_err(|e| e.to_string())?;
+    Ok(serde_json::to_value(exported).unwrap()["entities"][0]["particles"].clone())
+}
+
+#[test]
+fn prefab_props_change_playing_seed_tint_and_emitters() {
+    let exported = export_prefab_instance(json!({ "Particles": {
+        "playing": false,
+        "seed": 3,
+        "tint": [1.0, 0.0, 0.0, 1.0],
+        "emitters": { "sparks": { "speed": 2.0 }, "smoke": { "rate": 4.0 } }
+    } }));
+    assert_eq!(
+        exported,
+        Ok(json!({
+            "effect": SPARKS,
+            "playing": false,
+            "seed": 3,
+            "tint": [1.0, 0.0, 0.0, 1.0],
+            "emitters": {
+                "smoke": { "rate": 4.0 },
+                "sparks": { "rate": 8.0, "speed": 2.0 }
+            }
+        }))
+    );
+}
+
+#[test]
+fn prefab_props_cannot_change_the_effect() {
+    let error = export_prefab_instance(json!({ "Particles": {
+        "effect": "assets/effects/other.vfx"
+    } }))
+    .unwrap_err();
+    assert!(
+        error.contains(".effect is not a property of this component"),
+        "{error}"
     );
 }
