@@ -2,7 +2,6 @@ import { describeOption } from '../runtime/describeOption';
 import { unknownOption } from '../runtime/unknownOption';
 import type { EmitterPatch } from './EmitterPatch';
 import {
-  CALL,
   article,
   boolValue,
   curveValue,
@@ -29,13 +28,14 @@ function readFields(
   value: Record<string, unknown>,
   readers: Readonly<Record<string, ValueReader>>,
   prefix: string,
+  call: string,
 ): Record<string, unknown> {
   const known = Object.keys(readers).map((field) => `${prefix}${field}`);
   const wire: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     if (!Object.hasOwn(readers, key))
-      throw unknownOption(CALL, `${prefix}${key}`, known, '{ rate: 20 }');
-    wire[snakeCase(key)] = readers[key](item, `${prefix}${key}`);
+      throw unknownOption(call, `${prefix}${key}`, known, '{ rate: 20 }');
+    wire[snakeCase(key)] = readers[key](item, `${prefix}${key}`, call);
   }
   return wire;
 }
@@ -45,14 +45,14 @@ function structValue(
   needed: readonly string[],
   example: string,
 ): ValueReader {
-  return (value, field) => {
+  return (value, field, call) => {
     const missing = isObject(value) ? needed.find((key) => value[key] === undefined) : null;
     if (!isObject(value) || missing !== undefined) {
       throw new TypeError(
-        `${CALL} needs ${article(field)} ${field} such as ${example}. It got ${describeOption(value)}.`,
+        `${call} needs ${article(field)} ${field} such as ${example}. It got ${describeOption(value)}.`,
       );
     }
-    return readFields(value, readers, `${field}.`);
+    return readFields(value, readers, `${field}.`, call);
   };
 }
 
@@ -61,31 +61,31 @@ function kindValue(
   example: string,
   optional: readonly string[] = [],
 ): ValueReader {
-  return (value, field) => {
+  return (value, field, call) => {
     if (!isObject(value)) {
       throw new TypeError(
-        `${CALL} needs ${article(field)} ${field} such as ${example}. It got ${describeOption(value)}.`,
+        `${call} needs ${article(field)} ${field} such as ${example}. It got ${describeOption(value)}.`,
       );
     }
     const { kind, ...fields } = value;
     if (typeof kind !== 'string' || !Object.hasOwn(kinds, kind)) {
       throw new TypeError(
-        `${CALL} needs ${article(field)} ${field} kind of ${list(Object.keys(kinds))}. It got ${describeOption(kind)}.`,
+        `${call} needs ${article(field)} ${field} kind of ${list(Object.keys(kinds))}. It got ${describeOption(kind)}.`,
       );
     }
     const readers = kinds[kind];
     const needed = Object.keys(readers).filter((key) => !optional.includes(key));
-    const wire = structValue(readers, needed, example)(fields, field);
+    const wire = structValue(readers, needed, example)(fields, field, call);
     return { kind, ...(wire as Record<string, unknown>) };
   };
 }
 
 const radius = numberValue({ min: 0 }, '0.5');
 
-const burstsValue: ValueReader = (value, field) => {
+const burstsValue: ValueReader = (value, field, call) => {
   if (!Array.isArray(value)) {
     throw new TypeError(
-      `${CALL} needs a list of { time, count } for ${field}, such as [{ time: 0, count: 24 }]. It got ${describeOption(value)}.`,
+      `${call} needs a list of { time, count } for ${field}, such as [{ time: 0, count: 24 }]. It got ${describeOption(value)}.`,
     );
   }
   const burst = structValue(
@@ -93,7 +93,7 @@ const burstsValue: ValueReader = (value, field) => {
     ['time', 'count'],
     '{ time: 0, count: 24 }',
   );
-  return value.map((item, index) => burst(item, `${field}[${index}]`));
+  return value.map((item, index) => burst(item, `${field}[${index}]`, call));
 };
 
 const readers: Readonly<Record<keyof EmitterPatch, ValueReader>> = {
@@ -161,17 +161,22 @@ const readers: Readonly<Record<keyof EmitterPatch, ValueReader>> = {
 };
 
 /**
- * Checks the forms and the ranges of each value, and gives the patch in the form of an effect
- * file. Rust checks the values again with the rules between fields.
+ * Checks the forms and the ranges of each value for the call `call`, and gives the patch in the
+ * form of an effect file. `prefix` goes before each field name in a message. Rust checks the
+ * values again with the rules between fields.
  */
-export function readEmitterPatch(patch: unknown): Record<string, unknown> {
+export function readEmitterPatch(
+  patch: unknown,
+  call: string,
+  prefix = '',
+): Record<string, unknown> {
   if (!isObject(patch)) {
     throw new TypeError(
-      `${CALL} needs options, such as { rate: 20 }. It got ${describeOption(patch)}.`,
+      `${call} needs options, such as { rate: 20 }. It got ${describeOption(patch)}.`,
     );
   }
   if (Object.hasOwn(patch, 'emitting')) {
-    throw new TypeError(`${CALL} does not take 'emitting'. Use emitter.emitting = false.`);
+    throw new TypeError(`${call} does not take 'emitting'. Use emitter.emitting = false.`);
   }
-  return readFields(patch, readers, '');
+  return readFields(patch, readers, prefix, call);
 }
