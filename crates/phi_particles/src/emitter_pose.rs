@@ -19,6 +19,29 @@ impl EmitterPose {
         z: 0.0,
     };
 
+    /// The uniform scale with the same area (2D) or volume (3D) as the transform, because a
+    /// particle has one size.
+    pub(crate) fn size_scale(&self) -> f32 {
+        let matrix = self.transform.matrix3;
+        if self.flat {
+            (matrix.x_axis.x * matrix.y_axis.y - matrix.x_axis.y * matrix.y_axis.x)
+                .abs()
+                .sqrt()
+        } else {
+            libm::cbrtf(matrix.determinant().abs())
+        }
+    }
+
+    /// The rotation of a 2D entity in radians, and 0 for a 3D entity.
+    pub(crate) fn turn(&self) -> f32 {
+        let x_axis = self.transform.matrix3.x_axis;
+        if self.flat {
+            libm::atan2f(x_axis.y, x_axis.x)
+        } else {
+            0.0
+        }
+    }
+
     pub(crate) fn place(&self) -> ParticlePlace {
         if self.flat {
             ParticlePlace::TwoD { z: self.z }

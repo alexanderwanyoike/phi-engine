@@ -54,13 +54,18 @@ impl EmitterState {
         instances: &mut Vec<ParticleInstance>,
     ) {
         let store = &self.store;
+        // A world particle took the scale and the 2D rotation of the entity at its spawn.
+        let (scale, turn) = match self.desc.space {
+            ParticleSpace::Local => (pose.size_scale(), pose.turn()),
+            ParticleSpace::World => (1.0, 0.0),
+        };
         for index in 0..store.len() {
             let life = store.ages()[index] / store.lifetimes()[index];
             let position = match self.desc.space {
                 ParticleSpace::Local => pose.transform.transform_point3(store.positions()[index]),
                 ParticleSpace::World => store.positions()[index],
             };
-            let size = store.sizes()[index] * self.desc.size.scale_at(life);
+            let size = store.sizes()[index] * self.desc.size.scale_at(life) * scale;
             let color = self.desc.color.sample(life);
             let alpha = self
                 .desc
@@ -69,7 +74,7 @@ impl EmitterState {
                 .map_or(1.0, |alpha| alpha.sample(life));
             instances.push(ParticleInstance {
                 position_size: [position.x, position.y, position.z, size],
-                axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians()],
+                axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians() + turn],
                 color: [
                     color.r * tint.r,
                     color.g * tint.g,
@@ -205,14 +210,16 @@ impl EmitterState {
             (position, sample_direction(direction, spread, &mut rng))
         };
         let mut velocity = direction * rng.range(self.desc.speed);
-        let size = rng.range(self.desc.size.start);
+        let mut size = rng.range(self.desc.size.start);
         let start_rotation = rng.range(self.desc.rotation_degrees);
         let spin = rng.range(self.desc.spin_degrees.start);
-        let rotation =
+        let mut rotation =
             start_rotation + spin * self.desc.spin_degrees.scale_at(age / lifetime) * age;
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
             velocity = pose.transform.transform_vector3(velocity);
+            size *= pose.size_scale();
+            rotation += pose.turn().to_degrees();
         }
         // A particle born inside the step moves for the rest of the step, as Godot
         // `fract_delta`.
