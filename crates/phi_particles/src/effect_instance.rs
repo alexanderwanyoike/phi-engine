@@ -109,6 +109,9 @@ impl EffectInstance {
         for action in actions {
             match action {
                 ParticleAction::Clear => self.emitters.iter_mut().for_each(EmitterState::clear),
+                ParticleAction::Restart => {
+                    self.emitters.iter_mut().for_each(EmitterState::restart);
+                }
                 ParticleAction::Burst { emitter, count } => {
                     match self
                         .emitters

@@ -134,6 +134,13 @@ impl EmitterState {
         self.store.clear();
     }
 
+    /// The live particles stay, and the seeds of the next particles go on.
+    pub(crate) fn restart(&mut self) {
+        self.clock = EmitterClock::default();
+        self.remainder = 0.0;
+        self.cold = true;
+    }
+
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
     pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, path: &EmitterPath) {
         // A paused step does not play, so the prewarm waits for the next step with time.

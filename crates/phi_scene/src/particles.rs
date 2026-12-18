@@ -55,6 +55,10 @@ impl Particles {
         self.actions.push(ParticleAction::Clear);
     }
 
+    pub fn restart(&mut self) {
+        self.actions.push(ParticleAction::Restart);
+    }
+
     /// The given seed, or else the default seed. The first call with no seed takes the next
     /// value of `seeds`, and later calls give the same value.
     pub fn take_seed(&mut self, seeds: &mut ParticleSeeds) -> u32 {
