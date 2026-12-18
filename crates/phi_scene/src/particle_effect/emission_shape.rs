@@ -2,6 +2,8 @@ use phi_core::Vec3;
 use serde::Deserialize;
 
 use super::effect_vector::read_vector;
+use super::field_checks::{at_least, between, field, Checked};
+use super::EffectFieldError;
 
 /// Where an emitter starts its particles. The scale of the entity scales the shape.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
@@ -54,6 +56,30 @@ impl From<ShapeForm> for EmissionShape {
             ShapeForm::SphereSurface { radius } => Self::SphereSurface { radius },
             ShapeForm::Box { extents } => Self::Box { extents },
             ShapeForm::Ring { radius, thickness } => Self::Ring { radius, thickness },
+        }
+    }
+}
+
+impl EmissionShape {
+    pub(crate) fn check(&self, path: &str) -> Checked {
+        match *self {
+            Self::Point => Ok(()),
+            Self::Sphere { radius } | Self::SphereSurface { radius } => {
+                at_least(&field(path, "radius"), radius, 0.0)
+            }
+            Self::Box { extents } => {
+                if extents.min_element() < 0.0 {
+                    return Err(EffectFieldError::new(
+                        field(path, "extents"),
+                        format!("needs values of 0 or more. It got {extents}."),
+                    ));
+                }
+                Ok(())
+            }
+            Self::Ring { radius, thickness } => {
+                at_least(&field(path, "radius"), radius, 0.0)?;
+                between(&field(path, "thickness"), thickness, 0.0, radius)
+            }
         }
     }
 }

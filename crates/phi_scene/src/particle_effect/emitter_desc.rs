@@ -2,9 +2,10 @@ use phi_core::{Color, Vec3};
 use serde::Deserialize;
 
 use super::effect_vector::read_vector;
+use super::field_checks::{at_least, between, field, more_than, not_zero, Checked};
 use super::{
-    EmissionShape, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve, ParticleDraw,
-    ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
+    EffectFieldError, EmissionShape, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
+    ParticleDraw, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
 };
 use crate::{ImageFilter, ImagePath};
 
@@ -95,6 +96,91 @@ impl EmitterDesc {
     pub fn filter(&self) -> ImageFilter {
         self.filter.unwrap_or_default()
     }
+
+    /// Checks each field in the order of the effect file schema in the Particles HLDD.
+    pub(crate) fn check(&self, path: &str) -> Checked {
+        let at = |name| field(path, name);
+        check_name(&at("name"), &self.name)?;
+        between(&at("max"), self.max, 1, MAX_PARTICLES)?;
+        at_least(&at("rate"), self.rate, 0.0)?;
+        at_least(&at("rate_per_unit"), self.rate_per_unit, 0.0)?;
+        for (index, burst) in self.bursts.iter().enumerate() {
+            burst.check(&format!("{path}.bursts[{index}]"), self.max)?;
+        }
+        if let Some(duration) = self.duration {
+            more_than(&at("duration"), duration, 0.0)?;
+        } else if self.looping {
+            return Err(EffectFieldError::new(at("loop"), "needs a duration."));
+        }
+        between(&at("prewarm"), self.prewarm, 0.0, MAX_PREWARM)?;
+        self.lifetime.check(&at("lifetime"))?;
+        more_than(&at("lifetime"), self.lifetime.min, 0.0)?;
+        self.emission_shape.check(&at("emission_shape"))?;
+        not_zero(&at("axis"), self.axis)?;
+        not_zero(&at("direction"), self.direction)?;
+        between(&at("spread_degrees"), self.spread_degrees, 0.0, 180.0)?;
+        self.speed.check(&at("speed"))?;
+        at_least(&at("speed"), self.speed.min, 0.0)?;
+        between(&at("inherit_velocity"), self.inherit_velocity, 0.0, 1.0)?;
+        if self.inherit_velocity != 0.0 && self.space != ParticleSpace::World {
+            return Err(EffectFieldError::new(
+                at("inherit_velocity"),
+                "needs space \"world\".",
+            ));
+        }
+        at_least(&at("drag"), self.drag, 0.0)?;
+        self.size.check(&at("size"))?;
+        more_than(&at("size"), self.size.start.min, 0.0)?;
+        self.rotation_degrees.check(&at("rotation_degrees"))?;
+        self.spin_degrees.check(&at("spin_degrees"))?;
+        self.color.check(&at("color"))?;
+        if let Some(alpha) = &self.alpha {
+            alpha.check(&at("alpha"))?;
+            for (index, (_, value)) in alpha.keys.iter().enumerate() {
+                between(&format!("{path}.alpha[{index}]"), *value, 0.0, 1.0)?;
+            }
+        }
+        at_least(&at("emissive"), self.emissive, 0.0)?;
+        self.draw.check(&at("draw"))?;
+        self.check_image(path)?;
+        at_least(&at("soft_distance"), self.soft_distance, 0.0)
+    }
+
+    fn check_image(&self, path: &str) -> Checked {
+        let refuse = |message| Err(EffectFieldError::new(path, message));
+        if self.image.is_some() {
+            if self.shape.is_some() {
+                return refuse("give image or shape, not both.");
+            }
+        } else if self.filter.is_some() {
+            return refuse("give filter only with image.");
+        } else if self.flipbook.is_some() {
+            return refuse("give flipbook only with image.");
+        }
+        match &self.flipbook {
+            Some(flipbook) => flipbook.check(&field(path, "flipbook")),
+            None => Ok(()),
+        }
+    }
+}
+
+const MAX_PARTICLES: u32 = 16_384;
+const MAX_PREWARM: f32 = 10.0;
+
+/// Names are `[A-Za-z][A-Za-z0-9_-]*`, so that scripts and typed names can use them.
+fn check_name(path: &str, name: &str) -> Checked {
+    let mut chars = name.chars();
+    let valid = chars
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if !valid {
+        return Err(EffectFieldError::new(
+            path,
+            format!(r#"needs a letter, then letters, digits, "_" or "-". It got "{name}"."#),
+        ));
+    }
+    Ok(())
 }
 
 fn yes() -> bool {

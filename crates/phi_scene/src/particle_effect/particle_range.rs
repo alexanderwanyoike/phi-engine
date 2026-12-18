@@ -1,5 +1,8 @@
 use serde::Deserialize;
 
+use super::field_checks::Checked;
+use super::EffectFieldError;
+
 /// A value that each particle picks at random from `min` to `max`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
 #[serde(from = "RangeForm")]
@@ -34,5 +37,20 @@ impl From<RangeForm> for ParticleRange {
             RangeForm::One(value) => Self::constant(value),
             RangeForm::Two(min, max) => Self::new(min, max),
         }
+    }
+}
+
+impl ParticleRange {
+    pub(crate) fn check(&self, path: &str) -> Checked {
+        if self.min > self.max {
+            return Err(EffectFieldError::new(
+                path,
+                format!(
+                    "needs a min that is not more than the max. It got [{}, {}].",
+                    self.min, self.max
+                ),
+            ));
+        }
+        Ok(())
     }
 }

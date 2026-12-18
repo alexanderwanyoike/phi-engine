@@ -3,6 +3,7 @@ mod effect_value;
 mod effect_vector;
 mod emission_shape;
 mod emitter_desc;
+mod field_checks;
 mod life_value;
 mod nearest_name;
 mod particle_blend;
@@ -34,6 +35,8 @@ pub use particle_space::ParticleSpace;
 
 use effect_value::EffectValue;
 
+const MAX_EMITTERS: usize = 16;
+
 /// A loaded `.vfx` file: the named emitters of one effect.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,8 +51,42 @@ impl ParticleEffect {
     ///
     /// Returns the JSON path and the message of the first bad field.
     pub fn from_json(value: &Value) -> Result<Self, EffectFieldError> {
-        serde_path_to_error::deserialize(EffectValue(value))
-            .map_err(|error| error.inner().clone().at(error.path()))
+        let effect: Self = serde_path_to_error::deserialize(EffectValue(value))
+            .map_err(|error| error.inner().clone().at(error.path()))?;
+        effect.validate()?;
+        Ok(effect)
+    }
+
+    /// Checks the ranges and the rules between fields that the JSON form cannot give.
+    ///
+    /// # Errors
+    ///
+    /// Returns the JSON path and the message of the first bad value.
+    pub fn validate(&self) -> Result<(), EffectFieldError> {
+        let count = self.emitters.len();
+        if !(1..=MAX_EMITTERS).contains(&count) {
+            return Err(EffectFieldError::new(
+                "emitters",
+                format!("needs 1 to {MAX_EMITTERS} emitters. It got {count}."),
+            ));
+        }
+        for (index, emitter) in self.emitters.iter().enumerate() {
+            let path = format!("emitters[{index}]");
+            emitter.check(&path)?;
+            if let Some(first) = self.emitters[..index]
+                .iter()
+                .position(|other| other.name == emitter.name)
+            {
+                return Err(EffectFieldError::new(
+                    format!("{path}.name"),
+                    format!(
+                        "emitters[{first}] has the name \"{}\" too. Give each emitter a different name.",
+                        emitter.name
+                    ),
+                ));
+            }
+        }
+        Ok(())
     }
 
     pub fn emitters(&self) -> &[EmitterDesc] {

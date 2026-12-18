@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use super::field_checks::{field, more_than, Checked};
+
 /// How the renderer draws each particle of an emitter.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
 #[serde(from = "DrawForm")]
@@ -38,6 +40,15 @@ impl From<DrawForm> for ParticleDraw {
             DrawForm::Velocity { stretch } => Self::Velocity { stretch },
             DrawForm::Flat {} => Self::Flat,
             DrawForm::Ribbon {} => Self::Ribbon,
+        }
+    }
+}
+
+impl ParticleDraw {
+    pub(crate) fn check(&self, path: &str) -> Checked {
+        match *self {
+            Self::Velocity { stretch } => more_than(&field(path, "stretch"), stretch, 0.0),
+            Self::Billboard | Self::Flat | Self::Ribbon => Ok(()),
         }
     }
 }

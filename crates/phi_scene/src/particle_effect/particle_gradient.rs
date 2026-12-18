@@ -1,6 +1,9 @@
 use phi_core::Color;
 use serde::Deserialize;
 
+use super::field_checks::{key_times, Checked};
+use super::EffectFieldError;
+
 /// A linear colour over the life of a particle: `(t, colour)` keys, `t` from 0 to 1.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(from = "GradientForm")]
@@ -42,5 +45,29 @@ impl From<GradientForm> for ParticleGradient {
                     .collect(),
             ),
         }
+    }
+}
+
+impl ParticleGradient {
+    /// Gives the path of the gradient, not of a key, because one colour is also a gradient.
+    pub(crate) fn check(&self, path: &str) -> Checked {
+        key_times(path, self.keys.iter().map(|(time, _)| *time), |_| {
+            path.to_owned()
+        })?;
+        for (_, color) in &self.keys {
+            if let Some(value) = [color.r, color.g, color.b].into_iter().find(|v| *v < 0.0) {
+                return Err(EffectFieldError::new(
+                    path,
+                    format!("needs colour values of 0 or more. It got {value}."),
+                ));
+            }
+            if !(0.0..=1.0).contains(&color.a) {
+                return Err(EffectFieldError::new(
+                    path,
+                    format!("needs an alpha from 0 to 1. It got {}.", color.a),
+                ));
+            }
+        }
+        Ok(())
     }
 }

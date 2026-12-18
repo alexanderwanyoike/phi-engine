@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::field_checks::{field, Checked};
 use super::{ParticleCurve, ParticleRange};
 
 /// A start value for each particle, times an optional curve over its life.
@@ -42,6 +43,16 @@ impl From<LifeValueForm> for LifeValue {
         match form {
             LifeValueForm::Range(start) => Self::new(start, None),
             LifeValueForm::Curved(CurvedValue { start, curve }) => Self::new(start, Some(curve)),
+        }
+    }
+}
+
+impl LifeValue {
+    pub(crate) fn check(&self, path: &str) -> Checked {
+        self.start.check(path)?;
+        match &self.curve {
+            Some(curve) => curve.check(&field(path, "curve")),
+            None => Ok(()),
         }
     }
 }
