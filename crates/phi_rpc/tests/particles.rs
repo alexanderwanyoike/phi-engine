@@ -471,3 +471,20 @@ fn the_scene_listing_and_tree_show_the_particles() {
     let tree = test.call("scene.tree", json!({})).unwrap();
     assert_eq!(tree["entities"][0]["particles"], expected);
 }
+
+#[test]
+fn particles_set_on_a_despawned_entity_loads_no_effect() {
+    let mut test = ParticleRpc::new();
+    let id = test.id();
+    test.app.world.despawn(test.entity);
+    let (message, _) = test.refuse("particles.set", json!({ "id": id, "effect": SMOKE }));
+    assert_eq!(
+        message,
+        format!("entity {id} does not exist or was despawned")
+    );
+    let server = test.app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(
+        server.state(&phi_asset::AssetPath::new(SMOKE).unwrap()),
+        None
+    );
+}
