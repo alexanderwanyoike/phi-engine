@@ -351,6 +351,16 @@ fn particles_draw_in_a_3d_scene_with_no_mesh() {
 }
 
 #[test]
+fn particles_draw_in_a_3d_scene_with_no_mesh_on_basic() {
+    let mut frame = particle_scene::ring_sparks();
+    frame.meshes.clear();
+    let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
+    renderer.render(&frame, None).expect("draw Basic");
+    let image = RgbaImage::from_raw(WIDTH, HEIGHT, renderer.rgba().to_vec()).unwrap();
+    assert_eq!(bright_rings("particles-ring", &image), None);
+}
+
+#[test]
 fn the_same_seed_and_steps_give_the_same_capture() {
     let Some(gpu) = screenshot_gpu() else {
         return;
