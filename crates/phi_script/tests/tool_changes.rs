@@ -348,3 +348,32 @@ fn scripts_see_a_mesh_that_a_tool_adds() {
 
     assert_eq!(x(&app, entity), 1.0);
 }
+
+fn set_sprite_red(app: &mut App, entity: Entity, red: f32) {
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = Color::rgb(red, 0.0, 0.0);
+}
+
+#[test]
+fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "SpriteReporter");
+    app.world.insert_component(entity, Sprite2D::default());
+    app.world.insert_component(entity, light());
+    run(&mut app);
+
+    // JSON has no infinity, so the scripts get null, which a PointLight refuses.
+    app.world
+        .get_component_mut::<PointLight>(entity)
+        .unwrap()
+        .shadow_depth_bias = f32::INFINITY;
+    set_sprite_red(&mut app, entity, 0.5);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(x(&app, entity), 0.5);
+
+    set_sprite_red(&mut app, entity, 0.25);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(x(&app, entity), 0.25);
+}
