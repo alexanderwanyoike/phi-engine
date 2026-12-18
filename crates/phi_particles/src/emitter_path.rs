@@ -94,21 +94,17 @@ fn scale_rotation(transform: Affine3A) -> Option<(Vec3, Quat)> {
     }
     let (scale, rotation, _) = transform.to_scale_rotation_translation();
     let again = Affine3A::from_scale_rotation_translation(scale, rotation, Vec3::ZERO).matrix3;
-    let largest = [
-        transform.matrix3.x_axis,
-        transform.matrix3.y_axis,
-        transform.matrix3.z_axis,
-    ]
-    .map(|axis| axis.abs().max_element())
-    .into_iter()
-    .fold(0.0, f32::max);
-    again
-        .abs_diff_eq(transform.matrix3, largest * ROUND_TRIP)
+    // Each axis against its own length, so a shear on a small axis counts.
+    let axes = |matrix: glam::Mat3A| [matrix.x_axis, matrix.y_axis, matrix.z_axis];
+    axes(again)
+        .into_iter()
+        .zip(axes(transform.matrix3))
+        .all(|(again, axis)| (again - axis).length() <= axis.length() * ROUND_TRIP)
         .then_some((scale, rotation))
 }
 
-/// The error of a scale and a rotation that give the transform again, for each unit of its
-/// largest value.
+/// The error of a scale and a rotation that give the transform again, for each unit of the
+/// length of an axis.
 const ROUND_TRIP: f32 = 1e-4;
 
 #[cfg(test)]
