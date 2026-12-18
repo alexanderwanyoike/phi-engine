@@ -66,3 +66,26 @@ fn an_unknown_command_gives_one_line_with_the_nearest_command() {
         assert_eq!(text(&output.stdout), "", "{command}");
     }
 }
+
+#[test]
+fn an_unknown_rpc_command_gives_one_line_with_the_nearest_rpc_command() {
+    for (command, line) in [
+        (
+            "stat",
+            "unknown rpc command \"stat\". Did you mean \"state\"?\n",
+        ),
+        (
+            "play-clp",
+            "unknown rpc command \"play-clp\". Did you mean \"play-clip\"?\n",
+        ),
+        (
+            "teleport",
+            "unknown rpc command \"teleport\". Run phi --help to see the commands.\n",
+        ),
+    ] {
+        let output = phi(&["rpc", command]);
+        assert_eq!(output.status.code(), Some(1), "{command}");
+        assert_eq!(text(&output.stderr), line, "{command}");
+        assert_eq!(text(&output.stdout), "", "{command}");
+    }
+}
