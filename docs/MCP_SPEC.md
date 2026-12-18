@@ -136,6 +136,17 @@ An agent can put an effect on an entity, play a burst and look at it with no dis
 
 The fixed seed and the fixed steps give the same particles in each run. When the burst is over, the entity despawns at the end of that step.
 
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc particles-set 12 --effect assets/effects/hit-burst.vfx --seed 3 --despawn-when-done
+phi rpc step 6
+phi rpc particles-state 12
+phi rpc capture hit-burst-frame-6.png
+```
+
+`particles-set` also takes `--play`, `--stop` and `--tint r,g,b,a`. `phi rpc particles-emitter 12 sparks --set '{"rate":20}' --reset` changes one emitter, `phi rpc particles-burst 12 sparks 24` spawns a burst, `phi rpc particles-clear 12` removes the live particles, and `phi rpc effects` lists the effect files. `phi rpc list` shows the `particles` field of each entity.
+
 A particles call on an entity with no `Particles` gives `The entity 12 has no Particles. Give an effect with particles.set.` When the effect is loaded, an unknown emitter name gives the nearest name, such as `Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?` The emitter values and the names of an effect that is not loaded get their checks when it loads, and `particles_get_state` gives the first error.
 
 ## Capture a render texture
