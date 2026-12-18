@@ -5,7 +5,9 @@ mod common;
 
 use common::{ParticleApp, STEP};
 use phi_core::{Transform2D, Transform3D, Vec3};
-use phi_scene::{ParticleBlend, ParticleDraws, ParticlePlace};
+use phi_scene::{
+    ImageFilter, ParticleBlend, ParticleDraws, ParticleLook, ParticlePlace, Shape2D, TextureLink,
+};
 use serde_json::json;
 
 fn draws(app: &ParticleApp) -> &ParticleDraws {
@@ -70,4 +72,30 @@ fn a_2d_draw_takes_the_z_of_its_entity() {
     assert_eq!(draw.place, ParticlePlace::TwoD { z: 3.0 });
     assert_eq!(draws(&app).instances[0].position_size, [1.0, 2.0, 0.0, 0.1]);
     assert_eq!(app.emitter(0).store().len(), 1);
+}
+
+#[test]
+fn a_draw_gives_the_shape_or_the_image_of_its_emitter() {
+    let mut app = ParticleApp::with_emitters(
+        &[
+            json!({ "name": "dots", "lifetime": 10, "rate": 64 }),
+            json!({ "name": "rings", "lifetime": 10, "rate": 64, "shape": "ring" }),
+            json!({
+                "name": "sparks", "lifetime": 10, "rate": 64,
+                "image": "assets/images/spark.png", "filter": "pixelated",
+            }),
+        ],
+        Some(7),
+    );
+    app.step(1, STEP);
+    let image = app.emitter(2).desc().image_handle().unwrap();
+    let looks: Vec<ParticleLook> = draws(&app).draws.iter().map(|draw| draw.look).collect();
+    assert_eq!(
+        looks,
+        [
+            ParticleLook::Shape(Shape2D::Circle),
+            ParticleLook::Shape(Shape2D::Ring),
+            ParticleLook::Image(TextureLink::Image(image), ImageFilter::Pixelated),
+        ]
+    );
 }
