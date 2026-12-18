@@ -2,7 +2,7 @@ use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
 use phi_scene::{
     apply_scene_command, GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect,
-    Particles, SceneCommand,
+    Particles, ParticlesState, SceneCommand,
 };
 
 use crate::emitter_pose::EmitterPose;
@@ -41,9 +41,16 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let Some(mut particle_world) = world.remove_resource::<ParticleWorld>() else {
         return;
     };
-    particle_world
+    let gone: Vec<Entity> = particle_world
         .instances
-        .retain(|entity, _| entities.iter().any(|(live, ..)| live == entity));
+        .keys()
+        .filter(|entity| !entities.iter().any(|(live, ..)| live == *entity))
+        .copied()
+        .collect();
+    for entity in gone {
+        particle_world.instances.remove(&entity);
+        world.remove_component::<ParticlesState>(entity);
+    }
     let mut draws = ParticleDraws::default();
     let mut done = Vec::new();
     for (entity, effect, seed, playing, tint, despawn_when_done) in entities {
