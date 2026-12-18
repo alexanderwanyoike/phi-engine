@@ -534,6 +534,7 @@ impl LoadedProject {
             .add_plugin(Physics3DPlugin)
             .add_plugin(ScriptPlugin::new(self.scripts.clone()))
             .add_plugin(phi_animation::AnimationPlugin)
+            .add_plugin(phi_particles::ParticlesPlugin)
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())

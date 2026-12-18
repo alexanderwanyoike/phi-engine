@@ -2747,6 +2747,7 @@ dependencies = [
  "phi_input",
  "phi_mcp",
  "phi_net",
+ "phi_particles",
  "phi_physics",
  "phi_render",
  "phi_render_cpu",
