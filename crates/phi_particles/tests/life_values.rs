@@ -4,7 +4,8 @@
 mod common;
 
 use common::{merged, ParticleApp, STEP};
-use phi_scene::{ParticleDraws, ParticleInstance};
+use phi_core::Color;
+use phi_scene::{ParticleDraws, ParticleInstance, Particles};
 use serde_json::{json, Value};
 
 /// One particle with a lifetime of 1 s that spawns in the first step, so after `n` steps of
@@ -30,4 +31,29 @@ fn size_curve_scales_particle_over_life() {
     assert_eq!(instance(&app).position_size[3], 1.5);
     app.step(16, STEP);
     assert_eq!(instance(&app).position_size[3], 1.0);
+}
+
+#[test]
+fn color_follows_its_gradient_and_alpha_curve() {
+    let mut app = one_particle(json!({
+        "color": [[0, [1, 0, 0, 1]], [1, [0, 0, 4, 1]]],
+        "alpha": [[0, 1], [0.5, 0.5], [1, 0.5]],
+    }));
+    app.step(16, STEP);
+    assert_eq!(instance(&app).color, [0.75, 0.0, 1.0, 0.75]);
+    app.step(32, STEP);
+    assert_eq!(instance(&app).color, [0.25, 0.0, 3.0, 0.5]);
+}
+
+#[test]
+fn tint_multiplies_the_color() {
+    let mut app = one_particle(json!({ "color": [0.5, 1, 1, 1] }));
+    let entity = app.entity;
+    app.app
+        .world
+        .get_component_mut::<Particles>(entity)
+        .unwrap()
+        .tint = Color::rgba(2.0, 0.5, 1.0, 0.25);
+    app.step(1, STEP);
+    assert_eq!(instance(&app).color, [1.0, 0.5, 1.0, 0.25]);
 }
