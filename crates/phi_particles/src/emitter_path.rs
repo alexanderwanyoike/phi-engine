@@ -32,6 +32,14 @@ impl EmitterPath {
         }
     }
 
+    /// The distance from the previous position to the current position.
+    pub(crate) fn distance(&self) -> f32 {
+        self.previous
+            .transform
+            .translation
+            .distance(self.current.transform.translation)
+    }
+
     /// The pose at the time of a particle with `age` at the end of the step. The position
     /// and the scale blend linearly, and the rotation by slerp.
     pub(crate) fn at_age(&self, age: f32) -> EmitterPose {

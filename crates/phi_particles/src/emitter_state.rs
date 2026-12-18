@@ -192,7 +192,14 @@ impl EmitterState {
         let clock =
             self.clock
                 .advance(dt, self.desc.duration, self.desc.looping, &self.desc.bursts);
-        let wanted = self.desc.rate * clock.active + self.remainder;
+        // Only the part of the path in the active time counts, as for the rate.
+        let moved = if dt > 0.0 {
+            path.distance() * clock.active / dt
+        } else {
+            0.0
+        };
+        let wanted =
+            self.desc.rate * clock.active + self.desc.rate_per_unit * moved + self.remainder;
         let count = wanted.floor();
         self.remainder = wanted - count;
         // Spawn k of n is born at (k + 1) / n of the active time, so the step keeps the rest of
