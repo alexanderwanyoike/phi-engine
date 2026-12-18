@@ -1,0 +1,69 @@
+use image::RgbaImage;
+use phi_render::{FrameDesc, Msaa, RenderLevel};
+
+use super::{compare, screenshot_gpu, HeadlessRenderer, HEIGHT, WIDTH};
+
+#[path = "../tests/support/particle_scene.rs"]
+mod particle_scene;
+
+/// Compares each case with its references on Full and Standard, with four-sample MSAA and with
+/// FXAA. `check` also gets each image, for the parts of a case that a reference cannot show
+/// clearly.
+fn compare_cases(cases: &[(&str, FrameDesc)], check: impl Fn(&str, &RgbaImage) -> Option<String>) {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        for (case, frame) in cases {
+            for msaa in [Msaa::X4, Msaa::Off] {
+                if msaa == Msaa::X4 && !renderer.caps().msaa4_available {
+                    continue;
+                }
+                let mut frame = frame.clone();
+                frame.graphics.msaa = msaa;
+                frame.graphics.fxaa = msaa == Msaa::Off;
+                let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+                let reference = match msaa {
+                    Msaa::X4 => (*case).to_owned(),
+                    Msaa::Off => format!("{case}-fxaa"),
+                };
+                let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+                if let Some(failure) = check(case, &image) {
+                    failures.push(format!("{name}-{reference}: {failure}"));
+                }
+                compare(name, &reference, pixels, &mut failures);
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The number of pixels in the given columns whose brightest channel is above 200.
+fn bright_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[..3].iter().any(|&c| c > 200))
+        .count()
+}
+
+#[test]
+fn particles_additive_ring_sparks() {
+    compare_cases(
+        &[("particles-ring", particle_scene::ring_sparks())],
+        |_, image| {
+            let (shapes, images) = (
+                bright_pixels(image, 0..WIDTH / 2),
+                bright_pixels(image, WIDTH / 2..WIDTH),
+            );
+            (shapes < 100 || images < 100).then(|| {
+                format!("the rings have too few bright pixels: shapes {shapes}, images {images}")
+            })
+        },
+    );
+}

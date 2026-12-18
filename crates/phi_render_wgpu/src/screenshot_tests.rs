@@ -31,6 +31,8 @@ mod spot_shadow_scene;
 
 #[path = "ao_screenshots.rs"]
 mod ao_screenshots;
+#[path = "particle_screenshots.rs"]
+mod particle_screenshots;
 #[path = "sky_screenshots.rs"]
 mod sky_screenshots;
 

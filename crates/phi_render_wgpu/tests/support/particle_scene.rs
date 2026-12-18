@@ -1,0 +1,152 @@
+//! Frames of 3D particle effects after a fixed number of simulation steps.
+
+use std::io::Cursor;
+use std::time::Duration;
+
+use image::{ImageFormat, Rgba, RgbaImage};
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_core::{App, Color, Entity, Transform3D, Vec3};
+use phi_particles::ParticlesPlugin;
+use phi_render::{AmbientOcclusion, FrameDesc};
+use phi_scene::{
+    Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, ParticleEffect,
+    Particles, ScenePlugin,
+};
+use serde_json::{json, Value};
+
+const SPARK: &str = "assets/images/spark.png";
+const STEP: f32 = 1.0 / 64.0;
+
+/// An app that loads the given effect files and the spark image.
+pub struct ParticleScene {
+    pub app: App,
+}
+
+impl ParticleScene {
+    pub fn new(effects: &[(&str, Value)]) -> Self {
+        let reader = MemoryReader::default();
+        reader.insert(SPARK, spark_png()).unwrap();
+        for (path, effect) in effects {
+            reader
+                .insert(path, effect.to_string().into_bytes())
+                .unwrap();
+        }
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(ScenePlugin)
+            .add_plugin(ParticlesPlugin);
+        app.world.insert_resource(Camera3D {
+            position: Vec3::new(0.0, 1.0, 5.0),
+            target: Vec3::new(0.0, 0.6, 0.0),
+            fov_y_degrees: 50.0,
+            ..Default::default()
+        });
+        app.world.insert_resource(DirectionalLight {
+            direction: Vec3::new(-0.3, -1.0, -0.4),
+            intensity: 1.0,
+            ..Default::default()
+        });
+        app.world.insert_resource(Environment {
+            sky_zenith: Color::rgb(0.01, 0.01, 0.03),
+            sky_horizon: Color::rgb(0.03, 0.02, 0.05),
+            sky_horizon_glow: Color::BLACK,
+            sky_ambient: Color::rgb(0.05, 0.05, 0.07),
+            ground_ambient: Color::rgb(0.02, 0.02, 0.03),
+            ..Default::default()
+        });
+        let mut scene = Self { app };
+        scene.mesh(
+            Transform3D::from_xyz(0.0, -0.2, 0.0).with_uniform_scale(12.0),
+            MeshShape3D::Plane,
+            Color::rgb(0.12, 0.13, 0.16),
+        );
+        let server = scene.app.world.get_resource_mut::<AssetServer>().unwrap();
+        let paths: Vec<AssetPath> = effects
+            .iter()
+            .map(|(path, _)| {
+                server.load::<ParticleEffect>(path).unwrap();
+                AssetPath::new(path).unwrap()
+            })
+            .chain([AssetPath::new(SPARK).unwrap()])
+            .collect();
+        server.wait_ready(&paths, Duration::from_secs(5)).unwrap();
+        scene
+    }
+
+    /// Adds an entity that plays the effect at the given place with seed 7.
+    pub fn effect(&mut self, path: &str, transform: Transform3D) -> Entity {
+        let server = self.app.world.get_resource_mut::<AssetServer>().unwrap();
+        let mut particles = Particles::new(server.load::<ParticleEffect>(path).unwrap());
+        particles.seed = Some(7);
+        let entity = self.app.world.spawn();
+        self.app.world.insert_component(entity, transform);
+        self.app.world.insert_component(entity, particles);
+        entity
+    }
+
+    pub fn mesh(&mut self, transform: Transform3D, shape: MeshShape3D, color: Color) -> Entity {
+        let entity = self.app.world.spawn();
+        self.app.world.insert_component(entity, transform);
+        self.app
+            .world
+            .insert_component(entity, Mesh3D::new(shape, Material3D::pbr(color, 0.0, 0.8)));
+        entity
+    }
+
+    /// The frame after `steps` simulation steps of 1/64 s.
+    pub fn frame(mut self, steps: u32) -> FrameDesc {
+        self.app.step_frames(steps, STEP);
+        let mut frame = FrameDesc::extract(&self.app.world);
+        frame.graphics.ambient_occlusion = AmbientOcclusion::Off;
+        frame
+    }
+}
+
+/// Additive sparks on two rings: shapes on the left and images on the right. The colours are
+/// above 1, so Full gives them bloom.
+pub fn ring_sparks() -> FrameDesc {
+    let ring = |look: Value, color: [f32; 4]| {
+        let mut emitter = json!({
+            "name": "sparks", "lifetime": 10, "bursts": [{ "time": 0, "count": 12 }],
+            "emission_shape": { "kind": "ring", "radius": 0.8, "thickness": 0.2 },
+            "size": [0.3, 0.45], "rotation_degrees": [0, 90], "color": color,
+            "blend": "add",
+        });
+        emitter
+            .as_object_mut()
+            .unwrap()
+            .extend(look.as_object().unwrap().clone());
+        json!({ "emitters": [emitter] })
+    };
+    let shapes = "assets/effects/shapes.vfx";
+    let images = "assets/effects/images.vfx";
+    let mut scene = ParticleScene::new(&[
+        (
+            shapes,
+            ring(json!({ "shape": "diamond" }), [4.0, 1.6, 0.4, 1.0]),
+        ),
+        (
+            images,
+            ring(json!({ "image": SPARK }), [0.4, 1.6, 4.0, 1.0]),
+        ),
+    ]);
+    scene.effect(shapes, Transform3D::from_xyz(-1.2, 0.7, 0.0));
+    scene.effect(images, Transform3D::from_xyz(1.2, 0.7, 0.0));
+    scene.frame(1)
+}
+
+/// A white star with a soft edge on a clear background.
+fn spark_png() -> Vec<u8> {
+    let size = 32;
+    let image = RgbaImage::from_fn(size, size, |x, y| {
+        let centre = (size as f32 - 1.0) * 0.5;
+        let (dx, dy) = ((x as f32 - centre) / centre, (y as f32 - centre) / centre);
+        let star = (1.0 - (dx.abs() * dy.abs()).sqrt() * 4.0).max(0.0);
+        let round = (1.0 - (dx * dx + dy * dy).sqrt()).max(0.0);
+        let alpha = (star * round * 2.0).min(1.0);
+        Rgba([255, 255, 255, (alpha * 255.0).round() as u8])
+    });
+    let mut bytes = Cursor::new(Vec::new());
+    image.write_to(&mut bytes, ImageFormat::Png).unwrap();
+    bytes.into_inner()
+}
