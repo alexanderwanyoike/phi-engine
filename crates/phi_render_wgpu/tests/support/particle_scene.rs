@@ -11,7 +11,8 @@ use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
     AlphaMode, Camera2D, Camera3D, CameraClear, DirectionalLight, Environment, Image, Material3D,
     Mesh3D, MeshShape3D, ParticleEffect, Particles, RenderTextureSize, RenderTextures, ScenePlugin,
-    Shape2D, Sprite2D, TextureCamera3D, TextureLink, ViewLayerNames, ViewLayerSelection,
+    Shape2D, Sprite2D, TextureCamera2D, TextureCamera3D, TextureLink, ViewLayerNames,
+    ViewLayerSelection,
 };
 use serde_json::{json, Value};
 
@@ -308,6 +309,54 @@ pub fn sprite_sparks() -> FrameDesc {
     scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
     scene.effect(layers, Transform2D::from_xy(3.6, 1.8));
     scene.frame(NEW_OVER_OLD_STEPS)
+}
+
+/// A 2D texture camera far to the right of the main view sees cyan sparks on the portal layer
+/// and orange sparks on the default layer. It draws only the portal layer. A sprite in the main
+/// view shows its texture.
+pub fn texture_view_2d_sparks() -> FrameDesc {
+    let portal = "assets/effects/portal.vfx";
+    let default = "assets/effects/default.vfx";
+    let mut scene = ParticleScene::new_2d(&[
+        (portal, ring(json!({ "shape": "circle" }), CYAN)),
+        (default, ring(json!({ "shape": "circle" }), ORANGE)),
+    ]);
+    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+    let portal_mask = names
+        .mask(&ViewLayerSelection::Names(vec!["portal".to_owned()]))
+        .unwrap();
+    let layer = names.layer("portal").unwrap();
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(128, 72))].into())
+            .unwrap();
+    let target = textures.get("view").unwrap().0;
+    let world = &mut scene.app.world;
+    world.insert_resource(names);
+    world.insert_resource(textures);
+    let camera = world.spawn();
+    world.insert_component(camera, Transform2D::from_xy(20.0, 0.0));
+    world.insert_component(
+        camera,
+        TextureCamera2D {
+            half_height: 1.5,
+            clear_color: Color::BLACK,
+            layers: portal_mask,
+            ..TextureCamera2D::new(target)
+        },
+    );
+    let screen = world.spawn();
+    world.insert_component(screen, Transform2D::from_xy(0.0, 0.0).with_scale(3.2, 1.8));
+    world.insert_component(
+        screen,
+        Sprite2D {
+            image: Some(TextureLink::Render(target)),
+            ..Default::default()
+        },
+    );
+    let sparks = scene.effect(portal, Transform2D::from_xy(19.4, 0.0));
+    scene.app.world.insert_component(sparks, layer);
+    scene.effect(default, Transform2D::from_xy(20.6, 0.0));
+    scene.frame(1)
 }
 
 /// The steps after the second burst of `new_over_old`, so the first quad is red and the second

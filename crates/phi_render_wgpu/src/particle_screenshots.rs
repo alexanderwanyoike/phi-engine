@@ -182,6 +182,21 @@ fn particles_in_3d_texture_view() {
     );
 }
 
+#[test]
+fn particles_in_2d_texture_view() {
+    compare_cases(
+        &[(
+            "particles-2d-texture-view",
+            particle_scene::texture_view_2d_sparks(),
+        )],
+        |_, image| {
+            let (portal, default) = (cyan_pixels(image, 0..WIDTH), orange_pixels(image, 0..WIDTH));
+            (portal < 30 || default > 0)
+                .then(|| format!("the screen has {portal} cyan pixels and {default} orange pixels"))
+        },
+    );
+}
+
 /// The far sparks are in the rows above `FAR_ROWS_END`, and the near sparks below it.
 const FAR_ROWS_END: u32 = 50;
 
