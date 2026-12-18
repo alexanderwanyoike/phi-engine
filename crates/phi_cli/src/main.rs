@@ -19,6 +19,7 @@ mod rpc_request_error;
 mod screenshot_size;
 mod templates;
 mod types_args;
+mod unknown_command;
 mod web_build;
 
 use std::path::{Path, PathBuf};
@@ -32,6 +33,7 @@ use phi_rpc::{GameLock, RpcClient, RpcSession};
 use rpc_args::{rpc_command, split_project};
 use screenshot_size::parse_screenshot_size;
 use types_args::TypesArgs;
+use unknown_command::unknown_command_line;
 
 fn print_usage() {
     eprintln!(
@@ -46,6 +48,7 @@ fn print_usage() {
          \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
          \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
          \tphi --version | phi -V              Show the version of phi\n\
+         \tphi --help | phi -h                 Show this help\n\
          \n\
          Run Options:\n\
          \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
@@ -357,8 +360,9 @@ fn main() {
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
         "build-web-engine" => handle_build_web_engine(&args[1..]),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
+        "--help" | "-h" => print_usage(),
         _ => {
-            print_usage();
+            eprintln!("{}", unknown_command_line(sub));
             std::process::exit(1);
         }
     }
