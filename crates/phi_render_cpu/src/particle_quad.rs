@@ -47,7 +47,7 @@ impl QuadLook<'_> {
     /// The colour and alpha at a corner position from -1 to 1, not multiplied by alpha, as
     /// `particle_color` in `particle_look.wesl`. `scale` gives the scene pixels for each corner
     /// unit along each axis.
-    fn sample(&self, corner: Vec2, scale: Vec2, frame: f32) -> Vec4 {
+    pub(crate) fn sample(&self, corner: Vec2, scale: Vec2, frame: f32) -> Vec4 {
         match *self {
             QuadLook::Shape(shape) => {
                 let d = shape_distance(shape, corner);
@@ -116,20 +116,31 @@ pub(crate) fn blend_quad(
                 continue;
             }
             let texel = draw.look.sample(corner, scale, quad.frame);
-            let alpha = (quad.color.w * texel.w).clamp(0.0, 1.0);
-            if alpha <= 0.0 {
-                continue;
-            }
-            let rgb = quad.color.truncate() * texel.truncate();
-            let pixel = scene.at(x, y);
-            let blended = match draw.blend {
-                // Fog hides the light that an additive particle adds.
-                ParticleBlend::Add => pixel + rgb * alpha * (1.0 - quad.fog),
-                ParticleBlend::Alpha => pixel.lerp(rgb.lerp(draw.fog_color, quad.fog), alpha),
-            };
-            scene.set(x, y, blended);
+            blend_pixel(scene, (x, y), quad.color * texel, quad.fog, draw);
         }
     }
+}
+
+/// Blends a colour and alpha that are not multiplied by alpha into one scene pixel.
+pub(crate) fn blend_pixel(
+    scene: &mut HdrImage,
+    (x, y): (u32, u32),
+    color: Vec4,
+    fog: f32,
+    draw: &QuadDraw<'_>,
+) {
+    let alpha = color.w.clamp(0.0, 1.0);
+    if alpha <= 0.0 {
+        return;
+    }
+    let rgb = color.truncate();
+    let pixel = scene.at(x, y);
+    let blended = match draw.blend {
+        // Fog hides the light that an additive particle adds.
+        ParticleBlend::Add => pixel + rgb * alpha * (1.0 - fog),
+        ParticleBlend::Alpha => pixel.lerp(rgb.lerp(draw.fog_color, fog), alpha),
+    };
+    scene.set(x, y, blended);
 }
 
 #[cfg(test)]
