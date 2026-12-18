@@ -5,11 +5,14 @@ import { HitFlash } from './effects/hit-flash';
 import { HitSpawner } from './effects/hit-spawner';
 import { SpawnErrors } from './effects/spawn-errors';
 import { CallErrors } from './enemies/call-errors';
+import { DashTrail } from './enemies/dash-trail';
 import { InkTwin } from './enemies/ink-twin';
+import { PlumeBreath } from './enemies/plume-breath';
 import { WraithDash } from './enemies/wraith-dash';
 import { GateSwitch } from './level/gate-switch';
+import { Mover } from './level/mover';
 import { RiftGate } from './level/rift-gate';
 import { SparkProbe } from './level/spark-probe';
 import { SparkSpawner } from './level/spark-spawner';
 
-registerComponents({ BadEmitterSpawner, CallErrors, GateSwitch, HitFlash, HitSpawner, InkTwin, RiftGate, SparkProbe, SparkSpawner, SpawnErrors, WraithDash });
+registerComponents({ BadEmitterSpawner, CallErrors, DashTrail, GateSwitch, HitFlash, HitSpawner, InkTwin, Mover, PlumeBreath, RiftGate, SparkProbe, SparkSpawner, SpawnErrors, WraithDash });

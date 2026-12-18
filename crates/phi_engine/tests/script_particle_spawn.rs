@@ -3,7 +3,8 @@
 
 mod script_particles_game;
 
-use phi_core::{Color, Name};
+use phi_core::{Color, Name, Vec3};
+use phi_particles::ParticleStore;
 use phi_scene::Particles;
 use serde_json::{json, Value};
 
@@ -77,4 +78,47 @@ fn rust_refuses_a_spawn_with_an_unknown_emitter() {
         .all(|(_, name)| name.0 != "BadInk"));
     app.step_frames(1, DT);
     assert_eq!(reports(&app), vec![json!({ "alive": false })]);
+}
+
+/// The angle in degrees between each velocity and the up axis, and the speed.
+fn angles_and_speeds(store: &ParticleStore) -> Vec<(f32, f32)> {
+    store
+        .velocities()
+        .iter()
+        .map(|velocity| {
+            (
+                velocity.angle_between(Vec3::Y).to_degrees(),
+                velocity.length(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_script_compresses_the_plume_and_gives_it_back() {
+    let mut app = start(&[("Wraith", WRAITH_INK, &["PlumeBreath"])]);
+    app.step_frames(2, DT);
+    assert_eq!(script_error(&app), None);
+    let compressed = angles_and_speeds(store(&app, "Wraith", 0));
+    assert_eq!(compressed.len(), 20);
+    for (angle, speed) in compressed {
+        assert!(
+            angle <= 6.0 + 1e-3 && (0.1..=0.2 + 1e-6).contains(&speed),
+            "{angle} {speed}"
+        );
+    }
+    app.step_frames(2, DT);
+    assert_eq!(script_error(&app), None);
+    let given_back = angles_and_speeds(store(&app, "Wraith", 0));
+    assert_eq!(given_back.len(), 20);
+    for (angle, speed) in &given_back {
+        assert!(
+            *angle <= 30.0 + 1e-3 && (0.5..=1.0 + 1e-6).contains(speed),
+            "{angle} {speed}"
+        );
+    }
+    assert!(
+        given_back.iter().any(|(angle, _)| *angle > 6.0),
+        "the plume is wide again"
+    );
 }

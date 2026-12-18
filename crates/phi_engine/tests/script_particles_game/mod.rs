@@ -11,6 +11,7 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Entity, Name};
 use phi_engine::LoadedProject;
+use phi_particles::{ParticleStore, ParticleWorld};
 use phi_scene::{EmitterPatch, Particles, ParticlesState};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
@@ -26,6 +27,13 @@ pub const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
 
 /// A one-shot burst of 24 shards that live for 0.25 s.
 pub const HIT_SPARK: &str = "assets/effects/hit-spark.vfx";
+
+/// A world space trail that spawns 8 particles for each unit that the entity moves.
+pub const DASH_TRAIL: &str = "assets/effects/dash-trail.vfx";
+
+/// Eight still particles at the emitter in local space, and the same in world space.
+pub const DRIFT_LOCAL: &str = "assets/effects/drift-local.vfx";
+pub const DRIFT_WORLD: &str = "assets/effects/drift-world.vfx";
 
 pub const INK_IMAGE: &str = "assets/images/ink.png";
 
@@ -54,6 +62,18 @@ pub fn hit_spark() -> Value {
     json!({ "emitters": [{
         "name": "shards", "lifetime": 0.25, "duration": 0.1,
         "bursts": [{ "time": 0, "count": 24 }], "speed": 2,
+    }] })
+}
+
+pub fn dash_trail() -> Value {
+    json!({ "emitters": [{
+        "name": "trail", "lifetime": 10, "rate_per_unit": 8, "emitting": false, "space": "world",
+    }] })
+}
+
+pub fn drift(space: &str) -> Value {
+    json!({ "emitters": [{
+        "name": "drift", "lifetime": 10, "bursts": [{ "time": 0, "count": 8 }], "space": space,
     }] })
 }
 
@@ -108,6 +128,9 @@ pub fn start_scene(entities: Vec<Value>) -> App {
         (WRAITH_INK, wraith_ink()),
         (HIT_BURST, hit_burst()),
         (HIT_SPARK, hit_spark()),
+        (DASH_TRAIL, dash_trail()),
+        (DRIFT_LOCAL, drift("local")),
+        (DRIFT_WORLD, drift("world")),
     ] {
         reader
             .insert(path, effect.to_string().into_bytes())
@@ -157,6 +180,17 @@ pub fn counts(app: &App, name: &str) -> Vec<u32> {
         .get_component::<ParticlesState>(named(app, name))
         .unwrap();
     state.emitters.iter().map(|emitter| emitter.count).collect()
+}
+
+/// The live particles of the emitter at `index` of the entity.
+pub fn store<'a>(app: &'a App, name: &str, index: usize) -> &'a ParticleStore {
+    app.world
+        .get_resource::<ParticleWorld>()
+        .unwrap()
+        .instance(named(app, name))
+        .unwrap()
+        .emitters()[index]
+        .store()
 }
 
 pub fn patch(value: Value) -> EmitterPatch {
