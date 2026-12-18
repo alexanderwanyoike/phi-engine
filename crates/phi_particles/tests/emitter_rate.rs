@@ -3,6 +3,7 @@
 mod common;
 
 use common::{ParticleApp, STEP};
+use phi_particles::ParticleRng;
 use serde_json::json;
 
 /// The live particles of the first emitter.
@@ -93,4 +94,15 @@ fn loop_starts_a_new_cycle_at_the_end_of_the_duration() {
     // Four cycles of 4 rate particles and one burst each.
     app.step(64, STEP);
     assert_eq!(count(&app), 4 * (4 + 2));
+}
+
+#[test]
+fn a_particle_born_at_the_end_of_its_life_does_not_spawn_and_uses_its_seed() {
+    // Four births in the step. Only the last one is younger than the lifetime.
+    let mut app = ParticleApp::new(json!({ "name": "sparks", "lifetime": 0.001, "rate": 256 }));
+    app.step(1, STEP);
+    let store = app.emitter(0).store();
+    assert_eq!(store.ages(), [0.0]);
+    let emitter_seed = ParticleRng::hash(7);
+    assert_eq!(store.seeds(), [ParticleRng::hash(emitter_seed + 3)]);
 }
