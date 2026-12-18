@@ -74,6 +74,10 @@ pub(crate) fn simulate_particles(world: &mut World) {
     world.insert_resource(particle_world);
     world.insert_resource(draws);
     for entity in done {
+        // The despawn of a finished parent also removed its finished children.
+        if !world.is_alive(entity) {
+            continue;
+        }
         let id = entity.to_u64();
         // As the command queue of ScenePlugin, a refused command is a SceneError event.
         if let Err(error) = apply_scene_command(world, SceneCommand::DespawnEntity { id }) {
