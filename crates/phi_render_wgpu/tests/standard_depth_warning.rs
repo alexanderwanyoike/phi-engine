@@ -1,6 +1,6 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-// This test has its own binary. tracing caches the interest of a log line for all threads, so another
-// test that reaches the same warning on a thread with no subscriber can hide the warning from this one.
+// This test has its own binary. tracing keeps the interest of a log line for all threads.
+// Another test that reaches the same warning on a thread with no subscriber can hide the warning from this test.
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::World;
