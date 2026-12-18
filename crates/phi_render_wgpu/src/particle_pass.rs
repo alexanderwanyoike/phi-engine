@@ -66,7 +66,7 @@ impl ParticlePass {
     ) -> Self {
         let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_particle_view_layout"),
-            entries: &[uniform_entry(wgpu::ShaderStages::VERTEX, false)],
+            entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT, false)],
         });
         let view = view_group(device, &view_layout, scene);
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {

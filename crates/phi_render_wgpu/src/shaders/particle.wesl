@@ -1,4 +1,4 @@
-import super::view::scene;
+import super::view::{scene, fog_amount};
 import super::scene_color::scene_color;
 import super::shape_sdf::shape_distance;
 
@@ -14,6 +14,7 @@ struct ParticleOut {
     @builtin(position) clip_pos: vec4<f32>,
     @location(0) corner: vec2<f32>,
     @location(1) color: vec4<f32>,
+    @location(2) world_pos: vec3<f32>,
 };
 
 struct ParticleDraw {
@@ -56,6 +57,7 @@ fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOu
     out.clip_pos = scene.view_proj * vec4<f32>(world, 1.0);
     out.corner = corner;
     out.color = particle.color;
+    out.world_pos = world;
     return out;
 }
 
@@ -75,13 +77,16 @@ fn particle_color(in: ParticleOut) -> vec4<f32> {
 @fragment
 fn fs_main(in: ParticleOut) -> @location(0) vec4<f32> {
     let color = particle_color(in);
-    // The add blend adds the colour times its alpha to the scene.
-    return scene_color(color.rgb * color.a, color.a, in.clip_pos.xy);
+    // The add blend adds the colour times its alpha to the scene. Fog hides the light that
+    // the particle adds, so the colour fades to 0.
+    let fade = 1.0 - fog_amount(in.world_pos);
+    return scene_color(color.rgb * color.a * fade, color.a, in.clip_pos.xy);
 }
 
 // Standard tone maps the colour before the alpha blend, as for transparent meshes.
 @fragment
 fn fs_alpha(in: ParticleOut) -> @location(0) vec4<f32> {
     let color = particle_color(in);
-    return scene_color(color.rgb, color.a, in.clip_pos.xy);
+    let rgb = mix(color.rgb, scene.fog_color.rgb, fog_amount(in.world_pos));
+    return scene_color(rgb, color.a, in.clip_pos.xy);
 }
