@@ -159,7 +159,7 @@ impl EmitterState {
             self.emit(dt, path, &forces);
         }
         for _ in 0..burst {
-            self.spawn(0.0, &path.current, &forces);
+            self.spawn(0.0, &path.current, path.velocity(), &forces);
         }
     }
 
@@ -208,18 +208,24 @@ impl EmitterState {
         let n = count as u32;
         for k in 0..n {
             let age = dt - (k + 1) as f32 / n as f32 * clock.active;
-            self.spawn(age, &path.at_age(age), forces);
+            self.spawn(age, &path.at_age(age), path.velocity(), forces);
         }
         for (count, age) in clock.bursts {
             for _ in 0..count {
-                self.spawn(age, &path.at_age(age), forces);
+                self.spawn(age, &path.at_age(age), path.velocity(), forces);
             }
         }
     }
 
     /// Each particle takes its random values in one fixed order from its own seed. So a change
     /// of the rate or of another particle does not change its values.
-    fn spawn(&mut self, age: f32, pose: &EmitterPose, forces: &ParticleForces) {
+    fn spawn(
+        &mut self,
+        age: f32,
+        pose: &EmitterPose,
+        emitter_velocity: Vec3,
+        forces: &ParticleForces,
+    ) {
         if self.store.len() >= self.desc.max as usize {
             return;
         }
@@ -256,7 +262,8 @@ impl EmitterState {
         });
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
-            velocity = pose.transform.transform_vector3(velocity);
+            velocity = pose.transform.transform_vector3(velocity)
+                + self.desc.inherit_velocity * emitter_velocity;
             size *= pose.size_scale();
             rotation += pose.turn().to_degrees();
         }

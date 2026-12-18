@@ -1,4 +1,4 @@
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 
 use crate::emitter_pose::EmitterPose;
 
@@ -38,6 +38,15 @@ impl EmitterPath {
             .transform
             .translation
             .distance(self.current.transform.translation)
+    }
+
+    /// The world velocity of the emitter in the step.
+    pub(crate) fn velocity(&self) -> Vec3 {
+        if self.dt == 0.0 {
+            return Vec3::ZERO;
+        }
+        Vec3::from(self.current.transform.translation - self.previous.transform.translation)
+            / self.dt
     }
 
     /// The pose at the time of a particle with `age` at the end of the step. The position
