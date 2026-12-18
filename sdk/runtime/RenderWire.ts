@@ -157,56 +157,61 @@ type RenderValues = Pick<
   | 'spotLight'
 >;
 
+function pointLightFromWire(wire: NonNullable<WireRenderData['point_light']>): PointLight {
+  const pc = wire.color;
+  const light = new PointLight(new Color(pc[0], pc[1], pc[2], pc[3]), wire.intensity, wire.radius);
+  light.shadows = wire.shadows;
+  light.shadowDepthBias = wire.shadow_depth_bias;
+  light.shadowNormalBias = wire.shadow_normal_bias;
+  return light;
+}
+
+function spotLightFromWire(wire: NonNullable<WireRenderData['spot_light']>): SpotLight {
+  const {
+    color,
+    intensity,
+    range,
+    inner_angle: innerAngle,
+    outer_angle: outerAngle,
+    shadows,
+    shadow_depth_bias: shadowDepthBias,
+    shadow_normal_bias: shadowNormalBias,
+  } = wire;
+  return new SpotLight({
+    color: new Color(color[0], color[1], color[2], color[3]),
+    intensity,
+    range,
+    // Rust's f32 pi/2 rounds above the JavaScript limit.
+    innerAngle: Math.min(innerAngle, Math.PI / 2),
+    outerAngle: Math.min(outerAngle, Math.PI / 2),
+    shadows,
+    shadowDepthBias,
+    shadowNormalBias,
+  });
+}
+
+const renderReaders: { [F in keyof RenderValues]: (we: WireRenderData) => RenderValues[F] } = {
+  textureCamera2d: (we) =>
+    we.texture_camera2d ? textureCamera2dFromWire(we.texture_camera2d) : null,
+  textureCamera3d: (we) =>
+    we.texture_camera3d ? textureCamera3dFromWire(we.texture_camera3d) : null,
+  viewLayer: (we) => (we.view_layer !== undefined ? new ViewLayer(we.view_layer) : null),
+  sprite2d: (we) => (we.sprite2d ? spriteFromWire(we.sprite2d) : null),
+  mesh3d: (we) => (we.mesh3d ? deserializeMesh3D(we.mesh3d) : null),
+  pointLight: (we) => (we.point_light ? pointLightFromWire(we.point_light) : null),
+  spotLight: (we) => (we.spot_light ? spotLightFromWire(we.spot_light) : null),
+};
+
 function readRenderData(we: WireRenderData): RenderValues {
-  const data: RenderValues = {
-    textureCamera2d: null,
-    textureCamera3d: null,
-    viewLayer: null,
-    sprite2d: null,
-    mesh3d: null,
-    pointLight: null,
-    spotLight: null,
+  return {
+    textureCamera2d: renderReaders.textureCamera2d(we),
+    textureCamera3d: renderReaders.textureCamera3d(we),
+    viewLayer: renderReaders.viewLayer(we),
+    sprite2d: renderReaders.sprite2d(we),
+    mesh3d: renderReaders.mesh3d(we),
+    pointLight: renderReaders.pointLight(we),
+    spotLight: renderReaders.spotLight(we),
   };
-  if (we.texture_camera2d) data.textureCamera2d = textureCamera2dFromWire(we.texture_camera2d);
-  if (we.texture_camera3d) data.textureCamera3d = textureCamera3dFromWire(we.texture_camera3d);
-  if (we.view_layer !== undefined) data.viewLayer = new ViewLayer(we.view_layer);
-  if (we.sprite2d) data.sprite2d = spriteFromWire(we.sprite2d);
-  if (we.mesh3d) data.mesh3d = deserializeMesh3D(we.mesh3d);
-  if (we.point_light) {
-    const pc = we.point_light.color;
-    data.pointLight = new PointLight(
-      new Color(pc[0], pc[1], pc[2], pc[3]),
-      we.point_light.intensity,
-      we.point_light.radius,
-    );
-    data.pointLight.shadows = we.point_light.shadows;
-    data.pointLight.shadowDepthBias = we.point_light.shadow_depth_bias;
-    data.pointLight.shadowNormalBias = we.point_light.shadow_normal_bias;
-  }
-  if (we.spot_light) {
-    const {
-      color,
-      intensity,
-      range,
-      inner_angle: innerAngle,
-      outer_angle: outerAngle,
-      shadows,
-      shadow_depth_bias: shadowDepthBias,
-      shadow_normal_bias: shadowNormalBias,
-    } = we.spot_light;
-    data.spotLight = new SpotLight({
-      color: new Color(color[0], color[1], color[2], color[3]),
-      intensity,
-      range,
-      // Rust's f32 pi/2 rounds above the JavaScript limit.
-      innerAngle: Math.min(innerAngle, Math.PI / 2),
-      outerAngle: Math.min(outerAngle, Math.PI / 2),
-      shadows,
-      shadowDepthBias,
-      shadowNormalBias,
-    });
-  }
-  return data;
 }
 
 export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): void {
