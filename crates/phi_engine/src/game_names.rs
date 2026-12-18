@@ -241,6 +241,49 @@ mod tests {
         .to_typescript()
     }
 
+    /// The names of a game with only these effect files, each a path and its JSON text.
+    fn effect_names(effects: &[(&str, &str)]) -> Result<String, ProjectError> {
+        let files: BTreeMap<String, String> = effects
+            .iter()
+            .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+            .collect();
+        GameNames::from_paths(
+            &parse_manifest("[project]\nname = 'Game'\n").expect("a valid phi.toml"),
+            [],
+            BTreeSet::new(),
+            files.keys().cloned(),
+            |path| Ok(files[path].clone().into_bytes()),
+        )
+        .map(|names| names.to_typescript())
+    }
+
+    #[test]
+    fn game_names_list_effects_and_emitters() {
+        let text = effect_names(&[
+            (
+                "assets/effects/wraith-ink.vfx",
+                r#"{ "emitters": [{ "name": "trail", "lifetime": 1 }, { "name": "plume", "lifetime": 1 }] }"#,
+            ),
+            (
+                "assets/effects/hit-burst.vfx",
+                r#"{ "emitters": [{ "name": "shards", "lifetime": 1 }] }"#,
+            ),
+        ])
+        .unwrap();
+        assert!(
+            text.contains(
+                "    effects:\n      | \"assets/effects/hit-burst.vfx\"\n      | \"assets/effects/wraith-ink.vfx\";\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "    emitters: {\n      \"assets/effects/hit-burst.vfx\": \"shards\";\n      \"assets/effects/wraith-ink.vfx\": \"plume\" | \"trail\";\n    };\n"
+            ),
+            "{text}"
+        );
+    }
+
     /// The same impl as `objc2::rc::Retained`, so the Linux build finds the E0275 of macOS.
     struct Retained<T>(T);
 
