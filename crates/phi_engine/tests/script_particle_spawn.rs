@@ -3,7 +3,7 @@
 
 mod script_particles_game;
 
-use phi_core::Color;
+use phi_core::{Color, Name};
 use phi_scene::Particles;
 use serde_json::{json, Value};
 
@@ -52,4 +52,29 @@ fn a_spawned_entity_gives_its_particles_to_scripts() {
         reports(&app),
         vec![report(1, 0), report(2, 0), report(3, 10)]
     );
+}
+
+#[test]
+fn wrong_spawn_particles_throw_at_the_call() {
+    let mut app = start_scene(vec![entity("Spawner", &["SpawnErrors"])]);
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    assert!(app.world.query::<Particles>().into_iter().next().is_none());
+}
+
+#[test]
+fn rust_refuses_a_spawn_with_an_unknown_emitter() {
+    let mut app = start(&[("Wraith", WRAITH_INK, &["BadEmitterSpawner"])]);
+    app.step_frames(1, DT);
+    let error = script_error(&app).unwrap_or_default();
+    let expected =
+        "Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?";
+    assert!(error.contains(expected), "{error}");
+    assert!(app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .all(|(_, name)| name.0 != "BadInk"));
+    app.step_frames(1, DT);
+    assert_eq!(reports(&app), vec![json!({ "alive": false })]);
 }
