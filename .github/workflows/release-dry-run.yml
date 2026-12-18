@@ -47,6 +47,8 @@ jobs:
     env:
       BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
     steps:
+      - name: Allow long paths on Windows
+        run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - name: Download the engine files
         uses: ./.github/actions/download-web-engine
@@ -55,11 +57,13 @@ jobs:
       - name: Install the Linux libraries
         if: matrix.packages_install
         run: ${{ matrix.packages_install }}
+      # The default shell, as in the generated release workflow.
       - name: Build the release files
+        run: dist build --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
+      - name: List the files to upload
         id: dist
         shell: bash
         run: |
-          dist build --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
           {
             echo "paths<<EOF"
             dist print-upload-files-from-manifest --manifest dist-manifest.json
