@@ -299,3 +299,21 @@ fn prefab_props_cannot_change_the_effect() {
         "{error}"
     );
 }
+
+#[test]
+fn a_version_20_prefab_loads_with_no_change() {
+    let root = json!({ "name": "lamp", "tag": "light", "children": [{ "name": "glow" }] });
+    let prefab: PrefabDocument =
+        serde_json::from_value(json!({ "version": 20, "root": root.clone() })).unwrap();
+    assert_eq!(serde_json::to_value(&prefab).unwrap()["root"], root);
+}
+
+#[test]
+fn a_bad_prefab_emitter_prop_gives_its_path() {
+    let error = export_prefab_instance(json!({ "Particles": {
+        "emitters": { "sparks": { "sped": 2.0 } }
+    } }))
+    .unwrap_err();
+    assert!(error.contains("emitters.sparks"), "{error}");
+    assert!(error.contains("unknown field `sped`"), "{error}");
+}
