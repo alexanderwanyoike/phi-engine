@@ -167,6 +167,24 @@ add_to_path() {
   say 'Open a new terminal to use phi.'
 }
 
+warn() {
+  printf 'phi install: warning: %s\n' "$1" >&2
+}
+
+# The shell of the user runs the first phi on PATH, and it can be an older phi from cargo install.
+warn_other_phi() {
+  found="$(command -v phi 2>/dev/null || true)"
+  if [ -z "$found" ] || [ "$found" = "$1/phi" ]; then
+    return
+  fi
+  other_version="$("$found" --version 2>/dev/null || echo 'an unknown version')"
+  warn "phi in this terminal is $found ($other_version), not the new $1/phi."
+  case "$found" in
+    */.cargo/bin/phi) warn 'To remove the old phi, run: cargo uninstall phi_cli' ;;
+    *) warn "Remove the old phi, or put $1 first on PATH." ;;
+  esac
+}
+
 modify_path=yes
 for option in "$@"; do
   case "$option" in
@@ -225,3 +243,4 @@ fi
 mv -f "$staged_phi" "$install_dir/phi" || fail "The installer cannot replace $install_dir/phi"
 say "Installed $version in $install_dir"
 add_to_path "$install_dir"
+warn_other_phi "$install_dir"
