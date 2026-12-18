@@ -1,8 +1,8 @@
 use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    apply_scene_command, GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect,
-    Particles, ParticlesState, SceneCommand,
+    apply_scene_command, patched_emitters, GlobalTransform2D, GlobalTransform3D, ParticleDraws,
+    ParticleEffect, Particles, ParticlesState, SceneCommand,
 };
 
 use crate::emitter_pose::EmitterPose;
@@ -60,14 +60,13 @@ pub(crate) fn simulate_particles(world: &mut World) {
                 continue;
             };
             let seed = seed.unwrap_or_else(|| particle_world.next_seed());
-            let emitters = world
-                .get_component::<Particles>(entity)
-                .map_or_else(Vec::new, |particles| {
-                    effect.patched_emitters(&particles.emitters)
-                });
+            let (emitters, error) = patched_emitters(world, entity, effect);
+            if let Some(error) = &error {
+                tracing::warn!("{error}");
+            }
             particle_world
                 .instances
-                .insert(entity, EffectInstance::new(emitters, seed));
+                .insert(entity, EffectInstance::new(emitters, seed, error));
         }
         let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)

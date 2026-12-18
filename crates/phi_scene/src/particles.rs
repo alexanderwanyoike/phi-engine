@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use phi_asset::Handle;
-use phi_core::{Color, Entity, World};
+use phi_asset::{AssetServer, Handle};
+use phi_core::{Color, Entity, Name, World};
 
-use crate::{descendants, EmitterPatch, ParticleAction, ParticleEffect};
+use crate::{descendants, EmitterDesc, EmitterPatch, ParticleAction, ParticleEffect};
 
 /// Plays an effect file on its entity. `phi_particles` simulates the particles.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,4 +68,51 @@ pub(crate) fn reset_particle_paths(world: &mut World, entity: Entity) {
             particles.path_reset = true;
         }
     }
+}
+
+/// The emitters of `effect` with the patches of the `Particles` on `entity`. A patch for an
+/// emitter that the effect does not have is not used, and the first one gives the error.
+pub fn patched_emitters(
+    world: &World,
+    entity: Entity,
+    effect: &ParticleEffect,
+) -> (Vec<EmitterDesc>, Option<String>) {
+    let Some(particles) = world.get_component::<Particles>(entity) else {
+        return (effect.emitters().to_vec(), None);
+    };
+    let unknown = particles.emitters.keys().find(|name| {
+        !effect
+            .emitters()
+            .iter()
+            .any(|emitter| emitter.name == **name)
+    });
+    let error = unknown.map(|name| {
+        let names: Vec<&str> = effect
+            .emitters()
+            .iter()
+            .map(|emitter| emitter.name.as_str())
+            .collect();
+        format!(
+            "{}: {} has no emitter \"{name}\". It has {}.",
+            entity_label(world, entity),
+            effect_label(world, particles.effect),
+            names.join(", ")
+        )
+    });
+    (effect.patched_emitters(&particles.emitters), error)
+}
+
+fn entity_label(world: &World, entity: Entity) -> String {
+    let id = entity.to_u64();
+    match world.get_component::<Name>(entity) {
+        Some(name) => format!("{} (entity {id})", name.0),
+        None => format!("entity {id}"),
+    }
+}
+
+fn effect_label(world: &World, effect: Handle<ParticleEffect>) -> String {
+    world
+        .get_resource::<AssetServer>()
+        .and_then(|server| server.path(effect))
+        .map_or_else(|| format!("effect {}", effect.id()), ToString::to_string)
 }

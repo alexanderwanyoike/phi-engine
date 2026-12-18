@@ -190,7 +190,7 @@ pub use particle_effect::{
     ParticleCurve, ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient,
     ParticleRange, ParticleShape, ParticleSpace,
 };
-pub use particles::Particles;
+pub use particles::{patched_emitters, Particles};
 pub use particles_file::ParticlesFile;
 pub use particles_state::ParticlesState;
 pub use phi_asset::{ProjectPath, ProjectPathError};

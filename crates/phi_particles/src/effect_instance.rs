@@ -14,10 +14,12 @@ pub struct EffectInstance {
     emitters: Vec<EmitterState>,
     /// The pose at the last step, and `None` before the first step.
     pose: Option<EmitterPose>,
+    /// The first patch of the entity that the effect could not take.
+    error: Option<String>,
 }
 
 impl EffectInstance {
-    pub(crate) fn new(emitters: Vec<EmitterDesc>, seed: u32) -> Self {
+    pub(crate) fn new(emitters: Vec<EmitterDesc>, seed: u32, error: Option<String>) -> Self {
         Self {
             emitters: (0_u32..)
                 .zip(emitters)
@@ -26,6 +28,7 @@ impl EffectInstance {
                 })
                 .collect(),
             pose: None,
+            error,
         }
     }
 
@@ -81,7 +84,7 @@ impl EffectInstance {
             playing,
             finished,
             emitters: self.emitters.iter().map(EmitterState::status).collect(),
-            error: None,
+            error: self.error.clone(),
         }
     }
 
