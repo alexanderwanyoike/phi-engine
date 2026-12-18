@@ -19,10 +19,17 @@ const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array!
     0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4
 ];
 
-/// The `add` and `alpha` pipelines for one target format.
+/// The next point of a ribbon segment, from the second binding of the instance buffer.
+const NEXT_POINT_ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+    4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4
+];
+
+/// The `add` and `alpha` pipelines of quads and of ribbons for one target format.
 pub(crate) struct BlendPipelines {
-    pub(crate) add: SampledPipeline,
-    pub(crate) alpha: SampledPipeline,
+    add: SampledPipeline,
+    alpha: SampledPipeline,
+    ribbon_add: SampledPipeline,
+    ribbon_alpha: SampledPipeline,
 }
 
 impl BlendPipelines {
@@ -33,25 +40,34 @@ impl BlendPipelines {
         depth: Option<wgpu::DepthStencilState>,
         msaa4_available: bool,
     ) -> Self {
+        let target = PipelineTarget {
+            format,
+            depth,
+            msaa4_available,
+        };
         Self {
-            add: pipeline(
-                device,
-                shader,
-                format,
-                ParticleBlend::Add,
-                depth.clone(),
-                msaa4_available,
-            ),
-            alpha: pipeline(
-                device,
-                shader,
-                format,
-                ParticleBlend::Alpha,
-                depth,
-                msaa4_available,
-            ),
+            add: pipeline(device, shader, &target, ParticleBlend::Add, false),
+            alpha: pipeline(device, shader, &target, ParticleBlend::Alpha, false),
+            ribbon_add: pipeline(device, shader, &target, ParticleBlend::Add, true),
+            ribbon_alpha: pipeline(device, shader, &target, ParticleBlend::Alpha, true),
         }
     }
+
+    pub(crate) fn get(&self, blend: ParticleBlend, ribbon: bool) -> &SampledPipeline {
+        match (blend, ribbon) {
+            (ParticleBlend::Add, false) => &self.add,
+            (ParticleBlend::Alpha, false) => &self.alpha,
+            (ParticleBlend::Add, true) => &self.ribbon_add,
+            (ParticleBlend::Alpha, true) => &self.ribbon_alpha,
+        }
+    }
+}
+
+/// The colour and depth targets of a pipeline.
+struct PipelineTarget {
+    format: wgpu::TextureFormat,
+    depth: Option<wgpu::DepthStencilState>,
+    msaa4_available: bool,
 }
 
 /// The shader and pipeline layout of 2D or of 3D particles.
@@ -64,19 +80,33 @@ pub(crate) struct PipelineShader<'a> {
 fn pipeline(
     device: &wgpu::Device,
     PipelineShader { shader, layout }: PipelineShader<'_>,
-    format: wgpu::TextureFormat,
+    target: &PipelineTarget,
     blend: ParticleBlend,
-    depth: Option<wgpu::DepthStencilState>,
-    msaa4_available: bool,
+    ribbon: bool,
 ) -> SampledPipeline {
-    let (label, fragment, blend) = match blend {
-        ParticleBlend::Add => ("phi_particle_add_pipeline", "fs_main", ADD_BLENDING),
-        ParticleBlend::Alpha => (
-            "phi_particle_alpha_pipeline",
-            "fs_alpha",
-            wgpu::BlendState::ALPHA_BLENDING,
-        ),
+    let label = match (blend, ribbon) {
+        (ParticleBlend::Add, false) => "phi_particle_add_pipeline",
+        (ParticleBlend::Alpha, false) => "phi_particle_alpha_pipeline",
+        (ParticleBlend::Add, true) => "phi_particle_ribbon_add_pipeline",
+        (ParticleBlend::Alpha, true) => "phi_particle_ribbon_alpha_pipeline",
     };
+    let (fragment, blend) = match blend {
+        ParticleBlend::Add => ("fs_main", ADD_BLENDING),
+        ParticleBlend::Alpha => ("fs_alpha", wgpu::BlendState::ALPHA_BLENDING),
+    };
+    let vertex = if ribbon { "vs_ribbon" } else { "vs_main" };
+    let instances = |attributes| {
+        Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<ParticleInstance>() as wgpu::BufferAddress,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes,
+        })
+    };
+    let quad = [instances(&INSTANCE_ATTRIBUTES)];
+    let segment = [
+        instances(&INSTANCE_ATTRIBUTES),
+        instances(&NEXT_POINT_ATTRIBUTES),
+    ];
     SampledPipeline::new(
         device,
         wgpu::RenderPipelineDescriptor {
@@ -84,30 +114,26 @@ fn pipeline(
             layout: Some(layout),
             vertex: wgpu::VertexState {
                 module: shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<ParticleInstance>() as wgpu::BufferAddress,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &INSTANCE_ATTRIBUTES,
-                })],
+                entry_point: Some(vertex),
+                buffers: if ribbon { &segment } else { &quad },
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
                 module: shader,
                 entry_point: Some(fragment),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format,
+                    format: target.format,
                     blend: Some(blend),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: depth,
+            depth_stencil: target.depth.clone(),
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
         },
-        msaa4_available,
+        target.msaa4_available,
     )
 }

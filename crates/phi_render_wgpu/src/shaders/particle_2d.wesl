@@ -1,8 +1,8 @@
 import super::camera_2d::cam;
 import super::scene_color::scene_color;
 import super::particle_look::{
-    ParticleIn, quad_corner, particle_offset, is_streak, streak_offset, particle_uv,
-    particle_color,
+    ParticleIn, RibbonIn, MIN_SQUARED_LENGTH, quad_corner, particle_offset, is_streak,
+    streak_offset, particle_uv, particle_color, ribbon_point, ribbon_uv, ribbon_shape_corner,
 };
 
 struct ParticleOut {
@@ -29,6 +29,25 @@ fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOu
     out.corner = corner;
     out.color = particle.color;
     out.uv = particle_uv(corner, particle);
+    return out;
+}
+
+// The side of a 2D ribbon is its tangent turned by 90 degrees.
+@vertex
+fn vs_ribbon(@builtin(vertex_index) vidx: u32, segment: RibbonIn) -> ParticleOut {
+    let corner = quad_corner(vidx);
+    let point = ribbon_point(corner, segment);
+    var side = vec2<f32>(-point.tangent.y, point.tangent.x);
+    if (dot(side, side) <= MIN_SQUARED_LENGTH) {
+        side = vec2<f32>(0.0, 1.0);
+    }
+    let world = point.position.xy + normalize(side) * corner.y * point.half_width;
+
+    var out: ParticleOut;
+    out.clip_pos = vec4<f32>((world - cam.view_pos) / cam.half_size, 0.0, 1.0);
+    out.corner = ribbon_shape_corner(corner);
+    out.color = point.color;
+    out.uv = ribbon_uv(corner, point);
     return out;
 }
 

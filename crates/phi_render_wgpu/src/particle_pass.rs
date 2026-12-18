@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 
 use phi_core::Entity;
 use phi_render::{FrameDesc, Msaa};
-use phi_scene::{ParticleBlend, ParticleInstance, ParticleLook};
+use phi_scene::{ParticleInstance, ParticleLook};
 use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
@@ -296,6 +296,7 @@ impl ParticlePass {
             rpass.set_bind_group(1, forward, &[]);
         }
         rpass.set_vertex_buffer(0, self.instances.slice(..));
+        let mut next_points_bound = false;
         for (draw, slot) in batch.draws[draws.clone()].iter().zip(draws) {
             let image = match draw.look {
                 ParticleLook::Shape(_) => &self.white,
@@ -306,14 +307,25 @@ impl ParticlePass {
             };
             let offset = u32::try_from((batch.first_slot + slot) * DRAW_STRIDE)
                 .expect("the draw offset fits in a u32");
-            let pipeline = match draw.blend {
-                ParticleBlend::Add => &view.pipelines.add,
-                ParticleBlend::Alpha => &view.pipelines.alpha,
-            };
+            let mut instances = draw.instances.clone();
+            if draw.ribbon {
+                if instances.len() < 2 {
+                    continue;
+                }
+                // Slot 1 starts one point after slot 0, so instance `i` is the segment from
+                // point `i` to point `i + 1`.
+                if !next_points_bound {
+                    let next = size_of::<ParticleInstance>() as wgpu::BufferAddress;
+                    rpass.set_vertex_buffer(1, self.instances.slice(next..));
+                    next_points_bound = true;
+                }
+                instances.end -= 1;
+            }
+            let pipeline = view.pipelines.get(draw.blend, draw.ribbon);
             rpass.set_pipeline(pipeline.for_samples(view.samples));
             rpass.set_bind_group(2, image, &[]);
             rpass.set_bind_group(3, &self.draw_group, &[offset]);
-            rpass.draw(0..6, draw.instances.clone());
+            rpass.draw(0..6, instances);
         }
         true
     }
