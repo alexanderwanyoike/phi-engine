@@ -179,7 +179,9 @@ pub use model_report::{
     ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
 };
 pub use particle_action::ParticleAction;
-pub use particle_draws::{ParticleDraw, ParticleDraws, ParticleInstance, ParticlePlace};
+pub use particle_draws::{
+    ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace,
+};
 pub use particle_effect::{
     EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
     ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange,

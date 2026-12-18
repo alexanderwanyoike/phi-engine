@@ -9,7 +9,7 @@ use super::{
     ParticleDrawKind, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape,
     ParticleSpace,
 };
-use crate::{Image, ImageFilter, ImagePath};
+use crate::{Image, ImageFilter, ImagePath, ParticleLook, TextureLink};
 
 /// One named emitter of an effect file. The Particles HLDD gives the meaning of each field.
 /// The fields follow Godot 4 `CPUParticles3D` and `ParticleProcessMaterial` (MIT).
@@ -105,6 +105,14 @@ impl EmitterDesc {
 
     pub fn image_handle(&self) -> Option<Handle<Image>> {
         self.image_handle
+    }
+
+    /// The loaded image, or else the shape.
+    pub fn look(&self) -> ParticleLook {
+        match self.image_handle {
+            Some(image) => ParticleLook::Image(TextureLink::Image(image), self.filter()),
+            None => ParticleLook::Shape(self.shape.unwrap_or_default().into()),
+        }
     }
 
     pub(crate) fn link_image(
