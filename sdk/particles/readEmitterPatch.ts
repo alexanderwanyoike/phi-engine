@@ -160,15 +160,24 @@ const readers: Readonly<Record<keyof EmitterPatch, ValueReader>> = {
   softDistance: numberValue({ min: 0 }, '0.5'),
 };
 
+/** Where a patch is in a call, for the messages of `readEmitterPatch`. */
+export interface PatchPlace {
+  /** Goes before each field name, such as 'emitters.plume.'. */
+  readonly prefix: string;
+  /** Tells the script how to change `emitting` in place of the patch. */
+  readonly emittingHint: string;
+}
+
+const SET_PLACE: PatchPlace = { prefix: '', emittingHint: 'Use emitter.emitting = false.' };
+
 /**
  * Checks the forms and the ranges of each value for the call `call`, and gives the patch in the
- * form of an effect file. `prefix` goes before each field name in a message. Rust checks the
- * values again with the rules between fields.
+ * form of an effect file. Rust checks the values again with the rules between fields.
  */
 export function readEmitterPatch(
   patch: unknown,
   call: string,
-  prefix = '',
+  { prefix, emittingHint }: PatchPlace = SET_PLACE,
 ): Record<string, unknown> {
   if (!isObject(patch)) {
     throw new TypeError(
@@ -176,7 +185,7 @@ export function readEmitterPatch(
     );
   }
   if (Object.hasOwn(patch, 'emitting')) {
-    throw new TypeError(`${call} does not take 'emitting'. Use emitter.emitting = false.`);
+    throw new TypeError(`${call} does not take '${prefix}emitting'. ${emittingHint}`);
   }
   return readFields(patch, readers, prefix, call);
 }

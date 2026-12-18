@@ -25,14 +25,13 @@ function readEmitters(emitters: unknown): Record<string, Record<string, unknown>
     );
   }
   return Object.fromEntries(
-    Object.entries(emitters as Record<string, unknown>).map(([name, patch]) => {
-      if (patch !== null && typeof patch === 'object' && Object.hasOwn(patch, 'emitting')) {
-        throw new TypeError(
-          `${CALL} does not take 'emitters.${name}.emitting'. Use emitter.emitting = true after the spawn.`,
-        );
-      }
-      return [name, readEmitterPatch(patch, CALL, `emitters.${name}.`)];
-    }),
+    Object.entries(emitters).map(([name, patch]) => [
+      name,
+      readEmitterPatch(patch, CALL, {
+        prefix: `emitters.${name}.`,
+        emittingHint: 'Use emitter.emitting = true after the spawn.',
+      }),
+    ]),
   );
 }
 
