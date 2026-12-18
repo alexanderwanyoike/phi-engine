@@ -1,3 +1,4 @@
+use phi_asset::{AssetError, AssetPath, Handle};
 use phi_core::{Color, Vec3};
 use serde::Deserialize;
 
@@ -7,7 +8,7 @@ use super::{
     EffectFieldError, EmissionShape, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
     ParticleDraw, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
 };
-use crate::{ImageFilter, ImagePath};
+use crate::{Image, ImageFilter, ImagePath};
 
 /// One named emitter of an effect file. The Particles HLDD gives the meaning of each field.
 /// The fields follow Godot 4 `CPUParticles3D` and `ParticleProcessMaterial` (MIT).
@@ -69,6 +70,9 @@ pub struct EmitterDesc {
     pub draw: ParticleDraw,
     #[serde(default)]
     pub image: Option<ImagePath>,
+    /// The loader links `image` and sets this handle.
+    #[serde(skip)]
+    pub(crate) image_handle: Option<Handle<Image>>,
     // Absent and given differ: an image refuses a given shape and an image filter needs an image.
     #[serde(default)]
     pub(crate) shape: Option<ParticleShape>,
@@ -96,6 +100,22 @@ impl EmitterDesc {
 
     pub fn filter(&self) -> ImageFilter {
         self.filter.unwrap_or_default()
+    }
+
+    pub fn image_handle(&self) -> Option<Handle<Image>> {
+        self.image_handle
+    }
+
+    pub(crate) fn link_image(
+        &mut self,
+        link: impl FnOnce(&AssetPath) -> Result<Handle<Image>, AssetError>,
+    ) -> Result<(), AssetError> {
+        self.image_handle = self
+            .image
+            .as_ref()
+            .map(|image| link(image.asset_path()))
+            .transpose()?;
+        Ok(())
     }
 
     /// Checks each field in the order of the effect file schema in the Particles HLDD.

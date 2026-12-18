@@ -17,8 +17,11 @@ mod particle_range;
 mod particle_shape;
 mod particle_space;
 
+use phi_asset::{AssetError, AssetPath, Handle};
 use serde::Deserialize;
 use serde_json::Value;
+
+use crate::Image;
 
 pub use effect_field_error::EffectFieldError;
 pub use emission_shape::EmissionShape;
@@ -88,5 +91,15 @@ impl ParticleEffect {
 
     pub fn emitters(&self) -> &[EmitterDesc] {
         &self.emitters
+    }
+
+    pub(crate) fn link_images(
+        &mut self,
+        mut link: impl FnMut(&AssetPath) -> Result<Handle<Image>, AssetError>,
+    ) -> Result<(), AssetError> {
+        for emitter in &mut self.emitters {
+            emitter.link_image(&mut link)?;
+        }
+        Ok(())
     }
 }

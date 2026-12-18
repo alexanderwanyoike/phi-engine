@@ -49,7 +49,8 @@ impl AssetLoader for EffectLoader {
         _dependencies: &DependencyBytes,
         context: &mut LoadContext,
     ) -> Result<(), AssetError> {
-        let effect = read_effect(bytes, context.path())?;
+        let mut effect = read_effect(bytes, context.path())?;
+        effect.link_images(|path| context.linked_asset(path))?;
         context.set_asset(effect);
         Ok(())
     }
