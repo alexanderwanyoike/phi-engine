@@ -139,13 +139,13 @@ A headless game of `phi run --mcp` steps only when a tool steps it, so the fixed
 From the CLI, start the game with `phi run <project> --rpc`. A windowed game runs its own frames between the calls, so the capture shows the burst at a later time than frame 6, and two runs can differ. Do not pause the game for this check: a paused game gives the particles no time, also in `step`. For an exact frame, use the tools of `phi run --mcp`. In another terminal:
 
 ```sh
-phi rpc particles-set 12 --effect assets/effects/hit-burst.vfx --seed 3 --despawn-when-done
+phi rpc particles-set 12 --effect assets/effects/hit-burst.vfx --seed 3
 phi rpc step 6
 phi rpc particles-state 12
 phi rpc capture hit-burst-frame-6.png
 ```
 
-`particles-set` also takes `--play`, `--stop` and `--tint r,g,b,a`. `phi rpc particles-emitter 12 sparks --set '{"rate":20}' --reset` changes one emitter, `phi rpc particles-burst 12 sparks 24` spawns a burst, `phi rpc particles-clear 12` removes the live particles, and `phi rpc effects` lists the effect files. `phi rpc list` shows the `particles` field of each entity.
+`particles-set` also takes `--play`, `--stop`, `--tint r,g,b,a` and `--despawn-when-done`. This example does not use `--despawn-when-done`, because in a windowed game the burst usually ends and despawns the entity before the next command, and then `particles-state` gives an error. `phi rpc particles-emitter 12 sparks --set '{"rate":20}' --reset` changes one emitter, `phi rpc particles-burst 12 sparks 24` spawns a burst, `phi rpc particles-clear 12` removes the live particles, and `phi rpc effects` lists the effect files. `phi rpc list` shows the `particles` field of each entity.
 
 A particles call on an entity with no `Particles` gives `The entity 12 has no Particles. Give an effect with particles.set.` When the effect is loaded, an unknown emitter name gives the nearest name, such as `Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?` The emitter values and the names of an effect that is not loaded get their checks when it loads, and `particles_get_state` gives the first error.
 
