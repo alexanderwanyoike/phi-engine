@@ -5,6 +5,7 @@ use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
 use crate::emitter_clock::EmitterClock;
 use crate::emitter_pose::EmitterPose;
+use crate::new_particle::NewParticle;
 use crate::particle_forces::ParticleForces;
 use crate::{ParticleRng, ParticleStore};
 
@@ -174,8 +175,14 @@ impl EmitterState {
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
-            self.store
-                .push(age, lifetime, seed, position, velocity, size);
+            self.store.push(NewParticle {
+                age,
+                lifetime,
+                seed,
+                position,
+                velocity,
+                size,
+            });
         }
     }
 }

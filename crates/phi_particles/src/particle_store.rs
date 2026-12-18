@@ -1,5 +1,7 @@
 use phi_core::Vec3;
 
+use crate::new_particle::NewParticle;
+
 /// The live particles of one emitter, one `Vec` for each field as in bevy_enoki, in spawn order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParticleStore {
@@ -58,21 +60,13 @@ impl ParticleStore {
         self.size.clear();
     }
 
-    pub(crate) fn push(
-        &mut self,
-        age: f32,
-        lifetime: f32,
-        seed: u32,
-        position: Vec3,
-        velocity: Vec3,
-        size: f32,
-    ) {
-        self.age.push(age);
-        self.lifetime.push(lifetime);
-        self.seed.push(seed);
-        self.position.push(position);
-        self.velocity.push(velocity);
-        self.size.push(size);
+    pub(crate) fn push(&mut self, particle: NewParticle) {
+        self.age.push(particle.age);
+        self.lifetime.push(particle.lifetime);
+        self.seed.push(particle.seed);
+        self.position.push(particle.position);
+        self.velocity.push(particle.velocity);
+        self.size.push(particle.size);
     }
 
     /// Gives the position and the velocity of each particle to `step`.
