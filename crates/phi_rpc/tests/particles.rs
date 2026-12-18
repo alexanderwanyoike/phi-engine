@@ -7,7 +7,9 @@ use phi_core::Color;
 use phi_core::{App, Entity};
 use phi_rpc::INVALID_PARAMS;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{patched_emitters, ParticleAction, Particles, ScenePlugin};
+use phi_scene::{
+    patched_emitters, EmitterStatus, ParticleAction, Particles, ParticlesState, ScenePlugin,
+};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/sparks.vfx";
@@ -356,5 +358,57 @@ fn particles_set_emitter_loads_a_new_image() {
     assert_eq!(
         server.path(image).map(ToString::to_string),
         Some("assets/images/dot.png".to_owned())
+    );
+}
+
+#[test]
+fn particles_state_gives_the_state_of_the_last_step() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let before = test.call("particles.state", json!({ "id": id }));
+    assert_eq!(
+        before,
+        Ok(json!({
+            "effect": SPARKS,
+            "playing": true,
+            "finished": false,
+            "emitters": [],
+            "error": null
+        }))
+    );
+    test.app.world.insert_component(
+        test.entity,
+        ParticlesState {
+            playing: false,
+            finished: true,
+            emitters: vec![EmitterStatus {
+                name: "sparks".to_owned(),
+                emitting: true,
+                count: 0,
+            }],
+            error: Some("a bad patch".to_owned()),
+        },
+    );
+    let after = test.call("particles.state", json!({ "id": id }));
+    assert_eq!(
+        after,
+        Ok(json!({
+            "effect": SPARKS,
+            "playing": false,
+            "finished": true,
+            "emitters": [{ "name": "sparks", "emitting": true, "count": 0 }],
+            "error": "a bad patch"
+        }))
+    );
+}
+
+#[test]
+fn particles_state_needs_particles_on_the_entity() {
+    let mut test = ParticleRpc::new();
+    let id = test.id();
+    let (message, _) = test.refuse("particles.state", json!({ "id": id }));
+    assert_eq!(
+        message,
+        format!("The entity {id} has no Particles. Give an effect with particles.set.")
     );
 }
