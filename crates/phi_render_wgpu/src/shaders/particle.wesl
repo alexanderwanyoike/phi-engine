@@ -14,15 +14,20 @@ struct ParticleOut {
     @location(3) uv: vec4<f32>,
 };
 
+// The camera right axis for `row` 0 and up axis for `row` 1, in world space. A symmetric
+// projection only scales these axes, so the rows of the view projection give them for each
+// view.
+fn camera_axis(row: u32) -> vec3<f32> {
+    let m = scene.view_proj;
+    return normalize(vec3<f32>(m[0][row], m[1][row], m[2][row]));
+}
+
 @vertex
 fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOut {
     let corner = quad_corner(vidx);
     let offset = particle_offset(corner, particle);
-    // A symmetric projection only scales the camera right and up axes, so the first two rows
-    // of the view projection give them for each view.
-    let m = scene.view_proj;
-    let right = normalize(vec3<f32>(m[0][0], m[1][0], m[2][0]));
-    let up = normalize(vec3<f32>(m[0][1], m[1][1], m[2][1]));
+    let right = camera_axis(0u);
+    let up = camera_axis(1u);
     let centre = particle.position_size.xyz;
     var world = centre + right * offset.x + up * offset.y;
     if (draw.kind == QUAD_FLAT) {
@@ -53,8 +58,7 @@ fn vs_ribbon(@builtin(vertex_index) vidx: u32, segment: RibbonIn) -> ParticleOut
     let point = ribbon_point(corner, segment);
     var side = cross(point.tangent, scene.camera_pos.xyz - point.position);
     if (dot(side, side) <= MIN_SQUARED_LENGTH) {
-        let m = scene.view_proj;
-        side = vec3<f32>(m[0][1], m[1][1], m[2][1]);
+        side = camera_axis(1u);
     }
     let world = point.position + normalize(side) * corner.y * point.half_width;
 
