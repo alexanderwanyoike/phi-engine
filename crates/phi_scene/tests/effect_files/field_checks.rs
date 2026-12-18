@@ -390,20 +390,20 @@ fn each_flipbook_check_refuses_a_bad_value() {
 
 #[test]
 fn a_number_too_large_for_f32_is_an_error() {
-    for (fields, path) in [
-        (json!({ "lifetime": 1e39 }), "lifetime"),
-        (json!({ "gravity": [1e39, 0, 0] }), "gravity[0]"),
+    for (fields, path, got) in [
+        (json!({ "lifetime": 1e39 }), "lifetime", "1e39"),
+        (json!({ "gravity": [1e39, 0, 0] }), "gravity[0]", "1e39"),
         (
             json!({ "radial_acceleration": -1e39 }),
             "radial_acceleration",
+            "-1e39",
         ),
-        (json!({ "color": [[0, [1, 1, 1e39, 1]]] }), "color[0][1][2]"),
+        (
+            json!({ "color": [[0, [1, 1, 1e39, 1]]] }),
+            "color[0][1][2]",
+            "1e39",
+        ),
     ] {
-        let got = if path.starts_with('r') {
-            "-1e39"
-        } else {
-            "1e39"
-        };
         assert_eq!(
             emitter_error(fields.clone()),
             format!(
