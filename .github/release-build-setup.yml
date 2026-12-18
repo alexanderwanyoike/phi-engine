@@ -1,0 +1,3 @@
+# dist runs these steps before each target build.
+- name: Download the engine files
+  uses: ./.github/actions/download-web-engine

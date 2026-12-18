@@ -28,6 +28,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       full: ${{ steps.mode.outputs.full }}
       render-os: ${{ steps.mode.outputs.render-os }}
+      release: ${{ steps.release.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,6 +54,18 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Find release file changes
+        id: release
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif [ "$BASE_REF" = main ] || ! git diff --quiet HEAD^1 HEAD -- dist-workspace.toml .github/release-build-setup.yml '.github/workflows/release*.yml' .github/workflows/web-engine.yml .github/actions/web-build-tools .github/actions/download-web-engine .github/workflows/publish-npm.yml scripts/build-web-engine.sh scripts/install; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
           fi
 
   release-source:
@@ -330,6 +343,12 @@ jobs:
         working-directory: sdk
         run: npm publish --dry-run
 
+  # A release PR, or a PR that changes the release files, builds the release files on all targets.
+  release-dry-run:
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
+    uses: ./.github/workflows/release-dry-run.yml
+
   # GitHub counts a skipped required check as passed, so this job must check each result.
   ci-result:
     # Each branch requires its own check, so a result for dev cannot approve a merge into main.
@@ -338,7 +357,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && always() && (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'full-ci')
-    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package]
+    needs: [changes, release-source, check-and-test, render-screenshots, typescript, web, workflows, hud-frame-time, release-build, npm-package, release-dry-run]
     runs-on: ubuntu-latest
     steps:
       - name: Check all results
@@ -357,6 +376,8 @@ jobs:
           HUD_FRAME_TIME: ${{ needs.hud-frame-time.result }}
           BUILD: ${{ needs.release-build.result }}
           NPM_PACKAGE: ${{ needs.npm-package.result }}
+          RELEASE: ${{ needs.changes.outputs.release }}
+          RELEASE_DRY_RUN: ${{ needs.release-dry-run.result }}
           ALL_RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           # This also finds a failure in a job that does not have an expected result below.
@@ -389,6 +410,11 @@ jobs:
           expect hud-frame-time "$HUD_FRAME_TIME" "$full_job"
           expect release-build "$BUILD" "$full_job"
           expect npm-package "$NPM_PACKAGE" "$full_job"
+          case "$RELEASE" in
+            true) expect release-dry-run "$RELEASE_DRY_RUN" success ;;
+            false) expect release-dry-run "$RELEASE_DRY_RUN" skipped ;;
+            *) echo "::error::The release file change result is missing."; exit 1 ;;
+          esac
 
           if [ "$BASE_REF" = main ]; then
             expect release-source "$SOURCE" success

@@ -26,6 +26,7 @@ version = "0.10.1"
 edition = "2021"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/alexanderwanyoike/phi-engine"
 
 [workspace.dependencies]
 # docs/ARCHITECTURE.md (World Transforms) gives the reason for scalar-math and libm.
@@ -101,6 +102,12 @@ opt-level = 3
 opt-level = 2
 [profile.dev.package.tiny-skia]
 opt-level = 2
+
+# dist builds the release binaries with this profile. These are the settings that `dist init`
+# writes.
+[profile.dist]
+inherits = "release"
+lto = "thin"
 
 # phi build --web compiles the engine with this profile, because a player downloads it.
 # panic = "abort" states the strategy that the wasm32 target uses already. The panic hook of
