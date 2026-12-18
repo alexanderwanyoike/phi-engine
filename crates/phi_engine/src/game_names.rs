@@ -59,7 +59,7 @@ impl GameNames {
         scenes: impl IntoIterator<Item = String>,
         prefabs: BTreeSet<String>,
         assets: impl IntoIterator<Item = String>,
-        read_model: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
+        read_asset: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
     ) -> Result<Self, ProjectError> {
         let input = &manifest.input;
         let mut names = Self {
@@ -100,7 +100,7 @@ impl GameNames {
             }
             match asset.kind() {
                 Ok(AssetKind::Model) => {
-                    let bytes = read_model(&path)?;
+                    let bytes = read_asset(&path)?;
                     let clips =
                         gltf_clip_names(&bytes).map_err(|source| ProjectError::ClipNames {
                             path: path.clone(),
