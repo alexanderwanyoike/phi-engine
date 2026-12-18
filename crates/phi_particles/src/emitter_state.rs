@@ -86,8 +86,6 @@ impl EmitterState {
         }
     }
 
-    /// The emitter can spawn again when the effect plays, it emits and its duration did not
-    /// end.
     pub(crate) fn can_spawn(&self, playing: bool) -> bool {
         playing && self.desc.emitting && !self.clock.ended()
     }
@@ -96,7 +94,8 @@ impl EmitterState {
         EmitterStatus {
             name: self.desc.name.clone(),
             emitting: self.desc.emitting,
-            count: u32::try_from(self.store.len()).expect("a store holds at most 16384 particles"),
+            count: u32::try_from(self.store.len())
+                .expect("the loader limits a store to MAX_PARTICLES"),
         }
     }
 

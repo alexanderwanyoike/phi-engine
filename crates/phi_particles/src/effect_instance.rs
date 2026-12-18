@@ -98,8 +98,6 @@ impl EffectInstance {
     }
 }
 
-/// A store holds at most 16384 particles and an effect at most 16 emitters, so the index of an
-/// instance fits in a `u32` for each entity count that fits in memory.
 fn instance_index<T>(instances: &[T]) -> u32 {
     u32::try_from(instances.len()).expect("the instance count fits in a u32")
 }

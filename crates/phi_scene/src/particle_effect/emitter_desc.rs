@@ -184,6 +184,7 @@ impl EmitterDesc {
     }
 }
 
+/// The most particles in the store of one emitter, so its particle count fits in a `u32`.
 const MAX_PARTICLES: u32 = 16_384;
 const MAX_PREWARM: f32 = 10.0;
 
