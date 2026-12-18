@@ -148,6 +148,7 @@ impl super::game_material_pipelines::GameMaterialPipelines {
                     instances: draw.instances.clone(),
                     casters: Vec::new(),
                     joint_offset: draw.joint_offset,
+                    depth: draw.depth,
                 });
             }
         }

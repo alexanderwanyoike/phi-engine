@@ -42,11 +42,12 @@ impl HdrPipeline {
         // in the scene fragments. See THIRD_PARTY.md.
         let mut rpass = self.begin_3d_pass(encoder, scene_view, true);
         if let Some(draw_ranges) = draw_ranges {
-            let forward = Some(&self.tonemap_bindings.group);
-            self.pass_3d
-                .draw(&mut rpass, draw_ranges, forward, self.attachments.samples);
-            self.particles
-                .draw(&mut rpass, particles, forward, self.attachments.samples);
+            self.draw_3d(
+                &mut rpass,
+                draw_ranges,
+                particles,
+                Some(&self.tonemap_bindings.group),
+            );
         } else {
             // Standard grades the camera color in the scene, just like its other fragments.
             let background = self
@@ -75,10 +76,7 @@ impl HdrPipeline {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
             let mut rpass = self.begin_3d_pass(encoder, scene_view, sprites.is_empty());
-            self.pass_3d
-                .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
-            self.particles
-                .draw(&mut rpass, particles, None, self.attachments.samples);
+            self.draw_3d(&mut rpass, draw_ranges, particles, None);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
@@ -105,6 +103,25 @@ impl HdrPipeline {
 
             self.draw_2d(&mut rpass, sprites);
         }
+    }
+
+    /// Draws the meshes, then the transparent meshes and the particles as one far-to-near list.
+    fn draw_3d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw_ranges: &[MeshDrawRange],
+        particles: &ParticleBatch,
+        forward: Option<&wgpu::BindGroup>,
+    ) {
+        let samples = self.attachments.samples;
+        let mut next = 0;
+        self.pass_3d
+            .draw(rpass, draw_ranges, forward, samples, |rpass, depth| {
+                let draws = particles.farther(next, depth);
+                next = draws.end;
+                self.particles
+                    .draw(rpass, particles, draws, forward, samples)
+            });
     }
 
     fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, sprites: &SpriteBatch) {

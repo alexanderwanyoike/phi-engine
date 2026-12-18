@@ -126,22 +126,30 @@ impl ParticlePass {
         Ok(batch)
     }
 
+    /// Draws the given draws of the batch, and tells if the range has a draw.
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         batch: &ParticleBatch,
+        draws: std::ops::Range<usize>,
         forward: Option<&wgpu::BindGroup>,
         samples: Msaa,
-    ) {
-        if batch.is_empty() {
-            return;
+    ) -> bool {
+        if draws.is_empty() {
+            return false;
         }
         rpass.set_bind_group(0, &self.view, &[]);
         if let Some(forward) = forward {
             rpass.set_bind_group(1, forward, &[]);
         }
         rpass.set_vertex_buffer(0, self.instances.slice(..));
-        for (slot, draw) in batch.draws.iter().enumerate() {
+        for (slot, draw) in batch
+            .draws
+            .iter()
+            .enumerate()
+            .take(draws.end)
+            .skip(draws.start)
+        {
             let image = match draw.look {
                 ParticleLook::Shape(_) => &self.white,
                 ParticleLook::Image(link, filter) => match self.images.get(link, filter) {
@@ -159,6 +167,7 @@ impl ParticlePass {
             rpass.set_bind_group(3, &self.draw_group, &[offset]);
             rpass.draw(0..6, draw.instances.clone());
         }
+        true
     }
 
     fn write_instances(
