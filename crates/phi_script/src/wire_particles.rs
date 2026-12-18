@@ -1,5 +1,5 @@
 use phi_asset::AssetServer;
-use phi_core::{Entity, World};
+use phi_core::{Entity, EntityHashMap, World};
 use phi_scene::{EmitterStatus, Particles, ParticlesState};
 use serde::Serialize;
 
@@ -63,4 +63,61 @@ fn emitters(
                 .map_or(0, |status| status.count),
         })
         .collect()
+}
+
+/// The particles that the scripts have, by entity.
+pub(crate) type AcceptedParticles = EntityHashMap<WireParticles>;
+
+#[derive(Debug, Serialize)]
+pub struct WireParticlesUpdate {
+    id: i64,
+    /// `None` when the entity no longer has `Particles`.
+    particles: Option<WireParticles>,
+}
+
+pub(crate) struct ParticlesUpdates {
+    pub updates: Vec<WireParticlesUpdate>,
+    /// The particles that the scripts have when they accept the step.
+    pub current: AcceptedParticles,
+}
+
+/// The particles that changed since the scripts last accepted a step. The data of a new entity
+/// has its particles, so a new entity gets no update.
+pub(crate) fn read_particles_updates(
+    world: &World,
+    ids: &EntityHashMap<i64>,
+    accepted: &AcceptedParticles,
+    last_accepted_id: i64,
+) -> ParticlesUpdates {
+    let mut updates = Vec::new();
+    let mut current = AcceptedParticles::default();
+    for (entity, _) in world.query::<Particles>() {
+        let Some(&id) = ids.get(&entity) else {
+            continue;
+        };
+        let Some(particles) = WireParticles::read(world, entity) else {
+            continue;
+        };
+        if id <= last_accepted_id && accepted.get(&entity) != Some(&particles) {
+            updates.push(WireParticlesUpdate {
+                id,
+                particles: Some(particles.clone()),
+            });
+        }
+        current.insert(entity, particles);
+    }
+    for entity in accepted
+        .keys()
+        .filter(|entity| !current.contains_key(entity))
+    {
+        if let Some(&id) = ids.get(entity) {
+            updates.push(WireParticlesUpdate {
+                id,
+                particles: None,
+            });
+        }
+    }
+    // The query has the order of a hash map.
+    updates.sort_by_key(|update| update.id);
+    ParticlesUpdates { updates, current }
 }

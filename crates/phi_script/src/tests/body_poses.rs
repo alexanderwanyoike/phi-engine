@@ -46,6 +46,7 @@ fn step<'a>(
         asset_states: &[],
         animation_models: None,
         animator_updates: Vec::new(),
+        particles_updates: Vec::new(),
         new_entities,
         body_poses,
         physics_events: Vec::new(),
