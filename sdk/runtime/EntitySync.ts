@@ -187,7 +187,6 @@ export class EntitySync {
     });
     if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
-    // Each step passes on the keys that it does not read, and drops the keys that it refused.
     const kept = applyRenderChanges(entity, update, accepted, refused);
     values?.accept(entity, applyPhysicsChanges(entity, update, kept, refused));
   }

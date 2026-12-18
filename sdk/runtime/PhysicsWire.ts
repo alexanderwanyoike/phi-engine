@@ -247,7 +247,7 @@ const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
  * Rust has one character body for 2D and 3D, and the SDK class follows the collider. So a tool
  * that changes only the collider dimension also changes the class of the character body.
  */
-function characterClassIsOld(entity: RuntimeEntity): boolean {
+function characterClassDiffersFromCollider(entity: RuntimeEntity): boolean {
   const { characterBody, collider2d } = entity[engineData];
   return (
     characterBody !== null && characterBody instanceof CharacterBody2D !== (collider2d !== null)
@@ -268,7 +268,7 @@ export function applyPhysicsChanges(
   if (
     !keys.includes('character_body') &&
     wire.character_body !== undefined &&
-    characterClassIsOld(entity)
+    characterClassDiffersFromCollider(entity)
   ) {
     applied.push(...applyWireParts(entity, wire, ['character_body'], physicsParts, refused));
   }
