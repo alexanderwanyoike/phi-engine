@@ -315,16 +315,25 @@ fn sparks_fade_into_fog(_: &str, image: &RgbaImage) -> Option<String> {
 fn a_camera_draws_only_the_particles_on_its_view_layers() {
     compare_cases(
         &[("particles-layers", particle_scene::layer_sparks())],
-        |_, image| {
-            let (portal, default) = (
-                cyan_pixels(image, 0..WIDTH),
-                bright_pixels(image, 0..WIDTH / 2),
-            );
-            (portal > 0 || default < 50).then(|| {
-                format!("{portal} pixels of the portal layer and {default} of the default layer")
-            })
-        },
+        only_default_layer,
     );
+}
+
+#[test]
+fn a_camera_draws_only_the_particles_on_its_view_layers_on_basic() {
+    compare_basic(
+        &[("particles-layers", particle_scene::layer_sparks())],
+        only_default_layer,
+    );
+}
+
+fn only_default_layer(_: &str, image: &RgbaImage) -> Option<String> {
+    let (portal, default) = (
+        cyan_pixels(image, 0..WIDTH),
+        bright_pixels(image, 0..WIDTH / 2),
+    );
+    (portal > 0 || default < 50)
+        .then(|| format!("{portal} pixels of the portal layer and {default} of the default layer"))
 }
 
 #[test]
