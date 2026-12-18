@@ -688,6 +688,20 @@ mod tests {
     }
 
     #[test]
+    fn the_particles_run_after_the_clips_and_before_the_render_extract() {
+        let project = LoadedProject::load(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
+        )
+        .unwrap();
+        let app = project.build_app(true).unwrap();
+        let plugins = app.registered_plugins();
+        let position = |name: &str| plugins.iter().position(|plugin| *plugin == name);
+        let particles = position("phi_particles").expect("the app has the particles plugin");
+        assert!(position("phi_animation") < Some(particles));
+        assert!(Some(particles) < position("phi_render"));
+    }
+
+    #[test]
     fn a_desktop_app_accepts_the_basic_rendering_level() {
         let project = LoadedProject::load(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lampwarden"),
