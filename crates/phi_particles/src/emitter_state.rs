@@ -60,9 +60,8 @@ impl EmitterState {
         }
     }
 
-    /// Forces in the space of the positions. The origin and the axis of a world emitter follow
-    /// its transform, and its gravity stays a world vector, as in Godot. A 2D emitter turns
-    /// around Z and has no gravity on Z.
+    /// Forces in the space of the positions. `docs/ARCHITECTURE.md` (Particles) gives the rules
+    /// for each space and for 2D.
     fn forces(&self, pose: &EmitterPose) -> ParticleForces {
         let (axis, gravity) = if pose.flat {
             (Vec3::Z, self.desc.gravity.with_z(0.0))

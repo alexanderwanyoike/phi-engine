@@ -1,7 +1,6 @@
 //! The samplers copy the emission shapes of Godot 4.5 `scene/3d/cpu_particles_3d.cpp` (MIT,
-//! Copyright (c) 2014-present Godot Engine contributors). The ring has no height and no cone.
-//! Godot lerps the sphere from its centre, so Phi takes the cube root for a uniform ball, and
-//! the square root for a uniform disc in 2D.
+//! Copyright (c) 2014-present Godot Engine contributors). `docs/ARCHITECTURE.md` (Particles)
+//! gives the changes from Godot.
 
 use std::f32::consts::TAU;
 

@@ -26,7 +26,6 @@ impl From<GlobalTransform3D> for EmitterPose {
     }
 }
 
-/// The 2D `z` is a draw order, not a place, so the particles stay at a `z` of 0.
 impl From<GlobalTransform2D> for EmitterPose {
     fn from(global: GlobalTransform2D) -> Self {
         let matrix = global.affine.matrix2;

@@ -4,11 +4,7 @@ use phi_core::Vec3;
 ///
 /// The update order (the force changes the velocity, then the velocity moves the position)
 /// copies Godot 4.5 `scene/3d/cpu_particles_3d.cpp` (MIT, Copyright (c) 2014-present Godot
-/// Engine contributors).
-///
-/// Godot turns tangential acceleration around gravity and takes a fixed speed away for damping.
-/// Here it turns around `axis`, so sparks spiral with no gravity, and `drag` is exponential, so
-/// the step rate does not change the result.
+/// Engine contributors). `docs/ARCHITECTURE.md` (Particles) gives the changes from Godot.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ParticleForces {
     pub(crate) gravity: Vec3,
