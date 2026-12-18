@@ -10,9 +10,9 @@ use super::nearest_name::nearest_name;
 pub struct EffectFieldError {
     path: String,
     message: String,
-    /// The unknown key of an object. `serde_path_to_error` puts it in the path when it reads the
-    /// object, but not when serde reads a buffered value such as a tagged enum.
-    unknown_key: Option<String>,
+    /// The error comes from a key that `EffectKey` read, so the path ends with that key. A key
+    /// that serde reads from a buffered value, such as a tagged enum, is not in the path.
+    key_in_path: bool,
 }
 
 impl EffectFieldError {
@@ -20,17 +20,16 @@ impl EffectFieldError {
         Self {
             path: path.into(),
             message: message.into(),
-            unknown_key: None,
+            key_in_path: false,
         }
     }
 
     /// Gives the path of the serde error, which serde does not know when it makes the error.
     pub(crate) fn at(self, path: &Path) -> Self {
-        let ends_with_key = match (path.iter().next_back(), &self.unknown_key) {
-            (Some(Segment::Map { key }), Some(unknown)) => key == unknown,
-            _ => false,
-        };
-        let keep = path.iter().len() - usize::from(ends_with_key);
+        let keep = path
+            .iter()
+            .len()
+            .saturating_sub(usize::from(self.key_in_path));
         let mut text = String::new();
         for segment in path.iter().take(keep) {
             if !text.is_empty() && !matches!(segment, Segment::Seq { .. }) {
@@ -39,6 +38,13 @@ impl EffectFieldError {
             text.push_str(&segment.to_string());
         }
         Self { path: text, ..self }
+    }
+
+    pub(crate) fn with_key_in_path(self) -> Self {
+        Self {
+            key_in_path: true,
+            ..self
+        }
     }
 }
 
@@ -65,10 +71,7 @@ impl de::Error for EffectFieldError {
             None if expected.is_empty() => "Remove it.".to_owned(),
             None => format!("Use one of {}.", quoted(expected)),
         };
-        Self {
-            unknown_key: Some(field.to_owned()),
-            ..Self::new("", format!("unknown field \"{field}\". {hint}"))
-        }
+        Self::new("", format!("unknown field \"{field}\". {hint}"))
     }
 }
 

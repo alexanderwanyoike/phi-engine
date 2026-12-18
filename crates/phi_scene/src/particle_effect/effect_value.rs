@@ -6,6 +6,7 @@ use serde::de::{
 use serde::forward_to_deserialize_any;
 use serde_json::Value;
 
+use super::effect_key::EffectKey;
 use super::EffectFieldError;
 
 /// Reads a JSON value with `EffectFieldError` as the error type.
@@ -50,7 +51,7 @@ impl<'de> de::Deserializer<'de> for EffectValue<'de> {
                 let mut fields = MapDeserializer::new(
                     fields
                         .iter()
-                        .map(|(key, value)| (key.as_str(), EffectValue(value))),
+                        .map(|(key, value)| (EffectKey(key), EffectValue(value))),
                 );
                 let value = visitor.visit_map(&mut fields)?;
                 fields.end()?;
