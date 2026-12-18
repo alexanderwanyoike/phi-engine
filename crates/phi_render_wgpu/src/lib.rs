@@ -177,6 +177,8 @@ mod spot_shadow;
 mod sun_projection;
 
 #[cfg(test)]
+mod particle_batch_tests;
+#[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]
 mod sun_cascade_tests;
