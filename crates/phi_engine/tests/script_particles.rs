@@ -8,6 +8,7 @@ use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Color, Entity, Name};
 use phi_engine::LoadedProject;
 use phi_particles::ParticleWorld;
+use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{EmitterPatch, Particles, ParticlesState};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
@@ -20,6 +21,8 @@ const RIFT_SPARKS: &str = "assets/effects/rift-sparks.vfx";
 const WRAITH_INK: &str = "assets/effects/wraith-ink.vfx";
 
 const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
+
+const INK_IMAGE: &str = "assets/images/ink.png";
 
 fn rift_sparks() -> Value {
     json!({ "emitters": [{
@@ -40,6 +43,17 @@ fn wraith_ink() -> Value {
 
 fn hit_burst() -> Value {
     json!({ "emitters": [{ "name": "shards", "lifetime": 1 }] })
+}
+
+fn ink_image() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([40, 20, 60, 255]))
+        .write_to(
+            &mut std::io::Cursor::new(&mut bytes),
+            image::ImageFormat::Png,
+        )
+        .unwrap();
+    bytes
 }
 
 /// The game with one entity for each `(name, effect, components)`. Each entity plays its
@@ -75,6 +89,7 @@ fn start(entities: &[(&str, &str, &[&str])]) -> App {
             .insert(path, effect.to_string().into_bytes())
             .unwrap();
     }
+    reader.insert(INK_IMAGE, ink_image()).unwrap();
     LoadedProject::from_sources(
         "[project]\nname = 'Script particles'\n",
         BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
@@ -214,4 +229,69 @@ fn wrong_particles_calls_throw_at_the_call() {
     app.step_frames(1, DT);
     assert_eq!(script_error(&app), None);
     assert!(particles(&app, "Wraith").emitters.is_empty());
+}
+
+#[test]
+fn a_script_and_an_agent_make_the_same_particles_changes() {
+    let mut scripted = start(&[("Wraith", WRAITH_INK, &["InkTwin"])]);
+    scripted.step_frames(2, DT);
+    assert_eq!(script_error(&scripted), None);
+
+    let mut driven = start(&[("Wraith", WRAITH_INK, &[])]);
+    let id = named(&driven, "Wraith").to_u64();
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(folder.path()));
+    let calls = [
+        (
+            "particles.set",
+            json!({ "id": id, "tint": [1, 0.5, 0.25, 1] }),
+        ),
+        (
+            "particles.set_emitter",
+            json!({ "id": id, "emitter": "plume", "set": every_field() }),
+        ),
+        (
+            "particles.set_emitter",
+            json!({ "id": id, "emitter": "trail", "set": { "emitting": true } }),
+        ),
+        (
+            "particles.burst",
+            json!({ "id": id, "emitter": "trail", "count": 3 }),
+        ),
+    ];
+    for (method, params) in calls {
+        rpc.dispatch(&mut driven, method, params)
+            .unwrap_or_else(|error| panic!("{method}: {error}"));
+    }
+    driven.step_frames(2, DT);
+    assert_eq!(script_error(&driven), None);
+
+    // The handle of the linked image is not in the file form, so the test compares that form.
+    let plume = serde_json::to_value(&particles(&scripted, "Wraith").emitters["plume"]).unwrap();
+    assert_eq!(plume, serde_json::to_value(patch(every_field())).unwrap());
+    assert_eq!(particles(&scripted, "Wraith"), particles(&driven, "Wraith"));
+    assert_eq!(counts(&scripted, "Wraith"), counts(&driven, "Wraith"));
+    assert!(counts(&driven, "Wraith").iter().all(|count| *count > 0));
+}
+
+/// The values of the InkTwin script, in the form of an effect file.
+fn every_field() -> Value {
+    json!({
+        "max": 512, "rate": 30, "rate_per_unit": 2, "bursts": [{ "time": 0, "count": 4 }],
+        "duration": 2, "loop": true, "prewarm": 0, "lifetime": [0.4, 0.6],
+        "emission_shape": { "kind": "ring", "radius": 0.5, "thickness": 0.1 },
+        "axis": [0, 0, 1], "direction": [0, 1, 0], "spread_degrees": 20, "speed": 1,
+        "inherit_velocity": 0.5, "gravity": [0, -2, 0], "drag": 0.25,
+        "radial_acceleration": 1, "tangential_acceleration": -1,
+        "size": { "start": [0.1, 0.2], "curve": [[0, 1], [1, 0]] },
+        "rotation_degrees": [0, 360], "spin_degrees": 90,
+        "color": [[0, [2, 1, 0.5, 1]], [1, [0, 0, 0, 0]]], "alpha": [[0, 1], [1, 0]],
+        "emissive": 2, "draw": { "kind": "velocity", "stretch": 0.5 }, "image": INK_IMAGE,
+        "filter": "pixelated",
+        "flipbook": {
+            "columns": 2, "rows": 2, "frames": 3, "fps": 12, "start_frame": 1,
+            "random_start": true,
+        },
+        "blend": "alpha", "space": "world", "soft_distance": 0.25,
+    })
 }
