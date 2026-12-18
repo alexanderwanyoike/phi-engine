@@ -1,6 +1,6 @@
 use glam::Affine3A;
 use phi_core::{Color, Entity};
-use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect};
+use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect, ParticlesState};
 
 use crate::emitter_pose::EmitterPose;
 use crate::{EmitterState, ParticleRng};
@@ -86,6 +86,18 @@ impl EffectInstance {
             for _ in 0..steps as u32 {
                 emitter.step(prewarm / steps, true, 0, &self.pose);
             }
+        }
+    }
+
+    pub(crate) fn state(&self, playing: bool) -> ParticlesState {
+        let finished = self
+            .emitters
+            .iter()
+            .all(|emitter| !emitter.can_spawn(playing) && emitter.store().is_empty());
+        ParticlesState {
+            playing,
+            finished,
+            emitters: self.emitters.iter().map(EmitterState::status).collect(),
         }
     }
 

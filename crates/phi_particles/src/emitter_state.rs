@@ -1,5 +1,5 @@
 use phi_core::{Color, Vec3};
-use phi_scene::{EmitterDesc, ParticleInstance, ParticleSpace};
+use phi_scene::{EmitterDesc, EmitterStatus, ParticleInstance, ParticleSpace};
 
 use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
@@ -75,6 +75,20 @@ impl EmitterState {
                 ],
                 ..ParticleInstance::default()
             });
+        }
+    }
+
+    /// The emitter can spawn again when the effect plays, it emits and its duration did not
+    /// end.
+    pub(crate) fn can_spawn(&self, playing: bool) -> bool {
+        playing && self.desc.emitting && !self.clock.ended()
+    }
+
+    pub(crate) fn status(&self) -> EmitterStatus {
+        EmitterStatus {
+            name: self.desc.name.clone(),
+            emitting: self.desc.emitting,
+            count: u32::try_from(self.store.len()).expect("a store holds at most 16384 particles"),
         }
     }
 

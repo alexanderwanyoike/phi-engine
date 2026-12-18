@@ -17,6 +17,11 @@ pub(crate) struct ClockStep {
 }
 
 impl EmitterClock {
+    /// A duration with no loop ended, so the clock gives no more active time.
+    pub(crate) fn ended(&self) -> bool {
+        self.ended
+    }
+
     /// A burst fires in the step that starts at or passes its time. So a burst at time 0 fires
     /// in the first step of each cycle, and no burst fires twice.
     pub(crate) fn advance(

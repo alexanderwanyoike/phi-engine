@@ -59,6 +59,7 @@ pub(crate) fn simulate_particles(world: &mut World) {
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, pose(world, entity));
             instance.write_draws(entity, tint, &mut draws);
+            world.insert_component(entity, instance.state(playing));
         }
     }
     world.insert_resource(particle_world);
