@@ -14,7 +14,7 @@ export interface BodyOptions {
   lockRotation?: boolean;
 }
 
-const OptionFields = Object.keys({
+export const bodyOptionFields = Object.keys({
   kind: true,
   linearDamping: true,
   angularDamping: true,
@@ -68,7 +68,7 @@ export class Body {
   #angularVelocity = Vector3.Zero.clone();
 
   constructor(init?: BodyOptions) {
-    checkOptions('Body', init, OptionFields, "{ kind: 'dynamic' }");
+    checkOptions('Body', init, bodyOptionFields, "{ kind: 'dynamic' }");
     this.kind = init?.kind ?? 'static';
     this.linearDamping = init?.linearDamping ?? this.#linearDamping;
     this.angularDamping = init?.angularDamping ?? this.#angularDamping;

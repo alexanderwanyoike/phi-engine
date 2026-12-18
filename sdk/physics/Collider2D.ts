@@ -11,7 +11,7 @@ export interface Collider2DOptions extends ColliderOptions {
   offset?: Readonly<Vector2>;
 }
 
-const OptionFields = Object.keys({
+export const collider2dOptionFields = Object.keys({
   sensor: true,
   friction: true,
   restitution: true,
@@ -102,7 +102,7 @@ export class Collider2D {
   public contactEvents: boolean;
 
   constructor(init?: Collider2DOptions) {
-    checkOptions('Collider2D', init, OptionFields, '{ sensor: true }');
+    checkOptions('Collider2D', init, collider2dOptionFields, '{ sensor: true }');
     if (init?.shape) this.shape = init.shape;
     if (init?.offset) this.offset = init.offset;
     this.sensor = init?.sensor ?? false;

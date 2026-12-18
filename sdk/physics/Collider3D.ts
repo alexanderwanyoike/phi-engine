@@ -11,7 +11,7 @@ export interface Collider3DOptions extends ColliderOptions {
   offset?: Readonly<Vector3>;
 }
 
-const OptionFields = Object.keys({
+export const collider3dOptionFields = Object.keys({
   sensor: true,
   friction: true,
   restitution: true,
@@ -94,7 +94,7 @@ export class Collider3D {
   public contactEvents: boolean;
 
   constructor(init?: Collider3DOptions) {
-    checkOptions('Collider3D', init, OptionFields, '{ sensor: true }');
+    checkOptions('Collider3D', init, collider3dOptionFields, '{ sensor: true }');
     if (init?.shape) this.shape = init.shape;
     if (init?.offset) this.offset = init.offset;
     this.sensor = init?.sensor ?? false;

@@ -143,46 +143,55 @@ function makeCharacter3D(entity: RuntimeEntity, options: CharacterBodyOptions): 
   return body;
 }
 
+function bodyFromWire(b: WireBody): Body {
+  return new Body({
+    kind: b.kind,
+    linearDamping: b.linear_damping,
+    angularDamping: b.angular_damping,
+    gravityScale: b.gravity_scale,
+    ccd: b.ccd,
+    lockRotation: b.lock_rotation,
+  });
+}
+
+function collider2dFromWire(c: NonNullable<WirePhysicsData['collider2d']>): Collider2D {
+  return new Collider2D({
+    ...readCollider(c),
+    shape: readShape2D(c.shape),
+    offset: new Vector2(...c.offset),
+  });
+}
+
+function collider3dFromWire(c: NonNullable<WirePhysicsData['collider3d']>): Collider3D {
+  return new Collider3D({
+    ...readCollider(c),
+    shape: readShape3D(c.shape),
+    offset: new Vector3(...c.offset),
+  });
+}
+
+function characterFromWire(
+  entity: RuntimeEntity,
+  c: WireCharacterBody,
+): CharacterBody2D | CharacterBody3D {
+  const options = {
+    floorMaxAngle: c.floor_max_angle,
+    floorSnapLength: c.floor_snap_length,
+    safeMargin: c.safe_margin,
+    maxStepHeight: c.max_step_height,
+    minStepWidth: c.min_step_width,
+  };
+  return entity[engineData].collider2d
+    ? new CharacterBody2D(options)
+    : makeCharacter3D(entity, options);
+}
+
 export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
   const data = entity[engineData];
-  if (wire.body) {
-    const b = wire.body;
-    data.body = new Body({
-      kind: b.kind,
-      linearDamping: b.linear_damping,
-      angularDamping: b.angular_damping,
-      gravityScale: b.gravity_scale,
-      ccd: b.ccd,
-      lockRotation: b.lock_rotation,
-    });
-  }
-  if (wire.collider2d) {
-    data.collider2d = new Collider2D({
-      ...readCollider(wire.collider2d),
-      shape: readShape2D(wire.collider2d.shape),
-      offset: new Vector2(...wire.collider2d.offset),
-    });
-  }
-  if (wire.collider3d) {
-    data.collider3d = new Collider3D({
-      ...readCollider(wire.collider3d),
-      shape: readShape3D(wire.collider3d.shape),
-      offset: new Vector3(...wire.collider3d.offset),
-    });
-  }
-  if (wire.character_body) {
-    const c = wire.character_body;
-    const options = {
-      floorMaxAngle: c.floor_max_angle,
-      floorSnapLength: c.floor_snap_length,
-      safeMargin: c.safe_margin,
-      maxStepHeight: c.max_step_height,
-      minStepWidth: c.min_step_width,
-    };
-    data.characterBody = data.collider2d
-      ? new CharacterBody2D(options)
-      : makeCharacter3D(entity, options);
-  }
+  if (wire.body) data.body = bodyFromWire(wire.body);
+  if (wire.collider2d) data.collider2d = collider2dFromWire(wire.collider2d);
+  if (wire.collider3d) data.collider3d = collider3dFromWire(wire.collider3d);
+  if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
 }
 
 export function spawnPhysicsData(
