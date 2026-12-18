@@ -37,8 +37,22 @@ impl EmitterState {
         &self.store
     }
 
-    pub(crate) fn step(&mut self, dt: f32) {
+    pub(crate) fn clear(&mut self) {
+        self.store.clear();
+    }
+
+    /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
+    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32) {
         self.store.add_age(dt);
+        if playing && self.desc.emitting {
+            self.emit(dt);
+        }
+        for _ in 0..burst {
+            self.spawn(0.0);
+        }
+    }
+
+    fn emit(&mut self, dt: f32) {
         let clock =
             self.clock
                 .advance(dt, self.desc.duration, self.desc.looping, &self.desc.bursts);

@@ -28,6 +28,12 @@ impl ParticleStore {
         &self.seed
     }
 
+    pub(crate) fn clear(&mut self) {
+        self.age.clear();
+        self.lifetime.clear();
+        self.seed.clear();
+    }
+
     pub(crate) fn push(&mut self, age: f32, lifetime: f32, seed: u32) {
         self.age.push(age);
         self.lifetime.push(lifetime);
