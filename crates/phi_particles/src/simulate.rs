@@ -64,12 +64,12 @@ pub(crate) fn simulate_particles(world: &mut World) {
                 .instances
                 .insert(entity, EffectInstance::new(effect, seed));
         }
-        let actions = world
+        let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)
-            .map(Particles::take_actions)
+            .map(|particles| (particles.take_actions(), particles.take_path_reset()))
             .unwrap_or_default();
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
-            instance.step(dt, playing, &actions, pose(world, entity));
+            instance.step(dt, playing, &actions, path_reset, pose(world, entity));
             instance.write_draws(entity, tint, &mut draws);
             let state = instance.state(playing);
             if state.finished && despawn_when_done {

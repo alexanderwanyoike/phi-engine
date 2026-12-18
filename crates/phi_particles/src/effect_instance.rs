@@ -43,9 +43,11 @@ impl EffectInstance {
         dt: f32,
         playing: bool,
         actions: &[ParticleAction],
+        path_reset: bool,
         pose: EmitterPose,
     ) {
-        let path = EmitterPath::new(self.pose.unwrap_or(pose), pose, dt);
+        let previous = self.pose.filter(|_| !path_reset).unwrap_or(pose);
+        let path = EmitterPath::new(previous, pose, dt);
         self.pose = Some(pose);
         let mut bursts = vec![0_u32; self.emitters.len()];
         for action in actions {
