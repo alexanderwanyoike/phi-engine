@@ -12,7 +12,7 @@ pub(crate) const DRAW_STRIDE: usize = 256;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub(crate) struct ParticleDrawUniform {
-    pub(crate) emissive: f32,
+    emissive: f32,
     /// The `Shape2D` index, or -1 for an image.
     shape: i32,
     _pad: [u32; 2],

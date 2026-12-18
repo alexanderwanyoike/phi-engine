@@ -101,10 +101,10 @@ fn draws_sort_far_to_near_by_the_centre_of_their_emitter() {
     assert_eq!(order, [1, 3, 0, 2]);
     let depths: Vec<_> = batch.draws.iter().map(|draw| draw.depth).collect();
     assert_eq!(depths, [-8.0, -8.0, -5.0, -3.0]);
-    let emissive: Vec<_> = batch
-        .uniforms
-        .iter()
-        .map(|uniform| uniform.emissive)
+    let bytes = batch.uniform_bytes();
+    let emissive: Vec<_> = bytes
+        .chunks_exact(DRAW_STRIDE)
+        .map(|slot| f32::from_le_bytes(slot[..4].try_into().unwrap()))
         .collect();
     assert_eq!(emissive, [2.0, 4.0, 1.0, 3.0]);
 }
