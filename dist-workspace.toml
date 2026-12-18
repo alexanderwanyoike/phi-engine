@@ -29,8 +29,8 @@ github-build-setup = "../release-build-setup.yml"
 github-release = "announce"
 github-attestations = true
 github-attestations-phase = "announce"
-plan-jobs = ["./release-checks", "./web-engine"]
-global-artifacts-jobs = ["./install-test"]
+plan-jobs = ["./web-engine"]
+global-artifacts-jobs = ["./release-checks", "./install-test"]
 publish-jobs = ["./publish-npm"]
 post-announce-jobs = ["./install-smoke"]
 # npm trusted publishing needs id-token on the calling job too.
