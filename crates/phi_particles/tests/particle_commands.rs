@@ -110,3 +110,55 @@ fn a_new_effect_starts_the_effect_again() {
     assert_eq!(emitter.desc().name, "puffs");
     assert_eq!(emitter.store().len(), 2);
 }
+
+#[test]
+fn new_values_after_a_reload_with_other_emitters_start_the_effect_again() {
+    let reader = MemoryReader::default();
+    let first = json!({ "name": "first", "lifetime": 10, "rate": 64 });
+    let second = json!({ "name": "second", "lifetime": 10, "rate": 0 });
+    let file = |emitters: Value| json!({ "emitters": emitters }).to_string().into_bytes();
+    reader
+        .insert(common::EFFECT, file(json!([first, second])))
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader.clone()))
+        .add_plugin(ScenePlugin)
+        .add_plugin(ParticlesPlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let path = AssetPath::new(common::EFFECT).unwrap();
+    server.hold([path.clone()]);
+    server.complete_held().unwrap();
+    let effect = server.load::<ParticleEffect>(common::EFFECT).unwrap();
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Particles::new(effect));
+    app.step_frames(4, STEP);
+    reader
+        .insert(common::EFFECT, file(json!([second, first])))
+        .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(path.file());
+    server.complete_held().unwrap();
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::SetParticleEmitter(Box::new(SetParticleEmitterArgs {
+            id: entity.to_u64(),
+            emitter: "first".to_owned(),
+            set: Some(serde_json::from_value(json!({ "rate": 128 })).unwrap()),
+            reset: false,
+        })),
+    )
+    .unwrap();
+    app.step_frames(1, STEP);
+    let emitters = app
+        .world
+        .get_resource::<ParticleWorld>()
+        .unwrap()
+        .instance(entity)
+        .unwrap()
+        .emitters();
+    let counts: Vec<(&str, usize)> = emitters
+        .iter()
+        .map(|emitter| (emitter.desc().name.as_str(), emitter.store().len()))
+        .collect();
+    assert_eq!(counts, vec![("second", 0), ("first", 2)]);
+}

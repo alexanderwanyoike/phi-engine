@@ -48,9 +48,21 @@ impl EffectInstance {
         }
     }
 
-    /// A new effect or a new seed starts the effect again.
-    pub(crate) fn plays(&self, effect: Handle<ParticleEffect>, seed: u32) -> bool {
-        self.effect == effect && self.seed == seed
+    /// A new effect or a new seed starts the effect again. So does a reload that changes the
+    /// emitter names or their order, because the live emitters pair with the file by index.
+    pub(crate) fn plays(
+        &self,
+        effect: Handle<ParticleEffect>,
+        seed: u32,
+        loaded: Option<&ParticleEffect>,
+    ) -> bool {
+        let same_emitters = loaded.is_none_or(|loaded| {
+            self.emitters
+                .iter()
+                .map(|state| &state.desc().name)
+                .eq(loaded.emitters().iter().map(|desc| &desc.name))
+        });
+        self.effect == effect && self.seed == seed && same_emitters
     }
 
     pub(crate) fn patches(&self) -> &BTreeMap<String, EmitterPatch> {

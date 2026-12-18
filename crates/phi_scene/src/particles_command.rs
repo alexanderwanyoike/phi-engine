@@ -88,18 +88,19 @@ pub(crate) fn set_emitter(
         Some(set) => current.merged(set),
         None => current,
     };
+    // The check needs no image handle, so a refused patch starts no image load.
+    if let Some(file) = file {
+        patch
+            .apply(&file)
+            .check("set")
+            .map_err(|error| ParticlesError::BadPatch(error.to_string()))?;
+    }
     if let Some(image) = args.set.as_ref().and_then(|set| set.image.as_ref()) {
         let path = image.asset_path().to_string();
         let server = world
             .get_resource_mut::<AssetServer>()
             .ok_or_else(|| SceneError::ImageAssetStore(path.clone()))?;
         patch.image_handle = Some(server.load::<Image>(&path)?);
-    }
-    if let Some(file) = file {
-        patch
-            .apply(&file)
-            .check("set")
-            .map_err(|error| ParticlesError::BadPatch(error.to_string()))?;
     }
     let emitters = &mut particles_of(world, args.id)?.emitters;
     if patch == EmitterPatch::default() {
