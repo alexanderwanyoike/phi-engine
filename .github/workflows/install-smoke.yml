@@ -1,0 +1,78 @@
+name: Install smoke test
+
+# Runs after the GitHub release appears, with the real install command and the SDK from npm.
+# It cannot stop the release. A failure tells the owner at once (docs/RELEASING.md).
+on:
+  workflow_call:
+    inputs:
+      # dist gives its plan to each custom job. The smoke job reads it.
+      plan:
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }})
+    # latest/download never gives a prerelease, and npm gets no prerelease.
+    if: ${{ !fromJson(inputs.plan).announcement_is_prerelease }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # The packages in the template lockfiles need Node.js 20.19 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install phi and Bun on Linux or macOS
+        if: runner.os != 'Windows'
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
+          curl -fsSL https://bun.com/install | bash
+          echo "$HOME/.phi/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - name: Install phi and Bun on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 gave exit code $LASTEXITCODE." }
+          powershell -c "irm bun.sh/install.ps1|iex"
+          if ($LASTEXITCODE -ne 0) { throw "The Bun installer gave exit code $LASTEXITCODE." }
+          "$env:LOCALAPPDATA\Phi\bin" >> $env:GITHUB_PATH
+          "$HOME\.bun\bin" >> $env:GITHUB_PATH
+      - name: phi --version gives the tag version
+        shell: bash
+        run: |
+          expected="phi ${GITHUB_REF_NAME#v}"
+          actual="$(phi --version)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::phi --version gives '$actual', not '$expected'."
+            exit 1
+          fi
+      - name: Make a project with the SDK from npm and build it for the web
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          phi new smoke-game
+          cd smoke-game
+          # The template lockfile has an older SDK, so the project gets the released SDK from npm.
+          node -e '
+            const fs = require("node:fs");
+            const manifest = require("./package.json");
+            delete manifest.dependencies["phi-engine"];
+            fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
+          yarn install --frozen-lockfile
+          yarn add "phi-engine@$version"
+          installed="$(node -p 'require("./node_modules/phi-engine/package.json").version')"
+          if [ "$installed" != "$version" ]; then
+            echo "::error::The project has phi-engine $installed, not $version."
+            exit 1
+          fi
+          phi build --web . --out web
