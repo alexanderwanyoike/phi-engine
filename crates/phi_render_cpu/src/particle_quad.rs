@@ -115,7 +115,7 @@ pub(crate) fn blend_quad(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{cell::Cell, sync::Arc};
 
     use phi_scene::ImageRegion;
 
@@ -146,5 +146,76 @@ mod tests {
         let look = QuadLook::Image(&region, ImageFilter::Smooth);
         let color = look.sample(Vec2::ZERO, 0.5);
         assert!((color.x - 0.5).abs() < 1e-4, "{color}");
+    }
+
+    const SHAPE: QuadDraw<'static> = QuadDraw {
+        look: QuadLook::Shape(Shape2D::Quad),
+        blend: ParticleBlend::Add,
+        fog_color: Vec3::ZERO,
+    };
+
+    fn quad(centre: Vec2, half: f32) -> ParticleQuad {
+        ParticleQuad {
+            centre,
+            half,
+            rotation: 0.0,
+            color: Vec4::ONE,
+            fog: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_particle_half_off_screen_draws_only_its_part_on_screen() {
+        let mut scene = HdrImage::new(8, 8).unwrap();
+        blend_quad(
+            &mut scene,
+            &quad(Vec2::new(-4.0, 4.0), 8.0),
+            &SHAPE,
+            |_, _| true,
+        );
+        assert_eq!(scene.at(0, 4), Vec3::ONE);
+        assert_eq!(scene.at(4, 4), Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_huge_particle_visits_each_scene_pixel_once() {
+        let region = half_white();
+        let draw = QuadDraw {
+            look: QuadLook::Image(&region, ImageFilter::Smooth),
+            blend: ParticleBlend::Add,
+            fog_color: Vec3::ZERO,
+        };
+        let mut scene = HdrImage::new(8, 8).unwrap();
+        let visits = Cell::new(0);
+        let visible = |_, _| {
+            visits.set(visits.get() + 1);
+            true
+        };
+        blend_quad(
+            &mut scene,
+            &quad(Vec2::splat(4.0), f32::MAX),
+            &draw,
+            visible,
+        );
+        assert_eq!(visits.get(), 64);
+        assert!(scene.at(4, 4).is_finite());
+    }
+
+    #[test]
+    fn a_particle_with_a_centre_or_size_that_is_not_finite_draws_nothing() {
+        let bad = [
+            quad(Vec2::new(f32::NAN, 4.0), 2.0),
+            quad(Vec2::new(4.0, f32::INFINITY), 2.0),
+            quad(Vec2::splat(f32::NEG_INFINITY), 2.0),
+            quad(Vec2::splat(4.0), f32::NAN),
+            quad(Vec2::splat(4.0), f32::INFINITY),
+        ];
+        let mut scene = HdrImage::new(8, 8).unwrap();
+        for particle in &bad {
+            blend_quad(&mut scene, particle, &SHAPE, |_, _| {
+                panic!("no pixel to test")
+            });
+        }
+        assert_eq!(scene.at(4, 4), Vec3::ZERO);
     }
 }
