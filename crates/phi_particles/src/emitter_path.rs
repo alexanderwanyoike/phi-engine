@@ -110,3 +110,41 @@ fn scale_rotation(transform: Affine3A) -> Option<(Vec3, Quat)> {
 /// The error of a scale and a rotation that give the transform again, for each unit of its
 /// largest value.
 const ROUND_TRIP: f32 = 1e-4;
+
+#[cfg(test)]
+mod tests {
+    use glam::{Affine3A, Mat3, Vec3};
+
+    use super::EmitterPath;
+    use crate::emitter_pose::EmitterPose;
+
+    /// A scale of 1000 on x and 0.001 on y, with a small shear of z along y. The shear is
+    /// small next to the largest value, so only a check of each axis against its own length
+    /// finds it. The end of the path must be the current transform on each axis.
+    #[test]
+    fn the_end_of_the_path_keeps_a_shear_on_a_small_axis() {
+        let current = Affine3A::from_mat3(Mat3::from_cols(
+            Vec3::new(1000.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.001, 0.0),
+            Vec3::new(0.0, 0.0005, 1.0),
+        ));
+        let pose = |transform| EmitterPose {
+            transform,
+            flat: false,
+            z: 0.0,
+        };
+        let previous = Affine3A::from_translation(Vec3::new(0.0, 0.0, -4.0)) * current;
+        let path = EmitterPath::new(pose(previous), pose(current), 1.0 / 64.0);
+        let end = path.at_age(0.0).transform.matrix3;
+        for (end, current) in [
+            (end.x_axis, current.matrix3.x_axis),
+            (end.y_axis, current.matrix3.y_axis),
+            (end.z_axis, current.matrix3.z_axis),
+        ] {
+            assert!(
+                (end - current).length() <= current.length() * 1e-4,
+                "{end} is not {current}"
+            );
+        }
+    }
+}
