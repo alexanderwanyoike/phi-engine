@@ -1,10 +1,23 @@
 use phi_core::{Entity, Vec3};
-use phi_render::ParticleFrame;
+use phi_render::{Camera3DDesc, ParticleFrame};
 use phi_scene::{
     LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleLook, ParticlePlace, Shape2D,
 };
 
 use crate::particle_batch::{ParticleBatch, ParticleBatchDraw, DRAW_STRIDE};
+
+/// A camera at z = 5 that looks along -z, so a view depth is the z of the world point minus 5.
+fn camera() -> Camera3DDesc {
+    Camera3DDesc {
+        position: Vec3::new(0.0, 0.0, 5.0),
+        target: Vec3::ZERO,
+        up: Vec3::Y,
+        fov_y_degrees: 60.0,
+        near: 0.1,
+        far: 100.0,
+        layer_mask: LayerMask::ALL,
+    }
+}
 
 fn draw(entity: u64, emitter: u16, instances: std::ops::Range<u32>) -> ParticleDraw {
     ParticleDraw {
@@ -32,7 +45,7 @@ fn frame(draws: Vec<ParticleDraw>) -> ParticleFrame {
 #[test]
 fn each_emitter_is_one_draw_over_its_instances() {
     let frame = frame(vec![draw(1, 0, 0..5), draw(1, 1, 5..6), draw(2, 0, 6..30)]);
-    let batch = ParticleBatch::new(&frame, LayerMask::ALL);
+    let batch = ParticleBatch::new(&frame, &camera());
     let draws: Vec<_> = batch
         .draws
         .iter()
@@ -56,9 +69,55 @@ fn each_draw_uniform_starts_at_a_webgl2_offset() {
         wgpu::Limits::downlevel_webgl2_defaults().min_uniform_buffer_offset_alignment
     );
     let frame = frame(vec![draw(1, 0, 0..1), draw(1, 1, 1..2)]);
-    let bytes = ParticleBatch::new(&frame, LayerMask::ALL).uniform_bytes();
+    let bytes = ParticleBatch::new(&frame, &camera()).uniform_bytes();
     assert_eq!(bytes.len(), 2 * DRAW_STRIDE);
     let emissive =
         |slot: usize| f32::from_le_bytes(bytes[slot * DRAW_STRIDE..][..4].try_into().unwrap());
     assert_eq!((emissive(0), emissive(1)), (1.0, 2.0));
+}
+
+fn at_z(mut draw: ParticleDraw, z: f32) -> ParticleDraw {
+    draw.place = ParticlePlace::ThreeD {
+        centre: Vec3::new(1.0, 2.0, z),
+    };
+    draw
+}
+
+#[test]
+fn draws_sort_far_to_near_by_the_centre_of_their_emitter() {
+    let frame = frame(vec![
+        at_z(draw(1, 0, 0..1), 0.0),
+        at_z(draw(2, 1, 1..2), -3.0),
+        at_z(draw(3, 2, 2..3), 2.0),
+        at_z(draw(4, 3, 3..4), -3.0),
+    ]);
+    let batch = ParticleBatch::new(&frame, &camera());
+    let order: Vec<_> = batch
+        .draws
+        .iter()
+        .map(|draw| draw.instances.start)
+        .collect();
+    assert_eq!(order, [1, 3, 0, 2]);
+    let depths: Vec<_> = batch.draws.iter().map(|draw| draw.depth).collect();
+    assert_eq!(depths, [-8.0, -8.0, -5.0, -3.0]);
+    let emissive: Vec<_> = batch
+        .uniforms
+        .iter()
+        .map(|uniform| uniform.emissive)
+        .collect();
+    assert_eq!(emissive, [2.0, 4.0, 1.0, 3.0]);
+}
+
+#[test]
+fn farther_gives_the_next_draws_behind_a_view_depth() {
+    let frame = frame(vec![
+        at_z(draw(1, 0, 0..1), -3.0),
+        at_z(draw(2, 0, 1..2), 0.0),
+        at_z(draw(3, 0, 2..3), 2.0),
+    ]);
+    let batch = ParticleBatch::new(&frame, &camera());
+    assert_eq!(batch.farther(0, -9.0), 0..0);
+    assert_eq!(batch.farther(0, -5.0), 0..1);
+    assert_eq!(batch.farther(1, -6.0), 1..1);
+    assert_eq!(batch.farther(1, f32::INFINITY), 1..3);
 }
