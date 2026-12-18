@@ -74,6 +74,21 @@ fn particles<'a>(app: &'a App, name: &str) -> &'a Particles {
     app.world.get_component::<Particles>(entity).unwrap()
 }
 
+/// The names of the entities that the scripts spawned, in spawn order, as JSON.
+fn reports(app: &App) -> Vec<Value> {
+    let mut found: Vec<(u64, Value)> = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .filter_map(|(entity, name)| {
+            let report = serde_json::from_str(&name.0).ok()?;
+            Some((entity.to_u64(), report))
+        })
+        .collect();
+    found.sort_by_key(|(id, _)| *id);
+    found.into_iter().map(|(_, report)| report).collect()
+}
+
 fn script_error(app: &App) -> Option<String> {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     runtime.first_error().map(str::to_owned)
@@ -87,4 +102,25 @@ fn script_stops_and_plays_rift_sparks() {
     assert!(!particles(&app, "Gate").playing, "the gate closes");
     app.step_frames(1, DT);
     assert!(particles(&app, "Gate").playing, "the gate opens");
+}
+
+#[test]
+fn particles_getters_read_the_state_from_the_start_of_the_phase() {
+    let mut app = start(&[("Gate", RIFT_SPARKS, &["SparkProbe"])]);
+    app.step_frames(3, DT);
+    assert_eq!(script_error(&app), None);
+    let state = |playing: bool, count: u32| {
+        json!({
+            "effect": RIFT_SPARKS, "playing": playing, "finished": false,
+            "tint": [1, 1, 1, 1], "name": "sparks", "emitting": true, "count": count,
+        })
+    };
+    assert_eq!(
+        reports(&app),
+        vec![
+            json!({ "update": 1, "before": state(true, 0), "after": state(true, 0) }),
+            json!({ "update": 2, "before": state(true, 10), "after": state(true, 10) }),
+            json!({ "update": 3, "before": state(false, 10), "after": state(false, 10) }),
+        ]
+    );
 }
