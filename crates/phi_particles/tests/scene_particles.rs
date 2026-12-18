@@ -120,3 +120,41 @@ fn an_unknown_emitter_in_a_scene_patch_is_an_error_in_the_log_and_the_state() {
     assert_eq!(log.matches(&message).count(), 1, "{log}");
     assert_eq!(emitter(&app, entities[0]).store().len(), 2);
 }
+
+#[test]
+fn a_patch_with_a_bad_value_is_an_error_and_the_emitter_keeps_its_file_values() {
+    let (mut app, entities) = scene_app_with_entities(vec![json!({
+        "name": "RiftSparks",
+        "particles": { "effect": EFFECT, "seed": 7, "emitters": { "sparks": { "rate": -4 } } }
+    })]);
+    app.step_frames(2, STEP);
+    let message = format!(
+        "RiftSparks (entity {}): particles.emitters.sparks.rate: needs a value of 0 or more. It got -4.",
+        entities[0].to_u64()
+    );
+    let state = app
+        .world
+        .get_component::<ParticlesState>(entities[0])
+        .unwrap();
+    assert_eq!(state.error.as_deref(), Some(message.as_str()));
+    assert_eq!(emitter(&app, entities[0]).desc().rate, 64.0);
+}
+
+#[test]
+fn a_patch_that_breaks_a_rule_between_fields_is_an_error() {
+    let (mut app, entities) = scene_app(&[json!({
+        "effect": EFFECT,
+        "emitters": { "sparks": { "loop": true } }
+    })]);
+    app.step_frames(1, STEP);
+    let message = format!(
+        "entity {}: particles.emitters.sparks.loop: needs a duration.",
+        entities[0].to_u64()
+    );
+    let state = app
+        .world
+        .get_component::<ParticlesState>(entities[0])
+        .unwrap();
+    assert_eq!(state.error.as_deref(), Some(message.as_str()));
+    assert!(!emitter(&app, entities[0]).desc().looping);
+}
