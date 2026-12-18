@@ -1,7 +1,11 @@
 import type { EffectPath } from '../assets/EffectPath';
+import { Color } from '../math/Color';
 import type { ParticlesWire } from '../runtime/ParticlesWire';
-import { createParticles, particlesKey, updateParticles } from '../runtime/internal';
+import { createEmitter, createParticles, particlesKey, updateParticles } from '../runtime/internal';
 import type { Entity } from '../scene/Entity';
+import type { EmitterHost } from './EmitterHost';
+import type { EmitterName } from './EmitterName';
+import { ParticleEmitter } from './ParticleEmitter';
 import type { ParticlesBus } from './ParticlesBus';
 import type { ParticlesKey } from './ParticlesKey';
 
@@ -12,12 +16,21 @@ import type { ParticlesKey } from './ParticlesKey';
 export class Particles<E extends EffectPath = EffectPath> {
   #state: ParticlesWire;
 
+  readonly #emitters = new Map<string, ParticleEmitter>();
+
+  readonly #host: EmitterHost;
+
   private constructor(
     private readonly owner: Entity,
     state: ParticlesWire,
     private readonly bus: ParticlesBus,
   ) {
     this.#state = state;
+    this.#host = {
+      owner,
+      bus,
+      status: (name) => this.#state.emitters.find((emitter) => emitter.name === name),
+    };
   }
 
   /** Gives the typed particles key for the effect path. */
@@ -48,6 +61,22 @@ export class Particles<E extends EffectPath = EffectPath> {
   /** True when no emitter can spawn again and no particle lives. */
   get finished(): boolean {
     return this.#state.finished;
+  }
+
+  /** Multiplies the colour of each particle. */
+  get tint(): Color {
+    const [r, g, b, a] = this.#state.tint;
+    return Object.freeze(new Color(r, g, b, a));
+  }
+
+  /** Gives the emitter with the name from the effect file. */
+  emitter(name: EmitterName<E>): ParticleEmitter {
+    let emitter = this.#emitters.get(name);
+    if (!emitter) {
+      emitter = ParticleEmitter[createEmitter](name, this.#host);
+      this.#emitters.set(name, emitter);
+    }
+    return emitter;
   }
 
   /** Lets the emitters spawn. A finished effect starts again. */

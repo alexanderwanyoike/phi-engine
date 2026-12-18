@@ -41,6 +41,7 @@ export const particlesKey = Symbol('particlesKey');
 export const createParticles = Symbol('createParticles');
 export const updateParticles = Symbol('updateParticles');
 export const syncParticles = Symbol('syncParticles');
+export const createEmitter = Symbol('createEmitter');
 
 export const transformOwner = Symbol('transformOwner');
 export const setTransformOwner = Symbol('setTransformOwner');
