@@ -1,7 +1,6 @@
 use phi_asset::Handle;
 use phi_core::Vec3;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::effect_vector::read_optional_vector;
 use super::{
@@ -102,20 +101,82 @@ pub struct EmitterPatch {
 }
 
 impl EmitterPatch {
-    /// This patch with the given values of `other` in place of its values.
+    /// This patch with the given values of `other` in place of its values. A new image also
+    /// takes the image handle of `other`.
     pub fn merged(&self, other: &EmitterPatch) -> EmitterPatch {
-        let (Value::Object(mut fields), Value::Object(given)) = (to_value(self), to_value(other))
-        else {
-            unreachable!("a patch writes a JSON object");
-        };
-        fields.extend(given);
-        let mut merged: EmitterPatch = serde_json::from_value(Value::Object(fields))
-            .expect("the fields of two read patches make a patch");
-        merged.image_handle = if other.image.is_some() {
-            other.image_handle
-        } else {
-            self.image_handle
-        };
+        let EmitterPatch {
+            emitting,
+            max,
+            rate,
+            rate_per_unit,
+            bursts,
+            duration,
+            looping,
+            prewarm,
+            lifetime,
+            emission_shape,
+            axis,
+            direction,
+            spread_degrees,
+            speed,
+            inherit_velocity,
+            gravity,
+            drag,
+            radial_acceleration,
+            tangential_acceleration,
+            size,
+            rotation_degrees,
+            spin_degrees,
+            color,
+            alpha,
+            emissive,
+            draw,
+            image,
+            image_handle,
+            shape,
+            filter,
+            flipbook,
+            blend,
+            space,
+            soft_distance,
+        } = other;
+        let mut merged = self.clone();
+        set_given(&mut merged.emitting, emitting);
+        set_given(&mut merged.max, max);
+        set_given(&mut merged.rate, rate);
+        set_given(&mut merged.rate_per_unit, rate_per_unit);
+        set_given(&mut merged.bursts, bursts);
+        set_given(&mut merged.duration, duration);
+        set_given(&mut merged.looping, looping);
+        set_given(&mut merged.prewarm, prewarm);
+        set_given(&mut merged.lifetime, lifetime);
+        set_given(&mut merged.emission_shape, emission_shape);
+        set_given(&mut merged.axis, axis);
+        set_given(&mut merged.direction, direction);
+        set_given(&mut merged.spread_degrees, spread_degrees);
+        set_given(&mut merged.speed, speed);
+        set_given(&mut merged.inherit_velocity, inherit_velocity);
+        set_given(&mut merged.gravity, gravity);
+        set_given(&mut merged.drag, drag);
+        set_given(&mut merged.radial_acceleration, radial_acceleration);
+        set_given(&mut merged.tangential_acceleration, tangential_acceleration);
+        set_given(&mut merged.size, size);
+        set_given(&mut merged.rotation_degrees, rotation_degrees);
+        set_given(&mut merged.spin_degrees, spin_degrees);
+        set_given(&mut merged.color, color);
+        set_given(&mut merged.alpha, alpha);
+        set_given(&mut merged.emissive, emissive);
+        set_given(&mut merged.draw, draw);
+        set_given(&mut merged.image, image);
+        set_given(&mut merged.shape, shape);
+        set_given(&mut merged.filter, filter);
+        set_given(&mut merged.flipbook, flipbook);
+        set_given(&mut merged.blend, blend);
+        set_given(&mut merged.space, space);
+        set_given(&mut merged.soft_distance, soft_distance);
+        if image.is_some() {
+            merged.image_handle = *image_handle;
+        }
         merged
     }
 
@@ -176,8 +237,4 @@ fn set_given<T: Clone>(field: &mut Option<T>, value: &Option<T>) {
     if value.is_some() {
         field.clone_from(value);
     }
-}
-
-fn to_value(patch: &EmitterPatch) -> Value {
-    serde_json::to_value(patch).expect("a patch writes JSON")
 }
