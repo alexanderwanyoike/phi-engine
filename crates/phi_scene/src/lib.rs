@@ -177,8 +177,8 @@ pub use model_report::{
 pub use particle_action::ParticleAction;
 pub use particle_effect::{
     EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
-    ParticleDraw, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape,
-    ParticleSpace,
+    ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange,
+    ParticleShape, ParticleSpace,
 };
 pub use particles::Particles;
 pub use phi_asset::{ProjectPath, ProjectPathError};

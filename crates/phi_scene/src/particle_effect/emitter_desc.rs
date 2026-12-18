@@ -6,7 +6,8 @@ use super::effect_vector::read_vector;
 use super::field_checks::{at_least, between, field, item, more_than, not_zero, Checked};
 use super::{
     EffectFieldError, EmissionShape, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
-    ParticleDraw, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
+    ParticleDrawKind, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape,
+    ParticleSpace,
 };
 use crate::{Image, ImageFilter, ImagePath};
 
@@ -67,7 +68,7 @@ pub struct EmitterDesc {
     #[serde(default = "default_emissive")]
     pub emissive: f32,
     #[serde(default)]
-    pub draw: ParticleDraw,
+    pub draw: ParticleDrawKind,
     #[serde(default)]
     pub image: Option<ImagePath>,
     /// The loader links `image` and sets this handle.

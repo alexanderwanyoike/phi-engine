@@ -2,8 +2,8 @@
 
 use phi_core::{Color, Vec3};
 use phi_scene::{
-    EmissionShape, ImageFilter, ImagePath, LifeValue, ParticleBlend, ParticleCurve, ParticleDraw,
-    ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
+    EmissionShape, ImageFilter, ImagePath, LifeValue, ParticleBlend, ParticleCurve,
+    ParticleDrawKind, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
 };
 use serde_json::json;
 
@@ -38,7 +38,7 @@ fn an_emitter_with_only_a_name_and_a_lifetime_gets_each_hldd_default() {
     assert_eq!(emitter.color, ParticleGradient::constant(Color::WHITE));
     assert_eq!(emitter.alpha, None);
     assert_eq!(emitter.emissive, 1.0);
-    assert_eq!(emitter.draw, ParticleDraw::Billboard);
+    assert_eq!(emitter.draw, ParticleDrawKind::Billboard);
     assert_eq!(emitter.image, None);
     assert_eq!(emitter.shape(), Some(ParticleShape::Circle));
     assert_eq!(emitter.filter(), ImageFilter::Smooth);
@@ -190,17 +190,17 @@ fn each_emission_shape_reads_its_fields() {
 #[test]
 fn each_draw_kind_reads_and_a_streak_stretches_by_one() {
     for (draw, expected) in [
-        (json!({ "kind": "billboard" }), ParticleDraw::Billboard),
+        (json!({ "kind": "billboard" }), ParticleDrawKind::Billboard),
         (
             json!({ "kind": "velocity" }),
-            ParticleDraw::Velocity { stretch: 1.0 },
+            ParticleDrawKind::Velocity { stretch: 1.0 },
         ),
         (
             json!({ "kind": "velocity", "stretch": 0.5 }),
-            ParticleDraw::Velocity { stretch: 0.5 },
+            ParticleDrawKind::Velocity { stretch: 0.5 },
         ),
-        (json!({ "kind": "flat" }), ParticleDraw::Flat),
-        (json!({ "kind": "ribbon" }), ParticleDraw::Ribbon),
+        (json!({ "kind": "flat" }), ParticleDrawKind::Flat),
+        (json!({ "kind": "ribbon" }), ParticleDrawKind::Ribbon),
     ] {
         assert_eq!(load_emitter(json!({ "draw": draw })).draw, expected);
     }
