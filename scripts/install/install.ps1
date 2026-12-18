@@ -2,6 +2,7 @@
 #
 #   powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 #
+# The installer adds the folder of phi to the user Path. Set PHI_NO_MODIFY_PATH=1 to change nothing.
 # PHI_INSTALL_DIR sets the folder for phi (default %LOCALAPPDATA%\Phi\bin).
 # PHI_DOWNLOAD_URL sets the address of the release files (the tests use a local server).
 
@@ -87,12 +88,39 @@
         }
         Write-Output "phi install: Installed $version in $installDir"
 
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        $onPath = @(($env:Path -split ';') + ($userPath -split ';')) -contains $installDir
-        if (-not $onPath) {
-            Write-Output 'phi install: To use phi, run this command, then open a new terminal:'
-            $quoted = $installDir.Replace("'", "''")
-            Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$quoted;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+        # The raw registry value, as the bun installer reads it, so that an entry such as
+        # %USERPROFILE%\bin keeps its variable. [Environment]::SetEnvironmentVariable expands it.
+        $environment = (Get-Item -LiteralPath 'HKCU:\').OpenSubKey('Environment', $true)
+        try {
+            $userPath = $environment.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
+            $entries = @("$userPath" -split ';' | Where-Object { $_ })
+            $folder = $installDir.TrimEnd('\')
+            $onPath = @(($env:Path -split ';') + $entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
+            if (-not $onPath) {
+                if ($env:PHI_NO_MODIFY_PATH) {
+                    Write-Output 'phi install: To use phi, run this command:'
+                    $quoted = $installDir.Replace("'", "''")
+                    Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$quoted;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+                } else {
+                    $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+                    if ($null -ne $userPath) { $kind = $environment.GetValueKind('Path') }
+                    $environment.SetValue('Path', (@($installDir) + $entries) -join ';', $kind)
+                    # The broadcast of the bun installer tells Explorer to read the user Path again,
+                    # so that a new terminal gets it.
+                    if (-not ('PhiInstall.NativeMethods' -as [Type])) {
+                        Add-Type -Namespace PhiInstall -Name NativeMethods -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+                    }
+                    $result = [UIntPtr]::Zero
+                    $broadcast = [IntPtr]0xffff
+                    $settingChange = 0x1a
+                    $abortIfHung = 2
+                    [PhiInstall.NativeMethods]::SendMessageTimeout($broadcast, $settingChange, [UIntPtr]::Zero, 'Environment', $abortIfHung, 5000, [ref]$result) | Out-Null
+                    Write-Output "phi install: Added $installDir to the user Path."
+                }
+                Write-Output 'phi install: Open a new terminal to use phi.'
+            }
+        } finally {
+            $environment.Close()
         }
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
