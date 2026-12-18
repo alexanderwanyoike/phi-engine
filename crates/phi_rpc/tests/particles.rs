@@ -7,7 +7,7 @@ use phi_core::Color;
 use phi_core::{App, Entity};
 use phi_rpc::INVALID_PARAMS;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{ParticleAction, Particles, ScenePlugin};
+use phi_scene::{patched_emitters, ParticleAction, Particles, ScenePlugin};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/sparks.vfx";
@@ -335,5 +335,26 @@ fn a_new_effect_drops_the_emitter_values_of_the_old_one() {
     assert_eq!(
         test.exported(),
         json!({ "effect": "assets/effects/smoke.vfx" })
+    );
+}
+
+#[test]
+fn particles_set_emitter_loads_a_new_image() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    test.update(
+        "particles.set_emitter",
+        json!({ "id": id, "emitter": "trail", "set": { "image": "assets/images/dot.png" } }),
+    );
+    let server = test.app.world.get_resource::<AssetServer>().unwrap();
+    let effect = server.get(test.particles().effect).unwrap();
+    let (emitters, error) = patched_emitters(&test.app.world, test.entity, &effect);
+    assert_eq!(error, None);
+    let image = emitters[1]
+        .image_handle()
+        .expect("the patch links the image");
+    assert_eq!(
+        server.path(image).map(ToString::to_string),
+        Some("assets/images/dot.png".to_owned())
     );
 }
