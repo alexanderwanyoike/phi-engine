@@ -456,3 +456,18 @@ fn particles_effects_lists_each_effect_with_its_state_and_users() {
         ] }))
     );
 }
+
+#[test]
+fn the_scene_listing_and_tree_show_the_particles() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    test.update(
+        "particles.set",
+        json!({ "id": id, "seed": 4, "tint": [1, 0.5, 0.5, 1] }),
+    );
+    let expected = json!({ "effect": SPARKS, "seed": 4, "tint": [1.0, 0.5, 0.5, 1.0] });
+    let list = test.call("scene.list", json!({})).unwrap();
+    assert_eq!(list["entities"][0]["particles"], expected);
+    let tree = test.call("scene.tree", json!({})).unwrap();
+    assert_eq!(tree["entities"][0]["particles"], expected);
+}
