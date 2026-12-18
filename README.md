@@ -9,7 +9,32 @@ Game projects live in clean directories (`phi.toml`, `scenes/*.scn`, and object-
 
 ![A Gloom beside the warden in Lampwarden, a game made with Phi](site/public/lampwarden/chase.webp)
 
-## Quick Start
+## Install Phi
+
+One command installs the `phi` command. It needs no Rust.
+
+```bash
+# Linux and macOS
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
+```
+
+```powershell
+# Windows
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+```
+
+The installer checks the SHA-256 of the download, and puts `phi` in `~/.phi/bin` (on Windows, `%LOCALAPPDATA%\Phi\bin`). If that folder is not on `PATH`, it shows the line to add. You also need [Bun](https://bun.com/docs/installation) 1.1.30 or later, [Node.js](https://nodejs.org/) 20.19 or later and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) tells how to install a given version, update, remove Phi, and check a download with `gh attestation verify`.
+
+```bash
+phi new my-game --template 3d   # 2d by default; phi new --list shows the templates
+cd my-game
+yarn install
+phi run .
+```
+
+## Build from the Repository
+
+To work on Phi itself, build it with Rust:
 
 ```bash
 # Link the phi-engine SDK package that the example scripts import (once, and after a change to a package.json)
@@ -28,11 +53,9 @@ cargo run -p phi_cli -- run examples/crystal_runner_3d
 # Play Lampwarden (light all five lamps before your oil runs out)
 cargo run -p phi_cli -- run examples/lampwarden
 
-# Install the phi command, then make a new project outside the repository
-# (2d by default; --list shows the templates)
+# Install the phi command from the repository
 cargo install --locked --path crates/phi_cli
 phi --version
-cd .. && phi new my-game --template 3d
 ```
 
 ## How a Phi Game Is Structured
