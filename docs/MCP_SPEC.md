@@ -11,12 +11,18 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | Tool Name | Purpose |
 | :--- | :--- |
 | `engine_get_state` | Returns frame count, elapsed time, entity count, camera state, the current `PostProcessSettings` and the current `Environment`. Each camera state gives its named `layers` list if it does not draw all layers. |
-| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components and `animator` on model roots. |
+| `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components, `animator` on model roots and `particles` in the form of the scene file. |
 | `scene_get_tree` | New with skeletal animation. Lists the same entities (new RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
 | `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default), `time` in seconds and `layer` (the base by default). Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
 | `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. |
 | `animation_set_layer` | Adds a layer or changes it (RPC method `animation.set_layer`). Give `id` and `layer`. Optional: `bones` (bone names, needed for a new layer) and `weight` from 0 to 1 (1 for a new layer). Gives the AnimatorState. |
 | `animation_stop_layer` | Stops the clip of a layer (RPC method `animation.stop`). Give `id` and `layer`. Optional: `crossfade` in seconds (0 by default). With 0, the next capture shows the pose below without stepping. Gives the AnimatorState. |
+| `particles_set` | Puts an effect file on an entity, or changes its `Particles` (RPC method `particles.set`, `SceneCommand::SetParticles`). Give `id`. Optional: `effect` (a `.vfx` file in assets/), `playing`, `tint` (`[r, g, b, a]`), `seed` and `despawn_when_done`. A value that is not given keeps its value. Without `effect`, the entity must have `Particles`. A new effect drops the emitter values of the old effect, and a new effect or a new seed plays the effect from the start. The call waits until the effect file loads, and an effect that never loaded gives its load error. Gives `{"kind": "updated", "id": ...}`. |
+| `particles_clear` | Removes the live particles of an entity at the next step (RPC method `particles.clear`, `SceneCommand::ClearParticles`). Give `id`. The effect plays on. |
+| `particles_set_emitter` | Changes the values of one emitter for one entity (RPC method `particles.set_emitter`, `SceneCommand::SetParticleEmitter`). Give `id` and `emitter`. `set` takes the emitter fields of an effect file except `name`, such as `{"rate": 20, "emitting": false}`, and merges them over the values of the entity. `reset: true` removes the values of the entity before `set`. Live particles stay. A bad value gives the path and message of an effect file, such as `set.spread_degrees: needs a value from 0 to 180. It got 200.` |
+| `particles_burst` | Spawns `count` particles of one emitter at the next step, also when the emitter does not emit (RPC method `particles.burst`, `SceneCommand::BurstParticles`). Give `id`, `emitter` and `count` (1 or more). |
+| `particles_get_state` | Reads the effect path and the state of the last step (RPC method `particles.state`). Give `id`. Gives `effect`, `playing`, `finished`, `emitters` (the `name`, `emitting` and live particle `count` of each) and `error`, the first emitter value that the effect could not take. Before the first step, `emitters` is empty. |
+| `particles_list_effects` | Lists each effect file that the game loaded (RPC method `particles.effects`). Each item gives `path`, `state` (`loading`, `ready` or `failed`), its `emitters` names, the entity IDs in `users`, and the load `error`. Takes no parameters. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
@@ -118,6 +124,19 @@ phi rpc set-layer 7 upperBody --bones Spine01,Neck --weight 0.5
 phi rpc play-clip 7 Aim --layer upperBody --time 0 --speed 0
 phi rpc stop-layer 7 upperBody --crossfade 0.15
 ```
+
+## Check a one-shot burst
+
+An agent can put an effect on an entity, play a burst and look at it with no display.
+
+1. Call `particles_set` with `{"id":12,"effect":"assets/effects/hit-burst.vfx","seed":3,"despawn_when_done":true}`.
+2. Call `playtest_step_frames` with `{"count":6,"dt":0.016666668}`.
+3. Call `particles_get_state` with `{"id":12}` to read the live particles of each emitter.
+4. Call `render_capture_viewport` with `{"file_name":"hit-burst-frame-6.png"}`.
+
+The fixed seed and the fixed steps give the same particles in each run. When the burst is over, the entity despawns at the end of that step.
+
+A particles call on an entity with no `Particles` gives `The entity 12 has no Particles. Give an effect with particles.set.` When the effect is loaded, an unknown emitter name gives the nearest name, such as `Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?` The emitter values and the names of an effect that is not loaded get their checks when it loads, and `particles_get_state` gives the first error.
 
 ## Capture a render texture
 
