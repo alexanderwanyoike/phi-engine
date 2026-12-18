@@ -5,7 +5,8 @@ mod script_particles_game;
 
 use phi_core::{Color, Name, Transform3D, Vec3};
 use phi_particles::ParticleStore;
-use phi_scene::Particles;
+use phi_rpc::{ProjectFolder, RpcDispatcher};
+use phi_scene::{Camera3D, Environment, Particles};
 use serde_json::{json, Value};
 
 use script_particles_game::*;
@@ -170,4 +171,75 @@ fn a_moving_emitter_keeps_local_particles_with_it_and_leaves_world_particles() {
     assert_eq!(moved(DRIFT_LOCAL), (6.0, vec![0.0; 8]));
     // The world particles stay where the burst put them in the first step, at x = 2.
     assert_eq!(moved(DRIFT_WORLD), (6.0, vec![2.0; 8]));
+}
+
+/// The entity of `entity()` at `position`.
+fn placed(name: &str, effect: Option<&str>, components: &[&str], position: [f32; 3]) -> Value {
+    let mut placed = entity(name, components);
+    placed["transform3d"]["position"] = json!(position);
+    if let Some(effect) = effect {
+        placed["particles"] = json!({ "effect": effect });
+    }
+    placed
+}
+
+/// The plume, the dash trail and a spawned hit burst in one frame of the headless renderer.
+#[test]
+fn the_script_controls_draw_with_no_display() {
+    let mut app = start_scene(vec![
+        placed(
+            "Wraith",
+            Some(WRAITH_INK),
+            &["PlumeBreath"],
+            [-2.5, 0.0, 0.0],
+        ),
+        placed(
+            "Dasher",
+            Some(DASH_TRAIL),
+            &["DashTrail"],
+            [-1.0, -1.5, 0.0],
+        ),
+        placed("Spawner", None, &["HitSpawner"], [0.0, 0.0, 0.0]),
+    ]);
+    app.world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, -0.3, 4.0),
+        target: Vec3::new(0.0, -0.3, 0.0),
+        fov_y_degrees: 60.0,
+        ..Default::default()
+    });
+    app.world.insert_resource(Environment {
+        sky_zenith: Color::BLACK,
+        sky_horizon: Color::BLACK,
+        sky_horizon_glow: Color::BLACK,
+        ..Default::default()
+    });
+    app.step_frames(1, DT);
+    wait_for(&mut app, HIT_SPARK);
+    app.step_frames(11, DT);
+    assert_eq!(script_error(&app), None);
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = RpcDispatcher::new(480, 270, ProjectFolder::new(folder.path()));
+    let capture = rpc
+        .dispatch(
+            &mut app,
+            "render.capture",
+            json!({ "file_name": "script-controls.png" }),
+        )
+        .unwrap();
+    let saved = capture["saved_path"].as_str().unwrap();
+    if let Some(dir) = std::env::var_os("PHI_PARTICLE_CAPTURE_DIR") {
+        std::fs::copy(
+            saved,
+            std::path::Path::new(&dir).join("script-controls.png"),
+        )
+        .unwrap();
+    }
+    let pixels = image::open(saved).unwrap().to_rgba8().into_raw();
+    let count = |test: fn(&[u8]) -> bool| pixels.chunks_exact(4).filter(|p| test(p)).count();
+    let orange = count(|p| p[0] > 150 && p[0] > p[2].saturating_add(40));
+    let cyan = count(|p| p[2] > 150 && p[1] > 120 && p[0] < 120);
+    let purple = count(|p| p[2] > 150 && p[0] > 100 && p[1] < 120);
+    assert!(orange > 1000, "the hit burst glows: {orange}");
+    assert!(cyan > 100, "the dash trail shows: {cyan}");
+    assert!(purple > 10, "the plume shows: {purple}");
 }

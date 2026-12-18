@@ -49,6 +49,7 @@ pub fn wraith_ink() -> Value {
         {
             "name": "plume", "lifetime": 0.5, "rate": 640,
             "speed": [0.5, 1], "spread_degrees": 30,
+            "size": 0.1, "color": [0.7, 0.3, 1, 1],
         },
         { "name": "trail", "lifetime": 0.5, "rate": 640, "emitting": false },
     ] })
@@ -61,13 +62,15 @@ pub fn hit_burst() -> Value {
 pub fn hit_spark() -> Value {
     json!({ "emitters": [{
         "name": "shards", "lifetime": 0.25, "duration": 0.1,
-        "bursts": [{ "time": 0, "count": 24 }], "speed": 2,
+        "bursts": [{ "time": 0, "count": 24 }], "speed": 2, "spread_degrees": 180,
+        "size": 0.1, "color": [4, 1.6, 0.4, 1], "shape": "circle", "blend": "add",
     }] })
 }
 
 pub fn dash_trail() -> Value {
     json!({ "emitters": [{
         "name": "trail", "lifetime": 10, "rate_per_unit": 8, "emitting": false, "space": "world",
+        "size": 0.08, "color": [0.3, 0.9, 1, 1], "shape": "circle",
     }] })
 }
 
