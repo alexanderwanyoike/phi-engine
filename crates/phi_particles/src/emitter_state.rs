@@ -73,11 +73,9 @@ impl EmitterState {
                 .alpha
                 .as_ref()
                 .map_or(1.0, |alpha| alpha.sample(life));
-            let frame = self
-                .desc
-                .flipbook
-                .as_ref()
-                .map_or(0.0, |flipbook| flipbook_frame(flipbook, life));
+            let frame = self.desc.flipbook.as_ref().map_or(0.0, |flipbook| {
+                flipbook_frame(flipbook, store.ages()[index], store.lifetimes()[index])
+            });
             instances.push(ParticleInstance {
                 position_size: [position.x, position.y, position.z, size],
                 axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians() + turn],
