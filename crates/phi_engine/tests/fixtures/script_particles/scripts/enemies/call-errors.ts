@@ -124,6 +124,11 @@ export class CallErrors extends Component {
       'ParticleEmitter.set needs a shape of quad, circle, ring, diamond or triangle. It got "star".',
     );
     expectError(
+      () => plume.burst('24' as unknown as number),
+      TypeError,
+      'ParticleEmitter.burst needs a number for count, such as 24. It got "24".',
+    );
+    expectError(
       () => plume.burst(-1),
       RangeError,
       'ParticleEmitter.burst needs a whole count of 0 or more, such as 24. It got -1.',
