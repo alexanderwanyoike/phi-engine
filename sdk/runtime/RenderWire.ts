@@ -203,22 +203,6 @@ const renderReaders: { [F in keyof RenderValues]: (we: WireRenderData) => Render
   spotLight: (we) => (we.spot_light ? spotLightFromWire(we.spot_light) : null),
 };
 
-function readRenderData(we: WireRenderData): RenderValues {
-  return {
-    textureCamera2d: renderReaders.textureCamera2d(we),
-    textureCamera3d: renderReaders.textureCamera3d(we),
-    viewLayer: renderReaders.viewLayer(we),
-    sprite2d: renderReaders.sprite2d(we),
-    mesh3d: renderReaders.mesh3d(we),
-    pointLight: renderReaders.pointLight(we),
-    spotLight: renderReaders.spotLight(we),
-  };
-}
-
-export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): void {
-  Object.assign(entity[engineData], readRenderData(we));
-}
-
 function renderPart<K extends keyof RenderValues>(field: K): WirePart<WireRenderData> {
   return (entity, we) => {
     const data: RenderValues = entity[engineData];
@@ -235,6 +219,28 @@ const renderParts: Partial<Record<WireDataKey, WirePart<WireRenderData>>> = {
   point_light: renderPart('pointLight'),
   spot_light: renderPart('spotLight'),
 };
+
+const renderKeys = Object.keys(renderParts) as WireDataKey[];
+
+/**
+ * Gives a new entity its render values, as `applyWireParts` says. A refused part stays `null`, so
+ * one bad value does not stop the phases.
+ */
+export function hydrateRenderData(
+  entity: RuntimeEntity,
+  we: WireRenderData,
+  refused: string[],
+): void {
+  applyWireParts(
+    entity,
+    we,
+    renderKeys,
+    renderParts,
+    refused,
+    (refusedEntity, key, reason) =>
+      `Entity ${refusedEntity.id} has no ${key} in the scripts, because its value from Rust is not valid: ${reason}`,
+  );
+}
 
 /** Gives the entity the render values of the keys from Rust, as `applyWireParts` says. */
 export function applyRenderChanges(
