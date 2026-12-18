@@ -122,6 +122,20 @@
         } finally {
             $environment.Close()
         }
+
+        # The shell of the user runs the first phi on the Path, and it can be an older phi from cargo install.
+        $other = Get-Command phi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($other -and $other.Source -ne $installed) {
+            $otherVersion = $null
+            try { $otherVersion = & $other.Source --version } catch { $otherVersion = $null }
+            if (-not $otherVersion) { $otherVersion = 'an unknown version' }
+            Write-Output "phi install: warning: phi in this terminal is $($other.Source) ($otherVersion), not the new $installed."
+            if ($other.Source -like '*\.cargo\bin\phi.exe') {
+                Write-Output 'phi install: warning: To remove the old phi, run: cargo uninstall phi_cli'
+            } else {
+                Write-Output "phi install: warning: Remove the old phi, or put $installDir first on the Path."
+            }
+        }
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
     }
