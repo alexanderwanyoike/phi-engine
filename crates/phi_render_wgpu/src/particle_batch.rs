@@ -16,7 +16,8 @@ pub(crate) struct ParticleDrawUniform {
     emissive: f32,
     /// The `Shape2D` index, or -1 for an image.
     shape: i32,
-    _pad: [u32; 2],
+    /// The columns and rows of the flipbook grid, or 1 by 1 with no flipbook.
+    grid: [f32; 2],
 }
 
 /// One instanced draw over the instances of one emitter.
@@ -68,7 +69,9 @@ impl ParticleBatch {
                     ParticleLook::Shape(shape) => shape.as_u32() as i32,
                     ParticleLook::Image(..) => -1,
                 },
-                _pad: [0; 2],
+                grid: draw
+                    .flipbook
+                    .map_or([1.0; 2], |grid| grid.map(|cells| cells as f32)),
             });
         }
         batch

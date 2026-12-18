@@ -12,6 +12,8 @@ struct ParticleDraw {
     emissive: f32,
     // The `Shape2D` index, or -1 for an image.
     shape: i32,
+    // The columns and rows of the flipbook grid, or 1 by 1 with no flipbook.
+    grid: vec2<f32>,
 };
 
 @group(2) @binding(0)
@@ -43,9 +45,18 @@ fn particle_offset(corner: vec2<f32>, particle: ParticleIn) -> vec2<f32> {
     return turned * particle.position_size.w * 0.5;
 }
 
-// The colour and alpha of the particle at this pixel, not multiplied by alpha.
-fn particle_color(corner: vec2<f32>, color: vec4<f32>) -> vec4<f32> {
+// The image position of the corner in the flipbook frame of the particle. Frames go along
+// the rows from the top left cell.
+fn particle_uv(corner: vec2<f32>, particle: ParticleIn) -> vec2<f32> {
     let uv = vec2<f32>((corner.x + 1.0) * 0.5, (1.0 - corner.y) * 0.5);
+    let frame = particle.frame_u.x;
+    let row = floor(frame / draw.grid.x);
+    let cell = vec2<f32>(frame - row * draw.grid.x, row);
+    return (uv + cell) / draw.grid;
+}
+
+// The colour and alpha of the particle at this pixel, not multiplied by alpha.
+fn particle_color(corner: vec2<f32>, uv: vec2<f32>, color: vec4<f32>) -> vec4<f32> {
     let texel = textureSample(image_texture, image_sampler, uv);
     var alpha = color.a * texel.a;
     if (draw.shape >= 0) {
