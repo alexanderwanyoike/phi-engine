@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  # The release runs this test before its global job, so the test makes sha256.sum and the
-  # installers from the local builds, with the same stage.sh as the release.
+  # The release runs this test at the same time as its global job, so the test makes sha256.sum
+  # and the installers from the local builds, with the same stage.sh as the release.
   prepare:
     runs-on: ubuntu-latest
     steps:

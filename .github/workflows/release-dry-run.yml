@@ -120,7 +120,32 @@ jobs:
           name: artifacts-build-global
           path: ${{ steps.dist.outputs.paths }}
 
-  # The release runs the install test before the global job ends, so the dry run does too.
+  # The release runs the install test at the same time as its global job, so the dry run does too.
   install-test:
     needs: [web-engine, build]
     uses: ./.github/workflows/install-test.yml
+
+  # The install test makes its own sha256.sum and installers, so this job checks that dist makes
+  # the same files for the release.
+  same-release-files:
+    needs: [build-global, install-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifacts-build-global
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: install-test-release
+          path: tested/
+      - name: Compare the installers and the checksums
+        run: |
+          cmp dist/install.sh tested/install.sh
+          cmp dist/install.ps1 tested/install.ps1
+          lines() { sed 's/ \*/  /' "$1" | sort; }
+          missing="$(comm -23 <(lines tested/sha256.sum) <(lines dist/sha256.sum))"
+          if [ -n "$missing" ]; then
+            echo "::error::The sha256.sum of dist has no line for: $missing"
+            exit 1
+          fi
