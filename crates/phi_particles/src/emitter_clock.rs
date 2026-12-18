@@ -1,0 +1,58 @@
+use phi_scene::ParticleBurst;
+
+/// The time of an emitter in its cycle.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct EmitterClock {
+    time: f32,
+    ended: bool,
+}
+
+/// What one step of the clock gives to the spawn.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct ClockStep {
+    /// The part of the step in which the emitter emits.
+    pub(crate) active: f32,
+    /// The count of each burst that fired, and the time from the burst to the end of the step.
+    pub(crate) bursts: Vec<(u32, f32)>,
+}
+
+impl EmitterClock {
+    /// A burst fires in the step that starts at or passes its time. So a burst at time 0 fires
+    /// in the first step of each cycle, and no burst fires twice.
+    pub(crate) fn advance(
+        &mut self,
+        dt: f32,
+        duration: Option<f32>,
+        looping: bool,
+        bursts: &[ParticleBurst],
+    ) -> ClockStep {
+        let mut step = ClockStep::default();
+        let mut elapsed = 0.0;
+        while !self.ended && elapsed < dt {
+            let left = dt - elapsed;
+            let end = duration.map_or(self.time + left, |duration| duration.min(self.time + left));
+            for burst in bursts {
+                if (self.time..end).contains(&burst.time) {
+                    let age = dt - (elapsed + burst.time - self.time);
+                    step.bursts.push((burst.count, age));
+                }
+            }
+            let next = elapsed + (end - self.time);
+            step.active += end - self.time;
+            match duration {
+                Some(duration) if end >= duration && looping => self.time = 0.0,
+                Some(duration) if end >= duration => {
+                    self.time = duration;
+                    self.ended = true;
+                }
+                _ => self.time = end,
+            }
+            // A cycle shorter than the precision of the step time cannot advance the step.
+            if next == elapsed {
+                break;
+            }
+            elapsed = next;
+        }
+        step
+    }
+}
