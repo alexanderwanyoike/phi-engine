@@ -387,3 +387,29 @@ fn each_flipbook_check_refuses_a_bad_value() {
         );
     }
 }
+
+#[test]
+fn a_number_too_large_for_f32_is_an_error() {
+    for (fields, path) in [
+        (json!({ "lifetime": 1e39 }), "lifetime"),
+        (json!({ "gravity": [1e39, 0, 0] }), "gravity[0]"),
+        (
+            json!({ "radial_acceleration": -1e39 }),
+            "radial_acceleration",
+        ),
+        (json!({ "color": [[0, [1, 1, 1e39, 1]]] }), "color[0][1][2]"),
+    ] {
+        let got = if path.starts_with('r') {
+            "-1e39"
+        } else {
+            "1e39"
+        };
+        assert_eq!(
+            emitter_error(fields.clone()),
+            format!(
+                "{SPARKS}: the file is not a valid Effect: emitters[0].{path}: needs a number from -3.4e38 to 3.4e38. It got {got}."
+            ),
+            "{fields}"
+        );
+    }
+}
