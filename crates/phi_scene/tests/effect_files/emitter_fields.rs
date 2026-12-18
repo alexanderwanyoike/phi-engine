@@ -256,7 +256,7 @@ fn a_lifetime_of_the_wrong_form_names_the_form_with_an_example() {
     ] });
     assert_eq!(
         effect_error("assets/effects/smoke.vfx", &file),
-        "assets/effects/smoke.vfx: emitters[1].lifetime: needs a number or [min, max], such as [1.5, 2.5]."
+        "assets/effects/smoke.vfx: the file is not a valid Effect: emitters[1].lifetime: needs a number or [min, max], such as [1.5, 2.5]."
     );
 }
 
@@ -293,7 +293,7 @@ fn each_value_form_of_the_wrong_form_names_the_form() {
         emitter[field] = value;
         assert_eq!(
             effect_error(SPARKS, &json!({ "emitters": [emitter] })),
-            format!("{SPARKS}: emitters[0].{message}")
+            format!("{SPARKS}: the file is not a valid Effect: emitters[0].{message}")
         );
     }
 }

@@ -49,15 +49,16 @@ fn load_emitter(fields: Value) -> EmitterDesc {
     effect.emitters()[0].clone()
 }
 
-/// Gives the message that the user sees: the file and the cause of the parse error.
+/// Gives the message that the user sees for the parse error of an effect.
 fn effect_error(path: &str, file: &Value) -> String {
     match load_effect(path, file) {
         Ok(_) => panic!("{path} must not load"),
-        Err(AssetError::Parse {
-            path,
-            kind: AssetKind::Effect,
-            cause,
-        }) => format!("{path}: {cause}"),
+        Err(
+            error @ AssetError::Parse {
+                kind: AssetKind::Effect,
+                ..
+            },
+        ) => error.to_string(),
         Err(error) => panic!("{path} must give a parse error of an effect: {error:?}"),
     }
 }
@@ -67,6 +68,6 @@ fn effect_file_reports_unknown_field_with_json_path() {
     let file = json!({ "emitters": [{ "name": "sparks", "lifetime": 1, "spred_degrees": 30 }] });
     assert_eq!(
         effect_error(SPARKS, &file),
-        r#"assets/effects/rift-sparks.vfx: emitters[0]: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
+        r#"assets/effects/rift-sparks.vfx: the file is not a valid Effect: emitters[0]: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
     );
 }

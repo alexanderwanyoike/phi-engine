@@ -24,7 +24,7 @@ fn emitters(count: usize) -> Value {
 fn a_value_out_of_range_gives_the_range_and_the_value() {
     assert_eq!(
         emitter_error(json!({ "spread_degrees": 200 })),
-        "assets/effects/rift-sparks.vfx: emitters[0].spread_degrees: needs a value from 0 to 180. It got 200."
+        "assets/effects/rift-sparks.vfx: the file is not a valid Effect: emitters[0].spread_degrees: needs a value from 0 to 180. It got 200."
     );
 }
 
@@ -35,7 +35,7 @@ fn an_image_with_a_shape_is_an_error() {
     }] });
     assert_eq!(
         effect_error("assets/effects/smoke.vfx", &file),
-        "assets/effects/smoke.vfx: emitters[0]: give image or shape, not both."
+        "assets/effects/smoke.vfx: the file is not a valid Effect: emitters[0]: give image or shape, not both."
     );
 }
 
@@ -52,7 +52,7 @@ fn an_effect_has_one_to_sixteen_emitters() {
     for count in [0, 17] {
         assert_eq!(
             effect_error(SPARKS, &emitters(count)),
-            format!("{SPARKS}: emitters: needs 1 to 16 emitters. It got {count}.")
+            format!("{SPARKS}: the file is not a valid Effect: emitters: needs 1 to 16 emitters. It got {count}.")
         );
     }
 }
@@ -67,7 +67,7 @@ fn two_emitters_with_one_name_are_an_error() {
     assert_eq!(
         effect_error(SPARKS, &file),
         format!(
-            r#"{SPARKS}: emitters[2].name: emitters[0] has the name "sparks" too. Give each emitter a different name."#
+            r#"{SPARKS}: the file is not a valid Effect: emitters[2].name: emitters[0] has the name "sparks" too. Give each emitter a different name."#
         )
     );
 }
@@ -78,7 +78,7 @@ fn an_emitter_name_starts_with_a_letter() {
         assert_eq!(
             emitter_error(json!({ "name": name })),
             format!(
-                r#"{SPARKS}: emitters[0].name: needs a letter, then letters, digits, "_" or "-". It got "{name}"."#
+                r#"{SPARKS}: the file is not a valid Effect: emitters[0].name: needs a letter, then letters, digits, "_" or "-". It got "{name}"."#
             )
         );
     }
@@ -265,7 +265,7 @@ fn each_emitter_check_refuses_a_bad_value() {
     ] {
         assert_eq!(
             emitter_error(fields.clone()),
-            format!("{SPARKS}: emitters[0].{path}: {message}"),
+            format!("{SPARKS}: the file is not a valid Effect: emitters[0].{path}: {message}"),
             "{fields}"
         );
     }
@@ -285,7 +285,7 @@ fn each_emitter_check_refuses_a_bad_value() {
     ] {
         assert_eq!(
             emitter_error(fields.clone()),
-            format!("{SPARKS}: emitters[0]: {message}"),
+            format!("{SPARKS}: the file is not a valid Effect: emitters[0]: {message}"),
             "{fields}"
         );
     }
@@ -322,7 +322,7 @@ fn each_emission_shape_check_refuses_a_bad_value() {
     ] {
         assert_eq!(
             emitter_error(json!({ "emission_shape": shape })),
-            format!("{SPARKS}: emitters[0].emission_shape.{path}: {message}"),
+            format!("{SPARKS}: the file is not a valid Effect: emitters[0].emission_shape.{path}: {message}"),
             "{shape}"
         );
     }
@@ -333,12 +333,14 @@ fn an_unknown_emission_shape_or_draw_field_is_an_error() {
     assert_eq!(
         emitter_error(json!({ "emission_shape": { "kind": "sphere", "radus": 1 } })),
         format!(
-            r#"{SPARKS}: emitters[0].emission_shape: unknown field "radus". Did you mean "radius"?"#
+            r#"{SPARKS}: the file is not a valid Effect: emitters[0].emission_shape: unknown field "radus". Did you mean "radius"?"#
         )
     );
     assert_eq!(
         emitter_error(json!({ "draw": { "kind": "billboard", "stretch": 2 } })),
-        format!(r#"{SPARKS}: emitters[0].draw: unknown field "stretch". Remove it."#)
+        format!(
+            r#"{SPARKS}: the file is not a valid Effect: emitters[0].draw: unknown field "stretch". Remove it."#
+        )
     );
 }
 
@@ -378,7 +380,9 @@ fn each_flipbook_check_refuses_a_bad_value() {
     ] {
         assert_eq!(
             emitter_error(json!({ "image": "assets/images/smoke.png", "flipbook": flipbook })),
-            format!("{SPARKS}: emitters[0].flipbook.{path}: {message}"),
+            format!(
+                "{SPARKS}: the file is not a valid Effect: emitters[0].flipbook.{path}: {message}"
+            ),
             "{flipbook}"
         );
     }
