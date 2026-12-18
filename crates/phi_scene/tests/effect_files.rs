@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 
 #[path = "effect_files/emitter_fields.rs"]
 mod emitter_fields;
+#[path = "effect_files/field_checks.rs"]
+mod field_checks;
 
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
 
