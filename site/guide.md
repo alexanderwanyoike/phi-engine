@@ -6,34 +6,81 @@ title: Run and change a game
 
 This guide uses Lampwarden, the game in `examples/lampwarden`. You will run the game, change it, and then make your own project.
 
-## Install the tools
+## Install Phi
 
-You need these tools:
-
-- [Rust](https://www.rust-lang.org/tools/install) to build the engine
-- [Bun](https://bun.com/docs/installation) 1.1.30 or later to bundle the TypeScript files
-- [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to install the packages
-
-On Ubuntu or Debian, also install the C compiler and the sound, input and graphics packages:
+Run this command on Linux or macOS:
 
 ```bash
-sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
 ```
 
-CI builds and tests Phi on Ubuntu. Before a release, CI also runs the render tests on Windows and macOS. We did not test Phi on Windows or macOS hardware.
+Run this command on Windows:
+
+```powershell
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+```
+
+The installer downloads `phi` from the newest GitHub release and checks its SHA-256. If the SHA-256 is not correct, the installer stops and changes nothing. It puts `phi` in `~/.phi/bin`, or in `%LOCALAPPDATA%\Phi\bin` on Windows. You do not need administrator rights. If that folder is not on `PATH`, the installer shows the line to add for your shell. Then open a new terminal. Make sure that `phi` works:
+
+```bash
+phi --version
+```
+
+Phi also needs these tools:
+
+- [Bun](https://bun.com/docs/installation) 1.1.30 or later to bundle the TypeScript files. If Bun is missing, `phi` shows the install command.
+- [Node.js](https://nodejs.org/) 20.19 or later and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to install the packages of a project.
+
+On Linux, `phi` also needs the ALSA and udev libraries and a Vulkan driver. Most desktop systems have them. If the ALSA or udev library is missing, the installer names it. On Ubuntu or Debian, install all three with this command:
+
+```bash
+sudo apt-get install libasound2 libudev1 mesa-vulkan-drivers
+```
+
+Linux builds need glibc 2.35 or later, for example Ubuntu 22.04, Debian 12 or Fedora 36. CI tests the install on Linux, macOS and Windows before each release. We did not test Phi on Windows or macOS hardware.
+
+### Install a given version
+
+Each release from 0.10.2 has its own installers. Put the version in the address. For example, on Linux or macOS:
+
+```bash
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/download/v0.10.2/install.sh | sh
+```
+
+On Windows:
+
+```powershell
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/download/v0.10.2/install.ps1 | iex"
+```
+
+### Update or remove Phi
+
+To update Phi, run the install command again. On Windows, stop all `phi` programs first, because Windows cannot replace a program that runs.
+
+To remove Phi, delete `~/.phi`. Then remove the `PATH` line that you added to your shell file.
+
+On Windows, delete `%LOCALAPPDATA%\Phi`. Then remove the `Phi\bin` folder from your user `Path`.
+
+### Check a download
+
+GitHub keeps an attestation for each release file. It shows that the release workflow of this repository made the file. With the [GitHub CLI](https://cli.github.com/), check a file that you downloaded from a release:
+
+```bash
+gh attestation verify phi_cli-x86_64-unknown-linux-gnu.tar.gz --repo alexanderwanyoike/phi-engine
+```
 
 ## Run the example
 
-Get the repository, link the SDK package, and start the game:
+Get the repository at its `main` branch, which has the newest release. Install the packages. Then start the game:
 
 ```bash
-git clone https://github.com/alexanderwanyoike/phi-engine.git
+git clone --branch main https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
 yarn install
-cargo run -p phi_cli -- run examples/lampwarden
+phi run examples/lampwarden
 ```
 
-The first build takes longer than later builds. The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
+The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
 
 | Control                        | What it does                                          |
 | ------------------------------ | ----------------------------------------------------- |
@@ -179,19 +226,12 @@ The scene connects the `Hearth` component to the `Hearth` entity. Values in `pro
 This command runs 60 frames without a window and saves the last one:
 
 ```bash
-cargo run -p phi_cli -- run examples/lampwarden --screenshot lampwarden.png --frames 60
+phi run examples/lampwarden --screenshot lampwarden.png --frames 60
 ```
 
 The image uses the window size in `phi.toml`. Add `--size 1920x1080` to save the image at a different size.
 
 ## Make a new project
-
-Install the `phi` command from your copy of the repository. Do this again after you update the repository. Then `phi --version` shows the version that you installed.
-
-```bash
-cargo install --locked --path crates/phi_cli
-phi --version
-```
 
 Go to the folder where you keep your games. See the templates, then make a project from one of them. The default template is `2d`.
 
@@ -209,3 +249,20 @@ cd my-game
 yarn install
 phi run .
 ```
+
+## Build Phi from the repository
+
+To change Phi itself, build it with Rust. You need [Rust](https://www.rust-lang.org/tools/install), and on Ubuntu or Debian also the C compiler and the development packages:
+
+```bash
+sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
+```
+
+In your copy of the repository, run a game with `cargo run -p phi_cli -- run examples/lampwarden`, or install `phi` from the repository. Install `phi` again after you update the repository.
+
+```bash
+cargo install --locked --path crates/phi_cli
+phi --version
+```
+
+A `phi` from the repository compiles the web engine for `phi build --web`, so it needs more tools. [Make a web build](/web#build-phi-from-the-repository) lists them.

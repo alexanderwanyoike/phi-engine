@@ -103,23 +103,49 @@ jobs:
           pattern: artifacts-*
           path: target/distrib/
           merge-multiple: true
-      - name: Build the checksum file
-        run: dist build --output-format=json --artifacts=global > dist-manifest.json
+      - id: dist
+        name: Build the checksum file and the installers
+        run: |
+          dist build --output-format=json --artifacts=global > dist-manifest.json
+          {
+            echo 'paths<<EOF'
+            jq --raw-output '.upload_files[]' dist-manifest.json
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
       - name: Check the archives against sha256.sum
         working-directory: target/distrib
         run: sha256sum -c sha256.sum
-      # The release will add the installers as dist extra artifacts, with the same stage.sh.
-      - name: Stage the installers for this version
-        working-directory: target/distrib
-        run: ../../scripts/install/stage.sh .
       - uses: actions/upload-artifact@v4
         with:
           name: artifacts-build-global
-          path: |
-            target/distrib/sha256.sum
-            target/distrib/install.sh
-            target/distrib/install.ps1
+          path: ${{ steps.dist.outputs.paths }}
 
+  # The release runs the install test at the same time as its global job, so the dry run does too.
   install-test:
-    needs: [web-engine, build-global]
+    needs: [web-engine, build]
     uses: ./.github/workflows/install-test.yml
+
+  # The install test makes its own sha256.sum and installers, so this job checks that dist makes
+  # the same files for the release.
+  same-release-files:
+    needs: [build-global, install-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifacts-build-global
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: install-test-release
+          path: tested/
+      - name: Compare the installers and the checksums
+        run: |
+          cmp dist/install.sh tested/install.sh
+          cmp dist/install.ps1 tested/install.ps1
+          lines() { sed 's/ \*/  /' "$1" | sort; }
+          missing="$(comm -23 <(lines tested/sha256.sum) <(lines dist/sha256.sum))"
+          if [ -n "$missing" ]; then
+            echo "::error::The sha256.sum of dist has no line for: $missing"
+            exit 1
+          fi

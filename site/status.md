@@ -36,7 +36,7 @@ Phi is in early development. This page compares the planned engine with the curr
 
 ## Known limits
 
-- There is no `phi` program to download yet. Install it from a copy of the repository with Rust. The [guide](./guide#make-a-new-project) gives the command.
+- The `phi` program is for Linux and macOS on x86_64 and ARM, and for Windows on x86_64. The [guide](./guide#install-phi) gives the install command.
 - 2D physics is not built. A scene can have 2D colliders, but they do not move or touch.
 - The renderer does not show more than 4,096 3D meshes or 16,384 sprites in one view. It does not give a warning.
 - A mesh uses only the first 16 point and spot lights that reach it. It does not give a warning.
