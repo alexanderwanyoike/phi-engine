@@ -413,3 +413,13 @@ fn a_number_too_large_for_f32_is_an_error() {
         );
     }
 }
+
+#[test]
+fn an_unknown_field_with_the_name_of_its_object_keeps_the_object_path() {
+    assert_eq!(
+        emitter_error(json!({ "emission_shape": { "kind": "point", "emission_shape": 1 } })),
+        format!(
+            r#"{SPARKS}: the file is not a valid Effect: emitters[0].emission_shape: unknown field "emission_shape". Remove it."#
+        )
+    );
+}
