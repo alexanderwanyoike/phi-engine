@@ -183,6 +183,40 @@ fn placed(name: &str, effect: Option<&str>, components: &[&str], position: [f32;
     placed
 }
 
+/// The count and the bounds of the pixels of one colour in a 480 x 270 frame.
+#[derive(Debug)]
+struct ColourBox {
+    count: usize,
+    bounds: [usize; 4],
+}
+
+impl ColourBox {
+    /// True when the bounds are in `[left, top, right, bottom]`.
+    fn inside(&self, area: [usize; 4]) -> bool {
+        let [left, top, right, bottom] = self.bounds;
+        left >= area[0] && top >= area[1] && right <= area[2] && bottom <= area[3]
+    }
+}
+
+fn colour_box(pixels: &[u8], test: fn(&[u8]) -> bool) -> ColourBox {
+    let mut found = ColourBox {
+        count: 0,
+        bounds: [usize::MAX, usize::MAX, 0, 0],
+    };
+    for (index, pixel) in pixels.chunks_exact(4).enumerate() {
+        if test(pixel) {
+            let (x, y) = (index % 480, index / 480);
+            let [left, top, right, bottom] = &mut found.bounds;
+            *left = (*left).min(x);
+            *top = (*top).min(y);
+            *right = (*right).max(x);
+            *bottom = (*bottom).max(y);
+            found.count += 1;
+        }
+    }
+    found
+}
+
 /// The plume, the dash trail and a spawned hit burst in one frame of the headless renderer.
 #[test]
 fn the_script_controls_draw_with_no_display() {
@@ -235,13 +269,18 @@ fn the_script_controls_draw_with_no_display() {
         .unwrap();
     }
     let pixels = image::open(saved).unwrap().to_rgba8().into_raw();
-    let count = |test: fn(&[u8]) -> bool| pixels.chunks_exact(4).filter(|p| test(p)).count();
-    let orange = count(|p| p[0] > 150 && p[0] > p[2].saturating_add(40));
-    let cyan = count(|p| p[2] > 150 && p[1] > 120 && p[0] < 120);
-    let purple = count(|p| p[2] > 150 && p[0] > 100 && p[1] < 120);
-    assert!(orange > 1000, "the hit burst glows: {orange}");
-    assert!(cyan > 100, "the dash trail shows: {cyan}");
-    assert!(purple > 10, "the plume shows: {purple}");
+    let orange = colour_box(&pixels, |p| p[0] > 150 && p[0] > p[2].saturating_add(40));
+    let cyan = colour_box(&pixels, |p| p[2] > 150 && p[1] > 120 && p[0] < 120);
+    let purple = colour_box(&pixels, |p| p[2] > 150 && p[0] > 100 && p[1] < 120);
+    // The burst glows with bloom above the centre, at (0, 1, 0).
+    assert!(orange.count > 2000, "{orange:?}");
+    assert!(orange.inside([180, 0, 310, 130]), "{orange:?}");
+    // The trail is a thin line from x = 0 to x = 3 at y = -1.5.
+    assert!(cyan.count > 150, "{cyan:?}");
+    assert!(cyan.inside([230, 195, 430, 215]), "{cyan:?}");
+    // The plume is a small fan at (-2.5, 0, 0).
+    assert!(purple.count >= 15, "{purple:?}");
+    assert!(purple.inside([75, 95, 115, 130]), "{purple:?}");
 }
 
 #[test]
