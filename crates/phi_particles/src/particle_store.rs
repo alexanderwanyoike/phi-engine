@@ -2,6 +2,7 @@
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParticleStore {
     age: Vec<f32>,
+    lifetime: Vec<f32>,
 }
 
 impl ParticleStore {
@@ -17,13 +18,31 @@ impl ParticleStore {
         &self.age
     }
 
-    pub(crate) fn push(&mut self, age: f32) {
-        self.age.push(age);
+    pub fn lifetimes(&self) -> &[f32] {
+        &self.lifetime
     }
 
+    pub(crate) fn push(&mut self, age: f32, lifetime: f32) {
+        self.age.push(age);
+        self.lifetime.push(lifetime);
+    }
+
+    /// Ages each particle and removes the particles at the end of their life.
     pub(crate) fn add_age(&mut self, dt: f32) {
         for age in &mut self.age {
             *age += dt;
         }
+        // bevy_enoki removes with swap_remove. A stable removal keeps the spawn order, which
+        // ribbons and the 2D draw order need.
+        let mut kept = 0;
+        for index in 0..self.age.len() {
+            if self.age[index] < self.lifetime[index] {
+                self.age.swap(kept, index);
+                self.lifetime.swap(kept, index);
+                kept += 1;
+            }
+        }
+        self.age.truncate(kept);
+        self.lifetime.truncate(kept);
     }
 }

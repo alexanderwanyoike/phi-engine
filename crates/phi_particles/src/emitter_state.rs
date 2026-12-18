@@ -34,8 +34,9 @@ impl EmitterState {
         let wanted = self.desc.rate * dt + self.remainder;
         let count = wanted.floor();
         self.remainder = wanted - count;
-        for _ in 0..count as u32 {
-            self.store.push(0.0);
+        let room = (self.desc.max as usize).saturating_sub(self.store.len());
+        for _ in 0..(count as usize).min(room) {
+            self.store.push(0.0, self.desc.lifetime.min);
         }
     }
 }
