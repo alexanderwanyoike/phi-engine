@@ -29,6 +29,10 @@ impl ParticleRpc {
         reader
             .insert(SPARKS, effect.to_string().into_bytes())
             .unwrap();
+        let smoke = json!({ "emitters": [{ "name": "puffs", "lifetime": 2 }] });
+        reader
+            .insert("assets/effects/smoke.vfx", smoke.to_string().into_bytes())
+            .unwrap();
         let mut app = App::new();
         app.insert_resource(AssetServer::new(reader))
             .add_plugin(ScenePlugin);
@@ -49,6 +53,13 @@ impl ParticleRpc {
         self.rpc.dispatch(&mut self.app, method, params)
     }
 
+    /// Calls a method that must give the `updated` result.
+    fn update(&mut self, method: &str, params: Value) {
+        let id = self.id();
+        let result = self.call(method, params);
+        assert_eq!(result, Ok(json!({ "kind": "updated", "id": id })));
+    }
+
     /// The error message and the JSON-RPC code of a call that must fail.
     fn refuse(&mut self, method: &str, params: Value) -> (String, i32) {
         let error = self
@@ -64,6 +75,12 @@ impl ParticleRpc {
             .get_component_mut::<Particles>(self.entity)
             .expect("the entity has Particles")
             .take_actions()
+    }
+
+    /// The `particles` field of the entity in `scene.export`.
+    fn exported(&mut self) -> Value {
+        let export = self.call("scene.export", json!({})).unwrap();
+        export["entities"][0]["particles"].clone()
     }
 
     fn particles(&self) -> &Particles {
@@ -219,4 +236,104 @@ fn an_unknown_emitter_gives_the_nearest_name() {
         format!("Particles of {SPARKS} has no emitter 'smoke'. It has sparks, trail.")
     );
     assert!(test.actions().is_empty());
+}
+
+#[test]
+fn particles_set_emitter_adds_values_to_the_emitter() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let method = "particles.set_emitter";
+    test.update(
+        method,
+        json!({ "id": id, "emitter": "sparks", "set": { "rate": 20 } }),
+    );
+    test.update(
+        method,
+        json!({ "id": id, "emitter": "sparks", "set": { "speed": [1, 2] } }),
+    );
+    assert_eq!(
+        test.exported()["emitters"],
+        json!({ "sparks": { "rate": 20.0, "speed": [1.0, 2.0] } })
+    );
+}
+
+#[test]
+fn particles_set_emitter_resets_before_it_sets() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let method = "particles.set_emitter";
+    test.update(
+        method,
+        json!({ "id": id, "emitter": "sparks", "set": { "rate": 20 } }),
+    );
+    test.update(
+        method,
+        json!({ "id": id, "emitter": "sparks", "reset": true, "set": { "emitting": false } }),
+    );
+    assert_eq!(
+        test.exported()["emitters"],
+        json!({ "sparks": { "emitting": false } })
+    );
+    test.update(
+        method,
+        json!({ "id": id, "emitter": "sparks", "reset": true }),
+    );
+    assert_eq!(test.exported(), json!({ "effect": SPARKS }));
+}
+
+#[test]
+fn particles_set_emitter_reports_bad_values_as_an_effect_file() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let method = "particles.set_emitter";
+    for (set, expected) in [
+        (
+            json!({ "spred_degrees": 3 }),
+            r#"set: unknown field "spred_degrees". Did you mean "spread_degrees"?"#,
+        ),
+        (
+            json!({ "spread_degrees": 200 }),
+            "set.spread_degrees: needs a value from 0 to 180. It got 200.",
+        ),
+        (
+            json!({ "lifetime": "long" }),
+            "set.lifetime: needs a number or [min, max], such as [1.5, 2.5].",
+        ),
+    ] {
+        let (message, code) =
+            test.refuse(method, json!({ "id": id, "emitter": "sparks", "set": set }));
+        assert_eq!(message, expected);
+        assert_eq!(code, INVALID_PARAMS);
+    }
+    let (message, _) = test.refuse(
+        method,
+        json!({ "id": id, "emitter": "sprks", "set": { "rate": 1 } }),
+    );
+    assert_eq!(
+        message,
+        format!("Particles of {SPARKS} has no emitter 'sprks'. Did you mean 'sparks'?")
+    );
+    assert_eq!(test.exported(), json!({ "effect": SPARKS }));
+}
+
+#[test]
+fn a_new_effect_drops_the_emitter_values_of_the_old_one() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    test.update(
+        "particles.set_emitter",
+        json!({ "id": id, "emitter": "sparks", "set": { "rate": 20 } }),
+    );
+    test.call("particles.set", json!({ "id": id, "effect": SPARKS }))
+        .unwrap();
+    assert_eq!(test.exported()["emitters"]["sparks"]["rate"], 20.0);
+    test.call(
+        "particles.set",
+        json!({ "id": id, "effect": "assets/effects/smoke.vfx" }),
+    )
+    .unwrap();
+    assert_eq!(
+        test.exported(),
+        json!({ "effect": "assets/effects/smoke.vfx" })
+    );
 }
