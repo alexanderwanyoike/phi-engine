@@ -193,7 +193,7 @@ fn a_patch_value_of_the_wrong_form_gives_the_effect_file_message() {
     }));
     assert!(
         error.contains(
-            "entities[0].particles.emitters.sparks: lifetime: needs a number or [min, max], such as [1.5, 2.5]."
+            "entities[0].particles.emitters.sparks.lifetime: needs a number or [min, max], such as [1.5, 2.5]."
         ),
         "{error}"
     );
@@ -327,7 +327,7 @@ fn a_patch_number_past_the_f32_range_is_an_error() {
     }));
     assert!(
         error.contains(
-            "entities[0].particles.emitters.sparks: gravity[1]: needs a number from -3.4e38 to 3.4e38. It got -1e39."
+            "entities[0].particles.emitters.sparks.gravity[1]: needs a number from -3.4e38 to 3.4e38. It got -1e39."
         ),
         "{error}"
     );
@@ -340,8 +340,7 @@ fn a_prefab_emitter_prop_past_the_f32_range_is_an_error() {
     } }))
     .unwrap_err();
     assert!(
-        error
-            .contains("emitters.sparks: rate: needs a number from -3.4e38 to 3.4e38. It got 1e39."),
+        error.contains("emitters.sparks.rate: needs a number from -3.4e38 to 3.4e38. It got 1e39."),
         "{error}"
     );
 }
@@ -359,7 +358,7 @@ fn a_bad_tint_is_an_error() {
         ),
         (
             json!([1e39, 0.0, 0.0, 1.0]),
-            "entities[0].particles.tint: [0]: needs a number from -3.4e38 to 3.4e38. It got 1e39.",
+            "entities[0].particles.tint[0]: needs a number from -3.4e38 to 3.4e38. It got 1e39.",
         ),
     ] {
         let error = read_error(json!({ "effect": SPARKS, "tint": tint }));
@@ -373,6 +372,25 @@ fn a_bad_prefab_tint_prop_is_an_error() {
         .unwrap_err();
     assert!(
         error.contains("tint: needs colour values of 0 or more. It got -2."),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_bad_patch_in_a_prefab_file_gives_one_path() {
+    let error = serde_json::from_value::<PrefabDocument>(json!({
+        "version": 21,
+        "root": { "particles": {
+            "effect": SPARKS,
+            "emitters": { "sparks": { "gravity": [0.0, -1e39, 0.0] } }
+        } }
+    }))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains(
+            "root.particles.emitters.sparks.gravity[1]: needs a number from -3.4e38 to 3.4e38. It got -1e39."
+        ),
         "{error}"
     );
 }
