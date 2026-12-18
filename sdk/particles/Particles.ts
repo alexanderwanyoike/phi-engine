@@ -1,11 +1,14 @@
 import type { EffectPath } from '../assets/EffectPath';
 import { Color } from '../math/Color';
 import type { ParticlesWire } from '../runtime/ParticlesWire';
+import { describeOption } from '../runtime/describeOption';
+import { nearestField } from '../runtime/nearestField';
 import { createEmitter, createParticles, particlesKey, updateParticles } from '../runtime/internal';
 import type { Entity } from '../scene/Entity';
 import type { EmitterHost } from './EmitterHost';
 import type { EmitterName } from './EmitterName';
 import { ParticleEmitter } from './ParticleEmitter';
+import { colorValue } from './particleValues';
 import type { ParticlesBus } from './ParticlesBus';
 import type { ParticlesKey } from './ParticlesKey';
 
@@ -35,6 +38,11 @@ export class Particles<E extends EffectPath = EffectPath> {
 
   /** Gives the typed particles key for the effect path. */
   static of<E extends EffectPath>(effect: E): ParticlesKey<E> {
+    if (typeof effect !== 'string') {
+      throw new TypeError(
+        `Particles.of needs an effect path, such as 'assets/effects/hit-burst.vfx'. It got ${describeOption(effect)}.`,
+      );
+    }
     return Object.freeze({ [particlesKey]: true as const, effect });
   }
 
@@ -70,11 +78,23 @@ export class Particles<E extends EffectPath = EffectPath> {
   }
 
   set tint(value: Color) {
-    this.bus.setParticles({ id: this.owner.id, tint: [value.r, value.g, value.b, value.a] });
+    this.bus.setParticles({
+      id: this.owner.id,
+      tint: colorValue('Particles.tint', value, 'color'),
+    });
   }
 
   /** Gives the emitter with the name from the effect file. */
   emitter(name: EmitterName<E>): ParticleEmitter {
+    const names = this.#state.emitters.map((status) => status.name);
+    // Before the effect loads, the names are not known, and Rust checks the name.
+    if (names.length > 0 && !names.includes(String(name))) {
+      const nearest = nearestField(String(name), names);
+      const hint = nearest ? `Did you mean '${nearest}'?` : `It has ${names.join(', ')}.`;
+      throw new Error(
+        `Particles of ${this.#state.effect} has no emitter '${String(name)}'. ${hint}`,
+      );
+    }
     let emitter = this.#emitters.get(name);
     if (!emitter) {
       emitter = ParticleEmitter[createEmitter](name, this.#host);

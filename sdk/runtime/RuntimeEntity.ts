@@ -337,7 +337,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
     if (typeof type !== 'function') {
       if (type && internal.particlesKey in type) return this.#particlesOf(type);
       if (!type || type[internal.animatorKey] !== true) {
-        throw new TypeError('get() needs a data class or Animator.of(model).');
+        throw new TypeError(
+          'get() needs a data class, Animator.of(model) or Particles.of(effect).',
+        );
       }
       const { animator } = this;
       if (!animator) return null;

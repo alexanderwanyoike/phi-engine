@@ -1,7 +1,11 @@
+import { describeOption } from '../runtime/describeOption';
 import { createEmitter } from '../runtime/internal';
 import type { EmitterHost } from './EmitterHost';
 import type { EmitterPatch } from './EmitterPatch';
-import { wirePatch } from './wirePatch';
+import { readEmitterPatch } from './readEmitterPatch';
+
+/** The count of a burst is a 32-bit unsigned integer in Rust. */
+const MAX_COUNT = 4294967295;
 
 /**
  * One emitter of the effect of an entity. The getters read the state from the start of the
@@ -29,18 +33,28 @@ export class ParticleEmitter {
   }
 
   set emitting(value: boolean) {
+    if (typeof value !== 'boolean') {
+      throw new TypeError(
+        `ParticleEmitter.emitting needs true or false. It got ${describeOption(value)}.`,
+      );
+    }
     this.#send({ set: { emitting: value } });
   }
 
   /** Spawns `count` particles at the next step, also when the emitter does not emit. */
   burst(count: number): void {
+    if (!Number.isInteger(count) || count < 0 || count > MAX_COUNT) {
+      throw new RangeError(
+        `ParticleEmitter.burst needs a whole count of 0 or more, such as 24. It got ${describeOption(count)}.`,
+      );
+    }
     const { owner, bus } = this.host;
     bus.burstParticles({ id: owner.id, emitter: this.name, count });
   }
 
   /** Changes the values of the emitter for this entity only. A value that is not given stays. */
   set(patch: EmitterPatch): void {
-    this.#send({ set: wirePatch(patch) });
+    this.#send({ set: readEmitterPatch(patch) });
   }
 
   /** Gives the emitter the values of the effect file again, `emitting` too. */
