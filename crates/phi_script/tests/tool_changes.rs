@@ -445,3 +445,33 @@ fn scripts_get_a_2d_character_body_when_a_tool_swaps_the_collider_to_2d() {
 
     assert_eq!(x(&app, entity), 2.0);
 }
+
+#[test]
+fn a_new_entity_with_a_refused_light_value_does_not_stop_the_script_phases() {
+    let mut app = start();
+    let scripted = add_scripted(&mut app, "SetYToSeven");
+    run(&mut app);
+
+    let lamp = app.world.spawn();
+    app.world.insert_component(lamp, Transform2D::default());
+    // JSON has no infinity, so the scripts get null, which a PointLight refuses.
+    app.world.insert_component(
+        lamp,
+        PointLight {
+            shadow_depth_bias: f32::INFINITY,
+            ..light()
+        },
+    );
+    app.step_frames(2, 1.0 / 60.0);
+    transform(&mut app, scripted).position.y = 0.0;
+    app.step_frames(2, 1.0 / 60.0);
+
+    let y = app
+        .world
+        .get_component::<Transform2D>(scripted)
+        .unwrap()
+        .position
+        .y;
+    assert_eq!(y, 7.0, "the other scripts still run");
+    assert!(last_error(&app).is_some_and(|error| error.contains("point_light")));
+}
