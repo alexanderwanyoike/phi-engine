@@ -315,9 +315,23 @@ The pass uses the 4 bind groups that WebGL2 allows:
 
 A later particle feature that needs more data must add bindings to group 3, not a new group.
 
-`particle.wesl` draws each particle as a billboard. The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha, and each has a four-sample MSAA variant.
+`particle.wesl` draws each particle as a billboard. The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
 
-The 3D draws go into `phi_forward_scene_pass` after the mesh draws, with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Now the pass draws only the `add` draws of 3D emitters. The `alpha` blend, fog, texture views, 2D draws and Basic come with the later cards of the Particles HLDD.
+The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Fog, texture views, 2D draws and Basic come with the later cards of the Particles HLDD.
+
+### Transparent order
+
+The main 3D view draws in this order:
+
+1. The sky, then the opaque and masked meshes.
+2. The extra passes of game materials.
+3. The transparent meshes and the 3D particle draws as one list, far to near, as the [Bevy](https://github.com/bevyengine/bevy) `Transparent3d` phase.
+
+The list uses view depth, the distance along the view axis of the camera. A transparent mesh uses the centre of its world box, and a particle draw uses the centre of its emitter, the world position of the entity. The draw that is farther goes first. When a mesh and a particle draw have the same depth, the mesh goes first. Each emitter is one item in the list, so a mesh cannot go between two particles of one emitter.
+
+In each `alpha` 3D draw, the extract sorts the particles far to near for the main camera, as Godot 4 `DRAW_ORDER_VIEW_DEPTH`. The `add` blend gives the same image in each order, so `add` draws keep the spawn order. 2D draws also keep the spawn order, so new particles draw over old ones.
+
+So an `alpha` emitter behind a glass mesh shows through the glass, and an emitter in front of the glass draws over it. The screenshot case `particles_alpha_behind_glass` checks this on Full and Standard.
 
 ## View layers
 
