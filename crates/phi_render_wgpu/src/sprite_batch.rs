@@ -42,14 +42,21 @@ pub(crate) enum SpriteKind {
     Image(TextureLink, ImageFilter),
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SpriteRun {
     pub(crate) kind: SpriteKind,
     pub(crate) instances: Range<u32>,
 }
 
+/// One step of the 2D draw order.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SpriteItem {
+    Sprites(SpriteRun),
+}
+
 pub(crate) struct SpriteBatch {
     pub(crate) instances: Vec<SpriteInstance>,
-    pub(crate) runs: Vec<SpriteRun>,
+    pub(crate) items: Vec<SpriteItem>,
 }
 
 impl SpriteBatch {
@@ -60,7 +67,7 @@ impl SpriteBatch {
     ) -> Self {
         let mut batch = Self {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
-            runs: Vec::new(),
+            items: Vec::new(),
         };
         for (_, sprite) in frame
             .sprites
@@ -99,19 +106,24 @@ impl SpriteBatch {
             };
             let index = batch.instances.len() as u32;
             batch.instances.push(SpriteInstance::new(sprite, uv_rect));
-            if let Some(run) = batch.runs.last_mut().filter(|run| run.kind == kind) {
-                run.instances.end += 1;
-            } else {
-                batch.runs.push(SpriteRun {
+            match batch.items.last_mut() {
+                Some(SpriteItem::Sprites(run)) if run.kind == kind => run.instances.end += 1,
+                _ => batch.items.push(SpriteItem::Sprites(SpriteRun {
                     kind,
                     instances: index..index + 1,
-                });
+                })),
             }
         }
         batch
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.instances.is_empty()
+        self.items.is_empty()
+    }
+
+    pub(crate) fn runs(&self) -> impl Iterator<Item = &SpriteRun> {
+        self.items.iter().map(|item| match item {
+            SpriteItem::Sprites(run) => run,
+        })
     }
 }

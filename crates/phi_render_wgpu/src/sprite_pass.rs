@@ -138,16 +138,16 @@ impl SpritePass {
             write_instances(queue, &resources.instances, &batch);
             batches.insert(view.entity, batch);
         }
-        let keys = main
-            .runs
-            .iter()
-            .chain(batches.values().flat_map(|batch| &batch.runs))
-            .filter_map(|run| match run.kind {
-                SpriteKind::Shape => None,
-                SpriteKind::Image(link, filter) => Some((link, filter)),
-            });
+        let keys = || {
+            main.runs()
+                .chain(batches.values().flat_map(SpriteBatch::runs))
+                .filter_map(|run| match run.kind {
+                    SpriteKind::Shape => None,
+                    SpriteKind::Image(link, filter) => Some((link, filter)),
+                })
+        };
         self.bindings
-            .prepare(device, queue, frame, textures, || keys.clone())?;
+            .prepare(device, queue, frame, textures, keys)?;
         Ok(PreparedSprites {
             main,
             textures: batches,
@@ -206,7 +206,7 @@ impl SpritePass {
             return;
         }
         rpass.set_vertex_buffer(0, draw.instances.slice(..));
-        for run in &batch.runs {
+        for run in batch.runs() {
             match run.kind {
                 SpriteKind::Shape => {
                     rpass.set_pipeline(draw.pipelines.shapes.for_samples(draw.samples))
