@@ -1,6 +1,6 @@
-//! The ring sampler copies the `EMISSION_SHAPE_RING` case of Godot 4.5
-//! `scene/3d/cpu_particles_3d.cpp` (MIT, Copyright (c) 2014-present Godot Engine contributors),
-//! with no height and no cone.
+//! The samplers copy the emission shapes of Godot 4.5 `scene/3d/cpu_particles_3d.cpp` (MIT,
+//! Copyright (c) 2014-present Godot Engine contributors). The ring has no height and no cone.
+//! Godot lerps the sphere from its centre, so Phi takes the cube root for a uniform ball.
 
 use std::f32::consts::TAU;
 
@@ -12,9 +12,29 @@ use crate::ParticleRng;
 /// A start position in the space of the emitter. `axis` has a length of 1.
 pub(crate) fn sample_shape(shape: EmissionShape, axis: Vec3, rng: &mut ParticleRng) -> Vec3 {
     match shape {
+        EmissionShape::Point => Vec3::ZERO,
+        EmissionShape::Sphere { radius } => {
+            sphere_surface(radius, rng) * libm::cbrtf(rng.next_f32())
+        }
+        EmissionShape::SphereSurface { radius } => sphere_surface(radius, rng),
+        EmissionShape::Box { extents } => {
+            let mut corner = || rng.next_f32() * 2.0 - 1.0;
+            Vec3::new(corner(), corner(), corner()) * extents
+        }
         EmissionShape::Ring { radius, thickness } => ring(radius, thickness, axis, rng),
-        _ => Vec3::ZERO,
     }
+}
+
+/// Uniform on the sphere, from a uniform height and angle (Archimedes).
+fn sphere_surface(radius: f32, rng: &mut ParticleRng) -> Vec3 {
+    let height = rng.next_f32() * 2.0 - 1.0;
+    let angle = rng.next_f32() * TAU;
+    let across = radius * (1.0 - height * height).sqrt();
+    Vec3::new(
+        across * libm::cosf(angle),
+        across * libm::sinf(angle),
+        radius * height,
+    )
 }
 
 /// Uniform over the area from `radius - thickness` to `radius`, in the plane normal to `axis`.
