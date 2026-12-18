@@ -265,7 +265,11 @@ export function applyPhysicsChanges(
   refused: string[],
 ): WireDataKey[] {
   const applied = applyWireParts(entity, wire, keys, physicsParts, refused);
-  if (!applied.includes('character_body') && characterClassIsOld(entity)) {
+  if (
+    !keys.includes('character_body') &&
+    wire.character_body !== undefined &&
+    characterClassIsOld(entity)
+  ) {
     applied.push(...applyWireParts(entity, wire, ['character_body'], physicsParts, refused));
   }
   return applied;
