@@ -68,16 +68,6 @@ impl HdrPipeline {
             msaa4_available,
         );
 
-        let particles = ParticlePass::new(
-            device,
-            queue,
-            &shaders,
-            pass_3d.scene_buffer(),
-            forward_bgl,
-            target_config.format,
-            msaa4_available,
-        );
-
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
             entries: &[
@@ -173,6 +163,19 @@ impl HdrPipeline {
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
+        let particles = ParticlePass::new(
+            device,
+            queue,
+            &shaders,
+            ParticleLayouts {
+                scene: pass_3d.scene_buffer(),
+                camera_2d: &cam_bgl,
+                forward: forward_bgl,
+            },
+            target_config.format,
+            forward_2d_depth.clone(),
+            msaa4_available,
+        );
         let background_pipeline = shaders.background2d.map(|source| {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("phi_2d_background_shader"),

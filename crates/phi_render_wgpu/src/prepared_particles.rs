@@ -11,6 +11,8 @@ use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
 #[derive(Debug, Default)]
 pub(crate) struct PreparedParticles {
     pub(crate) main: ParticleBatch,
+    /// The 2D draws of the main view, in the sprite order.
+    pub(crate) main_2d: ParticleBatch,
     pub(crate) textures: HashMap<Entity, ParticleBatch>,
     /// The alpha particles of the texture views, sorted for each view. They go after the frame
     /// instances in the instance buffer.
@@ -21,10 +23,12 @@ impl PreparedParticles {
     pub(crate) fn new(frame: &FrameDesc) -> Self {
         let mut prepared = Self {
             main: ParticleBatch::new(&frame.particles, &frame.camera_3d),
+            main_2d: ParticleBatch::new_2d(&frame.particles, frame.camera_2d.layer_mask),
             textures: HashMap::new(),
             copies: Vec::new(),
         };
-        let mut slot = prepared.main.uniforms.len();
+        prepared.main_2d.first_slot = prepared.main.uniforms.len();
+        let mut slot = prepared.main_2d.first_slot + prepared.main_2d.uniforms.len();
         for view in &frame.views {
             let ViewCamera::ThreeD(camera) = view.camera else {
                 continue;
@@ -42,7 +46,9 @@ impl PreparedParticles {
     }
 
     pub(crate) fn batches(&self) -> impl Iterator<Item = &ParticleBatch> {
-        std::iter::once(&self.main).chain(self.textures.values())
+        [&self.main, &self.main_2d]
+            .into_iter()
+            .chain(self.textures.values())
     }
 
     pub(crate) fn is_empty(&self) -> bool {

@@ -15,7 +15,7 @@ use wgpu::util::DeviceExt;
 
 use crate::debug_line_pass::DebugLinePass;
 use crate::particle_batch::ParticleBatch;
-use crate::particle_pass::ParticlePass;
+use crate::particle_pass::{ParticleLayouts, ParticlePass};
 use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::SpriteBatch;

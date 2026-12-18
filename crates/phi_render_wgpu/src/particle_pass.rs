@@ -40,6 +40,8 @@ pub(crate) struct ParticlePass {
     pipelines: BlendPipelines,
     /// The pipelines for the format of render textures, when it is not the scene format.
     texture_pipelines: Option<BlendPipelines>,
+    /// The 2D pipelines bind the `Camera2DResources` group as the view group.
+    pipelines_2d: BlendPipelines,
     view_layout: wgpu::BindGroupLayout,
     view: wgpu::BindGroup,
     /// The view group of each 3D texture view, with the scene buffer that it binds.
@@ -52,18 +54,32 @@ pub(crate) struct ParticlePass {
     instances: wgpu::Buffer,
 }
 
+/// The buffer and layouts that the particle pipelines bind.
+pub(crate) struct ParticleLayouts<'a> {
+    /// The `Scene3DUniform` buffer of the main view.
+    pub(crate) scene: &'a wgpu::Buffer,
+    pub(crate) camera_2d: &'a wgpu::BindGroupLayout,
+    /// The tone map layout of Standard. Texture views use the same layout.
+    pub(crate) forward: Option<&'a wgpu::BindGroupLayout>,
+}
+
 impl ParticlePass {
-    /// `scene` is the `Scene3DUniform` buffer of the main view. `forward` is the tone map
-    /// layout of Standard. Texture views use the same layout.
+    /// `depth_2d` is the depth state of the main 2D draws. Standard draws 2D in the 3D pass,
+    /// so it has a depth target there.
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         shaders: &EngineShaders,
-        scene: &wgpu::Buffer,
-        forward: Option<&wgpu::BindGroupLayout>,
+        layouts: ParticleLayouts<'_>,
         format: wgpu::TextureFormat,
+        depth_2d: Option<wgpu::DepthStencilState>,
         msaa4_available: bool,
     ) -> Self {
+        let ParticleLayouts {
+            scene,
+            camera_2d,
+            forward,
+        } = layouts;
         let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_particle_view_layout"),
             entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT, false)],
@@ -84,33 +100,63 @@ impl ParticlePass {
             ],
             immediate_size: 0,
         });
-        let draw_buffer = draw_buffer(device, 1);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("phi_particle_shader"),
-            source: wgpu::ShaderSource::Wgsl(shaders.particle.into()),
+        let layout_2d = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_particle_2d_layout"),
+            bind_group_layouts: &[
+                Some(camera_2d),
+                forward,
+                Some(&images.layout),
+                Some(&draw_layout),
+            ],
+            immediate_size: 0,
         });
-        let pipelines = |format, msaa4_available| BlendPipelines {
-            add: pipeline(
-                device,
-                &shader,
-                &layout,
-                format,
-                ParticleBlend::Add,
-                msaa4_available,
-            ),
-            alpha: pipeline(
-                device,
-                &shader,
-                &layout,
-                format,
-                ParticleBlend::Alpha,
-                msaa4_available,
-            ),
+        let draw_buffer = draw_buffer(device, 1);
+        let shader = |label, source: &str| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            })
         };
+        let shader_3d = shader("phi_particle_shader", shaders.particle);
+        let shader_2d = shader("phi_particle_2d_shader", shaders.particle_2d);
+        let depth_3d = Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Less),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        });
+        let pipelines =
+            |shader, layout, format, depth: Option<wgpu::DepthStencilState>, msaa| BlendPipelines {
+                add: pipeline(
+                    device,
+                    PipelineShader { shader, layout },
+                    format,
+                    ParticleBlend::Add,
+                    depth.clone(),
+                    msaa,
+                ),
+                alpha: pipeline(
+                    device,
+                    PipelineShader { shader, layout },
+                    format,
+                    ParticleBlend::Alpha,
+                    depth,
+                    msaa,
+                ),
+            };
         let texture_format = crate::render_texture_targets::format(shaders.level);
         Self {
-            pipelines: pipelines(format, msaa4_available),
-            texture_pipelines: (texture_format != format).then(|| pipelines(texture_format, false)),
+            pipelines: pipelines(
+                &shader_3d,
+                &layout,
+                format,
+                depth_3d.clone(),
+                msaa4_available,
+            ),
+            texture_pipelines: (texture_format != format)
+                .then(|| pipelines(&shader_3d, &layout, texture_format, depth_3d, false)),
+            pipelines_2d: pipelines(&shader_2d, &layout_2d, format, depth_2d, msaa4_available),
             view_layout,
             view,
             texture_views: HashMap::new(),
@@ -212,6 +258,25 @@ impl ParticlePass {
             group,
             pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
             samples: Msaa::Off,
+        };
+        self.draw_view(rpass, view, batch, draws, forward)
+    }
+
+    /// Draws the given draws of a 2D batch in the main view, and tells if the range has a
+    /// draw. `camera` is the `Camera2DResources` group of the view.
+    pub(crate) fn draw_2d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        camera: &wgpu::BindGroup,
+        batch: &ParticleBatch,
+        draws: std::ops::Range<usize>,
+        forward: Option<&wgpu::BindGroup>,
+        samples: Msaa,
+    ) -> bool {
+        let view = ViewTarget {
+            group: camera,
+            pipelines: &self.pipelines_2d,
+            samples,
         };
         self.draw_view(rpass, view, batch, draws, forward)
     }
@@ -411,12 +476,19 @@ fn white_group(
     })
 }
 
+/// The shader and pipeline layout of 2D or of 3D particles.
+#[derive(Clone, Copy)]
+struct PipelineShader<'a> {
+    shader: &'a wgpu::ShaderModule,
+    layout: &'a wgpu::PipelineLayout,
+}
+
 fn pipeline(
     device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
+    PipelineShader { shader, layout }: PipelineShader<'_>,
     format: wgpu::TextureFormat,
     blend: ParticleBlend,
+    depth: Option<wgpu::DepthStencilState>,
     msaa4_available: bool,
 ) -> SampledPipeline {
     let (label, fragment, blend) = match blend {
@@ -453,13 +525,7 @@ fn pipeline(
                 compilation_options: Default::default(),
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
+            depth_stencil: depth,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,

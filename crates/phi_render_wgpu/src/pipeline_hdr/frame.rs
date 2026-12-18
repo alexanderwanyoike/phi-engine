@@ -142,10 +142,12 @@ impl HdrPipeline {
             #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             encoder: &mut encoder,
         };
-        let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
         let particles = self
             .particles
             .prepare(device, queue, frame, &mut textures)?;
+        let sprites = self
+            .sprites
+            .prepare(device, queue, frame, &mut textures, &particles)?;
         self.ui_pass
             .prepare_images(device, queue, frame, &mut textures)?;
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -196,7 +198,7 @@ impl HdrPipeline {
                 &mut encoder,
                 scene_view,
                 draw_ranges,
-                &particles.main,
+                &particles,
                 &sprites.main,
             );
         } else {
@@ -205,7 +207,7 @@ impl HdrPipeline {
                 frame,
                 scene_view,
                 draw_ranges,
-                &particles.main,
+                &particles,
                 &sprites.main,
             );
         }
