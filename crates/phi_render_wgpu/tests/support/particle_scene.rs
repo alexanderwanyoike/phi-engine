@@ -10,7 +10,7 @@ use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
     Camera3D, DirectionalLight, Environment, Image, Material3D, Mesh3D, MeshShape3D,
-    ParticleEffect, Particles, ScenePlugin,
+    ParticleEffect, Particles, ScenePlugin, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::{json, Value};
 
@@ -154,6 +154,28 @@ pub fn wall_sparks() -> FrameDesc {
         front,
         Transform3D::from_xyz(0.0, 0.7, 1.0).with_uniform_scale(0.6),
     );
+    scene.frame(1)
+}
+
+/// Orange sparks on the default layer and cyan sparks on the portal layer. The camera draws
+/// only the default layer.
+pub fn layer_sparks() -> FrameDesc {
+    let default = "assets/effects/default.vfx";
+    let portal = "assets/effects/portal.vfx";
+    let mut scene = ParticleScene::new(&[
+        (default, ring(json!({ "shape": "circle" }), ORANGE)),
+        (portal, ring(json!({ "shape": "circle" }), CYAN)),
+    ]);
+    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+    let world = &mut scene.app.world;
+    world.get_resource_mut::<Camera3D>().unwrap().layers = names
+        .mask(&ViewLayerSelection::Names(vec!["default".to_owned()]))
+        .unwrap();
+    let layer = names.layer("portal").unwrap();
+    world.insert_resource(names);
+    scene.effect(default, Transform3D::from_xyz(-1.2, 0.7, 0.0));
+    let entity = scene.effect(portal, Transform3D::from_xyz(1.2, 0.7, 0.0));
+    scene.app.world.insert_component(entity, layer);
     scene.frame(1)
 }
 

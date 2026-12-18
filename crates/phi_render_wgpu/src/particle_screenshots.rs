@@ -95,3 +95,19 @@ fn particles_hide_behind_an_opaque_wall_and_show_in_front_of_it() {
         },
     );
 }
+
+#[test]
+fn a_camera_draws_only_the_particles_on_its_view_layers() {
+    compare_cases(
+        &[("particles-layers", particle_scene::layer_sparks())],
+        |_, image| {
+            let (portal, default) = (
+                cyan_pixels(image, 0..WIDTH),
+                bright_pixels(image, 0..WIDTH / 2),
+            );
+            (portal > 0 || default < 50).then(|| {
+                format!("{portal} pixels of the portal layer and {default} of the default layer")
+            })
+        },
+    );
+}
