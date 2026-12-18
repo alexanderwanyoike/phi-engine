@@ -146,7 +146,8 @@ fn the_extract_sorts_alpha_3d_draws_far_to_near_and_keeps_the_order_of_other_dra
 }
 
 /// Particles at the same view depth keep their spawn order. The camera looks along -x, so the
-/// y values only name the particles.
+/// y values only name the particles. Small slices sort by insertion, which keeps equal items in
+/// order also in an unstable sort, so this test needs more than 20 particles.
 #[test]
 fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
     let mut app = App::new();
@@ -157,12 +158,13 @@ fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
         ..Default::default()
     });
     let entity = app.world.spawn();
-    let instances = [(0.0, 1.0), (-4.0, 2.0), (0.0, 3.0), (-4.0, 4.0), (0.0, 5.0)]
-        .map(|(x, y)| ParticleInstance {
-            position_size: [x, y, 0.0, 0.5],
+    let x_of = |i: u16| if i.is_multiple_of(2) { 0.0 } else { -4.0 };
+    let instances: Vec<ParticleInstance> = (0..64u16)
+        .map(|i| ParticleInstance {
+            position_size: [x_of(i), f32::from(i), 0.0, 0.5],
             ..ParticleInstance::default()
         })
-        .to_vec();
+        .collect();
     let draws = vec![ParticleDraw {
         entity,
         emitter: 0,
@@ -170,7 +172,7 @@ fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
         blend: ParticleBlend::Alpha,
         look: ParticleLook::Shape(Shape2D::Circle),
         emissive: 1.0,
-        instances: 0..5,
+        instances: 0..64,
     }];
     app.world
         .insert_resource(ParticleDraws { draws, instances });
@@ -183,5 +185,10 @@ fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
         .iter()
         .map(|instance| instance.position_size[1])
         .collect();
-    assert_eq!(ys, [2.0, 4.0, 1.0, 3.0, 5.0]);
+    let far_then_near: Vec<f32> = (0..64u16)
+        .filter(|i| !i.is_multiple_of(2))
+        .chain((0..64u16).filter(|i| i.is_multiple_of(2)))
+        .map(f32::from)
+        .collect();
+    assert_eq!(ys, far_then_near);
 }
