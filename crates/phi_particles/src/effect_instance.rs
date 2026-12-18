@@ -63,17 +63,21 @@ impl EffectInstance {
                 }
             }
         }
-        if playing && self.cold {
+        // A paused step does not play, so the prewarm waits for the next step with time.
+        if playing && dt > 0.0 && self.cold {
             self.prewarm();
         }
         for (emitter, burst) in self.emitters.iter_mut().zip(bursts) {
             emitter.step(dt, playing, burst, &pose);
         }
-        self.cold = !playing
+        if !playing
             && self
                 .emitters
                 .iter()
-                .all(|emitter| emitter.store().is_empty());
+                .all(|emitter| emitter.store().is_empty())
+        {
+            self.cold = true;
+        }
     }
 
     /// Runs each emitter for its `prewarm` seconds in equal steps of at most 1/30 s, as Godot
