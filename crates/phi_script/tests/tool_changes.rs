@@ -372,6 +372,7 @@ fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
     set_sprite_red(&mut app, entity, 0.5);
     app.step_frames(2, 1.0 / 60.0);
     assert_eq!(x(&app, entity), 0.5);
+    assert!(last_error(&app).is_some_and(|error| error.contains("keeps its script point_light")));
 
     set_sprite_red(&mut app, entity, 0.25);
     app.step_frames(2, 1.0 / 60.0);
