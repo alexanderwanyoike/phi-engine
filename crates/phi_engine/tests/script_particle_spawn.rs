@@ -122,3 +122,24 @@ fn a_script_compresses_the_plume_and_gives_it_back() {
         "the plume is wide again"
     );
 }
+
+#[test]
+fn a_script_trail_starts_and_stops_during_a_dash() {
+    let mut app = start(&[("Dasher", DASH_TRAIL, &["DashTrail"])]);
+    let mut counts_by_step = Vec::new();
+    for _ in 0..7 {
+        app.step_frames(1, DT);
+        counts_by_step.push(store(&app, "Dasher", 0).len());
+    }
+    assert_eq!(script_error(&app), None);
+    // The dasher moves one unit in each step. The trail emits in steps 2, 3 and 4.
+    assert_eq!(counts_by_step, vec![0, 8, 16, 24, 24, 24, 24]);
+    // The trail stays in the world along the path of the dash, one particle each 1/8 unit.
+    let xs: Vec<f32> = store(&app, "Dasher", 0)
+        .positions()
+        .iter()
+        .map(|position| position.x)
+        .collect();
+    let path: Vec<f32> = (9..=32).map(|step| step as f32 / 8.0).collect();
+    assert_eq!(xs, path);
+}
