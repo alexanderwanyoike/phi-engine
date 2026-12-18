@@ -134,3 +134,18 @@ fn particles_draw_in_a_3d_scene_with_no_mesh() {
         );
     }
 }
+
+#[test]
+fn the_same_seed_and_steps_give_the_same_capture() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let (first, second) = (particle_scene::ring_sparks(), particle_scene::ring_sparks());
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let first = renderer.render_to_rgba8(&first, None).expect("draw frame");
+        let second = renderer.render_to_rgba8(&second, None).expect("draw frame");
+        assert!(first == second, "{level:?}: the two captures differ");
+    }
+}
