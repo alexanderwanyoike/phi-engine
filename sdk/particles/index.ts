@@ -12,5 +12,6 @@ export type { ParticleGradient } from './ParticleGradient';
 export type { ParticleRange } from './ParticleRange';
 export { Particles } from './Particles';
 export type { ParticlesKey } from './ParticlesKey';
+export type { ParticlesOptions } from './ParticlesOptions';
 export type { ParticleShape } from './ParticleShape';
 export type { ParticleSpace } from './ParticleSpace';
