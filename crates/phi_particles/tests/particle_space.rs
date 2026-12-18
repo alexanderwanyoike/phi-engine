@@ -3,19 +3,15 @@
 
 mod common;
 
-use common::{ParticleApp, STEP};
+use common::{merged, ParticleApp, STEP};
 use phi_core::{Quat, Transform3D, Vec3};
 use phi_particles::{EffectInstance, ParticleWorld};
 use serde_json::{json, Value};
 
 /// One emitter with the given fields on an entity with the given transform.
 fn emitter_at(transform: Transform3D, fields: Value) -> ParticleApp {
-    let mut emitter = json!({ "name": "sparks", "lifetime": 10 });
-    emitter
-        .as_object_mut()
-        .unwrap()
-        .extend(fields.as_object().unwrap().clone());
-    let mut app = ParticleApp::new(emitter);
+    let base = json!({ "name": "sparks", "lifetime": 10 });
+    let mut app = ParticleApp::new(merged(base, fields));
     app.app.world.insert_component(app.entity, transform);
     app
 }

@@ -4,20 +4,16 @@
 
 mod common;
 
-use common::{ParticleApp, STEP};
+use common::{merged, ParticleApp, STEP};
 use phi_core::Vec3;
 use serde_json::{json, Value};
 
 /// One particle that spawns in the first step, with the given emitter fields.
 fn one_particle(fields: Value) -> ParticleApp {
-    let mut emitter = json!({
+    let base = json!({
         "name": "sparks", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
     });
-    emitter
-        .as_object_mut()
-        .unwrap()
-        .extend(fields.as_object().unwrap().clone());
-    ParticleApp::new(emitter)
+    ParticleApp::new(merged(base, fields))
 }
 
 fn motion(app: &ParticleApp) -> (Vec3, Vec3) {

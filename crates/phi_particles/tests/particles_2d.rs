@@ -2,18 +2,14 @@
 
 mod common;
 
-use common::{ParticleApp, STEP};
+use common::{merged, ParticleApp, STEP};
 use phi_core::{Transform2D, Vec3};
 use serde_json::{json, Value};
 
 /// 256 particles from an emitter with the given fields on a 2D entity.
 fn emitter_2d(transform: Transform2D, fields: Value) -> ParticleApp {
-    let mut emitter = json!({ "name": "sparks", "lifetime": 10, "rate": 256 });
-    emitter
-        .as_object_mut()
-        .unwrap()
-        .extend(fields.as_object().unwrap().clone());
-    let mut app = ParticleApp::new(emitter);
+    let base = json!({ "name": "sparks", "lifetime": 10, "rate": 256 });
+    let mut app = ParticleApp::new(merged(base, fields));
     app.app.world.insert_component(app.entity, transform);
     app.step(64, STEP);
     app

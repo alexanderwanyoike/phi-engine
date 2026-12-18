@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{ParticleApp, STEP};
+use common::{merged, ParticleApp, STEP};
 use phi_scene::Particles;
 use serde_json::{json, Value};
 
@@ -18,14 +18,10 @@ fn count(app: &ParticleApp, emitter: usize) -> usize {
 }
 
 fn sparks(fields: Value) -> Value {
-    let mut emitter = json!({
+    let base = json!({
         "name": "sparks", "lifetime": 0.5, "rate": 64, "bursts": [{ "time": 0, "count": 4 }],
     });
-    emitter
-        .as_object_mut()
-        .unwrap()
-        .extend(fields.as_object().unwrap().clone());
-    emitter
+    merged(base, fields)
 }
 
 #[test]
