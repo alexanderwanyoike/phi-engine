@@ -283,7 +283,9 @@ pub fn texture_view_sparks() -> FrameDesc {
 }
 
 /// A dark square sprite at z 1 in the centre. Orange sparks at z 0 on the left go behind it,
-/// and cyan sparks at z 2 on the right draw over it. All sparks are additive. At the top right,
+/// and cyan sparks at z 2 on the right draw over it. The cyan entity also has a dark sprite
+/// under all its sparks, so they show only if they draw over the sprite of their own entity.
+/// All sparks are additive. At the top right,
 /// one alpha emitter has an old red quad under a new green quad at the same place.
 pub fn sprite_sparks() -> FrameDesc {
     let behind = "assets/effects/behind.vfx";
@@ -306,7 +308,11 @@ pub fn sprite_sparks() -> FrameDesc {
         Sprite2D::neon(Color::rgb(0.04, 0.05, 0.08), 1.0, Shape2D::Quad),
     );
     scene.effect(behind, Transform2D::from_xy(-1.6, 0.0));
-    scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
+    let front = scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
+    scene.app.world.insert_component(
+        front,
+        Sprite2D::neon(Color::rgb(0.05, 0.04, 0.08), 1.0, Shape2D::Quad),
+    );
     scene.effect(layers, Transform2D::from_xy(3.6, 1.8));
     scene.frame(NEW_OVER_OLD_STEPS)
 }
