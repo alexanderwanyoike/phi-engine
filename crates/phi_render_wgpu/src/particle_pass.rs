@@ -254,7 +254,6 @@ impl ParticlePass {
         true
     }
 
-    /// Writes the parts one after the other.
     fn write_instances(
         &mut self,
         device: &wgpu::Device,
