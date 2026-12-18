@@ -143,13 +143,7 @@ impl ParticlePass {
             rpass.set_bind_group(1, forward, &[]);
         }
         rpass.set_vertex_buffer(0, self.instances.slice(..));
-        for (slot, draw) in batch
-            .draws
-            .iter()
-            .enumerate()
-            .take(draws.end)
-            .skip(draws.start)
-        {
+        for (draw, slot) in batch.draws[draws.clone()].iter().zip(draws) {
             let image = match draw.look {
                 ParticleLook::Shape(_) => &self.white,
                 ParticleLook::Image(link, filter) => match self.images.get(link, filter) {
