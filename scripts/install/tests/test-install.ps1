@@ -47,8 +47,10 @@ try {
 
     $installDir = Join-Path $work 'Phi\bin'
     $output = Join-Path $work 'out.txt'
-    function Invoke-Install {
-        $env:PHI_DOWNLOAD_URL = "http://127.0.0.1:$port"
+    function Invoke-Install([string]$DownloadUrl = "http://127.0.0.1:$port") {
+        # Windows PowerShell 5.1 makes the error output of a program into an error that stops this script.
+        $ErrorActionPreference = 'Continue'
+        $env:PHI_DOWNLOAD_URL = $DownloadUrl
         $env:PHI_INSTALL_DIR = $installDir
         $shell = (Get-Process -Id $PID).Path
         & $shell -NoProfile -File (Join-Path $staged 'install.ps1') *> $output
@@ -78,3 +80,5 @@ if ($script:failures -ne 0) {
     exit 1
 }
 Write-Output 'All installer checks passed.'
+# The step of the CI shell ends with the exit code of the last program, which was a failed install.
+exit 0
