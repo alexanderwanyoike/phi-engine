@@ -3,6 +3,7 @@
 mod common;
 
 use common::{ParticleApp, STEP};
+use phi_core::{PauseReason, Time};
 use phi_scene::Particles;
 use serde_json::json;
 
@@ -54,6 +55,17 @@ fn an_effect_does_not_prewarm_again_while_it_has_particles() {
     set_playing(&mut app, false);
     app.step(1, STEP);
     set_playing(&mut app, true);
+    app.step(1, STEP);
+    assert_eq!(ages(&app).len(), 30);
+}
+
+#[test]
+fn an_effect_does_not_prewarm_while_the_game_is_paused() {
+    let mut app = prewarmed();
+    app.app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Game);
+    app.step(1, STEP);
+    assert!(ages(&app).is_empty());
+    app.app.world.get_resource_mut::<Time>().unwrap().paused = None;
     app.step(1, STEP);
     assert_eq!(ages(&app).len(), 30);
 }
