@@ -13,7 +13,20 @@ permissions:
   contents: read
 
 jobs:
+  # dist runs host, and so this workflow, also when a failed plan job made the builds skipped.
+  # Only a run that built the release has the global artifacts, so the publish needs them.
+  release-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifacts-build-global
+          path: release/
+      - name: Find the installers and the checksums
+        run: test -s release/sha256.sum && test -s release/install.sh && test -s release/install.ps1
+
   publish:
+    needs: release-files
     runs-on: ubuntu-latest
     permissions:
       contents: read
