@@ -34,6 +34,16 @@ pub(crate) fn at_least<T: PartialOrd + Display>(path: &str, value: T, min: T) ->
     Ok(())
 }
 
+pub(crate) fn at_most<T: PartialOrd + Display>(path: &str, value: T, max: T) -> Checked {
+    if value > max {
+        return Err(EffectFieldError::new(
+            path,
+            format!("needs a value of {max} or less. It got {value}."),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn more_than(path: &str, value: f32, min: f32) -> Checked {
     if value <= min {
         return Err(EffectFieldError::new(
