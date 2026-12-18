@@ -30,7 +30,7 @@ const IMAGES: [TestImage; 4] = [
     (CHECKER, checker_png),
     (CELLS, cells_png),
 ];
-const STEP: f32 = 1.0 / 64.0;
+pub const STEP: f32 = 1.0 / 64.0;
 
 /// An app that loads the given effect files and the test images.
 pub struct ParticleScene {
