@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 
 use phi_asset::{AssetPath, AssetServer, Handle};
 use phi_core::Color;
-use serde::{de, de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::particle_effect::{check_color, read_effect, EffectFieldError};
+use crate::particle_effect::{read_effect, EffectFieldError};
+use crate::particle_tint::{read_rgba, read_tint, write_rgba};
 use crate::prefab_component_override::RootPropertyError;
 use crate::prepared_images::PreparedImages;
 use crate::{EffectPath, EmitterPatch, ParticleEffect, Particles, SceneError};
@@ -152,25 +153,6 @@ fn default_tint() -> Color {
 
 fn is_default_tint(tint: &Color) -> bool {
     *tint == Color::WHITE
-}
-
-// The effect files give colours as [r, g, b, a], so the tint of an effect uses that form too.
-fn write_rgba<S: Serializer>(color: &Color, serializer: S) -> Result<S::Ok, S::Error> {
-    [color.r, color.g, color.b, color.a].serialize(serializer)
-}
-
-fn read_rgba<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
-    let [r, g, b, a] = <[f32; 4]>::deserialize(deserializer)?;
-    let color = Color::rgba(r, g, b, a);
-    check_color(color).map_err(de::Error::custom)?;
-    Ok(color)
-}
-
-fn read_tint(value: &Value) -> Result<Color, EffectFieldError> {
-    let [r, g, b, a]: [f32; 4] = read_effect(value)?;
-    let color = Color::rgba(r, g, b, a);
-    check_color(color)?;
-    Ok(color)
 }
 
 fn effect_error(name: &str, error: EffectFieldError) -> RootPropertyError {

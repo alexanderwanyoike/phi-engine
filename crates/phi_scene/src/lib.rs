@@ -63,6 +63,7 @@ mod particle_action;
 mod particle_draws;
 mod particle_effect;
 mod particle_seeds;
+mod particle_tint;
 mod particles;
 mod particles_file;
 mod particles_state;
