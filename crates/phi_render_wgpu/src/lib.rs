@@ -34,6 +34,7 @@ mod particle_pass;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
+mod prepared_particles;
 mod present_mode;
 mod readback;
 mod render_caps;

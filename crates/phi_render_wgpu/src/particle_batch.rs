@@ -34,6 +34,8 @@ pub(crate) struct ParticleBatchDraw {
 pub(crate) struct ParticleBatch {
     pub(crate) draws: Vec<ParticleBatchDraw>,
     pub(crate) uniforms: Vec<ParticleDrawUniform>,
+    /// The uniform slot of the first draw, in the buffer that all views share.
+    pub(crate) first_slot: usize,
 }
 
 impl ParticleBatch {

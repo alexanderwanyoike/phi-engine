@@ -155,7 +155,7 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let main_3d = !frame.meshes.is_empty() || !particles.is_empty();
+        let main_3d = !frame.meshes.is_empty() || !particles.main.is_empty();
         let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
@@ -171,11 +171,13 @@ impl HdrPipeline {
             .as_ref()
             .filter(|_| main_3d)
             .map(|views| views.main.as_slice());
+        self.particles
+            .bind_texture_views(device, &self.pass_3d, &particles);
         if let Some(views) = &prepared {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
             self.pass_3d.update_sky_light(&mut encoder);
         }
-        self.draw_texture_views(&mut encoder, frame, prepared.as_ref(), &sprites)?;
+        self.draw_texture_views(&mut encoder, frame, prepared.as_ref(), &particles, &sprites)?;
         if prepass || draw_ranges.is_some() {
             self.pass_3d
                 .draw_ao(&mut encoder, draw_ranges.unwrap_or_default());
@@ -194,7 +196,7 @@ impl HdrPipeline {
                 &mut encoder,
                 scene_view,
                 draw_ranges,
-                &particles,
+                &particles.main,
                 &sprites.main,
             );
         } else {
@@ -203,7 +205,7 @@ impl HdrPipeline {
                 frame,
                 scene_view,
                 draw_ranges,
-                &particles,
+                &particles.main,
                 &sprites.main,
             );
         }
