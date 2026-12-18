@@ -69,6 +69,10 @@ export class Particles<E extends EffectPath = EffectPath> {
     return Object.freeze(new Color(r, g, b, a));
   }
 
+  set tint(value: Color) {
+    this.bus.setParticles({ id: this.owner.id, tint: [value.r, value.g, value.b, value.a] });
+  }
+
   /** Gives the emitter with the name from the effect file. */
   emitter(name: EmitterName<E>): ParticleEmitter {
     let emitter = this.#emitters.get(name);
@@ -87,5 +91,10 @@ export class Particles<E extends EffectPath = EffectPath> {
   /** Stops the spawns. The live particles finish their life. */
   stop(): void {
     this.bus.setParticles({ id: this.owner.id, playing: false });
+  }
+
+  /** Removes the live particles at once. */
+  clear(): void {
+    this.bus.clearParticles({ id: this.owner.id });
   }
 }

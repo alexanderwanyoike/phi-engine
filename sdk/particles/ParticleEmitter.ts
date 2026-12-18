@@ -1,5 +1,7 @@
 import { createEmitter } from '../runtime/internal';
 import type { EmitterHost } from './EmitterHost';
+import type { EmitterPatch } from './EmitterPatch';
+import { wirePatch } from './wirePatch';
 
 /**
  * One emitter of the effect of an entity. The getters read the state from the start of the
@@ -24,5 +26,30 @@ export class ParticleEmitter {
   /** True when the emitter spawns while the effect plays. */
   get emitting(): boolean {
     return this.host.status(this.name)?.emitting ?? false;
+  }
+
+  set emitting(value: boolean) {
+    this.#send({ set: { emitting: value } });
+  }
+
+  /** Spawns `count` particles at the next step, also when the emitter does not emit. */
+  burst(count: number): void {
+    const { owner, bus } = this.host;
+    bus.burstParticles({ id: owner.id, emitter: this.name, count });
+  }
+
+  /** Changes the values of the emitter for this entity only. A value that is not given stays. */
+  set(patch: EmitterPatch): void {
+    this.#send({ set: wirePatch(patch) });
+  }
+
+  /** Gives the emitter the values of the effect file again, `emitting` too. */
+  reset(): void {
+    this.#send({ reset: true });
+  }
+
+  #send(change: { set?: Record<string, unknown>; reset?: boolean }): void {
+    const { owner, bus } = this.host;
+    bus.setParticleEmitter({ id: owner.id, emitter: this.name, ...change });
   }
 }

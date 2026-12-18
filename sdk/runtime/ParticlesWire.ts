@@ -22,4 +22,23 @@ export interface ParticlesUpdateWire {
 export interface SetParticlesWire {
   id: number;
   playing?: boolean;
+  tint?: [number, number, number, number];
+}
+
+export interface ClearParticlesWire {
+  id: number;
+}
+
+export interface SetParticleEmitterWire {
+  id: number;
+  emitter: string;
+  /** The emitter fields of an effect file. */
+  set?: Record<string, unknown>;
+  reset?: boolean;
+}
+
+export interface BurstParticlesWire {
+  id: number;
+  emitter: string;
+  count: number;
 }

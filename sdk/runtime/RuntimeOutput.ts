@@ -1,6 +1,11 @@
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import type { PlayAnimationWire, SetAnimationLayerWire, StopAnimationWire } from './AnimationWire';
-import type { SetParticlesWire } from './ParticlesWire';
+import type {
+  BurstParticlesWire,
+  ClearParticlesWire,
+  SetParticleEmitterWire,
+  SetParticlesWire,
+} from './ParticlesWire';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { validateRayOptions } from './validateRayOptions';
 import type { Entity } from '../scene/Entity';
@@ -98,6 +103,18 @@ export class RuntimeOutput implements EngineOutputBus {
 
   setParticles(args: SetParticlesWire): void {
     this.pendingCommands.push({ op: 'set_particles', ...args });
+  }
+
+  clearParticles(args: ClearParticlesWire): void {
+    this.pendingCommands.push({ op: 'clear_particles', ...args });
+  }
+
+  setParticleEmitter(args: SetParticleEmitterWire): void {
+    this.pendingCommands.push({ op: 'set_particle_emitter', ...args });
+  }
+
+  burstParticles(args: BurstParticlesWire): void {
+    this.pendingCommands.push({ op: 'burst_particles', ...args });
   }
 
   preloadAssets(paths: readonly string[]): void {
