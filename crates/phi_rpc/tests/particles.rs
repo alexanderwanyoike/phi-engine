@@ -178,3 +178,45 @@ fn particles_clear_needs_particles_on_the_entity() {
         format!("The entity {id} has no Particles. Give an effect with particles.set.")
     );
 }
+
+#[test]
+fn particles_burst_spawns_particles_at_the_next_step() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let result = test.call(
+        "particles.burst",
+        json!({ "id": id, "emitter": "trail", "count": 12 }),
+    );
+    assert_eq!(result, Ok(json!({ "kind": "updated", "id": id })));
+    assert_eq!(
+        test.actions(),
+        vec![ParticleAction::Burst {
+            emitter: "trail".to_owned(),
+            count: 12
+        }]
+    );
+}
+
+#[test]
+fn an_unknown_emitter_gives_the_nearest_name() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let (message, code) = test.refuse(
+        "particles.burst",
+        json!({ "id": id, "emitter": "trial", "count": 1 }),
+    );
+    assert_eq!(
+        message,
+        format!("Particles of {SPARKS} has no emitter 'trial'. Did you mean 'trail'?")
+    );
+    assert_eq!(code, INVALID_PARAMS);
+    let (message, _) = test.refuse(
+        "particles.burst",
+        json!({ "id": id, "emitter": "smoke", "count": 1 }),
+    );
+    assert_eq!(
+        message,
+        format!("Particles of {SPARKS} has no emitter 'smoke'. It has sparks, trail.")
+    );
+    assert!(test.actions().is_empty());
+}
