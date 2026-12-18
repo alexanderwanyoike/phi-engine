@@ -121,7 +121,9 @@ impl GameNames {
                 }
                 Ok(AssetKind::Image) => names.images.insert(path),
                 Ok(AssetKind::Sound) => names.sounds.insert(path),
-                Ok(AssetKind::Shader | AssetKind::Material) | Err(_) => continue,
+                Ok(AssetKind::Shader | AssetKind::Material | AssetKind::Effect) | Err(_) => {
+                    continue
+                }
             };
         }
         Ok(names)
