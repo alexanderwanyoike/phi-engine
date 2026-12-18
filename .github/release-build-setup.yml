@@ -1,0 +1,7 @@
+# dist runs these steps before each target build. The web-engine job built the engine files one
+# time, so each target puts the same files in phi.
+- name: Download the engine files
+  uses: actions/download-artifact@v4
+  with:
+    name: web-engine
+    path: crates/phi_cli/web-engine

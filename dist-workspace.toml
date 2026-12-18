@@ -1,0 +1,34 @@
+# The dist release settings. The "Install Phi with one command" HLDD gives the reason for each.
+# https://axodotdev.github.io/cargo-dist/book/reference/config.html
+[workspace]
+members = ["cargo:."]
+
+[dist]
+cargo-dist-version = "0.34.0"
+ci = "github"
+# release.yml is still the hand-written npm release. dist generates it when the release moves to dist.
+allow-dirty = ["ci"]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+# Phi has its own install.sh and install.ps1, because the dist PowerShell installer checks no checksum.
+installers = []
+# Some small Linux systems have no xz.
+unix-archive = ".tar.gz"
+windows-archive = ".zip"
+checksum = "sha256"
+source-tarball = false
+features = ["prebuilt-web-engine"]
+# Only phi_cli has the prebuilt-web-engine feature.
+precise-builds = true
+pr-run-mode = "skip"
+github-build-setup = "../release-build-setup.yml"
+
+[dist.dependencies.apt]
+libasound2-dev = "*"
+libudev-dev = "*"
+pkg-config = "*"
