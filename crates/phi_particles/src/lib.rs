@@ -5,6 +5,7 @@ mod effect_instance;
 mod emission_sampler;
 mod emitter_clock;
 mod emitter_state;
+mod particle_forces;
 mod particle_rng;
 mod particle_store;
 mod particle_world;

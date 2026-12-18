@@ -65,6 +65,13 @@ impl ParticleStore {
         self.velocity.push(velocity);
     }
 
+    /// Gives the position and the velocity of each particle to `step`.
+    pub(crate) fn move_each(&mut self, mut step: impl FnMut(&mut Vec3, &mut Vec3)) {
+        for (position, velocity) in self.position.iter_mut().zip(&mut self.velocity) {
+            step(position, velocity);
+        }
+    }
+
     /// Ages each particle and removes the particles at the end of their life.
     pub(crate) fn add_age(&mut self, dt: f32) {
         for age in &mut self.age {

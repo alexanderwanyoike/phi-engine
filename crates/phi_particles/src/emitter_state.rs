@@ -1,8 +1,10 @@
+use phi_core::Vec3;
 use phi_scene::EmitterDesc;
 
 use crate::direction_sampler::sample_direction;
 use crate::emission_sampler::sample_shape;
 use crate::emitter_clock::EmitterClock;
+use crate::particle_forces::ParticleForces;
 use crate::{ParticleRng, ParticleStore};
 
 /// One emitter of a live effect.
@@ -46,12 +48,19 @@ impl EmitterState {
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
     pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32) {
         self.store.add_age(dt);
+        let forces = self.forces();
+        self.store
+            .move_each(|position, velocity| forces.step(position, velocity, dt));
         if playing && self.desc.emitting {
             self.emit(dt);
         }
         for _ in 0..burst {
             self.spawn(0.0);
         }
+    }
+
+    fn forces(&self) -> ParticleForces {
+        ParticleForces::new(&self.desc, Vec3::ZERO, self.desc.axis.normalize())
     }
 
     fn emit(&mut self, dt: f32) {
@@ -85,13 +94,16 @@ impl EmitterState {
         let mut rng = ParticleRng::new(seed);
         let lifetime = rng.range(self.desc.lifetime);
         let axis = self.desc.axis.normalize();
-        let position = sample_shape(self.desc.emission_shape, axis, &mut rng);
+        let mut position = sample_shape(self.desc.emission_shape, axis, &mut rng);
         let direction = sample_direction(
             self.desc.direction.normalize(),
             self.desc.spread_degrees,
             &mut rng,
         );
-        let velocity = direction * rng.range(self.desc.speed);
+        let mut velocity = direction * rng.range(self.desc.speed);
+        // A particle born inside the step moves for the rest of the step, as Godot
+        // `fract_delta`.
+        self.forces().step(&mut position, &mut velocity, age);
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
