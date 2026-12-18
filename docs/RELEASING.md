@@ -2,7 +2,7 @@
 
 A release puts a new version of Phi on `main` and a new version of the `phi-engine` SDK package on npm. The Cargo crates and the SDK package always have the same version.
 
-The release workflow (`.github/workflows/release.yml`) starts when you push a release tag. It builds `phi` for five targets, tests the install on clean computers, publishes the package to npm, and then makes the GitHub release with the archives, `sha256.sum`, `install.sh` and `install.ps1`. There is no step after the tag. The npm publish uses [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so GitHub has no npm token.
+The release workflow (`.github/workflows/release.yml`) starts when you push a release tag. It builds `phi` for five targets and tests the install on clean computers. Then it publishes the package to npm and makes the GitHub release with the archives, `sha256.sum`, `install.sh` and `install.ps1`. There is no step after the tag. The npm publish uses [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so GitHub has no npm token.
 
 [dist](https://axodotdev.github.io/cargo-dist/) generates `release.yml` from `dist-workspace.toml`. Do not edit `release.yml` by hand. Change `dist-workspace.toml` and run `dist generate`. `dist plan` fails when `release.yml` is out of date, and the release dry run runs `dist plan`.
 
@@ -25,7 +25,7 @@ Merge the feature branch into `dev` with a PR, as for all changes to `dev`.
 
 ### 2. Merge `dev` into `main`
 
-Open a release PR from `dev` to `main`. CI also does a release build for this PR, and runs `npm publish --dry-run` in `sdk/`. The npm dry run fails if npm already has the version in `sdk/package.json`. CI also runs the release dry run (`release-dry-run.yml`). It builds the engine files one time and builds `phi` with them, with dist, on each release target. It then checks the archives against `sha256.sum`, and runs the install test (`install-test.yml`). The install test installs the archives from a local server on five clean computers with no Rust, makes a project from each template, runs it, and builds it for the web. A PR that changes the release files (`dist-workspace.toml` or the release workflows, for example) also runs the dry run. `dist-workspace.toml` holds the dist settings. Merge the PR with a merge commit.
+Open a release PR from `dev` to `main`. CI also does a release build for this PR, and runs `npm publish --dry-run` in `sdk/`. The npm dry run fails if npm already has the version in `sdk/package.json`. CI also runs the release dry run (`release-dry-run.yml`). It builds the engine files one time and builds `phi` with them, with dist, on each release target. It then checks the archives against `sha256.sum`, and runs the install test (`install-test.yml`). The install test installs the archives from a local server on five clean computers with no Rust. Then it makes a project from each template, runs it, and builds it for the web. A PR that changes the release files (`dist-workspace.toml` or the release workflows, for example) also runs the dry run. `dist-workspace.toml` holds the dist settings. Merge the PR with a merge commit.
 
 ### 3. Tag the merge commit
 
@@ -37,15 +37,19 @@ git push origin v0.4.0
 
 The tag must be `v` and the version in `sdk/package.json` and `Cargo.toml`. The workflow runs these jobs in this order:
 
-1. `plan` (dist), `custom-release-checks` and `custom-web-engine`. `release-checks.yml` stops the release if the tag does not agree with the version in `sdk/package.json` or with the `[workspace.package]` version in `Cargo.toml`, or if the tagged commit is not on `main`. It also runs `yarn format:check`, `yarn typecheck` and `yarn lint`. `web-engine.yml` builds the engine files one time.
+1. `plan` (dist) and `custom-web-engine`. `web-engine.yml` builds the engine files one time.
 2. `build-local-artifacts` builds `phi` with the engine files on each target.
-3. `build-global-artifacts` makes `sha256.sum` and the installers. At the same time, `custom-install-test` runs `install-test.yml` on the five targets.
-4. `host` runs only when the install test passes.
+3. `build-global-artifacts` makes `sha256.sum` and the installers. At the same time, two more jobs run:
+   - `custom-release-checks` runs `release-checks.yml`. It stops the release if the tag does not agree with the version in `sdk/package.json` or in `Cargo.toml`, or if the tagged commit is not on `main`. It also runs `yarn format:check`, `yarn typecheck` and `yarn lint`.
+   - `custom-install-test` runs `install-test.yml` on the five targets.
+4. `host` runs only when the release checks and the install test pass.
 5. `custom-publish-npm` runs `publish-npm.yml`, which runs `npm publish` in `sdk/`.
 6. `announce` makes the GitHub release with the files and their [attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).
 7. `custom-install-smoke` runs `install-smoke.yml`. It installs with the real one-line command and the SDK from npm on Linux, macOS and Windows. It cannot stop the release, but a failure shows a problem that users have.
 
-The install test is a global artifacts job and not a host job, because the dist `announce` job does not wait for a failed host job. If a job fails before `custom-publish-npm`, nothing is public.
+The release checks and the install test are global artifacts jobs, because `host` checks their results. A failed host job does not stop the dist `announce` job.
+
+The dist `host` job also runs when the jobs before it are skipped. Thus, if `custom-web-engine` or `build-local-artifacts` fails, `announce` can make a GitHub release with no files. If this occurs, delete that release at once with `gh release delete vX.Y.Z`, because `latest/download/install.sh` gives the newest release.
 
 npm checks the name of the calling workflow, so the trusted publisher names `release.yml`. The `custom-publish-npm` job in `release.yml` and the job in `publish-npm.yml` both have the `id-token: write` permission that trusted publishing needs.
 
@@ -65,7 +69,7 @@ Then make sure that GitHub has the release page:
 gh release view vX.Y.Z
 ```
 
-If a job fails before `custom-publish-npm`, nothing is public. Delete the tag, fix the problem on `dev`, and tag the new merge commit with the same version.
+If a job fails before `custom-publish-npm`, npm has nothing. If GitHub shows a release with no files, delete it (see step 3). Then delete the tag, fix the problem on `dev`, and tag the new merge commit with the same version.
 
 If `custom-publish-npm` passed and `announce` failed, npm has the version and GitHub has no release. Use "Re-run failed jobs" on the workflow run. Do not use "Re-run all jobs", because the npm publish fails when npm already has the version.
 
@@ -106,11 +110,11 @@ A new trusted publisher expires if it does not publish in 2 days. Then you canno
      The npm CLI allows only one trusted publisher for each package. If `npm trust list` shows an old one, remove it first with `npm trust revoke --id <id>`.
 
 3. On npmjs.com, open the settings of `phi-engine`. Under **Publishing access**, select **Require two-factor authentication and disallow tokens**. Then select **Update Package Settings**. Trusted publishing still works, because it does not use a token.
-4. Push the release tag in the next 2 days (step 3 of [Make a release](#make-a-release)). Make sure that the `publish` job passes and that npm has the new version.
+4. Push the release tag in the next 2 days (step 3 of [Make a release](#make-a-release)). Make sure that the `custom-publish-npm` job passes and that npm has the new version.
 
 If the 2 days end before the workflow publishes, delete the trusted publisher and add it again.
 
-If the `publish` job fails with an authentication error, make sure that the trusted publisher has exactly the values above. npm does not check them when you save them. It checks them only when the workflow publishes.
+If the `custom-publish-npm` job fails with an authentication error, make sure that the trusted publisher has exactly the values above. npm does not check them when you save them. It checks them only when the workflow publishes.
 
 ## History of the first npm release
 
