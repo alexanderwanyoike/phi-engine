@@ -75,9 +75,11 @@ fn is_streak(particle: ParticleIn) -> bool {
 // the rows from the top left cell.
 fn particle_uv(corner: vec2<f32>, particle: ParticleIn) -> vec2<f32> {
     let uv = vec2<f32>((corner.x + 1.0) * 0.5, (1.0 - corner.y) * 0.5);
-    let frame = particle.frame_u.x;
-    let row = floor(frame / draw.grid.x);
-    let cell = vec2<f32>(frame - row * draw.grid.x, row);
+    // Integer division is exact. Float division may be 2.5 ULP off in WGSL, and then the
+    // floor of 6 / 3 can be 1.
+    let frame = u32(particle.frame_u.x + 0.5);
+    let columns = u32(draw.grid.x);
+    let cell = vec2<f32>(f32(frame % columns), f32(frame / columns));
     return (uv + cell) / draw.grid;
 }
 

@@ -58,8 +58,9 @@ impl QuadLook<'_> {
             QuadLook::Image(region, filter, [columns, rows]) => {
                 let image = Vec2::new(region.alpha.width() as f32, region.alpha.height() as f32);
                 let size = image / Vec2::new(columns as f32, rows as f32);
-                let columns = columns as f32;
-                let origin = Vec2::new(frame.rem_euclid(columns), (frame / columns).floor()) * size;
+                // The same integer cell as `particle_uv` in `particle_look.wesl`.
+                let frame = (frame + 0.5) as u32;
+                let origin = Vec2::new((frame % columns) as f32, (frame / columns) as f32) * size;
                 // Basic has no mip maps, so a small particle averages a grid of samples over
                 // its pixel instead.
                 let samples = (size.max_element() / (2.0 * scale.min_element()))
