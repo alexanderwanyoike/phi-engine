@@ -10,7 +10,7 @@ use phi_scene::{
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    skin_extract::append_skin, Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats,
+    draw_order_2d, skin_extract::append_skin, Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats,
     FrameStatsOverlay, GraphicsSettings, MeshInstanceDesc, ParticleFrame, PointLightDesc,
     RenderAssets, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
@@ -298,7 +298,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
         .filter_map(|(entity, sprite)| {
             let global = transform(world, entity)?;
             Some((
-                entity.to_u64(),
+                entity,
                 SpriteDesc {
                     entity: Some(entity),
                     transform: sprite_transform(world, entity, global),
@@ -314,11 +314,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
         })
         .collect();
     sprites.sort_unstable_by(|(a_id, a), (b_id, b)| {
-        let a_z = a.transform.z;
-        let b_z = b.transform.z;
-        a_z.partial_cmp(&b_z)
-            .unwrap_or_else(|| a_z.total_cmp(&b_z))
-            .then_with(|| a_id.cmp(b_id))
+        draw_order_2d((a.transform.z, *a_id), (b.transform.z, *b_id))
     });
     sprites.into_iter().map(|(_, sprite)| sprite).collect()
 }
