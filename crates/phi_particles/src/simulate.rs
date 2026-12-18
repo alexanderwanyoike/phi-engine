@@ -6,7 +6,10 @@ use crate::{EffectInstance, ParticleWorld};
 
 /// Steps each effect by the frame time.
 pub(crate) fn simulate_particles(world: &mut World) {
-    let dt = world.get_resource::<Time>().map_or(0.0, |time| time.delta);
+    let dt = world
+        .get_resource::<Time>()
+        .filter(|time| time.paused.is_none())
+        .map_or(0.0, |time| time.delta);
     let effects = world
         .get_resource::<AssetServer>()
         .map(AssetServer::assets::<ParticleEffect>)
@@ -22,6 +25,9 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let Some(particle_world) = world.get_resource_mut::<ParticleWorld>() else {
         return;
     };
+    particle_world
+        .instances
+        .retain(|entity, _| playing.iter().any(|(playing, ..)| playing == entity));
     for (entity, effect, seed) in playing {
         if !particle_world.instances.contains_key(&entity) {
             let Some(effect) = effects.get(effect) else {
