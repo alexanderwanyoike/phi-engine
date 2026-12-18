@@ -22,3 +22,22 @@ pub(crate) fn read_tint(value: &Value) -> Result<Color, EffectFieldError> {
     check_color(color)?;
     Ok(color)
 }
+
+pub(crate) fn write_optional_rgba<S: Serializer>(
+    color: &Option<Color>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match color {
+        Some(color) => write_rgba(color, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
+/// Reads a `tint` field with the checks and the messages of an effect file.
+pub(crate) fn read_optional_tint<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Color>, D::Error> {
+    read_tint(&Value::deserialize(deserializer)?)
+        .map(Some)
+        .map_err(|error| de::Error::custom(error.within("tint")))
+}

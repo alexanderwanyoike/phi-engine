@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::animation_tool_schemas::animation_tool_definitions;
+use crate::particle_tool_schemas::particle_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
     let mut tools = json!([
@@ -344,7 +345,12 @@ pub(crate) fn raw_tool_definitions() -> Value {
         .position(|tool| tool["name"] == "scene_get_tree")
         .expect("the scene tree tool is in the list")
         + 1;
-    tools_list.splice(after_tree..after_tree, animation_tool_definitions());
+    tools_list.splice(
+        after_tree..after_tree,
+        animation_tool_definitions()
+            .into_iter()
+            .chain(particle_tool_definitions()),
+    );
     tools
 }
 
