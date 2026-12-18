@@ -207,6 +207,10 @@ impl EmitterState {
         // at that time, so a fast emitter leaves an even line.
         let n = count as u32;
         for k in 0..n {
+            // A far jump with no reset can ask for many more particles than the store holds.
+            if self.store.len() >= self.desc.max as usize {
+                break;
+            }
             let age = dt - (k + 1) as f32 / n as f32 * clock.active;
             self.spawn(age, &path.at_age(age), path.velocity(), forces);
         }

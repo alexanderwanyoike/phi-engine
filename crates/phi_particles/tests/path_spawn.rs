@@ -282,3 +282,23 @@ fn a_far_jump_with_no_reset_fills_the_store_to_max() {
     move_and_step(&mut app, Vec3::new(1.0e6, 0.0, 0.0));
     assert_eq!(app.emitter(0).store().len(), 8);
 }
+
+/// A jump from the largest x to the smallest x has an infinite distance.
+#[test]
+fn an_emitter_keeps_its_rate_after_a_jump_of_infinite_distance() {
+    let mut app = moving_emitter(json!({
+        "rate": 64, "rate_per_unit": 1, "lifetime": 0.05, "max": 64,
+    }));
+    for x in [f32::MAX, -f32::MAX] {
+        let transform = app
+            .app
+            .world
+            .get_component_mut::<Transform3D>(app.entity)
+            .unwrap();
+        transform.position.x = x;
+        app.step(1, STEP);
+    }
+    app.step(16, STEP);
+    // One particle each step, and each lives 3.2 steps.
+    assert_eq!(app.emitter(0).store().len(), 4);
+}
