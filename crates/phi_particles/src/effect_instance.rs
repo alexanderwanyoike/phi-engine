@@ -1,7 +1,11 @@
+use std::collections::BTreeMap;
+
 use glam::Affine3A;
+use phi_asset::Handle;
 use phi_core::{Color, Entity};
 use phi_scene::{
-    EmitterDesc, ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticlesState,
+    EmitterDesc, EmitterPatch, ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws,
+    ParticleEffect, ParticlesState,
 };
 
 use crate::emitter_path::EmitterPath;
@@ -11,6 +15,10 @@ use crate::{EmitterState, ParticleRng};
 /// The live emitters of one entity with `Particles`.
 #[derive(Debug, Clone)]
 pub struct EffectInstance {
+    effect: Handle<ParticleEffect>,
+    seed: u32,
+    /// The values of the entity in `emitters`.
+    patches: BTreeMap<String, EmitterPatch>,
     emitters: Vec<EmitterState>,
     /// The pose at the last step, and `None` before the first step.
     pose: Option<EmitterPose>,
@@ -19,8 +27,16 @@ pub struct EffectInstance {
 }
 
 impl EffectInstance {
-    pub(crate) fn new(emitters: Vec<EmitterDesc>, seed: u32, error: Option<String>) -> Self {
+    pub(crate) fn new(
+        effect: Handle<ParticleEffect>,
+        seed: u32,
+        patches: BTreeMap<String, EmitterPatch>,
+        (emitters, error): (Vec<EmitterDesc>, Option<String>),
+    ) -> Self {
         Self {
+            effect,
+            seed,
+            patches,
             emitters: (0_u32..)
                 .zip(emitters)
                 .map(|(index, desc)| {
@@ -30,6 +46,29 @@ impl EffectInstance {
             pose: None,
             error,
         }
+    }
+
+    /// A new effect or a new seed starts the effect again.
+    pub(crate) fn plays(&self, effect: Handle<ParticleEffect>, seed: u32) -> bool {
+        self.effect == effect && self.seed == seed
+    }
+
+    pub(crate) fn patches(&self) -> &BTreeMap<String, EmitterPatch> {
+        &self.patches
+    }
+
+    /// Gives the emitters new values and keeps their live particles. `emitters` has the
+    /// emitters of the same effect, in the same order.
+    pub(crate) fn set_emitters(
+        &mut self,
+        patches: BTreeMap<String, EmitterPatch>,
+        (emitters, error): (Vec<EmitterDesc>, Option<String>),
+    ) {
+        for (state, desc) in self.emitters.iter_mut().zip(emitters) {
+            state.set_desc(desc);
+        }
+        self.patches = patches;
+        self.error = error;
     }
 
     pub fn emitters(&self) -> &[EmitterState] {

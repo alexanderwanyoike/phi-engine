@@ -1,10 +1,8 @@
-use std::collections::hash_map::Entry;
-
 use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    apply_scene_command, patched_emitters, GlobalTransform2D, GlobalTransform3D, ParticleDraws,
-    ParticleEffect, ParticleSeeds, Particles, ParticlesState, SceneCommand,
+    apply_scene_command, patched_emitters, EmitterDesc, GlobalTransform2D, GlobalTransform3D,
+    ParticleDraws, ParticleEffect, ParticleSeeds, Particles, ParticlesState, SceneCommand,
 };
 
 use crate::emitter_pose::EmitterPose;
@@ -67,16 +65,38 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let mut draws = ParticleDraws::default();
     let mut done = Vec::new();
     for (entity, effect, seed, playing, tint, despawn_when_done) in entities {
-        if let Entry::Vacant(slot) = particle_world.instances.entry(entity) {
+        let live = particle_world
+            .instances
+            .get(&entity)
+            .is_some_and(|instance| instance.plays(effect, seed));
+        let patches = &world
+            .get_component::<Particles>(entity)
+            .expect("the query found the component")
+            .emitters;
+        if live {
+            let instance = particle_world
+                .instances
+                .get_mut(&entity)
+                .expect("the entity has a live instance");
+            if let Some(loaded) = effects
+                .get(effect)
+                .filter(|_| instance.patches() != patches)
+            {
+                let patches = patches.clone();
+                instance.set_emitters(patches, emitters_of(world, entity, loaded));
+            }
+        } else {
+            particle_world.instances.remove(&entity);
             // The actions wait on the component until the effect loads.
-            let Some(effect) = effects.get(effect) else {
+            let Some(loaded) = effects.get(effect) else {
+                world.remove_component::<ParticlesState>(entity);
                 continue;
             };
-            let (emitters, error) = patched_emitters(world, entity, effect);
-            if let Some(error) = &error {
-                tracing::warn!("{error}");
-            }
-            slot.insert(EffectInstance::new(emitters, seed, error));
+            let patches = patches.clone();
+            let emitters = emitters_of(world, entity, loaded);
+            particle_world
+                .instances
+                .insert(entity, EffectInstance::new(effect, seed, patches, emitters));
         }
         let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)
@@ -105,6 +125,18 @@ pub(crate) fn simulate_particles(world: &mut World) {
             world.send_event(error);
         }
     }
+}
+
+fn emitters_of(
+    world: &World,
+    entity: Entity,
+    effect: &ParticleEffect,
+) -> (Vec<EmitterDesc>, Option<String>) {
+    let (emitters, error) = patched_emitters(world, entity, effect);
+    if let Some(error) = &error {
+        tracing::warn!("{error}");
+    }
+    (emitters, error)
 }
 
 fn pose(world: &World, entity: Entity) -> EmitterPose {
