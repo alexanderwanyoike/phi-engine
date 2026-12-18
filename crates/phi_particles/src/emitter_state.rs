@@ -1,10 +1,11 @@
-use phi_core::Vec3;
-use phi_scene::{EmitterDesc, ParticleSpace};
+use phi_core::{Color, Vec3};
+use phi_scene::{EmitterDesc, EmitterStatus, ParticleInstance, ParticleSpace};
 
 use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
 use crate::emitter_clock::EmitterClock;
 use crate::emitter_pose::EmitterPose;
+use crate::new_particle::NewParticle;
 use crate::particle_forces::ParticleForces;
 use crate::{ParticleRng, ParticleStore};
 
@@ -20,6 +21,8 @@ pub struct EmitterState {
     /// `spawn_remainder` in bevy_hanabi.
     remainder: f32,
     clock: EmitterClock,
+    /// The emitter prewarms at its next step that plays.
+    cold: bool,
 }
 
 impl EmitterState {
@@ -31,6 +34,7 @@ impl EmitterState {
             spawned: 0,
             remainder: 0.0,
             clock: EmitterClock::default(),
+            cold: true,
         }
     }
 
@@ -42,16 +46,92 @@ impl EmitterState {
         &self.store
     }
 
+    /// Adds one instance for each live particle, in spawn order.
+    pub(crate) fn write_instances(
+        &self,
+        pose: &EmitterPose,
+        tint: Color,
+        instances: &mut Vec<ParticleInstance>,
+    ) {
+        let store = &self.store;
+        // A world particle took the scale and the 2D rotation of the entity at its spawn.
+        let (scale, turn) = match self.desc.space {
+            ParticleSpace::Local => (pose.size_scale(), pose.turn()),
+            ParticleSpace::World => (1.0, 0.0),
+        };
+        for index in 0..store.len() {
+            let life = store.ages()[index] / store.lifetimes()[index];
+            let position = match self.desc.space {
+                ParticleSpace::Local => pose.transform.transform_point3(store.positions()[index]),
+                ParticleSpace::World => store.positions()[index],
+            };
+            let size = store.sizes()[index] * self.desc.size.scale_at(life) * scale;
+            let color = self.desc.color.sample(life);
+            let alpha = self
+                .desc
+                .alpha
+                .as_ref()
+                .map_or(1.0, |alpha| alpha.sample(life));
+            instances.push(ParticleInstance {
+                position_size: [position.x, position.y, position.z, size],
+                axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians() + turn],
+                color: [
+                    color.r * tint.r,
+                    color.g * tint.g,
+                    color.b * tint.b,
+                    color.a * alpha * tint.a,
+                ],
+                ..ParticleInstance::default()
+            });
+        }
+    }
+
+    pub(crate) fn can_spawn(&self, playing: bool) -> bool {
+        playing && self.desc.emitting && !self.clock.ended()
+    }
+
+    pub(crate) fn status(&self) -> EmitterStatus {
+        EmitterStatus {
+            name: self.desc.name.clone(),
+            emitting: self.desc.emitting,
+            count: u32::try_from(self.store.len())
+                .expect("the loader limits a store to MAX_PARTICLES"),
+        }
+    }
+
     pub(crate) fn clear(&mut self) {
         self.store.clear();
     }
 
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
     pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
+        // A paused step does not play, so the prewarm waits for the next step with time.
+        if playing && dt > 0.0 && self.cold {
+            self.prewarm(pose);
+        }
+        self.advance(dt, playing, burst, pose);
+        if !playing && self.store.is_empty() {
+            self.cold = true;
+        }
+    }
+
+    /// Runs for `prewarm` seconds in equal steps of at most 1/30 s, as Godot `preprocess`.
+    fn prewarm(&mut self, pose: &EmitterPose) {
+        self.cold = false;
+        let prewarm = self.desc.prewarm;
+        let steps = (prewarm * PREWARM_RATE).ceil();
+        for _ in 0..steps as u32 {
+            self.advance(prewarm / steps, true, 0, pose);
+        }
+    }
+
+    fn advance(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
         self.store.add_age(dt);
         let forces = self.forces(pose);
         self.store
             .move_each(|position, velocity| forces.step(position, velocity, dt));
+        let spin = &self.desc.spin_degrees;
+        self.store.turn_each(dt, |life| spin.scale_at(life));
         if playing && self.desc.emitting {
             self.emit(dt, pose, &forces);
         }
@@ -129,9 +209,16 @@ impl EmitterState {
             (position, sample_direction(direction, spread, &mut rng))
         };
         let mut velocity = direction * rng.range(self.desc.speed);
+        let mut size = rng.range(self.desc.size.start);
+        let start_rotation = rng.range(self.desc.rotation_degrees);
+        let spin = rng.range(self.desc.spin_degrees.start);
+        let mut rotation =
+            start_rotation + spin * self.desc.spin_degrees.scale_at(age / lifetime) * age;
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
             velocity = pose.transform.transform_vector3(velocity);
+            size *= pose.size_scale();
+            rotation += pose.turn().to_degrees();
         }
         // A particle born inside the step moves for the rest of the step, as Godot
         // `fract_delta`.
@@ -139,7 +226,18 @@ impl EmitterState {
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
-            self.store.push(age, lifetime, seed, position, velocity);
+            self.store.push(NewParticle {
+                age,
+                lifetime,
+                seed,
+                position,
+                velocity,
+                size,
+                rotation,
+                spin,
+            });
         }
     }
 }
+
+const PREWARM_RATE: f32 = 30.0;

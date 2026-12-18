@@ -2,6 +2,7 @@ use phi_core::Color;
 use serde::Deserialize;
 
 use super::field_checks::{key_times, Checked};
+use super::key_sampler::sample_keys;
 use super::EffectFieldError;
 
 /// A linear colour over the life of a particle: `(t, colour)` keys, `t` from 0 to 1.
@@ -18,6 +19,19 @@ impl ParticleGradient {
 
     pub fn constant(color: Color) -> Self {
         Self::new(vec![(0.0, color)])
+    }
+
+    /// The colour at life fraction `t`.
+    pub fn sample(&self, t: f32) -> Color {
+        sample_keys(&self.keys, t, |from, to, part| {
+            let blend = |from: f32, to: f32| from + (to - from) * part;
+            Color::rgba(
+                blend(from.r, to.r),
+                blend(from.g, to.g),
+                blend(from.b, to.b),
+                blend(from.a, to.a),
+            )
+        })
     }
 }
 

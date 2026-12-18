@@ -1,5 +1,6 @@
 use glam::Affine3A;
-use phi_scene::{ParticleAction, ParticleEffect};
+use phi_core::{Color, Entity};
+use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect, ParticlesState};
 
 use crate::emitter_pose::EmitterPose;
 use crate::{EmitterState, ParticleRng};
@@ -63,4 +64,40 @@ impl EffectInstance {
             emitter.step(dt, playing, burst, &pose);
         }
     }
+
+    pub(crate) fn state(&self, playing: bool) -> ParticlesState {
+        let finished = self
+            .emitters
+            .iter()
+            .all(|emitter| !emitter.can_spawn(playing) && emitter.store().is_empty());
+        ParticlesState {
+            playing,
+            finished,
+            emitters: self.emitters.iter().map(EmitterState::status).collect(),
+        }
+    }
+
+    /// Adds a draw for each emitter with live particles.
+    pub(crate) fn write_draws(&self, entity: Entity, tint: Color, draws: &mut ParticleDraws) {
+        for (index, emitter) in (0_u16..).zip(&self.emitters) {
+            if emitter.store().is_empty() {
+                continue;
+            }
+            let start = instance_index(&draws.instances);
+            emitter.write_instances(&self.pose, tint, &mut draws.instances);
+            let desc = emitter.desc();
+            draws.draws.push(ParticleDraw {
+                entity,
+                emitter: index,
+                place: self.pose.place(),
+                blend: desc.blend,
+                emissive: desc.emissive,
+                instances: start..instance_index(&draws.instances),
+            });
+        }
+    }
+}
+
+fn instance_index<T>(instances: &[T]) -> u32 {
+    u32::try_from(instances.len()).expect("the instance count fits in a u32")
 }

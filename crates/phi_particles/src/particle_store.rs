@@ -1,5 +1,7 @@
 use phi_core::Vec3;
 
+use crate::new_particle::NewParticle;
+
 /// The live particles of one emitter, one `Vec` for each field as in bevy_enoki, in spawn order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParticleStore {
@@ -8,6 +10,12 @@ pub struct ParticleStore {
     seed: Vec<u32>,
     position: Vec<Vec3>,
     velocity: Vec<Vec3>,
+    /// The start value of the life value `size`.
+    size: Vec<f32>,
+    /// Degrees.
+    rotation: Vec<f32>,
+    /// The start value of the life value `spin_degrees`.
+    spin: Vec<f32>,
 }
 
 impl ParticleStore {
@@ -42,33 +50,50 @@ impl ParticleStore {
         &self.velocity
     }
 
+    /// The start value of the life value `size` of each particle.
+    pub fn sizes(&self) -> &[f32] {
+        &self.size
+    }
+
+    /// The rotation of each particle in degrees.
+    pub fn rotations(&self) -> &[f32] {
+        &self.rotation
+    }
+
     pub(crate) fn clear(&mut self) {
         self.age.clear();
         self.lifetime.clear();
         self.seed.clear();
         self.position.clear();
         self.velocity.clear();
+        self.size.clear();
+        self.rotation.clear();
+        self.spin.clear();
     }
 
-    pub(crate) fn push(
-        &mut self,
-        age: f32,
-        lifetime: f32,
-        seed: u32,
-        position: Vec3,
-        velocity: Vec3,
-    ) {
-        self.age.push(age);
-        self.lifetime.push(lifetime);
-        self.seed.push(seed);
-        self.position.push(position);
-        self.velocity.push(velocity);
+    pub(crate) fn push(&mut self, particle: NewParticle) {
+        self.age.push(particle.age);
+        self.lifetime.push(particle.lifetime);
+        self.seed.push(particle.seed);
+        self.position.push(particle.position);
+        self.velocity.push(particle.velocity);
+        self.size.push(particle.size);
+        self.rotation.push(particle.rotation);
+        self.spin.push(particle.spin);
     }
 
     /// Gives the position and the velocity of each particle to `step`.
     pub(crate) fn move_each(&mut self, mut step: impl FnMut(&mut Vec3, &mut Vec3)) {
         for (position, velocity) in self.position.iter_mut().zip(&mut self.velocity) {
             step(position, velocity);
+        }
+    }
+
+    /// Turns each particle by its spin times `scale` at its life fraction, for `dt`.
+    pub(crate) fn turn_each(&mut self, dt: f32, scale: impl Fn(f32) -> f32) {
+        for index in 0..self.rotation.len() {
+            let life = self.age[index] / self.lifetime[index];
+            self.rotation[index] += self.spin[index] * scale(life) * dt;
         }
     }
 
@@ -87,6 +112,9 @@ impl ParticleStore {
                 self.seed.swap(kept, index);
                 self.position.swap(kept, index);
                 self.velocity.swap(kept, index);
+                self.size.swap(kept, index);
+                self.rotation.swap(kept, index);
+                self.spin.swap(kept, index);
                 kept += 1;
             }
         }
@@ -95,5 +123,8 @@ impl ParticleStore {
         self.seed.truncate(kept);
         self.position.truncate(kept);
         self.velocity.truncate(kept);
+        self.size.truncate(kept);
+        self.rotation.truncate(kept);
+        self.spin.truncate(kept);
     }
 }

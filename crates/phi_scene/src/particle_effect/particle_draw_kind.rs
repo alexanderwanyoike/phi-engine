@@ -5,7 +5,7 @@ use super::field_checks::{field, more_than, Checked};
 /// How the renderer draws each particle of an emitter.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
 #[serde(from = "DrawForm")]
-pub enum ParticleDraw {
+pub enum ParticleDrawKind {
     #[default]
     Billboard,
     /// A quad with a length of `size + |velocity| * stretch` along the velocity.
@@ -33,7 +33,7 @@ fn default_stretch() -> f32 {
     1.0
 }
 
-impl From<DrawForm> for ParticleDraw {
+impl From<DrawForm> for ParticleDrawKind {
     fn from(form: DrawForm) -> Self {
         match form {
             DrawForm::Billboard {} => Self::Billboard,
@@ -44,7 +44,7 @@ impl From<DrawForm> for ParticleDraw {
     }
 }
 
-impl ParticleDraw {
+impl ParticleDrawKind {
     pub(crate) fn check(&self, path: &str) -> Checked {
         match *self {
             Self::Velocity { stretch } => more_than(&field(path, "stretch"), stretch, 0.0),

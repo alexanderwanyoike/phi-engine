@@ -1,6 +1,9 @@
 use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
-use phi_scene::{GlobalTransform2D, GlobalTransform3D, ParticleEffect, Particles};
+use phi_scene::{
+    apply_scene_command, GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect,
+    Particles, ParticlesState, SceneCommand,
+};
 
 use crate::emitter_pose::EmitterPose;
 use crate::{EffectInstance, ParticleWorld};
@@ -18,7 +21,17 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let mut entities: Vec<_> = world
         .query::<Particles>()
         .into_iter()
-        .map(|(entity, particles)| (entity, particles.effect, particles.seed, particles.playing))
+        .map(|(entity, particles)| {
+            let Particles {
+                effect,
+                playing,
+                seed,
+                tint,
+                despawn_when_done,
+                ..
+            } = *particles;
+            (entity, effect, seed, playing, tint, despawn_when_done)
+        })
         .collect();
     // The query has the order of a hash map. The entity order gives each new effect the same
     // seed in each run.
@@ -28,10 +41,19 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let Some(mut particle_world) = world.remove_resource::<ParticleWorld>() else {
         return;
     };
-    particle_world
+    let gone: Vec<Entity> = particle_world
         .instances
-        .retain(|entity, _| entities.iter().any(|(live, ..)| live == entity));
-    for (entity, effect, seed, playing) in entities {
+        .keys()
+        .filter(|entity| !entities.iter().any(|(live, ..)| live == *entity))
+        .copied()
+        .collect();
+    for entity in gone {
+        particle_world.instances.remove(&entity);
+        world.remove_component::<ParticlesState>(entity);
+    }
+    let mut draws = ParticleDraws::default();
+    let mut done = Vec::new();
+    for (entity, effect, seed, playing, tint, despawn_when_done) in entities {
         if !particle_world.instances.contains_key(&entity) {
             // The actions wait on the component until the effect loads.
             let Some(effect) = effects.get(effect) else {
@@ -48,9 +70,27 @@ pub(crate) fn simulate_particles(world: &mut World) {
             .unwrap_or_default();
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, pose(world, entity));
+            instance.write_draws(entity, tint, &mut draws);
+            let state = instance.state(playing);
+            if state.finished && despawn_when_done {
+                done.push(entity);
+            }
+            world.insert_component(entity, state);
         }
     }
     world.insert_resource(particle_world);
+    world.insert_resource(draws);
+    for entity in done {
+        // The despawn of a finished parent also removed its finished children.
+        if !world.is_alive(entity) {
+            continue;
+        }
+        let id = entity.to_u64();
+        // As the command queue of ScenePlugin, a refused command is a SceneError event.
+        if let Err(error) = apply_scene_command(world, SceneCommand::DespawnEntity { id }) {
+            world.send_event(error);
+        }
+    }
 }
 
 fn pose(world: &World, entity: Entity) -> EmitterPose {

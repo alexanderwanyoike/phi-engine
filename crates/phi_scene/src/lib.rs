@@ -22,6 +22,7 @@ mod components;
 mod debug_line_source;
 mod debug_lines;
 mod effect_loader;
+mod emitter_status;
 mod entity_node;
 mod environment;
 mod environment_patch;
@@ -58,8 +59,10 @@ mod model_placement;
 mod model_placement_node;
 mod model_report;
 mod particle_action;
+mod particle_draws;
 mod particle_effect;
 mod particles;
+mod particles_state;
 mod physics;
 mod play_animation_args;
 mod playback;
@@ -137,6 +140,7 @@ pub use components::{
 pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
 pub use effect_loader::EffectLoader;
+pub use emitter_status::EmitterStatus;
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
@@ -175,12 +179,14 @@ pub use model_report::{
     ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
 };
 pub use particle_action::ParticleAction;
+pub use particle_draws::{ParticleDraw, ParticleDraws, ParticleInstance, ParticlePlace};
 pub use particle_effect::{
     EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
-    ParticleDraw, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape,
-    ParticleSpace,
+    ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange,
+    ParticleShape, ParticleSpace,
 };
 pub use particles::Particles;
+pub use particles_state::ParticlesState;
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
