@@ -17,8 +17,14 @@ const COMMANDS: &[&str] = &[
 
 /// The one line for a command that phi does not know, with the nearest command as a hint.
 pub fn unknown_command_line(command: &str) -> String {
-    match nearest_name(command, COMMANDS) {
-        Some(known) => format!("unknown command \"{command}\". Did you mean \"{known}\"?"),
-        None => format!("unknown command \"{command}\". Run phi --help to see the commands."),
+    unknown_name_line("command", command, COMMANDS)
+}
+
+/// The one line for a name of the kind `kind` that is not in `known`, with the nearest name as a
+/// hint.
+pub fn unknown_name_line(kind: &str, name: &str, known: &[&str]) -> String {
+    match nearest_name(name, known) {
+        Some(nearest) => format!("unknown {kind} \"{name}\". Did you mean \"{nearest}\"?"),
+        None => format!("unknown {kind} \"{name}\". Run phi --help to see the commands."),
     }
 }

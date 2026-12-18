@@ -93,6 +93,31 @@ fn rpc_request(
     })
 }
 
+/// The commands of `phi rpc`, for the hint of an unknown command.
+pub(crate) const RPC_COMMANDS: &[&str] = &[
+    "state",
+    "list",
+    "export",
+    "bloom",
+    "saturation",
+    "fog",
+    "vsync",
+    "window-mode",
+    "render-stats",
+    "render-textures",
+    "graphics",
+    "set-graphics",
+    "render-level",
+    "frame-limit",
+    "step",
+    "play-clip",
+    "clip-state",
+    "set-layer",
+    "stop-layer",
+    "capture",
+    "mcp-bridge",
+];
+
 pub(crate) fn rpc_command(
     command: &str,
     args: &[&str],
