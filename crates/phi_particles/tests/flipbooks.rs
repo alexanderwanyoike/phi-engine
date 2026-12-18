@@ -58,3 +58,14 @@ fn flipbook_frames_loop_at_fps() {
         [2.0, 4.0, 6.0, 0.0, 2.0, 4.0, 6.0]
     );
 }
+
+#[test]
+fn flipbook_starts_at_start_frame_and_wraps() {
+    let mut app = ParticleApp::new(flipbook(json!({
+        "flipbook": { "columns": 4, "rows": 2, "start_frame": 3 },
+    })));
+    assert_eq!(
+        frames_each_eighth(&mut app),
+        [4.0, 5.0, 6.0, 7.0, 0.0, 1.0, 2.0]
+    );
+}
