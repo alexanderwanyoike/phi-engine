@@ -43,15 +43,14 @@ pub use particle_range::ParticleRange;
 pub use particle_shape::ParticleShape;
 pub use particle_space::ParticleSpace;
 
-use effect_value::EffectValue;
+use effect_value::read_effect;
 use field_checks::{field, item};
 
 const MAX_EMITTERS: usize = 16;
 
 /// Reads a colour `[r, g, b, a]` with the checks of a gradient colour in an effect file.
 pub(crate) fn read_color(value: &Value) -> Result<Color, EffectFieldError> {
-    let [r, g, b, a]: [f32; 4] = serde_path_to_error::deserialize(EffectValue(value))
-        .map_err(|error| error.inner().clone().at(error.path()))?;
+    let [r, g, b, a]: [f32; 4] = read_effect(value)?;
     let color = Color::rgba(r, g, b, a);
     ParticleGradient::constant(color).check("")?;
     Ok(color)
@@ -67,8 +66,7 @@ pub struct ParticleEffect {
 impl ParticleEffect {
     /// Reads and validates an effect from its JSON value.
     pub(crate) fn from_json(value: &Value) -> Result<Self, EffectFieldError> {
-        let effect: Self = serde_path_to_error::deserialize(EffectValue(value))
-            .map_err(|error| error.inner().clone().at(error.path()))?;
+        let effect: Self = read_effect(value)?;
         effect.validate()?;
         Ok(effect)
     }
