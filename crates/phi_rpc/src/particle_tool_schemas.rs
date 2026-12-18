@@ -59,6 +59,12 @@ pub(crate) fn particle_tool_definitions() -> Vec<Value> {
                 }
             }
         }),
+        json!({
+            "name": "particles_get_state",
+            "rpcMethod": "particles.state",
+            "description": "Read the effect file of an entity and the state of its Particles after the last step: playing, finished, and the name, emitting and live particle count of each emitter. error is the first emitter value that the effect could not take. Before the first step, emitters is empty.",
+            "inputSchema": id_schema()
+        }),
     ]
 }
 

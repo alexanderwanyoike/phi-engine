@@ -206,6 +206,7 @@ impl RpcDispatcher {
             "particles.clear" => crate::particles::clear(&mut app.world, params),
             "particles.set_emitter" => crate::particles::set_emitter(&mut app.world, params),
             "particles.burst" => crate::particles::burst(&mut app.world, params),
+            "particles.state" => crate::particles::state(&app.world, params),
             _ => self
                 .dispatch_validated(app, method, params)
                 .map_err(RpcErrorObject::server_error),
