@@ -34,7 +34,9 @@ function readEmitters(emitters: unknown): Record<string, Record<string, unknown>
 
 /**
  * Checks the particles of a blueprint, and gives them in the form of the `particles` field of a
- * scene file. Rust checks the emitter names when the effect loads.
+ * scene file. Rust checks the emitter names and the patches against the effect file. With a
+ * loaded effect, a bad name or patch refuses the spawn. Before the load, the spawn goes through,
+ * and the error goes into the particles state when the effect loads.
  */
 export function readParticlesOptions(options: unknown): SpawnParticlesWire {
   checkOptions(CALL, options, fields, "{ effect: 'assets/effects/hit-burst.vfx' }");

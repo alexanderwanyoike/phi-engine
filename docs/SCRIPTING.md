@@ -590,7 +590,12 @@ this.scene.spawn({
 });
 ```
 
-The effect of a one-shot burst needs a `duration`, or it never finishes. With no `seed`, the engine gives the next seed in spawn order. The spawn call checks the fields as the other calls do. `get(Particles.of(effect))` on the new entity works at once. Its emitter names and counts come in the next phase, after the effect loads. Rust checks the emitter names when the effect is loaded. An unknown name refuses the spawn and gives a script error, and the scripts get the entity as dead.
+The effect of a one-shot burst needs a `duration`, or it never finishes. With no `seed`, the engine gives the next seed in spawn order. The spawn call checks the fields as the other calls do. `get(Particles.of(effect))` on the new entity works at once. Its emitter names and counts come in the next phase, after the effect loads. Rust checks the emitter names and the patches against the effect file in two ways:
+
+- When the effect is already loaded, an unknown emitter name or a patch that the effect refuses refuses the spawn. The scripts get a script error, and they get the entity as dead.
+- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in the `error` of the particles state that `particles.state` gives. The scripts get no error.
+
+To get the first behaviour every time, load the effect before the spawn, for example with an entity in the scene that uses it.
 
 ### Mesh Shadow Markers
 
