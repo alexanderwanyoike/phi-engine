@@ -134,9 +134,10 @@ fn particles_alpha_behind_glass() {
     );
 }
 
-/// The square covers the columns from `SQUARE_COLUMNS.start` to `SQUARE_COLUMNS.end`, with a
-/// margin for its edge and the bloom of the sparks next to it.
-const SQUARE_COLUMNS: std::ops::Range<u32> = 96..160;
+/// Columns inside the square, away from its soft edge.
+const SQUARE_COLUMNS: std::ops::Range<u32> = 100..156;
+/// The pixels inside the two quads of `new_over_old` at the top right.
+const NEW_OVER_OLD: (std::ops::Range<u32>, std::ops::Range<u32>) = (206..222, 22..36);
 
 #[test]
 fn particles_2d_bursts_among_sprites() {
@@ -146,12 +147,20 @@ fn particles_2d_bursts_among_sprites() {
             let behind_on_square = orange_pixels(image, SQUARE_COLUMNS);
             let behind_beside = orange_pixels(image, 0..SQUARE_COLUMNS.start);
             let front_on_square = cyan_pixels(image, SQUARE_COLUMNS);
-            (behind_on_square > 0 || behind_beside < 10 || front_on_square < 20).then(|| {
-                format!(
-                    "orange: {behind_on_square} on the square and {behind_beside} beside it; \
-                     cyan on the square: {front_on_square}"
-                )
-            })
+            let new = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| g > r + 60);
+            let old = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| r > g);
+            (behind_on_square > 0
+                || behind_beside < 10
+                || front_on_square < 20
+                || new < 150
+                || old > 0)
+                .then(|| {
+                    format!(
+                        "orange: {behind_on_square} on the square and {behind_beside} beside \
+                         it; cyan on the square: {front_on_square}; new over old: {new} new \
+                         and {old} old pixels"
+                    )
+                })
         },
     );
 }

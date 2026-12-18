@@ -281,14 +281,17 @@ pub fn texture_view_sparks() -> FrameDesc {
     scene.frame(1)
 }
 
-/// A grey square sprite at z 1 in the centre. Orange sparks at z 0 on the left go behind it,
-/// and cyan sparks at z 2 on the right draw over it. All sparks are additive.
+/// A dark square sprite at z 1 in the centre. Orange sparks at z 0 on the left go behind it,
+/// and cyan sparks at z 2 on the right draw over it. All sparks are additive. At the top right,
+/// one alpha emitter has an old red quad under a new green quad at the same place.
 pub fn sprite_sparks() -> FrameDesc {
     let behind = "assets/effects/behind.vfx";
     let front = "assets/effects/front.vfx";
+    let layers = "assets/effects/layers.vfx";
     let mut scene = ParticleScene::new_2d(&[
         (behind, ring(json!({ "shape": "circle" }), ORANGE)),
         (front, ring(json!({ "shape": "circle" }), CYAN)),
+        (layers, new_over_old()),
     ]);
     let square = scene.app.world.spawn();
     scene.app.world.insert_component(
@@ -299,11 +302,27 @@ pub fn sprite_sparks() -> FrameDesc {
     );
     scene.app.world.insert_component(
         square,
-        Sprite2D::neon(Color::rgb(0.3, 0.3, 0.32), 1.0, Shape2D::Quad),
+        Sprite2D::neon(Color::rgb(0.04, 0.05, 0.08), 1.0, Shape2D::Quad),
     );
     scene.effect(behind, Transform2D::from_xy(-1.6, 0.0));
     scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
-    scene.frame(1)
+    scene.effect(layers, Transform2D::from_xy(3.6, 1.8));
+    scene.frame(NEW_OVER_OLD_STEPS)
+}
+
+/// The steps after the second burst of `new_over_old`, so the first quad is red and the second
+/// is still green.
+const NEW_OVER_OLD_STEPS: u32 = 20;
+
+/// Two alpha quads at one place, one at the start and one after 0.3 seconds. The colour goes
+/// from green to red in the first 0.2 seconds.
+fn new_over_old() -> Value {
+    json!({ "emitters": [{
+        "name": "layers", "lifetime": 10,
+        "bursts": [{ "time": 0, "count": 1 }, { "time": 0.3, "count": 1 }],
+        "size": 1.2, "shape": "quad", "blend": "alpha",
+        "color": [[0, [0.1, 1.0, 0.1, 1]], [0.02, [1.0, 0.1, 0.1, 1]]],
+    }] })
 }
 
 /// The fog colour of `fog_sparks`.
