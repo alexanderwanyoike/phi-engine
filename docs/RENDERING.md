@@ -312,32 +312,43 @@ The pass uses the 4 bind groups that WebGL2 allows:
 | 0 | In 3D, the `Scene3DUniform` buffer of the view, for the camera and the fog. A texture view binds the buffer of that view in `Pass3D`. In 2D, the `Camera2DResources` group of the view, the same group as for sprites |
 | 1 | On Standard, the tone map group, as for meshes and sprites. On Full, no group |
 | 2 | The image texture and its sampler from `Texture2DBindings`. A shape binds a white 1×1 texture, so shapes and images use one pipeline |
-| 3 | The draw uniform (`emissive` and the shape) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment` |
+| 3 | The draw uniform (`emissive`, the shape, the flipbook grid, the quad kind and the flat axes) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment` |
 
 A later particle feature that needs more data must add bindings to group 3, not a new group.
 
-`particle.wesl` draws each particle as a billboard. The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
+`particle.wesl` draws each particle as a billboard, a streak or a flat quad (see [Flipbooks, streaks and flat quads](#flipbooks-streaks-and-flat-quads)). The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
 
 The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Basic draws particles on the CPU (see [Particles on Basic](#particles-on-basic)).
 
 ### 2D particles
 
-The 2D draws use their own `add` and `alpha` pipelines with `particle_2d.wesl`. A 2D particle is a flat quad in the screen plane, for `billboard` and `flat` alike. On Standard the main 2D pipelines have the depth state of sprites (`Always`, no write), because Standard draws 2D in the 3D pass. 2D particles have no fog, as sprites.
+The 2D draws use their own `add` and `alpha` pipelines with `particle_2d.wesl`. A 2D particle is a quad in the screen plane. `phi_particles` gives a `flat` 2D draw as a `billboard`, and a `velocity` 2D draw stretches along the 2D velocity. On Standard the main 2D pipelines have the depth state of sprites (`Always`, no write), because Standard draws 2D in the 3D pass. 2D particles have no fog, as sprites.
 
 `SpriteBatch::new` makes one list of sprite runs and particle draws for each 2D view. `ParticleBatch::new_2d` keeps the 2D draws on the view layers of the camera and sorts them by `draw_order_2d`, the order of sprites: by `z`, then by entity. A particle draw goes before the first sprite with a higher key, so the particles of an entity draw over its own sprite. Each emitter is one item in the list, so a sprite cannot go between two particles of one emitter. Full draws the list in `phi_hdr_2d_pass`, and Standard draws it in `phi_forward_scene_pass`, after the 3D draws. The particles prepare before the sprites, because the sprite lists need the particle batches. The screenshot case `particles_2d_bursts_among_sprites` checks the order on Full and Standard, and that new particles of one emitter draw over old ones.
 
 Each 2D texture view draws the 2D particles on its view layers in its own list, with the camera group of that view and the particle pipelines for the render texture format. The screenshot case `particles_in_2d_texture_view` checks this.
 
+### Flipbooks, streaks and flat quads
+
+`ParticleInstance.frame_u.x` gives the flipbook frame, and the draw uniform gives the columns and rows of the grid. The vertex shader maps each corner into the cell of the frame. Frames go along the rows from the top left cell. `phi_particles` gives the frame from the first frame of the particle and its age. With `fps`, it adds `floor(age * fps)`. With no `fps`, it adds `floor(life fraction * frames)`, at most the last frame, so the frames play once over the life. The sum wraps at `frames`. `random_start` takes the first frame from the seed of the particle, as its last random value, so the other values of the particle do not change. The image cells have no inset, so a `smooth` filter blends the edge texels of the next cell. Give each frame a clear edge.
+
+`ParticleDraw.quad` gives the kind of quad:
+
+- **`velocity`.** The instance gives the world velocity times `stretch` in `axis_rotation.xyz`. The quad has its y axis along this axis, with a length of `size + |axis|`, and its width is `size`. It turns around the axis to face the camera, as Godot `PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY`. The rotation of the particle does not apply. A particle at rest draws as a billboard.
+- **`flat`.** The quad lies in the X and Y axes of the emitter in this frame, which the draw uniform gives as unit world vectors. It turns in that plane with the rotation of the particle. The scale of the entity changes only the size.
+
+The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D.
+
 ### Particles on Basic
 
 `crates/phi_render_cpu/src/particles.rs` draws `FrameDesc.particles` at the half size of Basic, with the same draws as Full and Standard (`ParticleFrame::draws_3d` and `draws_2d`).
 
-- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. A billboard faces the camera, so its square on the screen has one depth. `particle_quad.rs` blends each particle as a turned square in scene pixels. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
+- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. `particle_quad.rs` blends each particle as a parallelogram in scene pixels, with the depth of its centre. A billboard is a turned square. A streak or a flat quad goes between the screen points of its two corner axes from `particle_axes.rs`, so a large flat quad near the camera has no perspective inside it. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
 - **Blends and fog.** The `add` and `alpha` blends and the fog are the same as on Full. Each particle takes `fog_amount` of `lighting.rs` at its centre.
-- **Looks.** Shapes use the sprite distances of `shape_sdf.rs`, with an edge of one scene pixel. Images sample the full image region of `cpu_images.rs`. Basic has no mip maps, so a small particle averages a grid of up to 4 × 4 samples over its pixel. A render texture image does not draw on Basic.
+- **Looks.** Shapes use the sprite distances of `shape_sdf.rs`, with an edge of one scene pixel. Images sample the full image region of `cpu_images.rs`. A flipbook samples the cell of the frame. Basic has no mip maps, so a small particle averages a grid of up to 4 × 4 samples over its pixel. A render texture image does not draw on Basic.
 - **2D.** `draw_sprites` in `scene_2d.rs` puts each 2D draw before the first sprite with a higher `draw_order_2d` key, as on Full and Standard. 2D particles have no fog.
 
-The screenshot cases of the ring, the wall, the glass, the fog, the view layers and the 2D sprites have Basic references. Basic does not draw texture views, so the texture view cases have none.
+The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks and the 2D flipbook and streaks have Basic references. Basic does not draw texture views, so the texture view cases have none.
 
 ### Particles in fog
 
