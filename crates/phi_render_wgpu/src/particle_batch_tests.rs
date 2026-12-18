@@ -2,7 +2,7 @@ use phi_core::{Entity, Vec3};
 use phi_render::{Camera3DDesc, ParticleFrame};
 use phi_scene::{
     LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook,
-    ParticlePlace, Shape2D,
+    ParticlePlace, Shape2D, ViewLayerNames, ViewLayerSelection,
 };
 
 use crate::particle_batch::{ParticleBatch, ParticleBatchDraw, DRAW_STRIDE};
@@ -60,6 +60,7 @@ fn each_emitter_is_one_draw_over_its_instances() {
             look: ParticleLook::Shape(Shape2D::Ring),
             instances: 0..5,
             depth: -5.0,
+            entity: Entity::from_u64(1),
         }
     );
 }
@@ -157,4 +158,50 @@ fn a_texture_view_sorts_a_copy_of_each_alpha_draw_for_its_camera() {
     assert_eq!(ranges, [5..8, 3..5]);
     let xs: Vec<_> = copies.iter().map(|copy| copy.position_size[0]).collect();
     assert_eq!(xs, [-3.0, 0.0, 2.0]);
+}
+
+fn in_2d(mut draw: ParticleDraw, z: f32) -> ParticleDraw {
+    draw.place = ParticlePlace::TwoD { z };
+    draw
+}
+
+/// 2D draws on the mask sort by z, then by entity. One emitter keeps its spawn order, and
+/// the emitters of one entity keep their order.
+#[test]
+fn a_2d_batch_has_the_2d_draws_on_the_mask_in_the_sprite_order() {
+    let names = ViewLayerNames::new(vec!["hud".to_owned()]).unwrap();
+    let default = names
+        .mask(&ViewLayerSelection::Names(vec!["default".to_owned()]))
+        .unwrap();
+    let mut frame = frame(vec![
+        in_2d(draw(4, 0, 0..2), 1.0),
+        in_2d(draw(3, 0, 2..4), 1.0),
+        draw(1, 0, 4..6),
+        in_2d(draw(5, 0, 6..8), -2.0),
+        in_2d(draw(2, 0, 8..10), 0.0),
+        in_2d(draw(3, 1, 10..12), 1.0),
+    ]);
+    frame.layer_bits = vec![names.layer("default").unwrap().bit(); 6];
+    frame.layer_bits[4] = names.layer("hud").unwrap().bit();
+    let batch = ParticleBatch::new_2d(&frame, default);
+    let order: Vec<_> = batch
+        .draws
+        .iter()
+        .map(|draw| (draw.entity.to_u64(), draw.depth, draw.instances.clone()))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            (5, -2.0, 6..8),
+            (3, 1.0, 2..4),
+            (3, 1.0, 10..12),
+            (4, 1.0, 0..2),
+        ]
+    );
+    let bytes = batch.uniform_bytes();
+    let emissive: Vec<_> = bytes
+        .chunks_exact(DRAW_STRIDE)
+        .map(|slot| f32::from_le_bytes(slot[..4].try_into().unwrap()))
+        .collect();
+    assert_eq!(emissive, [1.0, 1.0, 2.0, 1.0]);
 }

@@ -8,6 +8,7 @@ use phi_render::{
 use crate::camera_2d_resources::Camera2DResources;
 use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
+use crate::particle_batch::ParticleBatch;
 use crate::pipeline_hdr::scene_bind_groups;
 use crate::render_texture_targets;
 use crate::sampled_pipeline::SampledPipeline;
@@ -116,7 +117,12 @@ impl SpritePass {
                 .iter()
                 .any(|view| view.entity == *entity && matches!(view.camera, ViewCamera::TwoD(_)))
         });
-        let main = SpriteBatch::new(frame, frame.camera_2d.layer_mask, |_, _| true);
+        let main = SpriteBatch::new(
+            frame,
+            frame.camera_2d.layer_mask,
+            |_, _| true,
+            &ParticleBatch::default(),
+        );
         write_instances(queue, &self.instances, &main);
         let mut batches = HashMap::new();
         for view in &frame.views {
@@ -124,9 +130,12 @@ impl SpritePass {
                 continue;
             };
             let size = textures.targets.get(view.target)?.size();
-            let batch = SpriteBatch::new(frame, camera.layer_mask, |index, sprite| {
-                !textures.feedback.skip_sprite(frame, view, index, sprite)
-            });
+            let batch = SpriteBatch::new(
+                frame,
+                camera.layer_mask,
+                |index, sprite| !textures.feedback.skip_sprite(frame, view, index, sprite),
+                &ParticleBatch::default(),
+            );
             let resources = self
                 .views
                 .entry(view.entity)

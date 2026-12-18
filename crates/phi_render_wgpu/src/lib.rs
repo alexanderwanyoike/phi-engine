@@ -184,6 +184,8 @@ mod prepared_particles_tests;
 #[cfg(test)]
 mod shadow_atlas_tests;
 #[cfg(test)]
+mod sprite_batch_tests;
+#[cfg(test)]
 mod sun_cascade_tests;
 #[cfg(test)]
 mod sun_projection_tests;

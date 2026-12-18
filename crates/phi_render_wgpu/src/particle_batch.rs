@@ -1,8 +1,9 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
+use phi_core::Entity;
 use phi_render::{sort_far_to_near, Camera3DDesc, ParticleFrame};
-use phi_scene::{ParticleBlend, ParticleInstance, ParticleLook, ParticlePlace};
+use phi_scene::{LayerMask, ParticleBlend, ParticleInstance, ParticleLook, ParticlePlace};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -24,9 +25,10 @@ pub(crate) struct ParticleBatchDraw {
     pub(crate) blend: ParticleBlend,
     pub(crate) look: ParticleLook,
     pub(crate) instances: Range<u32>,
-    /// The view depth of the emitter centre. The view looks along -z, so a lower depth is
-    /// farther from the camera.
+    /// In 3D, the view depth of the emitter centre. The view looks along -z, so a lower depth
+    /// is farther from the camera. In 2D, the `z` of the entity.
     pub(crate) depth: f32,
+    pub(crate) entity: Entity,
 }
 
 /// The particle draws of one view, far to near, with their uniforms in the same order.
@@ -62,6 +64,7 @@ impl ParticleBatch {
                 look: draw.look,
                 instances: draw.instances.clone(),
                 depth,
+                entity: draw.entity,
             });
             batch.uniforms.push(ParticleDrawUniform {
                 emissive: draw.emissive,
@@ -73,6 +76,11 @@ impl ParticleBatch {
             });
         }
         batch
+    }
+
+    /// The draws of 2D emitters on the view layers of `mask`, in the sprite order.
+    pub(crate) fn new_2d(_particles: &ParticleFrame, _mask: LayerMask) -> Self {
+        Self::default()
     }
 
     /// The draws of a texture view. The extract sorts alpha particles for the main camera, so

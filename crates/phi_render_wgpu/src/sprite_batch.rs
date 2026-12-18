@@ -4,6 +4,8 @@ use bytemuck::{Pod, Zeroable};
 use phi_render::{FrameDesc, SpriteDesc};
 use phi_scene::{ImageFilter, LayerMask, TextureLink};
 
+use crate::particle_batch::ParticleBatch;
+
 pub(crate) const MAX_SPRITES: usize = 16_384;
 
 #[repr(C)]
@@ -52,6 +54,8 @@ pub(crate) struct SpriteRun {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SpriteItem {
     Sprites(SpriteRun),
+    /// The index of a draw in the 2D particle batch of the view.
+    Particles(usize),
 }
 
 pub(crate) struct SpriteBatch {
@@ -64,6 +68,7 @@ impl SpriteBatch {
         frame: &FrameDesc,
         mask: LayerMask,
         mut include: impl FnMut(usize, &SpriteDesc) -> bool,
+        _particles: &ParticleBatch,
     ) -> Self {
         let mut batch = Self {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
@@ -122,8 +127,9 @@ impl SpriteBatch {
     }
 
     pub(crate) fn runs(&self) -> impl Iterator<Item = &SpriteRun> {
-        self.items.iter().map(|item| match item {
-            SpriteItem::Sprites(run) => run,
+        self.items.iter().filter_map(|item| match item {
+            SpriteItem::Sprites(run) => Some(run),
+            SpriteItem::Particles(_) => None,
         })
     }
 }
