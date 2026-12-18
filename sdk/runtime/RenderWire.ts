@@ -230,12 +230,11 @@ const renderFields: Partial<Record<WireDataKey, keyof RenderValues>> = {
 
 function replaceValue<K extends keyof RenderValues>(
   entity: RuntimeEntity,
-  fresh: RenderValues,
   field: K,
+  next: RenderValues[K],
 ): void {
   const data: RenderValues = entity[engineData];
   const current = data[field];
-  const next = fresh[field];
   // A script can keep the object that `get(Type)` gave, so a change of values keeps the object.
   if (current !== null && next !== null && current.constructor === next.constructor) {
     Object.assign(current, next);
@@ -244,15 +243,29 @@ function replaceValue<K extends keyof RenderValues>(
   }
 }
 
-/** Gives the entity the render values of the keys from Rust. */
+/**
+ * Gives the entity the render values of the keys from Rust. A part that the SDK refuses keeps the
+ * script value, and its error goes in `refused`, so one bad tool value does not stop the phases.
+ * Returns the keys that the entity got.
+ */
 export function applyRenderChanges(
   entity: RuntimeEntity,
   we: WireRenderData,
   keys: readonly WireDataKey[],
-): void {
-  const fresh = readRenderData(we);
+  refused: string[],
+): WireDataKey[] {
+  const applied: WireDataKey[] = [];
   for (const key of keys) {
     const field = renderFields[key];
-    if (field !== undefined) replaceValue(entity, fresh, field);
+    try {
+      if (field !== undefined) replaceValue(entity, field, renderReaders[field](we));
+      applied.push(key);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      refused.push(
+        `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`,
+      );
+    }
   }
+  return applied;
 }
