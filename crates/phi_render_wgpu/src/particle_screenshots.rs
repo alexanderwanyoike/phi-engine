@@ -172,6 +172,25 @@ fn particles_alpha_behind_glass() {
     );
 }
 
+/// Basic draws blend meshes as opaque, so the sparks behind the glass do not show there. The
+/// alpha sparks in front of the glass must show.
+#[test]
+fn particles_alpha_in_front_of_glass_on_basic() {
+    compare_basic(
+        &[("particles-glass", particle_scene::glass_sparks())],
+        |_, image| {
+            let left = 0..WIDTH / 2;
+            let (behind, in_front) = (
+                orange_pixels(image, left.clone()) + tinted_pixels(image, left),
+                orange_pixels(image, WIDTH / 2..WIDTH),
+            );
+            (behind > 0 || in_front < 50).then(|| {
+                format!("{behind} pixels of sparks behind the glass; {in_front} orange in front")
+            })
+        },
+    );
+}
+
 /// Columns inside the square, away from its soft edge.
 const SQUARE_COLUMNS: std::ops::Range<u32> = 100..156;
 /// The pixels inside the two quads of `new_over_old` at the top right.
