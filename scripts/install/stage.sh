@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Writes the release version, and the glibc version of the Linux builds, into install.sh and
-# install.ps1 in the current folder. dist runs it as the build command of the two release files.
+# install.ps1 in the current folder. The release workflow will run it as the build command of the
+# two release files.
 #
 # Usage: scripts/install/stage.sh [dist folder, default target/distrib]
 set -euo pipefail
