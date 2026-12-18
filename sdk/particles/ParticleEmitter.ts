@@ -43,6 +43,11 @@ export class ParticleEmitter {
 
   /** Spawns `count` particles at the next step, also when the emitter does not emit. */
   burst(count: number): void {
+    if (typeof count !== 'number') {
+      throw new TypeError(
+        `ParticleEmitter.burst needs a number for count, such as 24. It got ${describeOption(count)}.`,
+      );
+    }
     if (!Number.isInteger(count) || count < 0 || count > MAX_COUNT) {
       throw new RangeError(
         `ParticleEmitter.burst needs a whole count of 0 or more, such as 24. It got ${describeOption(count)}.`,
