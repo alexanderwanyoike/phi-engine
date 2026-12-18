@@ -134,9 +134,9 @@ An agent can put an effect on an entity, play a burst and look at it with no dis
 3. Call `particles_get_state` with `{"id":12}` to read the live particles of each emitter.
 4. Call `render_capture_viewport` with `{"file_name":"hit-burst-frame-6.png"}`.
 
-The fixed seed and the fixed steps give the same particles in each run. When the burst is over, the entity despawns at the end of that step.
+A headless game of `phi run --mcp` steps only when a tool steps it, so the fixed seed and the fixed steps give the same particles in each run. When the burst is over, the entity despawns at the end of that step.
 
-From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+From the CLI, start the game with `phi run <project> --rpc`. A windowed game runs its own frames between the calls, so the capture shows the burst at a later time than frame 6, and two runs can differ. Do not pause the game for this check: a paused game gives the particles no time, also in `step`. For an exact frame, use the tools of `phi run --mcp`. In another terminal:
 
 ```sh
 phi rpc particles-set 12 --effect assets/effects/hit-burst.vfx --seed 3 --despawn-when-done
