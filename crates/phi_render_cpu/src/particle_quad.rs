@@ -112,3 +112,39 @@ pub(crate) fn blend_quad(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use phi_scene::ImageRegion;
+
+    use super::*;
+
+    /// A 4 x 4 image with white top rows and black bottom rows.
+    fn half_white() -> LinearRegion {
+        let pixels: Vec<u8> = (0..16)
+            .flat_map(|index| {
+                let value = if index < 8 { 255 } else { 0 };
+                [value, value, value, 255]
+            })
+            .collect();
+        let region = ImageRegion {
+            x: 0,
+            y: 0,
+            width: 4,
+            height: 4,
+        };
+        LinearRegion::new(Arc::from(vec![pixels]), 4, region).unwrap()
+    }
+
+    /// A particle of one scene pixel covers the whole image, so the grid of samples over
+    /// its centre pixel gives the mean of the image.
+    #[test]
+    fn the_sample_grid_of_a_small_image_particle_is_centred() {
+        let region = half_white();
+        let look = QuadLook::Image(&region, ImageFilter::Smooth);
+        let color = look.sample(Vec2::ZERO, 0.5);
+        assert!((color.x - 0.5).abs() < 1e-4, "{color}");
+    }
+}
