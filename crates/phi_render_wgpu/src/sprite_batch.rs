@@ -1,7 +1,8 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_render::{FrameDesc, SpriteDesc};
+use phi_core::Entity;
+use phi_render::{draw_order_2d, FrameDesc, SpriteDesc};
 use phi_scene::{ImageFilter, LayerMask, TextureLink};
 
 use crate::particle_batch::ParticleBatch;
@@ -68,12 +69,13 @@ impl SpriteBatch {
         frame: &FrameDesc,
         mask: LayerMask,
         mut include: impl FnMut(usize, &SpriteDesc) -> bool,
-        _particles: &ParticleBatch,
+        particles: &ParticleBatch,
     ) -> Self {
         let mut batch = Self {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
             items: Vec::new(),
         };
+        let mut next_particles = 0;
         for (_, sprite) in frame
             .sprites
             .iter()
@@ -109,6 +111,10 @@ impl SpriteBatch {
                 }
                 Some(TextureLink::Render(_)) => continue,
             };
+            if let Some(entity) = sprite.entity {
+                next_particles =
+                    batch.push_particles(particles, next_particles, (sprite.transform.z, entity));
+            }
             let index = batch.instances.len() as u32;
             batch.instances.push(SpriteInstance::new(sprite, uv_rect));
             match batch.items.last_mut() {
@@ -120,6 +126,26 @@ impl SpriteBatch {
             }
         }
         batch
+            .items
+            .extend((next_particles..particles.draws.len()).map(SpriteItem::Particles));
+        batch
+    }
+
+    /// Adds the particle draws from `next` that go before a sprite with the given key, and
+    /// gives the index of the next draw.
+    fn push_particles(
+        &mut self,
+        particles: &ParticleBatch,
+        next: usize,
+        sprite: (f32, Entity),
+    ) -> usize {
+        let count = particles.draws[next..]
+            .iter()
+            .take_while(|draw| draw_order_2d((draw.depth, draw.entity), sprite).is_lt())
+            .count();
+        self.items
+            .extend((next..next + count).map(SpriteItem::Particles));
+        next + count
     }
 
     pub(crate) fn is_empty(&self) -> bool {

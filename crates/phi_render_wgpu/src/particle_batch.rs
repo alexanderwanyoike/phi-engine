@@ -2,8 +2,10 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_core::Entity;
-use phi_render::{sort_far_to_near, Camera3DDesc, ParticleFrame};
-use phi_scene::{LayerMask, ParticleBlend, ParticleInstance, ParticleLook, ParticlePlace};
+use phi_render::{draw_order_2d, sort_far_to_near, Camera3DDesc, ParticleFrame};
+use phi_scene::{
+    LayerMask, ParticleBlend, ParticleDraw, ParticleInstance, ParticleLook, ParticlePlace,
+};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -57,6 +59,26 @@ impl ParticleBatch {
             })
             .collect();
         draws.sort_by(|(_, a), (_, b)| a.total_cmp(b));
+        Self::from_draws(draws)
+    }
+
+    /// The draws of 2D emitters on the view layers of `mask`, in the sprite order.
+    pub(crate) fn new_2d(particles: &ParticleFrame, mask: LayerMask) -> Self {
+        let mut draws: Vec<_> = particles
+            .draws
+            .draws
+            .iter()
+            .zip(&particles.layer_bits)
+            .filter_map(|(draw, &layer_bit)| match draw.place {
+                ParticlePlace::TwoD { z } if mask.includes(layer_bit) => Some((draw, z)),
+                _ => None,
+            })
+            .collect();
+        draws.sort_by(|(a, a_z), (b, b_z)| draw_order_2d((*a_z, a.entity), (*b_z, b.entity)));
+        Self::from_draws(draws)
+    }
+
+    fn from_draws(draws: Vec<(&ParticleDraw, f32)>) -> Self {
         let mut batch = Self::default();
         for (draw, depth) in draws {
             batch.draws.push(ParticleBatchDraw {
@@ -76,11 +98,6 @@ impl ParticleBatch {
             });
         }
         batch
-    }
-
-    /// The draws of 2D emitters on the view layers of `mask`, in the sprite order.
-    pub(crate) fn new_2d(_particles: &ParticleFrame, _mask: LayerMask) -> Self {
-        Self::default()
     }
 
     /// The draws of a texture view. The extract sorts alpha particles for the main camera, so
