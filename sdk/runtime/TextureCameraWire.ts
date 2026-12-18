@@ -36,6 +36,10 @@ function fields(camera: TextureCamera2D | TextureCamera3D): CameraFields {
   };
 }
 
+function fieldsFromWire(wire: CameraFields): CameraFields {
+  return { target: wire.target, order: wire.order, active: wire.active, layers: wire.layers };
+}
+
 function colorFromWire(color: ColorWire): Color {
   return new Color(color.r, color.g, color.b, color.a);
 }
@@ -46,7 +50,7 @@ export function textureCamera2dToWire(camera: TextureCamera2D): TextureCamera2DW
 
 export function textureCamera2dFromWire(wire: TextureCamera2DWire): TextureCamera2D {
   return new TextureCamera2D({
-    ...wire,
+    ...fieldsFromWire(wire),
     halfHeight: wire.half_height,
     clearColor: colorFromWire(wire.clear_color),
   });
@@ -68,7 +72,7 @@ export function textureCamera3dToWire(camera: TextureCamera3D): TextureCamera3DW
 
 export function textureCamera3dFromWire(wire: TextureCamera3DWire): TextureCamera3D {
   return new TextureCamera3D({
-    ...wire,
+    ...fieldsFromWire(wire),
     fovDegrees: wire.fov_y_degrees,
     clear: wire.clear === 'sky' ? wire.clear : colorFromWire(wire.clear.color),
     clipPlane: wire.clip_plane

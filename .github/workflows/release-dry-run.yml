@@ -1,0 +1,151 @@
+name: Release dry run
+
+# ci.yml calls this workflow. It builds the release files with the same dist settings as a release,
+# and it publishes nothing.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  web-engine:
+    uses: ./.github/workflows/web-engine.yml
+
+  plan:
+    runs-on: ubuntu-22.04
+    outputs:
+      manifest: ${{ steps.plan.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dist
+        shell: bash
+        run: |
+          version="$(sed -n 's/^cargo-dist-version = "\(.*\)"$/\1/p' dist-workspace.toml)"
+          if [ -z "$version" ]; then
+            echo "::error::dist-workspace.toml has no cargo-dist-version."
+            exit 1
+          fi
+          curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/axodotdev/cargo-dist/releases/download/v$version/cargo-dist-installer.sh" | sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-binary
+          path: ~/.cargo/bin/dist
+      - name: Plan the release files
+        id: plan
+        run: |
+          dist plan --output-format=json > plan-dist-manifest.json
+          echo "manifest=$(jq -c . plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ join(matrix.targets, ', ') }})
+    needs: [plan, web-engine]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.manifest).ci.github.artifacts_matrix }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
+    steps:
+      - name: Allow long paths on Windows
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+      - name: Download the engine files
+        uses: ./.github/actions/download-web-engine
+      - name: Install dist
+        run: ${{ matrix.install_dist.run }}
+      - name: Install the Linux libraries
+        if: matrix.packages_install
+        run: ${{ matrix.packages_install }}
+      # The default shell, as in the generated release workflow.
+      - name: Build the release files
+        run: dist build --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
+      - name: List the files to upload
+        id: dist
+        shell: bash
+        run: |
+          {
+            echo "paths<<EOF"
+            dist print-upload-files-from-manifest --manifest dist-manifest.json
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          cp dist-manifest.json "$BUILD_MANIFEST_NAME"
+      - name: Report the archive size
+        shell: bash
+        run: |
+          {
+            echo "| File | Bytes |"
+            echo "| --- | --- |"
+            for file in target/distrib/phi_cli-*; do
+              echo "| $(basename "$file") | $(wc -c < "$file" | tr -d ' ') |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artifacts-build-local-${{ join(matrix.targets, '_') }}
+          path: |
+            ${{ steps.dist.outputs.paths }}
+            ${{ env.BUILD_MANIFEST_NAME }}
+
+  build-global:
+    needs: [plan, build]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download dist from the plan job
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-binary
+          path: ~/.cargo/bin/
+      - run: chmod +x ~/.cargo/bin/dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: artifacts-*
+          path: target/distrib/
+          merge-multiple: true
+      - id: dist
+        name: Build the checksum file and the installers
+        run: |
+          dist build --output-format=json --artifacts=global > dist-manifest.json
+          {
+            echo 'paths<<EOF'
+            jq --raw-output '.upload_files[]' dist-manifest.json
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+      - name: Check the archives against sha256.sum
+        working-directory: target/distrib
+        run: sha256sum -c sha256.sum
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artifacts-build-global
+          path: ${{ steps.dist.outputs.paths }}
+
+  # The release runs the install test at the same time as its global job, so the dry run does too.
+  install-test:
+    needs: [web-engine, build]
+    uses: ./.github/workflows/install-test.yml
+
+  # The install test makes its own sha256.sum and installers, so this job checks that dist makes
+  # the same files for the release.
+  same-release-files:
+    needs: [build-global, install-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifacts-build-global
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: install-test-release
+          path: tested/
+      - name: Compare the installers and the checksums
+        run: |
+          cmp dist/install.sh tested/install.sh
+          cmp dist/install.ps1 tested/install.ps1
+          lines() { sed 's/ \*/  /' "$1" | sort; }
+          missing="$(comm -23 <(lines tested/sha256.sum) <(lines dist/sha256.sum))"
+          if [ -n "$missing" ]; then
+            echo "::error::The sha256.sum of dist has no line for: $missing"
+            exit 1
+          fi

@@ -6,3 +6,11 @@ export interface CharacterBodyOptions {
   maxStepHeight?: number;
   minStepWidth?: number;
 }
+
+export const characterBodyOptionFields = Object.keys({
+  floorMaxAngle: true,
+  floorSnapLength: true,
+  safeMargin: true,
+  maxStepHeight: true,
+  minStepWidth: true,
+} satisfies Record<keyof CharacterBodyOptions, true>) as (keyof CharacterBodyOptions)[];

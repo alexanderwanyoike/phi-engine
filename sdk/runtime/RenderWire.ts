@@ -16,10 +16,29 @@ import { SpotLight } from '../scene/SpotLight';
 import { Sprite2D } from '../scene/Sprite2D';
 import { Color } from '../math/Color';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
+import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
 import type { RuntimeEntity } from './RuntimeEntity';
 import { engineData } from './internal';
+import type { WireDataKey } from './WireEntityUpdate';
 import { serializeMesh3D, deserializeMesh3D, type MeshWire } from './MeshWire';
 import { spriteFromWire, spriteToWire, type SpriteWire } from './SpriteWire';
+import { checkOptions } from './checkOptions';
+
+type PointLightOptions = NonNullable<EntityBlueprint['pointLight']>;
+
+const PointLightFields = Object.keys({
+  color: true,
+  intensity: true,
+  radius: true,
+  shadows: true,
+  shadowDepthBias: true,
+  shadowNormalBias: true,
+} satisfies Record<keyof PointLightOptions, true>);
+
+const ViewLayerFields = Object.keys({ name: true } satisfies Record<
+  keyof NonNullable<EntityBlueprint['viewLayer']>,
+  true
+>);
 
 function serializeSpotLight(light: SpotLight) {
   return {
@@ -95,21 +114,22 @@ export function spawnRenderData(
   if (blueprint.textureCamera3d !== undefined)
     data.textureCamera3d = new TextureCamera3D(blueprint.textureCamera3d);
   if (blueprint.viewLayer !== undefined) {
-    const layer = blueprint.viewLayer;
-    if (layer === null || typeof layer !== 'object' || Array.isArray(layer)) {
-      throw new Error(
-        `ViewLayer needs options, such as { name: 'default' }. It got ${JSON.stringify(layer)}.`,
-      );
-    }
-    data.viewLayer = new ViewLayer(layer.name);
+    checkOptions('ViewLayer', blueprint.viewLayer, ViewLayerFields, "{ name: 'default' }");
+    data.viewLayer = new ViewLayer(blueprint.viewLayer.name);
   }
-  if (blueprint.sprite2d) {
+  if (blueprint.sprite2d !== undefined) {
     data.sprite2d = new Sprite2D(blueprint.sprite2d);
   }
-  if (blueprint.mesh3d) {
+  if (blueprint.mesh3d !== undefined) {
     data.mesh3d = new Mesh3D(blueprint.mesh3d);
   }
-  if (blueprint.pointLight) {
+  if (blueprint.pointLight !== undefined) {
+    checkOptions(
+      'PointLight',
+      blueprint.pointLight,
+      PointLightFields,
+      '{ color: Color.White, intensity: 8, radius: 14 }',
+    );
     data.pointLight = new PointLight(
       blueprint.pointLight.color,
       blueprint.pointLight.intensity,
@@ -122,50 +142,112 @@ export function spawnRenderData(
       blueprint.pointLight.shadowNormalBias ?? data.pointLight.shadowNormalBias;
   }
 
-  if (blueprint.spotLight) {
+  if (blueprint.spotLight !== undefined) {
     data.spotLight = new SpotLight(blueprint.spotLight);
   }
 }
 
-export function hydrateRenderData(entity: RuntimeEntity, we: WireRenderData): void {
-  const data = entity[engineData];
-  if (we.texture_camera2d) data.textureCamera2d = textureCamera2dFromWire(we.texture_camera2d);
-  if (we.texture_camera3d) data.textureCamera3d = textureCamera3dFromWire(we.texture_camera3d);
-  if (we.view_layer !== undefined) data.viewLayer = new ViewLayer(we.view_layer);
-  if (we.sprite2d) data.sprite2d = spriteFromWire(we.sprite2d);
-  if (we.mesh3d) data.mesh3d = deserializeMesh3D(we.mesh3d);
-  if (we.point_light) {
-    const pc = we.point_light.color;
-    data.pointLight = new PointLight(
-      new Color(pc[0], pc[1], pc[2], pc[3]),
-      we.point_light.intensity,
-      we.point_light.radius,
-    );
-    data.pointLight.shadows = we.point_light.shadows;
-    data.pointLight.shadowDepthBias = we.point_light.shadow_depth_bias;
-    data.pointLight.shadowNormalBias = we.point_light.shadow_normal_bias;
-  }
-  if (we.spot_light) {
-    const {
-      color,
-      intensity,
-      range,
-      inner_angle: innerAngle,
-      outer_angle: outerAngle,
-      shadows,
-      shadow_depth_bias: shadowDepthBias,
-      shadow_normal_bias: shadowNormalBias,
-    } = we.spot_light;
-    data.spotLight = new SpotLight({
-      color: new Color(color[0], color[1], color[2], color[3]),
-      intensity,
-      range,
-      // Rust's f32 pi/2 rounds above the JavaScript limit.
-      innerAngle: Math.min(innerAngle, Math.PI / 2),
-      outerAngle: Math.min(outerAngle, Math.PI / 2),
-      shadows,
-      shadowDepthBias,
-      shadowNormalBias,
-    });
-  }
+type RenderValues = Pick<
+  RuntimeEntity[typeof engineData],
+  | 'textureCamera2d'
+  | 'textureCamera3d'
+  | 'viewLayer'
+  | 'sprite2d'
+  | 'mesh3d'
+  | 'pointLight'
+  | 'spotLight'
+>;
+
+function pointLightFromWire(wire: NonNullable<WireRenderData['point_light']>): PointLight {
+  const pc = wire.color;
+  const light = new PointLight(new Color(pc[0], pc[1], pc[2], pc[3]), wire.intensity, wire.radius);
+  light.shadows = wire.shadows;
+  light.shadowDepthBias = wire.shadow_depth_bias;
+  light.shadowNormalBias = wire.shadow_normal_bias;
+  return light;
+}
+
+function spotLightFromWire(wire: NonNullable<WireRenderData['spot_light']>): SpotLight {
+  const {
+    color,
+    intensity,
+    range,
+    inner_angle: innerAngle,
+    outer_angle: outerAngle,
+    shadows,
+    shadow_depth_bias: shadowDepthBias,
+    shadow_normal_bias: shadowNormalBias,
+  } = wire;
+  return new SpotLight({
+    color: new Color(color[0], color[1], color[2], color[3]),
+    intensity,
+    range,
+    // Rust's f32 pi/2 rounds above the JavaScript limit.
+    innerAngle: Math.min(innerAngle, Math.PI / 2),
+    outerAngle: Math.min(outerAngle, Math.PI / 2),
+    shadows,
+    shadowDepthBias,
+    shadowNormalBias,
+  });
+}
+
+const renderReaders: { [F in keyof RenderValues]: (we: WireRenderData) => RenderValues[F] } = {
+  textureCamera2d: (we) =>
+    we.texture_camera2d ? textureCamera2dFromWire(we.texture_camera2d) : null,
+  textureCamera3d: (we) =>
+    we.texture_camera3d ? textureCamera3dFromWire(we.texture_camera3d) : null,
+  viewLayer: (we) => (we.view_layer !== undefined ? new ViewLayer(we.view_layer) : null),
+  sprite2d: (we) => (we.sprite2d ? spriteFromWire(we.sprite2d) : null),
+  mesh3d: (we) => (we.mesh3d ? deserializeMesh3D(we.mesh3d) : null),
+  pointLight: (we) => (we.point_light ? pointLightFromWire(we.point_light) : null),
+  spotLight: (we) => (we.spot_light ? spotLightFromWire(we.spot_light) : null),
+};
+
+function renderPart<K extends keyof RenderValues>(field: K): WirePart<WireRenderData> {
+  return (entity, we) => {
+    const data: RenderValues = entity[engineData];
+    data[field] = keepHeldObject(data[field], renderReaders[field](we), Object.assign);
+  };
+}
+
+const renderParts: Partial<Record<WireDataKey, WirePart<WireRenderData>>> = {
+  texture_camera2d: renderPart('textureCamera2d'),
+  texture_camera3d: renderPart('textureCamera3d'),
+  view_layer: renderPart('viewLayer'),
+  sprite2d: renderPart('sprite2d'),
+  mesh3d: renderPart('mesh3d'),
+  point_light: renderPart('pointLight'),
+  spot_light: renderPart('spotLight'),
+};
+
+const renderKeys = Object.keys(renderParts) as WireDataKey[];
+
+/**
+ * Gives a new entity its render values, as `applyWireParts` says. A refused part stays `null`, so
+ * one bad value does not stop the phases.
+ */
+export function hydrateRenderData(
+  entity: RuntimeEntity,
+  we: WireRenderData,
+  refused: string[],
+): void {
+  applyWireParts(
+    entity,
+    we,
+    renderKeys,
+    renderParts,
+    refused,
+    (refusedEntity, key, reason) =>
+      `Entity ${refusedEntity.id} has no ${key} in the scripts, because its value from Rust is not valid: ${reason}`,
+  );
+}
+
+/** Gives the entity the render values of the keys from Rust, as `applyWireParts` says. */
+export function applyRenderChanges(
+  entity: RuntimeEntity,
+  we: WireRenderData,
+  keys: readonly WireDataKey[],
+  refused: string[],
+): WireDataKey[] {
+  return applyWireParts(entity, we, keys, renderParts, refused);
 }

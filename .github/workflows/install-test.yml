@@ -1,0 +1,124 @@
+name: Install test
+
+# Installs the release files of this workflow run on clean computers, before anything is public.
+# The release dry run and the release call it (docs/RELEASING.md).
+on:
+  workflow_call:
+    inputs:
+      # dist gives its plan to each custom job. The test does not read it.
+      plan:
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # The release runs this test at the same time as its global job, so the test makes sha256.sum
+  # and the installers from the local builds, with the same stage.sh as the release.
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: artifacts-build-local-*
+          path: release/
+          merge-multiple: true
+      - name: Make sha256.sum and the installers
+        working-directory: release
+        run: |
+          sha256sum phi_cli-*.tar.gz phi_cli-*.zip > sha256.sum
+          ../scripts/install/stage.sh .
+      - name: Pack the SDK of this release
+        working-directory: sdk
+        run: |
+          mkdir -p "$RUNNER_TEMP/sdk-package"
+          npm pack --pack-destination "$RUNNER_TEMP/sdk-package"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-test-release
+          path: release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-package
+          path: ${{ runner.temp }}/sdk-package/
+
+  test:
+    needs: prepare
+    name: test (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # A clean Ubuntu container, because the runner image has Rust and other tools.
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+            container: ubuntu:24.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04-arm
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2022
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    steps:
+      - name: Install the programs that a new developer has
+        if: matrix.container
+        env:
+          # tzdata asks for a time zone, and a container step has no terminal.
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl python3 unzip \
+            libasound2t64 libudev1 mesa-vulkan-drivers
+      - name: Install the Vulkan software driver
+        if: runner.os == 'Linux' && !matrix.container
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+      - uses: actions/checkout@v4
+      # The packages in the template lockfiles need Node.js 20.19 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: install-test-release
+          path: release/
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-engine
+          path: web-engine/
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-package
+          path: sdk-package/
+      - name: Install Yarn when the computer has none
+        if: runner.os != 'Windows'
+        run: command -v yarn || npm install --global yarn
+      # The release test removes the Rust and Bun folders from PATH. The Intel macOS image also
+      # links cargo and rustc into /usr/local/bin, which holds tools that the test needs, so the
+      # job deletes these programs. The runner is new for each job.
+      - name: Delete the Rust and Bun programs on macOS
+        if: runner.os == 'macOS'
+        run: |
+          for tool in cargo rustc wasm-bindgen wasm-opt bun; do
+            while path="$(command -v "$tool")"; do
+              sudo rm -f "$path"
+              hash -r
+              if [ "$(command -v "$tool")" = "$path" ]; then echo "Cannot delete $path"; exit 1; fi
+            done
+          done
+      - name: Test the release on Linux or macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: scripts/install/tests/release-test.sh release sdk-package/phi-engine-*.tgz web-engine
+      - name: Test the release on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command yarn -ErrorAction SilentlyContinue)) { npm install --global yarn }
+          $package = (Get-ChildItem sdk-package -Filter 'phi-engine-*.tgz').FullName
+          ./scripts/install/tests/release-test.ps1 -Release release -Package $package -Engine web-engine

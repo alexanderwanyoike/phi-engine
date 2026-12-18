@@ -30,7 +30,13 @@ import {
 import { assetBridge } from './AssetBridge';
 import { setLocalTransforms } from './WireTransforms';
 import { hydrateRenderData, spawnRenderData } from './RenderWire';
-import type { WireEntity, WirePrefabNode, SpawnCommand, TreeCommand } from './StepInputWire';
+import {
+  spawnIds,
+  type WireEntity,
+  type WirePrefabNode,
+  type SpawnCommand,
+  type TreeCommand,
+} from './StepInputWire';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
@@ -92,7 +98,14 @@ export class RuntimeWorld implements EntityWorld {
   }
 
   spawn<const B extends EntityBlueprintInput>(blueprint: B & CheckedEntityBlueprint<B>): Entity {
-    return this.spawnOne(prepareBlueprintTransforms(blueprint), blueprint.parent ?? null);
+    const prepared = prepareBlueprintTransforms(blueprint);
+    const entities: RuntimeEntity[] = [];
+    try {
+      return this.spawnOne(prepared, blueprint.parent ?? null, entities);
+    } catch (error) {
+      this.removePartialTree(entities);
+      throw error;
+    }
   }
 
   spawnPrefab(path: PrefabPath, options: PrefabSpawnOptions = {}): Entity {
@@ -155,11 +168,39 @@ export class RuntimeWorld implements EntityWorld {
       });
       return root;
     } catch (error) {
-      for (const entity of entities.reverse()) {
-        entity[setEntityParent](null);
-        this.sync.removeEntity(entity.id);
-      }
+      this.removePartialTree(entities);
       throw error;
+    }
+  }
+
+  /**
+   * Removes the entities of a refused spawn. A component prop setter can spawn while the tree
+   * builds, so this keeps the other spawns of the queue and removes only the spawns under the tree.
+   */
+  private removePartialTree(entities: RuntimeEntity[]): void {
+    const ids = new Set(entities.map((entity) => entity.id));
+    // In a refused `spawn()`, each parent is in the queue before its children, so one pass finds
+    // every descendant. A nested `spawnPrefab()` queues its parent last; Rust refuses that case.
+    const kept: SpawnCommand[] = [];
+    for (const command of this.pendingSpawns) {
+      const commandIds = spawnIds(command);
+      const inTree =
+        commandIds.some((id) => ids.has(id)) ||
+        (command.parent !== null && ids.has(command.parent));
+      if (inTree) {
+        for (const id of commandIds) {
+          const entity = this.sync.entities.get(id);
+          if (!ids.has(id) && entity) entities.push(entity);
+          ids.add(id);
+        }
+      } else {
+        kept.push(command);
+      }
+    }
+    this.pendingSpawns = kept;
+    for (const entity of entities.reverse()) {
+      entity[setEntityParent](null);
+      this.sync.removeEntity(entity.id);
     }
   }
 
@@ -181,7 +222,11 @@ export class RuntimeWorld implements EntityWorld {
     }
   }
 
-  private spawnOne(prepared: PreparedBlueprint, parent: Entity | null): RuntimeEntity {
+  private spawnOne(
+    prepared: PreparedBlueprint,
+    parent: Entity | null,
+    entities: RuntimeEntity[],
+  ): RuntimeEntity {
     const { blueprint, transform2d, transform3d } = prepared;
     this.requireSpawnParent(parent, 'spawn');
     validateCollisionLayers(
@@ -235,11 +280,12 @@ export class RuntimeWorld implements EntityWorld {
     }
 
     this.sync.addEntity(entity);
+    entities.push(entity);
     entity[setEntityParent](parent);
     if (parent) entity[setUseWorldSnapshot](true);
     this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
     for (const child of prepared.children) {
-      this.spawnOne(child, entity);
+      this.spawnOne(child, entity, entities);
     }
     return entity;
   }
@@ -336,7 +382,11 @@ export class RuntimeWorld implements EntityWorld {
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
-    hydrateRenderData(entity, we);
+    const refused: string[] = [];
+    hydrateRenderData(entity, we, refused);
+    for (const message of refused) {
+      this.output.pendingCommands.push({ op: 'lifecycle_error', message });
+    }
     hydratePhysicsData(entity, we);
     if (we.animator) entity[syncAnimator](we.animator, this.output);
     // Store the values from Rust now, because component properties can change them.

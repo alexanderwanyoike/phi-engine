@@ -10,7 +10,11 @@ The folder has a loader page. Before Play, it shows a picture of the game, a Pla
 
 ## Install the tools
 
-First, install the tools in [Run and change a game](/guide#install-the-tools). The web build also needs these tools:
+First, install Phi and the tools in [Install Phi](/guide#install-phi). An installed `phi` has the engine files of its version, so the web build needs no other tools.
+
+### Build Phi from the repository
+
+A `phi` that you build from the repository compiles the engine for each web build, so it also needs these tools:
 
 - The WebAssembly target of Rust
 - The `wasm-bindgen` CLI, at the same version as the `wasm-bindgen` crate of the engine
@@ -61,14 +65,14 @@ At `-q 80`, a template picture is about 27 kB. At `-q 50 -m 6`, each picture is 
 
 ## Build the example
 
-In the repository, link the SDK package and build Lampwarden:
+In your copy of the repository from [Run the example](/guide#run-the-example), build Lampwarden:
 
 ```bash
 yarn install
-cargo run -p phi_cli -- build --web examples/lampwarden --out dist/lampwarden
+phi build --web examples/lampwarden --out dist/lampwarden
 ```
 
-The first build compiles the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The command reports the gzip size of each file and the package total for each level. The page requests the selected engine. It may not request all packaged files.
+The output has the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The command reports the gzip size of each file and the package total for each level. The page requests the selected engine. It may not request all packaged files.
 
 ## The output folder
 
@@ -134,13 +138,13 @@ If the game uses cursor lock and the frame has a `sandbox` attribute, include `a
 
 ## Build your own game
 
-Make the project and link the SDK package as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
+Make the project and install its packages as in [Make a new project](/guide#make-a-new-project). The project has the screenshot of its template. Replace it with a frame of your game, as in [Add a screenshot](#add-a-screenshot). Then, in the project folder, build the game:
 
 ```bash
 phi build --web . --out dist/web
 ```
 
-`phi build --web` compiles the engine from the copy of the repository that you installed `phi` from. So, keep that copy in the same place.
+An installed `phi` writes the engine files of its own version. A `phi` from the repository compiles the engine from the copy of the repository that you installed it from. Keep that copy in the same place.
 
 The page shows a table of the controls from the input map in `phi.toml`. Give each action and axis a name for the player in an `[input.labels]` table. Without a label, the table shows the name from `phi.toml`, such as "Move x" for `move_x`. Lampwarden uses these labels:
 

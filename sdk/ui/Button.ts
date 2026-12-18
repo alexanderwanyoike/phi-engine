@@ -4,6 +4,7 @@ import { Theme } from './Theme';
 import { finiteColor } from './finiteColor';
 import type { Color } from '../math/Color';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface ButtonOptions {
   /** A disabled button cannot take the focus or be pressed. The default is false. */
@@ -11,6 +12,11 @@ export interface ButtonOptions {
   /** The default is `Theme.buttonBackground`. */
   background?: Color;
 }
+
+const OptionFields = Object.keys({
+  disabled: true,
+  background: true,
+} satisfies Record<keyof ButtonOptions, true>);
 
 /**
  * A button with a label. The player presses it with accept (Enter, Space or South) while it
@@ -33,6 +39,7 @@ export class Button extends Element {
 
   constructor(label: string, onPress: () => void, options: ButtonOptions = {}) {
     super('button');
+    checkOptions('Button', options, OptionFields, '{ disabled: true }');
     this.onPress = onPress;
     this.disabledValue = options.disabled ?? false;
     this.backgroundValue = finiteColor(

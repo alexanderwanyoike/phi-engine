@@ -5,6 +5,7 @@ import { Theme } from './Theme';
 import type { Color } from '../math/Color';
 import type { IconShape } from './IconShape';
 import type { WireValue } from './WireValue';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface IconOptions {
   /** The width and the height in UI units. The default is `Theme.iconSize`. */
@@ -12,6 +13,11 @@ export interface IconOptions {
   /** The default is `Theme.text`. */
   color?: Color;
 }
+
+const OptionFields = Object.keys({
+  size: true,
+  color: true,
+} satisfies Record<keyof IconOptions, true>);
 
 /** A simple shape, such as a lamp in a row of lamps. */
 export class Icon extends Element {
@@ -23,6 +29,7 @@ export class Icon extends Element {
 
   constructor(shape: IconShape, options: IconOptions = {}) {
     super('icon');
+    checkOptions('Icon', options, OptionFields, '{ size: 24 }');
     this.shapeValue = shape;
     this.sizeValue = finiteNumber('Icon.size', options.size ?? Theme.iconSize);
     this.colorValue = finiteColor('Icon.color', options.color ?? Theme.text);

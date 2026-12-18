@@ -6,34 +6,81 @@ title: Run and change a game
 
 This guide uses Lampwarden, the game in `examples/lampwarden`. You will run the game, change it, and then make your own project.
 
-## Install the tools
+## Install Phi
 
-You need these tools:
-
-- [Rust](https://www.rust-lang.org/tools/install) to build the engine
-- [Bun](https://bun.com/docs/installation) 1.1.30 or later to bundle the TypeScript files
-- [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to link the `phi-engine` SDK package
-
-On Ubuntu or Debian, also install the C compiler and the sound, input and graphics packages:
+Run this command on Linux or macOS:
 
 ```bash
-sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
 ```
 
-CI builds and tests Phi on Ubuntu. We did not test Phi on Windows or macOS.
+Run this command on Windows:
+
+```powershell
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+```
+
+The installer downloads `phi` from the newest GitHub release and checks its SHA-256. If the SHA-256 is not correct, the installer stops and changes nothing. It puts `phi` in `~/.phi/bin`, or in `%LOCALAPPDATA%\Phi\bin` on Windows. You do not need administrator rights. If that folder is not on `PATH`, the installer shows the line to add for your shell. Then open a new terminal. Make sure that `phi` works:
+
+```bash
+phi --version
+```
+
+Phi also needs these tools:
+
+- [Bun](https://bun.com/docs/installation) 1.1.30 or later to bundle the TypeScript files. If Bun is missing, `phi` shows the install command.
+- [Node.js](https://nodejs.org/) 20.19 or later and [Yarn 1](https://classic.yarnpkg.com/en/docs/install) to install the packages of a project.
+
+On Linux, `phi` also needs the ALSA and udev libraries and a Vulkan driver. Most desktop systems have them. If the ALSA or udev library is missing, the installer names it. On Ubuntu or Debian, install all three with this command:
+
+```bash
+sudo apt-get install libasound2 libudev1 mesa-vulkan-drivers
+```
+
+Linux builds need glibc 2.35 or later, for example Ubuntu 22.04, Debian 12 or Fedora 36. CI tests the install on Linux, macOS and Windows before each release. We did not test Phi on Windows or macOS hardware.
+
+### Install a given version
+
+Each release from 0.10.2 has its own installers. Put the version in the address. For example, on Linux or macOS:
+
+```bash
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/download/v0.10.2/install.sh | sh
+```
+
+On Windows:
+
+```powershell
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/download/v0.10.2/install.ps1 | iex"
+```
+
+### Update or remove Phi
+
+To update Phi, run the install command again. On Windows, stop all `phi` programs first, because Windows cannot replace a program that runs.
+
+To remove Phi, delete `~/.phi`. Then remove the `PATH` line that you added to your shell file.
+
+On Windows, delete `%LOCALAPPDATA%\Phi`. Then remove the `Phi\bin` folder from your user `Path`.
+
+### Check a download
+
+GitHub keeps an attestation for each release file. It shows that the release workflow of this repository made the file. With the [GitHub CLI](https://cli.github.com/), check a file that you downloaded from a release:
+
+```bash
+gh attestation verify phi_cli-x86_64-unknown-linux-gnu.tar.gz --repo alexanderwanyoike/phi-engine
+```
 
 ## Run the example
 
-Get the repository, link the SDK package, and start the game:
+Get the repository at its `main` branch, which has the newest release. Install the packages. Then start the game:
 
 ```bash
-git clone https://github.com/alexanderwanyoike/phi-engine.git
+git clone --branch main https://github.com/alexanderwanyoike/phi-engine.git
 cd phi-engine
 yarn install
-cargo run -p phi_cli -- run examples/lampwarden
+phi run examples/lampwarden
 ```
 
-The first build takes longer than later builds. The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
+The game starts at the title. Select Start with the arrow keys and Enter, or click it. Settings has the text size. In the game, use these controls:
 
 | Control                        | What it does                                          |
 | ------------------------------ | ----------------------------------------------------- |
@@ -158,7 +205,7 @@ Run the game again and stand near the fire. Your lantern now fills about two tim
 
 To change a colour, find an entity that has a mesh. Change the `albedo` values in its material. Colour values are linear. They are not the sRGB values that most colour pickers show.
 
-3D meshes can be a `cube`, `sphere`, `plane`, `cylinder` or `pyramid`. A `plane` always shows a blue grid. To make a plain floor, use a flat `cube` as this scene does.
+3D meshes can be a `cube`, `sphere`, `plane`, `cylinder` or `pyramid`.
 
 ## Write a component
 
@@ -179,23 +226,12 @@ The scene connects the `Hearth` component to the `Hearth` entity. Values in `pro
 This command runs 60 frames without a window and saves the last one:
 
 ```bash
-cargo run -p phi_cli -- run examples/lampwarden --screenshot lampwarden.png --frames 60
+phi run examples/lampwarden --screenshot lampwarden.png --frames 60
 ```
 
 The image uses the window size in `phi.toml`. Add `--size 1920x1080` to save the image at a different size.
 
-::: warning Check the display scale
-The limit for a window is also 2048 physical pixels. The display scale changes the number of physical pixels. At 200% scale, a 1280 by 800 window needs 2560 by 1600 physical pixels. Phi can stop if the window is larger than the limit.
-:::
-
 ## Make a new project
-
-Install the `phi` command from your copy of the repository. Do this again after you update the repository. Then `phi --version` shows the version that you installed.
-
-```bash
-cargo install --locked --path crates/phi_cli
-phi --version
-```
 
 Go to the folder where you keep your games. See the templates, then make a project from one of them. The default template is `2d`.
 
@@ -206,14 +242,27 @@ phi new my-game --template 3d
 
 The new project is a normal project with its own lint, format and type checks. It does not depend on the place of the repository. If `yarn` is not on PATH, `phi new` says how to install it with Node.js and `npm install --global yarn`.
 
-::: warning The SDK package is not on npm yet
-The project asks for the `phi-engine` package. Until that package is on npm, link the SDK from your copy of the repository, then run the game:
+Then install the packages of the project and run the game. Yarn gets the `phi-engine` SDK package from npm.
 
 ```bash
 cd my-game
-yarn add phi-engine@file:/path/to/phi-engine/sdk
+yarn install
 phi run .
 ```
 
-Change `/path/to/phi-engine` to the place of your copy.
-:::
+## Build Phi from the repository
+
+To change Phi itself, build it with Rust. You need [Rust](https://www.rust-lang.org/tools/install), and on Ubuntu or Debian also the C compiler and the development packages:
+
+```bash
+sudo apt-get install build-essential libasound2-dev libudev-dev pkg-config mesa-vulkan-drivers
+```
+
+In your copy of the repository, run a game with `cargo run -p phi_cli -- run examples/lampwarden`, or install `phi` from the repository. Install `phi` again after you update the repository.
+
+```bash
+cargo install --locked --path crates/phi_cli
+phi --version
+```
+
+A `phi` from the repository compiles the web engine for `phi build --web`, so it needs more tools. [Make a web build](/web#build-phi-from-the-repository) lists them.

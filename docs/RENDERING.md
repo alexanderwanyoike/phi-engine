@@ -666,7 +666,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
-The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults:
+The colours are linear RGBA values. The defaults give a plain day sky with no glow and no fog. A world that loads no scene file, for example a world that a test makes in code, gets these defaults, not the purple sky and fog of version 1. A scene file can give only some values, and the other values get their defaults. An unknown value is an error that gives its path, for example `environment.procedural_sky`:
 
 ```json
 "environment": {
@@ -700,7 +700,7 @@ flowchart LR
 
 Version 1 scene files kept the sky colours in `camera3d` and the ambient light in `directional_light`, and the shaders added a fixed glow and a fixed fog to each scene. Version 2 keeps them in `environment`. Phi reads each scene through the upgrade in `scene_upgrade.rs`, also from the web start and from RPC. The upgrade moves the four colours into `environment`, and gives the glow and the fog that the shaders added before. A value that a version 1 scene did not give gets the old default. Version 3 removes the obsolete `show_grid` field from `camera2d`. Any arena grid must come from the game scene.
 
-Version 4 puts trees of entities in scene files. An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The upgrade from version 3 removes the old `id` field. The loader gives the JSON path for an unknown field in an entity or at the top level of a scene. This check applies to all supported scene versions.
+Version 4 puts trees of entities in scene files. An entity can hold `children`, a list of entities in the same format. The order in the file is the order of `Children`. The upgrade from version 3 removes the old `id` field. The loader gives the JSON path for an unknown field at the top level of a scene, in an entity, or in a part of an entity such as a light, a mesh, a material or a colour. This check applies to all supported scene versions.
 
 Version 5 adds `post_process.tonemap`. The upgrade gives older scenes ACES when they do not state a tone map, so there is no change to their look.
 
@@ -1034,14 +1034,11 @@ ACES keeps the existing Narkowicz curve. Khronos PBR Neutral and TonyMcMapface r
 
 The choice applies to 2D and 3D. The `[post_process]` table in `phi.toml` overrides only the settings it specifies. An unknown key in this table stops the project load. Set `post_process.tonemap` in a scene file, `PostProcess.set({ tonemap: "pbr_neutral" })` in a script, or `{"tonemap":"tony_mc_mapface"}` in the `render.post_process` RPC method.
 
-## Extensibility: More 3D (M2 and M3) & Future Ray Tracing
+## Extensibility: Future Ray Tracing
 
 Full writes linear HDR light into its scene buffer before the bloom and color-grading passes. Standard applies the tone map in the scene shader. The levels share the frame description and the scene-shading functions:
 
-1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, scene-selected tone mapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point and spot lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
-2. **More 3D (M2 and M3)**: It adds these parts to Stage 1:
-   * glTF 2.0 mesh & material loading (albedo, metallic/roughness, normal, emissive maps), in Game assets (M2)
-   * Directional sunlight with PCF soft shadows + clustered point/spot lights, in UE4-level visuals (M3)
-3. **Future — Optional `RayTracingPlugin`**:
+1. **Built now**: One `wgpu` adapter for all headless renderers in a process (each renderer has its own device), `Rgba16Float` HDR target, multi-pass mip-chain bloom, scene-selected tone mapping + saturation/vibrance grading, the instanced 2D SDF/sprite renderer, and the interface pass with `glyphon` text. The 3D PBR pass (`pass_3d.rs`) draws the built-in and glTF meshes into the scene target of the selected level, with a `Depth32Float` buffer. It has one directional light, at most 256 point and spot lights and a hemisphere ambient light from the `Environment` of the scene. It is a forward pass with a light list for each mesh (see "Light Lists" above) and no light clusters.
+2. **Future: optional `RayTracingPlugin`**
    * `wgpu` is actively expanding hardware ray-tracing support (BLAS/TLAS acceleration structures + WGSL ray queries across Vulkan `VK_KHR_ray_query`, DXR, and Metal RT).
    * A future `RayTracingPlugin` can run a ray-traced shadows/reflections/GI pass (or a cross-platform compute SDF raymarcher for WebGPU/potato GPUs) and write directly into the same `Rgba16Float` HDR target — so ray-traced bounce light and reflections automatically feed into our existing bloom and color-grading passes!

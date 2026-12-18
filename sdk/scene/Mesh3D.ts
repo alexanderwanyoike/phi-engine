@@ -4,12 +4,44 @@ import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
 import type { MaterialTexture } from '../render/MaterialTexture';
 import { copyTextureLink } from '../render/TextureLink';
 import type { MeshPath } from '../assets/MeshPath';
+import { checkMeshPath } from '../assets/checkMeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
+import { checkOptions } from '../runtime/checkOptions';
 
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
 export type AlphaMode = 'opaque' | 'mask' | 'blend';
+
+const Shapes: readonly unknown[] = ['cube', 'sphere', 'plane', 'cylinder', 'pyramid'];
+
+const AlphaModes: readonly unknown[] = ['opaque', 'mask', 'blend'];
+
+const OptionFields = Object.keys({
+  shape: true,
+  mesh: true,
+  albedo: true,
+  metallic: true,
+  roughness: true,
+  emissive: true,
+  emissiveStrength: true,
+  alphaMode: true,
+  alphaCutoff: true,
+  doubleSided: true,
+  visible: true,
+  baseColorTexture: true,
+  emissiveTexture: true,
+  textureMapping: true,
+} satisfies Record<keyof Mesh3DOptions, true>);
+
+function checkShape(value: unknown): MeshShape3D {
+  if (!Shapes.includes(value)) {
+    throw new Error(
+      `Mesh3D.shape needs cube, sphere, plane, cylinder or pyramid, such as cube. It got ${JSON.stringify(value)}.`,
+    );
+  }
+  return value as MeshShape3D;
+}
 
 export class Mesh3D {
   declare private readonly engineDataBrand: void;
@@ -21,8 +53,9 @@ export class Mesh3D {
   }
 
   set shape(value: MeshShape3D) {
-    if (this.shape !== value) this.clearTextures();
-    this.source = { shape: value };
+    const shape = checkShape(value);
+    if (this.shape !== shape) this.clearTextures();
+    this.source = { shape };
   }
 
   get mesh(): MeshPath | null {
@@ -30,8 +63,9 @@ export class Mesh3D {
   }
 
   set mesh(value: MeshPath) {
-    if (this.mesh !== value) this.clearTextures();
-    this.source = { mesh: value };
+    const mesh = checkMeshPath('Mesh3D.mesh', value);
+    if (this.mesh !== mesh) this.clearTextures();
+    this.source = { mesh };
   }
 
   /** @internal */
@@ -101,7 +135,20 @@ export class Mesh3D {
 
   public emissiveStrength: number;
 
-  public alphaMode: AlphaMode;
+  private mode: AlphaMode = 'opaque';
+
+  get alphaMode(): AlphaMode {
+    return this.mode;
+  }
+
+  set alphaMode(value: AlphaMode) {
+    if (!AlphaModes.includes(value)) {
+      throw new Error(
+        `Mesh3D.alphaMode needs opaque, mask or blend, such as opaque. It got ${JSON.stringify(value)}.`,
+      );
+    }
+    this.mode = value;
+  }
 
   private cutoff = 0.5;
 
@@ -124,14 +171,23 @@ export class Mesh3D {
   public visible: boolean;
 
   constructor(init?: Mesh3DOptions) {
-    const { mesh, shape = 'cube' } = init ?? {};
-    this.source = mesh === undefined ? { shape } : { mesh };
+    checkOptions('Mesh3D', init, OptionFields, "{ shape: 'sphere' }");
+    const { mesh, shape } = init ?? {};
+    if (mesh !== undefined && shape !== undefined) {
+      throw new Error(
+        `Mesh3D needs a shape or a mesh, not both, such as { mesh: 'assets/models/hero.glb#Mesh0/Primitive0' }. It got shape ${JSON.stringify(shape)} and mesh ${JSON.stringify(mesh)}.`,
+      );
+    }
+    this.source =
+      mesh === undefined
+        ? { shape: checkShape(shape === undefined ? 'cube' : shape) }
+        : { mesh: checkMeshPath('Mesh3D.mesh', mesh) };
     this.albedo = init?.albedo ? init.albedo.clone() : Color.White.clone();
     this.metallic = init?.metallic ?? 0.2;
     this.roughness = init?.roughness ?? 0.4;
     this.emissive = init?.emissive ? init.emissive.clone() : this.albedo.clone();
     this.emissiveStrength = init?.emissiveStrength ?? 0.0;
-    this.alphaMode = init?.alphaMode ?? 'opaque';
+    this.alphaMode = init?.alphaMode === undefined ? 'opaque' : init.alphaMode;
     this.alphaCutoff = init?.alphaCutoff ?? 0.5;
     this.doubleSided = init?.doubleSided ?? false;
     this.visible = init?.visible ?? true;

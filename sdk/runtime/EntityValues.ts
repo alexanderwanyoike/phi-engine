@@ -9,6 +9,7 @@ import type { CharacterBody2D } from '../physics/CharacterBody2D';
 import type { CharacterBody3D } from '../physics/CharacterBody3D';
 import type { MaterialTexture } from '../render/MaterialTexture';
 import type { Color } from '../math/Color';
+import type { Transform2D } from '../scene/Transform2D';
 import type { Transform3D } from '../scene/Transform3D';
 import type { Mesh3D } from '../scene/Mesh3D';
 import type { PointLight } from '../scene/PointLight';
@@ -19,6 +20,42 @@ import { validateColliderLayers } from './validateCollisionLayers';
 import type { RuntimeEntity } from './RuntimeEntity';
 
 type Value = number | string | boolean | null;
+
+type SectionKey =
+  | 'sprite2d'
+  | 'mesh3d'
+  | 'texture_camera2d'
+  | 'texture_camera3d'
+  | 'view_layer'
+  | 'point_light'
+  | 'spot_light'
+  | 'body'
+  | 'collider2d'
+  | 'collider3d'
+  | 'character_body';
+
+/** A part of the entity data that Rust and the scripts compare on its own. */
+export type DataKey = 'transform2d' | 'transform3d' | SectionKey;
+
+const sectionKeys: readonly SectionKey[] = [
+  'sprite2d',
+  'mesh3d',
+  'texture_camera2d',
+  'texture_camera3d',
+  'view_layer',
+  'point_light',
+  'spot_light',
+  'body',
+  'collider2d',
+  'collider3d',
+  'character_body',
+];
+
+type Transform2DValues = Pick<Transform2D, 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'z'>;
+
+function transform2DValues(t: Transform2D): Transform2DValues {
+  return { x: t.x, y: t.y, rotation: t.rotation, scaleX: t.scaleX, scaleY: t.scaleY, z: t.z };
+}
 
 type Transform3DValues = Pick<
   Transform3D,
@@ -44,82 +81,128 @@ function transform3DValues(t: Transform3D): Transform3DValues {
  * much slower when it listed the fields or made JSON text.
  */
 export class EntityValues {
-  private readonly values: Value[] = [];
+  private readonly sections: Partial<Record<SectionKey, Value[]>> = {};
 
-  private transform3d: Transform3DValues | null = null;
+  private current: Value[] = [];
 
   private index = 0;
 
-  private hasChanged = false;
+  private sectionChanged = false;
+
+  private comparing = false;
+
+  private transform2d: Transform2DValues | null = null;
+
+  private transform3d: Transform3DValues | null = null;
 
   private incomplete = false;
 
+  private lastChanged: ReadonlySet<DataKey> = new Set();
+
+  private unsent = new Set<DataKey>();
+
+  /**
+   * The changed keys that a comparison stored before it threw. Rust does not have them yet, and
+   * the next `update` sends them.
+   */
+  get incompleteKeys(): ReadonlySet<DataKey> | null {
+    return this.incomplete ? this.unsent : null;
+  }
+
+  /** The keys that the last `update` found changed, also in the comparisons that threw. */
+  get changedKeys(): ReadonlySet<DataKey> {
+    return this.lastChanged;
+  }
+
   update(entity: RuntimeEntity, layers: readonly string[]): EntityChange {
-    const {
-      textureCamera2d,
-      textureCamera3d,
-      viewLayer,
-      sprite2d,
-      mesh3d,
-      pointLight,
-      spotLight,
-      body,
-      collider2d,
-      collider3d,
-      characterBody,
-    } = entity[engineData];
+    const { collider2d, collider3d } = entity[engineData];
     if (collider2d) validateColliderLayers(collider2d, 'Collider2D', layers);
     if (collider3d) validateColliderLayers(collider3d, 'Collider3D', layers);
     // A failed comparison can leave a partial snapshot. Send the full entity on retry.
     const retry = this.incomplete;
+    if (!retry) this.unsent = new Set();
     this.incomplete = true;
-    this.index = 0;
-    this.hasChanged = false;
-    this.readTransform2D(entity);
-    const twoD = this.hasChanged;
-    this.hasChanged = false;
-    this.readTransform3D(entity);
-    const threeD = this.hasChanged;
-    this.hasChanged = false;
-    this.readSprite2D(sprite2d);
-    this.readMesh3D(mesh3d);
-    this.readTextureCamera(textureCamera2d);
-    this.readTextureCamera(textureCamera3d);
-    this.read(viewLayer?.name ?? null);
-    this.readPointLight(pointLight);
-    this.readSpotLight(spotLight);
-    this.readBody(body);
-    this.readCollider2D(collider2d);
-    this.readCollider3D(collider3d);
-    this.readCharacterBody(characterBody);
+    const twoD = !this.matchesTransform2D(entity);
+    if (twoD) {
+      this.accept(entity, ['transform2d']);
+      this.unsent.add('transform2d');
+    }
+    const threeD = !this.matchesTransform3D(entity);
+    if (threeD) {
+      this.accept(entity, ['transform3d']);
+      this.unsent.add('transform3d');
+    }
+    let others = false;
+    for (const key of sectionKeys) {
+      if (this.readSection(entity, key, false)) {
+        this.unsent.add(key);
+        others = true;
+      }
+    }
 
     this.incomplete = false;
-    if (retry || this.hasChanged) return 'all';
+    this.lastChanged = this.unsent;
+    if (retry || others) return 'all';
     if (twoD && threeD) return 'transforms';
     if (twoD) return 'transform2d';
     return threeD ? 'transform3d' : null;
   }
 
-  /** Accepts transform fields that came from Rust without clearing any unsent changes. */
-  acceptTransforms(entity: RuntimeEntity, twoD: boolean, threeD: boolean): void {
-    if (twoD && this.values[0] === true) {
-      this.index = 0;
-      this.readTransform2D(entity);
-    }
-    if (threeD && this.transform3d !== null) {
-      this.transform3d = transform3DValues(entity.transform3d);
+  /** Finds out if a key has no change since the last comparison. */
+  matches(entity: RuntimeEntity, key: DataKey): boolean {
+    if (key === 'transform2d') return this.matchesTransform2D(entity);
+    if (key === 'transform3d') return this.matchesTransform3D(entity);
+    try {
+      return !this.readSection(entity, key, true);
+    } catch {
+      // A value that the comparison cannot read is a script change. The flush reports it.
+      return false;
     }
   }
 
-  private readTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): void {
-    this.read(hasTransform2d);
-    if (!hasTransform2d) return;
-    this.read(t.x);
-    this.read(t.y);
-    this.read(t.rotation);
-    this.read(t.scaleX);
-    this.read(t.scaleY);
-    this.read(t.z);
+  /** Stores the current values of the keys as the values that Rust has. */
+  accept(entity: RuntimeEntity, keys: Iterable<DataKey>): void {
+    for (const key of keys) {
+      if (key === 'transform2d') {
+        this.transform2d = entity.hasTransform2d ? transform2DValues(entity.transform2d) : null;
+      } else if (key === 'transform3d') {
+        this.transform3d = entity.hasTransform3d ? transform3DValues(entity.transform3d) : null;
+      } else {
+        this.readSection(entity, key, false);
+      }
+    }
+  }
+
+  /** Finds out if the 2D transform has no change since the last comparison. */
+  matchesTransform2D({ hasTransform2d, transform2d: t }: RuntimeEntity): boolean {
+    const old = this.transform2d;
+    if (!old || !hasTransform2d) return !old && !hasTransform2d;
+    return (
+      old.x === t.x &&
+      old.y === t.y &&
+      old.rotation === t.rotation &&
+      old.scaleX === t.scaleX &&
+      old.scaleY === t.scaleY &&
+      old.z === t.z
+    );
+  }
+
+  /** Finds out if the 3D transform has no change since the last comparison. */
+  matchesTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): boolean {
+    const old = this.transform3d;
+    if (!old || !hasTransform3d) return !old && !hasTransform3d;
+    return (
+      old.x === t.x &&
+      old.y === t.y &&
+      old.z === t.z &&
+      old.rotation.x === t.rotation.x &&
+      old.rotation.y === t.rotation.y &&
+      old.rotation.z === t.rotation.z &&
+      old.rotation.w === t.rotation.w &&
+      old.scaleX === t.scaleX &&
+      old.scaleY === t.scaleY &&
+      old.scaleZ === t.scaleZ
+    );
   }
 
   private readSprite2D(s: Sprite2D | null): void {
@@ -155,33 +238,6 @@ export class EntityValues {
     const old = this.transform3d;
     if (!old) return hasTransform3d;
     return !hasTransform3d || old.x !== t.x || old.y !== t.y || old.z !== t.z;
-  }
-
-  private readTransform3D({ hasTransform3d, transform3d: t }: RuntimeEntity): void {
-    const old = this.transform3d;
-    if (!hasTransform3d) {
-      if (old) {
-        this.transform3d = null;
-        this.hasChanged = true;
-      }
-      return;
-    }
-    if (
-      old &&
-      old.x === t.x &&
-      old.y === t.y &&
-      old.z === t.z &&
-      old.rotation.x === t.rotation.x &&
-      old.rotation.y === t.rotation.y &&
-      old.rotation.z === t.rotation.z &&
-      old.rotation.w === t.rotation.w &&
-      old.scaleX === t.scaleX &&
-      old.scaleY === t.scaleY &&
-      old.scaleZ === t.scaleZ
-    )
-      return;
-    this.transform3d = transform3DValues(t);
-    this.hasChanged = true;
   }
 
   private readMesh3D(m: Mesh3D | null): void {
@@ -355,13 +411,61 @@ export class EntityValues {
     this.read(a);
   }
 
+  /** Reads one section, and stores it unless `compare` is set. Gives true if it changed. */
+  private readSection(entity: RuntimeEntity, key: SectionKey, compare: boolean): boolean {
+    const stored = this.sections[key] ?? [];
+    if (!compare) this.sections[key] = stored;
+    this.current = stored;
+    this.index = 0;
+    this.sectionChanged = false;
+    this.comparing = compare;
+    try {
+      this.readKey(entity, key);
+    } finally {
+      this.comparing = false;
+    }
+    if (this.index !== stored.length) {
+      if (!compare) stored.length = this.index;
+      this.sectionChanged = true;
+    }
+    return this.sectionChanged;
+  }
+
+  private readKey(entity: RuntimeEntity, key: SectionKey): void {
+    const data = entity[engineData];
+    switch (key) {
+      case 'sprite2d':
+        return this.readSprite2D(data.sprite2d);
+      case 'mesh3d':
+        return this.readMesh3D(data.mesh3d);
+      case 'texture_camera2d':
+        return this.readTextureCamera(data.textureCamera2d);
+      case 'texture_camera3d':
+        return this.readTextureCamera(data.textureCamera3d);
+      case 'view_layer':
+        return this.read(data.viewLayer?.name ?? null);
+      case 'point_light':
+        return this.readPointLight(data.pointLight);
+      case 'spot_light':
+        return this.readSpotLight(data.spotLight);
+      case 'body':
+        return this.readBody(data.body);
+      case 'collider2d':
+        return this.readCollider2D(data.collider2d);
+      case 'collider3d':
+        return this.readCollider3D(data.collider3d);
+      case 'character_body':
+        return this.readCharacterBody(data.characterBody);
+    }
+  }
+
   private read(value: Value): void {
     // NaN is never equal to itself, so Rust receives and reports it in each phase in which
     // flush compares the entity (see item 5 of "How Data Moves Between Rust and the Scripts" in
     // docs/SCRIPTING.md).
-    if (this.values[this.index] !== value) {
-      this.values[this.index] = value;
-      this.hasChanged = true;
+    if (this.current[this.index] !== value) {
+      if (!this.comparing) this.current[this.index] = value;
+      this.sectionChanged = true;
     }
     this.index += 1;
   }

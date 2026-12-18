@@ -42,7 +42,7 @@ export function validateCollisionLayers(
   if (options === undefined) return;
   const input: unknown = options;
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error(`${field} must be an object, such as {}. It got ${describeOption(input)}.`);
+    throw new TypeError(`${field} must be an object, such as {}. It got ${describeOption(input)}.`);
   }
   validateLayerFields(options, field, allowed, false);
 }

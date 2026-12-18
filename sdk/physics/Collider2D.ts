@@ -4,11 +4,24 @@ import type { ColliderOptions } from './ColliderOptions';
 import type { ColliderShape2D } from './ColliderShape2D';
 import { checkShape2D } from './ColliderShapeValidation';
 import { physicsNumber, physicsVector2 } from './PhysicsValidation';
+import { checkOptions } from '../runtime/checkOptions';
 
 export interface Collider2DOptions extends ColliderOptions {
   shape?: ColliderShape2D;
   offset?: Readonly<Vector2>;
 }
+
+export const collider2dOptionFields = Object.keys({
+  sensor: true,
+  friction: true,
+  restitution: true,
+  density: true,
+  contactEvents: true,
+  layers: true,
+  mask: true,
+  shape: true,
+  offset: true,
+} satisfies Record<keyof Collider2DOptions, true>) as (keyof Collider2DOptions)[];
 
 function copyShape(shape: ColliderShape2D): ColliderShape2D {
   if (shape.kind === 'rectangle')
@@ -89,6 +102,7 @@ export class Collider2D {
   public contactEvents: boolean;
 
   constructor(init?: Collider2DOptions) {
+    checkOptions('Collider2D', init, collider2dOptionFields, '{ sensor: true }');
     if (init?.shape) this.shape = init.shape;
     if (init?.offset) this.offset = init.offset;
     this.sensor = init?.sensor ?? false;

@@ -37,7 +37,7 @@ export class AimTurret extends Component {
 
 Use scalar fields or vectors for the position and scale in a blueprint, transform constructor or prefab override. For example, `transform3d: { position: new Vector3(3, 4, 5), scale: new Vector3(2, 2, 2) }`. Use `Vector2` for 2D. Do not give both a vector and its scalar fields for the same position or scale. Invalid options throw an error.
 
-A blueprint can give an entity a `parent` and a list of `children`. The runtime checks every transform before it adds the tree. An invalid child transform does not add the parent. The runtime adds the tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
+A blueprint can give an entity a `parent` and a list of `children`. The runtime checks every transform before it adds the tree. An invalid child transform does not add the parent. If a child has another invalid value, such as an unknown mesh shape, `spawn()` throws an error. Then neither the scripts nor Rust get a part of the tree. `spawnPrefab()` has the same rule. A prop setter of a component in the tree can spawn an entity. That entity stays, unless its parent is in the refused tree or is also removed. The runtime adds a valid tree at once. The transforms of each child are local to its parent. A new child gets its world transform from Rust in the next phase.
 
 Use `entity.setParent(parent)` to keep its world transform. Give `{ keepWorldTransform: false }` to keep its local transform. A parent of `null` makes the entity a root. The script links change at once. A rejected Rust command restores the last accepted link and child order in the next phase.
 
@@ -398,7 +398,7 @@ const mesh = new Mesh3D({
 mesh.alphaMode = "blend";
 ```
 
-The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call.
+The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call. An unknown shape or alpha mode, a path that does not name one glTF primitive, a `Mesh3D` with both a `shape` and a `mesh`, an option that `Mesh3D` does not know, and options that are not an object throw an error at the call. The error names the property and gives a valid example. For a misspelt option, it gives the nearest option name.
 
 The `baseColorTexture` and `emissiveTexture` properties take a `MaterialTexture` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
@@ -572,6 +572,13 @@ export class RoomLoader extends Component {
 
 The runtime receives only asset states that changed since an accepted step. A preload from a failed script step is not replayed.
 
+To find out why a file does not become ready, use `Assets.state(path)`. It gives the state at the start of the current script step, as `isReady` does. The state is `unknown` before Phi starts to load the file, then `loading`, then `ready` or `failed`. A failed state has a `reason`, for example that the file is not in the project or is not a valid image. A prefab is `loading` until all its files are ready, also before a preload. It fails with the reason of one of its failed files.
+
+```ts
+const load = Assets.state('prefabs/room.pfb');
+if (load.state === 'failed') throw new Error(`The room did not load: ${load.reason}`);
+```
+
 ## Writing a Component
 
 Import each name from its module of the `phi-engine` package. In this repository, `yarn install` at the root links the package to `sdk/`:
@@ -588,6 +595,8 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
+
+Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
 
 ### Image sprites
 
@@ -1177,9 +1186,9 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 3. Rust sends `dead_ids`: the IDs of the entities that left the world without a script despawn, such as those that another tool removed, and of the spawns that it refused for a reason other than physics. It sends them, sorted, until a step succeeds. The scripts keep the set of IDs that Rust has, and destroy only the entities in `removed_ids`, in their despawn order, and then in `dead_ids`, in creation order. If Rust cannot guarantee that the script tree is current, it confirms the destruction order in the next phase.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. If only transforms changed, the command includes only the changed 2D or 3D transforms. Other changes and incomplete comparisons require a full entity update. It compares only some entities. A change of a transform marks its entity. When `get()` gives a script the engine data of an entity, the runtime compares that entity in each phase from then on. A new entity is compared once. The other entities cost nothing, so a level with many static entities stays fast. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. Camera, post-process, pause and sound commands do not repeat.
+6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
 7. In protocol 35, `world_links` changes which entities use a world pose. On the first read in a phase, `__phiWorldTransform(id)` gives both transforms. A second read uses the same values. Roots still show their current local edits. A removed child keeps its last phase pose for `onDestroy`. This includes a pose from an update that threw an error. The pose also survives a deferred despawn or a failed scene change step. A surviving child shows the pose at the start of the phase until the runtime clears the old link.
-8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts.
+8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts. It then applies `entity_updates` (see "Changes from Other Tools").
 
 9. Rust checks the revisions of the asset server and prefab library before it reads them again. It reuses accepted snapshots while both stay the same. The image size table stays in each step. Rust sends the flat library of ready prefab nodes in `prefabs` after a scene load, script reload or library change. It checks readiness again after each asset server revision. A replacement server can reuse model version numbers. For that reason, Rust also resends ready model nodes after other asset changes. A new instance uses the current model data. Existing instances keep their copied material values and node transforms. A model node expands to its root, imported nodes and primitive children. The runtime receives the replacement library until a step succeeds. The runtime copies the nodes with new local IDs. Each `spawnPrefab` sends one `spawn_prefab` followed by the entity syncs. Rust calls `phi_scene::spawn_prefab` and maps the IDs in node order.
 
@@ -1335,12 +1344,18 @@ Interpolation is on by default. Set `interpolation = false` in the `[physics]` s
 
 ### Changes from Other Tools
 
-Scripts do not replace a change that another tool makes to an entity that no script changed. There are two limits after the scripts add an entity:
+Rust keeps a copy of the shared data that the scripts last had ([ADR 0018](adr/0018-show-tool-changes-to-scripts.md)). In each phase, it sends each component that another tool changed in `entity_updates`. Other tools are RPC, MCP, the CLI and Rust systems such as animation. The scripts see the change by the next phase:
 
-- The script copy keeps its local data and links. Rust includes changes from other tools in a child's world transform and reads physics body poses.
-- The scripts compare new values with their own old values, not with the values in Rust. If a script sets its old value again, the scripts do not send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, it stays at 3 in Rust.
+- If a script did not change that component since Rust last had it, the script copy gets the Rust value. A script write in the same phase applies after it.
+- If a script changed the component and Rust does not have that change yet, the script value stays and the scripts send it. So for one component, the later writer in frame order wins.
+- A tool change and a script change to two different components both stay.
+- If a script sets its old value again, the scripts send it. For example, the scripts last had an x value of 0, and another tool changes it to 3. If a script sets x to 0, x is 0 in Rust.
 
-A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
+Protocol 36 sends the 2D and 3D transforms, sprites, meshes, texture cameras, view layers, point lights, spot lights, bodies, colliders and character bodies in `entity_updates`. Rust compares each of them as one part. When a part changes, the update lists its key in `changed`. A render part also gives all render data of the entity, and a physics part gives all physics data. A body pose is not a change, because the scripts get it in `body_poses`. A NaN value in a render or physics part is not equal to itself, so Rust sends that part again in each phase until the value changes.
+
+The script copy keeps the object that `get(Type)` gave. When another tool changes the values of a sprite, mesh, light, texture camera, view layer, body, collider or character body, the same component object gets the new values. A nested value, such as the `color` of a sprite, is a new object, so keep the component and not the nested value. When another tool removes the component, `get(Type)` gives `null`, and a kept object keeps its old values. When another tool changes the collider of a character from 2D to 3D, or from 3D to 2D, `get(Type)` gives a new character body of the other class.
+
+If the SDK refuses a render value of a new entity, that component is `null` in the scripts. The entity gets its other components, and Rust keeps the refused value. This is also true for the nodes of `spawnPrefab`. The phase reports a lifecycle error that names the entity and the component, and the other scripts continue. If the SDK refuses a value from another tool, for example a light bias that is not finite, that component keeps its script value. The other components of the update still change, and the phase reports a lifecycle error that names the entity and the component. Rust keeps the tool value and does not send it again until it changes. A NaN value is the exception, because Rust sends that part again in each phase, so the phase reports the error again each time. A later script change to that component sends the script value to Rust. A transform update replaces that transform and keeps edits to other components. A full update can replace all shared data of the entity. If Rust refuses an individual render command, a later move does not retry that render edit. Correct the rejected field and send the change again.
 
 ### Add a Field That Scripts Can Change
 

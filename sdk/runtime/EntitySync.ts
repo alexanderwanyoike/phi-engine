@@ -1,10 +1,12 @@
 import type { EntityChange } from './EntityChange';
 import type { Component } from '../scene/Component';
-import { EntityValues } from './EntityValues';
+import { type DataKey, EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
-import { serializePhysicsData } from './PhysicsWire';
-import { serializeRenderData } from './RenderWire';
+import { applyPhysicsChanges, serializePhysicsData } from './PhysicsWire';
+import { applyRenderChanges, serializeRenderData } from './RenderWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
+import type { WireEntityUpdate } from './WireEntityUpdate';
+import { setLocalTransforms } from './WireTransforms';
 
 export function serializeEntity(
   e: RuntimeEntity,
@@ -55,7 +57,10 @@ export class EntitySync {
 
   private readonly pending = new Map<RuntimeEntity, NonNullable<EntityChange>>();
 
-  /** Entities whose transform changed. flush compares them with the values that Rust has. */
+  /** The keys that the pending sync of each entity changed. */
+  private readonly pendingKeys = new Map<RuntimeEntity, Set<DataKey>>();
+
+  /** Entities whose engine data changed. flush compares them with the values that Rust has. */
   readonly changedEntities = new Set<RuntimeEntity>();
 
   /** Entities whose engine data a script got. flush compares them in each phase. */
@@ -82,6 +87,7 @@ export class EntitySync {
     this.changedEntities.clear();
     this.watchedEntities.clear();
     this.pending.clear();
+    this.pendingKeys.clear();
   }
 
   /** Adds the entity in the creation order, and marks it so that flush compares it once. */
@@ -148,6 +154,43 @@ export class EntitySync {
     this.changedEntities.clear();
   }
 
+  /**
+   * Shows the changes of other tools to the scripts. A script change that Rust does not have yet
+   * stays, so the later writer in frame order wins each component.
+   */
+  applyRustChanges(updates: readonly WireEntityUpdate[]): string[] {
+    const refused: string[] = [];
+    for (const update of updates) this.applyRustChange(update, refused);
+    return refused;
+  }
+
+  private applyRustChange(update: WireEntityUpdate, refused: string[]): void {
+    const entity = this.entities.get(update.id);
+    if (!entity || !this.isCurrent(entity)) return;
+    const values = this.sharedValues.get(entity.id);
+    const sent = this.pendingKeys.get(entity);
+    const stored = values?.incompleteKeys;
+    const accepted = update.changed.filter(
+      (key) =>
+        sent?.has(key) !== true &&
+        stored?.has(key) !== true &&
+        values?.matches(entity, key) !== false,
+    );
+    // The flush compares the entity again, so it sends each script change that stays.
+    this.changedEntities.add(entity);
+    if (accepted.length === 0) return;
+    const twoD = accepted.includes('transform2d');
+    const threeD = accepted.includes('transform3d');
+    setLocalTransforms(entity, {
+      transform2d: twoD ? update.transform2d : undefined,
+      transform3d: threeD ? update.transform3d : undefined,
+    });
+    if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
+    if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
+    const kept = applyRenderChanges(entity, update, accepted, refused);
+    values?.accept(entity, applyPhysicsChanges(entity, update, kept, refused));
+  }
+
   removeEntity(id: number): void {
     this.entities.delete(id);
     this.sharedValues.delete(id);
@@ -166,12 +209,17 @@ export class EntitySync {
   finishStep(failed: boolean): void {
     if (!failed) {
       this.pending.clear();
+      this.pendingKeys.clear();
       return;
     }
     // Keep each field selection until Rust accepts the step, even if another hook throws.
     for (const entity of this.pending.keys()) {
-      if (this.isCurrent(entity)) this.changedEntities.add(entity);
-      else this.pending.delete(entity);
+      if (this.isCurrent(entity)) {
+        this.changedEntities.add(entity);
+      } else {
+        this.pending.delete(entity);
+        this.pendingKeys.delete(entity);
+      }
     }
   }
 
@@ -183,6 +231,10 @@ export class EntitySync {
       this.sharedValues.set(e.id, values);
     }
     const change = values.update(e, layers);
+    if (change) {
+      const sent = this.pendingKeys.get(e);
+      this.pendingKeys.set(e, new Set([...(sent ?? []), ...values.changedKeys]));
+    }
     const previous = this.pending.get(e);
     if (!previous || previous === change) return change;
     if (!change) return previous;

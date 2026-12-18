@@ -13,6 +13,8 @@ import { SpawnOwnTree } from './SpawnOwnTree';
 import { DestroyStaleTree } from './DestroyStaleTree';
 import { RetryCycle } from './RetryCycle';
 import { RejectStaleCycle } from './RejectStaleCycle';
+import { WatchSpawned } from './WatchSpawned';
+import { FailAfterCommands } from './FailAfterCommands';
 
 registerComponents({
   BuildTree,
@@ -28,4 +30,6 @@ registerComponents({
   DestroyStaleTree,
   RetryCycle,
   RejectStaleCycle,
+  WatchSpawned,
+  FailAfterCommands,
 });

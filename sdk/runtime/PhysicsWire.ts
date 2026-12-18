@@ -1,10 +1,10 @@
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
-import { Body, type BodyKind } from '../physics/Body';
+import { Body, bodyOptionFields, type BodyKind } from '../physics/Body';
 import { CharacterBody2D } from '../physics/CharacterBody2D';
 import { CharacterBody3D } from '../physics/CharacterBody3D';
-import { Collider2D } from '../physics/Collider2D';
-import { Collider3D } from '../physics/Collider3D';
+import { Collider2D, collider2dOptionFields } from '../physics/Collider2D';
+import { Collider3D, collider3dOptionFields } from '../physics/Collider3D';
 import type { ColliderShape2D } from '../physics/ColliderShape2D';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { LayerName } from '../physics/LayerName';
@@ -12,8 +12,13 @@ import { checkShape2D, checkShape3D } from '../physics/ColliderShapeValidation';
 import { physicsVector2, physicsVector3 } from '../physics/PhysicsValidation';
 import type { EntityBlueprint } from '../scene/SceneAccessor';
 import { bindCharacter, engineData } from './internal';
-import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
+import {
+  characterBodyOptionFields,
+  type CharacterBodyOptions,
+} from '../physics/CharacterBodyOptions';
+import { applyWireParts, keepHeldObject, type WirePart } from './applyWireParts';
 import type { RuntimeEntity } from './RuntimeEntity';
+import type { WireDataKey } from './WireEntityUpdate';
 import { validateColliderLayers } from './validateCollisionLayers';
 
 interface WireBody {
@@ -143,46 +148,131 @@ function makeCharacter3D(entity: RuntimeEntity, options: CharacterBodyOptions): 
   return body;
 }
 
+function bodyFromWire(b: WireBody): Body {
+  return new Body({
+    kind: b.kind,
+    linearDamping: b.linear_damping,
+    angularDamping: b.angular_damping,
+    gravityScale: b.gravity_scale,
+    ccd: b.ccd,
+    lockRotation: b.lock_rotation,
+  });
+}
+
+function collider2dFromWire(c: NonNullable<WirePhysicsData['collider2d']>): Collider2D {
+  return new Collider2D({
+    ...readCollider(c),
+    shape: readShape2D(c.shape),
+    offset: new Vector2(...c.offset),
+  });
+}
+
+function collider3dFromWire(c: NonNullable<WirePhysicsData['collider3d']>): Collider3D {
+  return new Collider3D({
+    ...readCollider(c),
+    shape: readShape3D(c.shape),
+    offset: new Vector3(...c.offset),
+  });
+}
+
+function characterFromWire(
+  entity: RuntimeEntity,
+  c: WireCharacterBody,
+): CharacterBody2D | CharacterBody3D {
+  const options = {
+    floorMaxAngle: c.floor_max_angle,
+    floorSnapLength: c.floor_snap_length,
+    safeMargin: c.safe_margin,
+    maxStepHeight: c.max_step_height,
+    minStepWidth: c.min_step_width,
+  };
+  return entity[engineData].collider2d
+    ? new CharacterBody2D(options)
+    : makeCharacter3D(entity, options);
+}
+
 export function hydratePhysicsData(entity: RuntimeEntity, wire: WirePhysicsData): void {
   const data = entity[engineData];
-  if (wire.body) {
-    const b = wire.body;
-    data.body = new Body({
-      kind: b.kind,
-      linearDamping: b.linear_damping,
-      angularDamping: b.angular_damping,
-      gravityScale: b.gravity_scale,
-      ccd: b.ccd,
-      lockRotation: b.lock_rotation,
-    });
+  if (wire.body) data.body = bodyFromWire(wire.body);
+  if (wire.collider2d) data.collider2d = collider2dFromWire(wire.collider2d);
+  if (wire.collider3d) data.collider3d = collider3dFromWire(wire.collider3d);
+  if (wire.character_body) data.characterBody = characterFromWire(entity, wire.character_body);
+}
+
+/** Copies the option values. `Object.assign` uses the setters, which check each value. */
+function copyOptions<T extends object>(fields: readonly (keyof T)[]) {
+  return (target: T, source: T): void => {
+    const values: Partial<T> = {};
+    for (const field of fields) values[field] = source[field];
+    Object.assign(target, values);
+  };
+}
+
+const physicsParts: Partial<Record<WireDataKey, WirePart<WirePhysicsData>>> = {
+  body: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.body ? bodyFromWire(wire.body) : null;
+    data.body = keepHeldObject(data.body, next, copyOptions<Body>(bodyOptionFields));
+  },
+  collider2d: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.collider2d ? collider2dFromWire(wire.collider2d) : null;
+    data.collider2d = keepHeldObject(
+      data.collider2d,
+      next,
+      copyOptions<Collider2D>(collider2dOptionFields),
+    );
+  },
+  collider3d: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.collider3d ? collider3dFromWire(wire.collider3d) : null;
+    data.collider3d = keepHeldObject(
+      data.collider3d,
+      next,
+      copyOptions<Collider3D>(collider3dOptionFields),
+    );
+  },
+  character_body: (entity, wire) => {
+    const data = entity[engineData];
+    const next = wire.character_body ? characterFromWire(entity, wire.character_body) : null;
+    data.characterBody = keepHeldObject(
+      data.characterBody,
+      next,
+      copyOptions<CharacterBody2D | CharacterBody3D>(characterBodyOptionFields),
+    );
+  },
+};
+
+/**
+ * Rust has one character body for 2D and 3D, and the SDK class follows the collider. So a tool
+ * that changes only the collider dimension also changes the class of the character body.
+ */
+function characterClassDiffersFromCollider(entity: RuntimeEntity): boolean {
+  const { characterBody, collider2d } = entity[engineData];
+  return (
+    characterBody !== null && characterBody instanceof CharacterBody2D !== (collider2d !== null)
+  );
+}
+
+/**
+ * Gives the entity the physics values of the keys from Rust, as `applyWireParts` says. A new
+ * collider dimension also gives a new character body class.
+ */
+export function applyPhysicsChanges(
+  entity: RuntimeEntity,
+  wire: WirePhysicsData,
+  keys: readonly WireDataKey[],
+  refused: string[],
+): WireDataKey[] {
+  const applied = applyWireParts(entity, wire, keys, physicsParts, refused);
+  if (
+    !keys.includes('character_body') &&
+    wire.character_body !== undefined &&
+    characterClassDiffersFromCollider(entity)
+  ) {
+    applied.push(...applyWireParts(entity, wire, ['character_body'], physicsParts, refused));
   }
-  if (wire.collider2d) {
-    data.collider2d = new Collider2D({
-      ...readCollider(wire.collider2d),
-      shape: readShape2D(wire.collider2d.shape),
-      offset: new Vector2(...wire.collider2d.offset),
-    });
-  }
-  if (wire.collider3d) {
-    data.collider3d = new Collider3D({
-      ...readCollider(wire.collider3d),
-      shape: readShape3D(wire.collider3d.shape),
-      offset: new Vector3(...wire.collider3d.offset),
-    });
-  }
-  if (wire.character_body) {
-    const c = wire.character_body;
-    const options = {
-      floorMaxAngle: c.floor_max_angle,
-      floorSnapLength: c.floor_snap_length,
-      safeMargin: c.safe_margin,
-      maxStepHeight: c.max_step_height,
-      minStepWidth: c.min_step_width,
-    };
-    data.characterBody = data.collider2d
-      ? new CharacterBody2D(options)
-      : makeCharacter3D(entity, options);
-  }
+  return applied;
 }
 
 export function spawnPhysicsData(
@@ -199,10 +289,10 @@ export function spawnPhysicsData(
         `It got body ${Boolean(blueprint.body)}, collider2d ${Boolean(blueprint.collider2d)}, collider3d ${Boolean(blueprint.collider3d)}.`,
     );
   }
-  if (blueprint.body) data.body = new Body(blueprint.body);
-  if (blueprint.collider2d) data.collider2d = new Collider2D(blueprint.collider2d);
-  if (blueprint.collider3d) data.collider3d = new Collider3D(blueprint.collider3d);
-  if (blueprint.characterBody) {
+  if (blueprint.body !== undefined) data.body = new Body(blueprint.body);
+  if (blueprint.collider2d !== undefined) data.collider2d = new Collider2D(blueprint.collider2d);
+  if (blueprint.collider3d !== undefined) data.collider3d = new Collider3D(blueprint.collider3d);
+  if (blueprint.characterBody !== undefined) {
     data.characterBody = data.collider2d
       ? new CharacterBody2D(blueprint.characterBody)
       : makeCharacter3D(entity, blueprint.characterBody);

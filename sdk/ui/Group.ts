@@ -5,8 +5,18 @@ import { finiteNumber } from './finiteNumber';
 import type { Color } from '../math/Color';
 import type { Align } from './Align';
 import type { ContainerOptions } from './ContainerOptions';
+import { checkOptions } from '../runtime/checkOptions';
 import type { Element } from './Element';
 import type { WireValue } from './WireValue';
+
+const OptionFields = Object.keys({
+  gap: true,
+  padding: true,
+  align: true,
+  wrap: true,
+  background: true,
+  cornerRadius: true,
+} satisfies Record<keyof ContainerOptions, true>);
 
 /** The properties that a row and a column share. */
 export abstract class Group extends Container {
@@ -27,6 +37,7 @@ export abstract class Group extends Container {
     options: ContainerOptions,
     children: readonly Element[],
   ) {
+    checkOptions(kind === 'row' ? 'Row' : 'Column', options, OptionFields, '{ gap: 8 }');
     super(kind, children);
     this.gapValue = finiteNumber('gap', options.gap ?? Theme.gap);
     this.paddingValue = finiteNumber('padding', options.padding ?? 0);
