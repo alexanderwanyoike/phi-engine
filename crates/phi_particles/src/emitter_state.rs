@@ -1,5 +1,6 @@
+use glam::Affine3A;
 use phi_core::Vec3;
-use phi_scene::EmitterDesc;
+use phi_scene::{EmitterDesc, ParticleSpace};
 
 use crate::direction_sampler::sample_direction;
 use crate::emission_sampler::sample_shape;
@@ -46,24 +47,35 @@ impl EmitterState {
     }
 
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
-    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32) {
+    /// `transform` is the world transform of the emitter in this step.
+    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, transform: &Affine3A) {
         self.store.add_age(dt);
-        let forces = self.forces();
+        let forces = self.forces(transform);
         self.store
             .move_each(|position, velocity| forces.step(position, velocity, dt));
         if playing && self.desc.emitting {
-            self.emit(dt);
+            self.emit(dt, transform, &forces);
         }
         for _ in 0..burst {
-            self.spawn(0.0);
+            self.spawn(0.0, transform, &forces);
         }
     }
 
-    fn forces(&self) -> ParticleForces {
-        ParticleForces::new(&self.desc, Vec3::ZERO, self.desc.axis.normalize())
+    /// Forces in the space of the positions. The origin and the axis of a world emitter follow
+    /// its transform, and its gravity stays a world vector, as in Godot.
+    fn forces(&self, transform: &Affine3A) -> ParticleForces {
+        let axis = self.desc.axis.normalize();
+        match self.desc.space {
+            ParticleSpace::Local => ParticleForces::new(&self.desc, Vec3::ZERO, axis),
+            ParticleSpace::World => ParticleForces::new(
+                &self.desc,
+                transform.translation.into(),
+                transform.transform_vector3(axis).normalize_or_zero(),
+            ),
+        }
     }
 
-    fn emit(&mut self, dt: f32) {
+    fn emit(&mut self, dt: f32, transform: &Affine3A, forces: &ParticleForces) {
         let clock =
             self.clock
                 .advance(dt, self.desc.duration, self.desc.looping, &self.desc.bursts);
@@ -74,18 +86,22 @@ impl EmitterState {
         // the frame as its age, as Godot `fract_delta`.
         let n = count as u32;
         for k in 0..n {
-            self.spawn(dt - (k + 1) as f32 / n as f32 * clock.active);
+            self.spawn(
+                dt - (k + 1) as f32 / n as f32 * clock.active,
+                transform,
+                forces,
+            );
         }
         for (count, age) in clock.bursts {
             for _ in 0..count {
-                self.spawn(age);
+                self.spawn(age, transform, forces);
             }
         }
     }
 
     /// Each particle takes its random values in one fixed order from its own seed. So a change
     /// of the rate or of another particle does not change its values.
-    fn spawn(&mut self, age: f32) {
+    fn spawn(&mut self, age: f32, transform: &Affine3A, forces: &ParticleForces) {
         if self.store.len() >= self.desc.max as usize {
             return;
         }
@@ -101,9 +117,13 @@ impl EmitterState {
             &mut rng,
         );
         let mut velocity = direction * rng.range(self.desc.speed);
+        if self.desc.space == ParticleSpace::World {
+            position = transform.transform_point3(position);
+            velocity = transform.transform_vector3(velocity);
+        }
         // A particle born inside the step moves for the rest of the step, as Godot
         // `fract_delta`.
-        self.forces().step(&mut position, &mut velocity, age);
+        forces.step(&mut position, &mut velocity, age);
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {

@@ -1,6 +1,7 @@
+use glam::Affine3A;
 use phi_asset::AssetServer;
 use phi_core::{Time, World};
-use phi_scene::{ParticleEffect, Particles};
+use phi_scene::{GlobalTransform3D, ParticleEffect, Particles};
 
 use crate::{EffectInstance, ParticleWorld};
 
@@ -45,8 +46,11 @@ pub(crate) fn simulate_particles(world: &mut World) {
             .get_component_mut::<Particles>(entity)
             .map(Particles::take_actions)
             .unwrap_or_default();
+        let transform = world
+            .get_component::<GlobalTransform3D>(entity)
+            .map_or(Affine3A::IDENTITY, |global| global.0);
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
-            instance.step(dt, playing, &actions);
+            instance.step(dt, playing, &actions, transform);
         }
     }
     world.insert_resource(particle_world);
