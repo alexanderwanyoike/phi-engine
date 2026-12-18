@@ -58,6 +58,12 @@ try {
     }
     $phi = Join-Path $installDir 'phi.exe'
 
+    $version = (Get-Content -LiteralPath (Join-Path $installFolder '../../Cargo.toml') | Select-String -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+    Test-Check 'the staged installer has the release version' (Select-String -Quiet -LiteralPath (Join-Path $staged 'install.ps1') -SimpleMatch "`$phiVersion = '$version'")
+
+    $status = Invoke-Install 'http://localhost:@example.com'
+    Test-Check 'an HTTP address that is not the local server stops the install' ($status -eq 1 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'The download address must use HTTPS'))
+
     $status = Invoke-Install
     Test-Check 'the installer puts phi in PHI_INSTALL_DIR and runs it' ($status -eq 0 -and (Test-Path $phi) -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'phi 0.0.0-test'))
     Test-Check 'the installer shows the PATH help when the folder is not on PATH' (Select-String -Quiet -LiteralPath $output -SimpleMatch "SetEnvironmentVariable('Path', '$installDir;'")
