@@ -69,6 +69,61 @@ export class CallErrors extends Component {
       'ParticleEmitter.set needs a color with r, g and b of 0 or more and a from 0 to 1, such as new Color(1, 0.5, 0.2, 1). It got (1, 1, 1, 2).',
     );
     expectError(
+      set({ alpha: [[0, 1], [1, 2]] }),
+      RangeError,
+      'ParticleEmitter.set needs an alpha from 0 to 1. It got 2.',
+    );
+    expectError(
+      set({ alpha: [[0.5, 1], [0.2, 0]] }),
+      RangeError,
+      'ParticleEmitter.set needs the t of each alpha key from 0 to 1 in order. It got 0.2.',
+    );
+    expectError(
+      set({ alpha: 1 }),
+      TypeError,
+      'ParticleEmitter.set needs [t, value] keys for alpha, such as [[0, 1], [1, 0]]. It got 1.',
+    );
+    expectError(
+      set({ size: { start: 0.2 } }),
+      TypeError,
+      'ParticleEmitter.set needs a number, [min, max] or { start, curve } for size, such as 0.2. It got an object.',
+    );
+    expectError(
+      set({ size: { start: 0, curve: [[0, 1]] } }),
+      RangeError,
+      'ParticleEmitter.set needs a size.start of more than 0. It got 0.',
+    );
+    expectError(
+      set({ color: [[1, new Color(1, 1, 1, 1)], [0, new Color(1, 1, 1, 1)]] }),
+      RangeError,
+      'ParticleEmitter.set needs the t of each color key from 0 to 1 in order. It got 0.',
+    );
+    expectError(
+      set({ color: '#ff0000' }),
+      TypeError,
+      'ParticleEmitter.set needs a Color for color, such as new Color(1, 0.5, 0.2, 1). It got "#ff0000".',
+    );
+    expectError(
+      set({ flipbook: { columns: 2, rows: 2, strtFrame: 1 } }),
+      TypeError,
+      "ParticleEmitter.set does not know the option 'flipbook.strtFrame'. Did you mean 'flipbook.startFrame'?",
+    );
+    expectError(
+      set({ bursts: [{ time: 0, count: 0.5 }] }),
+      RangeError,
+      'ParticleEmitter.set needs a whole bursts[0].count of 1 or more. It got 0.5.',
+    );
+    expectError(
+      set({ draw: { kind: 'velocity', stretch: 0 } }),
+      RangeError,
+      'ParticleEmitter.set needs a draw.stretch of more than 0. It got 0.',
+    );
+    expectError(
+      set({ shape: 'star' }),
+      TypeError,
+      'ParticleEmitter.set needs a shape of quad, circle, ring, diamond or triangle. It got "star".',
+    );
+    expectError(
       () => plume.burst(-1),
       RangeError,
       'ParticleEmitter.burst needs a whole count of 0 or more, such as 24. It got -1.',
