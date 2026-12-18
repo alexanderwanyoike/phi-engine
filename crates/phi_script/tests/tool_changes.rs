@@ -2,11 +2,11 @@
 
 use std::path::Path;
 
-use phi_core::{App, Color, Entity, Name, Tag, Transform2D};
+use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    Material3D, Mesh3D, MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents,
-    Sprite2D,
+    Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, Material3D, Mesh3D,
+    MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -258,6 +258,13 @@ fn light() -> PointLight {
     }
 }
 
+fn set_sprite_red(app: &mut App, entity: Entity, red: f32) {
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = Color::rgb(red, 0.0, 0.0);
+}
+
 fn sprite_color(app: &App, entity: Entity) -> Color {
     app.world.get_component::<Sprite2D>(entity).unwrap().color
 }
@@ -269,10 +276,7 @@ fn a_kept_sprite_reference_sees_a_tool_colour() {
     app.world.insert_component(entity, Sprite2D::default());
     run(&mut app);
 
-    app.world
-        .get_component_mut::<Sprite2D>(entity)
-        .unwrap()
-        .color = Color::rgb(0.5, 0.0, 0.0);
+    set_sprite_red(&mut app, entity, 0.5);
     run(&mut app);
 
     assert_eq!(x(&app, entity), 0.5);
@@ -347,4 +351,129 @@ fn scripts_see_a_mesh_that_a_tool_adds() {
     run(&mut app);
 
     assert_eq!(x(&app, entity), 1.0);
+}
+
+#[test]
+fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "SpriteAndBiasReporter");
+    app.world.insert_component(entity, Sprite2D::default());
+    app.world.insert_component(entity, light());
+    run(&mut app);
+
+    // JSON has no infinity, so the scripts get null, which a PointLight refuses.
+    app.world
+        .get_component_mut::<PointLight>(entity)
+        .unwrap()
+        .shadow_depth_bias = f32::INFINITY;
+    set_sprite_red(&mut app, entity, 0.5);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(x(&app, entity), 0.5);
+    let bias = app
+        .world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .y;
+    assert_eq!(bias, 0.0, "the script keeps its light");
+    assert!(last_error(&app).is_some_and(|error| error.contains("keeps its script point_light")));
+
+    set_sprite_red(&mut app, entity, 0.25);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(x(&app, entity), 0.25);
+}
+
+#[test]
+fn a_kept_body_reference_sees_a_tool_change_to_the_body_kind() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "BodyReporter");
+    app.world.insert_component(entity, Body::default());
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 0.0);
+
+    app.world.get_component_mut::<Body>(entity).unwrap().kind = BodyKind::Dynamic;
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 1.0);
+}
+
+#[test]
+fn scripts_see_a_tool_change_to_a_collider_size() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "ColliderReporter");
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 0.5);
+
+    app.world
+        .get_component_mut::<Collider2D>(entity)
+        .unwrap()
+        .shape = ColliderShape2D::Rectangle {
+        half_extents: Vec2::new(2.0, 1.0),
+    };
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 2.0);
+}
+
+#[test]
+fn scripts_see_that_a_tool_removed_a_collider() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "ColliderReporter");
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+
+    app.world.remove_component::<Collider2D>(entity);
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), -1.0);
+}
+
+#[test]
+fn scripts_get_a_2d_character_body_when_a_tool_swaps_the_collider_to_2d() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "CharacterReporter");
+    app.world.insert_component(entity, Collider3D::default());
+    app.world.insert_component(entity, CharacterBody::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 3.0);
+
+    app.world.remove_component::<Collider3D>(entity);
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 2.0);
+}
+
+#[test]
+fn a_new_entity_with_a_refused_light_value_does_not_stop_the_script_phases() {
+    let mut app = start();
+    let scripted = add_scripted(&mut app, "SetYToSeven");
+    run(&mut app);
+
+    let lamp = app.world.spawn();
+    app.world.insert_component(lamp, Transform2D::default());
+    // JSON has no infinity, so the scripts get null, which a PointLight refuses.
+    app.world.insert_component(
+        lamp,
+        PointLight {
+            shadow_depth_bias: f32::INFINITY,
+            ..light()
+        },
+    );
+    app.step_frames(2, 1.0 / 60.0);
+    transform(&mut app, scripted).position.y = 0.0;
+    app.step_frames(2, 1.0 / 60.0);
+
+    let y = app
+        .world
+        .get_component::<Transform2D>(scripted)
+        .unwrap()
+        .position
+        .y;
+    assert_eq!(y, 7.0, "the other scripts still run");
+    assert!(
+        last_error(&app).is_some_and(|error| error.contains("has no point_light in the scripts"))
+    );
 }

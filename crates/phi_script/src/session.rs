@@ -60,6 +60,13 @@ pub struct ScriptSession {
     accepted_animation_targets: AnimatorTargets,
 }
 
+/// A script step takes the physics world out for its queries, so each way out puts it back.
+fn put_back_physics(world: &mut World, physics: Option<PhysicsWorld3D>) {
+    if let Some(physics) = physics {
+        world.insert_resource(physics);
+    }
+}
+
 impl ScriptSession {
     pub fn new(host: ScriptHost) -> Self {
         Self {
@@ -229,9 +236,7 @@ impl ScriptSession {
                 ) {
                     Ok(entities) => entities,
                     Err(error) => {
-                        if let Some(physics) = physics {
-                            world.insert_resource(physics);
-                        }
+                        put_back_physics(world, physics);
                         return Err(error.into());
                     }
                 };
@@ -258,9 +263,7 @@ impl ScriptSession {
                 {
                     Ok(updates) => updates,
                     Err(error) => {
-                        if let Some(physics) = physics {
-                            world.insert_resource(physics);
-                        }
+                        put_back_physics(world, physics);
                         return Err(error.into());
                     }
                 }
@@ -339,9 +342,7 @@ impl ScriptSession {
         };
         self.js_to_world = context.js_to_world;
         self.world_to_js = context.world_to_js;
-        if let Some(physics) = context.physics {
-            world.insert_resource(physics);
-        }
+        put_back_physics(world, context.physics);
 
         self.last_step_failed = cmds_result.is_err();
         let cmds = match cmds_result {

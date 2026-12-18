@@ -378,7 +378,9 @@ export class PhiRuntime {
     this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);
-    this.sync.applyRustChanges(payload.entity_updates);
+    for (const message of this.sync.applyRustChanges(payload.entity_updates)) {
+      this.output.pendingCommands.push({ op: 'lifecycle_error', message });
+    }
     if (payload.last_step_failed) this.restorePendingParents();
     try {
       this.removeMissingEntities(payload.removed_ids, payload.dead_ids);

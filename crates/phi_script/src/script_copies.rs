@@ -8,12 +8,13 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, EntityHashMap, Quat, Transform2D, Transform3D, Vec3, World};
 use phi_scene::{
-    Mesh3D, PointLight, SceneError, SpotLight, Sprite2D, TextureCamera2D, TextureCamera3D,
-    ViewLayer,
+    Body, CharacterBody, Collider2D, Collider3D, Mesh3D, PointLight, SceneError, SpotLight,
+    Sprite2D, TextureCamera2D, TextureCamera3D, ViewLayer,
 };
 use serde::Serialize;
 
 use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D, WireTransforms};
 
@@ -29,12 +30,16 @@ pub(crate) enum WireDataKey {
     ViewLayer,
     PointLight,
     SpotLight,
+    Body,
+    Collider2d,
+    Collider3d,
+    CharacterBody,
 }
 
 /// The current value of each component that changed after the scripts last had it. A changed
 /// key with no value means that the entity lost the component.
 #[derive(Debug, Serialize)]
-pub(crate) struct WireEntityUpdate {
+pub(crate) struct WireEntityUpdate<'w> {
     id: i64,
     changed: Vec<WireDataKey>,
     #[serde(flatten)]
@@ -42,9 +47,12 @@ pub(crate) struct WireEntityUpdate {
     /// Present when a render component changed.
     #[serde(flatten)]
     render: Option<WireRenderData>,
+    /// Present when a physics component changed.
+    #[serde(flatten)]
+    physics: Option<WirePhysicsData<'w>>,
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 struct SharedData {
     transform2d: Option<Transform2D>,
     transform3d: Option<Transform3D>,
@@ -55,6 +63,10 @@ struct SharedData {
     view_layer: Option<ViewLayer>,
     point_light: Option<PointLight>,
     spot_light: Option<SpotLight>,
+    body: Option<Body>,
+    collider2d: Option<Collider2D>,
+    collider3d: Option<Collider3D>,
+    character_body: Option<CharacterBody>,
 }
 
 /// The component tables that the copies compare. A pass finds each table one time, and not one
@@ -69,10 +81,14 @@ struct SharedTables<'w> {
     view_layer: Option<&'w EntityHashMap<ViewLayer>>,
     point_light: Option<&'w EntityHashMap<PointLight>>,
     spot_light: Option<&'w EntityHashMap<SpotLight>>,
+    body: Option<&'w EntityHashMap<Body>>,
+    collider2d: Option<&'w EntityHashMap<Collider2D>>,
+    collider3d: Option<&'w EntityHashMap<Collider3D>>,
+    character_body: Option<&'w EntityHashMap<CharacterBody>>,
 }
 
-fn copied<T: Copy>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<T> {
-    table.and_then(|table| table.get(&entity)).copied()
+fn copied<T: Clone>(table: Option<&EntityHashMap<T>>, entity: Entity) -> Option<T> {
+    table.and_then(|table| table.get(&entity)).cloned()
 }
 
 impl<'w> SharedTables<'w> {
@@ -87,6 +103,10 @@ impl<'w> SharedTables<'w> {
             view_layer: world.components(),
             point_light: world.components(),
             spot_light: world.components(),
+            body: world.components(),
+            collider2d: world.components(),
+            collider3d: world.components(),
+            character_body: world.components(),
         }
     }
 
@@ -101,6 +121,10 @@ impl<'w> SharedTables<'w> {
             view_layer: copied(self.view_layer, entity),
             point_light: copied(self.point_light, entity),
             spot_light: copied(self.spot_light, entity),
+            body: copied(self.body, entity),
+            collider2d: copied(self.collider2d, entity),
+            collider3d: copied(self.collider3d, entity),
+            character_body: copied(self.character_body, entity),
         }
     }
 }
@@ -127,13 +151,26 @@ impl SharedData {
         ]
     }
 
+    fn physics_changes(&self, copy: &Self) -> [(bool, WireDataKey); 4] {
+        [
+            (self.body != copy.body, WireDataKey::Body),
+            (self.collider2d != copy.collider2d, WireDataKey::Collider2d),
+            (self.collider3d != copy.collider3d, WireDataKey::Collider3d),
+            (
+                self.character_body != copy.character_body,
+                WireDataKey::CharacterBody,
+            ),
+        ]
+    }
+
     /// The scripts get each body pose in `body_poses`, so a pose is not a change.
-    fn with_pose(mut self, pose: Option<&WireBodyPose3D>) -> Self {
-        if let (Some(transform), Some(pose)) = (&mut self.transform3d, pose) {
+    fn transform3d_with_pose(&self, pose: Option<&WireBodyPose3D>) -> Option<Transform3D> {
+        let mut transform = self.transform3d?;
+        if let Some(pose) = pose {
             transform.position = Vec3::from_array(pose.position);
             transform.rotation = Quat::from_array(pose.rotation);
         }
-        self
+        Some(transform)
     }
 }
 
@@ -145,12 +182,12 @@ pub(crate) struct ScriptCopies {
 impl ScriptCopies {
     /// Compares the world with the copies. The scripts get these updates until a step succeeds,
     /// because `refresh` replaces the copies only after a successful step.
-    pub(crate) fn updates(
+    pub(crate) fn updates<'w>(
         &self,
-        world: &World,
+        world: &'w World,
         js_to_world: &HashMap<i64, Entity>,
         body_poses: &[WireBodyPose3D],
-    ) -> Result<Vec<WireEntityUpdate>, SceneError> {
+    ) -> Result<Vec<WireEntityUpdate<'w>>, SceneError> {
         let poses: HashMap<i64, &WireBodyPose3D> =
             body_poses.iter().map(|pose| (pose.id, pose)).collect();
         let tables = SharedTables::new(world);
@@ -163,27 +200,35 @@ impl ScriptCopies {
                 continue;
             }
             let current = tables.read(entity);
-            let copy = copy.with_pose(poses.get(&id).copied());
             let mut changed = Vec::new();
             if current.transform2d != copy.transform2d {
                 changed.push(WireDataKey::Transform2d);
             }
-            if current.transform3d != copy.transform3d {
+            if current.transform3d != copy.transform3d_with_pose(poses.get(&id).copied()) {
                 changed.push(WireDataKey::Transform3d);
             }
             let transform_count = changed.len();
             changed.extend(
                 current
-                    .render_changes(&copy)
+                    .render_changes(copy)
+                    .into_iter()
+                    .filter_map(|(differs, key)| differs.then_some(key)),
+            );
+            let render_count = changed.len();
+            changed.extend(
+                current
+                    .physics_changes(copy)
                     .into_iter()
                     .filter_map(|(differs, key)| differs.then_some(key)),
             );
             if changed.is_empty() {
                 continue;
             }
-            let render = (changed.len() > transform_count)
+            let render = (render_count > transform_count)
                 .then(|| WireRenderData::from_world(world, entity))
                 .transpose()?;
+            let physics =
+                (changed.len() > render_count).then(|| WirePhysicsData::from_world(world, entity));
             updates.push(WireEntityUpdate {
                 id,
                 changed,
@@ -192,6 +237,7 @@ impl ScriptCopies {
                     transform3d: current.transform3d.as_ref().map(WireTransform3D::from),
                 },
                 render,
+                physics,
             });
         }
         updates.sort_unstable_by_key(|update| update.id);

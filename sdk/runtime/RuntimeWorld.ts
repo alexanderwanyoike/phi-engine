@@ -382,7 +382,11 @@ export class RuntimeWorld implements EntityWorld {
     setLocalTransforms(entity, we);
     entity.hasTransform2d = Boolean(we.transform2d);
     entity.hasTransform3d = Boolean(we.transform3d);
-    hydrateRenderData(entity, we);
+    const refused: string[] = [];
+    hydrateRenderData(entity, we, refused);
+    for (const message of refused) {
+      this.output.pendingCommands.push({ op: 'lifecycle_error', message });
+    }
     hydratePhysicsData(entity, we);
     if (we.animator) entity[syncAnimator](we.animator, this.output);
     // Store the values from Rust now, because component properties can change them.
