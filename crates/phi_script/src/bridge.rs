@@ -147,7 +147,10 @@ pub fn apply_runtime_commands(
                 if let Some(raw) = particles {
                     if let Err(error) = crate::particle_commands::spawn(world, entity, raw) {
                         world.despawn(entity);
-                        errors.push(error);
+                        errors.push(CommandError::SpawnParticles {
+                            local_id,
+                            source: Box::new(error),
+                        });
                         continue;
                     }
                 }
