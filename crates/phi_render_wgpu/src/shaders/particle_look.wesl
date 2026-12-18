@@ -8,12 +8,20 @@ struct ParticleIn {
     @location(3) frame_u: vec4<f32>,
 };
 
+// The kinds of `ParticleQuadKind`, as `ParticleDrawUniform` gives them.
+const QUAD_VELOCITY: u32 = 1u;
+const QUAD_FLAT: u32 = 2u;
+
 struct ParticleDraw {
     emissive: f32,
     // The `Shape2D` index, or -1 for an image.
     shape: i32,
     // The columns and rows of the flipbook grid, or 1 by 1 with no flipbook.
     grid: vec2<f32>,
+    kind: u32,
+    // The X and Y axes of a flat draw, in world space.
+    flat_x: vec4<f32>,
+    flat_y: vec4<f32>,
 };
 
 @group(2) @binding(0)
@@ -43,6 +51,20 @@ fn particle_offset(corner: vec2<f32>, particle: ParticleIn) -> vec2<f32> {
     let s = sin(particle.axis_rotation.w);
     let turned = vec2<f32>(corner.x * c - corner.y * s, corner.x * s + corner.y * c);
     return turned * particle.position_size.w * 0.5;
+}
+
+// For a velocity draw, the corner along the side and the stretch axis of the particle, with
+// a length of `size + |axis|` along the axis. `side` is a unit vector normal to the axis.
+fn streak_offset(corner: vec2<f32>, particle: ParticleIn, side: vec3<f32>) -> vec3<f32> {
+    let axis = particle.axis_rotation.xyz;
+    let size = particle.position_size.w;
+    return side * corner.x * size * 0.5 + normalize(axis) * corner.y * (size + length(axis)) * 0.5;
+}
+
+// True for a velocity draw of a moving particle. A particle at rest draws as a billboard.
+fn is_streak(particle: ParticleIn) -> bool {
+    let axis = particle.axis_rotation.xyz;
+    return draw.kind == QUAD_VELOCITY && dot(axis, axis) > 0.0;
 }
 
 // The image position of the corner in the flipbook frame of the particle. Frames go along

@@ -1,6 +1,9 @@
 import super::camera_2d::cam;
 import super::scene_color::scene_color;
-import super::particle_look::{ParticleIn, quad_corner, particle_offset, particle_uv, particle_color};
+import super::particle_look::{
+    ParticleIn, quad_corner, particle_offset, is_streak, streak_offset, particle_uv,
+    particle_color,
+};
 
 struct ParticleOut {
     @builtin(position) clip_pos: vec4<f32>,
@@ -9,11 +12,17 @@ struct ParticleOut {
     @location(2) uv: vec2<f32>,
 };
 
-// A 2D particle is a flat quad in the screen plane, for billboard and flat alike.
+// A 2D particle is a quad in the screen plane. `phi_particles` gives a flat 2D draw as a
+// billboard.
 @vertex
 fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOut {
     let corner = quad_corner(vidx);
-    let world = particle.position_size.xy + particle_offset(corner, particle);
+    var offset = particle_offset(corner, particle);
+    if (is_streak(particle)) {
+        let along = normalize(particle.axis_rotation.xy);
+        offset = streak_offset(corner, particle, vec3<f32>(along.y, -along.x, 0.0)).xy;
+    }
+    let world = particle.position_size.xy + offset;
 
     var out: ParticleOut;
     out.clip_pos = vec4<f32>((world - cam.view_pos) / cam.half_size, 0.0, 1.0);

@@ -1,6 +1,9 @@
 import super::view::{scene, fog_amount};
 import super::scene_color::scene_color;
-import super::particle_look::{ParticleIn, quad_corner, particle_offset, particle_uv, particle_color};
+import super::particle_look::{
+    ParticleIn, QUAD_FLAT, draw, quad_corner, particle_offset, is_streak, streak_offset,
+    particle_uv, particle_color,
+};
 
 struct ParticleOut {
     @builtin(position) clip_pos: vec4<f32>,
@@ -19,7 +22,18 @@ fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOu
     let m = scene.view_proj;
     let right = normalize(vec3<f32>(m[0][0], m[1][0], m[2][0]));
     let up = normalize(vec3<f32>(m[0][1], m[1][1], m[2][1]));
-    let world = particle.position_size.xyz + right * offset.x + up * offset.y;
+    let centre = particle.position_size.xyz;
+    var world = centre + right * offset.x + up * offset.y;
+    if (draw.kind == QUAD_FLAT) {
+        world = centre + draw.flat_x.xyz * offset.x + draw.flat_y.xyz * offset.y;
+    } else if (is_streak(particle)) {
+        // The streak turns around its axis to face the camera.
+        var side = cross(particle.axis_rotation.xyz, scene.camera_pos.xyz - centre);
+        if (dot(side, side) < 1e-12) {
+            side = right;
+        }
+        world = centre + streak_offset(corner, particle, normalize(side));
+    }
 
     var out: ParticleOut;
     out.clip_pos = scene.view_proj * vec4<f32>(world, 1.0);
