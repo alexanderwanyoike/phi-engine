@@ -154,3 +154,12 @@ fn reset_physics_interpolation_resets_the_path() {
     app.step(1, STEP);
     assert_eq!(app.emitter(0).store().len(), 0);
 }
+
+#[test]
+fn a_world_particle_inherits_the_velocity_of_its_emitter() {
+    let mut app = moving_emitter(json!({ "rate": 256, "inherit_velocity": 0.5 }));
+    // 4 units in a step of 1/64 s is 256 units each second.
+    move_and_step(&mut app, Vec3::new(4.0, 0.0, 0.0));
+    let velocities = &app.emitter(0).store().velocities()[4..];
+    assert_eq!(velocities, [Vec3::new(128.0, 0.0, 0.0); 4]);
+}
