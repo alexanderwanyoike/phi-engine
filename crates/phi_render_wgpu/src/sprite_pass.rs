@@ -140,7 +140,7 @@ impl SpritePass {
                 frame,
                 camera.layer_mask,
                 |index, sprite| !textures.feedback.skip_sprite(frame, view, index, sprite),
-                &particles.textures[&view.entity],
+                &particles.textures_2d[&view.entity],
             );
             let resources = self
                 .views

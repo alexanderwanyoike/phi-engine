@@ -24,7 +24,7 @@ impl HdrPipeline {
                 ViewCamera::TwoD(camera) => {
                     let mut pass = target.begin(encoder, clear_color(camera.clear_color), false);
                     let forward = self.texture_forward.as_ref();
-                    let batch = &particles.textures[&view.entity];
+                    let batch = &particles.textures_2d[&view.entity];
                     self.sprites.draw_texture(
                         &mut pass,
                         view,
