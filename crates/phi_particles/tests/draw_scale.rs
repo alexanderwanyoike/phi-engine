@@ -95,3 +95,23 @@ fn a_world_2d_particle_keeps_the_entity_scale_and_rotation_of_its_spawn() {
     app.step(1, STEP);
     assert_near(size_and_rotation(&app), (1.0, FRAC_PI_2));
 }
+
+#[test]
+fn a_non_uniform_scale_keeps_the_area_in_2d_and_the_volume_in_3d() {
+    let mut app = one_particle("local");
+    let entity = app.entity;
+    app.app.world.insert_component(
+        entity,
+        Transform3D::default().with_scale(Vec3::new(2.0, 4.0, 1.0)),
+    );
+    app.step(1, STEP);
+    assert_near(size_and_rotation(&app), (1.0, 0.0));
+
+    let mut app = one_particle("local");
+    let entity = app.entity;
+    app.app
+        .world
+        .insert_component(entity, Transform2D::default().with_scale(2.0, 8.0));
+    app.step(1, STEP);
+    assert_near(size_and_rotation(&app), (2.0, 0.0));
+}
