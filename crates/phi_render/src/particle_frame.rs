@@ -1,8 +1,9 @@
 use phi_asset::AssetServer;
 use phi_core::World;
-use phi_scene::{ParticleDraws, ParticleEffect, Particles};
+use phi_scene::{ParticleBlend, ParticleDraws, ParticleEffect, ParticlePlace, Particles};
 
 use crate::extract::layer_bit;
+use crate::Camera3DDesc;
 
 /// The particles of the last simulation step.
 #[derive(Debug, Clone, Default)]
@@ -17,15 +18,21 @@ pub struct ParticleFrame {
 }
 
 impl ParticleFrame {
-    pub(crate) fn new(world: &World, draws: ParticleDraws) -> Self {
+    pub(crate) fn new(world: &World, draws: ParticleDraws, camera: &Camera3DDesc) -> Self {
         Self {
             soft_effects: soft_effects(world),
             ..Self::default()
         }
-        .with_draws(world, draws)
+        .with_draws(world, draws, camera)
     }
 
-    pub(crate) fn with_draws(self, world: &World, draws: ParticleDraws) -> Self {
+    pub(crate) fn with_draws(
+        self,
+        world: &World,
+        mut draws: ParticleDraws,
+        camera: &Camera3DDesc,
+    ) -> Self {
+        sort_alpha_far_to_near(&mut draws, camera);
         let layer_bits = draws
             .draws
             .iter()
@@ -35,6 +42,25 @@ impl ParticleFrame {
             draws,
             layer_bits,
             ..self
+        }
+    }
+}
+
+/// Sorts the instances of each `Alpha` 3D draw by view depth, as Godot 4
+/// `DRAW_ORDER_VIEW_DEPTH` in `cpu_particles_3d.cpp` (MIT, see THIRD_PARTY.md). `Add` draws
+/// give the same image in each order, and 2D draws keep the spawn order.
+fn sort_alpha_far_to_near(draws: &mut ParticleDraws, camera: &Camera3DDesc) {
+    let view = camera.view();
+    let depth = |instance: &phi_scene::ParticleInstance| {
+        let [x, y, z, _] = instance.position_size;
+        view.transform_point3(phi_core::Vec3::new(x, y, z)).z
+    };
+    for draw in &draws.draws {
+        if draw.blend == ParticleBlend::Alpha && matches!(draw.place, ParticlePlace::ThreeD { .. })
+        {
+            let range = draw.instances.start as usize..draw.instances.end as usize;
+            // The view looks along -z, so the farthest particle has the lowest z.
+            draws.instances[range].sort_by(|a, b| depth(a).total_cmp(&depth(b)));
         }
     }
 }

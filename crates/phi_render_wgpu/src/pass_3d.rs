@@ -386,16 +386,22 @@ impl Pass3D {
         Ok(prepared)
     }
 
-    pub fn draw(
+    /// Draws the main view. `farther` draws the other transparent draws that are farther than a
+    /// view depth, and tells if it drew one. Pass3D calls it before each transparent mesh and
+    /// then with an infinite depth, so all transparent draws go far to near in one list, as the
+    /// Bevy `Transparent3d` phase.
+    pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         draw_ranges: &[MeshDrawRange],
         forward_bg: Option<&wgpu::BindGroup>,
         samples: Msaa,
+        farther: impl FnMut(&mut wgpu::RenderPass<'_>, f32) -> bool,
     ) {
         self.draw_view(
             rpass,
             draw_ranges,
+            farther,
             ViewDraw {
                 buffers: &self.main,
                 pipelines: &self.pipelines,
@@ -417,6 +423,7 @@ impl Pass3D {
         self.draw_view(
             rpass,
             &view.ranges,
+            |_, _| false,
             ViewDraw {
                 buffers: &self.views[&view.entity],
                 pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
@@ -433,6 +440,7 @@ impl Pass3D {
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         draw_ranges: &[MeshDrawRange],
+        mut farther: impl FnMut(&mut wgpu::RenderPass<'_>, f32) -> bool,
         view: ViewDraw<'_>,
     ) {
         if view.sky {
@@ -443,12 +451,18 @@ impl Pass3D {
             }
             rpass.draw(0..3, 0..1);
         }
-        if let Some(bg) = view.forward {
-            rpass.set_bind_group(1, bg, &[]);
-        }
-        rpass.set_bind_group(2, view.lighting, &[]);
-        rpass.set_vertex_buffer(1, view.buffers.instance_buf.slice(..));
+        let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {
+            if let Some(bg) = view.forward {
+                rpass.set_bind_group(1, bg, &[]);
+            }
+            rpass.set_bind_group(2, view.lighting, &[]);
+            rpass.set_vertex_buffer(1, view.buffers.instance_buf.slice(..));
+        };
+        bind_view(rpass);
         for draw in draw_ranges.iter().filter(|draw| draw.pass.visible) {
+            if draw.pass.transparent && farther(rpass, draw.depth) {
+                bind_view(rpass);
+            }
             let pbr = self
                 .material_pipelines(draw.pass.material.game, view.texture)
                 .unwrap_or(&view.pipelines.pbr);
@@ -461,6 +475,7 @@ impl Pass3D {
             self.bind_material(rpass, draw.pass.material);
             self.draw_mesh(rpass, draw, std::iter::once(draw.instances.clone()));
         }
+        farther(rpass, f32::INFINITY);
     }
 
     pub(crate) fn update_sky_light(&mut self, encoder: &mut wgpu::CommandEncoder) {

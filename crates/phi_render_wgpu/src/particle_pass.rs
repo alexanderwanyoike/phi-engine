@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use phi_render::{FrameDesc, Msaa};
-use phi_scene::{ParticleInstance, ParticleLook};
+use phi_scene::{ParticleBlend, ParticleInstance, ParticleLook};
 use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
@@ -35,6 +35,7 @@ const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array!
 /// Standard, the image, and the draw uniform.
 pub(crate) struct ParticlePass {
     add: SampledPipeline,
+    alpha: SampledPipeline,
     view: wgpu::BindGroup,
     images: Texture2DBindings,
     white: wgpu::BindGroup,
@@ -84,8 +85,14 @@ impl ParticlePass {
             immediate_size: 0,
         });
         let draw_buffer = draw_buffer(device, 1);
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("phi_particle_shader"),
+            source: wgpu::ShaderSource::Wgsl(shaders.particle.into()),
+        });
+        let pipeline = |blend| pipeline(device, &shader, &layout, format, blend, msaa4_available);
         Self {
-            add: pipeline(device, shaders, &layout, format, msaa4_available),
+            add: pipeline(ParticleBlend::Add),
+            alpha: pipeline(ParticleBlend::Alpha),
             view,
             white: white_group(device, queue, &images.layout),
             images,
@@ -103,7 +110,7 @@ impl ParticlePass {
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
     ) -> Result<ParticleBatch, RenderError> {
-        let batch = ParticleBatch::new(&frame.particles, frame.camera_3d.layer_mask);
+        let batch = ParticleBatch::new(&frame.particles, &frame.camera_3d);
         if batch.is_empty() {
             return Ok(batch);
         }
@@ -119,23 +126,24 @@ impl ParticlePass {
         Ok(batch)
     }
 
+    /// Draws the given draws of the batch, and tells if the range has a draw.
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         batch: &ParticleBatch,
+        draws: std::ops::Range<usize>,
         forward: Option<&wgpu::BindGroup>,
         samples: Msaa,
-    ) {
-        if batch.is_empty() {
-            return;
+    ) -> bool {
+        if draws.is_empty() {
+            return false;
         }
-        rpass.set_pipeline(self.add.for_samples(samples));
         rpass.set_bind_group(0, &self.view, &[]);
         if let Some(forward) = forward {
             rpass.set_bind_group(1, forward, &[]);
         }
         rpass.set_vertex_buffer(0, self.instances.slice(..));
-        for (slot, draw) in batch.draws.iter().enumerate() {
+        for (draw, slot) in batch.draws[draws.clone()].iter().zip(draws) {
             let image = match draw.look {
                 ParticleLook::Shape(_) => &self.white,
                 ParticleLook::Image(link, filter) => match self.images.get(link, filter) {
@@ -144,10 +152,16 @@ impl ParticlePass {
                 },
             };
             let offset = u32::try_from(slot * DRAW_STRIDE).expect("the draw offset fits in a u32");
+            let pipeline = match draw.blend {
+                ParticleBlend::Add => &self.add,
+                ParticleBlend::Alpha => &self.alpha,
+            };
+            rpass.set_pipeline(pipeline.for_samples(samples));
             rpass.set_bind_group(2, image, &[]);
             rpass.set_bind_group(3, &self.draw_group, &[offset]);
             rpass.draw(0..6, draw.instances.clone());
         }
+        true
     }
 
     fn write_instances(
@@ -280,22 +294,27 @@ fn white_group(
 
 fn pipeline(
     device: &wgpu::Device,
-    shaders: &EngineShaders,
+    shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
+    blend: ParticleBlend,
     msaa4_available: bool,
 ) -> SampledPipeline {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("phi_particle_shader"),
-        source: wgpu::ShaderSource::Wgsl(shaders.particle.into()),
-    });
+    let (label, fragment, blend) = match blend {
+        ParticleBlend::Add => ("phi_particle_add_pipeline", "fs_main", ADD_BLENDING),
+        ParticleBlend::Alpha => (
+            "phi_particle_alpha_pipeline",
+            "fs_alpha",
+            wgpu::BlendState::ALPHA_BLENDING,
+        ),
+    };
     SampledPipeline::new(
         device,
         wgpu::RenderPipelineDescriptor {
-            label: Some("phi_particle_add_pipeline"),
+            label: Some(label),
             layout: Some(layout),
             vertex: wgpu::VertexState {
-                module: &shader,
+                module: shader,
                 entry_point: Some("vs_main"),
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: size_of::<ParticleInstance>() as wgpu::BufferAddress,
@@ -305,11 +324,11 @@ fn pipeline(
                 compilation_options: Default::default(),
             },
             fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
+                module: shader,
+                entry_point: Some(fragment),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
-                    blend: Some(ADD_BLENDING),
+                    blend: Some(blend),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),

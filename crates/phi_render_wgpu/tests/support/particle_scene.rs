@@ -9,7 +9,7 @@ use phi_core::{App, Color, Entity, Transform3D, Vec3};
 use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
-    Camera3D, DirectionalLight, Environment, Image, Material3D, Mesh3D, MeshShape3D,
+    AlphaMode, Camera3D, DirectionalLight, Environment, Image, Material3D, Mesh3D, MeshShape3D,
     ParticleEffect, Particles, ScenePlugin, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::{json, Value};
@@ -103,7 +103,8 @@ impl ParticleScene {
     }
 }
 
-/// An effect with one emitter of 12 additive sparks on a ring, with the given look fields.
+/// An effect with one emitter of 12 sparks on a ring, with the given look fields. The sparks are
+/// additive unless the look fields give another blend.
 fn ring(look: Value, color: [f32; 4]) -> Value {
     let mut emitter = json!({
         "name": "sparks", "lifetime": 10, "bursts": [{ "time": 0, "count": 12 }],
@@ -120,6 +121,8 @@ fn ring(look: Value, color: [f32; 4]) -> Value {
 
 pub const ORANGE: [f32; 4] = [4.0, 1.6, 0.4, 1.0];
 pub const CYAN: [f32; 4] = [0.4, 1.6, 4.0, 1.0];
+/// An orange in the 0 to 1 range, so that alpha blending and not bloom gives the image.
+pub const SMOKE_ORANGE: [f32; 4] = [1.0, 0.45, 0.08, 1.0];
 
 /// Additive sparks on two rings: shapes on the left and images on the right. The colours are
 /// above 1, so Full gives them bloom.
@@ -153,6 +156,34 @@ pub fn wall_sparks() -> FrameDesc {
     scene.effect(
         front,
         Transform3D::from_xyz(0.0, 0.7, 1.0).with_uniform_scale(0.6),
+    );
+    scene.frame(1)
+}
+
+/// Alpha sparks on the left behind a blue glass pane, and alpha sparks on the right in front of
+/// it. The glass is a transparent mesh, so the order of the draws gives the colours.
+pub fn glass_sparks() -> FrameDesc {
+    let behind = "assets/effects/behind.vfx";
+    let front = "assets/effects/front.vfx";
+    let alpha = json!({ "shape": "circle", "blend": "alpha" });
+    let mut scene = ParticleScene::new(&[
+        (behind, ring(alpha.clone(), SMOKE_ORANGE)),
+        (front, ring(alpha, SMOKE_ORANGE)),
+    ]);
+    let blue = Color::rgba(0.15, 0.35, 1.0, 0.55);
+    let glass = scene.mesh(
+        Transform3D::from_xyz(0.0, 0.7, 0.0).with_scale(Vec3::new(5.0, 2.4, 0.05)),
+        MeshShape3D::Cube,
+        blue,
+    );
+    let mesh = scene.app.world.get_component_mut::<Mesh3D>(glass).unwrap();
+    mesh.material.alpha_mode = AlphaMode::Blend;
+    mesh.material.emissive = blue;
+    mesh.material.emissive_strength = 0.6;
+    scene.effect(behind, Transform3D::from_xyz(-1.2, 0.7, -1.0));
+    scene.effect(
+        front,
+        Transform3D::from_xyz(1.0, 0.7, 1.0).with_uniform_scale(0.6),
     );
     scene.frame(1)
 }

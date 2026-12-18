@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_render::ParticleFrame;
-use phi_scene::{LayerMask, ParticleBlend, ParticleLook, ParticlePlace};
+use phi_render::{Camera3DDesc, ParticleFrame};
+use phi_scene::{ParticleBlend, ParticleLook, ParticlePlace};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -21,11 +21,15 @@ pub(crate) struct ParticleDrawUniform {
 /// One instanced draw over the instances of one emitter.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ParticleBatchDraw {
+    pub(crate) blend: ParticleBlend,
     pub(crate) look: ParticleLook,
     pub(crate) instances: Range<u32>,
+    /// The view depth of the emitter centre. The view looks along -z, so a lower depth is
+    /// farther from the camera.
+    pub(crate) depth: f32,
 }
 
-/// The particle draws of one view, with their uniforms in the same order.
+/// The particle draws of one view, far to near, with their uniforms in the same order.
 #[derive(Debug, Default)]
 pub(crate) struct ParticleBatch {
     pub(crate) draws: Vec<ParticleBatchDraw>,
@@ -33,19 +37,29 @@ pub(crate) struct ParticleBatch {
 }
 
 impl ParticleBatch {
-    /// The `add` draws of 3D emitters on the layers of `mask`.
-    pub(crate) fn new(particles: &ParticleFrame, mask: LayerMask) -> Self {
+    /// The draws of 3D emitters on the view layers of the camera.
+    pub(crate) fn new(particles: &ParticleFrame, camera: &Camera3DDesc) -> Self {
+        let view = camera.view();
+        let mut draws: Vec<_> = particles
+            .draws
+            .draws
+            .iter()
+            .zip(&particles.layer_bits)
+            .filter_map(|(draw, &layer_bit)| match draw.place {
+                ParticlePlace::ThreeD { centre } if camera.layer_mask.includes(layer_bit) => {
+                    Some((draw, view.transform_point3(centre).z))
+                }
+                _ => None,
+            })
+            .collect();
+        draws.sort_by(|(_, a), (_, b)| a.total_cmp(b));
         let mut batch = Self::default();
-        for (draw, &layer_bit) in particles.draws.draws.iter().zip(&particles.layer_bits) {
-            if draw.blend != ParticleBlend::Add
-                || !matches!(draw.place, ParticlePlace::ThreeD { .. })
-                || !mask.includes(layer_bit)
-            {
-                continue;
-            }
+        for (draw, depth) in draws {
             batch.draws.push(ParticleBatchDraw {
+                blend: draw.blend,
                 look: draw.look,
                 instances: draw.instances.clone(),
+                depth,
             });
             batch.uniforms.push(ParticleDrawUniform {
                 emissive: draw.emissive,
@@ -57,6 +71,15 @@ impl ParticleBatch {
             });
         }
         batch
+    }
+
+    /// The draws from `start` on that are farther than `depth`.
+    pub(crate) fn farther(&self, start: usize, depth: f32) -> Range<usize> {
+        let count = self.draws[start..]
+            .iter()
+            .take_while(|draw| draw.depth < depth)
+            .count();
+        start..start + count
     }
 
     pub(crate) fn is_empty(&self) -> bool {

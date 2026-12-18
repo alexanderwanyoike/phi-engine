@@ -30,7 +30,8 @@ impl CameraProjection {
 }
 
 impl Camera3DDesc {
-    pub(crate) fn view(&self) -> Mat4 {
+    /// The view matrix. It does not depend on the aspect ratio of the target.
+    pub fn view(&self) -> Mat4 {
         Mat4::look_at_rh(self.position, self.target, self.up)
     }
 

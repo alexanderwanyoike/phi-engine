@@ -96,6 +96,44 @@ fn particles_hide_behind_an_opaque_wall_and_show_in_front_of_it() {
     );
 }
 
+/// The number of pixels in the given columns with the orange of the sparks and no blue of the
+/// glass.
+fn orange_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[0] > 150 && pixel.0[2] < 90)
+        .count()
+}
+
+/// The number of pixels in the given columns where orange sparks show through the blue glass.
+fn tinted_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[0] > 90 && pixel.0[2] > 120)
+        .count()
+}
+
+#[test]
+fn particles_alpha_behind_glass() {
+    compare_cases(
+        &[("particles-glass", particle_scene::glass_sparks())],
+        |_, image| {
+            let left = 0..WIDTH / 2;
+            let (over_glass, through_glass, in_front) = (
+                orange_pixels(image, left.clone()),
+                tinted_pixels(image, left),
+                orange_pixels(image, WIDTH / 2..WIDTH),
+            );
+            (over_glass > 0 || through_glass < 20 || in_front < 50).then(|| {
+                format!(
+                    "behind the glass: {over_glass} orange and {through_glass} tinted pixels; \
+                     in front of it: {in_front} orange pixels"
+                )
+            })
+        },
+    );
+}
+
 #[test]
 fn a_camera_draws_only_the_particles_on_its_view_layers() {
     compare_cases(
