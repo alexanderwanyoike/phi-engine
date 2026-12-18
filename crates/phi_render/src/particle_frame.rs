@@ -43,16 +43,20 @@ fn soft_effects(world: &World) -> bool {
     let Some(server) = world.get_resource::<AssetServer>() else {
         return false;
     };
-    let effects = server.assets::<ParticleEffect>();
-    world
+    // Entities often share one effect, so each effect is read once.
+    let mut effects: Vec<_> = world
         .query::<Particles>()
         .into_iter()
-        .any(|(_, particles)| {
-            effects.get(particles.effect).is_some_and(|effect| {
-                effect
-                    .emitters()
-                    .iter()
-                    .any(|emitter| emitter.soft_distance > 0.0)
-            })
+        .map(|(_, particles)| particles.effect)
+        .collect();
+    effects.sort_unstable();
+    effects.dedup();
+    effects.into_iter().any(|handle| {
+        server.get::<ParticleEffect>(handle).is_some_and(|effect| {
+            effect
+                .emitters()
+                .iter()
+                .any(|emitter| emitter.soft_distance > 0.0)
         })
+    })
 }
