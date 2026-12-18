@@ -284,6 +284,19 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_bad_effect_file_stops_the_names_with_its_path_and_field() {
+        let result = effect_names(&[(
+            "assets/effects/hit-burst.vfx",
+            r#"{ "emitters": [{ "name": "shards", "lifetime": 1, "spred_degrees": 30 }] }"#,
+        )]);
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            r#"cannot read the emitter names: assets/effects/hit-burst.vfx: the file is not a valid Effect: emitters[0]: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
+        );
+    }
+
     /// The same impl as `objc2::rc::Retained`, so the Linux build finds the E0275 of macOS.
     struct Retained<T>(T);
 
