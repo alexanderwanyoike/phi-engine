@@ -22,6 +22,14 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not agree with sdk/package.json version $version."
             exit 1
           fi
+      # dist builds phi from the tag, so the tag must also be the version of the Cargo crates.
+      - name: Check that the tag is the Cargo workspace version
+        run: |
+          version="$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not agree with Cargo.toml workspace version $version."
+            exit 1
+          fi
       - name: Check that the tagged commit is on main
         run: |
           if ! git merge-base --is-ancestor HEAD origin/main; then
