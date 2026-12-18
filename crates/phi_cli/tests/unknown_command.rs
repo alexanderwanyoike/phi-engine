@@ -13,13 +13,23 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
+fn assert_help(help: &str, args: &[&str]) {
+    assert!(help.contains("Usage:"), "{args:?}: {help}");
+    assert!(help.contains("phi run <project_dir>"), "{args:?}: {help}");
+}
+
 #[test]
-fn no_command_and_help_print_the_help() {
-    for args in [&[][..], &["--help"], &["-h"]] {
+fn no_command_prints_the_help_to_stderr() {
+    assert_help(&text(&phi(&[]).stderr), &[]);
+}
+
+/// A requested help goes to stdout, so that `phi --help | less` works.
+#[test]
+fn a_requested_help_prints_the_help_to_stdout() {
+    for args in [&["--help"], &["-h"]] {
         let output = phi(args);
-        let help = text(&output.stderr);
-        assert!(help.contains("Usage:"), "{args:?}: {help}");
-        assert!(help.contains("phi run <project_dir>"), "{args:?}: {help}");
+        assert_help(&text(&output.stdout), args);
+        assert_eq!(text(&output.stderr), "", "{args:?}");
     }
 }
 
