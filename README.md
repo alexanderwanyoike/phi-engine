@@ -23,7 +23,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-e
 powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 ```
 
-The installer checks the SHA-256 of the download, and puts `phi` in `~/.phi/bin` (on Windows, `%LOCALAPPDATA%\Phi\bin`). If that folder is not on `PATH`, it shows the line to add. You also need [Bun](https://bun.com/docs/installation) 1.1.30 or later, [Node.js](https://nodejs.org/) 20.19 or later and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) tells how to install a given version, update, remove Phi, and check a download with `gh attestation verify`.
+Phi also needs [Bun](https://bun.com/docs/installation), [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) gives the versions, the `PATH` help, a given version, update and removal, and how to check a download with `gh attestation verify`.
 
 ```bash
 phi new my-game --template 3d   # 2d by default; phi new --list shows the templates
