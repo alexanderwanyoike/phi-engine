@@ -69,3 +69,23 @@ fn an_effect_does_not_prewarm_while_the_game_is_paused() {
     app.step(1, STEP);
     assert_eq!(ages(&app).len(), 30);
 }
+
+#[test]
+fn each_emitter_prewarms_again_when_its_own_store_became_empty() {
+    let mut app = ParticleApp::with_emitters(
+        &[
+            json!({ "name": "sparks", "lifetime": 0.5, "rate": 30, "prewarm": 1 }),
+            json!({ "name": "smoke", "lifetime": 10, "rate": 30, "prewarm": 1 }),
+        ],
+        Some(7),
+    );
+    app.step(1, STEP);
+    set_playing(&mut app, false);
+    app.step(40, STEP);
+    assert!(app.emitter(0).store().is_empty());
+    assert_eq!(app.emitter(1).store().len(), 30);
+    set_playing(&mut app, true);
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 15);
+    assert_eq!(app.emitter(1).store().len(), 30);
+}
