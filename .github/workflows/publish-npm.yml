@@ -1,7 +1,6 @@
 name: Publish the SDK to npm
 
-# release.yml calls this workflow. npm trusted publishing checks the name of the calling workflow,
-# so the trusted publisher names release.yml, and the calling job also needs id-token: write.
+# release.yml calls this workflow. docs/RELEASING.md explains the trusted publishing.
 on:
   workflow_call:
 

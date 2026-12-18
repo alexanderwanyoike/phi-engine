@@ -22,7 +22,7 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not agree with sdk/package.json version $version."
             exit 1
           fi
-      # dist builds phi from the tag, so the tag must also be the version of the Cargo crates.
+      # The Cargo crates have the same version as the SDK (docs/RELEASING.md).
       - name: Check that the tag is the Cargo workspace version
         run: |
           version="$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")"
