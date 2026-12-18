@@ -200,6 +200,8 @@ impl EmitterState {
         };
         let wanted =
             self.desc.rate * clock.active + self.desc.rate_per_unit * moved + self.remainder;
+        // A jump of infinite distance would keep a NaN remainder, and the emitter would stop.
+        let wanted = if wanted.is_finite() { wanted } else { 0.0 };
         let count = wanted.floor();
         self.remainder = wanted - count;
         // Spawn k of n is born at (k + 1) / n of the active time, so the step keeps the rest of
