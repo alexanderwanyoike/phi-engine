@@ -6,7 +6,8 @@ mod common;
 use common::{merged, ParticleApp, STEP};
 use phi_core::{Entity, Quat, Transform3D, Vec3};
 use phi_scene::{
-    apply_scene_command, set_parent, Body, BodyKind, KeepTransform, SceneCommand, WorldPosition,
+    apply_scene_command, set_parent, Body, BodyKind, KeepTransform, Particles, SceneCommand,
+    WorldPosition,
 };
 use serde_json::{json, Value};
 
@@ -162,4 +163,25 @@ fn a_world_particle_inherits_the_velocity_of_its_emitter() {
     move_and_step(&mut app, Vec3::new(4.0, 0.0, 0.0));
     let velocities = &app.emitter(0).store().velocities()[4..];
     assert_eq!(velocities, [Vec3::new(128.0, 0.0, 0.0); 4]);
+}
+
+#[test]
+fn a_step_with_no_time_gives_no_nan_and_counts_no_distance() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 2, "inherit_velocity": 1 }));
+    app.app
+        .world
+        .get_component_mut::<Particles>(app.entity)
+        .unwrap()
+        .burst("trail", 3);
+    app.app
+        .world
+        .get_component_mut::<Transform3D>(app.entity)
+        .unwrap()
+        .position = Vec3::new(5.0, 0.0, 0.0);
+    app.step(1, 0.0);
+    app.step(1, STEP);
+    let store = app.emitter(0).store();
+    assert_eq!(store.len(), 3);
+    assert_eq!(store.positions(), [Vec3::new(5.0, 0.0, 0.0); 3]);
+    assert_eq!(store.velocities(), [Vec3::ZERO; 3]);
 }
