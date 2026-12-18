@@ -2,12 +2,22 @@
 
 use std::time::Duration;
 
+use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
-use phi_scene::{export_scene, load_scene_into_world, SceneDocument, ScenePlugin};
+use phi_scene::{export_scene, load_scene_into_world, PrefabLibrary, SceneDocument, ScenePlugin};
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
+const GLOW: &str = "assets/images/glow.png";
+
+fn png() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    PngEncoder::new(&mut bytes)
+        .write_image(&[255; 4], 1, 1, ExtendedColorType::Rgba8)
+        .unwrap();
+    bytes
+}
 
 fn app() -> App {
     let reader = MemoryReader::default();
@@ -15,11 +25,15 @@ fn app() -> App {
     reader
         .insert(SPARKS, effect.to_string().into_bytes())
         .unwrap();
+    reader.insert(GLOW, png()).unwrap();
     let mut app = App::new();
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    let paths = [AssetPath::new(SPARKS).unwrap()];
+    let paths = [
+        AssetPath::new(SPARKS).unwrap(),
+        AssetPath::new(GLOW).unwrap(),
+    ];
     server.hold(paths.clone());
     server.wait_ready(&paths, Duration::from_secs(2)).unwrap();
     app
@@ -55,4 +69,84 @@ fn scene_particles_field_round_trips_through_export() {
         )),
         Ok((json!(21), particles))
     );
+}
+
+fn exported_particles(particles: &Value) -> Result<Value, String> {
+    export_after_load(json!({
+        "version": 21,
+        "entities": [{ "particles": particles }]
+    }))
+    .map(|scene| scene["entities"][0]["particles"].clone())
+}
+
+#[test]
+fn export_writes_only_the_values_that_the_scene_gave() {
+    let particles = json!({ "effect": SPARKS, "emitters": { "sparks": { "speed": [1.0, 2.0] } } });
+    assert_eq!(exported_particles(&particles), Ok(particles));
+}
+
+#[test]
+fn each_patch_field_round_trips_in_its_file_form() {
+    let patch = json!({
+        "emitting": false,
+        "max": 32,
+        "rate": 8.0,
+        "rate_per_unit": 2.0,
+        "bursts": [{ "time": 0.5, "count": 4 }],
+        "duration": 2.0,
+        "loop": true,
+        "prewarm": 1.0,
+        "lifetime": [0.5, 1.5],
+        "emission_shape": { "kind": "ring", "radius": 2.0, "thickness": 0.5 },
+        "axis": [0.0, 0.0, 1.0],
+        "direction": [1.0, 0.0, 0.0],
+        "spread_degrees": 30.0,
+        "speed": 3.0,
+        "inherit_velocity": 0.5,
+        "gravity": [0.0, -9.5, 0.0],
+        "drag": 0.25,
+        "radial_acceleration": 1.0,
+        "tangential_acceleration": -1.0,
+        "size": { "start": [0.25, 0.5], "curve": [[0.0, 1.0], [1.0, 0.0]] },
+        "rotation_degrees": [0.0, 90.0],
+        "spin_degrees": 45.0,
+        "color": [[0.0, [1.0, 0.5, 0.0, 1.0]], [1.0, [1.0, 0.0, 0.0, 0.0]]],
+        "alpha": [[0.0, 1.0], [1.0, 0.0]],
+        "emissive": 4.0,
+        "draw": { "kind": "velocity", "stretch": 2.0 },
+        "shape": "diamond",
+        "flipbook": { "columns": 4, "rows": 2, "fps": 12.0, "start_frame": 1, "random_start": true },
+        "blend": "add",
+        "space": "world",
+        "soft_distance": 0.5
+    });
+    let particles = json!({ "effect": SPARKS, "emitters": { "sparks": patch } });
+    assert_eq!(exported_particles(&particles), Ok(particles));
+}
+
+#[test]
+fn a_patch_colour_and_a_draw_kind_with_no_fields_keep_their_short_forms() {
+    let patch = json!({ "color": [1.0, 0.5, 0.0, 1.0], "draw": { "kind": "ribbon" } });
+    let particles = json!({ "effect": SPARKS, "emitters": { "sparks": patch } });
+    assert_eq!(exported_particles(&particles), Ok(particles));
+}
+
+#[test]
+fn a_patch_image_is_an_asset_of_the_scene_and_round_trips() {
+    let particles = json!({
+        "effect": SPARKS,
+        "emitters": { "sparks": { "image": GLOW, "filter": "pixelated" } }
+    });
+    let scene = json!({ "version": 21, "entities": [{ "particles": particles }] });
+    let document: SceneDocument = serde_json::from_value(scene).unwrap();
+    assert_eq!(
+        document.asset_paths(&PrefabLibrary::default()).unwrap(),
+        [
+            AssetPath::new(GLOW).unwrap(),
+            AssetPath::new(SPARKS).unwrap()
+        ]
+        .into_iter()
+        .collect()
+    );
+    assert_eq!(exported_particles(&particles), Ok(particles));
 }
