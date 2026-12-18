@@ -1,9 +1,7 @@
 use phi_asset::Handle;
 use phi_core::Vec3;
-use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 
-use super::effect_value::EffectValue;
 use super::effect_vector::read_optional_vector;
 use super::{
     EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
@@ -14,10 +12,10 @@ use crate::{Image, ImageFilter, ImagePath};
 
 /// The values of one emitter for one entity. A value that is not given keeps the value of the
 /// effect file. Each field is a field of `EmitterDesc`, except `name`.
-// `remote = "Self"` makes the derives inherent functions, so the trait impls below can read
-// each patch through `EffectValue`, as an effect file reads its emitters.
+///
+/// Read a patch with `read_effect`, so that it gets the checks and messages of an effect file.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct EmitterPatch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emitting: Option<bool>,
@@ -100,26 +98,6 @@ pub struct EmitterPatch {
     pub space: Option<ParticleSpace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soft_distance: Option<f32>,
-}
-
-impl Serialize for EmitterPatch {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        EmitterPatch::serialize(self, serializer)
-    }
-}
-
-/// Gives the checks and the messages of an effect file, with the "Did you mean" hint and the
-/// f32 range of each number.
-impl<'de> Deserialize<'de> for EmitterPatch {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let mut track = serde_path_to_error::Track::new();
-        EmitterPatch::deserialize(serde_path_to_error::Deserializer::new(
-            EffectValue(&value),
-            &mut track,
-        ))
-        .map_err(|error| de::Error::custom(error.at(&track.path())))
-    }
 }
 
 impl EmitterPatch {

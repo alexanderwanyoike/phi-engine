@@ -102,6 +102,8 @@ pub enum RootPropertyError {
     UnknownProperty(String),
     #[error(".{0} must be a JSON object")]
     ExpectedObject(String),
+    #[error(".{0}")]
+    Effect(String),
     #[error(".{0} must be a finite engine number")]
     NonFiniteNumber(String),
     #[error(".{path}: {source}")]

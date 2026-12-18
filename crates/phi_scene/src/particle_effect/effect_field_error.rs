@@ -40,6 +40,18 @@ impl EffectFieldError {
         Self { path: text, ..self }
     }
 
+    /// The error of a value inside the value at `prefix`.
+    pub(crate) fn within(self, prefix: &str) -> Self {
+        let path = if self.path.is_empty() {
+            prefix.to_owned()
+        } else if self.path.starts_with('[') {
+            format!("{prefix}{}", self.path)
+        } else {
+            format!("{prefix}.{}", self.path)
+        };
+        Self { path, ..self }
+    }
+
     pub(crate) fn with_key_in_path(self) -> Self {
         Self {
             key_in_path: true,

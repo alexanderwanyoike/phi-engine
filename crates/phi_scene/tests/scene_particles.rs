@@ -167,8 +167,10 @@ fn read_error(particles: Value) -> String {
 #[test]
 fn an_unknown_particles_field_gives_its_json_path() {
     let error = read_error(json!({ "effect": SPARKS, "seeds": 3 }));
-    assert!(error.contains("entities[0].particles"), "{error}");
-    assert!(error.contains("unknown field `seeds`"), "{error}");
+    assert!(
+        error.contains(r#"entities[0].particles: unknown field "seeds". Did you mean "seed"?"#),
+        "{error}"
+    );
 }
 
 #[test]

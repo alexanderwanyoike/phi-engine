@@ -43,17 +43,14 @@ pub use particle_range::ParticleRange;
 pub use particle_shape::ParticleShape;
 pub use particle_space::ParticleSpace;
 
-use effect_value::read_effect;
+pub(crate) use effect_value::read_effect;
 use field_checks::{field, item};
 
 const MAX_EMITTERS: usize = 16;
 
-/// Reads a colour `[r, g, b, a]` with the checks of a gradient colour in an effect file.
-pub(crate) fn read_color(value: &Value) -> Result<Color, EffectFieldError> {
-    let [r, g, b, a]: [f32; 4] = read_effect(value)?;
-    let color = Color::rgba(r, g, b, a);
-    ParticleGradient::constant(color).check("")?;
-    Ok(color)
+/// Checks a colour as a gradient colour of an effect file.
+pub(crate) fn check_color(color: Color) -> Result<(), EffectFieldError> {
+    ParticleGradient::constant(color).check("")
 }
 
 /// A loaded `.vfx` file with the named emitters of one effect.

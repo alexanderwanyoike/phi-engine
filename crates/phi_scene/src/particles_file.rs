@@ -5,7 +5,7 @@ use phi_core::Color;
 use serde::{de, de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::particle_effect::read_color;
+use crate::particle_effect::{check_color, read_effect, EffectFieldError};
 use crate::prefab_component_override::RootPropertyError;
 use crate::prepared_images::PreparedImages;
 use crate::{EffectPath, EmitterPatch, ParticleEffect, Particles, SceneError};
@@ -54,7 +54,7 @@ impl ParticlesFile {
                 "playing" => file.playing = read_prop(name, value)?,
                 "seed" => file.seed = read_prop(name, value)?,
                 "tint" => {
-                    file.tint = read_rgba(value).map_err(|source| invalid(name, source))?;
+                    file.tint = read_tint(value).map_err(|error| effect_error(name, error))?
                 }
                 "emitters" => file.emitters = self.patched_emitters(value)?,
                 _ => return Err(RootPropertyError::UnknownProperty(name.clone())),
@@ -89,12 +89,13 @@ impl ParticlesFile {
             };
             base.extend(fields.clone());
         }
-        serde_path_to_error::deserialize(Value::Object(emitters)).map_err(|error| {
-            RootPropertyError::InvalidProperty {
-                path: format!("emitters.{}", error.path()),
-                source: error.into_inner(),
-            }
-        })
+        read_effect(&Value::Object(emitters)).map_err(|error| effect_error("emitters", error))
+    }
+
+    /// Reads `value` with the checks and the messages of an effect file, so that a bad value
+    /// gives its whole path.
+    pub(crate) fn check_json(value: &Value) -> Result<(), EffectFieldError> {
+        read_effect::<Self>(value).map(drop)
     }
 
     pub(crate) fn to_component(
@@ -159,7 +160,21 @@ fn write_rgba<S: Serializer>(color: &Color, serializer: S) -> Result<S::Ok, S::E
 }
 
 fn read_rgba<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
-    read_color(&Value::deserialize(deserializer)?).map_err(de::Error::custom)
+    let [r, g, b, a] = <[f32; 4]>::deserialize(deserializer)?;
+    let color = Color::rgba(r, g, b, a);
+    check_color(color).map_err(de::Error::custom)?;
+    Ok(color)
+}
+
+fn read_tint(value: &Value) -> Result<Color, EffectFieldError> {
+    let [r, g, b, a]: [f32; 4] = read_effect(value)?;
+    let color = Color::rgba(r, g, b, a);
+    check_color(color)?;
+    Ok(color)
+}
+
+fn effect_error(name: &str, error: EffectFieldError) -> RootPropertyError {
+    RootPropertyError::Effect(error.within(name).to_string())
 }
 
 fn read_prop<T: DeserializeOwned>(name: &str, value: &Value) -> Result<T, RootPropertyError> {
