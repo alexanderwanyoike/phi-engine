@@ -4,7 +4,7 @@
 mod common;
 
 use common::{merged, ParticleApp, STEP};
-use phi_core::{Transform3D, Vec3};
+use phi_core::{Quat, Transform3D, Vec3};
 use serde_json::{json, Value};
 
 /// One emitter with the given fields on an entity at the origin, after its first step.
@@ -51,4 +51,23 @@ fn fast_emitter_spawns_even_gaps_along_path() {
     let moved: Vec<f32> = x.into_iter().filter(|x| *x > 0.0).collect();
     let expected: Vec<f32> = (1..=12).map(|unit| unit as f32).collect();
     assert_eq!(moved, expected);
+}
+
+#[test]
+fn a_turning_emitter_blends_its_rotation_for_each_spawn() {
+    let mut app = moving_emitter(json!({ "rate": 256, "speed": 1, "direction": [1, 0, 0] }));
+    app.app
+        .world
+        .get_component_mut::<Transform3D>(app.entity)
+        .unwrap()
+        .rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    app.step(1, STEP);
+    let degrees: Vec<f32> = app.emitter(0).store().velocities()[4..]
+        .iter()
+        .map(|velocity| velocity.y.atan2(velocity.x).to_degrees())
+        .collect();
+    assert_eq!(degrees.len(), 4);
+    for (angle, expected) in degrees.iter().zip([22.5, 45.0, 67.5, 90.0]) {
+        assert!((angle - expected).abs() < 1e-3, "{degrees:?}");
+    }
 }
