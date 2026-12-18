@@ -58,6 +58,7 @@ fn each_emitter_is_one_draw_over_its_instances() {
             blend: ParticleBlend::Add,
             look: ParticleLook::Shape(Shape2D::Ring),
             instances: 0..5,
+            depth: -5.0,
         }
     );
 }
