@@ -143,3 +143,17 @@ fn keep_scene_errors(world: &mut World) {
         world.resource_or_default::<KeptErrors>().0.extend(errors);
     }
 }
+
+#[test]
+fn the_state_goes_when_the_particles_go() {
+    let mut app = app(json!({}));
+    app.step(1, STEP);
+    let entity = app.entity;
+    app.app.world.remove_component::<Particles>(entity);
+    app.step(1, STEP);
+    assert!(app
+        .app
+        .world
+        .get_component::<ParticlesState>(entity)
+        .is_none());
+}
