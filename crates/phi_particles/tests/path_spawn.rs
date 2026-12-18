@@ -275,3 +275,10 @@ fn a_sheared_emitter_keeps_its_current_shape_along_the_path() {
         );
     }
 }
+
+#[test]
+fn a_far_jump_with_no_reset_fills_the_store_to_max() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 1, "max": 8 }));
+    move_and_step(&mut app, Vec3::new(1.0e6, 0.0, 0.0));
+    assert_eq!(app.emitter(0).store().len(), 8);
+}
