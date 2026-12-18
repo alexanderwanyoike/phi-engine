@@ -2808,6 +2808,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "phi_particles"
+version = "0.10.1"
+dependencies = [
+ "phi_asset",
+ "phi_core",
+ "phi_scene",
+ "serde_json",
+]
+
+[[package]]
 name = "phi_physics"
 version = "0.10.1"
 dependencies = [
