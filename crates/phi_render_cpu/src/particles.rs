@@ -6,7 +6,7 @@ use crate::{
     cpu_images::CpuImages,
     hdr_image::HdrImage,
     lighting::fog_amount,
-    particle_quad::{blend_quad, ParticleQuad, QuadDraw, QuadLook},
+    particle_quad::{blend_quad, turned_square, ParticleQuad, QuadDraw, QuadLook},
     scene_2d::View2d,
     scene_3d::Scene3d,
     CpuRenderError,
@@ -58,8 +58,7 @@ pub(crate) fn draw_3d(
             };
             let quad = ParticleQuad {
                 centre,
-                half: centre.distance(edge),
-                rotation: particle.axis_rotation[3],
+                axes: turned_square(centre.distance(edge), particle.axis_rotation[3]),
                 color: color(particle, draw),
                 fog: fog_amount(frame, position),
                 frame: particle.frame_u[0],
@@ -93,8 +92,7 @@ pub(crate) fn draw_2d(
         let [x, y, _, size] = particle.position_size;
         let quad = ParticleQuad {
             centre: view.screen(Vec2::new(x, y)),
-            half: size * 0.5 / view.units_per_pixel,
-            rotation: particle.axis_rotation[3],
+            axes: turned_square(size * 0.5 / view.units_per_pixel, particle.axis_rotation[3]),
             color: color(particle, draw),
             fog: 0.0,
             frame: particle.frame_u[0],

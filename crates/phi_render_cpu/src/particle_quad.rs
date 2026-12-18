@@ -1,6 +1,4 @@
-use std::f32::consts::SQRT_2;
-
-use glam::{Vec2, Vec3, Vec4};
+use glam::{Mat2, Vec2, Vec3, Vec4};
 use phi_scene::{ImageFilter, ParticleBlend, Shape2D};
 use tiny_skia::Point;
 
@@ -24,13 +22,12 @@ pub(crate) struct QuadDraw<'a> {
     pub fog_color: Vec3,
 }
 
-/// One particle as a turned square in scene pixels. A billboard faces the camera, so its
-/// square on the screen has one depth.
+/// One particle as a parallelogram in scene pixels, with the depth of its centre.
 pub(crate) struct ParticleQuad {
     pub centre: Vec2,
-    /// Half the side, in scene pixels.
-    pub half: f32,
-    pub rotation: f32,
+    /// The screen offsets in scene pixels of the corners (1, 0) and (0, 1). The screen y goes
+    /// down and the corner y goes up.
+    pub axes: [Vec2; 2],
     /// The linear colour times `emissive`, and the alpha.
     pub color: Vec4,
     /// The fog amount at the particle, from 0 to 1.
@@ -39,15 +36,23 @@ pub(crate) struct ParticleQuad {
     pub frame: f32,
 }
 
+/// The axes of a square with half sides of `half` scene pixels, turned by `rotation`, as a
+/// billboard.
+pub(crate) fn turned_square(half: f32, rotation: f32) -> [Vec2; 2] {
+    let (sin, cos) = rotation.sin_cos();
+    [Vec2::new(cos, -sin) * half, Vec2::new(-sin, -cos) * half]
+}
+
 impl QuadLook<'_> {
     /// The colour and alpha at a corner position from -1 to 1, not multiplied by alpha, as
-    /// `particle_color` in `particle_look.wesl`.
-    fn sample(&self, corner: Vec2, half: f32, frame: f32) -> Vec4 {
+    /// `particle_color` in `particle_look.wesl`. `scale` gives the scene pixels for each corner
+    /// unit along each axis.
+    fn sample(&self, corner: Vec2, scale: Vec2, frame: f32) -> Vec4 {
         match *self {
             QuadLook::Shape(shape) => {
                 let d = shape_distance(shape, corner);
-                // One scene pixel is 1 / half corner units, as `fwidth` in the shader.
-                let aa = half.recip().max(0.015);
+                // One scene pixel is 1 / scale corner units, as `fwidth` in the shader.
+                let aa = scale.min_element().recip().max(0.015);
                 Vec4::new(1.0, 1.0, 1.0, 1.0 - smoothstep(-aa, aa, d))
             }
             QuadLook::Image(region, filter, [columns, rows]) => {
@@ -57,9 +62,11 @@ impl QuadLook<'_> {
                 let origin = Vec2::new(frame.rem_euclid(columns), (frame / columns).floor()) * size;
                 // Basic has no mip maps, so a small particle averages a grid of samples over
                 // its pixel instead.
-                let samples = (size.max_element() / (2.0 * half)).ceil().clamp(1.0, 4.0) as u32;
-                let step = 1.0 / (half * samples as f32);
-                let first = corner - Vec2::splat(0.5 / half) + Vec2::splat(step * 0.5);
+                let samples = (size.max_element() / (2.0 * scale.min_element()))
+                    .ceil()
+                    .clamp(1.0, 4.0) as u32;
+                let step = 1.0 / (scale * samples as f32);
+                let first = corner - 0.5 / scale + step * 0.5;
                 let mut sum = Vec4::ZERO;
                 for j in 0..samples {
                     for i in 0..samples {
@@ -82,27 +89,29 @@ pub(crate) fn blend_quad(
     draw: &QuadDraw<'_>,
     visible: impl Fn(u32, u32) -> bool,
 ) {
-    if !quad.centre.is_finite() || !quad.half.is_finite() || quad.half <= 0.0 {
+    let [a, b] = quad.axes;
+    if !quad.centre.is_finite() || !a.is_finite() || !b.is_finite() {
         return;
     }
+    // The inverse of the axes over their largest component stays finite for a huge particle.
+    let largest = a.abs().max_element().max(b.abs().max_element());
+    let to_corner = Mat2::from_cols(a / largest, b / largest).inverse();
+    if !to_corner.is_finite() {
+        return;
+    }
+    let scale = Vec2::new(a.length(), b.length());
     let size = Vec2::new(scene.width as f32, scene.height as f32);
-    let extent = Vec2::splat(quad.half * SQRT_2);
+    let extent = a.abs() + b.abs();
     let min = (quad.centre - extent).floor().max(Vec2::ZERO);
     let max = (quad.centre + extent).ceil().min(size);
-    let (sin, cos) = quad.rotation.sin_cos();
     for y in min.y as u32..max.y as u32 {
         for x in min.x as u32..max.x as u32 {
-            let offset = (Vec2::new(x as f32, y as f32) + 0.5 - quad.centre) / quad.half;
-            // The screen y goes down and the corner y goes up.
-            let turned = Vec2::new(offset.x, -offset.y);
-            let corner = Vec2::new(
-                turned.x * cos + turned.y * sin,
-                -turned.x * sin + turned.y * cos,
-            );
+            let offset = Vec2::new(x as f32, y as f32) + 0.5 - quad.centre;
+            let corner = to_corner * (offset / largest);
             if corner.abs().max_element() > 1.0 || !visible(x, y) {
                 continue;
             }
-            let texel = draw.look.sample(corner, quad.half, quad.frame);
+            let texel = draw.look.sample(corner, scale, quad.frame);
             let alpha = (quad.color.w * texel.w).clamp(0.0, 1.0);
             if alpha <= 0.0 {
                 continue;
@@ -150,7 +159,7 @@ mod tests {
     fn the_sample_grid_of_a_small_image_particle_is_centred() {
         let region = half_white();
         let look = QuadLook::Image(&region, ImageFilter::Smooth, [1, 1]);
-        let color = look.sample(Vec2::ZERO, 0.5, 0.0);
+        let color = look.sample(Vec2::ZERO, Vec2::splat(0.5), 0.0);
         assert!((color.x - 0.5).abs() < 1e-4, "{color}");
     }
 
@@ -163,8 +172,7 @@ mod tests {
     fn quad(centre: Vec2, half: f32) -> ParticleQuad {
         ParticleQuad {
             centre,
-            half,
-            rotation: 0.0,
+            axes: turned_square(half, 0.0),
             color: Vec4::ONE,
             fog: 0.0,
             frame: 0.0,
