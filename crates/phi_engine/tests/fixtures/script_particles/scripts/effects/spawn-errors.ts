@@ -47,6 +47,11 @@ export class SpawnErrors extends Component {
       "this.scene.spawn particles does not know the option 'emitters.plume.spred'. Did you mean 'emitters.plume.spreadDegrees'?",
     );
     expectError(
+      spawn({ effect, emitters: { trail: { emitting: true } } }),
+      TypeError,
+      "this.scene.spawn particles does not take 'emitters.trail.emitting'. Use emitter.emitting = true after the spawn.",
+    );
+    expectError(
       spawn({ effect, emitters: { trail: { rate: -1 } } }),
       RangeError,
       'this.scene.spawn particles needs an emitters.trail.rate of 0 or more. It got -1.',
