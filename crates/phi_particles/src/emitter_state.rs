@@ -82,6 +82,10 @@ impl EmitterState {
         self.spawned = self.spawned.wrapping_add(1);
         let mut rng = ParticleRng::new(seed);
         let lifetime = rng.range(self.desc.lifetime);
-        self.store.push(age, lifetime, seed);
+        // The particle ended inside the step. It keeps its seed, so the next particles keep
+        // their values.
+        if age < lifetime {
+            self.store.push(age, lifetime, seed);
+        }
     }
 }
