@@ -86,16 +86,19 @@ fn streaks_stretch(image: &RgbaImage, columns: Range<u32>) -> Option<String> {
     (run < 12).then(|| format!("the longest streak is {run} pixels"))
 }
 
-/// A flat ring on the floor is much wider than tall. A billboard ring is round.
+/// A flat ring on the floor is much wider than tall. A billboard ring is round. The bloom
+/// around the ring is dark blue, so it does not count.
 fn ring_lies_flat(image: &RgbaImage, columns: Range<u32>) -> Option<String> {
     let cyan: Vec<(u32, u32)> = image
         .enumerate_pixels()
-        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[2] > 150 && pixel.0[0] < 120)
+        .filter(|(x, _, pixel)| {
+            columns.contains(x) && pixel.0[1] > 150 && pixel.0[2] > 200 && pixel.0[0] < 120
+        })
         .map(|(x, y, _)| (x, y))
         .collect();
     let width = cyan.iter().map(|p| p.0).max()? - cyan.iter().map(|p| p.0).min()? + 1;
     let height = cyan.iter().map(|p| p.1).max()? - cyan.iter().map(|p| p.1).min()? + 1;
-    (width * 2 < height * 5).then(|| format!("the ring is {width} by {height} pixels"))
+    (width < height * 2).then(|| format!("the ring is {width} by {height} pixels"))
 }
 
 fn smoke_and_checker(_: &str, image: &RgbaImage) -> Option<String> {
