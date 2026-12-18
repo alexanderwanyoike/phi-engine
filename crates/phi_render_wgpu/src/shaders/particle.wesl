@@ -59,8 +59,8 @@ fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOu
     return out;
 }
 
-@fragment
-fn fs_main(in: ParticleOut) -> @location(0) vec4<f32> {
+// The colour and alpha of the particle at this pixel, not multiplied by alpha.
+fn particle_color(in: ParticleOut) -> vec4<f32> {
     let uv = vec2<f32>((in.corner.x + 1.0) * 0.5, (1.0 - in.corner.y) * 0.5);
     let texel = textureSample(image_texture, image_sampler, uv);
     var alpha = in.color.a * texel.a;
@@ -69,7 +69,19 @@ fn fs_main(in: ParticleOut) -> @location(0) vec4<f32> {
         let aa = max(fwidth(d), 0.015);
         alpha *= 1.0 - smoothstep(-aa, aa, d);
     }
-    let rgb = in.color.rgb * texel.rgb * draw.emissive;
+    return vec4<f32>(in.color.rgb * texel.rgb * draw.emissive, alpha);
+}
+
+@fragment
+fn fs_main(in: ParticleOut) -> @location(0) vec4<f32> {
+    let color = particle_color(in);
     // The add blend adds the colour times its alpha to the scene.
-    return scene_color(rgb * alpha, alpha, in.clip_pos.xy);
+    return scene_color(color.rgb * color.a, color.a, in.clip_pos.xy);
+}
+
+// Standard tone maps the colour before the alpha blend, as for transparent meshes.
+@fragment
+fn fs_alpha(in: ParticleOut) -> @location(0) vec4<f32> {
+    let color = particle_color(in);
+    return scene_color(color.rgb, color.a, in.clip_pos.xy);
 }

@@ -42,6 +42,7 @@ fn each_emitter_is_one_draw_over_its_instances() {
     assert_eq!(
         batch.draws[0],
         ParticleBatchDraw {
+            blend: ParticleBlend::Add,
             look: ParticleLook::Shape(Shape2D::Ring),
             instances: 0..5,
         }

@@ -21,6 +21,7 @@ pub(crate) struct ParticleDrawUniform {
 /// One instanced draw over the instances of one emitter.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ParticleBatchDraw {
+    pub(crate) blend: ParticleBlend,
     pub(crate) look: ParticleLook,
     pub(crate) instances: Range<u32>,
 }
@@ -33,17 +34,15 @@ pub(crate) struct ParticleBatch {
 }
 
 impl ParticleBatch {
-    /// The `add` draws of 3D emitters on the layers of `mask`.
+    /// The draws of 3D emitters on the layers of `mask`.
     pub(crate) fn new(particles: &ParticleFrame, mask: LayerMask) -> Self {
         let mut batch = Self::default();
         for (draw, &layer_bit) in particles.draws.draws.iter().zip(&particles.layer_bits) {
-            if draw.blend != ParticleBlend::Add
-                || !matches!(draw.place, ParticlePlace::ThreeD { .. })
-                || !mask.includes(layer_bit)
-            {
+            if !matches!(draw.place, ParticlePlace::ThreeD { .. }) || !mask.includes(layer_bit) {
                 continue;
             }
             batch.draws.push(ParticleBatchDraw {
+                blend: draw.blend,
                 look: draw.look,
                 instances: draw.instances.clone(),
             });
