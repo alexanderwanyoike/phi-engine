@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use phi_render::ParticleFrame;
-use phi_scene::{ParticleBlend, ParticleLook, ParticlePlace};
+use phi_scene::{LayerMask, ParticleBlend, ParticleLook, ParticlePlace};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -33,12 +33,13 @@ pub(crate) struct ParticleBatch {
 }
 
 impl ParticleBatch {
-    /// The `add` draws of 3D emitters.
-    pub(crate) fn new(particles: &ParticleFrame) -> Self {
+    /// The `add` draws of 3D emitters on the layers of `mask`.
+    pub(crate) fn new(particles: &ParticleFrame, mask: LayerMask) -> Self {
         let mut batch = Self::default();
-        for draw in &particles.draws.draws {
+        for (draw, &layer_bit) in particles.draws.draws.iter().zip(&particles.layer_bits) {
             if draw.blend != ParticleBlend::Add
                 || !matches!(draw.place, ParticlePlace::ThreeD { .. })
+                || !mask.includes(layer_bit)
             {
                 continue;
             }

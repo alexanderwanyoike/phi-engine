@@ -103,7 +103,7 @@ impl ParticlePass {
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
     ) -> Result<ParticleBatch, RenderError> {
-        let batch = ParticleBatch::new(&frame.particles);
+        let batch = ParticleBatch::new(&frame.particles, frame.camera_3d.layer_mask);
         if batch.is_empty() {
             return Ok(batch);
         }
