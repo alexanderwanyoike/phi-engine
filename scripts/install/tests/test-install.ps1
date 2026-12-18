@@ -59,9 +59,12 @@ try {
 
     $installDir = Join-Path $work 'Phi\bin'
     $output = Join-Path $work 'out.txt'
-    function Invoke-Install([string]$DownloadUrl = "http://127.0.0.1:$port", [switch]$NoModifyPath) {
+    # The installs get a Path with no other phi, such as a phi from cargo install on this computer.
+    $cleanPath = @($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ 'phi.exe')) }) -join ';'
+    function Invoke-Install([string]$DownloadUrl = "http://127.0.0.1:$port", [switch]$NoModifyPath, [string]$PathStart = '') {
         # Windows PowerShell 5.1 makes the error output of a program into an error that stops this script.
         $ErrorActionPreference = 'Continue'
+        $env:Path = $PathStart + $cleanPath
         $env:PHI_DOWNLOAD_URL = $DownloadUrl
         $env:PHI_INSTALL_DIR = $installDir
         $env:PHI_NO_MODIFY_PATH = if ($NoModifyPath) { '1' } else { $null }
@@ -82,8 +85,17 @@ try {
     $status = Invoke-Install
     Test-Check 'the installer puts phi in PHI_INSTALL_DIR and runs it' ($status -eq 0 -and (Test-Path $phi) -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'phi 0.0.0-test'))
     Test-Check 'a new install adds the folder once to the user Path' ((Get-PathEntryCount) -eq 1 -and "$(Get-UserPath);".StartsWith("$installDir;") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'Open a new terminal'))
+    Test-Check 'the installer gives no warning when no other phi is on Path' (-not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'warning'))
     $status = Invoke-Install
     Test-Check 'a second install does not add the folder again' ($status -eq 0 -and (Get-PathEntryCount) -eq 1)
+
+    $cargoBin = Join-Path $work '.cargo\bin'
+    New-Item -ItemType Directory -Path $cargoBin | Out-Null
+    Copy-Item -LiteralPath (Join-Path $build 'phi.exe') -Destination $cargoBin
+    $status = Invoke-Install -PathStart "$cargoBin;"
+    Test-Check 'the installer warns, with the path and the fix, when a cargo phi comes first on Path' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $(Join-Path $cargoBin 'phi.exe') (phi 0.0.0-test), not the new $phi.") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'cargo uninstall phi_cli'))
+    $status = Invoke-Install -PathStart "$installDir;$cargoBin;"
+    Test-Check 'the installer gives no warning when the new phi comes first on Path' ($status -eq 0 -and -not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'warning'))
 
     Restore-UserPath $savedUserPath $savedUserPathKind
     $status = Invoke-Install -NoModifyPath
