@@ -10,8 +10,6 @@ use crate::{EmitterState, ParticleRng};
 pub struct EffectInstance {
     emitters: Vec<EmitterState>,
     pose: EmitterPose,
-    /// The effect prewarms at its next step that plays.
-    cold: bool,
 }
 
 impl EffectInstance {
@@ -24,7 +22,6 @@ impl EffectInstance {
                 })
                 .collect(),
             pose: EmitterPose::ORIGIN,
-            cold: true,
         }
     }
 
@@ -63,33 +60,8 @@ impl EffectInstance {
                 }
             }
         }
-        // A paused step does not play, so the prewarm waits for the next step with time.
-        if playing && dt > 0.0 && self.cold {
-            self.prewarm();
-        }
         for (emitter, burst) in self.emitters.iter_mut().zip(bursts) {
             emitter.step(dt, playing, burst, &pose);
-        }
-        if !playing
-            && self
-                .emitters
-                .iter()
-                .all(|emitter| emitter.store().is_empty())
-        {
-            self.cold = true;
-        }
-    }
-
-    /// Runs each emitter for its `prewarm` seconds in equal steps of at most 1/30 s, as Godot
-    /// `preprocess`.
-    fn prewarm(&mut self) {
-        self.cold = false;
-        for emitter in &mut self.emitters {
-            let prewarm = emitter.desc().prewarm;
-            let steps = (prewarm * PREWARM_RATE).ceil();
-            for _ in 0..steps as u32 {
-                emitter.step(prewarm / steps, true, 0, &self.pose);
-            }
         }
     }
 
@@ -125,8 +97,6 @@ impl EffectInstance {
         }
     }
 }
-
-const PREWARM_RATE: f32 = 30.0;
 
 /// A store holds at most 16384 particles and an effect at most 16 emitters, so the index of an
 /// instance fits in a `u32` for each entity count that fits in memory.

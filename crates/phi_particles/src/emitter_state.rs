@@ -21,6 +21,8 @@ pub struct EmitterState {
     /// `spawn_remainder` in bevy_hanabi.
     remainder: f32,
     clock: EmitterClock,
+    /// The emitter prewarms at its next step that plays.
+    cold: bool,
 }
 
 impl EmitterState {
@@ -32,6 +34,7 @@ impl EmitterState {
             spawned: 0,
             remainder: 0.0,
             clock: EmitterClock::default(),
+            cold: true,
         }
     }
 
@@ -98,6 +101,27 @@ impl EmitterState {
 
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
     pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
+        // A paused step does not play, so the prewarm waits for the next step with time.
+        if playing && dt > 0.0 && self.cold {
+            self.prewarm(pose);
+        }
+        self.advance(dt, playing, burst, pose);
+        if !playing && self.store.is_empty() {
+            self.cold = true;
+        }
+    }
+
+    /// Runs for `prewarm` seconds in equal steps of at most 1/30 s, as Godot `preprocess`.
+    fn prewarm(&mut self, pose: &EmitterPose) {
+        self.cold = false;
+        let prewarm = self.desc.prewarm;
+        let steps = (prewarm * PREWARM_RATE).ceil();
+        for _ in 0..steps as u32 {
+            self.advance(prewarm / steps, true, 0, pose);
+        }
+    }
+
+    fn advance(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
         self.store.add_age(dt);
         let forces = self.forces(pose);
         self.store
@@ -209,3 +233,5 @@ impl EmitterState {
         }
     }
 }
+
+const PREWARM_RATE: f32 = 30.0;
