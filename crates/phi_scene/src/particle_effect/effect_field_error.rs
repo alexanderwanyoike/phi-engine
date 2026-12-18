@@ -70,6 +70,7 @@ impl de::Error for EffectFieldError {
     fn unknown_field(field: &str, expected: &'static [&'static str]) -> Self {
         let hint = match nearest_name(field, expected) {
             Some(name) => format!("Did you mean \"{name}\"?"),
+            None if expected.is_empty() => "Remove it.".to_owned(),
             None => format!("Use one of {}.", quoted(expected)),
         };
         Self {

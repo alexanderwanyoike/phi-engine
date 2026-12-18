@@ -2,19 +2,42 @@ use serde::Deserialize;
 
 /// How the renderer draws each particle of an emitter.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(from = "DrawForm")]
 pub enum ParticleDraw {
     #[default]
     Billboard,
     /// A quad with a length of `size + |velocity| * stretch` along the velocity.
     Velocity {
-        #[serde(default = "one")]
         stretch: f32,
     },
     Flat,
     Ribbon,
 }
 
+// serde ignores the other fields of a unit variant in a tagged enum, so each kind is a struct.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum DrawForm {
+    Billboard {},
+    Velocity {
+        #[serde(default = "one")]
+        stretch: f32,
+    },
+    Flat {},
+    Ribbon {},
+}
+
 fn one() -> f32 {
     1.0
+}
+
+impl From<DrawForm> for ParticleDraw {
+    fn from(form: DrawForm) -> Self {
+        match form {
+            DrawForm::Billboard {} => Self::Billboard,
+            DrawForm::Velocity { stretch } => Self::Velocity { stretch },
+            DrawForm::Flat {} => Self::Flat,
+            DrawForm::Ribbon {} => Self::Ribbon,
+        }
+    }
 }
