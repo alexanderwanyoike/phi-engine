@@ -26,6 +26,14 @@ struct ShadowView {
 @group(0) @binding(0)
 var<uniform> shadow_view: ShadowView;
 
+// Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
+@if(!shadow_depth)
+fn fog_amount(world_pos: vec3<f32>) -> f32 {
+    let cam_dist = length(scene.camera_pos.xyz - world_pos);
+    let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
+    return clamp(fog_t * scene.fog_color.a, 0.0, 1.0);
+}
+
 fn clip_from_world() -> mat4x4<f32> {
     @if(shadow_depth)
     return shadow_view.view_proj;
