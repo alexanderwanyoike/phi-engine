@@ -58,9 +58,15 @@ impl EmitterPath {
         let s = 1.0 - age / self.dt;
         let (previous, current) = (self.previous.transform, self.current.transform);
         let translation = previous.translation.lerp(current.translation, s);
-        // A transform with a scale of 0 has no rotation to blend.
+        // A transform with a scale of 0 has no rotation to blend. A blend from a transform to
+        // its mirror would take the scale through 0.
+        let (previous_sign, sign) = (
+            previous.matrix3.determinant().signum(),
+            current.matrix3.determinant().signum(),
+        );
         let transform = if previous.matrix3.determinant() == 0.0
             || current.matrix3.determinant() == 0.0
+            || previous_sign != sign
         {
             Affine3A::from_mat3_translation(current.matrix3.into(), translation.into())
         } else {
