@@ -33,12 +33,13 @@ git tag v0.4.0 origin/main
 git push origin v0.4.0
 ```
 
-The tag must be `v` and the version in `sdk/package.json`. The `check` job of the release workflow stops the release if:
+The tag must be `v` and the version in `sdk/package.json` and `Cargo.toml`. The `check` job of the release workflow stops the release if:
 
-- the tag does not agree with the version in `sdk/package.json`, or
+- the tag does not agree with the version in `sdk/package.json`,
+- the tag does not agree with the `[workspace.package]` version in `Cargo.toml`, or
 - the tagged commit is not on `main`.
 
-Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. Only the `publish` job has the `id-token: write` permission that trusted publishing needs. After the `publish` job passes, the `github-release` job makes the release page for the tag, with notes that list the merged PRs since the previous GitHub release. Only that job has the `contents: write` permission.
+Then the `check` job runs the checks of the TypeScript code, which include the SDK and the examples (`yarn format:check`, `yarn typecheck` and `yarn lint`). If all the checks pass, the `publish` job runs `npm publish` in `sdk/`. The `check` and `publish` jobs are reusable workflows, `release-checks.yml` and `publish-npm.yml`, that `release.yml` calls. npm checks the name of the calling workflow, so the trusted publisher names `release.yml`. The `publish` job in `release.yml` and the job in `publish-npm.yml` both need the `id-token: write` permission that trusted publishing needs. No other job has it. After the `publish` job passes, the `github-release` job makes the release page for the tag, with notes that list the merged PRs since the previous GitHub release. Only that job has the `contents: write` permission.
 
 npm adds a [provenance statement](https://docs.npmjs.com/generating-provenance-statements) to each version that a trusted publisher publishes from a public repository. You do not set `--provenance`.
 
