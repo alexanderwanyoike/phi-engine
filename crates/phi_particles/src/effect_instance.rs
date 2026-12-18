@@ -2,6 +2,7 @@ use glam::Affine3A;
 use phi_core::{Color, Entity};
 use phi_scene::{ParticleAction, ParticleDraw, ParticleDraws, ParticleEffect, ParticlesState};
 
+use crate::emitter_path::EmitterPath;
 use crate::emitter_pose::EmitterPose;
 use crate::{EmitterState, ParticleRng};
 
@@ -9,7 +10,8 @@ use crate::{EmitterState, ParticleRng};
 #[derive(Debug, Clone)]
 pub struct EffectInstance {
     emitters: Vec<EmitterState>,
-    pose: EmitterPose,
+    /// The pose at the last step, and `None` before the first step.
+    pose: Option<EmitterPose>,
 }
 
 impl EffectInstance {
@@ -21,7 +23,7 @@ impl EffectInstance {
                     EmitterState::new(desc.clone(), ParticleRng::hash(seed.wrapping_add(index)))
                 })
                 .collect(),
-            pose: EmitterPose::ORIGIN,
+            pose: None,
         }
     }
 
@@ -32,7 +34,7 @@ impl EffectInstance {
     /// The world transform of the entity at the last step. The positions of `local` particles
     /// are in this space.
     pub fn transform(&self) -> Affine3A {
-        self.pose.transform
+        self.pose.map_or(Affine3A::IDENTITY, |pose| pose.transform)
     }
 
     /// Clears first, then steps each emitter, and spawns the bursts of the actions last.
@@ -43,7 +45,8 @@ impl EffectInstance {
         actions: &[ParticleAction],
         pose: EmitterPose,
     ) {
-        self.pose = pose;
+        let path = EmitterPath::new(self.pose.unwrap_or(pose), pose, dt);
+        self.pose = Some(pose);
         let mut bursts = vec![0_u32; self.emitters.len()];
         for action in actions {
             match action {
@@ -61,7 +64,7 @@ impl EffectInstance {
             }
         }
         for (emitter, burst) in self.emitters.iter_mut().zip(bursts) {
-            emitter.step(dt, playing, burst, &pose);
+            emitter.step(dt, playing, burst, &path);
         }
     }
 
@@ -79,20 +82,23 @@ impl EffectInstance {
 
     /// Adds a draw for each emitter with live particles.
     pub(crate) fn write_draws(&self, entity: Entity, tint: Color, draws: &mut ParticleDraws) {
+        let Some(pose) = &self.pose else {
+            return;
+        };
         for (index, emitter) in (0_u16..).zip(&self.emitters) {
             if emitter.store().is_empty() {
                 continue;
             }
             let start = instance_index(&draws.instances);
-            emitter.write_instances(&self.pose, tint, &mut draws.instances);
+            emitter.write_instances(pose, tint, &mut draws.instances);
             let desc = emitter.desc();
             draws.draws.push(ParticleDraw {
                 entity,
                 emitter: index,
-                place: self.pose.place(),
+                place: pose.place(),
                 blend: desc.blend,
                 look: desc.look(),
-                quad: self.pose.quad_kind(desc.draw),
+                quad: pose.quad_kind(desc.draw),
                 flipbook: desc
                     .flipbook
                     .map(|flipbook| [flipbook.columns, flipbook.rows]),
