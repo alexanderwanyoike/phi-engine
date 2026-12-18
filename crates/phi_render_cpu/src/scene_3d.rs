@@ -132,9 +132,7 @@ impl Scene3d {
         }
         Ok(())
     }
-}
 
-impl Scene3d {
     /// The depth of the nearest opaque surface at a scene pixel, from 0 to 1, or infinity
     /// where no mesh draws.
     pub fn depth_at(&self, x: u32, y: u32) -> f32 {
