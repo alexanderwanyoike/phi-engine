@@ -5,8 +5,8 @@ use std::path::Path;
 use phi_core::{App, Color, Entity, Name, Tag, Transform2D, Vec2};
 use phi_input::InputPlugin;
 use phi_scene::{
-    Body, BodyKind, Collider2D, ColliderShape2D, Material3D, Mesh3D, MeshShape3D, PointLight,
-    ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D,
+    Body, BodyKind, CharacterBody, Collider2D, Collider3D, ColliderShape2D, Material3D, Mesh3D,
+    MeshShape3D, PointLight, ScenePlugin, ScriptAttachment, ScriptComponents, Sprite2D,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -428,4 +428,20 @@ fn scripts_see_that_a_tool_removed_a_collider() {
     run(&mut app);
 
     assert_eq!(x(&app, entity), -1.0);
+}
+
+#[test]
+fn scripts_get_a_2d_character_body_when_a_tool_swaps_the_collider_to_2d() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "CharacterReporter");
+    app.world.insert_component(entity, Collider3D::default());
+    app.world.insert_component(entity, CharacterBody::default());
+    run(&mut app);
+    assert_eq!(x(&app, entity), 3.0);
+
+    app.world.remove_component::<Collider3D>(entity);
+    app.world.insert_component(entity, Collider2D::default());
+    run(&mut app);
+
+    assert_eq!(x(&app, entity), 2.0);
 }
