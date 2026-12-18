@@ -63,8 +63,3 @@ impl ParticleApp {
             .emitters()[index]
     }
 }
-
-/// The live particles of the first emitter.
-pub fn count(app: &ParticleApp) -> usize {
-    app.emitter(0).store().len()
-}

@@ -2,8 +2,13 @@
 
 mod common;
 
-use common::{count, ParticleApp, STEP};
+use common::{ParticleApp, STEP};
 use serde_json::json;
+
+/// The live particles of the first emitter.
+fn count(app: &ParticleApp) -> usize {
+    app.emitter(0).store().len()
+}
 
 #[test]
 fn emitter_spawns_rate_particles_each_second() {
