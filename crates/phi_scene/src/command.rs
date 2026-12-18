@@ -631,6 +631,10 @@ pub fn apply_scene_command(
                 parent.map(Entity::from_u64),
                 keep,
             )?;
+            // The local transform under a new parent is a jump of the world pose.
+            if !keep_world {
+                crate::particles::reset_particle_paths(world, Entity::from_u64(id));
+            }
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetWorldPosition { id, position } => {
