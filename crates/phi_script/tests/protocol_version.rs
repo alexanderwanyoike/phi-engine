@@ -55,7 +55,7 @@ fn a_package_with_another_protocol_version_stops_the_scripts() {
         last_error(&app),
         format!(
             "The phi-engine package uses script protocol 999, but this phi ({version}) uses \
-             script protocol 36. Run `yarn add phi-engine@{version}` in the game folder, or \
+             script protocol 37. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
@@ -70,7 +70,7 @@ fn a_package_of_the_previous_protocol_stops_the_scripts() {
         last_error(&app),
         format!(
             "The phi-engine package uses script protocol 34, but this phi ({version}) uses \
-             script protocol 36. Run `yarn add phi-engine@{version}` in the game folder, or \
+             script protocol 37. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
@@ -85,7 +85,7 @@ fn a_package_without_a_protocol_version_stops_the_scripts() {
         last_error(&app),
         format!(
             "The phi-engine package sets no script protocol version, but this phi ({version}) \
-             uses script protocol 36. Run `yarn add phi-engine@{version}` in the game folder, or \
+             uses script protocol 37. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
@@ -100,7 +100,7 @@ fn rust_checks_the_protocol_version_before_the_first_step() {
         last_error(&app),
         format!(
             "The phi-engine package uses script protocol 999, but this phi ({version}) uses \
-             script protocol 36. Run `yarn add phi-engine@{version}` in the game folder, or \
+             script protocol 37. Run `yarn add phi-engine@{version}` in the game folder, or \
              update phi to the version of the package. Then start the game again."
         )
     );
