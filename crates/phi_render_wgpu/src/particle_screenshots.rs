@@ -166,6 +166,18 @@ fn pixels_in(
         .count()
 }
 
+/// The 8-bit sRGB channels of a linear colour.
+fn srgb8(color: phi_core::Color) -> [u8; 3] {
+    [color.r, color.g, color.b].map(|linear| {
+        let srgb = if linear <= 0.003_130_8 {
+            linear * 12.92
+        } else {
+            1.055 * linear.powf(1.0 / 2.4) - 0.055
+        };
+        (srgb * 255.0).round() as u8
+    })
+}
+
 /// In dense fog, far alpha sparks take the fog colour and far additive sparks fade to 0. The
 /// near sparks keep most of their colour.
 #[test]
@@ -182,16 +194,25 @@ fn particles_fade_into_fog() {
             // check.
             let (left, right) = (0..WIDTH / 2, WIDTH / 2..WIDTH);
             let (far, near) = (0..FAR_ROWS_END, FAR_ROWS_END..HEIGHT);
+            // The far alpha ring must also be there, in the fog colour on the sky.
+            let fog = srgb8(particle_scene::FOG);
+            let in_fog = |pixel: [u8; 4]| (0..3).all(|c| pixel[c].abs_diff(fog[c]) <= 40);
             let counts = [
                 pixels_in(image, (0..WIDTH, far.clone()), orange),
-                pixels_in(image, (right.clone(), far), blue),
+                pixels_in(image, (right.clone(), far.clone()), blue),
+                pixels_in(image, (left.clone(), far), in_fog),
                 pixels_in(image, (left, near.clone()), orange),
                 pixels_in(image, (right, near), blue),
             ];
-            let [far_orange, far_blue, near_orange, near_blue] = counts;
-            (far_orange > 0 || far_blue > 0 || near_orange < 30 || near_blue < 30).then(|| {
+            let [far_orange, far_blue, far_fog, near_orange, near_blue] = counts;
+            let failed = far_orange > 0
+                || far_blue > 0
+                || far_fog < 20
+                || near_orange < 30
+                || near_blue < 30;
+            failed.then(|| {
                 format!(
-                    "far: {far_orange} orange and {far_blue} blue pixels; \
+                    "far: {far_orange} orange, {far_blue} blue and {far_fog} fog pixels; \
                      near: {near_orange} orange and {near_blue} blue pixels"
                 )
             })
