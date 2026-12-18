@@ -33,7 +33,8 @@ pub(crate) struct ParticleBatchDraw {
     pub(crate) entity: Entity,
 }
 
-/// The particle draws of one view, far to near, with their uniforms in the same order.
+/// The particle draws of one view, with their uniforms in the same order. 3D draws go far to
+/// near, and 2D draws go in the sprite order.
 #[derive(Debug, Default)]
 pub(crate) struct ParticleBatch {
     pub(crate) draws: Vec<ParticleBatchDraw>,
