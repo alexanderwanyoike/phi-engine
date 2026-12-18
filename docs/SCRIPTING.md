@@ -577,11 +577,13 @@ An `EmitterPatch` has each field of an effect file except `name` and `emitting`,
 
 The getters read the state from the start of the current script phase. A call does not change them in the same phase. Each call sends one scene command, and an agent can do the same change with the `particles.*` RPC methods.
 
+TypeScript checks the names. `EffectPath` in `phi-engine/assets` gives the `.vfx` paths in `assets/` from `phi-names.d.ts`. `EmitterName<E>` in `phi-engine/particles` gives the emitter names of effect path `E`. `emitter(name)` takes only the emitter names of its effect, so a misspelt path or emitter name is a TypeScript error.
+
 Each call checks its values at once. An unknown option gives the nearest name, for example `ParticleEmitter.set does not know the option 'spred'. Did you mean 'spreadDegrees'?`. A value of the wrong form gives a TypeError, and a value out of range gives a RangeError. An unknown emitter name gives an error with the nearest name. Rust checks the patch again with the rules between fields, such as `image` with `shape`. A refused command gives a script error at the next step.
 
 #### Spawn an effect
 
-Give `particles` in an entity blueprint to spawn an entity that plays an effect. It has the fields of the `particles` of a scene file in camelCase: `effect` (needed), `playing`, `seed`, `tint`, `despawnWhenDone` and `emitters`, with an `EmitterPatch` for each emitter name. With `despawnWhenDone: true`, the entity despawns when the effect finishes, so a hit or a death takes one call:
+Give `particles` in an entity blueprint to spawn an entity that plays an effect. It has the fields of the `particles` of a scene file in camelCase: `effect` (needed), `playing`, `seed`, `tint`, `despawnWhenDone` and `emitters`, with an `EmitterPatch` for each emitter name of the effect. With `despawnWhenDone: true`, the entity despawns when the effect finishes, so a hit or a death takes one call:
 
 ```ts
 this.scene.spawn({
@@ -818,7 +820,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names and the bone names of animated models. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names, the bone names of animated models and the emitter names of effects. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -861,11 +863,16 @@ declare module "phi-engine/game" {
       | "assets/images/hero.png";
     sounds:
       | "assets/sounds/step.wav";
+    effects:
+      | "assets/effects/wraith-ink.vfx";
     clips: {
       "assets/models/hero.glb": "Idle" | "Walk";
     };
     bones: {
       "assets/models/hero.glb": "Armature" | "Hips" | "Spine" | "Head";
+    };
+    emitters: {
+      "assets/effects/wraith-ink.vfx": "plume" | "trail";
     };
   }
 }
@@ -877,7 +884,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi reads each effect with the effect loader, so a saved `.vfx` with a new emitter updates the map. An effect file that does not load keeps the last valid names file, and the error gives the file and the JSON path. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
