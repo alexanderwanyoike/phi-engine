@@ -23,7 +23,7 @@ Merge the feature branch into `dev` with a PR, as for all changes to `dev`.
 
 ### 2. Merge `dev` into `main`
 
-Open a release PR from `dev` to `main`. CI also does a release build for this PR, and runs `npm publish --dry-run` in `sdk/`. CI also runs the release dry run (`release-dry-run.yml`). It builds the engine files one time and builds `phi` with them, with dist, on each release target. It then checks the archives against `sha256.sum`. A PR that changes the release files (`dist-workspace.toml` or the release workflows, for example) also runs the dry run. `dist-workspace.toml` holds the dist settings. The dry run fails if npm already has the version in `sdk/package.json`. Merge the PR with a merge commit.
+Open a release PR from `dev` to `main`. CI also does a release build for this PR, and runs `npm publish --dry-run` in `sdk/`. The npm dry run fails if npm already has the version in `sdk/package.json`. CI also runs the release dry run (`release-dry-run.yml`). It builds the engine files one time and builds `phi` with them, with dist, on each release target. It then checks the archives against `sha256.sum`. A PR that changes the release files (`dist-workspace.toml` or the release workflows, for example) also runs the dry run. `dist-workspace.toml` holds the dist settings. Merge the PR with a merge commit.
 
 ### 3. Tag the merge commit
 
