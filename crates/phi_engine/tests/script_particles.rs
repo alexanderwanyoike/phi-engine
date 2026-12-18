@@ -207,3 +207,11 @@ fn a_script_bursts_tints_and_clears_an_effect() {
     assert_eq!(script_error(&app), None);
     assert_eq!(counts(&app, "Hit"), vec![0]);
 }
+
+#[test]
+fn wrong_particles_calls_throw_at_the_call() {
+    let mut app = start(&[("Wraith", WRAITH_INK, &["CallErrors"])]);
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    assert!(particles(&app, "Wraith").emitters.is_empty());
+}
