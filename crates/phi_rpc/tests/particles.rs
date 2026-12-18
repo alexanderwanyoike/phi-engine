@@ -13,6 +13,8 @@ use phi_scene::{
 use serde_json::{json, Value};
 
 const SPARKS: &str = "assets/effects/sparks.vfx";
+const SMOKE: &str = "assets/effects/smoke.vfx";
+const BROKEN: &str = "assets/effects/broken.vfx";
 
 /// An app with the effect `SPARKS` in its asset store and one empty entity.
 struct ParticleRpc {
@@ -31,9 +33,12 @@ impl ParticleRpc {
         reader
             .insert(SPARKS, effect.to_string().into_bytes())
             .unwrap();
+        reader
+            .insert(BROKEN, br#"{ "emitters": [{ "name": "x" }] }"#.to_vec())
+            .unwrap();
         let smoke = json!({ "emitters": [{ "name": "puffs", "lifetime": 2 }] });
         reader
-            .insert("assets/effects/smoke.vfx", smoke.to_string().into_bytes())
+            .insert(SMOKE, smoke.to_string().into_bytes())
             .unwrap();
         let mut app = App::new();
         app.insert_resource(AssetServer::new(reader))
@@ -329,15 +334,9 @@ fn a_new_effect_drops_the_emitter_values_of_the_old_one() {
     test.call("particles.set", json!({ "id": id, "effect": SPARKS }))
         .unwrap();
     assert_eq!(test.exported()["emitters"]["sparks"]["rate"], 20.0);
-    test.call(
-        "particles.set",
-        json!({ "id": id, "effect": "assets/effects/smoke.vfx" }),
-    )
-    .unwrap();
-    assert_eq!(
-        test.exported(),
-        json!({ "effect": "assets/effects/smoke.vfx" })
-    );
+    test.call("particles.set", json!({ "id": id, "effect": SMOKE }))
+        .unwrap();
+    assert_eq!(test.exported(), json!({ "effect": SMOKE }));
 }
 
 #[test]
@@ -410,5 +409,50 @@ fn particles_state_needs_particles_on_the_entity() {
     assert_eq!(
         message,
         format!("The entity {id} has no Particles. Give an effect with particles.set.")
+    );
+}
+
+#[test]
+fn particles_effects_lists_each_effect_with_its_state_and_users() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let refused = test.refuse("particles.set", json!({ "id": id, "effect": BROKEN }));
+    assert!(
+        refused.0.contains("missing field `lifetime`"),
+        "{}",
+        refused.0
+    );
+    test.app
+        .world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .load::<phi_scene::ParticleEffect>(SMOKE)
+        .unwrap();
+    let listing = test.call("particles.effects", json!({}));
+    assert_eq!(
+        listing,
+        Ok(json!({ "effects": [
+            {
+                "path": BROKEN,
+                "state": "failed",
+                "emitters": [],
+                "users": [],
+                "error": refused.0
+            },
+            {
+                "path": SMOKE,
+                "state": "loading",
+                "emitters": [],
+                "users": [],
+                "error": null
+            },
+            {
+                "path": SPARKS,
+                "state": "ready",
+                "emitters": ["sparks", "trail"],
+                "users": [id],
+                "error": null
+            }
+        ] }))
     );
 }
