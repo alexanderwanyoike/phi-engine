@@ -44,7 +44,7 @@ Phi is in early development. This page compares the planned engine with the curr
 - Materials do not have normal maps or metallic and roughness maps.
 - A font file in `phi.toml` works on the desktop, but a browser game with a font file does not start.
 - There is no setting for the screen resolution. Fullscreen uses the current mode of the display.
-- Scripts see the changes that other tools make to transforms. For other engine data, such as sprites and colliders, the script copy keeps its own values until a script changes them. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give the rules.
+- Scripts see the changes that other tools make to transforms, sprites, meshes, lights, texture cameras and view layers. For bodies, colliders and character bodies, the script copy keeps its own values until a script changes them. The [scripting notes](https://github.com/alexanderwanyoike/phi-engine/blob/main/docs/SCRIPTING.md#changes-from-other-tools) give the rules.
 - If a script step fails, Phi sends again only its spawn, parent, move, destroy, entity value and interface changes. All other commands from that step are lost, such as scene changes, impulses, sounds and animation commands.
 - We measured script speed with Lampwarden, which has 174 entities at the start and about 200 during play. We did not measure larger games.
 
