@@ -151,6 +151,54 @@ fn particles_in_3d_texture_view() {
     );
 }
 
+/// The far sparks are in the rows above `FAR_ROWS_END`, and the near sparks below it.
+const FAR_ROWS_END: u32 = 50;
+
+/// The number of pixels in the given columns and rows that pass `test`.
+fn pixels_in(
+    image: &RgbaImage,
+    (columns, rows): (std::ops::Range<u32>, std::ops::Range<u32>),
+    test: impl Fn([u8; 4]) -> bool,
+) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, y, pixel)| columns.contains(x) && rows.contains(y) && test(pixel.0))
+        .count()
+}
+
+/// In dense fog, far alpha sparks take the fog colour and far additive sparks fade to 0. The
+/// near sparks keep most of their colour.
+#[test]
+fn particles_fade_into_fog() {
+    compare_cases(
+        &[("particles-fog", particle_scene::fog_sparks())],
+        |_, image| {
+            let orange = |[r, _, b, _]: [u8; 4]| r > 150 && u16::from(r) > u16::from(b) + 80;
+            // Standard tone maps the near cyan sparks over the fog to near white, so the
+            // check asks only for a bright blue channel.
+            let blue = |[_, _, b, _]: [u8; 4]| b > 200;
+            // The alpha sparks are on the left and the additive sparks on the right. The far
+            // alpha sparks take the grey fog colour, so only the right side has the far blue
+            // check.
+            let (left, right) = (0..WIDTH / 2, WIDTH / 2..WIDTH);
+            let (far, near) = (0..FAR_ROWS_END, FAR_ROWS_END..HEIGHT);
+            let counts = [
+                pixels_in(image, (0..WIDTH, far.clone()), orange),
+                pixels_in(image, (right.clone(), far), blue),
+                pixels_in(image, (left, near.clone()), orange),
+                pixels_in(image, (right, near), blue),
+            ];
+            let [far_orange, far_blue, near_orange, near_blue] = counts;
+            (far_orange > 0 || far_blue > 0 || near_orange < 30 || near_blue < 30).then(|| {
+                format!(
+                    "far: {far_orange} orange and {far_blue} blue pixels; \
+                     near: {near_orange} orange and {near_blue} blue pixels"
+                )
+            })
+        },
+    );
+}
+
 #[test]
 fn a_camera_draws_only_the_particles_on_its_view_layers() {
     compare_cases(

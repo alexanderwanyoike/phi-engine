@@ -267,6 +267,34 @@ pub fn texture_view_sparks() -> FrameDesc {
     scene.frame(1)
 }
 
+/// The fog colour of `fog_sparks`.
+pub const FOG: Color = Color::rgba(0.3, 0.28, 0.35, 1.0);
+
+/// Near the camera, alpha sparks on the left and additive sparks on the right. Far from the
+/// camera and higher in the image, the same two effects at a larger scale. The scene has a
+/// dense fog.
+pub fn fog_sparks() -> FrameDesc {
+    let alpha = "assets/effects/alpha.vfx";
+    let add = "assets/effects/add.vfx";
+    let mut scene = ParticleScene::new(&[
+        (
+            alpha,
+            ring(json!({ "shape": "circle", "blend": "alpha" }), SMOKE_ORANGE),
+        ),
+        (add, ring(json!({ "shape": "circle" }), CYAN)),
+    ]);
+    let environment = scene.app.world.get_resource_mut::<Environment>().unwrap();
+    environment.fog_color = FOG;
+    environment.fog_density = 0.15;
+    let near = |x| Transform3D::from_xyz(x, 0.3, 2.5).with_uniform_scale(0.5);
+    let far = |x| Transform3D::from_xyz(x, 10.0, -30.0).with_uniform_scale(3.0);
+    scene.effect(alpha, near(-0.8));
+    scene.effect(add, near(0.8));
+    scene.effect(alpha, far(-10.0));
+    scene.effect(add, far(10.0));
+    scene.frame(1)
+}
+
 /// A white star with a soft edge on a clear background.
 fn spark_png() -> Vec<u8> {
     let size = 32;
