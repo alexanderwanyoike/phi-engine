@@ -222,15 +222,21 @@ impl SpritePass {
         draw: SpriteDraw<'_>,
         particles: DrawParticles<'_>,
     ) {
+        // A particle draw binds its own instance buffer at slot 0.
+        let mut instances_bound = false;
         for item in &batch.items {
             let run = match item {
                 SpriteItem::Sprites(run) => run,
                 SpriteItem::Particles(index) => {
                     particles(rpass, draw.camera, *index);
+                    instances_bound = false;
                     continue;
                 }
             };
-            rpass.set_vertex_buffer(0, draw.instances.slice(..));
+            if !instances_bound {
+                rpass.set_vertex_buffer(0, draw.instances.slice(..));
+                instances_bound = true;
+            }
             match run.kind {
                 SpriteKind::Shape => {
                     rpass.set_pipeline(draw.pipelines.shapes.for_samples(draw.samples))
