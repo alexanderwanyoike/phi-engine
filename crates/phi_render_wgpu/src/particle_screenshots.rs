@@ -110,18 +110,28 @@ fn cyan_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
 fn particles_hide_behind_an_opaque_wall_and_show_in_front_of_it() {
     compare_cases(
         &[("particles-wall", particle_scene::wall_sparks())],
-        |_, image| {
-            let hidden = cyan_pixels(image, 0..166);
-            let past_the_edge = cyan_pixels(image, 176..WIDTH);
-            let front = bright_pixels(image, 0..172);
-            (hidden > 0 || past_the_edge < 10 || front < 50).then(|| {
-                format!(
-                    "cyan pixels: {hidden} on the wall and {past_the_edge} past its edge; \
-                     bright pixels in front: {front}"
-                )
-            })
-        },
+        wall_hides_sparks,
     );
+}
+
+#[test]
+fn particles_hide_behind_an_opaque_wall_on_basic() {
+    compare_basic(
+        &[("particles-wall", particle_scene::wall_sparks())],
+        wall_hides_sparks,
+    );
+}
+
+fn wall_hides_sparks(_: &str, image: &RgbaImage) -> Option<String> {
+    let hidden = cyan_pixels(image, 0..166);
+    let past_the_edge = cyan_pixels(image, 176..WIDTH);
+    let front = bright_pixels(image, 0..172);
+    (hidden > 0 || past_the_edge < 10 || front < 50).then(|| {
+        format!(
+            "cyan pixels: {hidden} on the wall and {past_the_edge} past its edge; \
+             bright pixels in front: {front}"
+        )
+    })
 }
 
 /// The number of pixels in the given columns with the orange of the sparks and no blue of the
