@@ -325,8 +325,10 @@ impl EntityNode {
             world.insert_component(entity, character);
         }
         if let Some(particles) = &self.particles {
-            let effect = meshes.effect(&particles.effect);
-            world.insert_component(entity, particles.to_component(effect, images));
+            let mut particles = particles.to_component(meshes.effect(&particles.effect), images);
+            // The seed comes at the spawn, so the time when an effect loads cannot change it.
+            particles.take_seed(world.resource_or_default::<crate::ParticleSeeds>());
+            world.insert_component(entity, particles);
         }
         if !self.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(self.scripts.clone()));

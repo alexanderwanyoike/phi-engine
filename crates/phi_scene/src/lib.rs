@@ -62,6 +62,7 @@ mod model_report;
 mod particle_action;
 mod particle_draws;
 mod particle_effect;
+mod particle_seeds;
 mod particles;
 mod particles_file;
 mod particles_state;
@@ -190,6 +191,7 @@ pub use particle_effect::{
     ParticleCurve, ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient,
     ParticleRange, ParticleShape, ParticleSpace,
 };
+pub use particle_seeds::ParticleSeeds;
 pub use particles::{patched_emitters, Particles};
 pub use particles_file::ParticlesFile;
 pub use particles_state::ParticlesState;

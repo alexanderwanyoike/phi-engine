@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, Handle};
 use phi_core::{Color, Entity, Name, World};
 
-use crate::{descendants, EmitterDesc, EmitterPatch, ParticleAction, ParticleEffect};
+use crate::{
+    descendants, EmitterDesc, EmitterPatch, ParticleAction, ParticleEffect, ParticleSeeds,
+};
 
 /// Plays an effect file on its entity. `phi_particles` simulates the particles.
 #[derive(Debug, Clone, PartialEq)]
@@ -11,7 +13,7 @@ pub struct Particles {
     pub effect: Handle<ParticleEffect>,
     /// An effect that does not play spawns no particles, and its live particles age.
     pub playing: bool,
-    /// With no seed, Phi gives the next seed in the order of the entities.
+    /// With no seed, the effect takes the next value of `ParticleSeeds`.
     pub seed: Option<u32>,
     /// Multiplies the colour of each particle.
     pub tint: Color,
@@ -23,6 +25,8 @@ pub struct Particles {
     actions: Vec<ParticleAction>,
     /// Set by a teleport, so that `phi_particles` spawns no particles along the jump.
     path_reset: bool,
+    /// The seed from `ParticleSeeds` when `seed` is `None`. Export does not write it.
+    default_seed: Option<u32>,
 }
 
 impl Particles {
@@ -36,6 +40,7 @@ impl Particles {
             emitters: BTreeMap::new(),
             actions: Vec::new(),
             path_reset: false,
+            default_seed: None,
         }
     }
 
@@ -48,6 +53,15 @@ impl Particles {
 
     pub fn clear(&mut self) {
         self.actions.push(ParticleAction::Clear);
+    }
+
+    /// The given seed, or else the default seed. The first call with no seed takes the next
+    /// value of `seeds`, and later calls give the same value.
+    pub fn take_seed(&mut self, seeds: &mut ParticleSeeds) -> u32 {
+        match self.seed {
+            Some(seed) => seed,
+            None => *self.default_seed.get_or_insert_with(|| seeds.take()),
+        }
     }
 
     /// Gives the actions since the last call, in their order.
