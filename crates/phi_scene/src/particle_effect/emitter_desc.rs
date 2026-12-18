@@ -126,7 +126,7 @@ impl EmitterDesc {
         at_least(&at("rate"), self.rate, 0.0)?;
         at_least(&at("rate_per_unit"), self.rate_per_unit, 0.0)?;
         for (index, burst) in self.bursts.iter().enumerate() {
-            burst.check(&item(&at("bursts"), index), self.max)?;
+            burst.check(&item(&at("bursts"), index), self.max, self.duration)?;
         }
         if let Some(duration) = self.duration {
             more_than(&at("duration"), duration, 0.0)?;
