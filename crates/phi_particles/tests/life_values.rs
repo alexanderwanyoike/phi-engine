@@ -57,3 +57,21 @@ fn tint_multiplies_the_color() {
     app.step(1, STEP);
     assert_eq!(instance(&app).color, [1.0, 0.5, 1.0, 0.25]);
 }
+
+#[test]
+fn rotation_starts_in_its_range() {
+    let mut app = one_particle(json!({ "rotation_degrees": [90, 90] }));
+    app.step(1, STEP);
+    assert_eq!(instance(&app).axis_rotation[3], 90_f32.to_radians());
+}
+
+#[test]
+fn spin_turns_a_particle_by_its_curve() {
+    // The spin at step k is 64 (1 - k / 64) degrees each second, for 1/64 s. After 32 steps
+    // the sum is 32 - 32 * 33 / 128 = 23.75 degrees.
+    let mut app = one_particle(json!({
+        "spin_degrees": { "start": 64, "curve": [[0, 1], [1, 0]] },
+    }));
+    app.step(32, STEP);
+    assert_eq!(instance(&app).axis_rotation[3], 23.75_f32.to_radians());
+}
