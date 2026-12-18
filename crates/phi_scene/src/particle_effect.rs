@@ -22,6 +22,7 @@ mod particle_space;
 use std::collections::BTreeMap;
 
 use phi_asset::{AssetError, AssetPath, Handle};
+use phi_core::Color;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -46,6 +47,15 @@ use effect_value::EffectValue;
 use field_checks::{field, item};
 
 const MAX_EMITTERS: usize = 16;
+
+/// Reads a colour `[r, g, b, a]` with the checks of a gradient colour in an effect file.
+pub(crate) fn read_color(value: &Value) -> Result<Color, EffectFieldError> {
+    let [r, g, b, a]: [f32; 4] = serde_path_to_error::deserialize(EffectValue(value))
+        .map_err(|error| error.inner().clone().at(error.path()))?;
+    let color = Color::rgba(r, g, b, a);
+    ParticleGradient::constant(color).check("")?;
+    Ok(color)
+}
 
 /// A loaded `.vfx` file with the named emitters of one effect.
 #[derive(Debug, Clone, PartialEq, Deserialize)]

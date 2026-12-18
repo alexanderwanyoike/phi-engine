@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use phi_asset::{AssetPath, AssetServer, Handle};
 use phi_core::Color;
-use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{de, de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
+use crate::particle_effect::read_color;
 use crate::prefab_component_override::RootPropertyError;
 use crate::prepared_images::PreparedImages;
 use crate::{EffectPath, EmitterPatch, ParticleEffect, Particles, SceneError};
@@ -158,8 +159,7 @@ fn write_rgba<S: Serializer>(color: &Color, serializer: S) -> Result<S::Ok, S::E
 }
 
 fn read_rgba<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
-    let [r, g, b, a] = <[f32; 4]>::deserialize(deserializer)?;
-    Ok(Color::rgba(r, g, b, a))
+    read_color(&Value::deserialize(deserializer)?).map_err(de::Error::custom)
 }
 
 fn read_prop<T: DeserializeOwned>(name: &str, value: &Value) -> Result<T, RootPropertyError> {
