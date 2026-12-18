@@ -98,3 +98,13 @@ fn an_emitter_that_does_not_emit_cannot_spawn_again() {
     };
     assert!(app_state.finished);
 }
+
+#[test]
+fn an_effect_with_despawn_when_done_despawns_its_entity_when_it_finishes() {
+    let mut app = app(json!({ "duration": 0.25 }));
+    particles(&mut app).despawn_when_done = true;
+    app.step(24, STEP);
+    assert!(app.app.world.is_alive(app.entity));
+    app.step(8, STEP);
+    assert!(!app.app.world.is_alive(app.entity));
+}
