@@ -196,3 +196,45 @@ fn particles_decayed_streak_on_basic() {
         decayed_dot,
     );
 }
+
+/// Each particle shows the colour of its own cell at its centre. The 2D camera shows 3 units
+/// above and below its centre.
+fn each_cell_shows(_: &str, image: &RgbaImage) -> Option<String> {
+    let pixels_per_unit = HEIGHT as f32 / 6.0;
+    let wrong: Vec<String> = particle_scene::CELL_COLORS
+        .iter()
+        .enumerate()
+        .filter_map(|(frame, color)| {
+            let x = WIDTH as f32 / 2.0 + particle_scene::cell_x(frame) * pixels_per_unit;
+            let pixel = image.get_pixel(x as u32, HEIGHT / 2).0;
+            let matches = color
+                .iter()
+                .zip(pixel)
+                .all(|(&want, got)| if want > 0 { got > 150 } else { got < 80 });
+            (!matches).then(|| format!("frame {frame} shows {pixel:?}"))
+        })
+        .collect();
+    (!wrong.is_empty()).then(|| wrong.join(", "))
+}
+
+#[test]
+fn particles_2d_flipbook_cells() {
+    compare_cases(
+        &[(
+            "particles-2d-flipbook-cells",
+            particle_scene::flipbook_cells(),
+        )],
+        each_cell_shows,
+    );
+}
+
+#[test]
+fn particles_2d_flipbook_cells_on_basic() {
+    compare_basic(
+        &[(
+            "particles-2d-flipbook-cells",
+            particle_scene::flipbook_cells(),
+        )],
+        each_cell_shows,
+    );
+}

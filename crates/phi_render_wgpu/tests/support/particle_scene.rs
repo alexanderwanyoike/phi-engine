@@ -20,13 +20,15 @@ use serde_json::{json, Value};
 const SPARK: &str = "assets/images/spark.png";
 const SMOKE: &str = "assets/images/smoke.png";
 const CHECKER: &str = "assets/images/checker.png";
+const CELLS: &str = "assets/images/cells.png";
 /// The path of an image and the function that makes its PNG bytes.
 type TestImage = (&'static str, fn() -> Vec<u8>);
 /// The images that each scene loads.
-const IMAGES: [TestImage; 3] = [
+const IMAGES: [TestImage; 4] = [
     (SPARK, spark_png),
     (SMOKE, smoke_png),
     (CHECKER, checker_png),
+    (CELLS, cells_png),
 ];
 const STEP: f32 = 1.0 / 64.0;
 
@@ -505,6 +507,46 @@ pub fn decayed_streak() -> FrameDesc {
     scene.frame(STREAK_STEPS)
 }
 
+/// The colours of the cells of `cells_png`, frame by frame.
+pub const CELL_COLORS: [[u8; 3]; 6] = [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+    [0, 255, 255],
+    [255, 0, 255],
+];
+
+/// The 2D x position of the particle that shows the given frame in `flipbook_cells`.
+pub fn cell_x(frame: usize) -> f32 {
+    -4.0 + 1.6 * frame as f32
+}
+
+/// In 2D, a row of six still particles that show the frames 0 to 5 of a flipbook of 3 columns
+/// and 2 rows, from left to right.
+pub fn flipbook_cells() -> FrameDesc {
+    let paths: Vec<String> = (0..6)
+        .map(|frame| format!("assets/effects/cell{frame}.vfx"))
+        .collect();
+    let effects: Vec<(&str, Value)> = paths
+        .iter()
+        .enumerate()
+        .map(|(frame, path)| {
+            let effect = json!({ "emitters": [{
+                "name": "cell", "lifetime": 100, "bursts": [{ "time": 0, "count": 1 }],
+                "size": 1.2, "image": CELLS, "filter": "pixelated", "blend": "alpha",
+                "flipbook": { "columns": 3, "rows": 2, "start_frame": frame },
+            }] });
+            (path.as_str(), effect)
+        })
+        .collect();
+    let mut scene = ParticleScene::new_2d(&effects);
+    for (frame, path) in paths.iter().enumerate() {
+        scene.effect(path, Transform2D::from_xy(cell_x(frame), 0.0));
+    }
+    scene.frame(1)
+}
+
 /// In 2D, orange streaks on the left that move along +x, and a smoke column on the right.
 pub fn flipbook_and_streaks_2d() -> FrameDesc {
     let streak = "assets/effects/streaks.vfx";
@@ -540,6 +582,15 @@ fn smoke_png() -> Vec<u8> {
         let alpha = ((1.0 - (dx * dx + dy * dy).sqrt() / radius) * 2.0).clamp(0.0, 1.0);
         let [r, g, b] = COLORS[frame];
         Rgba([r, g, b, (alpha * 255.0).round() as u8])
+    });
+    png_bytes(&image)
+}
+
+/// A flipbook of 3 by 2 frames of one texel each, in the colours of `CELL_COLORS`.
+fn cells_png() -> Vec<u8> {
+    let image = RgbaImage::from_fn(3, 2, |x, y| {
+        let [r, g, b] = CELL_COLORS[(y * 3 + x) as usize];
+        Rgba([r, g, b, 255])
     });
     png_bytes(&image)
 }
