@@ -257,6 +257,17 @@ const physicsParts: Partial<
 };
 
 /**
+ * Rust has one character body for 2D and 3D, and the SDK class follows the collider. So a tool
+ * that changes only the collider dimension also changes the class of the character body.
+ */
+function characterClassIsOld(entity: RuntimeEntity): boolean {
+  const { characterBody, collider2d } = entity[engineData];
+  return (
+    characterBody !== null && characterBody instanceof CharacterBody2D !== (collider2d !== null)
+  );
+}
+
+/**
  * Gives the entity the physics values of the keys from Rust. A part that the SDK refuses keeps
  * the script value, and its error goes in `refused`. Returns the keys that the entity got.
  */
@@ -277,6 +288,9 @@ export function applyPhysicsChanges(
         `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`,
       );
     }
+  }
+  if (!applied.includes('character_body') && characterClassIsOld(entity)) {
+    applied.push(...applyPhysicsChanges(entity, wire, ['character_body'], refused));
   }
   return applied;
 }
