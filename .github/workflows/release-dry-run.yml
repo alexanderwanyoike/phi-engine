@@ -19,8 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dist
+        shell: bash
         run: |
           version="$(sed -n 's/^cargo-dist-version = "\(.*\)"$/\1/p' dist-workspace.toml)"
+          if [ -z "$version" ]; then
+            echo "::error::dist-workspace.toml has no cargo-dist-version."
+            exit 1
+          fi
           curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/axodotdev/cargo-dist/releases/download/v$version/cargo-dist-installer.sh" | sh
       - uses: actions/upload-artifact@v4
         with:
