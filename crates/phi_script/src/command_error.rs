@@ -11,7 +11,7 @@ use crate::ui_command_error::UiCommandError;
 #[derive(Debug, Error)]
 pub enum CommandError {
     #[error("invalid {op} command: {source}")]
-    AnimationPayload {
+    Payload {
         op: &'static str,
         #[source]
         source: serde_json::Error,
