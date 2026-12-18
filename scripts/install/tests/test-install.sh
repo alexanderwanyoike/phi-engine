@@ -46,10 +46,16 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 
-install_dir="$work/home/.phi/bin"
+# Each install runs in a home folder in $work, so the tests never change the real shell config.
+home="$work/home"
+install_dir="$home/.phi/bin"
+install_shell=/bin/sh
+download_url="http://127.0.0.1:$port"
 run_install() {
   set +e
-  PHI_DOWNLOAD_URL="${1:-http://127.0.0.1:$port}" PHI_INSTALL_DIR="$install_dir" sh "$work/staged/install.sh" > "$work/out.txt" 2>&1
+  env -u ZDOTDIR -u XDG_CONFIG_HOME HOME="$home" SHELL="$install_shell" \
+    PHI_DOWNLOAD_URL="$download_url" PHI_INSTALL_DIR="$install_dir" \
+    sh "$work/staged/install.sh" "$@" > "$work/out.txt" 2>&1
   status=$?
   set -e
 }
@@ -86,7 +92,9 @@ check grep -q "sha256.sum has no line for $archive" "$work/out.txt"
 write_checksums
 
 description='an HTTP address that is not the local server stops the install'
-run_install 'http://localhost:@example.com'
+download_url='http://localhost:@example.com'
+run_install
+download_url="http://127.0.0.1:$port"
 check test "$status" = 1
 check grep -q 'The download address must use HTTPS' "$work/out.txt"
 
@@ -107,7 +115,7 @@ for tool in uname ldd head awk curl mktemp rm mkdir tar gzip find cp mv chmod cu
   if command -v "$tool" >/dev/null 2>&1; then ln -sf "$(command -v "$tool")" "$work/tools/$tool"; fi
 done
 set +e
-PATH="$work/tools" PHI_DOWNLOAD_URL="http://127.0.0.1:$port" PHI_INSTALL_DIR="$install_dir" "$(command -v sh)" "$work/staged/install.sh" > "$work/out.txt" 2>&1
+PATH="$work/tools" HOME="$home" SHELL="$install_shell" PHI_DOWNLOAD_URL="http://127.0.0.1:$port" PHI_INSTALL_DIR="$install_dir" "$(command -v sh)" "$work/staged/install.sh" > "$work/out.txt" 2>&1
 status=$?
 set -e
 check test "$status" = 1
