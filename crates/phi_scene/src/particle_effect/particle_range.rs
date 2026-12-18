@@ -1,0 +1,38 @@
+use serde::Deserialize;
+
+/// A value that each particle picks at random from `min` to `max`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
+#[serde(from = "RangeForm")]
+pub struct ParticleRange {
+    pub min: f32,
+    pub max: f32,
+}
+
+impl ParticleRange {
+    pub const fn new(min: f32, max: f32) -> Self {
+        Self { min, max }
+    }
+
+    pub const fn constant(value: f32) -> Self {
+        Self::new(value, value)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "needs a number or [min, max], such as [1.5, 2.5]."
+)]
+enum RangeForm {
+    One(f32),
+    Two(f32, f32),
+}
+
+impl From<RangeForm> for ParticleRange {
+    fn from(form: RangeForm) -> Self {
+        match form {
+            RangeForm::One(value) => Self::constant(value),
+            RangeForm::Two(min, max) => Self::new(min, max),
+        }
+    }
+}

@@ -172,7 +172,11 @@ pub use model_report::{
     ModelBoneReport, ModelClipReport, ModelInterpolationReport, ModelMeshReport, ModelReport,
     ModelRootMotionReport, ModelSceneReport, ModelSkinReport,
 };
-pub use particle_effect::{EffectFieldError, EmitterDesc, ParticleEffect};
+pub use particle_effect::{
+    EffectFieldError, EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst,
+    ParticleCurve, ParticleDraw, ParticleEffect, ParticleFlipbook, ParticleGradient, ParticleRange,
+    ParticleShape, ParticleSpace,
+};
 pub use phi_asset::{ProjectPath, ProjectPathError};
 pub use physics::validate_collider_shape_3d;
 pub use physics::{

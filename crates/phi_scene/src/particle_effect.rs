@@ -1,13 +1,36 @@
 mod effect_field_error;
 mod effect_value;
+mod effect_vector;
+mod emission_shape;
 mod emitter_desc;
+mod life_value;
 mod nearest_name;
+mod particle_blend;
+mod particle_burst;
+mod particle_curve;
+mod particle_draw;
+mod particle_flipbook;
+mod particle_gradient;
+mod particle_range;
+mod particle_shape;
+mod particle_space;
 
 use serde::Deserialize;
 use serde_json::Value;
 
 pub use effect_field_error::EffectFieldError;
+pub use emission_shape::EmissionShape;
 pub use emitter_desc::EmitterDesc;
+pub use life_value::LifeValue;
+pub use particle_blend::ParticleBlend;
+pub use particle_burst::ParticleBurst;
+pub use particle_curve::ParticleCurve;
+pub use particle_draw::ParticleDraw;
+pub use particle_flipbook::ParticleFlipbook;
+pub use particle_gradient::ParticleGradient;
+pub use particle_range::ParticleRange;
+pub use particle_shape::ParticleShape;
+pub use particle_space::ParticleSpace;
 
 use effect_value::EffectValue;
 

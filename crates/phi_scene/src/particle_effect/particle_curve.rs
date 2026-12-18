@@ -1,0 +1,31 @@
+use serde::Deserialize;
+
+/// A value over the life of a particle: `(t, value)` keys with a linear blend, `t` from 0 at
+/// birth to 1 at death.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(from = "CurveForm")]
+pub struct ParticleCurve {
+    pub keys: Vec<(f32, f32)>,
+}
+
+impl ParticleCurve {
+    pub fn new(keys: Vec<(f32, f32)>) -> Self {
+        Self { keys }
+    }
+}
+
+// An untagged form makes serde give the one message below for each wrong form.
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "needs a list of [t, value] keys, such as [[0, 1], [1, 0]]."
+)]
+enum CurveForm {
+    Keys(Vec<(f32, f32)>),
+}
+
+impl From<CurveForm> for ParticleCurve {
+    fn from(CurveForm::Keys(keys): CurveForm) -> Self {
+        Self::new(keys)
+    }
+}
