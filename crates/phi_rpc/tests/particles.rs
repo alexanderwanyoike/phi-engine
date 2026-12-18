@@ -488,3 +488,21 @@ fn particles_set_on_a_despawned_entity_loads_no_effect() {
         None
     );
 }
+
+#[test]
+fn a_refused_emitter_patch_loads_no_image() {
+    let mut test = ParticleRpc::with_sparks();
+    let id = test.id();
+    let image = "assets/images/dot.png";
+    let (message, code) = test.refuse(
+        "particles.set_emitter",
+        json!({ "id": id, "emitter": "sparks", "set": { "image": image, "shape": "circle" } }),
+    );
+    assert_eq!(message, "set: give image or shape, not both.");
+    assert_eq!(code, INVALID_PARAMS);
+    let server = test.app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(
+        server.state(&phi_asset::AssetPath::new(image).unwrap()),
+        None
+    );
+}
