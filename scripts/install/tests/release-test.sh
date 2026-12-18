@@ -27,8 +27,9 @@ step() { echo "== $*"; }
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1; }
 
 step 'The computer has no Rust and no Bun'
-# The runner images put Rust and Bun in the home folder, so the test removes them from PATH.
-PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vE '/\.(cargo|rustup|bun)(/|$)' | paste -sd ':' -)"
+# The runner images put Rust and Bun in the home folder, and the macOS images also have
+# Homebrew's rustup in opt/rustup, so the test removes these folders from PATH.
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vE '/\.?(cargo|rustup|bun)(/|$)' | paste -sd ':' -)"
 export PATH
 for tool in cargo rustc wasm-bindgen wasm-opt bun; do
   if command -v "$tool" >/dev/null; then fail "$tool is on PATH at $(command -v "$tool")"; fi
