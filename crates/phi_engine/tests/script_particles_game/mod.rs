@@ -23,6 +23,9 @@ pub const WRAITH_INK: &str = "assets/effects/wraith-ink.vfx";
 
 pub const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
 
+/// A one-shot burst of 24 shards that live for 0.25 s.
+pub const HIT_SPARK: &str = "assets/effects/hit-spark.vfx";
+
 pub const INK_IMAGE: &str = "assets/images/ink.png";
 
 pub fn rift_sparks() -> Value {
@@ -44,6 +47,13 @@ pub fn wraith_ink() -> Value {
 
 pub fn hit_burst() -> Value {
     json!({ "emitters": [{ "name": "shards", "lifetime": 1 }] })
+}
+
+pub fn hit_spark() -> Value {
+    json!({ "emitters": [{
+        "name": "shards", "lifetime": 0.25, "duration": 0.1,
+        "bursts": [{ "time": 0, "count": 24 }], "speed": 2,
+    }] })
 }
 
 pub fn ink_image() -> Vec<u8> {
@@ -96,6 +106,7 @@ pub fn start_scene(entities: Vec<Value>) -> App {
         (RIFT_SPARKS, rift_sparks()),
         (WRAITH_INK, wraith_ink()),
         (HIT_BURST, hit_burst()),
+        (HIT_SPARK, hit_spark()),
     ] {
         reader
             .insert(path, effect.to_string().into_bytes())
