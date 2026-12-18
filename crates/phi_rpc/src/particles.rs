@@ -1,8 +1,14 @@
 use phi_core::World;
 use phi_scene::{apply_scene_command, SceneCommand, SceneError, SetParticlesArgs};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::RpcErrorObject;
+
+#[derive(Deserialize)]
+struct IdArgs {
+    id: u64,
+}
 
 pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: SetParticlesArgs =
@@ -12,6 +18,11 @@ pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObj
         wait_for_effect(world, effect).map_err(RpcErrorObject::server_error)?;
     }
     command(world, SceneCommand::SetParticles(args))
+}
+
+pub(crate) fn clear(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: IdArgs = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    command(world, SceneCommand::ClearParticles { id: args.id })
 }
 
 /// Waits for the effect file, so that the next step plays it. An effect that never loaded

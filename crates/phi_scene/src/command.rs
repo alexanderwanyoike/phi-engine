@@ -179,6 +179,9 @@ pub enum SceneCommand {
     SetAnimationLayer(SetAnimationLayerArgs),
     StopAnimation(StopAnimationArgs),
     SetParticles(SetParticlesArgs),
+    ClearParticles {
+        id: u64,
+    },
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
@@ -375,6 +378,7 @@ pub fn apply_scene_command(
         SceneCommand::SetAnimationLayer(args) => animation_layer_command::set_layer(world, args),
         SceneCommand::StopAnimation(args) => animation_layer_command::stop(world, args),
         SceneCommand::SetParticles(args) => particles_command::set(world, args),
+        SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
                 node.collider2d = collider

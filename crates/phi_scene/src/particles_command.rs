@@ -44,3 +44,18 @@ pub(crate) fn set(
     world.insert_component(entity, particles);
     Ok(SceneCommandResult::Updated { id: args.id })
 }
+
+pub(crate) fn clear(world: &mut World, id: u64) -> Result<SceneCommandResult, SceneError> {
+    particles_of(world, id)?.clear();
+    Ok(SceneCommandResult::Updated { id })
+}
+
+fn particles_of(world: &mut World, id: u64) -> Result<&mut Particles, SceneError> {
+    let entity = Entity::from_u64(id);
+    if !world.is_alive(entity) {
+        return Err(SceneError::EntityNotFound(id));
+    }
+    world
+        .get_component_mut::<Particles>(entity)
+        .ok_or(SceneError::Particles(ParticlesError::NoParticles(id)))
+}
