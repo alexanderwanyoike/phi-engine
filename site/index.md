@@ -132,7 +132,7 @@ You can read all the project files as text and compare their changes in Git. You
 
 ## Run Lampwarden
 
-Install Phi with one command. Also install Bun, Node.js and Yarn. Then open a new terminal, so that `phi` is on `PATH`. The [guide](./guide#install-phi) has the command for Windows and the packages that Linux needs.
+Install Phi with one command. Also install Bun, Node.js and Yarn. The installer adds `phi` to `PATH`. Then open a new terminal. The [guide](./guide#install-phi) has the command for Windows and the packages that Linux needs.
 
 Move with WASD or the arrow keys. Hold Shift to sprint, and hold Space near a lamp to light it.
 
