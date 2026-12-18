@@ -356,7 +356,7 @@ fn scripts_see_a_mesh_that_a_tool_adds() {
 #[test]
 fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
     let mut app = start();
-    let entity = add_scripted(&mut app, "SpriteReporter");
+    let entity = add_scripted(&mut app, "SpriteAndBiasReporter");
     app.world.insert_component(entity, Sprite2D::default());
     app.world.insert_component(entity, light());
     run(&mut app);
@@ -369,6 +369,13 @@ fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
     set_sprite_red(&mut app, entity, 0.5);
     app.step_frames(2, 1.0 / 60.0);
     assert_eq!(x(&app, entity), 0.5);
+    let bias = app
+        .world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .y;
+    assert_eq!(bias, 0.0, "the script keeps its light");
     assert!(last_error(&app).is_some_and(|error| error.contains("keeps its script point_light")));
 
     set_sprite_red(&mut app, entity, 0.25);

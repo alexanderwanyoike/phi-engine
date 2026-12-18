@@ -10,6 +10,7 @@ import { RecolourAndThrowOnSignal } from "./RecolourAndThrowOnSignal";
 import { RecolourOnSignal } from "./RecolourOnSignal";
 import { SetYToSeven } from "./SetYToSeven";
 import { SpawnFollower } from "./SpawnFollower";
+import { SpriteAndBiasReporter } from "./SpriteAndBiasReporter";
 import { SpriteReporter } from "./SpriteReporter";
 import { TargetReporter } from "./TargetReporter";
 import { ThrowOnSignal } from "./ThrowOnSignal";
@@ -26,6 +27,7 @@ registerComponents({
   RecolourOnSignal,
   SetYToSeven,
   SpawnFollower,
+  SpriteAndBiasReporter,
   SpriteReporter,
   TargetReporter,
   ThrowOnSignal,
