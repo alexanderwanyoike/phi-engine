@@ -4,8 +4,13 @@ import type { ViewLayer } from '../render/ViewLayer';
 import { Animator } from '../animation/Animator';
 import type { AnimationBus } from '../animation/AnimationBus';
 import type { AnimatorKey } from '../animation/AnimatorKey';
+import type { EffectPath } from '../assets/EffectPath';
 import type { ModelPath } from '../assets/ModelPath';
+import { Particles } from '../particles/Particles';
+import type { ParticlesBus } from '../particles/ParticlesBus';
+import type { ParticlesKey } from '../particles/ParticlesKey';
 import type { AnimatorWire } from './AnimationWire';
+import type { ParticlesWire } from './ParticlesWire';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
 import type { WorldTransform2D } from '../scene/WorldTransform2D';
@@ -101,6 +106,8 @@ export class RuntimeEntity implements Entity, TransformOwner {
   public readonly components: Component[] = [];
 
   private animator: Animator | null = null;
+
+  private particles: Particles | null = null;
 
   private readonly componentNames = new WeakMap<Component, string>();
 
@@ -315,12 +322,20 @@ export class RuntimeEntity implements Entity, TransformOwner {
     else this.animator = Animator[internal.createAnimator](this, state, bus);
   }
 
+  [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {
+    if (!state) this.particles = null;
+    else if (this.particles) this.particles[internal.updateParticles](state);
+    else this.particles = Particles[internal.createParticles](this, state, bus);
+  }
+
   get<M extends ModelPath, L extends string = never>(
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
+  get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
-  get(type: EngineDataClass<EngineData> | AnimatorKey<string>): unknown {
+  get(type: EngineDataClass<EngineData> | AnimatorKey<string> | ParticlesKey<string>): unknown {
     if (typeof type !== 'function') {
+      if (type && internal.particlesKey in type) return this.#particlesOf(type);
       if (!type || type[internal.animatorKey] !== true) {
         throw new TypeError('get() needs a data class or Animator.of(model).');
       }
@@ -338,6 +353,16 @@ export class RuntimeEntity implements Entity, TransformOwner {
     // The script can change the data at any time, so flush compares it from now on.
     if (data) this.world[internal.watchEntity](this);
     return data;
+  }
+
+  #particlesOf(key: ParticlesKey<string>): Particles | null {
+    const { particles } = this;
+    if (particles && particles.effect !== key.effect) {
+      throw new Error(
+        `get(Particles.of('${key.effect}')) found the Particles of ${String(particles.effect)}.`,
+      );
+    }
+    return particles;
   }
 
   #engineDataOf(type: EngineDataClass<EngineData>): EngineData | null {

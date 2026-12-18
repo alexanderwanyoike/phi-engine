@@ -1,5 +1,6 @@
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import type { PlayAnimationWire, SetAnimationLayerWire, StopAnimationWire } from './AnimationWire';
+import type { SetParticlesWire } from './ParticlesWire';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import { validateRayOptions } from './validateRayOptions';
 import type { Entity } from '../scene/Entity';
@@ -93,6 +94,10 @@ export class RuntimeOutput implements EngineOutputBus {
 
   stopAnimation(args: StopAnimationWire): void {
     this.pendingCommands.push({ op: 'stop_animation', ...args });
+  }
+
+  setParticles(args: SetParticlesWire): void {
+    this.pendingCommands.push({ op: 'set_particles', ...args });
   }
 
   preloadAssets(paths: readonly string[]): void {

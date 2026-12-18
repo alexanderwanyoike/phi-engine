@@ -37,6 +37,11 @@ export const createLayer = Symbol('createLayer');
 export const declareLayers = Symbol('declareLayers');
 export const layerBones = Symbol('layerBones');
 
+export const particlesKey = Symbol('particlesKey');
+export const createParticles = Symbol('createParticles');
+export const updateParticles = Symbol('updateParticles');
+export const syncParticles = Symbol('syncParticles');
+
 export const transformOwner = Symbol('transformOwner');
 export const setTransformOwner = Symbol('setTransformOwner');
 export const markChanged = Symbol('markChanged');

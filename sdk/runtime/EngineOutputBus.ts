@@ -1,5 +1,6 @@
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import type { PlayAnimationWire, SetAnimationLayerWire, StopAnimationWire } from './AnimationWire';
+import type { SetParticlesWire } from './ParticlesWire';
 import type { SkyLightPatch } from '../render/SkyLightPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
@@ -18,6 +19,7 @@ export interface EngineOutputBus {
   playAnimation(args: PlayAnimationWire): void;
   setAnimationLayer(args: SetAnimationLayerWire): void;
   stopAnimation(args: StopAnimationWire): void;
+  setParticles(args: SetParticlesWire): void;
   playSound(path: SoundPath, volume: number, looped: boolean): number;
   stopSound(id: number): void;
   preloadAssets(paths: readonly string[]): void;
