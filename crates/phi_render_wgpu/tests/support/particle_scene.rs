@@ -20,8 +20,10 @@ use serde_json::{json, Value};
 const SPARK: &str = "assets/images/spark.png";
 const SMOKE: &str = "assets/images/smoke.png";
 const CHECKER: &str = "assets/images/checker.png";
-/// The images that each scene loads, with the function that makes each one.
-const IMAGES: [(&str, fn() -> Vec<u8>); 3] = [
+/// The path of an image and the function that makes its PNG bytes.
+type TestImage = (&'static str, fn() -> Vec<u8>);
+/// The images that each scene loads.
+const IMAGES: [TestImage; 3] = [
     (SPARK, spark_png),
     (SMOKE, smoke_png),
     (CHECKER, checker_png),
