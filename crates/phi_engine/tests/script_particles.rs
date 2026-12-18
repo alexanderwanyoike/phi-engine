@@ -157,8 +157,27 @@ fn script_stops_and_plays_rift_sparks() {
     app.step_frames(1, DT);
     assert_eq!(script_error(&app), None);
     assert!(!particles(&app, "Gate").playing, "the gate closes");
+    assert_eq!(
+        counts(&app, "Gate"),
+        vec![0],
+        "a closed gate spawns no sparks"
+    );
     app.step_frames(1, DT);
     assert!(particles(&app, "Gate").playing, "the gate opens");
+    assert_eq!(
+        counts(&app, "Gate"),
+        vec![10],
+        "an open gate spawns 10 sparks in a step"
+    );
+    app.step_frames(1, DT);
+    assert_eq!(
+        counts(&app, "Gate"),
+        vec![10],
+        "the live sparks stay after a close"
+    );
+    app.step_frames(1, DT);
+    assert_eq!(counts(&app, "Gate"), vec![20]);
+    assert_eq!(script_error(&app), None);
 }
 
 #[test]
