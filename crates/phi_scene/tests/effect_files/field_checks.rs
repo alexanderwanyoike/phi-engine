@@ -378,6 +378,11 @@ fn each_flipbook_check_refuses_a_bad_value() {
             "needs a value more than 0. It got 0.",
         ),
         (
+            json!({ "columns": 4, "rows": 2, "fps": 2000 }),
+            "fps",
+            "needs a value of 1000 or less. It got 2000.",
+        ),
+        (
             json!({ "columns": 4, "rows": 2, "frames": 6, "start_frame": 6 }),
             "start_frame",
             "needs a value from 0 to 5. It got 6.",
