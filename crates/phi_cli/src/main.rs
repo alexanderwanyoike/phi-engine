@@ -16,6 +16,7 @@ mod new_project_error;
 mod package_name;
 mod particle_rpc;
 mod rpc_args;
+mod rpc_params;
 mod rpc_request_error;
 mod screenshot_size;
 mod templates;

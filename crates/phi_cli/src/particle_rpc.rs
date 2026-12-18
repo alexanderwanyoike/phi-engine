@@ -1,6 +1,7 @@
 use phi_engine::scene::EffectPath;
 use serde_json::{json, Value};
 
+use crate::rpc_params::{entity_id, set_once};
 use crate::rpc_request_error::RpcRequestError;
 
 pub(crate) fn request(
@@ -71,10 +72,6 @@ pub(crate) fn request(
     }
 }
 
-fn entity_id(id: &str) -> Result<u64, RpcRequestError> {
-    id.parse().map_err(|_| RpcRequestError::InvalidArguments)
-}
-
 fn effect(path: Option<&str>) -> Result<Value, RpcRequestError> {
     let path = path.ok_or(RpcRequestError::InvalidArguments)?;
     EffectPath::new(path).map_err(|_| RpcRequestError::InvalidArguments)?;
@@ -93,14 +90,6 @@ fn tint(value: Option<&str>) -> Result<Value, RpcRequestError> {
         return Err(RpcRequestError::InvalidArguments);
     }
     Ok(json!(channels))
-}
-
-fn set_once(params: &mut Value, field: &str, value: Value) -> Result<(), RpcRequestError> {
-    if params.get(field).is_some() {
-        return Err(RpcRequestError::InvalidArguments);
-    }
-    params[field] = value;
-    Ok(())
 }
 
 #[cfg(test)]
