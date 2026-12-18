@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use image::{ImageFormat, Rgba, RgbaImage};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::{App, Color, Entity, Transform3D, Vec3};
+use phi_core::{App, Color, Entity, Transform2D, Transform3D, Vec3};
 use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
-    AlphaMode, Camera3D, CameraClear, DirectionalLight, Environment, Image, Material3D, Mesh3D,
-    MeshShape3D, ParticleEffect, Particles, RenderTextureSize, RenderTextures, ScenePlugin,
-    TextureCamera3D, TextureLink, ViewLayerNames, ViewLayerSelection,
+    AlphaMode, Camera2D, Camera3D, CameraClear, DirectionalLight, Environment, Image, Material3D,
+    Mesh3D, MeshShape3D, ParticleEffect, Particles, RenderTextureSize, RenderTextures, ScenePlugin,
+    Shape2D, Sprite2D, TextureCamera3D, TextureLink, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::{json, Value};
 
@@ -24,7 +24,40 @@ pub struct ParticleScene {
 }
 
 impl ParticleScene {
+    /// A 3D scene with a camera, a sun, a dark sky and a floor.
     pub fn new(effects: &[(&str, Value)]) -> Self {
+        let mut scene = Self::new_2d(effects);
+        let world = &mut scene.app.world;
+        world.insert_resource(Camera3D {
+            position: Vec3::new(0.0, 1.0, 5.0),
+            target: Vec3::new(0.0, 0.6, 0.0),
+            fov_y_degrees: 50.0,
+            ..Default::default()
+        });
+        world.insert_resource(DirectionalLight {
+            direction: Vec3::new(-0.3, -1.0, -0.4),
+            intensity: 1.0,
+            ..Default::default()
+        });
+        world.insert_resource(Environment {
+            sky_zenith: Color::rgb(0.01, 0.01, 0.03),
+            sky_horizon: Color::rgb(0.03, 0.02, 0.05),
+            sky_horizon_glow: Color::BLACK,
+            sky_ambient: Color::rgb(0.05, 0.05, 0.07),
+            ground_ambient: Color::rgb(0.02, 0.02, 0.03),
+            ..Default::default()
+        });
+        scene.mesh(
+            Transform3D::from_xyz(0.0, -0.2, 0.0).with_uniform_scale(12.0),
+            MeshShape3D::Plane,
+            Color::rgb(0.12, 0.13, 0.16),
+        );
+        scene
+    }
+
+    /// A scene with no 3D content and a 2D camera that shows 3 units above and below its
+    /// centre.
+    pub fn new_2d(effects: &[(&str, Value)]) -> Self {
         let reader = MemoryReader::default();
         reader.insert(SPARK, spark_png()).unwrap();
         for (path, effect) in effects {
@@ -36,32 +69,12 @@ impl ParticleScene {
         app.insert_resource(AssetServer::new(reader))
             .add_plugin(ScenePlugin)
             .add_plugin(ParticlesPlugin);
-        app.world.insert_resource(Camera3D {
-            position: Vec3::new(0.0, 1.0, 5.0),
-            target: Vec3::new(0.0, 0.6, 0.0),
-            fov_y_degrees: 50.0,
+        app.world.insert_resource(Camera2D {
+            half_height: 3.0,
+            clear_color: Color::rgb(0.01, 0.01, 0.03),
             ..Default::default()
         });
-        app.world.insert_resource(DirectionalLight {
-            direction: Vec3::new(-0.3, -1.0, -0.4),
-            intensity: 1.0,
-            ..Default::default()
-        });
-        app.world.insert_resource(Environment {
-            sky_zenith: Color::rgb(0.01, 0.01, 0.03),
-            sky_horizon: Color::rgb(0.03, 0.02, 0.05),
-            sky_horizon_glow: Color::BLACK,
-            sky_ambient: Color::rgb(0.05, 0.05, 0.07),
-            ground_ambient: Color::rgb(0.02, 0.02, 0.03),
-            ..Default::default()
-        });
-        let mut scene = Self { app };
-        scene.mesh(
-            Transform3D::from_xyz(0.0, -0.2, 0.0).with_uniform_scale(12.0),
-            MeshShape3D::Plane,
-            Color::rgb(0.12, 0.13, 0.16),
-        );
-        let server = scene.app.world.get_resource_mut::<AssetServer>().unwrap();
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
         server.load::<Image>(SPARK).unwrap();
         let paths: Vec<AssetPath> = effects
             .iter()
@@ -72,11 +85,12 @@ impl ParticleScene {
             .chain([AssetPath::new(SPARK).unwrap()])
             .collect();
         server.wait_ready(&paths, Duration::from_secs(5)).unwrap();
-        scene
+        Self { app }
     }
 
-    /// Adds an entity that plays the effect at the given place with seed 7.
-    pub fn effect(&mut self, path: &str, transform: Transform3D) -> Entity {
+    /// Adds an entity that plays the effect at the given place with seed 7. The place is a
+    /// `Transform3D` or a `Transform2D`.
+    pub fn effect<T: 'static>(&mut self, path: &str, transform: T) -> Entity {
         let server = self.app.world.get_resource_mut::<AssetServer>().unwrap();
         let mut particles = Particles::new(server.load::<ParticleEffect>(path).unwrap());
         particles.seed = Some(7);
@@ -264,6 +278,31 @@ pub fn texture_view_sparks() -> FrameDesc {
     material.emissive = Color::WHITE;
     material.emissive_strength = 1.0;
     material.emissive_texture = Some(TextureLink::Render(target));
+    scene.frame(1)
+}
+
+/// A grey square sprite at z 1 in the centre. Orange sparks at z 0 on the left go behind it,
+/// and cyan sparks at z 2 on the right draw over it. All sparks are additive.
+pub fn sprite_sparks() -> FrameDesc {
+    let behind = "assets/effects/behind.vfx";
+    let front = "assets/effects/front.vfx";
+    let mut scene = ParticleScene::new_2d(&[
+        (behind, ring(json!({ "shape": "circle" }), ORANGE)),
+        (front, ring(json!({ "shape": "circle" }), CYAN)),
+    ]);
+    let square = scene.app.world.spawn();
+    scene.app.world.insert_component(
+        square,
+        Transform2D::from_xy(0.0, 0.0)
+            .with_scale(1.6, 1.6)
+            .with_z(1.0),
+    );
+    scene.app.world.insert_component(
+        square,
+        Sprite2D::neon(Color::rgb(0.3, 0.3, 0.32), 1.0, Shape2D::Quad),
+    );
+    scene.effect(behind, Transform2D::from_xy(-1.6, 0.0));
+    scene.effect(front, Transform2D::from_xy(1.2, 0.0).with_z(2.0));
     scene.frame(1)
 }
 

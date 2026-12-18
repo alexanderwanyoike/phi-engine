@@ -134,6 +134,28 @@ fn particles_alpha_behind_glass() {
     );
 }
 
+/// The square covers the columns from `SQUARE_COLUMNS.start` to `SQUARE_COLUMNS.end`, with a
+/// margin for its edge and the bloom of the sparks next to it.
+const SQUARE_COLUMNS: std::ops::Range<u32> = 96..160;
+
+#[test]
+fn particles_2d_bursts_among_sprites() {
+    compare_cases(
+        &[("particles-2d-sprites", particle_scene::sprite_sparks())],
+        |_, image| {
+            let behind_on_square = orange_pixels(image, SQUARE_COLUMNS);
+            let behind_beside = orange_pixels(image, 0..SQUARE_COLUMNS.start);
+            let front_on_square = cyan_pixels(image, SQUARE_COLUMNS);
+            (behind_on_square > 0 || behind_beside < 10 || front_on_square < 20).then(|| {
+                format!(
+                    "orange: {behind_on_square} on the square and {behind_beside} beside it; \
+                     cyan on the square: {front_on_square}"
+                )
+            })
+        },
+    );
+}
+
 /// The main view shows the texture of the texture camera on a screen. The texture has the
 /// portal sparks and not the sparks of the default layer.
 #[test]
