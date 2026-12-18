@@ -22,9 +22,9 @@ pub(crate) struct RibbonCorner {
 }
 
 /// Blends one ribbon segment with the corners `[a, b, b', a']`, as the ribbon pipelines of
-/// Full do. `a` and `a'` are the corners of the first point. The values blend linearly on the
-/// screen: a segment is short, so this is near the perspective blend of the GPU. `visible`
-/// tests a pixel at a depth.
+/// Full and Standard do. `a` and `a'` are the corners of the first point. The values blend
+/// linearly on the screen. A segment is short, so this is near the perspective blend of the
+/// GPU. `visible` tests a pixel at a depth.
 pub(crate) fn blend_segment(
     scene: &mut HdrImage,
     corners: [RibbonCorner; 4],
