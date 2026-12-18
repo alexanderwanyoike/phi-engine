@@ -10,8 +10,9 @@ use super::nearest_name::nearest_name;
 pub struct EffectFieldError {
     path: String,
     message: String,
-    /// The error is about a key of an object, which `serde_path_to_error` puts in the path.
-    about_key: bool,
+    /// The unknown key of an object. `serde_path_to_error` puts it in the path when it reads the
+    /// object, but not when serde reads a buffered value such as a tagged enum.
+    unknown_key: Option<String>,
 }
 
 impl EffectFieldError {
@@ -19,16 +20,17 @@ impl EffectFieldError {
         Self {
             path: path.into(),
             message: message.into(),
-            about_key: false,
+            unknown_key: None,
         }
     }
 
     /// Gives the path of the serde error, which serde does not know when it makes the error.
     pub(crate) fn at(self, path: &Path) -> Self {
-        let keep = path
-            .iter()
-            .len()
-            .saturating_sub(usize::from(self.about_key));
+        let ends_with_key = match (path.iter().next_back(), &self.unknown_key) {
+            (Some(Segment::Map { key }), Some(unknown)) => key == unknown,
+            _ => false,
+        };
+        let keep = path.iter().len() - usize::from(ends_with_key);
         let mut text = String::new();
         for segment in path.iter().take(keep) {
             if !text.is_empty() && !matches!(segment, Segment::Seq { .. }) {
@@ -71,7 +73,7 @@ impl de::Error for EffectFieldError {
             None => format!("Use one of {}.", quoted(expected)),
         };
         Self {
-            about_key: true,
+            unknown_key: Some(field.to_owned()),
             ..Self::new("", format!("unknown field \"{field}\". {hint}"))
         }
     }
