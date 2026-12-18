@@ -1,5 +1,6 @@
 //! CPU particle simulation for the `Particles` component of `phi_scene`.
 
+mod direction_sampler;
 mod effect_instance;
 mod emission_sampler;
 mod emitter_clock;

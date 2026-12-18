@@ -1,5 +1,6 @@
 use phi_scene::EmitterDesc;
 
+use crate::direction_sampler::sample_direction;
 use crate::emission_sampler::sample_shape;
 use crate::emitter_clock::EmitterClock;
 use crate::{ParticleRng, ParticleStore};
@@ -85,10 +86,16 @@ impl EmitterState {
         let lifetime = rng.range(self.desc.lifetime);
         let axis = self.desc.axis.normalize();
         let position = sample_shape(self.desc.emission_shape, axis, &mut rng);
+        let direction = sample_direction(
+            self.desc.direction.normalize(),
+            self.desc.spread_degrees,
+            &mut rng,
+        );
+        let velocity = direction * rng.range(self.desc.speed);
         // The particle ended inside the step. It keeps its seed, so the next particles keep
         // their values.
         if age < lifetime {
-            self.store.push(age, lifetime, seed, position);
+            self.store.push(age, lifetime, seed, position, velocity);
         }
     }
 }
