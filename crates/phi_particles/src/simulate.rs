@@ -22,16 +22,15 @@ pub(crate) fn simulate_particles(world: &mut World) {
     // The query has the order of a hash map. The entity order gives each new effect the same
     // seed in each run.
     entities.sort_by_key(|(entity, ..)| entity.to_u64());
-    let Some(particle_world) = world.get_resource_mut::<ParticleWorld>() else {
+    // The world lends the resource for the step, because a step also takes the actions of
+    // the components.
+    let Some(mut particle_world) = world.remove_resource::<ParticleWorld>() else {
         return;
     };
     particle_world
         .instances
         .retain(|entity, _| entities.iter().any(|(live, ..)| live == entity));
     for (entity, effect, seed, playing) in entities {
-        let Some(particle_world) = world.get_resource_mut::<ParticleWorld>() else {
-            return;
-        };
         if !particle_world.instances.contains_key(&entity) {
             // The actions wait on the component until the effect loads.
             let Some(effect) = effects.get(effect) else {
@@ -46,11 +45,9 @@ pub(crate) fn simulate_particles(world: &mut World) {
             .get_component_mut::<Particles>(entity)
             .map(Particles::take_actions)
             .unwrap_or_default();
-        if let Some(instance) = world
-            .get_resource_mut::<ParticleWorld>()
-            .and_then(|particle_world| particle_world.instances.get_mut(&entity))
-        {
+        if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions);
         }
     }
+    world.insert_resource(particle_world);
 }
