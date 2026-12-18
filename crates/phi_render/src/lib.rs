@@ -76,7 +76,7 @@ pub use material_states::{MaterialState, MaterialStates};
 pub use mesh_gen::{generate_primitive, primitive_bounds, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;
 pub use msaa::{InvalidMsaa, Msaa};
-pub use particle_frame::ParticleFrame;
+pub use particle_frame::{sort_far_to_near, ParticleFrame};
 pub use pbr_neutral::pbr_neutral_tonemap;
 pub use point_light_desc::PointLightDesc;
 pub use render_assets::RenderAssets;
