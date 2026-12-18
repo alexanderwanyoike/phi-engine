@@ -1200,6 +1200,14 @@ Protocol 33 adds animation layers. The animator state lists `layers` from bottom
 
 Scripts check `play()` against the catalog and instance targets from the start of the phase before they queue `play_animation`. The command runs before deferred tree changes in that phase. Rust checks it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
+### Particles data
+
+Protocol 37 sends `particles` in the data of each new entity with `Particles`. It has `effect` (the path), `playing`, `finished`, `tint` (`[r, g, b, a]`) and `emitters`, with the `name`, `emitting` and live particle `count` of each emitter in file order. `playing`, `tint` and `emitting` are the values for the next simulation step, so a command in one phase shows in the next phase. `finished` and `count` come from the last simulation step. Before the effect file loads, `emitters` is empty.
+
+`particles_updates` in the step data has `{ id, particles }` for each known entity whose particles changed since the last step that the scripts accepted. `particles` is `null` when the entity no longer has `Particles`. A new entity gets no update, because its data has its particles. A failed step sends the same updates again.
+
+Scripts send `set_particles`, `clear_particles`, `set_particle_emitter` and `burst_particles`. They take the arguments of the RPC methods `particles.set`, `particles.clear`, `particles.set_emitter` and `particles.burst` (see [MCP_SPEC.md](MCP_SPEC.md)), with the script ID in `id`. Each command makes one `SceneCommand`. So a script and an agent get the same checks and messages. `set_particles` with `playing: true` plays a finished effect from the start. A refused command does not stop the other commands of the phase, and a failed script phase does not send its particles commands again.
+
 ### Render view data
 
 Protocol 34 sends texture cameras, view layer names and material and sprite texture links in the entity and prefab snapshots. The spawn and sync commands use the same fields. Rust finds the project target IDs and masks before it changes an entity. An invalid target or view layer refuses the command and keeps the previous data.
