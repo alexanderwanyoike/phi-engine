@@ -6,7 +6,7 @@ mod script_particles_game;
 use phi_core::{Color, Name, Transform3D, Vec3};
 use phi_particles::ParticleStore;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{Camera3D, Environment, Particles};
+use phi_scene::{Camera3D, Environment, Particles, ParticlesState};
 use serde_json::{json, Value};
 
 use script_particles_game::*;
@@ -242,4 +242,32 @@ fn the_script_controls_draw_with_no_display() {
     assert!(orange > 1000, "the hit burst glows: {orange}");
     assert!(cyan > 100, "the dash trail shows: {cyan}");
     assert!(purple > 10, "the plume shows: {purple}");
+}
+
+#[test]
+fn a_spawn_before_the_effect_loads_reports_bad_emitters_in_the_state() {
+    let mut app = start_scene(vec![entity("Spawner", &["LateCheckSpawner"])]);
+    app.step_frames(1, DT);
+    assert_eq!(
+        script_error(&app),
+        None,
+        "Rust cannot check the names before the load"
+    );
+    wait_for(&mut app, HIT_SPARK);
+    app.step_frames(1, DT);
+    let state = |name: &str| {
+        app.world
+            .get_component::<ParticlesState>(named(&app, name))
+            .cloned()
+            .unwrap()
+    };
+    let late_name = state("LateName");
+    let error = late_name.error.unwrap_or_default();
+    assert!(error.contains("has no emitter \"sharsd\""), "{error}");
+    let late_image = state("LateImage");
+    let error = late_image.error.unwrap_or_default();
+    assert!(error.contains("give image or shape, not both"), "{error}");
+    // The emitters keep the values of the file, so each burst spawns its 24 shards.
+    assert_eq!(counts(&app, "LateName"), vec![24]);
+    assert_eq!(counts(&app, "LateImage"), vec![24]);
 }
