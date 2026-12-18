@@ -2,13 +2,15 @@
 //! `crates/phi_scene/tests/world_transform_bits.rs` does for transforms. The expected values
 //! come from the C arithmetic of Godot `rand_from_seed` and `idhash`, done again by hand. The
 //! shape and force case comes from the same steps done again in numpy `float32`, with `sinf`,
-//! `cosf`, `expf` and `cbrtf` as the rounded value of the `f64` function.
+//! `cosf`, `expf` and `cbrtf` as the rounded value of the `f64` function. The curves and
+//! prewarm case comes from the same numpy steps.
 
 mod common;
 
 use common::{ParticleApp, STEP};
 use phi_core::Vec3;
 use phi_particles::ParticleRng;
+use phi_scene::ParticleDraws;
 use serde_json::json;
 
 #[test]
@@ -121,4 +123,74 @@ fn a_sphere_with_spread_and_forces_gives_the_stated_bits() {
             [0x3f32_ddfc, 0x3f81_42e8, 0x3f77_ace6],
         ]
     );
+}
+
+#[test]
+fn curves_and_prewarm_give_the_stated_bits() {
+    let mut app = ParticleApp::new(json!({
+        "name": "sparks", "lifetime": [1, 2], "rate": 30, "prewarm": 0.25,
+        "direction": [1, 0, 0], "speed": 1, "gravity": [0, -2, 0], "drag": 0.5,
+        "size": { "start": [0.1, 0.3], "curve": [[0, 1], [1, 0.5]] },
+        "rotation_degrees": [0, 90],
+        "spin_degrees": { "start": [10, 20], "curve": [[0, 0], [1, 1]] },
+        "color": [[0, [1, 0.5, 0, 1]], [1, [0.2, 0.1, 1, 1]]],
+        "alpha": [[0, 1], [1, 0]],
+    }));
+    app.step(2, STEP);
+    let instances = &app
+        .app
+        .world
+        .get_resource::<ParticleDraws>()
+        .unwrap()
+        .instances;
+    let bits = |part: fn(&phi_scene::ParticleInstance) -> [f32; 4]| -> Vec<[u32; 4]> {
+        instances
+            .iter()
+            .map(|i| part(i).map(f32::to_bits))
+            .collect()
+    };
+    assert_eq!(
+        bits(|i| i.position_size),
+        [
+            [0x3e52_a4cd, 0xbd54_0ebd, 0x0000_0000, 0x3dbf_193b],
+            [0x3e35_f5ff, 0xbd1f_658a, 0x0000_0000, 0x3e7f_7f91],
+            [0x3e18_d38f, 0xbce3_d014, 0x0000_0000, 0x3e09_d95f],
+            [0x3df6_7755, 0xbc97_664c, 0x0000_0000, 0x3e7d_a6a3],
+            [0x3dba_58f0, 0xbc33_90ef, 0x0000_0000, 0x3e76_ba54],
+            [0x3d7a_905d, 0xbbac_c8ed, 0x0000_0000, 0x3e41_f659],
+            [0x3cfd_04fa, 0xbabe_02fd, 0x0000_0000, 0x3e13_8dd0],
+            [0x0000_0000, 0x0000_0000, 0x0000_0000, 0x3e67_d3b6],
+        ]
+    );
+    assert_eq!(
+        bits(|i| i.color),
+        [
+            [0x3f63_45a5, 0x3ee3_45a5, 0x3e0f_a3c7, 0x3f5c_170e],
+            [0x3f6a_8b78, 0x3eea_8b78, 0x3dd6_8d4c, 0x3f65_2e56],
+            [0x3f6b_b902, 0x3eeb_b902, 0x3dca_c5ea, 0x3f66_a743],
+            [0x3f70_1f0d, 0x3ef0_1f0d, 0x3d9e_c97a, 0x3f6c_26d1],
+            [0x3f75_82f8, 0x3ef5_82f8, 0x3d51_c498, 0x3f72_e3b6],
+            [0x3f79_71cb, 0x3ef9_71cb, 0x3d03_1c25, 0x3f77_ce3e],
+            [0x3f7a_7030, 0x3efa_7030, 0x3cde_7880, 0x3f79_0c3c],
+            [0x3f80_0000, 0x3f00_0000, 0x0000_0000, 0x3f80_0000],
+        ]
+    );
+    let rotations: Vec<u32> = instances
+        .iter()
+        .map(|i| i.axis_rotation[3].to_bits())
+        .collect();
+    assert_eq!(
+        rotations,
+        [
+            0x3f44_59c0,
+            0x3e03_14e9,
+            0x3f15_b57f,
+            0x3fc7_dc12,
+            0x3ed7_df67,
+            0x3dcf_be21,
+            0x3ef6_667a,
+            0x3f0b_b470
+        ]
+    );
+    assert_eq!(app.emitter(0).store().len(), 8);
 }
