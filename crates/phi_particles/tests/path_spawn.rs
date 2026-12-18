@@ -227,3 +227,51 @@ fn a_2d_emitter_that_turns_to_a_mirror_keeps_the_size_of_its_particles() {
     app.step(1, STEP);
     assert_eq!(app.emitter(0).store().sizes()[4..], [1.0; 4]);
 }
+
+/// A turned child of a parent with a scale that is not the same on each axis has a shear,
+/// which a scale and a rotation cannot give. The emitter moves along z, so the shape of each
+/// new particle stays in the x and y plane of the current transform.
+#[test]
+fn a_sheared_emitter_keeps_its_current_shape_along_the_path() {
+    let mut app = moving_emitter(json!({
+        "rate": 256, "axis": [0, 0, 1],
+        "emission_shape": { "kind": "ring", "radius": 1, "thickness": 0 },
+    }));
+    let parent = app.app.world.spawn();
+    app.app.world.insert_component(
+        parent,
+        Transform3D::default().with_scale(Vec3::new(2.0, 1.0, 1.0)),
+    );
+    app.app.world.insert_component(
+        app.entity,
+        Transform3D::default().with_rotation(Quat::from_rotation_z(0.6)),
+    );
+    set_parent(
+        &mut app.app.world,
+        app.entity,
+        Some(parent),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    app.step(1, STEP);
+    let first = app.emitter(0).store().len();
+    move_and_step(&mut app, Vec3::new(0.0, 0.0, 4.0));
+    let world = app
+        .app
+        .world
+        .get_resource::<phi_particles::ParticleWorld>()
+        .unwrap()
+        .instance(app.entity)
+        .unwrap()
+        .transform();
+    let to_local = world.matrix3.inverse();
+    let new = &app.emitter(0).store().positions()[first..];
+    assert_eq!(new.len(), 4);
+    for position in new {
+        let local = to_local.mul_vec3(Vec3::new(position.x, position.y, 0.0));
+        assert!(
+            (local.length() - 1.0).abs() < 1e-4,
+            "{position} is off the ring"
+        );
+    }
+}
