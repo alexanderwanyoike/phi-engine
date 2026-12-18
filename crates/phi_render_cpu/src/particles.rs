@@ -12,12 +12,14 @@ use crate::{
     CpuRenderError,
 };
 
-/// Draws the 3D particles of the main camera, far to near by emitter. A particle behind an
-/// opaque mesh does not draw, and no particle writes depth.
+/// Draws the 3D particles of the main camera in the order of `draws`, from
+/// `ParticleFrame::draws_3d`. A particle behind an opaque mesh does not draw, and no
+/// particle writes depth.
 pub(crate) fn draw_3d(
     scene: &mut HdrImage,
     scene_3d: &Scene3d,
     frame: &FrameDesc,
+    draws: &[(&ParticleDraw, f32)],
     images: &mut CpuImages,
 ) -> Result<(), CpuRenderError> {
     let camera = frame.camera_3d;
@@ -33,7 +35,7 @@ pub(crate) fn draw_3d(
         Some(((Vec2::new(ndc.x, -ndc.y) * 0.5 + 0.5) * size, ndc.z))
     };
     let fog_color = Vec3::from(frame.environment.fog_color.to_rgb_array());
-    for (draw, _) in frame.particles.draws_3d(&camera) {
+    for &(draw, _) in draws {
         let Some(look) = look(frame, images, draw)? else {
             continue;
         };
