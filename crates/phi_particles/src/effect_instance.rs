@@ -81,6 +81,7 @@ impl EffectInstance {
             playing,
             finished,
             emitters: self.emitters.iter().map(EmitterState::status).collect(),
+            error: None,
         }
     }
 
