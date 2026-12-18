@@ -21,6 +21,7 @@ const cases: readonly [string, Make, string, string][] = [
   ['Sprite2D', (o) => new Sprite2D(o), 'colr', 'color'],
   ['SpotLight', (o) => new SpotLight(o), 'rnage', 'range'],
   ['Body', (o) => new Body(o), 'knd', 'kind'],
+  ['Body', (o) => new Body(o), 'gravity', 'gravityScale'],
   ['Collider2D', (o) => new Collider2D(o), 'sensr', 'sensor'],
   ['Collider3D', (o) => new Collider3D(o), 'sensr', 'sensor'],
   ['CharacterBody2D', (o) => new CharacterBody2D(o), 'safeMargn', 'safeMargin'],
