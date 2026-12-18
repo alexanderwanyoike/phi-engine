@@ -1,5 +1,8 @@
 use phi_core::World;
-use phi_scene::{apply_scene_command, SceneCommand, SceneError, SetParticlesArgs};
+use phi_scene::{
+    apply_scene_command, BurstParticlesArgs, ParticlesError, SceneCommand, SceneError,
+    SetParticlesArgs,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -23,6 +26,12 @@ pub(crate) fn set(world: &mut World, params: Value) -> Result<Value, RpcErrorObj
 pub(crate) fn clear(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: IdArgs = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
     command(world, SceneCommand::ClearParticles { id: args.id })
+}
+
+pub(crate) fn burst(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: BurstParticlesArgs =
+        serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    command(world, SceneCommand::BurstParticles(args))
 }
 
 /// Waits for the effect file, so that the next step plays it. An effect that never loaded
@@ -50,5 +59,12 @@ fn command(world: &mut World, command: SceneCommand) -> Result<Value, RpcErrorOb
 }
 
 fn command_error(error: SceneError) -> RpcErrorObject {
-    RpcErrorObject::server_error(error)
+    if matches!(
+        &error,
+        SceneError::Particles(ParticlesError::UnknownEmitter { .. })
+    ) {
+        RpcErrorObject::invalid_params(error)
+    } else {
+        RpcErrorObject::server_error(error)
+    }
 }

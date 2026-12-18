@@ -1,6 +1,9 @@
+use phi_asset::AssetServer;
 use phi_core::{Entity, World};
 
-use crate::{Particles, ParticlesError, SceneCommandResult, SceneError, SetParticlesArgs};
+use crate::{
+    BurstParticlesArgs, Particles, ParticlesError, SceneCommandResult, SceneError, SetParticlesArgs,
+};
 
 pub(crate) fn set(
     world: &mut World,
@@ -50,6 +53,15 @@ pub(crate) fn clear(world: &mut World, id: u64) -> Result<SceneCommandResult, Sc
     Ok(SceneCommandResult::Updated { id })
 }
 
+pub(crate) fn burst(
+    world: &mut World,
+    args: BurstParticlesArgs,
+) -> Result<SceneCommandResult, SceneError> {
+    check_emitter(world, args.id, &args.emitter)?;
+    particles_of(world, args.id)?.burst(&args.emitter, args.count);
+    Ok(SceneCommandResult::Updated { id: args.id })
+}
+
 fn particles_of(world: &mut World, id: u64) -> Result<&mut Particles, SceneError> {
     let entity = Entity::from_u64(id);
     if !world.is_alive(entity) {
@@ -58,4 +70,33 @@ fn particles_of(world: &mut World, id: u64) -> Result<&mut Particles, SceneError
     world
         .get_component_mut::<Particles>(entity)
         .ok_or(SceneError::Particles(ParticlesError::NoParticles(id)))
+}
+
+/// The effect file checks the name when it loads, so a command checks it only when the
+/// effect is loaded.
+fn check_emitter(world: &mut World, id: u64, emitter: &str) -> Result<(), SceneError> {
+    let effect = particles_of(world, id)?.effect;
+    let Some(server) = world.get_resource::<AssetServer>() else {
+        return Ok(());
+    };
+    let Some(loaded) = server.get(effect) else {
+        return Ok(());
+    };
+    let known: Vec<String> = loaded
+        .emitters()
+        .iter()
+        .map(|desc| desc.name.clone())
+        .collect();
+    if known.iter().any(|name| name == emitter) {
+        return Ok(());
+    }
+    let effect = server
+        .path(effect)
+        .map_or_else(|| format!("effect {}", effect.id()), ToString::to_string);
+    Err(ParticlesError::UnknownEmitter {
+        effect,
+        emitter: emitter.to_owned(),
+        known,
+    }
+    .into())
 }

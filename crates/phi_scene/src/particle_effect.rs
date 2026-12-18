@@ -9,6 +9,7 @@ mod field_checks;
 mod key_sampler;
 mod life_value;
 mod nearest_name;
+pub(crate) use nearest_name::nearest_name;
 mod particle_blend;
 mod particle_burst;
 mod particle_curve;

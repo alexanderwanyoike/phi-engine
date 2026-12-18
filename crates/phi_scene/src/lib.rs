@@ -14,6 +14,7 @@ mod bone_attachment;
 mod bone_mask;
 mod bone_path_id;
 mod bone_track;
+mod burst_particles_args;
 mod camera_limits;
 mod clip_plane;
 mod collider_command;
@@ -133,6 +134,7 @@ pub use bone_attachment::BoneAttachment;
 pub use bone_mask::BoneMask;
 pub use bone_path_id::BonePathId;
 pub use bone_track::BoneTrack;
+pub use burst_particles_args::BurstParticlesArgs;
 pub use camera_limits::{CameraLimitError, CameraLimits, CAMERA_LIMITS};
 pub use clip_plane::{ClipPlane, ClipPlaneError};
 pub use command::{

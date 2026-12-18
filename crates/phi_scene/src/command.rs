@@ -13,10 +13,10 @@ use crate::{
     animation_command, animation_layer_command, collider_command, despawn_tree,
     invertible_parent_transform_3d, particles_command, set_parent, set_world_position_2d,
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
-    BodyImpulses3D, BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform,
-    PhysicsFields, PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetParticlesArgs,
-    SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap,
-    WorldPosition,
+    BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
+    EnvironmentPatch, KeepTransform, PhysicsFields, PlayAnimationArgs, ScenePhysicsError,
+    SetAnimationLayerArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
+    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -182,6 +182,7 @@ pub enum SceneCommand {
     ClearParticles {
         id: u64,
     },
+    BurstParticles(BurstParticlesArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
@@ -379,6 +380,7 @@ pub fn apply_scene_command(
         SceneCommand::StopAnimation(args) => animation_layer_command::stop(world, args),
         SceneCommand::SetParticles(args) => particles_command::set(world, args),
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
+        SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
                 node.collider2d = collider

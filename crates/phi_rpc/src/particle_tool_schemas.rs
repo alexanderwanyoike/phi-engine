@@ -30,6 +30,20 @@ pub(crate) fn particle_tool_definitions() -> Vec<Value> {
             "description": "Remove the live particles of an entity at the next step. The effect plays on.",
             "inputSchema": id_schema()
         }),
+        json!({
+            "name": "particles_burst",
+            "rpcMethod": "particles.burst",
+            "description": "Spawn count particles of one emitter at the next step, also when the emitter does not emit. A one-shot effect with despawn_when_done despawns its entity when the burst is over.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "emitter", "count"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "emitter": { "type": "string" },
+                    "count": { "type": "integer", "minimum": 1, "maximum": u32::MAX }
+                }
+            }
+        }),
     ]
 }
 
