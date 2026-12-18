@@ -231,7 +231,15 @@ export function hydrateRenderData(
   we: WireRenderData,
   refused: string[],
 ): void {
-  applyWireParts(entity, we, renderKeys, renderParts, refused);
+  applyWireParts(
+    entity,
+    we,
+    renderKeys,
+    renderParts,
+    refused,
+    (refusedEntity, key, reason) =>
+      `Entity ${refusedEntity.id} has no ${key} in the scripts, because its value from Rust is not valid: ${reason}`,
+  );
 }
 
 /** Gives the entity the render values of the keys from Rust, as `applyWireParts` says. */

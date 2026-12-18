@@ -18,10 +18,17 @@ export function keepHeldObject<T extends object | null>(
   return current;
 }
 
+/** Says what a refused part means for the scripts. */
+export type DescribeRefusal = (entity: RuntimeEntity, key: WireDataKey, reason: string) => string;
+
+/** The text for a tool change to an entity that the scripts have. */
+const keptScriptValue: DescribeRefusal = (entity, key, reason) =>
+  `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`;
+
 /**
- * Gives the entity the parts of the keys from Rust. A part that the SDK refuses keeps the script
- * value, and its error goes in `refused`, so one bad tool value does not stop the phases. A key
- * with no part here passes through. Returns the keys that the entity got.
+ * Gives the entity the parts of the keys from Rust. A part that the SDK refuses does not change,
+ * and its error goes in `refused`, so one bad value does not stop the phases. A key with no part
+ * here passes through. Returns the keys that the entity got.
  */
 export function applyWireParts<W>(
   entity: RuntimeEntity,
@@ -29,6 +36,7 @@ export function applyWireParts<W>(
   keys: readonly WireDataKey[],
   parts: Partial<Record<WireDataKey, WirePart<W>>>,
   refused: string[],
+  describe: DescribeRefusal = keptScriptValue,
 ): WireDataKey[] {
   const applied: WireDataKey[] = [];
   for (const key of keys) {
@@ -37,9 +45,7 @@ export function applyWireParts<W>(
       applied.push(key);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      refused.push(
-        `Entity ${entity.id} keeps its script ${key}, because the value from another tool is not valid: ${reason}`,
-      );
+      refused.push(describe(entity, key, reason));
     }
   }
   return applied;
