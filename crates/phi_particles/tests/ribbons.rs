@@ -89,3 +89,46 @@ fn a_ribbon_corner_tangent_is_the_mean_of_its_two_directions() {
         assert!(tangent.abs_diff_eq(expected, 1e-6), "{tangents:?}");
     }
 }
+
+fn assert_tangents(app: &ParticleApp, expected: &[Vec3]) {
+    let tangents: Vec<Vec3> = draws(app).instances.iter().map(tangent).collect();
+    assert_eq!(tangents.len(), expected.len(), "{tangents:?}");
+    for (tangent, expected) in tangents.iter().zip(expected) {
+        assert!(tangent.abs_diff_eq(*expected, 1e-6), "{tangents:?}");
+    }
+}
+
+/// An entity that stops while the rate spawns leaves points at one place. They keep the
+/// tangent of the path, so the ribbon does not turn there.
+#[test]
+fn a_ribbon_that_stops_keeps_the_tangent_of_its_path() {
+    let mut app = ParticleApp::new(json!({
+        "name": "trail", "lifetime": 10, "space": "world", "rate": 64,
+        "draw": { "kind": "ribbon" },
+    }));
+    app.app
+        .world
+        .insert_component(app.entity, Transform3D::default());
+    app.step(1, STEP);
+    walk(
+        &mut app,
+        &[
+            [1.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0; 3],
+            [0.0; 3],
+            [0.0; 3],
+        ],
+    );
+    assert_tangents(&app, &[Vec3::X; 6]);
+}
+
+#[test]
+fn an_exact_turn_back_takes_the_direction_to_the_next_point() {
+    let mut app = trail();
+    walk(
+        &mut app,
+        &[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]],
+    );
+    assert_tangents(&app, &[Vec3::X, Vec3::NEG_X, Vec3::NEG_X]);
+}
