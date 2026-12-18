@@ -57,7 +57,7 @@ impl QuadLook<'_> {
                 let mut sum = Vec4::ZERO;
                 for j in 0..samples {
                     for i in 0..samples {
-                        let at = first + Vec2::new(i as f32, -(j as f32)) * step;
+                        let at = first + Vec2::new(i as f32, j as f32) * step;
                         let point = Vec2::new(at.x + 1.0, 1.0 - at.y) * 0.5 * size;
                         sum += region.rgba(Point::from_xy(point.x, point.y), filter);
                     }
