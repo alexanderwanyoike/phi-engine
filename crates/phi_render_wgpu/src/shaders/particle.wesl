@@ -1,8 +1,8 @@
 import super::view::{scene, fog_amount};
 import super::scene_color::scene_color;
 import super::particle_look::{
-    ParticleIn, QUAD_FLAT, MIN_SQUARED_LENGTH, draw, quad_corner, particle_offset, is_streak, streak_offset,
-    particle_uv, particle_color,
+    ParticleIn, QUAD_FLAT, MIN_SQUARED_LENGTH, draw, quad_corner, particle_offset, is_streak,
+    streak_offset, particle_uv, particle_color,
 };
 
 struct ParticleOut {
