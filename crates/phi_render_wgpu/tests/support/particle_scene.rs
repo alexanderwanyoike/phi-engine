@@ -489,6 +489,22 @@ pub fn velocity_streaks() -> FrameDesc {
     scene.frame(STREAK_STEPS)
 }
 
+/// One velocity spark with a high drag. After the steps of the streak cases its velocity is
+/// so small that the square of its stretch axis is 0 in f32, so it draws as a billboard.
+pub fn decayed_streak() -> FrameDesc {
+    let streak = "assets/effects/decayed.vfx";
+    let mut scene = ParticleScene::new(&[(
+        streak,
+        json!({ "emitters": [{
+            "name": "decayed", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
+            "direction": [1, 0, 0], "speed": 1, "drag": 440, "size": 0.4, "color": ORANGE,
+            "draw": { "kind": "velocity", "stretch": 0.15 }, "blend": "add",
+        }] }),
+    )]);
+    scene.effect(streak, Transform3D::from_xyz(0.0, 0.7, 0.0));
+    scene.frame(STREAK_STEPS)
+}
+
 /// In 2D, orange streaks on the left that move along +x, and a smoke column on the right.
 pub fn flipbook_and_streaks_2d() -> FrameDesc {
     let streak = "assets/effects/streaks.vfx";

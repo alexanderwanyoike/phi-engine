@@ -57,3 +57,34 @@ fn stretch_axis(particle: &ParticleInstance) -> Option<Vec3> {
     let axis = Vec3::new(x, y, z);
     (axis != Vec3::ZERO).then_some(axis)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A particle whose velocity decayed so far that the square of its stretch axis is 0 in
+    /// f32, as after a high drag.
+    fn decayed() -> ParticleInstance {
+        ParticleInstance {
+            position_size: [0.0, 0.0, 0.0, 0.5],
+            axis_rotation: [1e-25, 0.0, 0.0, 0.0],
+            ..ParticleInstance::default()
+        }
+    }
+
+    #[test]
+    fn a_decayed_3d_streak_draws_as_a_billboard() {
+        let axes = world_axes(
+            ParticleQuadKind::Velocity,
+            &decayed(),
+            Vec3::Z * 5.0,
+            Vec3::X,
+        );
+        assert_eq!(axes, None);
+    }
+
+    #[test]
+    fn a_decayed_2d_streak_draws_as_a_billboard() {
+        assert_eq!(streak_axes_2d(&decayed()), None);
+    }
+}

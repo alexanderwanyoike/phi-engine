@@ -172,3 +172,27 @@ fn particles_2d_flipbook_and_streaks_on_basic() {
         streaks_and_smoke_2d,
     );
 }
+
+/// The decayed spark draws as a round dot.
+fn decayed_dot(_: &str, image: &RgbaImage) -> Option<String> {
+    let bright = pixels_in(image, (0..WIDTH, 0..HEIGHT), |p| {
+        p[..3].iter().any(|&c| c > 200)
+    });
+    (bright < 20).then(|| format!("the decayed spark has {bright} bright pixels"))
+}
+
+#[test]
+fn particles_decayed_streak() {
+    compare_cases(
+        &[("particles-decayed-streak", particle_scene::decayed_streak())],
+        decayed_dot,
+    );
+}
+
+#[test]
+fn particles_decayed_streak_on_basic() {
+    compare_basic(
+        &[("particles-decayed-streak", particle_scene::decayed_streak())],
+        decayed_dot,
+    );
+}
