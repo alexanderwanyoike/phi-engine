@@ -56,9 +56,9 @@ export class Particles<E extends EffectPath = EffectPath> {
     this.#state = state;
   }
 
-  /** Path of the effect file. */
-  get effect(): E {
-    return this.#state.effect as E;
+  /** Path of the effect file, or null for an effect that the engine did not load from a file. */
+  get effect(): E | null {
+    return this.#state.effect as E | null;
   }
 
   /** True while the emitters can spawn. */

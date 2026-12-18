@@ -359,12 +359,12 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   #particlesOf(key: ParticlesKey<string>): Particles | null {
     const { particles } = this;
-    if (particles && particles.effect !== key.effect) {
-      throw new Error(
-        `get(Particles.of('${key.effect}')) found the Particles of ${String(particles.effect)}.`,
-      );
-    }
-    return particles;
+    if (!particles || particles.effect === key.effect) return particles;
+    const found =
+      particles.effect === null
+        ? 'Particles whose effect has no file path'
+        : `the Particles of ${String(particles.effect)}`;
+    throw new Error(`get(Particles.of('${key.effect}')) found ${found}.`);
   }
 
   #engineDataOf(type: EngineDataClass<EngineData>): EngineData | null {
