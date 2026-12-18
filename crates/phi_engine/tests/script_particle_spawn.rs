@@ -3,7 +3,7 @@
 
 mod script_particles_game;
 
-use phi_core::{Color, Name, Vec3};
+use phi_core::{Color, Name, Transform3D, Vec3};
 use phi_particles::ParticleStore;
 use phi_scene::Particles;
 use serde_json::{json, Value};
@@ -142,4 +142,32 @@ fn a_script_trail_starts_and_stops_during_a_dash() {
         .collect();
     let path: Vec<f32> = (9..=32).map(|step| step as f32 / 8.0).collect();
     assert_eq!(xs, path);
+}
+
+/// The x of the emitter, and the x of each particle in the space of its emitter, after the
+/// script moved the emitter for three steps.
+fn moved(effect: &str) -> (f32, Vec<f32>) {
+    let mut app = start(&[("Drift", effect, &["Mover"])]);
+    app.step_frames(3, DT);
+    assert_eq!(script_error(&app), None);
+    let emitter = app
+        .world
+        .get_component::<Transform3D>(named(&app, "Drift"))
+        .unwrap()
+        .position
+        .x;
+    let xs = store(&app, "Drift", 0)
+        .positions()
+        .iter()
+        .map(|position| position.x)
+        .collect();
+    (emitter, xs)
+}
+
+#[test]
+fn a_moving_emitter_keeps_local_particles_with_it_and_leaves_world_particles() {
+    // The local particles stay at their emitter, which is now at x = 6.
+    assert_eq!(moved(DRIFT_LOCAL), (6.0, vec![0.0; 8]));
+    // The world particles stay where the burst put them in the first step, at x = 2.
+    assert_eq!(moved(DRIFT_WORLD), (6.0, vec![2.0; 8]));
 }
