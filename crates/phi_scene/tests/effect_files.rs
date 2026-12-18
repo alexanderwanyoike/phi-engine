@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 mod emitter_fields;
 #[path = "effect_files/field_checks.rs"]
 mod field_checks;
+#[path = "effect_files/image_links.rs"]
+mod image_links;
 
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
 
