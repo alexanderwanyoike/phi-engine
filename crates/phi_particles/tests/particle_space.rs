@@ -133,3 +133,20 @@ fn world_radial_acceleration_pushes_away_from_the_emitter() {
         [Vec3::new(10.0 + 0.0625 + 12.0 / 4096.0, 0.0, 0.0)]
     );
 }
+
+#[test]
+fn world_gravity_does_not_turn_or_scale_with_the_emitter() {
+    // As `gravity_gives_the_hand_values`, from an emitter that is turned and scaled.
+    let turned = Transform3D {
+        rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        scale: Vec3::splat(2.0),
+        ..Transform3D::default()
+    };
+    let mut fields = one_burst("world");
+    fields["gravity"] = json!([0, -8, 0]);
+    let mut app = emitter_at(turned, fields);
+    app.step(4, STEP);
+    let store = app.emitter(0).store();
+    assert_eq!(store.velocities(), [Vec3::new(0.0, -0.5, 0.0)]);
+    assert_eq!(store.positions(), [Vec3::new(0.0, -80.0 / 4096.0, 0.0)]);
+}
