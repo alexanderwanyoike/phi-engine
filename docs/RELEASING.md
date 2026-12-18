@@ -47,9 +47,9 @@ The tag must be `v` and the version in `sdk/package.json` and `Cargo.toml`. The 
 6. `announce` makes the GitHub release with the files and their [attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).
 7. `custom-install-smoke` runs `install-smoke.yml`. It installs with the real one-line command and the SDK from npm on Linux, macOS and Windows. It cannot stop the release, but a failure shows a problem that users have. It does not run for a prerelease, because `latest/download` never gives a prerelease.
 
-The release checks and the install test are global artifacts jobs, because `host` checks their results. A failed custom host job does not stop the dist `announce` job.
+The release checks and the install test are global artifacts jobs, because `host` checks their results. A failed job in `host-jobs` would not stop `announce`, so the checks are not host jobs.
 
-The dist `host` job also runs when the jobs before it are skipped. For example, a failed `custom-web-engine` makes the builds skipped. So `publish-npm.yml` needs the `artifacts-build-global` artifact, which only a run with the builds has. Without it, the npm publish fails, and `announce` does not run. A prerelease skips `custom-publish-npm`, so this check does not protect a prerelease.
+The dist `host` job also runs when the jobs before it are skipped. For example, a failed `custom-web-engine` stops the builds. So `publish-npm.yml` needs the `artifacts-build-global` artifact, which only a run with the builds has. Without it, `custom-publish-npm` fails before `npm publish`, and `announce` does not run. A prerelease skips `custom-publish-npm`, so this check does not protect a prerelease.
 
 npm checks the name of the calling workflow, so the trusted publisher names `release.yml`. The `custom-publish-npm` job in `release.yml` and the job in `publish-npm.yml` both have the `id-token: write` permission that trusted publishing needs.
 
@@ -69,7 +69,7 @@ Then make sure that GitHub has the release page:
 gh release view vX.Y.Z
 ```
 
-If a job fails before `npm publish`, npm and GitHub have nothing. Delete the tag, fix the problem on `dev`, and tag the new merge commit with the same version.
+If a job fails before `npm publish`, npm and GitHub have nothing. For a prerelease, GitHub can show a release with no files. Delete it with `gh release delete vX.Y.Z`. Then delete the tag, fix the problem on `dev`, and tag the new merge commit with the same version.
 
 If `custom-publish-npm` passed and `announce` failed, npm has the version and GitHub has no release. Use "Re-run failed jobs" on the workflow run. Do not use "Re-run all jobs", because the npm publish fails when npm already has the version.
 
