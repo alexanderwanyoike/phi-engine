@@ -15,6 +15,8 @@ use crate::{
 #[derive(Default)]
 pub(crate) struct Scene3d {
     depth: Vec<f32>,
+    /// The width of the scene of the last draw, for `depth_at`.
+    width: u32,
     primitives: HashMap<MeshShape3D, MeshData>,
     skin_warnings: SkinningWarnings,
 }
@@ -33,6 +35,7 @@ impl Scene3d {
             self.depth.resize(scene.pixels.len(), f32::INFINITY);
         }
         self.depth.fill(f32::INFINITY);
+        self.width = scene.width;
 
         let camera = frame.camera_3d;
         let aspect = scene.width as f32 / scene.height as f32;
@@ -128,6 +131,17 @@ impl Scene3d {
             }
         }
         Ok(())
+    }
+}
+
+impl Scene3d {
+    /// The depth of the nearest opaque surface at a scene pixel, from 0 to 1, or infinity
+    /// where no mesh draws.
+    pub fn depth_at(&self, x: u32, y: u32) -> f32 {
+        self.depth
+            .get(y as usize * self.width as usize + x as usize)
+            .copied()
+            .unwrap_or(f32::INFINITY)
     }
 }
 

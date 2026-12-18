@@ -6,12 +6,15 @@ use crate::{
     cpu_images::CpuImages,
     hdr_image::HdrImage,
     particle_quad::{blend_quad, ParticleQuad, QuadDraw, QuadLook},
+    scene_3d::Scene3d,
     CpuRenderError,
 };
 
-/// Draws the 3D particles of the main camera, far to near by emitter.
+/// Draws the 3D particles of the main camera, far to near by emitter. A particle behind an
+/// opaque mesh does not draw, and no particle writes depth.
 pub(crate) fn draw_3d(
     scene: &mut HdrImage,
+    scene_3d: &Scene3d,
     frame: &FrameDesc,
     images: &mut CpuImages,
 ) -> Result<(), CpuRenderError> {
@@ -56,7 +59,9 @@ pub(crate) fn draw_3d(
                 color: color(particle, draw),
                 fog: 0.0,
             };
-            blend_quad(scene, &quad, &quad_draw, |_, _| true);
+            blend_quad(scene, &quad, &quad_draw, |x, y| {
+                depth < scene_3d.depth_at(x, y)
+            });
         }
     }
     Ok(())

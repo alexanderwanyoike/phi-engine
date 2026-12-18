@@ -86,7 +86,7 @@ impl CpuRenderer {
             scene_2d::draw(&mut self.scene, frame, &mut self.images)?;
         } else {
             self.scene_3d.draw(&mut self.scene, frame)?;
-            particles::draw_3d(&mut self.scene, frame, &mut self.images)?;
+            particles::draw_3d(&mut self.scene, &self.scene_3d, frame, &mut self.images)?;
             scene_2d::draw_sprites(&mut self.scene, frame, &mut self.images)?;
         }
         let (width, height) = self.dimensions();
