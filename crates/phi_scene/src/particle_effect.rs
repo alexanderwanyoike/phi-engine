@@ -38,6 +38,7 @@ pub use particle_shape::ParticleShape;
 pub use particle_space::ParticleSpace;
 
 use effect_value::EffectValue;
+use field_checks::{field, item};
 
 const MAX_EMITTERS: usize = 16;
 
@@ -67,14 +68,14 @@ impl ParticleEffect {
             ));
         }
         for (index, emitter) in self.emitters.iter().enumerate() {
-            let path = format!("emitters[{index}]");
+            let path = item("emitters", index);
             emitter.check(&path)?;
             if let Some(first) = self.emitters[..index]
                 .iter()
                 .position(|other| other.name == emitter.name)
             {
                 return Err(EffectFieldError::new(
-                    format!("{path}.name"),
+                    field(&path, "name"),
                     format!(
                         "emitters[{first}] has the name \"{}\" too. Give each emitter a different name.",
                         emitter.name

@@ -10,6 +10,10 @@ pub(crate) fn field(path: &str, name: &str) -> String {
     format!("{path}.{name}")
 }
 
+pub(crate) fn item(path: &str, index: usize) -> String {
+    format!("{path}[{index}]")
+}
+
 pub(crate) fn between<T: PartialOrd + Display>(path: &str, value: T, min: T, max: T) -> Checked {
     if value < min || value > max {
         return Err(EffectFieldError::new(

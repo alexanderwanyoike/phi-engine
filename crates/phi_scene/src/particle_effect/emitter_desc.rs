@@ -3,7 +3,7 @@ use phi_core::{Color, Vec3};
 use serde::Deserialize;
 
 use super::effect_vector::read_vector;
-use super::field_checks::{at_least, between, field, more_than, not_zero, Checked};
+use super::field_checks::{at_least, between, field, item, more_than, not_zero, Checked};
 use super::{
     EffectFieldError, EmissionShape, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
     ParticleDraw, ParticleFlipbook, ParticleGradient, ParticleRange, ParticleShape, ParticleSpace,
@@ -126,7 +126,7 @@ impl EmitterDesc {
         at_least(&at("rate"), self.rate, 0.0)?;
         at_least(&at("rate_per_unit"), self.rate_per_unit, 0.0)?;
         for (index, burst) in self.bursts.iter().enumerate() {
-            burst.check(&format!("{path}.bursts[{index}]"), self.max)?;
+            burst.check(&item(&at("bursts"), index), self.max)?;
         }
         if let Some(duration) = self.duration {
             more_than(&at("duration"), duration, 0.0)?;
@@ -158,7 +158,7 @@ impl EmitterDesc {
         if let Some(alpha) = &self.alpha {
             alpha.check(&at("alpha"))?;
             for (index, (_, value)) in alpha.keys.iter().enumerate() {
-                between(&format!("{path}.alpha[{index}]"), *value, 0.0, 1.0)?;
+                between(&item(&at("alpha"), index), *value, 0.0, 1.0)?;
             }
         }
         at_least(&at("emissive"), self.emissive, 0.0)?;
