@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::field_checks::{item, key_times, Checked};
+use super::field_checks::{between, item, key_times, Checked};
 
 /// A value over the life of a particle: `(t, value)` keys with a linear blend, `t` from 0 at
 /// birth to 1 at death.
@@ -37,5 +37,12 @@ impl ParticleCurve {
         key_times(path, self.keys.iter().map(|(time, _)| *time), |index| {
             item(path, index)
         })
+    }
+
+    pub(crate) fn check_values(&self, path: &str, min: f32, max: f32) -> Checked {
+        for (index, (_, value)) in self.keys.iter().enumerate() {
+            between(&item(path, index), *value, min, max)?;
+        }
+        Ok(())
     }
 }

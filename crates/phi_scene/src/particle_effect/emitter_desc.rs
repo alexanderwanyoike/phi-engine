@@ -157,9 +157,7 @@ impl EmitterDesc {
         self.color.check(&at("color"))?;
         if let Some(alpha) = &self.alpha {
             alpha.check(&at("alpha"))?;
-            for (index, (_, value)) in alpha.keys.iter().enumerate() {
-                between(&item(&at("alpha"), index), *value, 0.0, 1.0)?;
-            }
+            alpha.check_values(&at("alpha"), 0.0, 1.0)?;
         }
         at_least(&at("emissive"), self.emissive, 0.0)?;
         self.draw.check(&at("draw"))?;
