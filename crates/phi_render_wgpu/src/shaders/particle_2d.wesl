@@ -9,7 +9,7 @@ struct ParticleOut {
     @builtin(position) clip_pos: vec4<f32>,
     @location(0) corner: vec2<f32>,
     @location(1) color: vec4<f32>,
-    @location(2) uv: vec2<f32>,
+    @location(2) uv: vec4<f32>,
 };
 
 // A 2D particle is a quad in the screen plane. `phi_particles` gives a flat 2D draw as a

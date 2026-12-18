@@ -73,6 +73,9 @@ impl QuadLook<'_> {
                     for i in 0..samples {
                         let at = first + Vec2::new(i as f32, j as f32) * step;
                         let point = origin + Vec2::new(at.x + 1.0, 1.0 - at.y) * 0.5 * size;
+                        // Half a texel inside the frame cell, as `particle_color` in
+                        // `particle_look.wesl`.
+                        let point = point.max(origin + 0.5).min(origin + size - 0.5);
                         sum += region.rgba(Point::from_xy(point.x, point.y), filter);
                     }
                 }

@@ -10,7 +10,7 @@ struct ParticleOut {
     @location(0) corner: vec2<f32>,
     @location(1) color: vec4<f32>,
     @location(2) world_pos: vec3<f32>,
-    @location(3) uv: vec2<f32>,
+    @location(3) uv: vec4<f32>,
 };
 
 @vertex
