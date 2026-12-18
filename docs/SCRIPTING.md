@@ -554,7 +554,7 @@ export class RiftGate extends Component {
 
 | Member | Description |
 | :--- | :--- |
-| `effect`, `playing`, `finished` | The effect path and the play state |
+| `effect`, `playing`, `finished` | The effect path and the play state. `effect` is null for an effect that the engine did not load from a file |
 | `tint` | A `Color` that multiplies each particle. Set it to change the colour of the effect |
 | `play()` | Lets the emitters spawn. A finished effect starts again from the start |
 | `stop()` | Stops the spawns. The live particles finish their life |
