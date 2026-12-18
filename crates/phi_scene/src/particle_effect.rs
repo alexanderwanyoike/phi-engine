@@ -23,7 +23,7 @@ use serde_json::Value;
 
 use crate::Image;
 
-pub use effect_field_error::EffectFieldError;
+pub(crate) use effect_field_error::EffectFieldError;
 pub use emission_shape::EmissionShape;
 pub use emitter_desc::EmitterDesc;
 pub use life_value::LifeValue;
@@ -58,11 +58,7 @@ impl ParticleEffect {
     }
 
     /// Checks the ranges and the rules between fields that the JSON form cannot give.
-    ///
-    /// # Errors
-    ///
-    /// Returns the JSON path and the message of the first bad value.
-    pub fn validate(&self) -> Result<(), EffectFieldError> {
+    pub(crate) fn validate(&self) -> Result<(), EffectFieldError> {
         let count = self.emitters.len();
         if !(1..=MAX_EMITTERS).contains(&count) {
             return Err(EffectFieldError::new(

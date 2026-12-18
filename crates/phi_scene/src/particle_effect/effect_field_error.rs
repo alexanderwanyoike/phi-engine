@@ -7,7 +7,7 @@ use super::nearest_name::nearest_name;
 
 /// A bad value in an effect file, with the JSON path of the value.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EffectFieldError {
+pub(crate) struct EffectFieldError {
     path: String,
     message: String,
     /// The error comes from a key that `EffectKey` read, so the path ends with that key. A key
