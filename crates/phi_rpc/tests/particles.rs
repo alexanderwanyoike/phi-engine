@@ -21,8 +21,8 @@ impl ParticleRpc {
     fn new() -> Self {
         let reader = MemoryReader::default();
         let effect = json!({ "emitters": [
-            { "name": "sparks", "rate": 8 },
-            { "name": "trail", "rate": 4 }
+            { "name": "sparks", "lifetime": 1, "rate": 8 },
+            { "name": "trail", "lifetime": 1, "rate": 4 }
         ] });
         reader
             .insert(SPARKS, effect.to_string().into_bytes())
