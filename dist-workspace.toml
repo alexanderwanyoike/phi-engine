@@ -6,8 +6,6 @@ members = ["cargo:."]
 [dist]
 cargo-dist-version = "0.34.0"
 ci = "github"
-# release.yml is still the hand-written npm release. dist generates it when the release moves to dist.
-allow-dirty = ["ci"]
 targets = [
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
@@ -27,6 +25,21 @@ features = ["prebuilt-web-engine"]
 precise-builds = true
 pr-run-mode = "skip"
 github-build-setup = "../release-build-setup.yml"
+# The GitHub release and its attestations come last, after the install test and the npm publish.
+github-release = "announce"
+github-attestations = true
+github-attestations-phase = "announce"
+plan-jobs = ["./release-checks", "./web-engine"]
+global-artifacts-jobs = ["./install-test"]
+publish-jobs = ["./publish-npm"]
+post-announce-jobs = ["./install-smoke"]
+# npm trusted publishing needs id-token on the calling job too.
+github-custom-job-permissions = { "publish-npm" = { contents = "read", id-token = "write" } }
+
+# stage.sh writes the release version and the glibc of the Linux builds into the installers.
+[[dist.extra-artifacts]]
+artifacts = ["install.sh", "install.ps1"]
+build = ["scripts/install/stage.sh"]
 
 [dist.dependencies.apt]
 libasound2-dev = "*"

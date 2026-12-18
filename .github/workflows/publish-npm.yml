@@ -3,6 +3,11 @@ name: Publish the SDK to npm
 # release.yml calls this workflow. docs/RELEASING.md explains the trusted publishing.
 on:
   workflow_call:
+    inputs:
+      # dist gives its plan to each custom job. The publish does not read it.
+      plan:
+        required: false
+        type: string
 
 permissions:
   contents: read

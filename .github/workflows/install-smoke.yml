@@ -1,0 +1,58 @@
+name: Install smoke test
+
+# Runs after the GitHub release appears, with the real install command and the SDK from npm.
+# It cannot stop the release. A failure tells the owner at once (docs/RELEASING.md).
+on:
+  workflow_call:
+    inputs:
+      # dist gives its plan to each custom job. The test does not read it.
+      plan:
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Install phi and Bun on Linux or macOS
+        if: runner.os != 'Windows'
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
+          curl -fsSL https://bun.com/install | bash
+          echo "$HOME/.phi/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - name: Install phi and Bun on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 gave exit code $LASTEXITCODE." }
+          powershell -c "irm bun.sh/install.ps1|iex"
+          if ($LASTEXITCODE -ne 0) { throw "The Bun installer gave exit code $LASTEXITCODE." }
+          "$env:LOCALAPPDATA\Phi\bin" >> $env:GITHUB_PATH
+          "$HOME\.bun\bin" >> $env:GITHUB_PATH
+      - name: phi --version gives the tag version
+        shell: bash
+        run: |
+          expected="phi ${GITHUB_REF_NAME#v}"
+          actual="$(phi --version)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::phi --version gives '$actual', not '$expected'."
+            exit 1
+          fi
+      - name: Make a project with the SDK from npm and build it for the web
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          phi new smoke-game
+          cd smoke-game
+          yarn install --frozen-lockfile
+          phi build --web . --out web
