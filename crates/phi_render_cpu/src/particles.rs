@@ -5,6 +5,7 @@ use phi_scene::{ParticleDraw, ParticleInstance, ParticleLook, TextureLink};
 use crate::{
     cpu_images::CpuImages,
     hdr_image::HdrImage,
+    lighting::fog_amount,
     particle_quad::{blend_quad, ParticleQuad, QuadDraw, QuadLook},
     scene_3d::Scene3d,
     CpuRenderError,
@@ -57,7 +58,7 @@ pub(crate) fn draw_3d(
                 half: centre.distance(edge),
                 rotation: particle.axis_rotation[3],
                 color: color(particle, draw),
-                fog: 0.0,
+                fog: fog_amount(frame, position),
             };
             blend_quad(scene, &quad, &quad_draw, |x, y| {
                 depth < scene_3d.depth_at(x, y)
