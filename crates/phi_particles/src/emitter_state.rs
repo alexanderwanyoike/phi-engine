@@ -66,6 +66,7 @@ impl EmitterState {
                 .map_or(1.0, |alpha| alpha.sample(life));
             instances.push(ParticleInstance {
                 position_size: [position.x, position.y, position.z, size],
+                axis_rotation: [0.0, 0.0, 0.0, store.rotations()[index].to_radians()],
                 color: [
                     color.r * tint.r,
                     color.g * tint.g,
@@ -87,6 +88,8 @@ impl EmitterState {
         let forces = self.forces(pose);
         self.store
             .move_each(|position, velocity| forces.step(position, velocity, dt));
+        let spin = &self.desc.spin_degrees;
+        self.store.turn_each(dt, |life| spin.scale_at(life));
         if playing && self.desc.emitting {
             self.emit(dt, pose, &forces);
         }
@@ -165,6 +168,10 @@ impl EmitterState {
         };
         let mut velocity = direction * rng.range(self.desc.speed);
         let size = rng.range(self.desc.size.start);
+        let start_rotation = rng.range(self.desc.rotation_degrees);
+        let spin = rng.range(self.desc.spin_degrees.start);
+        let rotation =
+            start_rotation + spin * self.desc.spin_degrees.scale_at(age / lifetime) * age;
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
             velocity = pose.transform.transform_vector3(velocity);
@@ -182,6 +189,8 @@ impl EmitterState {
                 position,
                 velocity,
                 size,
+                rotation,
+                spin,
             });
         }
     }

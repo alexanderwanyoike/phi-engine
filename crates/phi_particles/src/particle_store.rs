@@ -12,6 +12,10 @@ pub struct ParticleStore {
     velocity: Vec<Vec3>,
     /// The start value of the life value `size`.
     size: Vec<f32>,
+    /// Degrees.
+    rotation: Vec<f32>,
+    /// The start value of the life value `spin_degrees`.
+    spin: Vec<f32>,
 }
 
 impl ParticleStore {
@@ -51,6 +55,11 @@ impl ParticleStore {
         &self.size
     }
 
+    /// The rotation of each particle in degrees.
+    pub fn rotations(&self) -> &[f32] {
+        &self.rotation
+    }
+
     pub(crate) fn clear(&mut self) {
         self.age.clear();
         self.lifetime.clear();
@@ -58,6 +67,8 @@ impl ParticleStore {
         self.position.clear();
         self.velocity.clear();
         self.size.clear();
+        self.rotation.clear();
+        self.spin.clear();
     }
 
     pub(crate) fn push(&mut self, particle: NewParticle) {
@@ -67,12 +78,22 @@ impl ParticleStore {
         self.position.push(particle.position);
         self.velocity.push(particle.velocity);
         self.size.push(particle.size);
+        self.rotation.push(particle.rotation);
+        self.spin.push(particle.spin);
     }
 
     /// Gives the position and the velocity of each particle to `step`.
     pub(crate) fn move_each(&mut self, mut step: impl FnMut(&mut Vec3, &mut Vec3)) {
         for (position, velocity) in self.position.iter_mut().zip(&mut self.velocity) {
             step(position, velocity);
+        }
+    }
+
+    /// Turns each particle by its spin times `scale` at its life fraction, for `dt`.
+    pub(crate) fn turn_each(&mut self, dt: f32, scale: impl Fn(f32) -> f32) {
+        for index in 0..self.rotation.len() {
+            let life = self.age[index] / self.lifetime[index];
+            self.rotation[index] += self.spin[index] * scale(life) * dt;
         }
     }
 
@@ -92,6 +113,8 @@ impl ParticleStore {
                 self.position.swap(kept, index);
                 self.velocity.swap(kept, index);
                 self.size.swap(kept, index);
+                self.rotation.swap(kept, index);
+                self.spin.swap(kept, index);
                 kept += 1;
             }
         }
@@ -101,5 +124,7 @@ impl ParticleStore {
         self.position.truncate(kept);
         self.velocity.truncate(kept);
         self.size.truncate(kept);
+        self.rotation.truncate(kept);
+        self.spin.truncate(kept);
     }
 }

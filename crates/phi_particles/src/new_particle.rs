@@ -9,4 +9,6 @@ pub(crate) struct NewParticle {
     pub(crate) position: Vec3,
     pub(crate) velocity: Vec3,
     pub(crate) size: f32,
+    pub(crate) rotation: f32,
+    pub(crate) spin: f32,
 }
