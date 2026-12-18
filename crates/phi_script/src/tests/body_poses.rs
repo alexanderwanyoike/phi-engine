@@ -71,6 +71,7 @@ fn a_physics_pose_does_not_echo_even_when_it_adds_an_implicit_transform() {
         name: None,
         tag: None,
         animator: None,
+        particles: None,
         transform2d: None,
         transform3d: None,
         render: Default::default(),
@@ -119,6 +120,7 @@ fn a_visual_edit_keeps_the_initial_quaternion_bits() {
         name: None,
         tag: None,
         animator: None,
+        particles: None,
         transform2d: None,
         transform3d: Some(WireTransform3D {
             x: 0.0,

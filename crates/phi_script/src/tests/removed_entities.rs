@@ -48,6 +48,7 @@ fn reporter<'a>(id: i64, name: &'a str, props: &'a Map<String, Value>) -> WireEn
         name: Some(name),
         tag: None,
         animator: None,
+        particles: None,
         transform2d: None,
         transform3d: None,
         render: Default::default(),

@@ -3,6 +3,7 @@ use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
+use crate::wire_particles::WireParticles;
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::WirePrefabs;
@@ -31,6 +32,8 @@ pub struct WireEntity<'a> {
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animator: Option<WireAnimatorData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub particles: Option<WireParticles>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -153,6 +156,7 @@ pub fn serialize_world_entities<'a>(
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             animator: WireAnimatorData::read_new(world, entity)?,
+            particles: WireParticles::read(world, entity),
             transform2d,
             transform3d,
             render: WireRenderData::from_world(world, entity)?,
