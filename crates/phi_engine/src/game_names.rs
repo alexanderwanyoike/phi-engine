@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::{gltf_bone_names, gltf_clip_names};
+use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names};
 use phi_ui::UiAction;
 
 use crate::project::{ProjectError, ProjectManifest};
@@ -31,15 +31,19 @@ pub struct GameNames {
     models: BTreeSet<String>,
     images: BTreeSet<String>,
     sounds: BTreeSet<String>,
+    effects: BTreeSet<String>,
     clips: BTreeMap<String, BTreeSet<String>>,
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
+    emitters: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl GameNames {
-    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets and model clips.
+    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets, model clips and
+    /// effect emitters.
     /// # Errors
-    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid.
+    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid, or if
+    /// an effect file cannot be read or is not a valid effect.
     pub fn from_sources(
         sources: &ProjectSources,
         prefabs: BTreeSet<String>,
@@ -88,8 +92,10 @@ impl GameNames {
             models: BTreeSet::new(),
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
+            effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
+            emitters: BTreeMap::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -121,9 +127,16 @@ impl GameNames {
                 }
                 Ok(AssetKind::Image) => names.images.insert(path),
                 Ok(AssetKind::Sound) => names.sounds.insert(path),
-                Ok(AssetKind::Shader | AssetKind::Material | AssetKind::Effect) | Err(_) => {
-                    continue
+                Ok(AssetKind::Effect) => {
+                    let bytes = read_asset(&path)?;
+                    let emitters =
+                        effect_emitter_names(&bytes, &asset).map_err(ProjectError::EmitterNames)?;
+                    names
+                        .emitters
+                        .insert(path.clone(), emitters.into_iter().collect());
+                    names.effects.insert(path)
                 }
+                Ok(AssetKind::Shader | AssetKind::Material) | Err(_) => continue,
             };
         }
         Ok(names)
@@ -143,6 +156,7 @@ impl GameNames {
             ("models", &self.models),
             ("images", &self.images),
             ("sounds", &self.sounds),
+            ("effects", &self.effects),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -167,12 +181,17 @@ impl GameNames {
             .iter()
             .map(|(model, names)| (model, names.iter()));
         push_model_names(&mut text, "bones", bones);
+        let emitters = self
+            .emitters
+            .iter()
+            .map(|(effect, names)| (effect, names.iter()));
+        push_model_names(&mut text, "emitters", emitters);
         text.push_str(FOOTER);
         text
     }
 }
 
-/// Writes a map from each model path to a union of its names.
+/// Writes a map from each model or effect path to a union of its names.
 ///
 /// The models come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
 /// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
@@ -398,8 +417,10 @@ declare module "phi-engine/game" {
     models: never;
     images: never;
     sounds: never;
+    effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    emitters: Record<never, never>;
   }
 }
 "#

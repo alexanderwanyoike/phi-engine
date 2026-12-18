@@ -26,11 +26,13 @@ declare module "phi-engine/game" {
       | "assets/models/strip.glb";
     images: never;
     sounds: never;
+    effects: never;
     clips: {
       "assets/models/strip.glb": "Bend";
     };
     bones: {
       "assets/models/strip.glb": "Armature" | "Root" | "Tip" | "Strip";
     };
+    emitters: Record<never, never>;
   }
 }

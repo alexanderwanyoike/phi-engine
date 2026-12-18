@@ -22,6 +22,7 @@ mod command;
 mod components;
 mod debug_line_source;
 mod debug_lines;
+mod effect_emitter_names;
 mod effect_loader;
 mod effect_path;
 mod emitter_status;
@@ -149,6 +150,7 @@ pub use components::{
 };
 pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
+pub use effect_emitter_names::effect_emitter_names;
 pub use effect_loader::EffectLoader;
 pub use effect_path::EffectPath;
 pub use emitter_status::EmitterStatus;
