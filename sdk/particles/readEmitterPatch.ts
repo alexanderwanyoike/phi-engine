@@ -1,5 +1,5 @@
 import { describeOption } from '../runtime/describeOption';
-import { nearestField } from '../runtime/nearestField';
+import { unknownOption } from '../runtime/unknownOption';
 import type { EmitterPatch } from './EmitterPatch';
 import {
   CALL,
@@ -21,28 +21,6 @@ function snakeCase(key: string): string {
   return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
 
-function firstWord(field: string): string {
-  return field.split(/(?=[A-Z])/)[0];
-}
-
-/**
- * A key can be near a field or near the first word of a field, so 'spred' finds
- * 'spreadDegrees'. On a tie, the field that comes first in the effect file wins.
- */
-function unknownOption(key: string, known: readonly string[]): TypeError {
-  const fieldOf = new Map<string, string>();
-  for (const field of known) {
-    if (!fieldOf.has(field)) fieldOf.set(field, field);
-    const word = firstWord(field);
-    if (!fieldOf.has(word)) fieldOf.set(word, field);
-  }
-  const nearest = nearestField(key, [...fieldOf.keys()]);
-  const hint = nearest
-    ? `Did you mean '${fieldOf.get(nearest)}'?`
-    : 'Use an option such as { rate: 20 }.';
-  return new TypeError(`${CALL} does not know the option '${key}'. ${hint}`);
-}
-
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -55,7 +33,8 @@ function readFields(
   const known = Object.keys(readers).map((field) => `${prefix}${field}`);
   const wire: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (!Object.hasOwn(readers, key)) throw unknownOption(`${prefix}${key}`, known);
+    if (!Object.hasOwn(readers, key))
+      throw unknownOption(CALL, `${prefix}${key}`, known, '{ rate: 20 }');
     wire[snakeCase(key)] = readers[key](item, `${prefix}${key}`);
   }
   return wire;
