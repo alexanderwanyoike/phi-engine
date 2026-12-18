@@ -47,7 +47,7 @@ try {
     $installDir = Join-Path $work 'Phi\bin'
     $phi = Join-Path $installDir 'phi.exe'
     function Invoke-Installer([string]$Output) {
-        # A program's error output stops Windows PowerShell 5.1 scripts, so the exit code decides.
+        # The child shell writes errors, and only its exit code tells if the install failed.
         $ErrorActionPreference = 'Continue'
         $env:PHI_DOWNLOAD_URL = "http://127.0.0.1:$port"
         $env:PHI_INSTALL_DIR = $installDir
@@ -68,6 +68,7 @@ try {
     if (-not $templates) { throw 'phi new --list gave no templates.' }
 
     Write-Step 'A build without Bun gives the Bun message'
+    # phi build --web checks Bun first, with the same message as phi run, and needs no GPU adapter.
     $noBun = Join-Path $work 'no-bun'
     Invoke-Checked $phi @('new', $noBun, '--template', @($templates)[0])
     $noBunText = Join-Path $work 'no-bun.txt'
@@ -105,7 +106,7 @@ try {
         $runStatus = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         if ($runStatus -eq 0) {
-            if (-not (Test-Path $shot)) { throw 'phi run wrote no screenshot.' }
+            if (-not (Test-Path $shot) -or (Get-Item $shot).Length -eq 0) { throw 'phi run wrote no screenshot.' }
         } elseif (Select-String -Quiet -LiteralPath $runText -SimpleMatch 'no compatible GPU adapter found') {
             Write-Output 'SKIP: the headless phi run, because this runner has no GPU adapter.'
         } else {
