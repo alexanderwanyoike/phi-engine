@@ -6,8 +6,8 @@ use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Entity, Vec3};
 use phi_render::{with_current_frame, FrameDesc, ParticleFrame, RenderPlugin};
 use phi_scene::{
-    ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance, ParticleLook,
-    ParticlePlace, Particles, ScenePlugin, Shape2D, ViewLayerNames,
+    Camera3D, ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance,
+    ParticleLook, ParticlePlace, Particles, ScenePlugin, Shape2D, ViewLayerNames,
 };
 use serde_json::json;
 
@@ -92,4 +92,55 @@ fn soft_effects_is_true_when_an_entity_uses_a_loaded_effect_with_soft_edges() {
         let frame = app.world.get_resource::<FrameDesc>().unwrap();
         assert_eq!(frame.particles.soft_effects, expected, "{soft_distance}");
     }
+}
+
+/// The camera looks along -x, so the view depth of a particle is its x and not its z. The z
+/// values make the order by distance to the camera differ from the order by view depth.
+#[test]
+fn the_extract_sorts_alpha_3d_draws_far_to_near_and_keeps_the_order_of_other_draws() {
+    let xs = [0.0, -4.0, 2.0, -1.0];
+    let zs = [6.0, -3.0, 0.0, 1.0];
+    let mut app = App::new();
+    app.add_plugin(RenderPlugin);
+    app.world.insert_resource(Camera3D {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    let entity = app.world.spawn();
+    let draw = |blend, place, start: u32| ParticleDraw {
+        entity,
+        emitter: 0,
+        place,
+        blend,
+        look: ParticleLook::Shape(Shape2D::Circle),
+        emissive: 1.0,
+        instances: start..start + 4,
+    };
+    let in_3d = ParticlePlace::ThreeD { centre: Vec3::ZERO };
+    let draws = vec![
+        draw(ParticleBlend::Alpha, in_3d, 0),
+        draw(ParticleBlend::Add, in_3d, 4),
+        draw(ParticleBlend::Alpha, ParticlePlace::TwoD { z: 0.0 }, 8),
+    ];
+    let instances = (0..3)
+        .flat_map(|_| xs.iter().zip(zs))
+        .map(|(&x, z)| ParticleInstance {
+            position_size: [x, 0.0, z, 0.5],
+            ..ParticleInstance::default()
+        })
+        .collect();
+    app.world
+        .insert_resource(ParticleDraws { draws, instances });
+    app.step_frames(1, 1.0 / 60.0);
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    let xs_of = |range: std::ops::Range<usize>| -> Vec<f32> {
+        frame.particles.draws.instances[range]
+            .iter()
+            .map(|instance| instance.position_size[0])
+            .collect()
+    };
+    assert_eq!(xs_of(0..4), [-4.0, -1.0, 0.0, 2.0]);
+    assert_eq!(xs_of(4..8), xs);
+    assert_eq!(xs_of(8..12), xs);
 }
