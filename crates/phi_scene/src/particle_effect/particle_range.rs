@@ -1,11 +1,11 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::field_checks::Checked;
 use super::EffectFieldError;
 
 /// A value that each particle picks at random from `min` to `max`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
-#[serde(from = "RangeForm")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "RangeForm", into = "RangeForm")]
 pub struct ParticleRange {
     pub min: f32,
     pub max: f32,
@@ -21,7 +21,7 @@ impl ParticleRange {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(
     untagged,
     expecting = "needs a number or [min, max], such as [1.5, 2.5]."
@@ -36,6 +36,16 @@ impl From<RangeForm> for ParticleRange {
         match form {
             RangeForm::One(value) => Self::constant(value),
             RangeForm::Two(min, max) => Self::new(min, max),
+        }
+    }
+}
+
+impl From<ParticleRange> for RangeForm {
+    fn from(range: ParticleRange) -> Self {
+        if range.min == range.max {
+            Self::One(range.min)
+        } else {
+            Self::Two(range.min, range.max)
         }
     }
 }

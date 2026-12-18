@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
+
 use phi_asset::Handle;
 use phi_core::{Color, Entity, World};
 
-use crate::{descendants, ParticleAction, ParticleEffect};
+use crate::{descendants, EmitterPatch, ParticleAction, ParticleEffect};
 
 /// Plays an effect file on its entity. `phi_particles` simulates the particles.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +17,8 @@ pub struct Particles {
     pub tint: Color,
     /// The entity despawns when the effect is finished.
     pub despawn_when_done: bool,
+    /// The values of this entity for each emitter, by the name of the emitter.
+    pub emitters: BTreeMap<String, EmitterPatch>,
     // Only the methods below add actions, so `phi_particles` takes each action once.
     actions: Vec<ParticleAction>,
     /// Set by a teleport, so that `phi_particles` spawns no particles along the jump.
@@ -29,6 +33,7 @@ impl Particles {
             seed: None,
             tint: Color::WHITE,
             despawn_when_done: false,
+            emitters: BTreeMap::new(),
             actions: Vec::new(),
             path_reset: false,
         }

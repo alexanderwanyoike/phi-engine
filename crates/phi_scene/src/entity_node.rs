@@ -1,4 +1,4 @@
-use phi_asset::AssetPath;
+use phi_asset::{AssetPath, AssetServer};
 use phi_core::{Entity, Name, Tag, Transform2D, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
@@ -8,9 +8,9 @@ use crate::prepared_images::PreparedImages;
 use crate::prepared_meshes::PreparedMeshes;
 use crate::{
     Body, BoneAttachment, CharacterBody, Children, Collider2D, Collider3D, MeshFile,
-    MeshFileSource, NotShadowCaster, NotShadowReceiver, RenderTextures, SceneError, SceneNode,
-    SpotLight, SpriteFile, TextureCamera2D, TextureCamera2DFile, TextureCamera3D,
-    TextureCamera3DFile, ViewLayer,
+    MeshFileSource, NotShadowCaster, NotShadowReceiver, Particles, ParticlesFile, RenderTextures,
+    SceneError, SceneNode, SpotLight, SpriteFile, TextureCamera2D, TextureCamera2DFile,
+    TextureCamera3D, TextureCamera3DFile, ViewLayer,
 };
 
 /// One entity of a scene file, with its children nested in their order.
@@ -61,6 +61,8 @@ pub struct EntityNode<Child = SceneNode> {
     pub collider3d: Option<Collider3D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character_body: Option<CharacterBody>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub particles: Option<ParticlesFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<ScriptAttachment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -98,6 +100,7 @@ impl EntityNode {
                     .flatten()
                     .filter_map(|(_, value)| value.texture()?.image_path().cloned())
             }))
+            .chain(self.particles.iter().flat_map(ParticlesFile::asset_paths))
     }
 
     /// The node of `entity` with the nodes of its live children, in their order.
@@ -143,6 +146,7 @@ impl<Child> EntityNode<Child> {
             collider2d: self.collider2d,
             collider3d: self.collider3d,
             character_body: self.character_body,
+            particles: self.particles,
             scripts: self.scripts,
             children,
         })
@@ -206,6 +210,12 @@ impl EntityNode {
             collider2d: world.get_component::<Collider2D>(entity).cloned(),
             collider3d: world.get_component::<Collider3D>(entity).cloned(),
             character_body: world.get_component::<CharacterBody>(entity).copied(),
+            particles: world
+                .get_component::<Particles>(entity)
+                .map(|particles| {
+                    ParticlesFile::from_component(particles, world.get_resource::<AssetServer>())
+                })
+                .transpose()?,
             scripts: world
                 .get_component::<ScriptComponents>(entity)
                 .map(|s| s.0.clone())
@@ -314,6 +324,10 @@ impl EntityNode {
         if let Some(character) = self.character_body {
             world.insert_component(entity, character);
         }
+        if let Some(particles) = &self.particles {
+            let effect = meshes.effect(&particles.effect);
+            world.insert_component(entity, particles.to_component(effect, images));
+        }
         if !self.scripts.is_empty() {
             world.insert_component(entity, ScriptComponents(self.scripts.clone()));
         }
@@ -341,6 +355,7 @@ impl Default for EntityNode {
             collider2d: None,
             collider3d: None,
             character_body: None,
+            particles: None,
             scripts: Vec::new(),
             children: Vec::new(),
         }

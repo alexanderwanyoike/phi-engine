@@ -40,9 +40,9 @@ fn scene_particles_field_round_trips_through_export() {
         "effect": SPARKS,
         "playing": false,
         "seed": 7,
-        "tint": [1, 0.5, 0.25, 1],
+        "tint": [1.0, 0.5, 0.25, 1.0],
         "despawn_when_done": true,
-        "emitters": { "sparks": { "rate": 64 } }
+        "emitters": { "sparks": { "rate": 64.0 } }
     });
     let exported = export_after_load(json!({
         "version": 21,

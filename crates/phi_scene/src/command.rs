@@ -280,6 +280,10 @@ pub enum SceneError {
     MaterialAssetStore(String),
     #[error("the world has no path for material handle {0}")]
     UnknownMaterialHandle(u32),
+    #[error("the world has no asset store for effect {0}")]
+    EffectAssetStore(String),
+    #[error("the world has no path for effect handle {0}")]
+    UnknownEffectHandle(u32),
     #[error("mesh handle {0} has no path in the world asset store")]
     UnknownMeshHandle(u32),
     #[error("image handle {0} has no path in the world asset store")]
@@ -294,6 +298,8 @@ pub enum SceneError {
     PreparedMeshMismatch(String),
     #[error("the prepared material {0} is from a different asset store")]
     PreparedMaterialMismatch(String),
+    #[error("the prepared effect {0} is from a different asset store")]
+    PreparedEffectMismatch(String),
     #[error("{0}: a material with alpha mode blend cannot have passes")]
     BlendedMaterialPasses(String),
     #[error("{0} is a screen material. A mesh needs a mesh material")]

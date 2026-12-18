@@ -1,12 +1,12 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::field_checks::{between, item, key_times, Checked};
 use super::key_sampler::sample_keys;
 
 /// A value over the life of a particle: `(t, value)` keys with a linear blend, `t` from 0 at
 /// birth to 1 at death.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(from = "CurveForm")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "CurveForm", into = "CurveForm")]
 pub struct ParticleCurve {
     pub keys: Vec<(f32, f32)>,
 }
@@ -23,7 +23,7 @@ impl ParticleCurve {
 }
 
 // An untagged form makes serde give the one message below for each wrong form.
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(
     untagged,
     expecting = "needs a list of [t, value] keys, such as [[0, 1], [1, 0]]."
@@ -35,6 +35,12 @@ enum CurveForm {
 impl From<CurveForm> for ParticleCurve {
     fn from(CurveForm::Keys(keys): CurveForm) -> Self {
         Self::new(keys)
+    }
+}
+
+impl From<ParticleCurve> for CurveForm {
+    fn from(curve: ParticleCurve) -> Self {
+        Self::Keys(curve.keys)
     }
 }
 
