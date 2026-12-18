@@ -29,6 +29,8 @@ mod material_bindings;
 mod material_reflection;
 mod mesh_draw;
 mod mesh_store;
+mod particle_batch;
+mod particle_pass;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;

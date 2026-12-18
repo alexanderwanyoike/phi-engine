@@ -131,6 +131,11 @@ impl Pass3D {
         self.views.len()
     }
 
+    /// The `Scene3DUniform` buffer of the main view.
+    pub(crate) fn scene_buffer(&self) -> &wgpu::Buffer {
+        self.main.scene_buffer()
+    }
+
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
         self.views.retain(|entity, _| {
             views

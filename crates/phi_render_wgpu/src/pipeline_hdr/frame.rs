@@ -143,6 +143,9 @@ impl HdrPipeline {
             encoder: &mut encoder,
         };
         let sprites = self.sprites.prepare(device, queue, frame, &mut textures)?;
+        let particles = self
+            .particles
+            .prepare(device, queue, frame, &mut textures)?;
         self.ui_pass
             .prepare_images(device, queue, frame, &mut textures)?;
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -186,9 +189,22 @@ impl HdrPipeline {
             .screen
             .input(phi_scene::ScreenStage::BeforeTonemap, scene_view);
         if standard {
-            self.render_standard_scene(&mut encoder, scene_view, draw_ranges, &sprites.main);
+            self.render_standard_scene(
+                &mut encoder,
+                scene_view,
+                draw_ranges,
+                &particles,
+                &sprites.main,
+            );
         } else {
-            self.render_full_scene(&mut encoder, frame, scene_view, draw_ranges, &sprites.main);
+            self.render_full_scene(
+                &mut encoder,
+                frame,
+                scene_view,
+                draw_ranges,
+                &particles,
+                &sprites.main,
+            );
         }
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let context = {

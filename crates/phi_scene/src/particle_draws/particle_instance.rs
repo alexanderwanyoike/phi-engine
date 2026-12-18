@@ -1,6 +1,6 @@
 /// One particle in world space, in the layout of the instance buffer.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct ParticleInstance {
     /// The world position and the size.
     pub position_size: [f32; 4],

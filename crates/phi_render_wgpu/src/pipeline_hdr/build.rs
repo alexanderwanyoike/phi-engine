@@ -68,6 +68,16 @@ impl HdrPipeline {
             msaa4_available,
         );
 
+        let particles = ParticlePass::new(
+            device,
+            queue,
+            &shaders,
+            pass_3d.scene_buffer(),
+            forward_bgl,
+            target_config.format,
+            msaa4_available,
+        );
+
         let bloom_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_bloom_bgl"),
             entries: &[
@@ -343,6 +353,7 @@ impl HdrPipeline {
             post_bgl,
             background_pipeline,
             sprites,
+            particles,
             prefilter_pipeline,
             downsample_pipeline,
             upsample_pipeline,

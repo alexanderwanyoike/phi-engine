@@ -13,6 +13,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "fxaa",
             "pbr3d",
             "shadow_depth",
+            "particle",
             "postprocess",
             "sky3d",
             "sky_cube_filter",

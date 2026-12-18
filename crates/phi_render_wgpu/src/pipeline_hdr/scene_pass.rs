@@ -1,6 +1,6 @@
 use phi_render::FrameDesc;
 
-use super::{HdrPipeline, MeshDrawRange, SpriteBatch};
+use super::{HdrPipeline, MeshDrawRange, ParticleBatch, SpriteBatch};
 
 impl HdrPipeline {
     fn begin_3d_pass<'a>(
@@ -35,18 +35,18 @@ impl HdrPipeline {
         encoder: &mut wgpu::CommandEncoder,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
+        particles: &ParticleBatch,
         sprites: &SpriteBatch,
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
         let mut rpass = self.begin_3d_pass(encoder, scene_view, true);
         if let Some(draw_ranges) = draw_ranges {
-            self.pass_3d.draw(
-                &mut rpass,
-                draw_ranges,
-                Some(&self.tonemap_bindings.group),
-                self.attachments.samples,
-            );
+            let forward = Some(&self.tonemap_bindings.group);
+            self.pass_3d
+                .draw(&mut rpass, draw_ranges, forward, self.attachments.samples);
+            self.particles
+                .draw(&mut rpass, particles, forward, self.attachments.samples);
         } else {
             // Standard grades the camera color in the scene, just like its other fragments.
             let background = self
@@ -69,6 +69,7 @@ impl HdrPipeline {
         frame: &FrameDesc,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
+        particles: &ParticleBatch,
         sprites: &SpriteBatch,
     ) {
         let has_3d = draw_ranges.is_some();
@@ -76,6 +77,8 @@ impl HdrPipeline {
             let mut rpass = self.begin_3d_pass(encoder, scene_view, sprites.is_empty());
             self.pass_3d
                 .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
+            self.particles
+                .draw(&mut rpass, particles, None, self.attachments.samples);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)

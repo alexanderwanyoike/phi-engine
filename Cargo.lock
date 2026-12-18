@@ -2938,6 +2938,7 @@ dependencies = [
  "base64",
  "bevy_mikktspace",
  "blake3",
+ "bytemuck",
  "glam 0.29.3",
  "gltf",
  "gltf-json",
