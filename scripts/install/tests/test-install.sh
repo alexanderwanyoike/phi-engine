@@ -73,8 +73,74 @@ check test "$status" = 0
 check test -x "$install_dir/phi"
 check grep -q 'phi 0.0.0-test' "$work/out.txt"
 
-description='the installer shows the PATH help when the folder is not on PATH'
-check grep -q "export PATH=\"$install_dir:\$PATH\"" "$work/out.txt"
+# The config gets the text $HOME and $PATH, not their values.
+path_line="export PATH=\"\$HOME/.phi/bin:\$PATH\""
+# The next installs use the shell $1 and a new home folder.
+homes=0
+use_shell() {
+  install_shell="$1"
+  homes=$((homes + 1))
+  home="$work/homes/$homes"
+  install_dir="$home/.phi/bin"
+  mkdir -p "$home"
+}
+lines_in() { if [ -f "$2" ]; then grep -cxF "$1" "$2" || true; else echo 0; fi; }
+
+description='a new install adds the PATH line once to .zshrc, and a second install does not add it again'
+use_shell /bin/zsh
+run_install
+check test "$status" = 0
+check test "$(lines_in "$path_line" "$home/.zshrc")" = 1
+check grep -q "Added \$HOME/.phi/bin to PATH in $home/.zshrc" "$work/out.txt"
+check grep -q 'Open a new terminal' "$work/out.txt"
+run_install
+check test "$(lines_in "$path_line" "$home/.zshrc")" = 1
+
+description='bash with no startup file gets the PATH line in .bashrc'
+use_shell /bin/bash
+run_install
+run_install
+check test "$(lines_in "$path_line" "$home/.bashrc")" = 1
+
+description='bash gets the PATH line once in each startup file that exists'
+use_shell /usr/bin/bash
+printf '# login\n' > "$home/.bash_profile"
+printf '# terminal\n' > "$home/.bashrc"
+run_install
+run_install
+check test "$(lines_in "$path_line" "$home/.bash_profile")" = 1
+check test "$(lines_in "$path_line" "$home/.bashrc")" = 1
+check test ! -e "$home/.bash_login"
+
+description='fish gets the PATH line once in conf.d/phi.fish'
+use_shell /usr/bin/fish
+run_install
+run_install
+fish_line="if not contains \"\$HOME/.phi/bin\" \$PATH; set -gx PATH \"\$HOME/.phi/bin\" \$PATH; end"
+check test "$(lines_in "$fish_line" "$home/.config/fish/conf.d/phi.fish")" = 1
+
+description='another shell gets the PATH line in .profile'
+use_shell /bin/dash
+run_install
+run_install
+check test "$(lines_in "$path_line" "$home/.profile")" = 1
+
+description='--no-modify-path changes no file and shows the line to add'
+use_shell /bin/zsh
+run_install --no-modify-path
+check test "$status" = 0
+check test -z "$(find "$home" -type f ! -path "$home/.phi/*")"
+check grep -qxF "  $path_line" "$work/out.txt"
+check grep -q "add this line to $home/.zshrc" "$work/out.txt"
+
+description='an unknown option stops the install'
+run_install --no-modify-paths
+check test "$status" = 1
+check grep -q 'unknown option --no-modify-paths' "$work/out.txt"
+
+home="$work/home"
+install_dir="$home/.phi/bin"
+install_shell=/bin/sh
 
 description='a changed archive fails the checksum and leaves the old phi'
 before="$(sha256 "$install_dir/phi")"
