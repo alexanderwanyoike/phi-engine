@@ -16,6 +16,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_scene` | `phi_core`, `phi_asset` |
 | `phi_animation` | `phi_core`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
+| `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -52,8 +53,8 @@ Startup (runs once at boot)
 │                  render animation poses         │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, the world │
-│                  transforms, audio, and the      │
-│                  extract step                    │
+│                  transforms, audio, the          │
+│                  particles and the extract step  │
 │  5. Render:      No system of the engine yet     │
 └──────────────────────────────────────────────────┘
    │
@@ -61,7 +62,7 @@ Startup (runs once at boot)
 After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
-`App` keeps one system list per stage in a fixed array. The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
+`App` keeps one system list per stage in a fixed array. The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, particles, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
 While `Time::paused` is `Some`, the frame starts no fixed steps and `Time::elapsed` does not increase. If a system pauses the game in `FixedUpdate`, `FixedPostUpdate` still finishes that step. If this is before the step limit, the time for later steps stays in the accumulator until the game resumes. The other frame stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`. `Time::fixed_fraction()` divides the time left by the duration of one fixed step. If a pause leaves one full step or more, the result is 1. After eight fixed steps in one frame, Phi discards the unused whole steps and keeps only the fraction. During slow frames the fixed simulation runs slower than real time and does not catch up later.
 
@@ -134,6 +135,23 @@ Each clip supplies its own pose, with rest transforms for missing tracks or chan
 An `Animator` can also have named layers over its base. `SceneCommand::SetAnimationLayer` adds a layer or changes its bones or its weight from 0 to 1. Each bone name selects the first imported node with that name in depth-first order, as a bone attachment does. The `BoneMask` of the layer holds the target paths of those nodes and of all the nodes below them that the same animator moves. A model on a bone has its own animator, so it is not in the mask. `PlayAnimationArgs::layer` plays a clip on a layer with the same rules as on the base. At least one track of the clip must move a bone of the layer. Each layer has its own `Playback` and clock. For each target, the plugin samples the base, then each layer whose mask has the target, in the order that the layers were added. The pose below is the rest pose for the sampling of a layer, so a bone with no track keeps the pose below. The layer weight multiplies the clip weights of the layer, and the pose below gets the remainder. With no base clip, a bone of a layer starts from its rest pose. An outgoing clip of a layer can be nothing, which is the pose below. So the first clip of a layer fades in from the pose below, and `SceneCommand::StopAnimation` fades the clip out to it, with the same greedy weights as a crossfade. The clip that a stop or a play interrupts keeps its current weight. The greedy rule scales the older outgoing clips again, as in Bevy. When a layer stops with no base clip, its bones take the pose below in the next fixed step, so they do not keep the last pose of the layer. The base has no stop, and its first clip starts at full weight. The render pose mixes the layer weight between the last two fixed steps, as it does for the clip times and the fades. The animator state lists the layers. See [ADR 0017](adr/0017-animation-layers.md).
 
 In `Update`, the plugin samples the clip at the simulation time minus the unused fraction of the last fixed step. It writes `RenderPose3D`, not the local transform. The one physics interpolation switch also controls animation interpolation. A pause or loading hold stops the clock and holds the render fraction. `phi_animation::write_poses` writes the exact simulation pose and removes the render poses for an immediate capture. See [ADR 0016](adr/0016-fixed-step-animation.md).
+
+## Particles (`phi_particles`)
+
+An effect file (`.vfx`) in `assets/` holds 1 to 16 named emitters. `EffectLoader` in `phi_scene` reads it into a `ParticleEffect` and checks each field. The `Particles` component of an entity holds the effect handle, `playing`, an optional seed and a private list of actions (`burst`, `clear`). See [ADR 0019](adr/0019-cpu-particles-from-effect-files.md).
+
+`ParticlesPlugin` adds `simulate_particles` to `PostUpdate`. It runs after `propagate_transforms` and before `extract_frame`, so it reads the world transforms of this frame. Its `dt` is `Time::delta`, or 0 while `Time::paused` is `Some`. Thus no particle ages or spawns in a pause. The `ParticleWorld` resource has one `EffectInstance` for each entity with `Particles` and a loaded effect. When the entity or its component goes, the instance goes in the same step. An `EffectInstance` has one `EmitterState` for each emitter. The `ParticleStore` of an emitter has one `Vec` for each particle field, as bevy_enoki. A stable removal keeps the spawn order.
+
+One step of an emitter does these things in this order:
+
+1. The `clear` actions empty the stores.
+2. Each particle ages by `dt`. A particle goes when `age >= lifetime`.
+3. If the effect plays and the emitter emits, the clock advances. A `duration` ends the emission, or `loop` starts a new cycle. A burst fires in the step that starts at or passes its time, so a burst at time 0 fires in the first step of each cycle. The rate gives `rate * active + remainder` particles, where `active` is the part of the step before the end of the duration. The fraction carries to the next step, as `spawn_remainder` of bevy_hanabi. Spawn `k` of `n` is born at `(k + 1) / n` of the active time and keeps the rest of the step as its age, as Godot `fract_delta`.
+4. The `burst` actions spawn their counts at the end of the step, also when the emitter does not emit.
+
+No spawn makes the store hold more than `max` particles.
+
+**Same bits.** Each particle takes its random values in one fixed order from its own seed. `ParticleRng` copies `idhash` and `rand_from_seed` (Park-Miller) from Godot. The emitter seed is `idhash(entity seed + emitter index)`, and particle `n` gets `idhash(emitter seed + n)`. So a change of `rate` does not change the values of the other particles. An entity with no seed gets the next value of a counter in entity order. The `f32` methods of `std` use the platform library on the desktop, so the simulation calls the `libm` crate for `expf`, `sinf`, `cosf` and `cbrtf`, as `phi_physics` does (see World Transforms). `sqrt` and `floor` are exact in IEEE 754, so `std` is safe for them. `crates/phi_particles/tests/simulation_bits.rs` states the bits of fixed cases.
 
 ## Scene Commands (`phi_scene`)
 
