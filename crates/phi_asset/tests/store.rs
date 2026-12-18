@@ -457,3 +457,13 @@ fn a_refused_worker_job_advances_the_revision_after_loading() {
     ));
     assert!(server.revision() > loading);
 }
+
+#[test]
+fn get_gives_the_ready_value_of_a_handle() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1, 2, 3]).unwrap();
+    let image = server.load::<Vec<u8>>(IMAGE).unwrap();
+    assert!(server.get(image).is_none());
+    server.poll();
+    assert_eq!(server.get(image).unwrap().as_slice(), &[1, 2, 3]);
+}
