@@ -8,5 +8,6 @@ import { WraithDash } from './enemies/wraith-dash';
 import { GateSwitch } from './level/gate-switch';
 import { RiftGate } from './level/rift-gate';
 import { SparkProbe } from './level/spark-probe';
+import { SparkSpawner } from './level/spark-spawner';
 
-registerComponents({ CallErrors, GateSwitch, HitFlash, HitSpawner, InkTwin, RiftGate, SparkProbe, WraithDash });
+registerComponents({ CallErrors, GateSwitch, HitFlash, HitSpawner, InkTwin, RiftGate, SparkProbe, SparkSpawner, WraithDash });

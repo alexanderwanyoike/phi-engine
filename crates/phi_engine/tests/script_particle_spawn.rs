@@ -5,7 +5,7 @@ mod script_particles_game;
 
 use phi_core::Color;
 use phi_scene::Particles;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use script_particles_game::*;
 
@@ -32,4 +32,24 @@ fn script_spawns_one_shot_burst_that_despawns() {
     app.step_frames(1, DT);
     assert_eq!(script_error(&app), None);
     assert_eq!(reports(&app).last(), Some(&Value::from("the hit is gone")));
+}
+
+#[test]
+fn a_spawned_entity_gives_its_particles_to_scripts() {
+    let mut app = start_scene(vec![entity("Spawner", &["SparkSpawner"])]);
+    app.step_frames(1, DT);
+    wait_for(&mut app, RIFT_SPARKS);
+    app.step_frames(2, DT);
+    assert_eq!(script_error(&app), None);
+    let report = |update: u32, count: u32| {
+        json!({
+            "update": update, "effect": RIFT_SPARKS, "playing": true,
+            "tint": [0.5, 0.5, 1, 1], "count": count,
+        })
+    };
+    // Before the effect loads, the script knows no emitter and gives a count of 0.
+    assert_eq!(
+        reports(&app),
+        vec![report(1, 0), report(2, 0), report(3, 10)]
+    );
 }
