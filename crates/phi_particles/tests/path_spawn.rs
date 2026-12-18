@@ -4,7 +4,10 @@
 mod common;
 
 use common::{merged, ParticleApp, STEP};
-use phi_core::{Quat, Transform3D, Vec3};
+use phi_core::{Entity, Quat, Transform3D, Vec3};
+use phi_scene::{
+    apply_scene_command, set_parent, Body, BodyKind, KeepTransform, SceneCommand, WorldPosition,
+};
 use serde_json::{json, Value};
 
 /// One emitter with the given fields on an entity at the origin, after its first step.
@@ -84,4 +87,70 @@ fn rate_per_unit_count(space: &str) -> usize {
 fn rate_per_unit_spawns_particles_for_each_unit_moved() {
     assert_eq!(rate_per_unit_count("world"), 24);
     assert_eq!(rate_per_unit_count("local"), 24);
+}
+
+fn teleport(app: &mut ParticleApp, entity: Entity) {
+    let position = WorldPosition::ThreeD(Vec3::new(100.0, 0.0, 0.0));
+    let id = entity.to_u64();
+    apply_scene_command(
+        &mut app.app.world,
+        SceneCommand::SetWorldPosition { id, position },
+    )
+    .unwrap();
+}
+
+#[test]
+fn set_world_position_draws_no_line_of_particles() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 2 }));
+    let entity = app.entity;
+    teleport(&mut app, entity);
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 0);
+    move_and_step(&mut app, Vec3::new(1.0, 0.0, 0.0));
+    assert_eq!(sorted_x(&app), [100.5, 101.0]);
+}
+
+#[test]
+fn set_world_position_of_a_parent_resets_the_path_of_its_child() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 2 }));
+    let parent = app.app.world.spawn();
+    app.app
+        .world
+        .insert_component(parent, Transform3D::default());
+    set_parent(
+        &mut app.app.world,
+        app.entity,
+        Some(parent),
+        KeepTransform::Local,
+    )
+    .unwrap();
+    app.step(1, STEP);
+    teleport(&mut app, parent);
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 0);
+}
+
+#[test]
+fn reset_physics_interpolation_resets_the_path() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 2 }));
+    app.app.world.insert_component(
+        app.entity,
+        Body {
+            kind: BodyKind::Dynamic,
+            ..Body::default()
+        },
+    );
+    app.app
+        .world
+        .get_component_mut::<Transform3D>(app.entity)
+        .unwrap()
+        .position = Vec3::new(100.0, 0.0, 0.0);
+    let id = app.entity.to_u64();
+    apply_scene_command(
+        &mut app.app.world,
+        SceneCommand::ResetPhysicsInterpolation { id },
+    )
+    .unwrap();
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 0);
 }
