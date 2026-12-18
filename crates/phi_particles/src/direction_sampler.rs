@@ -26,8 +26,9 @@ pub(crate) fn sample_direction(
 }
 
 /// A direction of length 1 in the screen plane, up to `spread_degrees` to each side of
-/// `direction`, as the spread of Godot 4.5 `scene/2d/cpu_particles_2d.cpp`. A direction with
-/// no `x` and no `y` points along `x`, as the angle of a zero vector is 0 in Godot.
+/// `direction`, as the spread of Godot 4.5 `scene/2d/cpu_particles_2d.cpp` (MIT, Copyright (c)
+/// 2014-present Godot Engine contributors). A direction with no `x` and no `y` points along `x`,
+/// as the angle of a zero vector is 0 in Godot.
 pub(crate) fn sample_direction_2d(
     direction: Vec3,
     spread_degrees: f32,
