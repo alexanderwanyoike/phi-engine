@@ -108,7 +108,18 @@ jobs:
       - name: Check the archives against sha256.sum
         working-directory: target/distrib
         run: sha256sum -c sha256.sum
+      # The release will add the installers as dist extra artifacts, with the same stage.sh.
+      - name: Stage the installers for this version
+        working-directory: target/distrib
+        run: ../../scripts/install/stage.sh .
       - uses: actions/upload-artifact@v4
         with:
           name: artifacts-build-global
-          path: target/distrib/sha256.sum
+          path: |
+            target/distrib/sha256.sum
+            target/distrib/install.sh
+            target/distrib/install.ps1
+
+  install-test:
+    needs: [web-engine, build-global]
+    uses: ./.github/workflows/install-test.yml
