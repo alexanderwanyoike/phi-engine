@@ -302,3 +302,20 @@ fn an_emitter_keeps_its_rate_after_a_jump_of_infinite_distance() {
     // One particle each step, and each lives 3.2 steps.
     assert_eq!(app.emitter(0).store().len(), 4);
 }
+
+#[test]
+fn set_parent_with_the_local_transform_resets_the_path() {
+    let mut app = moving_emitter(json!({ "rate_per_unit": 2 }));
+    let parent = app.app.world.spawn();
+    app.app
+        .world
+        .insert_component(parent, Transform3D::from_xyz(100.0, 0.0, 0.0));
+    let command = SceneCommand::SetParent {
+        id: app.entity.to_u64(),
+        parent: Some(parent.to_u64()),
+        keep_world: false,
+    };
+    apply_scene_command(&mut app.app.world, command).unwrap();
+    app.step(1, STEP);
+    assert_eq!(app.emitter(0).store().len(), 0);
+}
