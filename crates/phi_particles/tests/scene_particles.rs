@@ -5,10 +5,12 @@ mod common;
 use common::{effect_app, EFFECT, STEP};
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Entity};
-use phi_particles::{EmitterState, ParticleWorld};
-use phi_scene::{load_scene_into_world, ParticlesState, SceneDocument};
+use phi_particles::{EmitterState, ParticleWorld, ParticlesPlugin};
+use phi_scene::{load_scene_into_world, ParticlesState, SceneDocument, ScenePlugin};
 use serde_json::{json, Value};
 
 fn sparks() -> Value {
@@ -157,4 +159,44 @@ fn a_patch_that_breaks_a_rule_between_fields_is_an_error() {
         .unwrap();
     assert_eq!(state.error.as_deref(), Some(message.as_str()));
     assert!(!emitter(&app, entities[0]).desc().looping);
+}
+
+const LATE: &str = "assets/effects/late.vfx";
+
+/// Loads a scene with an entity that plays `LATE` and then an entity that plays `EFFECT`, and
+/// gives the particles of the second entity after 4 steps. `LATE` loads only when `late_loads`.
+fn second_store(late_loads: bool) -> phi_particles::ParticleStore {
+    let reader = MemoryReader::default();
+    let file = json!({ "emitters": [sparks()] }).to_string().into_bytes();
+    reader.insert(EFFECT, file.clone()).unwrap();
+    let mut ready = vec![AssetPath::new(EFFECT).unwrap()];
+    if late_loads {
+        reader.insert(LATE, file).unwrap();
+        ready.push(AssetPath::new(LATE).unwrap());
+    }
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin)
+        .add_plugin(ParticlesPlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold(ready.clone());
+    server.wait_ready(&ready, Duration::from_secs(2)).unwrap();
+    let document: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "entities": [
+            { "particles": { "effect": LATE } },
+            { "particles": { "effect": EFFECT } }
+        ]
+    }))
+    .unwrap();
+    let entities = load_scene_into_world(&mut app.world, &document).unwrap();
+    app.step_frames(4, STEP);
+    emitter(&app, entities[1]).store().clone()
+}
+
+#[test]
+fn the_default_seed_does_not_depend_on_when_other_effects_load() {
+    let with_late = second_store(true);
+    assert_eq!(with_late.len(), 4);
+    assert_eq!(with_late, second_store(false));
 }
