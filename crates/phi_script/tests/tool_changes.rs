@@ -258,6 +258,13 @@ fn light() -> PointLight {
     }
 }
 
+fn set_sprite_red(app: &mut App, entity: Entity, red: f32) {
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = Color::rgb(red, 0.0, 0.0);
+}
+
 fn sprite_color(app: &App, entity: Entity) -> Color {
     app.world.get_component::<Sprite2D>(entity).unwrap().color
 }
@@ -269,10 +276,7 @@ fn a_kept_sprite_reference_sees_a_tool_colour() {
     app.world.insert_component(entity, Sprite2D::default());
     run(&mut app);
 
-    app.world
-        .get_component_mut::<Sprite2D>(entity)
-        .unwrap()
-        .color = Color::rgb(0.5, 0.0, 0.0);
+    set_sprite_red(&mut app, entity, 0.5);
     run(&mut app);
 
     assert_eq!(x(&app, entity), 0.5);
@@ -347,13 +351,6 @@ fn scripts_see_a_mesh_that_a_tool_adds() {
     run(&mut app);
 
     assert_eq!(x(&app, entity), 1.0);
-}
-
-fn set_sprite_red(app: &mut App, entity: Entity, red: f32) {
-    app.world
-        .get_component_mut::<Sprite2D>(entity)
-        .unwrap()
-        .color = Color::rgb(red, 0.0, 0.0);
 }
 
 #[test]
