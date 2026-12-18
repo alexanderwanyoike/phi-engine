@@ -9,8 +9,8 @@ use phi_core::{App, Color, Entity, Transform3D, Vec3};
 use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
-    Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, ParticleEffect,
-    Particles, ScenePlugin,
+    Camera3D, DirectionalLight, Environment, Image, Material3D, Mesh3D, MeshShape3D,
+    ParticleEffect, Particles, ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -61,6 +61,7 @@ impl ParticleScene {
             Color::rgb(0.12, 0.13, 0.16),
         );
         let server = scene.app.world.get_resource_mut::<AssetServer>().unwrap();
+        server.load::<Image>(SPARK).unwrap();
         let paths: Vec<AssetPath> = effects
             .iter()
             .map(|(path, _)| {
@@ -102,36 +103,57 @@ impl ParticleScene {
     }
 }
 
+/// An effect with one emitter of 12 additive sparks on a ring, with the given look fields.
+fn ring(look: Value, color: [f32; 4]) -> Value {
+    let mut emitter = json!({
+        "name": "sparks", "lifetime": 10, "bursts": [{ "time": 0, "count": 12 }],
+        "emission_shape": { "kind": "ring", "radius": 0.8, "thickness": 0.2 },
+        "size": [0.3, 0.45], "rotation_degrees": [0, 90], "color": color,
+        "blend": "add",
+    });
+    emitter
+        .as_object_mut()
+        .unwrap()
+        .extend(look.as_object().unwrap().clone());
+    json!({ "emitters": [emitter] })
+}
+
+pub const ORANGE: [f32; 4] = [4.0, 1.6, 0.4, 1.0];
+pub const CYAN: [f32; 4] = [0.4, 1.6, 4.0, 1.0];
+
 /// Additive sparks on two rings: shapes on the left and images on the right. The colours are
 /// above 1, so Full gives them bloom.
 pub fn ring_sparks() -> FrameDesc {
-    let ring = |look: Value, color: [f32; 4]| {
-        let mut emitter = json!({
-            "name": "sparks", "lifetime": 10, "bursts": [{ "time": 0, "count": 12 }],
-            "emission_shape": { "kind": "ring", "radius": 0.8, "thickness": 0.2 },
-            "size": [0.3, 0.45], "rotation_degrees": [0, 90], "color": color,
-            "blend": "add",
-        });
-        emitter
-            .as_object_mut()
-            .unwrap()
-            .extend(look.as_object().unwrap().clone());
-        json!({ "emitters": [emitter] })
-    };
     let shapes = "assets/effects/shapes.vfx";
     let images = "assets/effects/images.vfx";
     let mut scene = ParticleScene::new(&[
-        (
-            shapes,
-            ring(json!({ "shape": "diamond" }), [4.0, 1.6, 0.4, 1.0]),
-        ),
-        (
-            images,
-            ring(json!({ "image": SPARK }), [0.4, 1.6, 4.0, 1.0]),
-        ),
+        (shapes, ring(json!({ "shape": "diamond" }), ORANGE)),
+        (images, ring(json!({ "image": SPARK }), CYAN)),
     ]);
     scene.effect(shapes, Transform3D::from_xyz(-1.2, 0.7, 0.0));
     scene.effect(images, Transform3D::from_xyz(1.2, 0.7, 0.0));
+    scene.frame(1)
+}
+
+/// Cyan sparks behind an opaque wall, half of them past its right edge, and orange sparks in
+/// front of it.
+pub fn wall_sparks() -> FrameDesc {
+    let behind = "assets/effects/behind.vfx";
+    let front = "assets/effects/front.vfx";
+    let mut scene = ParticleScene::new(&[
+        (behind, ring(json!({ "shape": "circle" }), CYAN)),
+        (front, ring(json!({ "shape": "circle" }), ORANGE)),
+    ]);
+    scene.mesh(
+        Transform3D::from_xyz(0.0, 0.7, 0.0).with_scale(Vec3::new(3.0, 2.4, 0.2)),
+        MeshShape3D::Cube,
+        Color::rgb(0.3, 0.3, 0.32),
+    );
+    scene.effect(behind, Transform3D::from_xyz(1.5, 0.7, -1.0));
+    scene.effect(
+        front,
+        Transform3D::from_xyz(0.0, 0.7, 1.0).with_uniform_scale(0.6),
+    );
     scene.frame(1)
 }
 

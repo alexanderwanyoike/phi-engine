@@ -67,3 +67,31 @@ fn particles_additive_ring_sparks() {
         },
     );
 }
+
+/// The number of bright cyan pixels in the given columns.
+fn cyan_pixels(image: &RgbaImage, columns: std::ops::Range<u32>) -> usize {
+    image
+        .enumerate_pixels()
+        .filter(|(x, _, pixel)| columns.contains(x) && pixel.0[2] > 200 && pixel.0[0] < 120)
+        .count()
+}
+
+/// The right edge of the wall is near column 175 in the image. Bloom can make a few pixels
+/// next to the edge cyan, so the wall check stops before it.
+#[test]
+fn particles_hide_behind_an_opaque_wall_and_show_in_front_of_it() {
+    compare_cases(
+        &[("particles-wall", particle_scene::wall_sparks())],
+        |_, image| {
+            let hidden = cyan_pixels(image, 0..166);
+            let past_the_edge = cyan_pixels(image, 176..WIDTH);
+            let front = bright_pixels(image, 0..172);
+            (hidden > 0 || past_the_edge < 10 || front < 50).then(|| {
+                format!(
+                    "cyan pixels: {hidden} on the wall and {past_the_edge} past its edge; \
+                     bright pixels in front: {front}"
+                )
+            })
+        },
+    );
+}
