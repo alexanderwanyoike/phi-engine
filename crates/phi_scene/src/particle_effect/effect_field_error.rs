@@ -40,14 +40,6 @@ impl EffectFieldError {
         }
         Self { path: text, ..self }
     }
-
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    pub fn message(&self) -> &str {
-        &self.message
-    }
 }
 
 impl fmt::Display for EffectFieldError {

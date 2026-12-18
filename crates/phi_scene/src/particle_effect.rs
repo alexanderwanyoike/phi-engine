@@ -37,7 +37,7 @@ use effect_value::EffectValue;
 
 const MAX_EMITTERS: usize = 16;
 
-/// A loaded `.vfx` file: the named emitters of one effect.
+/// A loaded `.vfx` file with the named emitters of one effect.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParticleEffect {
@@ -45,12 +45,8 @@ pub struct ParticleEffect {
 }
 
 impl ParticleEffect {
-    /// Reads an effect from its JSON value.
-    ///
-    /// # Errors
-    ///
-    /// Returns the JSON path and the message of the first bad field.
-    pub fn from_json(value: &Value) -> Result<Self, EffectFieldError> {
+    /// Reads and validates an effect from its JSON value.
+    pub(crate) fn from_json(value: &Value) -> Result<Self, EffectFieldError> {
         let effect: Self = serde_path_to_error::deserialize(EffectValue(value))
             .map_err(|error| error.inner().clone().at(error.path()))?;
         effect.validate()?;
