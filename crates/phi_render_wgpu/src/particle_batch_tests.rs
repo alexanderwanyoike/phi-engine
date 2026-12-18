@@ -2,7 +2,7 @@ use phi_core::{Entity, Vec3};
 use phi_render::{Camera3DDesc, ParticleFrame};
 use phi_scene::{
     LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook,
-    ParticlePlace, Shape2D, ViewLayerNames, ViewLayerSelection,
+    ParticlePlace, ParticleQuadKind, Shape2D, ViewLayerNames, ViewLayerSelection,
 };
 
 use crate::particle_batch::{ParticleBatch, ParticleBatchDraw, DRAW_STRIDE};
@@ -27,6 +27,8 @@ fn draw(entity: u64, emitter: u16, instances: std::ops::Range<u32>) -> ParticleD
         place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
         blend: ParticleBlend::Add,
         look: ParticleLook::Shape(Shape2D::Ring),
+        quad: ParticleQuadKind::Billboard,
+        flipbook: None,
         emissive: f32::from(emitter) + 1.0,
         instances,
     }

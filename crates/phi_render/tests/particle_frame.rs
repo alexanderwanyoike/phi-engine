@@ -7,7 +7,7 @@ use phi_core::{App, Entity, Vec3};
 use phi_render::{with_current_frame, FrameDesc, ParticleFrame, RenderPlugin};
 use phi_scene::{
     Camera3D, ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance,
-    ParticleLook, ParticlePlace, Particles, ScenePlugin, Shape2D, ViewLayerNames,
+    ParticleLook, ParticlePlace, ParticleQuadKind, Particles, ScenePlugin, Shape2D, ViewLayerNames,
 };
 use serde_json::json;
 
@@ -21,6 +21,8 @@ fn draws(entity: Entity) -> ParticleDraws {
             place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
             blend: ParticleBlend::Add,
             look: ParticleLook::Shape(Shape2D::Circle),
+            quad: ParticleQuadKind::Billboard,
+            flipbook: None,
             emissive: 2.0,
             instances: 0..1,
         }],
@@ -114,6 +116,8 @@ fn the_extract_sorts_alpha_3d_draws_far_to_near_and_keeps_the_order_of_other_dra
         place,
         blend,
         look: ParticleLook::Shape(Shape2D::Circle),
+        quad: ParticleQuadKind::Billboard,
+        flipbook: None,
         emissive: 1.0,
         instances: start..start + 4,
     };
@@ -171,6 +175,8 @@ fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
         place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
         blend: ParticleBlend::Alpha,
         look: ParticleLook::Shape(Shape2D::Circle),
+        quad: ParticleQuadKind::Billboard,
+        flipbook: None,
         emissive: 1.0,
         instances: 0..64,
     }];

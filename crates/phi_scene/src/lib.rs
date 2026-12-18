@@ -180,7 +180,7 @@ pub use model_report::{
 };
 pub use particle_action::ParticleAction;
 pub use particle_draws::{
-    ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace,
+    ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace, ParticleQuadKind,
 };
 pub use particle_effect::{
     EmissionShape, EmitterDesc, LifeValue, ParticleBlend, ParticleBurst, ParticleCurve,
