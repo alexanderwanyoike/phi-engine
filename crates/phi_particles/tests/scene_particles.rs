@@ -46,3 +46,21 @@ fn a_scene_entity_plays_its_effect_with_the_patch_values() {
     assert_eq!(emitter.desc().rate, 128.0);
     assert_eq!(emitter.store().len(), 8);
 }
+
+fn stores_after_steps() -> Vec<phi_particles::ParticleStore> {
+    let effect = json!({ "effect": EFFECT });
+    let (mut app, entities) = scene_app(&[effect.clone(), effect]);
+    app.step_frames(4, STEP);
+    entities
+        .iter()
+        .map(|&entity| emitter(&app, entity).store().clone())
+        .collect()
+}
+
+#[test]
+fn with_no_seed_two_entities_get_other_seeds_and_a_run_repeats() {
+    let first = stores_after_steps();
+    assert_eq!(first[0].len(), 4);
+    assert_ne!(first[0].seeds(), first[1].seeds());
+    assert_eq!(first, stores_after_steps());
+}
