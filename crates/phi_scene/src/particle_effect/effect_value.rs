@@ -27,7 +27,16 @@ impl<'de> de::Deserializer<'de> for EffectValue<'de> {
                 } else if let Some(value) = number.as_i64() {
                     visitor.visit_i64(value)
                 } else {
-                    visitor.visit_f64(number.as_f64().unwrap_or(f64::NAN))
+                    let value = number.as_f64().unwrap_or(f64::NAN);
+                    // serde casts f64 to f32 with `as`, which gives an infinity, and the checks
+                    // of a field cannot see that the file gave a different number.
+                    if !(value as f32).is_finite() {
+                        return Err(EffectFieldError::new(
+                            "",
+                            format!("needs a number from -3.4e38 to 3.4e38. It got {value:e}."),
+                        ));
+                    }
+                    visitor.visit_f64(value)
                 }
             }
             Value::String(text) => visitor.visit_borrowed_str(text),
