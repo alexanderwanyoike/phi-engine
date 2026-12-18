@@ -68,7 +68,9 @@ pub(crate) fn simulate_particles(world: &mut World) {
         let live = particle_world
             .instances
             .get(&entity)
-            .is_some_and(|instance| instance.plays(effect, seed));
+            .is_some_and(|instance| {
+                instance.plays(effect, seed, effects.get(effect).map(AsRef::as_ref))
+            });
         let patches = &world
             .get_component::<Particles>(entity)
             .expect("the query found the component")
