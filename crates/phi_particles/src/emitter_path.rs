@@ -40,13 +40,20 @@ impl EmitterPath {
             .distance(self.current.transform.translation)
     }
 
-    /// The world velocity of the emitter in the step.
+    /// The world velocity of the emitter in the step. A jump that gives an infinite velocity
+    /// gives 0, because `inherit_velocity` times infinity can be NaN.
     pub(crate) fn velocity(&self) -> Vec3 {
         if self.dt == 0.0 {
             return Vec3::ZERO;
         }
-        Vec3::from(self.current.transform.translation - self.previous.transform.translation)
-            / self.dt
+        let velocity =
+            Vec3::from(self.current.transform.translation - self.previous.transform.translation)
+                / self.dt;
+        if velocity.is_finite() {
+            velocity
+        } else {
+            Vec3::ZERO
+        }
     }
 
     /// The pose at the time of a particle with `age` at the end of the step. The position
@@ -87,19 +94,53 @@ fn scale_rotation(transform: Affine3A) -> Option<(Vec3, Quat)> {
     }
     let (scale, rotation, _) = transform.to_scale_rotation_translation();
     let again = Affine3A::from_scale_rotation_translation(scale, rotation, Vec3::ZERO).matrix3;
-    let largest = [
-        transform.matrix3.x_axis,
-        transform.matrix3.y_axis,
-        transform.matrix3.z_axis,
-    ]
-    .map(|axis| axis.abs().max_element())
-    .into_iter()
-    .fold(0.0, f32::max);
-    again
-        .abs_diff_eq(transform.matrix3, largest * ROUND_TRIP)
+    // Each axis against its own length, so a shear on a small axis counts.
+    let axes = |matrix: glam::Mat3A| [matrix.x_axis, matrix.y_axis, matrix.z_axis];
+    axes(again)
+        .into_iter()
+        .zip(axes(transform.matrix3))
+        .all(|(again, axis)| (again - axis).length() <= axis.length() * ROUND_TRIP)
         .then_some((scale, rotation))
 }
 
-/// The error of a scale and a rotation that give the transform again, for each unit of its
-/// largest value.
+/// The error of a scale and a rotation that give the transform again, for each unit of the
+/// length of an axis.
 const ROUND_TRIP: f32 = 1e-4;
+
+#[cfg(test)]
+mod tests {
+    use glam::{Affine3A, Mat3, Vec3};
+
+    use super::EmitterPath;
+    use crate::emitter_pose::EmitterPose;
+
+    /// A scale of 1000 on x and 0.001 on y, with a small shear of z along y. The shear is
+    /// small next to the largest value, so only a check of each axis against its own length
+    /// finds it. The end of the path must be the current transform on each axis.
+    #[test]
+    fn the_end_of_the_path_keeps_a_shear_on_a_small_axis() {
+        let current = Affine3A::from_mat3(Mat3::from_cols(
+            Vec3::new(1000.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.001, 0.0),
+            Vec3::new(0.0, 0.0005, 1.0),
+        ));
+        let pose = |transform| EmitterPose {
+            transform,
+            flat: false,
+            z: 0.0,
+        };
+        let previous = Affine3A::from_translation(Vec3::new(0.0, 0.0, -4.0)) * current;
+        let path = EmitterPath::new(pose(previous), pose(current), 1.0 / 64.0);
+        let end = path.at_age(0.0).transform.matrix3;
+        for (end, current) in [
+            (end.x_axis, current.matrix3.x_axis),
+            (end.y_axis, current.matrix3.y_axis),
+            (end.z_axis, current.matrix3.z_axis),
+        ] {
+            assert!(
+                (end - current).length() <= current.length() * 1e-4,
+                "{end} is not {current}"
+            );
+        }
+    }
+}

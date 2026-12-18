@@ -319,3 +319,29 @@ fn set_parent_with_the_local_transform_resets_the_path() {
     app.step(1, STEP);
     assert_eq!(app.emitter(0).store().len(), 0);
 }
+
+/// The jump has an infinite velocity. Its distance is also infinite, so the rate spawns no
+/// particle in that step, and only the burst spawns.
+#[test]
+fn a_jump_to_the_largest_x_gives_finite_world_particles() {
+    let mut app = moving_emitter(json!({ "rate": 256, "speed": 1, "direction": [0, 1, 0] }));
+    app.app
+        .world
+        .get_component_mut::<Transform3D>(app.entity)
+        .unwrap()
+        .position
+        .x = f32::MAX;
+    app.app
+        .world
+        .get_component_mut::<Particles>(app.entity)
+        .unwrap()
+        .burst("trail", 4);
+    app.step(2, STEP);
+    let store = app.emitter(0).store();
+    assert_eq!(store.len(), 12);
+    assert!(store.positions().iter().all(|p| p.is_finite()), "{store:?}");
+    assert!(
+        store.velocities().iter().all(|v| v.is_finite()),
+        "{store:?}"
+    );
+}
