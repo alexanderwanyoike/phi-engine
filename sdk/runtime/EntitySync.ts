@@ -158,11 +158,13 @@ export class EntitySync {
    * Shows the changes of other tools to the scripts. A script change that Rust does not have yet
    * stays, so the later writer in frame order wins each component.
    */
-  applyRustChanges(updates: readonly WireEntityUpdate[]): void {
-    for (const update of updates) this.applyRustChange(update);
+  applyRustChanges(updates: readonly WireEntityUpdate[]): string[] {
+    const refused: string[] = [];
+    for (const update of updates) this.applyRustChange(update, refused);
+    return refused;
   }
 
-  private applyRustChange(update: WireEntityUpdate): void {
+  private applyRustChange(update: WireEntityUpdate, refused: string[]): void {
     const entity = this.entities.get(update.id);
     if (!entity || !this.isCurrent(entity)) return;
     const values = this.sharedValues.get(entity.id);
@@ -185,8 +187,7 @@ export class EntitySync {
     });
     if (twoD) entity.hasTransform2d = update.transform2d !== undefined;
     if (threeD) entity.hasTransform3d = update.transform3d !== undefined;
-    applyRenderChanges(entity, update, accepted);
-    values?.accept(entity, accepted);
+    values?.accept(entity, applyRenderChanges(entity, update, accepted, refused));
   }
 
   removeEntity(id: number): void {

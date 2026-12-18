@@ -258,6 +258,13 @@ fn light() -> PointLight {
     }
 }
 
+fn set_sprite_red(app: &mut App, entity: Entity, red: f32) {
+    app.world
+        .get_component_mut::<Sprite2D>(entity)
+        .unwrap()
+        .color = Color::rgb(red, 0.0, 0.0);
+}
+
 fn sprite_color(app: &App, entity: Entity) -> Color {
     app.world.get_component::<Sprite2D>(entity).unwrap().color
 }
@@ -269,10 +276,7 @@ fn a_kept_sprite_reference_sees_a_tool_colour() {
     app.world.insert_component(entity, Sprite2D::default());
     run(&mut app);
 
-    app.world
-        .get_component_mut::<Sprite2D>(entity)
-        .unwrap()
-        .color = Color::rgb(0.5, 0.0, 0.0);
+    set_sprite_red(&mut app, entity, 0.5);
     run(&mut app);
 
     assert_eq!(x(&app, entity), 0.5);
@@ -347,4 +351,34 @@ fn scripts_see_a_mesh_that_a_tool_adds() {
     run(&mut app);
 
     assert_eq!(x(&app, entity), 1.0);
+}
+
+#[test]
+fn a_light_value_that_scripts_refuse_does_not_stop_the_script_phases() {
+    let mut app = start();
+    let entity = add_scripted(&mut app, "SpriteAndBiasReporter");
+    app.world.insert_component(entity, Sprite2D::default());
+    app.world.insert_component(entity, light());
+    run(&mut app);
+
+    // JSON has no infinity, so the scripts get null, which a PointLight refuses.
+    app.world
+        .get_component_mut::<PointLight>(entity)
+        .unwrap()
+        .shadow_depth_bias = f32::INFINITY;
+    set_sprite_red(&mut app, entity, 0.5);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(x(&app, entity), 0.5);
+    let bias = app
+        .world
+        .get_component::<Transform2D>(entity)
+        .unwrap()
+        .position
+        .y;
+    assert_eq!(bias, 0.0, "the script keeps its light");
+    assert!(last_error(&app).is_some_and(|error| error.contains("keeps its script point_light")));
+
+    set_sprite_red(&mut app, entity, 0.25);
+    app.step_frames(2, 1.0 / 60.0);
+    assert_eq!(x(&app, entity), 0.25);
 }
