@@ -69,3 +69,32 @@ fn flipbook_starts_at_start_frame_and_wraps() {
         [4.0, 5.0, 6.0, 7.0, 0.0, 1.0, 2.0]
     );
 }
+
+/// The frames of 32 particles after one step, with `random_start`.
+fn random_first_frames() -> Vec<f32> {
+    let mut app = ParticleApp::new(flipbook(json!({
+        "bursts": [{ "time": 0, "count": 32 }],
+        "flipbook": { "columns": 4, "rows": 2, "random_start": true },
+    })));
+    app.step(1, STEP);
+    let draws = app.app.world.get_resource::<ParticleDraws>().unwrap();
+    draws
+        .instances
+        .iter()
+        .map(|instance| instance.frame_u[0])
+        .collect()
+}
+
+#[test]
+fn random_start_picks_the_first_frame_from_the_particle_seed() {
+    let frames = random_first_frames();
+    assert_eq!(frames.len(), 32);
+    assert!(frames
+        .iter()
+        .all(|frame| frame.fract() == 0.0 && (0.0..8.0).contains(frame)));
+    let mut different = frames.clone();
+    different.sort_by(f32::total_cmp);
+    different.dedup();
+    assert!(different.len() >= 6, "the first frames: {frames:?}");
+    assert_eq!(random_first_frames(), frames, "the same seeds give the same frames");
+}
