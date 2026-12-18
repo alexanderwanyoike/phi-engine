@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "--version",
     "-V",
     "--help",
+    "-h",
 ];
 
 /// The one line for a command that phi does not know, with the nearest command as a hint.
