@@ -42,4 +42,53 @@ class MapSetter extends Component {
   }
 }
 
-registerComponents({ MapSetter, MetalShift });
+/** Throws unless `call` throws a RangeError with exactly `message`. */
+function expectRangeError(call: () => void, message: string): void {
+  try {
+    call();
+  } catch (error) {
+    if (!(error instanceof RangeError) || error.message !== message) throw error;
+    return;
+  }
+  throw new Error(`Expected RangeError: ${message}`);
+}
+
+/** Sends bad scales and strengths. Each one throws at the call, and the mesh keeps its values. */
+class MapValueErrors extends Component {
+  override onStart(): void {
+    const mesh = this.get(Mesh3D);
+    if (!mesh) throw new Error('A mesh is required.');
+    for (const value of [NaN, Infinity, Number.MAX_VALUE]) {
+      expectRangeError(
+        () => {
+          mesh.normalScale = value;
+        },
+        `Mesh3D.normalScale needs a finite number, such as 1. It got ${value}.`,
+      );
+    }
+    for (const value of [1.5, -0.1, NaN]) {
+      expectRangeError(
+        () => {
+          mesh.occlusionStrength = value;
+        },
+        `Mesh3D.occlusionStrength needs a number from 0 to 1, such as 1. It got ${value}.`,
+      );
+    }
+    expectRangeError(
+      () => new Mesh3D({ occlusionStrength: 2 }),
+      'Mesh3D.occlusionStrength needs a number from 0 to 1, such as 1. It got 2.',
+    );
+    mesh.normalScale = -0.75;
+  }
+}
+
+/** Changes the mesh source, which removes all five texture links and the screen mapping. */
+class SourceChange extends Component {
+  override onStart(): void {
+    const mesh = this.get(Mesh3D);
+    if (!mesh) throw new Error('A mesh is required.');
+    mesh.shape = 'sphere';
+  }
+}
+
+registerComponents({ MapSetter, MapValueErrors, MetalShift, SourceChange });

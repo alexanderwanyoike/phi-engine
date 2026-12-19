@@ -6,7 +6,7 @@ use phi_asset::AssetServer;
 use phi_core::{App, Entity, Transform3D};
 use phi_scene::{
     Image, Material3D, Mesh3D, MeshShape3D, RenderTextureSize, RenderTextures, ScenePlugin,
-    ScriptAttachment, ScriptComponents, TextureLink,
+    ScriptAttachment, ScriptComponents, TextureLink, TextureMapping,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -98,4 +98,49 @@ fn a_script_sets_the_maps_and_reads_them_back_from_the_wire() {
     assert_eq!(material.normal_texture, Some(normal));
     assert_eq!(material.normal_scale, -2.0);
     assert_eq!(material.occlusion_strength, 0.5);
+}
+
+#[test]
+fn a_bad_normal_scale_or_occlusion_strength_throws_and_a_negative_scale_is_allowed() {
+    let (mut app, entity) = start("MapValueErrors", |_| Material3D {
+        occlusion_strength: 0.4,
+        ..Default::default()
+    });
+
+    step(&mut app);
+
+    let material = &app.world.get_component::<Mesh3D>(entity).unwrap().material;
+    assert_eq!(material.normal_scale, -0.75);
+    assert_eq!(material.occlusion_strength, 0.4);
+}
+
+#[test]
+fn a_change_of_mesh_source_removes_all_five_links_and_the_screen_mapping() {
+    let (mut app, entity) = start("SourceChange", |app| {
+        let link = image(app, "assets/images/base.png");
+        Material3D {
+            base_color_texture: Some(link),
+            emissive_texture: Some(link),
+            metallic_roughness_texture: Some(link),
+            occlusion_texture: Some(link),
+            normal_texture: Some(link),
+            texture_mapping: TextureMapping::Screen,
+            ..Default::default()
+        }
+    });
+
+    step(&mut app);
+
+    let mesh = app.world.get_component::<Mesh3D>(entity).unwrap();
+    assert_eq!(
+        mesh.source,
+        phi_scene::MeshSource3D::Shape(MeshShape3D::Sphere)
+    );
+    let material = &mesh.material;
+    assert_eq!(material.base_color_texture, None);
+    assert_eq!(material.emissive_texture, None);
+    assert_eq!(material.metallic_roughness_texture, None);
+    assert_eq!(material.occlusion_texture, None);
+    assert_eq!(material.normal_texture, None);
+    assert_eq!(material.texture_mapping, TextureMapping::Mesh);
 }
