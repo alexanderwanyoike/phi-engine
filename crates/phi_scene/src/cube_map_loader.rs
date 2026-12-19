@@ -39,6 +39,8 @@ impl AssetLoader for CubeMapLoader {
             && header.layer_count <= 1
             && header.pixel_depth == 0
             && header.pixel_height == header.pixel_width
+            // The ktx2 reader refuses a width of 0, so ilog2 has a value.
+            && header.level_count <= header.pixel_width.ilog2() + 1
             && header.format == Some(ktx2::Format::R16G16B16A16_SFLOAT);
         if !is_cube {
             return Err(unsupported(
