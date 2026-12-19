@@ -57,7 +57,7 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub emissive_texture: Option<T>,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
-    /// Shows only the base colour plus the emissive colour, with no light and no shadow.
+    /// Shows the base colour plus the emissive colour, then fog. It receives no light or shadow.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unlit: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

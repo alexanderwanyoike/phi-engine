@@ -171,7 +171,7 @@ export class Mesh3D {
 
   public visible: boolean;
 
-  /** Shows only the base colour plus the emissive colour, with fog but no light or shadow. */
+  /** Shows the base colour plus the emissive colour, then fog. It receives no light or shadow. */
   public unlit: boolean;
 
   constructor(init?: Mesh3DOptions) {
