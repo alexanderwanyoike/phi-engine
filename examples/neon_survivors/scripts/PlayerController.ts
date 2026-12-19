@@ -4,7 +4,7 @@ import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
-import { spawnBurst } from './ParticleFx';
+import { spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 
 const ARENA_RADIUS = 17.2;
@@ -74,7 +74,7 @@ export class PlayerController extends Component {
       this.hp = Math.min(this.maxHp, this.hp + 1);
       this.shake = 0.35;
       Audio.play('assets/sounds/level_up.wav');
-      spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
+      spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
     }
   }
@@ -85,7 +85,7 @@ export class PlayerController extends Component {
     this.invulnTimer = 1.0;
     this.shake = 0.45;
     Audio.play('assets/sounds/hit.wav');
-    spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
+    spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
       this.hp = this.maxHp;
@@ -107,7 +107,7 @@ export class PlayerController extends Component {
           : Vector2.fromAngle(this.transform2d.rotation);
       this.shake = Math.max(this.shake, 0.25);
       Audio.play('assets/sounds/dash.wav');
-      spawnBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_CYAN, 6);
+      spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_CYAN, 6);
     }
 
     if (this.dashTimer > 0) {

@@ -2939,6 +2939,7 @@
         },
         "visible": true
       },
+      "particles": { "effect": "assets/effects/lamp-sparks.vfx", "playing": false },
       "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
@@ -3048,6 +3049,7 @@
         },
         "visible": true
       },
+      "particles": { "effect": "assets/effects/lamp-sparks.vfx", "playing": false },
       "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
@@ -3157,6 +3159,7 @@
         },
         "visible": true
       },
+      "particles": { "effect": "assets/effects/lamp-sparks.vfx", "playing": false },
       "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
@@ -3266,6 +3269,7 @@
         },
         "visible": true
       },
+      "particles": { "effect": "assets/effects/lamp-sparks.vfx", "playing": false },
       "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },
@@ -3375,6 +3379,7 @@
         },
         "visible": true
       },
+      "particles": { "effect": "assets/effects/lamp-sparks.vfx", "playing": false },
       "not_shadow_caster": true,
       "point_light": {
         "color": { "r": 1.0, "g": 0.62, "b": 0.3, "a": 1.0 },

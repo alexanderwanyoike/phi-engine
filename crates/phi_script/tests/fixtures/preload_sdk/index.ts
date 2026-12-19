@@ -62,4 +62,10 @@ class InvalidAssetPaths extends Component {
   }
 }
 
-registerComponents({ AssetProbe, FailedPreload, InvalidAssetPaths });
+class EffectPreload extends Component {
+  override onStart(): void {
+    Assets.preload(['assets/effects/burst.vfx']);
+  }
+}
+
+registerComponents({ AssetProbe, FailedPreload, InvalidAssetPaths, EffectPreload });

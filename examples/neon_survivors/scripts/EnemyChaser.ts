@@ -2,7 +2,7 @@ import { Audio } from 'phi-engine/audio';
 import { Color } from 'phi-engine/math';
 import { Sprite2D } from 'phi-engine/scene';
 import { Hittable } from './Hittable';
-import { spawnBurst } from './ParticleFx';
+import { spawnHitBurst } from './hitBurst';
 import { PlayerController } from './PlayerController';
 import { XpCrystal } from './XpCrystal';
 
@@ -67,7 +67,7 @@ export class EnemyChaser extends Hittable {
 
   override onDestroy(): void {
     const burstColor = this.kind === 'tank' ? Color.NEON_ORANGE : Color.NEON_MAGENTA;
-    spawnBurst(
+    spawnHitBurst(
       this.scene,
       this.transform2d.x,
       this.transform2d.y,

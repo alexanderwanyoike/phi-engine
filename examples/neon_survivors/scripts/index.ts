@@ -1,7 +1,6 @@
 import { registerComponents } from 'phi-engine/scene';
 import { EnemyChaser } from './EnemyChaser';
 import { OrbitalShield } from './OrbitalShield';
-import { ParticleFx } from './ParticleFx';
 import { PlayerController } from './PlayerController';
 import { PlayerHud } from './PlayerHud';
 import { Projectile } from './Projectile';
@@ -15,6 +14,5 @@ registerComponents({
   EnemyChaser,
   Projectile,
   XpCrystal,
-  ParticleFx,
   WaveSpawner,
 });

@@ -2,6 +2,8 @@
 
 A particle effect is a text file (`.vfx`) in `assets/`. It holds 1 to 16 named emitters. An entity plays an effect with a `particles` component. Rust simulates the particles on the CPU on all levels and targets, so Full, Standard, Basic and the browser show the same particles. `examples/particle_gallery` shows each part of this page in a 3D scene and a 2D scene. Press Space or the gamepad North button to change the scene.
 
+The games also use effect files. In `examples/neon_survivors`, each hit spawns an entity with `hit-burst.vfx`, the colour of the hit as the tint, and `despawnWhenDone`. In `examples/lampwarden`, each lamp plays `lamp-sparks.vfx` while it burns.
+
 This page is the reference for the file and the component. These pages tell more:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md#particles-phi_particles): the simulation steps, the order in `PostUpdate` and the same bits on each run.

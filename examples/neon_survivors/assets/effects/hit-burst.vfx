@@ -1,0 +1,62 @@
+{
+  "emitters": [
+    {
+      "name": "ring",
+      "max": 1,
+      "bursts": [{ "time": 0, "count": 1 }],
+      "duration": 0.1,
+      "lifetime": 0.32,
+      "size": { "start": 0.9, "curve": [[0, 1], [1, 6]] },
+      "image": "assets/effects/hit-ring.png",
+      "color": [
+        [0, [1, 1, 1, 1]],
+        [1, [0.4, 0.4, 0.4, 1]]
+      ],
+      "emissive": 5.22,
+      "alpha": [[0, 0.9], [1, 0]],
+      "blend": "alpha"
+    },
+    {
+      "name": "diamonds",
+      "max": 8,
+      "bursts": [{ "time": 0, "count": 4 }],
+      "duration": 0.1,
+      "lifetime": 0.35,
+      "spread_degrees": 180,
+      "speed": [4.5, 9.7],
+      "drag": 5,
+      "size": { "start": 0.56, "curve": [[0, 1], [1, 0.14]] },
+      "rotation_degrees": [0, 360],
+      "spin_degrees": 229,
+      "image": "assets/effects/hit-diamond.png",
+      "color": [
+        [0, [1, 1, 1, 1]],
+        [1, [0.4, 0.4, 0.4, 1]]
+      ],
+      "emissive": 5.51,
+      "alpha": [[0, 1], [1, 0]],
+      "blend": "alpha"
+    },
+    {
+      "name": "circles",
+      "max": 8,
+      "bursts": [{ "time": 0, "count": 4 }],
+      "duration": 0.1,
+      "lifetime": 0.35,
+      "spread_degrees": 180,
+      "speed": [4.5, 9.7],
+      "drag": 5,
+      "size": { "start": 0.56, "curve": [[0, 1], [1, 0.14]] },
+      "rotation_degrees": [0, 360],
+      "spin_degrees": 229,
+      "image": "assets/effects/hit-circle.png",
+      "color": [
+        [0, [1, 1, 1, 1]],
+        [1, [0.4, 0.4, 0.4, 1]]
+      ],
+      "emissive": 5.51,
+      "alpha": [[0, 1], [1, 0]],
+      "blend": "alpha"
+    }
+  ]
+}
