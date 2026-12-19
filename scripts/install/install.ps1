@@ -96,6 +96,7 @@
             $entries = @("$userPath" -split ';' | Where-Object { $_ })
             $folder = $installDir.TrimEnd('\')
             $onPath = @(($env:Path -split ';') + $entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
+            $inUserPath = @($entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
             if (-not $onPath) {
                 if ($env:PHI_NO_MODIFY_PATH) {
                     Write-Output 'phi install: To use phi, run this command:'
@@ -115,6 +116,7 @@
                     $settingChange = 0x1a
                     $abortIfHung = 2
                     [PhiInstall.NativeMethods]::SendMessageTimeout($broadcast, $settingChange, [UIntPtr]::Zero, 'Environment', $abortIfHung, 5000, [ref]$result) | Out-Null
+                    $inUserPath = $true
                     Write-Output "phi install: Added $installDir to the user Path."
                 }
                 Write-Output 'phi install: Open a new terminal to use phi.'
@@ -124,8 +126,16 @@
         }
 
         # The shell of the user runs the first phi on the Path, and it can be an older phi from cargo install.
+        # The installer puts the folder first in the user Path, so a new terminal runs the new phi,
+        # unless the folder is already on the Path after the other phi, or the other phi is in the
+        # machine Path, which comes before the user Path.
         $other = Get-Command phi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($other -and $other.Source -ne $installed) {
+        $inSessionPath = @($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
+        $otherFolder = if ($other) { (Split-Path -Parent $other.Source).TrimEnd('\') } else { $null }
+        $machinePath = @([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | ForEach-Object { $_.TrimEnd('\') })
+        if ($other -and $other.Source -ne $installed -and $inUserPath -and -not $inSessionPath -and $machinePath -notcontains $otherFolder) {
+            Write-Output "phi install: This terminal still runs $($other.Source). A new terminal runs the new phi."
+        } elseif ($other -and $other.Source -ne $installed) {
             $otherVersion = $null
             try { $otherVersion = & $other.Source --version } catch { $otherVersion = $null }
             if (-not $otherVersion) { $otherVersion = 'an unknown version' }
