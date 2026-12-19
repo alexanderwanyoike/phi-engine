@@ -38,7 +38,7 @@ pub(super) fn compose(
             MaterialShaderUse::Screen => |_| ShaderUse::Screen,
             MaterialShaderUse::Pass => |skinned| ShaderUse::Pass { skinned },
             MaterialShaderUse::Mesh => |skinned| ShaderUse::Forward { skinned },
-            // The browser draws the built-in gradient sky. An empty index lets the material load.
+            // Sky shaders have no web variant yet. An empty index lets the sky material load.
             MaterialShaderUse::Sky => {
                 for level in [RenderLevel::Full, RenderLevel::Standard] {
                     indices

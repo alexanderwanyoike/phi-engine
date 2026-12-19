@@ -100,7 +100,7 @@ impl<'de> Visitor<'de> for SkyFileVisitor {
     }
 }
 
-/// The live sky of the scene. With no material, the renderers draw the built-in gradient.
+/// The live sky of the scene.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Sky {
     pub material: Option<Handle<GameMaterial>>,

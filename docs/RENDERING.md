@@ -768,9 +768,9 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 - A sky material cannot set `stage` (only a screen material can) or `passes` (only a mesh material can). The loader gives the error with the file, for example `assets/materials/space-sky.mat: the file is not a valid Material: only a screen material can set stage`.
 - `environment.sky` is `"gradient"` or `{ "material": "<path>", "params": { ... } }`. The scene params use the value forms of mesh material params: numbers, vectors, colours and texture links. With no `sky` field, the scene has the gradient.
 - The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
-- A mesh material as the sky gives `ExpectedSky` with the path: `environment.sky: assets/materials/stone.mat is not a sky material. The sky needs a material with "kind": "sky"`. A sky material on a mesh gives `ExpectedMesh` with the path. A material that failed to load gives no kind error, and the frame draws the gradient.
+- A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
 - Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so the scene version stays 21.
-- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full, Standard and Basic still draw the gradient of the `Environment` colours. The web build makes no shader variant for a sky shader.
+- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full, Standard and Basic still draw the gradient of the `Environment` colours. The web build makes no shader variant for a sky shader. It writes an empty shader index for each level, so the sky material loads in the browser.
 
 ```json
 "environment": {
