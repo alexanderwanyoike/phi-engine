@@ -58,6 +58,23 @@ class MapSteps extends Component {
   }
 }
 
+/** Spawns a plane with the three maps and their values. */
+class MapSpawner extends Component {
+  override onStart(): void {
+    this.scene.spawn({
+      name: 'Mapped',
+      mesh3d: {
+        shape: 'plane',
+        metallicRoughnessTexture: 'assets/images/metal.png',
+        occlusionTexture: { renderTexture: 'view' },
+        occlusionStrength: 0.5,
+        normalTexture: 'assets/images/normal.png',
+        normalScale: -2,
+      },
+    });
+  }
+}
+
 /** Throws unless `call` throws a RangeError with exactly `message`. */
 function expectRangeError(call: () => void, message: string): void {
   try {
@@ -109,6 +126,7 @@ class SourceChange extends Component {
 
 registerComponents({
   MapSetter,
+  MapSpawner,
   MapSteps,
   MapValueErrors,
   MetalShift,

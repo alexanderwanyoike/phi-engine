@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use phi_asset::AssetServer;
-use phi_core::{App, Entity, Transform3D};
+use phi_core::{App, Entity, Name, Transform3D};
 use phi_scene::{
     Image, Material3D, Mesh3D, MeshShape3D, RenderTextureSize, RenderTextures, ScenePlugin,
     ScriptAttachment, ScriptComponents, TextureLink, TextureMapping,
@@ -143,6 +143,32 @@ fn each_map_write_alone_in_an_update_reaches_the_mesh() {
             update + 1
         );
     }
+}
+
+#[test]
+fn a_spawned_mesh_gets_the_three_maps_and_their_values() {
+    let (mut app, _) = start("MapSpawner", |_| Material3D::default());
+
+    step(&mut app);
+
+    let metal = image(&mut app, "assets/images/metal.png");
+    let normal = image(&mut app, "assets/images/normal.png");
+    let spawned = app
+        .world
+        .entities()
+        .into_iter()
+        .find(|&entity| {
+            app.world
+                .get_component::<Name>(entity)
+                .is_some_and(|name| name.0 == "Mapped")
+        })
+        .expect("the script spawns Mapped");
+    let material = &app.world.get_component::<Mesh3D>(spawned).unwrap().material;
+    assert_eq!(material.metallic_roughness_texture, Some(metal));
+    assert_eq!(material.occlusion_texture, Some(view(&app)));
+    assert_eq!(material.occlusion_strength, 0.5);
+    assert_eq!(material.normal_texture, Some(normal));
+    assert_eq!(material.normal_scale, -2.0);
 }
 
 #[test]
