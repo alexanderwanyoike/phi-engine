@@ -63,6 +63,8 @@ npm view phi-engine version
 
 On the `phi-engine` page on npmjs.com, the new version shows its provenance.
 
+The publish job can pass while npm still processes the version, and the install smoke test waits up to 30 minutes for it. If the version does not appear, open the `phi-engine` page on npmjs.com. A trusted publisher that allows only a staged publish puts the version in a queue, and the owner must approve it with 2FA. This happened to 0.10.2. After the owner approves it, re-run the failed smoke jobs.
+
 Then make sure that GitHub has the release page:
 
 ```bash

@@ -14,6 +14,8 @@ use phi_ui::UiStatus;
 use wgpu::util::DeviceExt;
 
 use crate::debug_line_pass::DebugLinePass;
+use crate::particle_batch::ParticleBatch;
+use crate::particle_pass::{ParticleLayouts, ParticlePass};
 use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::SpriteBatch;
@@ -162,6 +164,7 @@ pub struct HdrPipeline {
 
     background_pipeline: Option<SampledPipeline>,
     sprites: SpritePass,
+    particles: ParticlePass,
     prefilter_pipeline: wgpu::RenderPipeline,
     downsample_pipeline: wgpu::RenderPipeline,
     upsample_pipeline: wgpu::RenderPipeline,

@@ -29,9 +29,14 @@ mod material_bindings;
 mod material_reflection;
 mod mesh_draw;
 mod mesh_store;
+mod particle_batch;
+mod particle_draw_group;
+mod particle_pass;
+mod particle_pipelines;
 mod pass_3d;
 mod pipeline_hdr;
 mod png_file;
+mod prepared_particles;
 mod present_mode;
 mod readback;
 mod render_caps;
@@ -42,6 +47,7 @@ mod sampled_pipeline;
 mod scene_mesh_bindings;
 mod skin_vertex;
 mod sky_light;
+mod soft_edges;
 mod sprite_batch;
 mod sprite_pass;
 mod surface_formats;
@@ -175,7 +181,13 @@ mod spot_shadow;
 mod sun_projection;
 
 #[cfg(test)]
+mod particle_batch_tests;
+#[cfg(test)]
+mod prepared_particles_tests;
+#[cfg(test)]
 mod shadow_atlas_tests;
+#[cfg(test)]
+mod sprite_batch_tests;
 #[cfg(test)]
 mod sun_cascade_tests;
 #[cfg(test)]

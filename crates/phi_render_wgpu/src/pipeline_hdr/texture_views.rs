@@ -3,6 +3,7 @@ use phi_render::{FrameDesc, ViewCamera};
 use phi_scene::CameraClear;
 
 use crate::pass_3d::PreparedViews;
+use crate::prepared_particles::PreparedParticles;
 use crate::sprite_pass::PreparedSprites;
 use crate::RenderError;
 
@@ -14,6 +15,7 @@ impl HdrPipeline {
         encoder: &mut wgpu::CommandEncoder,
         frame: &FrameDesc,
         meshes: Option<&PreparedViews>,
+        particles: &PreparedParticles,
         sprites: &PreparedSprites,
     ) -> Result<(), RenderError> {
         for view in &frame.views {
@@ -21,11 +23,22 @@ impl HdrPipeline {
             match view.camera {
                 ViewCamera::TwoD(camera) => {
                     let mut pass = target.begin(encoder, clear_color(camera.clear_color), false);
+                    let forward = self.texture_forward.as_ref();
+                    let batch = &particles.textures_2d[&view.entity];
                     self.sprites.draw_texture(
                         &mut pass,
                         view,
-                        self.texture_forward.as_ref(),
+                        forward,
                         &sprites.textures[&view.entity],
+                        &mut |pass, camera, index| {
+                            self.particles.draw_texture_2d(
+                                pass,
+                                camera,
+                                batch,
+                                index..index + 1,
+                                forward,
+                            );
+                        },
                     );
                 }
                 ViewCamera::ThreeD(camera) => {
@@ -40,8 +53,16 @@ impl HdrPipeline {
                         CameraClear::Color(color) => clear_color(color),
                     };
                     let mut pass = target.begin(encoder, clear, true);
+                    let forward = self.texture_forward.as_ref();
+                    let batch = &particles.textures[&view.entity];
+                    let mut next = 0;
                     self.pass_3d
-                        .draw_texture(&mut pass, prepared, self.texture_forward.as_ref());
+                        .draw_texture(&mut pass, prepared, forward, |pass, depth| {
+                            let draws = batch.farther(next, depth);
+                            next = draws.end;
+                            self.particles
+                                .draw_texture(pass, view.entity, batch, draws, forward)
+                        });
                 }
             }
         }

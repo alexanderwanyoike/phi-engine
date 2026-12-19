@@ -9,6 +9,7 @@ members = [
     "crates/phi_ui",
     "crates/phi_audio",
     "crates/phi_physics",
+    "crates/phi_particles",
     "crates/phi_render",
     "crates/phi_render_wgpu",
     "crates/phi_render_cpu",
@@ -22,7 +23,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.10.2"
+version = "0.11.0"
 edition = "2021"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
@@ -35,6 +36,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 jsonschema = { version = "0.65", default-features = false }
 serde_path_to_error = "0.1"
+strsim = "0.11"
 toml = "0.8"
 thiserror = "2"
 semver = "1"
@@ -84,6 +86,7 @@ phi_input = { path = "crates/phi_input" }
 phi_ui = { path = "crates/phi_ui" }
 phi_audio = { path = "crates/phi_audio" }
 phi_physics = { path = "crates/phi_physics" }
+phi_particles = { path = "crates/phi_particles" }
 phi_render = { path = "crates/phi_render" }
 phi_render_wgpu = { path = "crates/phi_render_wgpu" }
 phi_render_cpu = { path = "crates/phi_render_cpu" }

@@ -20,7 +20,15 @@ Run this command on Windows:
 powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 ```
 
-The installer downloads `phi` from the newest GitHub release and checks its SHA-256. If the SHA-256 is not correct, the installer stops and changes nothing. It puts `phi` in `~/.phi/bin`, or in `%LOCALAPPDATA%\Phi\bin` on Windows. You do not need administrator rights. If that folder is not on `PATH`, the installer shows the line to add for your shell. Then open a new terminal. Make sure that `phi` works:
+The installer downloads `phi` from the newest GitHub release and checks its SHA-256. If the SHA-256 is not correct, the installer stops and changes nothing. It puts `phi` in `~/.phi/bin`, or in `%LOCALAPPDATA%\Phi\bin` on Windows. You do not need administrator rights.
+
+The installer adds that folder to `PATH` in the config of your shell, unless the config already has the line. For zsh, the file is `.zshrc`, in `ZDOTDIR` if you set it. For bash, the files are the startup files that exist (`.bash_profile`, `.bash_login` and `.bashrc`). If none exists, the file is `.bashrc` on Linux and `.profile` on macOS. For fish, the file is `~/.config/fish/conf.d/phi.fish`. For another shell, the file is `.profile`. On Windows, the installer adds the folder to your user `Path`, unless it is already there. If the installer cannot write the file, or if you run it with `--no-modify-path` (`PHI_NO_MODIFY_PATH=1` on Windows), it changes no file and tells you what to add:
+
+```bash
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh -s -- --no-modify-path
+```
+
+If another `phi` comes first on `PATH` in this terminal, for example an older `phi` from `cargo install`, and the installer added the folder, it tells you that a new terminal runs the new `phi`. If a new terminal can still run the other `phi`, the installer gives a warning with its path and the fix. Then open a new terminal. Make sure that `phi` works:
 
 ```bash
 phi --version
@@ -57,7 +65,7 @@ powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/down
 
 To update Phi, run the install command again. On Windows, stop all `phi` programs first, because Windows cannot replace a program that runs.
 
-To remove Phi, delete `~/.phi`. Then remove the `PATH` line that you added to your shell file.
+To remove Phi, delete `~/.phi`. Then remove the lines under `# Added by the phi installer` from your shell config, or delete `~/.config/fish/conf.d/phi.fish`.
 
 On Windows, delete `%LOCALAPPDATA%\Phi`. Then remove the `Phi\bin` folder from your user `Path`.
 

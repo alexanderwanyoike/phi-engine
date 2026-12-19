@@ -54,6 +54,18 @@ jobs:
             echo "::error::phi --version gives '$actual', not '$expected'."
             exit 1
           fi
+      - name: Wait until npm serves the tag version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for _ in $(seq 1 60); do
+            if [ "$(npm view "phi-engine@$version" version 2>/dev/null)" = "$version" ]; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::npm does not serve phi-engine $version after 30 minutes. Look for a staged version of phi-engine on npmjs.com."
+          exit 1
       - name: Make a project with the SDK from npm and build it for the web
         shell: bash
         working-directory: ${{ runner.temp }}

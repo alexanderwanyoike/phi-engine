@@ -46,9 +46,10 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 install_dir="$work/home/.phi/bin"
+# The installer gets a home folder in $work, so the test does not change the shell config of the computer.
 run_installer() {
   curl -fsSL "http://127.0.0.1:$port/install.sh" |
-    PHI_DOWNLOAD_URL="http://127.0.0.1:$port" PHI_INSTALL_DIR="$install_dir" sh
+    HOME="$work/home" PHI_DOWNLOAD_URL="http://127.0.0.1:$port" PHI_INSTALL_DIR="$install_dir" sh
 }
 run_installer
 phi="$install_dir/phi"

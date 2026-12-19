@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
 use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
@@ -31,6 +31,8 @@ mod spot_shadow_scene;
 
 #[path = "ao_screenshots.rs"]
 mod ao_screenshots;
+#[path = "particle_screenshots.rs"]
+mod particle_screenshots;
 #[path = "sky_screenshots.rs"]
 mod sky_screenshots;
 
@@ -180,17 +182,66 @@ fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>
             .expect("save actual screenshot");
     }
 
-    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/references")
-        .join(&file);
-    let reference = match image::open(reference) {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let reference = reference_path(&manifest.join("tests/references"), &file, platform_folder());
+    let label = reference
+        .strip_prefix(manifest)
+        .unwrap_or(&reference)
+        .display()
+        .to_string();
+    let reference = match image::open(&reference) {
         Ok(image) => image.into_rgba8(),
         Err(error) => {
-            failures.push(format!("{file}: cannot read reference image: {error}"));
+            failures.push(format!("{label}: cannot read reference image: {error}"));
             return;
         }
     };
-    compare_images(&file, &actual, &reference, failures);
+    compare_images(&label, &actual, &reference, failures);
+}
+
+/// GPUs round 8-bit values differently, so a platform can keep its own copy of a reference.
+fn platform_folder() -> Option<&'static str> {
+    if cfg!(target_os = "macos") {
+        Some("macos")
+    } else if cfg!(target_os = "windows") {
+        Some("windows")
+    } else {
+        None
+    }
+}
+
+fn reference_path(root: &Path, file: &str, platform: Option<&str>) -> PathBuf {
+    platform
+        .map(|platform| root.join(platform).join(file))
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| root.join(file))
+}
+
+fn reference_folder_with_macos_file(test: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("phi-{test}-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("macos")).expect("platform folder");
+    std::fs::write(root.join("macos/standard-a.png"), []).expect("platform file");
+    root
+}
+
+#[test]
+fn a_platform_reference_replaces_the_shared_reference() {
+    let root = reference_folder_with_macos_file("platform-reference");
+    let path = reference_path(&root, "standard-a.png", Some("macos"));
+    std::fs::remove_dir_all(&root).expect("remove temp folder");
+
+    assert_eq!(path, root.join("macos/standard-a.png"));
+}
+
+#[test]
+fn the_shared_reference_is_used_without_a_platform_file() {
+    let root = reference_folder_with_macos_file("shared-reference");
+    let other_file = reference_path(&root, "standard-b.png", Some("macos"));
+    let no_platform = reference_path(&root, "standard-a.png", None);
+    std::fs::remove_dir_all(&root).expect("remove temp folder");
+
+    assert_eq!(other_file, root.join("standard-b.png"));
+    assert_eq!(no_platform, root.join("standard-a.png"));
 }
 
 fn compare_images(

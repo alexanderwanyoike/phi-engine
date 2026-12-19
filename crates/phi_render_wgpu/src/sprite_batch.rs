@@ -1,8 +1,11 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_render::{FrameDesc, SpriteDesc};
+use phi_core::Entity;
+use phi_render::{draw_order_2d, FrameDesc, SpriteDesc};
 use phi_scene::{ImageFilter, LayerMask, TextureLink};
+
+use crate::particle_batch::ParticleBatch;
 
 pub(crate) const MAX_SPRITES: usize = 16_384;
 
@@ -42,14 +45,23 @@ pub(crate) enum SpriteKind {
     Image(TextureLink, ImageFilter),
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SpriteRun {
     pub(crate) kind: SpriteKind,
     pub(crate) instances: Range<u32>,
 }
 
+/// One step of the 2D draw order.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SpriteItem {
+    Sprites(SpriteRun),
+    /// The index of a draw in the 2D particle batch of the view.
+    Particles(usize),
+}
+
 pub(crate) struct SpriteBatch {
     pub(crate) instances: Vec<SpriteInstance>,
-    pub(crate) runs: Vec<SpriteRun>,
+    pub(crate) items: Vec<SpriteItem>,
 }
 
 impl SpriteBatch {
@@ -57,11 +69,13 @@ impl SpriteBatch {
         frame: &FrameDesc,
         mask: LayerMask,
         mut include: impl FnMut(usize, &SpriteDesc) -> bool,
+        particles: &ParticleBatch,
     ) -> Self {
         let mut batch = Self {
             instances: Vec::with_capacity(frame.sprites.len().min(MAX_SPRITES)),
-            runs: Vec::new(),
+            items: Vec::new(),
         };
+        let mut next_particles = 0;
         for (_, sprite) in frame
             .sprites
             .iter()
@@ -97,21 +111,51 @@ impl SpriteBatch {
                 }
                 Some(TextureLink::Render(_)) => continue,
             };
+            if let Some(entity) = sprite.entity {
+                next_particles =
+                    batch.push_particles(particles, next_particles, (sprite.transform.z, entity));
+            }
             let index = batch.instances.len() as u32;
             batch.instances.push(SpriteInstance::new(sprite, uv_rect));
-            if let Some(run) = batch.runs.last_mut().filter(|run| run.kind == kind) {
-                run.instances.end += 1;
-            } else {
-                batch.runs.push(SpriteRun {
+            match batch.items.last_mut() {
+                Some(SpriteItem::Sprites(run)) if run.kind == kind => run.instances.end += 1,
+                _ => batch.items.push(SpriteItem::Sprites(SpriteRun {
                     kind,
                     instances: index..index + 1,
-                });
+                })),
             }
         }
         batch
+            .items
+            .extend((next_particles..particles.draws.len()).map(SpriteItem::Particles));
+        batch
+    }
+
+    /// Adds the particle draws from `next` that go before a sprite with the given key, and
+    /// gives the index of the next draw.
+    fn push_particles(
+        &mut self,
+        particles: &ParticleBatch,
+        next: usize,
+        sprite: (f32, Entity),
+    ) -> usize {
+        let count = particles.draws[next..]
+            .iter()
+            .take_while(|draw| draw_order_2d((draw.depth, draw.entity), sprite).is_lt())
+            .count();
+        self.items
+            .extend((next..next + count).map(SpriteItem::Particles));
+        next + count
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.instances.is_empty()
+        self.items.is_empty()
+    }
+
+    pub(crate) fn runs(&self) -> impl Iterator<Item = &SpriteRun> {
+        self.items.iter().filter_map(|item| match item {
+            SpriteItem::Sprites(run) => Some(run),
+            SpriteItem::Particles(_) => None,
+        })
     }
 }

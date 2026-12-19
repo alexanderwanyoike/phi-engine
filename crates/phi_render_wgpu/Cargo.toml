@@ -35,6 +35,7 @@ wesl = { workspace = true, optional = true }
 wgsl-parse = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+phi_particles.workspace = true
 phi_render_cpu.workspace = true
 tracing-subscriber.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }

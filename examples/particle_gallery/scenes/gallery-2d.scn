@@ -1,0 +1,105 @@
+{
+  "version": 21,
+  "camera2d": {
+    "position": [0, 0],
+    "half_height": 3,
+    "clear_color": {
+      "r": 0.01,
+      "g": 0.012,
+      "b": 0.03,
+      "a": 1.0
+    },
+    "layers": ["default"]
+  },
+  "entities": [
+    {
+      "name": "Gallery",
+      "scripts": [
+        {
+          "component": "SceneSwitch",
+          "props": {
+            "next": "scenes/gallery-3d.scn"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Floor",
+      "transform2d": {
+        "position": [0, -2.3],
+        "rotation": 0,
+        "scale": [12, 1.4],
+        "z": 0
+      },
+      "sprite2d": {
+        "color": {
+          "r": 0.03,
+          "g": 0.035,
+          "b": 0.05,
+          "a": 1
+        },
+        "emissive": 1,
+        "shape": "quad",
+        "visible": true
+      }
+    },
+    {
+      "name": "Ring sparks",
+      "transform2d": {
+        "position": [-3, 0.6],
+        "rotation": 0,
+        "scale": [1.0, 1.0],
+        "z": 1.0
+      },
+      "particles": {
+        "effect": "assets/effects/ring-sparks.vfx"
+      }
+    },
+    {
+      "name": "Smoke column",
+      "transform2d": {
+        "position": [-1, -1.5],
+        "rotation": 0,
+        "scale": [1.0, 1.0],
+        "z": 1.0
+      },
+      "particles": {
+        "effect": "assets/effects/smoke-column.vfx"
+      }
+    },
+    {
+      "name": "Fire",
+      "transform2d": {
+        "position": [1, -1.4],
+        "rotation": 0,
+        "scale": [1.0, 1.0],
+        "z": 1.0
+      },
+      "particles": {
+        "effect": "assets/effects/fire.vfx"
+      }
+    },
+    {
+      "name": "Trail",
+      "transform2d": {
+        "position": [3, 0.6],
+        "rotation": 0,
+        "scale": [1, 1],
+        "z": 2
+      },
+      "particles": {
+        "effect": "assets/effects/trail.vfx"
+      },
+      "scripts": [
+        {
+          "component": "Orbit",
+          "props": {
+            "radius": 0.7,
+            "turnsPerSecond": 0.5,
+            "flat": true
+          }
+        }
+      ]
+    }
+  ]
+}

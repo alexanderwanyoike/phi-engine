@@ -9,9 +9,10 @@ use crate::camera_2d_resources::Camera2DResources;
 use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
 use crate::pipeline_hdr::scene_bind_groups;
+use crate::prepared_particles::PreparedParticles;
 use crate::render_texture_targets;
 use crate::sampled_pipeline::SampledPipeline;
-use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteKind, MAX_SPRITES};
+use crate::sprite_batch::{SpriteBatch, SpriteInstance, SpriteItem, SpriteKind, MAX_SPRITES};
 use crate::texture_2d_bindings::Texture2DBindings;
 use crate::RenderError;
 
@@ -29,6 +30,11 @@ pub(crate) struct PreparedSprites {
     pub(crate) main: SpriteBatch,
     pub(crate) textures: HashMap<Entity, SpriteBatch>,
 }
+
+/// Draws the particle draw with the given index in the 2D particle batch of the view, with
+/// the camera group of the view.
+pub(crate) type DrawParticles<'a> =
+    &'a mut dyn FnMut(&mut wgpu::RenderPass<'_>, &wgpu::BindGroup, usize);
 
 struct SpriteDraw<'a> {
     pipelines: &'a SpritePipelines,
@@ -109,6 +115,7 @@ impl SpritePass {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
+        particles: &PreparedParticles,
     ) -> Result<PreparedSprites, RenderError> {
         self.views.retain(|entity, _| {
             frame
@@ -116,7 +123,12 @@ impl SpritePass {
                 .iter()
                 .any(|view| view.entity == *entity && matches!(view.camera, ViewCamera::TwoD(_)))
         });
-        let main = SpriteBatch::new(frame, frame.camera_2d.layer_mask, |_, _| true);
+        let main = SpriteBatch::new(
+            frame,
+            frame.camera_2d.layer_mask,
+            |_, _| true,
+            &particles.main_2d,
+        );
         write_instances(queue, &self.instances, &main);
         let mut batches = HashMap::new();
         for view in &frame.views {
@@ -124,9 +136,12 @@ impl SpritePass {
                 continue;
             };
             let size = textures.targets.get(view.target)?.size();
-            let batch = SpriteBatch::new(frame, camera.layer_mask, |index, sprite| {
-                !textures.feedback.skip_sprite(frame, view, index, sprite)
-            });
+            let batch = SpriteBatch::new(
+                frame,
+                camera.layer_mask,
+                |index, sprite| !textures.feedback.skip_sprite(frame, view, index, sprite),
+                &particles.textures_2d[&view.entity],
+            );
             let resources = self
                 .views
                 .entry(view.entity)
@@ -138,16 +153,16 @@ impl SpritePass {
             write_instances(queue, &resources.instances, &batch);
             batches.insert(view.entity, batch);
         }
-        let keys = main
-            .runs
-            .iter()
-            .chain(batches.values().flat_map(|batch| &batch.runs))
-            .filter_map(|run| match run.kind {
-                SpriteKind::Shape => None,
-                SpriteKind::Image(link, filter) => Some((link, filter)),
-            });
+        let keys = || {
+            main.runs()
+                .chain(batches.values().flat_map(SpriteBatch::runs))
+                .filter_map(|run| match run.kind {
+                    SpriteKind::Shape => None,
+                    SpriteKind::Image(link, filter) => Some((link, filter)),
+                })
+        };
         self.bindings
-            .prepare(device, queue, frame, textures, || keys.clone())?;
+            .prepare(device, queue, frame, textures, keys)?;
         Ok(PreparedSprites {
             main,
             textures: batches,
@@ -161,6 +176,7 @@ impl SpritePass {
         forward: Option<&wgpu::BindGroup>,
         batch: &SpriteBatch,
         samples: Msaa,
+        particles: DrawParticles<'_>,
     ) {
         self.draw_batch(
             rpass,
@@ -172,6 +188,7 @@ impl SpritePass {
                 forward,
                 samples,
             },
+            particles,
         );
     }
 
@@ -181,6 +198,7 @@ impl SpritePass {
         view: &ViewDesc,
         forward: Option<&wgpu::BindGroup>,
         batch: &SpriteBatch,
+        particles: DrawParticles<'_>,
     ) {
         let resources = &self.views[&view.entity];
         self.draw_batch(
@@ -193,6 +211,7 @@ impl SpritePass {
                 forward,
                 samples: Msaa::Off,
             },
+            particles,
         );
     }
 
@@ -201,12 +220,23 @@ impl SpritePass {
         rpass: &mut wgpu::RenderPass<'_>,
         batch: &SpriteBatch,
         draw: SpriteDraw<'_>,
+        particles: DrawParticles<'_>,
     ) {
-        if batch.is_empty() {
-            return;
-        }
-        rpass.set_vertex_buffer(0, draw.instances.slice(..));
-        for run in &batch.runs {
+        // A particle draw binds its own instance buffer at slot 0.
+        let mut instances_bound = false;
+        for item in &batch.items {
+            let run = match item {
+                SpriteItem::Sprites(run) => run,
+                SpriteItem::Particles(index) => {
+                    particles(rpass, draw.camera, *index);
+                    instances_bound = false;
+                    continue;
+                }
+            };
+            if !instances_bound {
+                rpass.set_vertex_buffer(0, draw.instances.slice(..));
+                instances_bound = true;
+            }
             match run.kind {
                 SpriteKind::Shape => {
                     rpass.set_pipeline(draw.pipelines.shapes.for_samples(draw.samples))

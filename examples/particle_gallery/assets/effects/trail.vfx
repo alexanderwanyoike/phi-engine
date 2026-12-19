@@ -1,0 +1,30 @@
+{
+  "emitters": [
+    {
+      "name": "trail",
+      "max": 128,
+      "rate_per_unit": 8,
+      "lifetime": 0.8,
+      "space": "world",
+      "size": { "start": 0.18, "curve": [[0, 1], [1, 0]] },
+      "draw": { "kind": "ribbon" },
+      "color": [
+        [0, [3.0, 0.6, 3.0, 1]],
+        [1, [0.6, 0.2, 2.4, 1]]
+      ],
+      "alpha": [[0, 1], [1, 0]],
+      "blend": "add"
+    },
+    {
+      "name": "head",
+      "max": 16,
+      "rate": 30,
+      "lifetime": 0.2,
+      "size": 0.22,
+      "shape": "circle",
+      "color": [2.0, 1.2, 2.4, 1],
+      "alpha": [[0, 1], [1, 0]],
+      "blend": "add"
+    }
+  ]
+}

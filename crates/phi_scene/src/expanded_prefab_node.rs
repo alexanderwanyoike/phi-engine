@@ -124,6 +124,7 @@ fn flat_entity(entity: &EntityNode) -> EntityNode {
         collider2d: entity.collider2d.clone(),
         collider3d: entity.collider3d.clone(),
         character_body: entity.character_body,
+        particles: entity.particles.clone(),
         scripts: entity.scripts.clone(),
         children: Vec::new(),
     }

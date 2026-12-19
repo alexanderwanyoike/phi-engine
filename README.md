@@ -23,7 +23,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-e
 powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 ```
 
-Phi also needs [Bun](https://bun.com/docs/installation), [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) gives the versions, the `PATH` help, a given version, update and removal, and how to check a download with `gh attestation verify`.
+Phi also needs [Bun](https://bun.com/docs/installation), [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) gives the versions, the shell files that the installer changes, a given version, update and removal, and how to check a download with `gh attestation verify`.
 
 ```bash
 phi new my-game --template 3d   # 2d by default; phi new --list shows the templates
@@ -52,6 +52,9 @@ cargo run -p phi_cli -- run examples/crystal_runner_3d
 
 # Play Lampwarden (light all five lamps before your oil runs out)
 cargo run -p phi_cli -- run examples/lampwarden
+
+# See the particle effects in 3D and 2D (Space changes the scene)
+cargo run -p phi_cli -- run examples/particle_gallery
 
 # Install the phi command from the repository
 cargo install --locked --path crates/phi_cli
@@ -124,7 +127,8 @@ phi-engine/
 ├── examples/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
-│   └── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
+│   ├── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
+│   └── particle_gallery/ # Particle effects in a 3D scene and a 2D scene
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```

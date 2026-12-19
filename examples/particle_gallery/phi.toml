@@ -1,0 +1,19 @@
+[project]
+name = "Particle Gallery"
+entry_scene = "scenes/gallery-3d.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 720
+
+[post_process]
+bloom_enabled = true
+bloom_threshold = 0.9
+bloom_intensity = 0.35
+
+[input.actions]
+switch_scene = [
+  { device = "key", code = "Space" },
+  { device = "gamepad", code = "North" },
+]

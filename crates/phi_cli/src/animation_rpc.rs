@@ -1,6 +1,7 @@
 use phi_engine::scene::ModelPath;
 use serde_json::{json, Value};
 
+use crate::rpc_params::{entity_id, set_once};
 use crate::rpc_request_error::RpcRequestError;
 
 pub(crate) fn request(
@@ -9,13 +10,9 @@ pub(crate) fn request(
 ) -> Result<(&'static str, Value), RpcRequestError> {
     use RpcRequestError::InvalidArguments;
     match (command, args) {
-        ("clip-state", [id]) => {
-            let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
-            Ok(("animation.state", json!({ "id": id })))
-        }
+        ("clip-state", [id]) => Ok(("animation.state", json!({ "id": entity_id(id)? }))),
         ("play-clip", [id, clip, options @ ..]) if !clip.is_empty() => {
-            let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
-            let mut params = json!({ "id": id, "clip": clip });
+            let mut params = json!({ "id": entity_id(id)?, "clip": clip });
             let mut options = options.iter().copied();
             while let Some(option) = options.next() {
                 let (field, value) = match option {
@@ -65,16 +62,7 @@ pub(crate) fn request(
 }
 
 fn layer_params(id: &str, layer: &str) -> Result<Value, RpcRequestError> {
-    let id: u64 = id.parse().map_err(|_| RpcRequestError::InvalidArguments)?;
-    Ok(json!({ "id": id, "layer": layer }))
-}
-
-fn set_once(params: &mut Value, field: &str, value: Value) -> Result<(), RpcRequestError> {
-    if params.get(field).is_some() {
-        return Err(RpcRequestError::InvalidArguments);
-    }
-    params[field] = value;
-    Ok(())
+    Ok(json!({ "id": entity_id(id)?, "layer": layer }))
 }
 
 /// `Spine01,Neck` gives two bone names. An empty name is a typing error.

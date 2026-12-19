@@ -354,6 +354,11 @@ fn a_pending_wrong_type_does_not_change_the_path_or_block_a_correct_request() {
         server.handle_state(wrong),
         Some(LoadState::Failed(AssetError::WrongType { .. }))
     ));
+    assert!(matches!(
+        server.load_error(wrong),
+        Some(AssetError::WrongType { .. })
+    ));
+    assert_eq!(server.load_error(correct), None);
     assert!(server.assets::<String>().get(wrong).is_none());
     assert_eq!(
         server.assets::<Vec<u8>>().get(correct).unwrap().as_slice(),
@@ -456,4 +461,14 @@ fn a_refused_worker_job_advances_the_revision_after_loading() {
         Some(LoadState::Failed(AssetError::Read { .. }))
     ));
     assert!(server.revision() > loading);
+}
+
+#[test]
+fn get_gives_the_ready_value_of_a_handle() {
+    let (mut server, reader) = server();
+    reader.insert(IMAGE, vec![1, 2, 3]).unwrap();
+    let image = server.load::<Vec<u8>>(IMAGE).unwrap();
+    assert!(server.get(image).is_none());
+    server.poll();
+    assert_eq!(server.get(image).unwrap().as_slice(), &[1, 2, 3]);
 }

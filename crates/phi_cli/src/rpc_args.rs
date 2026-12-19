@@ -3,7 +3,7 @@ use std::path::Path;
 use phi_engine::render::{RenderPreference, WindowMode};
 use serde_json::json;
 
-use crate::{animation_rpc, capture_rpc, rpc_request_error::RpcRequestError};
+use crate::{animation_rpc, capture_rpc, particle_rpc, rpc_request_error::RpcRequestError};
 
 /// Separates `--project <dir>` from the other arguments of `phi rpc`.
 pub(crate) fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
@@ -89,9 +89,42 @@ fn rpc_request(
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
         }
-        _ => return Err(InvalidArguments),
+        _ if RPC_COMMANDS.contains(&cmd) => return Err(InvalidArguments),
+        _ => return Err(RpcRequestError::UnknownCommand(cmd.to_owned())),
     })
 }
+
+/// The commands of `phi rpc`, for the hint of an unknown command. The match arms dispatch first,
+/// so a command that is not on this list still works.
+pub(crate) const RPC_COMMANDS: &[&str] = &[
+    "state",
+    "list",
+    "export",
+    "bloom",
+    "saturation",
+    "fog",
+    "vsync",
+    "window-mode",
+    "render-stats",
+    "render-textures",
+    "graphics",
+    "set-graphics",
+    "render-level",
+    "frame-limit",
+    "step",
+    "play-clip",
+    "clip-state",
+    "set-layer",
+    "stop-layer",
+    "particles-set",
+    "particles-clear",
+    "particles-emitter",
+    "particles-burst",
+    "particles-state",
+    "effects",
+    "capture",
+    "mcp-bridge",
+];
 
 pub(crate) fn rpc_command(
     command: &str,
@@ -101,6 +134,8 @@ pub(crate) fn rpc_command(
         "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
             animation_rpc::request(command, args)
         }
+        "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
+        | "particles-state" | "effects" => particle_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
         _ => rpc_request(command, args.first().copied()),
     }

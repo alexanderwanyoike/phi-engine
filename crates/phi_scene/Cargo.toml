@@ -12,9 +12,11 @@ gltf = { version = "1.4.1", default-features = false, features = ["names", "util
 base64 = "0.22"
 percent-encoding = "2.3"
 glam.workspace = true
+bytemuck.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 serde_path_to_error.workspace = true
+strsim.workspace = true
 thiserror.workspace = true
 
 image = { workspace = true, features = ["png", "jpeg"] }

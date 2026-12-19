@@ -59,13 +59,13 @@ pub(crate) fn draw_triangle(
     }
 }
 
-struct EdgeEquation {
+pub(crate) struct EdgeEquation {
     normal: DVec2,
     constant: f64,
 }
 
 impl EdgeEquation {
-    fn new(a: Vec2, b: Vec2) -> Self {
+    pub(crate) fn new(a: Vec2, b: Vec2) -> Self {
         let (a, b) = (a.as_dvec2(), b.as_dvec2());
         // As in Mesa llvmpipe, shared endpoints give opposite coefficients when reversed.
         // Double precision keeps cancellation small for thin triangles far from the origin.
@@ -75,18 +75,18 @@ impl EdgeEquation {
         }
     }
 
-    fn at(&self, point: DVec2) -> f64 {
+    pub(crate) fn at(&self, point: DVec2) -> f64 {
         self.normal.dot(point) + self.constant
     }
 
-    fn is_top_left(&self, winding: f64) -> bool {
+    pub(crate) fn is_top_left(&self, winding: f64) -> bool {
         let normal = self.normal * winding;
         // In screen coordinates, a top edge runs right and a left edge runs up.
         normal.x > 0.0 || (normal.x == 0.0 && normal.y > 0.0)
     }
 }
 
-fn covers_sample(weight: f64, top_left: bool) -> bool {
+pub(crate) fn covers_sample(weight: f64, top_left: bool) -> bool {
     weight > 0.0 || (weight == 0.0 && top_left)
 }
 

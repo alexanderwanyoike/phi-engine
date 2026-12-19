@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::animation_tool_schemas::animation_tool_definitions;
+use crate::particle_tool_schemas::particle_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
     let mut tools = json!([
@@ -165,7 +166,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_export_json",
             "rpcMethod": "scene.export",
-            "description": "Export the active scene as a version 20 scene file. It keeps cameras, lighting, post-process settings and physics data. Each root has its children nested in order, including bone attachments.",
+            "description": "Export the active scene as a version 21 scene file. It keeps cameras, lighting, post-process settings, physics data and particles. Each root has its children nested in order, including bone attachments.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -326,7 +327,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "playtest_step_frames",
             "rpcMethod": "playtest.step",
-            "description": "Advance the game simulation deterministically by N frames.",
+            "description": "Advance the game simulation deterministically by N frames. Each frame first waits for the loads that Assets.preload holds.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -344,7 +345,12 @@ pub(crate) fn raw_tool_definitions() -> Value {
         .position(|tool| tool["name"] == "scene_get_tree")
         .expect("the scene tree tool is in the list")
         + 1;
-    tools_list.splice(after_tree..after_tree, animation_tool_definitions());
+    tools_list.splice(
+        after_tree..after_tree,
+        animation_tool_definitions()
+            .into_iter()
+            .chain(particle_tool_definitions()),
+    );
     tools
 }
 

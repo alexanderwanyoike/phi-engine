@@ -6,7 +6,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::command_error::CommandError;
-use crate::play_animation::{animator_entity, read};
+use crate::command_payload::read;
+use crate::play_animation::animator_entity;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

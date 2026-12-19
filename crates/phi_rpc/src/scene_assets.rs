@@ -27,23 +27,29 @@ pub(crate) fn wait_for_animation_source(
     source: &phi_scene::ModelPath,
 ) -> Result<(), String> {
     use phi_asset::LoadState;
-    let path = source.asset_path();
+    match wait_for_asset(world, source.asset_path())? {
+        Some(LoadState::Ready | LoadState::Failed(_)) => Ok(()),
+        _ => Err(phi_scene::AnimationError::SourceNotReady(source.to_string()).to_string()),
+    }
+}
+
+/// Loads `path` and its links, and waits until the load ends. A path that is ready or failed
+/// does not wait. Gives the state after the wait, or `None` when the world has no asset store.
+pub(crate) fn wait_for_asset(
+    world: &mut World,
+    path: &phi_asset::AssetPath,
+) -> Result<Option<phi_asset::LoadState>, String> {
+    use phi_asset::LoadState;
     let Some(server) = world.get_resource_mut::<AssetServer>() else {
-        return Err(phi_scene::AnimationError::SourceNotReady(source.to_string()).to_string());
+        return Ok(None);
     };
-    if matches!(
-        server.state(path),
-        Some(LoadState::Ready | LoadState::Failed(_))
-    ) {
-        return Ok(());
+    if let Some(state @ (LoadState::Ready | LoadState::Failed(_))) = server.state(path) {
+        return Ok(Some(state.clone()));
     }
     server.hold([path.clone()]);
     let result = server.complete_held().map_err(|error| error.to_string());
     let state = server.state(path).cloned();
     sync_loading_pause(world);
     result?;
-    match state {
-        Some(LoadState::Ready | LoadState::Failed(_)) => Ok(()),
-        _ => Err(phi_scene::AnimationError::SourceNotReady(source.to_string()).to_string()),
-    }
+    Ok(state)
 }

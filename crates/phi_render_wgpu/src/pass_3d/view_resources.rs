@@ -48,6 +48,10 @@ impl ViewResources {
         }
     }
 
+    pub(super) fn scene_buffer(&self) -> &wgpu::Buffer {
+        &self.scene_buf
+    }
+
     pub(super) fn upload(
         &mut self,
         device: &wgpu::Device,

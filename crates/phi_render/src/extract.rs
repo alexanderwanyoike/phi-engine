@@ -5,20 +5,21 @@ use phi_scene::{
     ancestors, has_zero_scale_in_2d_chain, render_local_transform_3d, render_world_transform_2d,
     render_world_transform_3d, Camera2D, Camera3D, DebugLines, DirectionalLight, Environment,
     GlobalTransform2D, GlobalTransform3D, Mesh3D, MeshSource3D, NotShadowCaster, NotShadowReceiver,
-    PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
+    ParticleDraws, PointLight, PostProcessSettings, SkinnedMesh3D, SpotLight, Sprite2D, ViewLayer,
 };
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    skin_extract::append_skin, Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats,
-    FrameStatsOverlay, GraphicsSettings, MeshInstanceDesc, PointLightDesc, RenderAssets, SpotCone,
-    SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    draw_order_2d, skin_extract::append_skin, Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats,
+    FrameStatsOverlay, GraphicsSettings, MeshInstanceDesc, ParticleFrame, PointLightDesc,
+    RenderAssets, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
 
 impl FrameDesc {
-    /// Reads a fresh frame from the world without changing the cached transforms.
+    /// Reads a fresh frame from the world without changing the cached transforms. It copies the
+    /// `ParticleDraws` resource. Only the extract step of `RenderPlugin` takes them with no copy.
     pub fn extract(world: &World) -> Self {
         Self::read(world, render_world_transform_2d, render_world_transform_3d)
     }
@@ -37,7 +38,16 @@ impl FrameDesc {
         transform_3d: TransformLookup<GlobalTransform3D>,
     ) -> Self {
         let camera_2d = resource_or_default::<Camera2D>(world);
-        let camera_3d = resource_or_default::<Camera3D>(world);
+        let camera = resource_or_default::<Camera3D>(world);
+        let camera_3d = Camera3DDesc {
+            position: camera.position,
+            target: camera.target,
+            up: camera.up,
+            fov_y_degrees: camera.fov_y_degrees,
+            near: camera.near,
+            far: camera.far,
+            layer_mask: camera.layers,
+        };
         let sun = resource_or_default::<DirectionalLight>(world);
         let assets = RenderAssets::extract(world);
         let (mut meshes, joint_matrices) = meshes(world, transform_3d, &assets);
@@ -59,15 +69,7 @@ impl FrameDesc {
                 clear_color: camera_2d.clear_color,
                 layer_mask: camera_2d.layers,
             },
-            camera_3d: Camera3DDesc {
-                position: camera_3d.position,
-                target: camera_3d.target,
-                up: camera_3d.up,
-                fov_y_degrees: camera_3d.fov_y_degrees,
-                near: camera_3d.near,
-                far: camera_3d.far,
-                layer_mask: camera_3d.layers,
-            },
+            camera_3d,
             views,
             skipped_views,
             texture_entity_names,
@@ -87,6 +89,15 @@ impl FrameDesc {
             material_params,
             joint_matrices,
             sprites,
+            particles: ParticleFrame::new(
+                world,
+                world
+                    .get_resource::<ParticleDraws>()
+                    .cloned()
+                    .unwrap_or_default(),
+                &camera_3d,
+                resource_or_default::<GraphicsSettings>(world).msaa,
+            ),
             ui: ui(world),
             debug_lines: world
                 .get_resource::<DebugLines>()
@@ -272,7 +283,7 @@ fn texture_entity_names(
         .collect()
 }
 
-fn layer_bit(world: &World, entity: Entity) -> u32 {
+pub(crate) fn layer_bit(world: &World, entity: Entity) -> u32 {
     world
         .get_component::<ViewLayer>(entity)
         .copied()
@@ -288,7 +299,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
         .filter_map(|(entity, sprite)| {
             let global = transform(world, entity)?;
             Some((
-                entity.to_u64(),
+                entity,
                 SpriteDesc {
                     entity: Some(entity),
                     transform: sprite_transform(world, entity, global),
@@ -304,11 +315,7 @@ fn sprites(world: &World, transform: TransformLookup<GlobalTransform2D>) -> Vec<
         })
         .collect();
     sprites.sort_unstable_by(|(a_id, a), (b_id, b)| {
-        let a_z = a.transform.z;
-        let b_z = b.transform.z;
-        a_z.partial_cmp(&b_z)
-            .unwrap_or_else(|| a_z.total_cmp(&b_z))
-            .then_with(|| a_id.cmp(b_id))
+        draw_order_2d((a.transform.z, *a_id), (b.transform.z, *b_id))
     });
     sprites.into_iter().map(|(_, sprite)| sprite).collect()
 }
@@ -388,6 +395,12 @@ fn refresh_overlay(world: &mut World) {
 
 pub(crate) fn extract_frame(world: &mut World, extract: fn(&World) -> FrameDesc) {
     refresh_overlay(world);
-    let frame = extract(world);
+    // The frame takes the draws, so that the instances are not copied each frame.
+    let draws = world.remove_resource::<ParticleDraws>();
+    let mut frame = extract(world);
+    if let Some(draws) = draws {
+        frame.particles =
+            std::mem::take(&mut frame.particles).with_draws(world, draws, &frame.camera_3d);
+    }
     world.insert_resource(frame);
 }

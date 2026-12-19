@@ -1,5 +1,6 @@
 import type { MainViewsWire } from './MainViewsWire';
 import type { AnimationModelWire, AnimatorUpdateWire, AnimatorWire } from './AnimationWire';
+import type { ParticlesUpdateWire, ParticlesWire } from './ParticlesWire';
 import { type WirePhysicsData } from './PhysicsWire';
 import { type WireInterpolatedPose3D } from './InterpolationHistory';
 import type { AssetStateWire } from './AssetStateWire';
@@ -18,6 +19,7 @@ export interface WireEntity extends WireTransforms, WirePhysicsData, WireRenderD
   name: string | null;
   tag: string | null;
   animator?: AnimatorWire;
+  particles?: ParticlesWire;
   scripts?: { component: string; props: Record<string, unknown> }[];
 }
 
@@ -63,6 +65,8 @@ export interface StepInputWire {
   asset_states: AssetStateWire[];
   animation_models: Record<string, AnimationModelWire> | null;
   animator_updates: AnimatorUpdateWire[];
+  /** The particles of the known entities whose particles changed. */
+  particles_updates: ParticlesUpdateWire[];
   world_links: { id: number; use_local: boolean }[];
   local_transforms: WireTransformUpdate[];
   /** The components that other tools changed after the scripts last had them. */

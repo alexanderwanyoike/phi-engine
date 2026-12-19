@@ -3,10 +3,11 @@
 use std::collections::{HashMap, HashSet};
 
 use phi_core::{App, Entity, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
+use phi_engine::asset::AssetServer;
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::ReplayInput;
 use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
-use phi_scene::PointLight;
+use phi_scene::{Particles, ParticlesState, PointLight};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -453,6 +454,26 @@ impl Game {
             .get_component::<PointLight>(self.entity(name))
             .unwrap()
             .intensity
+    }
+
+    /// The effect file of the particles of the entity, and its live particles.
+    pub fn particles(&self, name: &str) -> (Option<String>, u32) {
+        let entity = self.entity(name);
+        let server = self.app.world.get_resource::<AssetServer>().unwrap();
+        let effect = self
+            .app
+            .world
+            .get_component::<Particles>(entity)
+            .and_then(|particles| server.path(particles.effect))
+            .map(ToString::to_string);
+        let count = self
+            .app
+            .world
+            .get_component::<ParticlesState>(entity)
+            .map_or(0, |state| {
+                state.emitters.iter().map(|emitter| emitter.count).sum()
+            });
+        (effect, count)
     }
 }
 

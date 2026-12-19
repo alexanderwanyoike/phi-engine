@@ -29,7 +29,7 @@ impl Plugin for MyAwesomePlugin {
 
 ## Engine Plugins
 
-There are no plugin bundles. The project loader (`LoadedProject::build_app`) adds these plugins in this order: `AssetPlugin`, `InputPlugin`, `UiPlugin`, `ScenePlugin`, `AudioPlugin`, `Physics3DPlugin`, `ScriptPlugin`, `AnimationPlugin` and `RenderPlugin`. RPC and MCP are not plugins. `phi_net` has `NetServerPlugin`, but the project loader does not add it.
+There are no plugin bundles. The project loader (`LoadedProject::build_app`) adds these plugins in this order: `AssetPlugin`, `InputPlugin`, `UiPlugin`, `ScenePlugin`, `AudioPlugin`, `Physics3DPlugin`, `ScriptPlugin`, `AnimationPlugin`, `ParticlesPlugin` and `RenderPlugin`. RPC and MCP are not plugins. `phi_net` has `NetServerPlugin`, but the project loader does not add it.
 
 * **`AssetPlugin`**: The shared store for project assets. The project loader adds it before input. It applies completed loads and updates the loading pause in `PreUpdate`.
 * **`InputPlugin`**: The keyboard, mouse and gamepad state, and the actions and axes of the `[input]` map in `phi.toml`.
@@ -39,6 +39,7 @@ There are no plugin bundles. The project loader (`LoadedProject::build_app`) add
 * **`Physics3DPlugin`**: Simulates 3D bodies and collects trigger events in `FixedPostUpdate`. The project loader adds it before the script plugin and sets its gravity, interpolation flag and collision layers from `[physics]` in `phi.toml`. The script plugin uses its typed 3D ray query API during each script phase. It records the two most recent fixed poses for moving root 3D bodies. When the debug view is on, it gives the renderer collider lines in `PostUpdate`.
 * **`ScriptPlugin`**: Runs the TypeScript components of the game in each script phase. See [SCRIPTING.md](SCRIPTING.md).
 * **`AnimationPlugin`**: Advances clip clocks and writes the simulation bone transforms in `FixedPostUpdate`. Samples separate render poses in `Update` when interpolation is on. The project loader adds it after scripts and before rendering on the desktop and in the browser.
+* **`ParticlesPlugin`**: Simulates the particles of each entity with a `particles` component in `PostUpdate`, after the world transforms and before the extract step. It writes `ParticlesState` and the `ParticleDraws` that the renderers draw. See [PARTICLES.md](PARTICLES.md).
 * **`RenderPlugin`**: The extract step of `phi_render`, which writes the `FrameDesc` that the windowed and the headless renderers draw. It also gives the world an empty `MaterialStates` resource for the renderer to update. The project loader (`LoadedProject::build_app`) adds it after all the other plugins. Register `PostUpdate` systems that write local transforms before `ScenePlugin` so that propagation includes their changes. See [Frame description](RENDERING.md#frame-description).
 
 The `live_tools` feature of `phi_engine` is on by default. It adds the RPC server, MCP and netcode (`phi_rpc`, `phi_mcp`, `phi_net`). The web crate, `phi_web`, turns it off with `default-features = false`. See [ARCHITECTURE.md](ARCHITECTURE.md#phi_engine-features).

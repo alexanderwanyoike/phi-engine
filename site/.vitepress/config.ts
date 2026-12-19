@@ -13,6 +13,7 @@ const guideSidebar = [
   { text: 'Add a pause menu', link: '/guide/pause-menu' },
   { text: 'Make a menu scene', link: '/guide/menu-scene' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
+  { text: 'Add particle effects', link: '/guide/particles' },
 ];
 
 export default defineConfig({

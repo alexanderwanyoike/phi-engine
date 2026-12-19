@@ -46,5 +46,12 @@ declare module "phi-engine/game" {
       | "assets/images/hero.png";
     sounds:
       | "assets/sounds/step.wav";
+    effects:
+      | "assets/effects/hit-burst.vfx"
+      | "assets/effects/wraith-ink.vfx";
+    emitters: {
+      "assets/effects/hit-burst.vfx": "ring" | "shards";
+      "assets/effects/wraith-ink.vfx": "plume" | "trail";
+    };
   }
 }

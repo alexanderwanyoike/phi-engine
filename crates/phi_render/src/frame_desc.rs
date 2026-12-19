@@ -4,8 +4,9 @@ use phi_core::{Entity, Mat4};
 use phi_scene::{DebugLines, Environment, MaterialParams, PostProcessSettings, TextureLink};
 
 use crate::{
-    Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, PointLightDesc,
-    RenderAssets, RenderTextureDesc, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc, ViewDesc,
+    Camera2DDesc, Camera3DDesc, GraphicsSettings, LocalLightDesc, MeshInstanceDesc, ParticleFrame,
+    PointLightDesc, RenderAssets, RenderTextureDesc, SpotLightDesc, SpriteDesc, SunDesc,
+    UiFrameDesc, ViewDesc,
 };
 
 /// Everything that the renderer needs to draw one frame. The extract step makes it from the
@@ -37,6 +38,7 @@ pub struct FrameDesc {
     /// The visible sprites, from the lowest `z` to the highest, then by entity ID.
     /// The renderer draws them in this order.
     pub sprites: Vec<SpriteDesc>,
+    pub particles: ParticleFrame,
     pub ui: UiFrameDesc,
     /// Debug geometry that the renderer draws over the scene.
     pub debug_lines: DebugLines,

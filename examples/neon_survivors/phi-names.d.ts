@@ -28,7 +28,10 @@ declare module "phi-engine/game" {
       | "minimap";
     prefabs: never;
     models: never;
-    images: never;
+    images:
+      | "assets/effects/hit-circle.png"
+      | "assets/effects/hit-diamond.png"
+      | "assets/effects/hit-ring.png";
     sounds:
       | "assets/sounds/dash.wav"
       | "assets/sounds/explosion.wav"
@@ -36,7 +39,12 @@ declare module "phi-engine/game" {
       | "assets/sounds/level_up.wav"
       | "assets/sounds/pickup.wav"
       | "assets/sounds/shoot.wav";
+    effects:
+      | "assets/effects/hit-burst.vfx";
     clips: Record<never, never>;
     bones: Record<never, never>;
+    emitters: {
+      "assets/effects/hit-burst.vfx": "circles" | "diamonds" | "ring";
+    };
   }
 }

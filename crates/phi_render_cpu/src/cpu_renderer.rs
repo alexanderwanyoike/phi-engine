@@ -9,8 +9,8 @@ use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 use crate::{
-    cpu_images::CpuImages, hdr_image::HdrImage, post_process, scene_2d, scene_3d::Scene3d, ui_pass,
-    CpuRenderError,
+    cpu_images::CpuImages, hdr_image::HdrImage, particles, post_process, scene_2d,
+    scene_3d::Scene3d, ui_pass, CpuRenderError,
 };
 
 /// Draws the Basic level scene at half size and the interface at output size.
@@ -82,10 +82,18 @@ impl CpuRenderer {
             }
         }
         self.images.prepare(&frame.assets.images);
-        if frame.meshes.is_empty() {
+        let particles_3d = frame.particles.draws_3d(&frame.camera_3d);
+        if frame.meshes.is_empty() && particles_3d.is_empty() {
             scene_2d::draw(&mut self.scene, frame, &mut self.images)?;
         } else {
             self.scene_3d.draw(&mut self.scene, frame)?;
+            particles::draw_3d(
+                &mut self.scene,
+                &self.scene_3d,
+                frame,
+                &particles_3d,
+                &mut self.images,
+            )?;
             scene_2d::draw_sprites(&mut self.scene, frame, &mut self.images)?;
         }
         let (width, height) = self.dimensions();

@@ -1,6 +1,8 @@
 use phi_render::FrameDesc;
 
-use super::{HdrPipeline, MeshDrawRange, SpriteBatch};
+use crate::prepared_particles::PreparedParticles;
+
+use super::{HdrPipeline, MeshDrawRange, ParticleBatch, SpriteBatch};
 
 impl HdrPipeline {
     fn begin_3d_pass<'a>(
@@ -35,17 +37,19 @@ impl HdrPipeline {
         encoder: &mut wgpu::CommandEncoder,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
+        particles: &PreparedParticles,
         sprites: &SpriteBatch,
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
-        let mut rpass = self.begin_3d_pass(encoder, scene_view, true);
+        let split = !particles.soft.is_empty();
+        let mut rpass = self.begin_3d_pass(encoder, scene_view, !split);
         if let Some(draw_ranges) = draw_ranges {
-            self.pass_3d.draw(
+            self.draw_3d(
                 &mut rpass,
                 draw_ranges,
+                &particles.main,
                 Some(&self.tonemap_bindings.group),
-                self.attachments.samples,
             );
         } else {
             // Standard grades the camera color in the scene, just like its other fragments.
@@ -60,7 +64,54 @@ impl HdrPipeline {
             }
             rpass.draw(0..3, 0..1);
         }
-        self.draw_2d(&mut rpass, sprites);
+        if !split {
+            self.draw_2d(&mut rpass, sprites, &particles.main_2d);
+            return;
+        }
+        drop(rpass);
+        let has_2d = !sprites.is_empty();
+        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("phi_soft_particle_pass"),
+            color_attachments: &[Some(self.attachments.color(
+                scene_view,
+                wgpu::LoadOp::Load,
+                !has_2d,
+            ))],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        self.particles.draw_soft(
+            &mut rpass,
+            &particles.soft,
+            Some(&self.tonemap_bindings.group),
+        );
+        drop(rpass);
+        if has_2d {
+            // The 2D pass takes the depth target again, so sprites keep their Standard
+            // pipelines, which have a depth state.
+            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("phi_forward_2d_pass"),
+                color_attachments: &[Some(self.attachments.color(
+                    scene_view,
+                    wgpu::LoadOp::Load,
+                    true,
+                ))],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.attachments.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.draw_2d(&mut rpass, sprites, &particles.main_2d);
+        }
     }
 
     pub(super) fn render_full_scene(
@@ -69,13 +120,13 @@ impl HdrPipeline {
         frame: &FrameDesc,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
+        particles: &PreparedParticles,
         sprites: &SpriteBatch,
     ) {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
             let mut rpass = self.begin_3d_pass(encoder, scene_view, sprites.is_empty());
-            self.pass_3d
-                .draw(&mut rpass, draw_ranges, None, self.attachments.samples);
+            self.draw_3d(&mut rpass, draw_ranges, &particles.main, None);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
@@ -100,19 +151,55 @@ impl HdrPipeline {
                 multiview_mask: None,
             });
 
-            self.draw_2d(&mut rpass, sprites);
+            self.draw_2d(&mut rpass, sprites, &particles.main_2d);
         }
     }
 
-    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, sprites: &SpriteBatch) {
+    /// Draws the meshes, then the transparent meshes and the particles as one far-to-near list.
+    fn draw_3d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        draw_ranges: &[MeshDrawRange],
+        particles: &ParticleBatch,
+        forward: Option<&wgpu::BindGroup>,
+    ) {
+        let samples = self.attachments.samples;
+        let mut next = 0;
+        self.pass_3d
+            .draw(rpass, draw_ranges, forward, samples, |rpass, depth| {
+                let draws = particles.farther(next, depth);
+                next = draws.end;
+                self.particles
+                    .draw(rpass, particles, draws, forward, samples)
+            });
+    }
+
+    /// Draws the sprites and the 2D particles as one list in the sprite order.
+    fn draw_2d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        sprites: &SpriteBatch,
+        particles: &ParticleBatch,
+    ) {
         let forward = (self.target_config.level == phi_render::RenderLevel::Standard)
             .then_some(&self.tonemap_bindings.group);
+        let samples = self.attachments.samples;
         self.sprites.draw(
             rpass,
             &self.camera_2d.group,
             forward,
             sprites,
-            self.attachments.samples,
+            samples,
+            &mut |rpass, camera, index| {
+                self.particles.draw_2d(
+                    rpass,
+                    camera,
+                    particles,
+                    index..index + 1,
+                    forward,
+                    samples,
+                );
+            },
         );
     }
 }

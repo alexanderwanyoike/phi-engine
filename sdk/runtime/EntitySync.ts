@@ -4,6 +4,7 @@ import { type DataKey, EntityValues } from './EntityValues';
 import { RuntimeEntity } from './RuntimeEntity';
 import { applyPhysicsChanges, serializePhysicsData } from './PhysicsWire';
 import { applyRenderChanges, serializeRenderData } from './RenderWire';
+import type { SpawnParticlesWire } from './ParticlesWire';
 import type { OutCommand, SpawnCommand } from './StepInputWire';
 import type { WireEntityUpdate } from './WireEntityUpdate';
 import { setLocalTransforms } from './WireTransforms';
@@ -39,7 +40,11 @@ export function serializeEntity(
   return { ...data, ...serializeRenderData(e), ...serializePhysicsData(e, layers) };
 }
 
-export function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): SpawnCommand {
+export function serializeSpawn(
+  e: RuntimeEntity,
+  layers: readonly string[],
+  particles?: SpawnParticlesWire,
+): SpawnCommand {
   return {
     op: 'spawn',
     local_id: e.id,
@@ -47,6 +52,7 @@ export function serializeSpawn(e: RuntimeEntity, layers: readonly string[]): Spa
     name: e.name || null,
     tag: e.tag || null,
     ...serializeEntity(e, layers),
+    ...(particles ? { particles } : {}),
   };
 }
 

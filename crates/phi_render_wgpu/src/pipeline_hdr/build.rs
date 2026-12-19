@@ -163,6 +163,19 @@ impl HdrPipeline {
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
+        let particles = ParticlePass::new(
+            device,
+            queue,
+            &shaders,
+            ParticleLayouts {
+                scene: pass_3d.scene_buffer(),
+                camera_2d: &cam_bgl,
+                forward: forward_bgl,
+            },
+            target_config.format,
+            forward_2d_depth.clone(),
+            msaa4_available,
+        );
         let background_pipeline = shaders.background2d.map(|source| {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("phi_2d_background_shader"),
@@ -343,6 +356,7 @@ impl HdrPipeline {
             post_bgl,
             background_pipeline,
             sprites,
+            particles,
             prefilter_pipeline,
             downsample_pipeline,
             upsample_pipeline,

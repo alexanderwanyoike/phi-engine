@@ -61,6 +61,9 @@ pub(crate) struct MeshDrawRange {
     pub(crate) instances: Range<u32>,
     pub(crate) casters: Vec<(u64, Range<u32>)>,
     pub(crate) joint_offset: Option<u32>,
+    /// The view depth of the mesh centre in a transparent range, for the far-to-near order with
+    /// particles. Opaque ranges have 0.
+    pub(crate) depth: f32,
 }
 
 #[repr(C)]
@@ -238,6 +241,7 @@ impl MeshBatches {
                     },
                     instances,
                     None,
+                    0.0,
                 );
             }
             for (mesh, cull, material, instance, slots, joints) in skinned {
@@ -251,12 +255,13 @@ impl MeshBatches {
                     },
                     [(instance, slots)],
                     Some(joints),
+                    0.0,
                 );
             }
             if visible {
                 // Bevy's Transparent3d phase draws from the farthest mesh to the nearest.
                 transparent.sort_by(|a, b| a.0.total_cmp(&b.0));
-                for (_, mesh, cull, material, instance, joints) in transparent.drain(..) {
+                for (depth, mesh, cull, material, instance, joints) in transparent.drain(..) {
                     batches.append(
                         mesh,
                         MeshPass {
@@ -267,6 +272,7 @@ impl MeshBatches {
                         },
                         [(instance, 0)],
                         joints,
+                        depth,
                     );
                 }
             }
@@ -280,6 +286,7 @@ impl MeshBatches {
         pass: MeshPass,
         instances: impl IntoIterator<Item = (MeshInstance3D, u64)>,
         joints: Option<&[Mat4]>,
+        depth: f32,
     ) {
         let start = self.instances.len() as u32;
         let mut casters: Vec<(u64, Range<u32>)> = Vec::new();
@@ -309,6 +316,7 @@ impl MeshBatches {
                 instances: start..end,
                 casters,
                 joint_offset,
+                depth,
             });
         }
     }

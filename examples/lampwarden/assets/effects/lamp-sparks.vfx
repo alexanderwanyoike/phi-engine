@@ -1,0 +1,24 @@
+{
+  "emitters": [
+    {
+      "name": "embers",
+      "max": 48,
+      "rate": 18,
+      "lifetime": [0.8, 1.4],
+      "emission_shape": { "kind": "sphere", "radius": 0.6 },
+      "spread_degrees": 30,
+      "speed": [1.0, 1.8],
+      "drag": 1.2,
+      "gravity": [0, 0.4, 0],
+      "space": "world",
+      "size": { "start": [0.3, 0.5], "curve": [[0, 1], [1, 0.3]] },
+      "draw": { "kind": "velocity", "stretch": 0.1 },
+      "color": [
+        [0, [4.0, 2.4, 0.9, 1]],
+        [1, [1.6, 0.4, 0.1, 1]]
+      ],
+      "alpha": [[0, 1], [0.7, 0.8], [1, 0]],
+      "blend": "add"
+    }
+  ]
+}

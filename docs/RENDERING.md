@@ -188,6 +188,7 @@ flowchart TD
 - Each view has its own camera and instance buffers. A 3D view also has joint buffers and clears the depth of the target.
 - Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
 - An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
+- Texture views draw the 3D particles on their view layers (see [Particles in 3D texture views](#particles-in-3d-texture-views)).
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can have no sun shadow outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
@@ -298,6 +299,110 @@ The default file name is `<texture name>.png` for a texture and `viewport.png` f
 
 The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
 
+## Particles on Full and Standard
+
+The extract step moves the `ParticleDraws` of the last simulation step into `FrameDesc.particles`, a `ParticleFrame`, with no copy. The frame also has the view layer bit of the entity of each draw, and `soft_effects`. `soft_effects` is true when an entity uses a loaded effect with an emitter that has a `soft_distance` above 0. `soft_effect_paths` has the sorted paths of those effects, only when the frame asks for MSAA, for the Standard warning. A capture between two steps copies the particles of the last frame.
+
+`ParticlePass` (`crates/phi_render_wgpu/src/particle_pass.rs`) draws the particles. It writes all instances of the frame into one vertex buffer that grows to the next power of two. Each emitter is one instanced draw of 6 vertices over its instance range, as in [bevy_firework 0.10.0](https://github.com/mbrea-c/bevy_firework/blob/v0.10.0/src/render.rs) (MIT or Apache 2.0). The vertex layout is the 4 `Float32x4` values of `ParticleInstance`.
+
+The pass uses the 4 bind groups that WebGL2 allows:
+
+| Group | Bindings |
+| :--- | :--- |
+| 0 | In 3D, the `Scene3DUniform` buffer of the view, for the camera and the fog. A texture view binds the buffer of that view in `Pass3D`. In 2D, the `Camera2DResources` group of the view, the same group as for sprites |
+| 1 | On Standard, the tone map group, as for meshes and sprites. On Full, no group |
+| 2 | The image texture and its sampler from `Texture2DBindings`. A shape binds a white 1×1 texture, so shapes and images use one pipeline |
+| 3 | The draw uniform (`emissive`, the shape, the flipbook grid, the quad kind, the flat axes, and the `soft_distance` with the near and far planes) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment`. Binding 1 is the depth of the opaque scene for soft edges. A draw with hard edges binds a 1×1 depth texture. On Standard, binding 2 is a nearest sampler for the depth, as in `screen.wesl` |
+
+A later particle feature that needs more data must add bindings to group 3, not a new group.
+
+`particle.wesl` draws each particle as a billboard, a streak or a flat quad (see [Flipbooks, streaks and flat quads](#flipbooks-streaks-and-flat-quads)). The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
+
+The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Basic draws particles on the CPU (see [Particles on Basic](#particles-on-basic)).
+
+### Soft edges
+
+An emitter with a `soft_distance` above 0 fades where it meets an opaque surface. `particle_soft.wesl` changes the depth of the particle and the depth of the opaque scene behind it to view distances, and multiplies the alpha by `clamp((scene - particle) / soft_distance, 0, 1)`. A pixel with a fade of 0 is discarded. This is the proximity fade of Godot `BaseMaterial3D` with a linear ramp, from the soft particles of Lorach (NVIDIA, 2007).
+
+| Level | Soft edges |
+| :--- | :--- |
+| Full | The shader reads the AO prepass depth, which has the opaque meshes only. A loaded soft effect keeps the prepass on when AO is off |
+| Standard with MSAA off | `phi_depth_3d` gets `TEXTURE_BINDING`, as for screen effects that read depth. A pass cannot read its own depth target, so a frame with a visible soft draw splits the scene into three passes. The 3D pass draws the meshes and the hard particles. `phi_soft_particle_pass` has no depth target and draws the soft particles, far to near, after all transparent meshes. The fade discards the pixels behind the opaque scene. `phi_forward_2d_pass` takes the depth target again with `LoadOp::Load`, so sprites and 2D particles keep their Standard pipelines |
+| Standard with MSAA | Hard edges. Standard has no frame depth with MSAA, so it logs one warning for each soft effect file: `assets/effects/smoke.vfx has soft edges, but Standard has no frame depth with MSAA. Use FXAA on Standard.` |
+| Basic | Hard edges. Basic has no depth texture |
+
+Texture views always draw hard edges, and 2D particles have no soft edges. The key of the prepass on Full and of `TEXTURE_BINDING` on Standard is `ParticleFrame.soft_effects`, a loaded soft effect, and not a visible soft draw, so the depth target is not built again when soft emitters go on or off the screen. A level with no depth draws hard edges and gives no error. The screenshot case `particles_soft_edges_near_floor` has a hard and a soft puff that go through the floor on each level. `sprites_draw_over_soft_particles` checks a sprite over the soft puff in a split Standard frame.
+
+### 2D particles
+
+The 2D draws use their own `add` and `alpha` pipelines with `particle_2d.wesl`. A 2D particle is a quad in the screen plane. `phi_particles` gives a `flat` 2D draw as a `billboard`, and a `velocity` 2D draw stretches along the 2D velocity. On Standard the main 2D pipelines have the depth state of sprites (`Always`, no write), because Standard draws 2D in the 3D pass. 2D particles have no fog, as sprites.
+
+`SpriteBatch::new` makes one list of sprite runs and particle draws for each 2D view. `ParticleBatch::new_2d` keeps the 2D draws on the view layers of the camera and sorts them by `draw_order_2d`, the order of sprites: by `z`, then by entity. A particle draw goes before the first sprite with a higher key, so the particles of an entity draw over its own sprite. Each emitter is one item in the list, so a sprite cannot go between two particles of one emitter. Full draws the list in `phi_hdr_2d_pass`, and Standard draws it in `phi_forward_scene_pass`, after the 3D draws. The particles prepare before the sprites, because the sprite lists need the particle batches. The screenshot case `particles_2d_bursts_among_sprites` checks the order on Full and Standard, and that new particles of one emitter draw over old ones.
+
+Each 2D texture view draws the 2D particles on its view layers in its own list, with the camera group of that view and the particle pipelines for the render texture format. The screenshot case `particles_in_2d_texture_view` checks this.
+
+### Flipbooks, streaks and flat quads
+
+`ParticleInstance.frame_u.x` gives the flipbook frame, and the draw uniform gives the columns and rows of the grid. The vertex shader maps each corner into the cell of the frame, and it finds the cell with integer division, because WGSL lets float division be 2.5 ULP off. Frames go along the rows from the top left cell. `phi_particles` gives the frame from the first frame of the particle and its age. With `fps` (more than 0, at most 1000), it adds `floor(age * fps)`. With no `fps`, it adds `floor(life fraction * frames)`, at most the last frame, so the frames play once over the life. The sum wraps at `frames`. `random_start` takes the first frame from the seed of the particle, as its last random value, so the other values of the particle do not change. Each image sample stays half a texel inside the cell of its frame, on all levels. So a `smooth` filter does not blend the next frame, and an MSAA edge pixel, whose fragment runs at its centre outside the quad, does not show the next cell. The GPU samples with the gradients of the position before the clamp, so the mip level does not change. At a lower mip level, a texel is larger than half a texel of the full image, so a small particle can still blend some of the next frame.
+
+`ParticleDraw.quad` gives the kind of quad:
+
+- **`velocity`.** The instance gives the world velocity times `stretch` in `axis_rotation.xyz`. The quad has its y axis along this axis, with a length of `size + |axis|`, and its width is `size`. It turns around the axis to face the camera, as Godot `PARTICLE_FLAG_ALIGN_Y_TO_VELOCITY`. The rotation of the particle does not apply. A particle at rest draws as a billboard. A stretch axis, or a streak side, with a square length of `1e-12` or less counts as zero on all levels (`MIN_SQUARED_LENGTH` in `particle_look.wesl` and `particle_axes.rs`). So a velocity that drag made very small draws a billboard and not a NaN.
+- **`flat`.** The quad lies in the X and Y axes of the emitter in this frame, which the draw uniform gives as unit world vectors. It turns in that plane with the rotation of the particle. The scale of the entity changes only the size.
+
+The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D.
+
+### Ribbons
+
+A `ribbon` draw joins the instances of its emitter, oldest first, into one strip. `phi_particles` gives each point its width in `position_size.w`, its tangent in `axis_rotation.xyz` and its texture `u` in `frame_u.y`, from 0 at the oldest point to 1 at the newest. The tangent is the mean of the directions to the two neighbours of the point, as [THREE.MeshLine](https://github.com/spite/THREE.MeshLine/blob/master/src/THREE.MeshLine.js) (MIT). Two segments share the tangent and the width of their common point, so a corner has no gap. Phi does not scale the width at a corner, so a sharp corner is narrower. At an exact turn back, the point takes the direction to the next point, so the segment before it twists. A point where the entity stood still takes the tangent of the nearest point that has one. Rotation and flipbooks do not apply.
+
+- **Two bindings of one buffer.** The ribbon pipelines bind the instance buffer twice, slot 1 one point after slot 0, and draw `count - 1` instances. Each instance is one segment from point `i` to point `i + 1`. This needs no storage buffer, which WebGL2 does not have. A draw with one point draws nothing.
+- **The side.** `vs_ribbon` in `particle.wesl` makes the side of each point normal to its tangent and to the direction to the camera, so the strip faces each camera, also in a texture view. In 2D, the side is the tangent turned by 90 degrees. A side with a square length of `1e-12` or less uses the camera up axis, or the 2D Y axis.
+- **The look.** An image maps `u` along the whole ribbon and `v` across it. A shape gives the profile across the ribbon, on the centre line of the shape. So the default `circle` gives a strip with soft edges.
+- **Order.** The extract and the texture views do not sort the points of a ribbon, because the strip needs the spawn order.
+- **Basic.** `ribbon_segment.rs` blends each segment as two triangles with the top-left rule of `rasterizer.rs`, so a pixel on their shared edge blends once. The corner values blend linearly on the screen, not with the perspective blend of the GPU. A segment with a point behind the camera does not draw.
+
+The screenshot cases `particles_ribbon` and `particles_2d_ribbon` check, on Full, Standard and Basic, that a ribbon behind a moving entity draws as one band with no gap at its corners. On Full and Standard they also check a ribbon in a 3D and in a 2D texture view.
+
+### Particles on Basic
+
+`crates/phi_render_cpu/src/particles.rs` draws `FrameDesc.particles` at the half size of Basic, with the same draws as Full and Standard (`ParticleFrame::draws_3d` and `draws_2d`).
+
+- **3D.** The 3D draws on the camera layers come after the meshes and before the sprites, far to near by emitter. `particle_quad.rs` blends each particle as a parallelogram in scene pixels, with the depth of its centre. A billboard is a turned square. A streak or a flat quad goes between the screen points of its two corner axes from `particle_axes.rs`, so a large flat quad near the camera has no perspective inside it. When a corner axis of a streak or a flat quad ends behind the camera, Basic does not draw that particle, while Full and Standard clip it. A pixel draws only in front of the depth that `Scene3d::depth_at` gives, and particles write no depth. Basic draws blend meshes as opaque, so particles behind a glass mesh do not show. A frame with 3D particles and no mesh draws the sky and the particles.
+- **Blends and fog.** The `add` and `alpha` blends and the fog are the same as on Full. Each particle takes `fog_amount` of `lighting.rs` at its centre.
+- **Looks.** Shapes use the sprite distances of `shape_sdf.rs`, with an edge of one scene pixel. Images sample the full image region of `cpu_images.rs`. A flipbook samples the cell of the frame. Basic has no mip maps, so a small particle averages a grid of up to 4 × 4 samples over its pixel. A render texture image does not draw on Basic.
+- **2D.** `draw_sprites` in `scene_2d.rs` puts each 2D draw before the first sprite with a higher `draw_order_2d` key, as on Full and Standard. 2D particles have no fog.
+
+The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks, the 2D flipbook and streaks, and the ribbons have Basic references. Basic does not draw texture views, so the texture view cases have none.
+
+### Particles in fog
+
+The particle shader uses `fog_amount` of `view.wesl`, the same exponential fog as meshes. An `alpha` particle blends to the fog colour, as a mesh does. An `add` particle fades to 0, because the fog hides the light that it adds. The sky has no fog, so a far `alpha` particle in front of the sky shows in the fog colour. The screenshot case `particles_fade_into_fog` checks this on Full and Standard.
+
+### Particles in 3D texture views
+
+Each 3D texture view draws the 3D particles on the view layers of its camera, in the same far-to-near list as its transparent meshes. Texture views use their own particle pipelines for the render texture format, with one sample.
+
+- **One uniform buffer.** The batches of the main view and of each texture view share one draw uniform buffer. Each batch starts at its own slot.
+- **The sort for each view.** The extract sorts `alpha` particles for the main camera. For each texture view, `ParticlePass::prepare` copies the particles of each `alpha` draw, sorts the copy for the camera of that view, and writes the copies after the frame instances in the instance buffer.
+- **The view group.** `Pass3D` makes the scene buffer of a texture view in its `prepare`, after the particle `prepare`. Then `ParticlePass::bind_texture_views` makes a view group over that buffer, and keeps it while the buffer stays the same.
+
+The screenshot case `particles_in_3d_texture_view` checks that the sparks of the portal layer show in the texture and the sparks of the default layer do not.
+
+### Transparent order
+
+The main 3D view draws in this order:
+
+1. The sky, then the opaque and masked meshes.
+2. The extra passes of game materials.
+3. The transparent meshes and the 3D particle draws as one list, far to near, as the [Bevy](https://github.com/bevyengine/bevy) `Transparent3d` phase.
+
+The list uses view depth, the distance along the view axis of the camera. A transparent mesh uses the centre of its world box, and a particle draw uses the centre of its emitter, the world position of the entity. The draw that is farther goes first. When a mesh and a particle draw have the same depth, the mesh goes first. Each emitter is one item in the list, so a mesh cannot go between two particles of one emitter.
+
+In each `alpha` 3D draw of quads, the extract sorts the particles far to near for the main camera, as Godot 4 `DRAW_ORDER_VIEW_DEPTH`. A ribbon keeps the spawn order of its points. The `add` blend gives the same image in each order, so `add` draws keep the spawn order. 2D draws also keep the spawn order, so new particles draw over old ones.
+
+So an `alpha` emitter behind a glass mesh shows through the glass, and an emitter in front of the glass draws over it. The screenshot case `particles_alpha_behind_glass` checks this on Full and Standard.
+
 ## View layers
 
 Declare extra layers in `phi.toml`:
@@ -335,7 +440,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh does not draw the main 3D scene. Active texture cameras can still draw the sky.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -400,7 +505,7 @@ flowchart LR
 
 ## Pipeline Warm-up
 
-`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. The renderer warms the forward pipelines when it receives a game material. A vertex hook also needs shadow pipelines and, on Full, ambient occlusion pipelines.
+`HdrPipeline` makes the pipelines of the active render level before the renderer returns from initialization. Each pass keeps only the pipeline it uses. This includes the sky, meshes, sprites, particles, bloom, post-process and interface graphics. Standard also prepares a shader for the tone-mapped camera background. These pipelines cover all scenes that use the built-in materials. A change to bloom does not need a new pipeline. The renderer warms the forward pipelines when it receives a game material. A vertex hook also needs shadow pipelines and, on Full, ambient occlusion pipelines.
 
 The text pass also makes its first `TextRenderer` during initialization. [Glyphon 0.12](https://docs.rs/crate/glyphon/0.12.0/source/src/cache.rs) (MIT, Apache 2.0 or Zlib) stores pipelines by format, multisample state and depth state. More interface layers can allocate their own text renderers during play. Each renderer uses the same atlas and the same warmed pipeline variant.
 
@@ -747,7 +852,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. `scene.export` writes version 20. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. `scene.export` writes version 21. A scene with a later version gives an error.
 
 #### Model nodes
 
@@ -996,11 +1101,15 @@ This experiment found an explicit canvas failure. In a second test, the shipped 
 
 CI draws a fixed 2D sprite scene and a fixed 3D mesh scene at 256 by 144 pixels. Full, Standard and Basic each have a reference PNG in `crates/phi_render_wgpu/tests/references`. Standard uses the WebGL2 limits on the same desktop adapter as Full.
 
-The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 2 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
+The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 1 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
 
 The Linux job requires Vulkan lavapipe. A local Linux run still checks Basic if no Vulkan adapter opens. On Windows the tests request DX12 WARP. The macOS job builds the desktop workspace and runs Basic on every runner. It runs Full and Standard when Metal can open a device with the Standard limits. The job log states the reason when Metal is unavailable.
 
+The particle cases in `crates/phi_render_wgpu/src/particle_screenshots.rs` run the `phi_particles` simulation with a fixed seed for a fixed number of steps.
+
 Run `cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1` to compare the images locally. Set `PHI_SCREENSHOT_DIR` to save the actual PNGs for review. CI uploads them for all three systems.
+
+The shared references come from Linux lavapipe. On macOS and Windows, the test first looks for a reference in `tests/references/macos` or `tests/references/windows` and uses the shared file when there is no platform file. Add a platform file only when the render on that platform is correct but its GPU rounds 8-bit values differently and the mean difference goes above the limit. Never raise the limit. This is the same approach that Chromium, Skia and Flutter use. To update a platform file, download the CI artifact `render-screenshots-<os>`, look at each image to make sure that it is correct, and copy only the files that need it into the platform folder with `git add -f`, because `.gitignore` ignores `*.png`. A platform file replaces the shared file, so when you change a shared reference, update its platform files too. The failure message names the reference path that the test used.
 
 ## Tunable Post-Process Parameters
 

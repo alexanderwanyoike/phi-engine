@@ -15,6 +15,10 @@ pub enum RuntimeCommand {
     PlayAnimation(Value),
     SetAnimationLayer(Value),
     StopAnimation(Value),
+    SetParticles(Value),
+    ClearParticles(Value),
+    SetParticleEmitter(Value),
+    BurstParticles(Value),
     Spawn {
         local_id: i64,
         parent: Option<i64>,
@@ -30,6 +34,9 @@ pub enum RuntimeCommand {
         render: WireRenderData,
         #[serde(flatten)]
         physics: PhysicsFields,
+        /// The `particles` field of a scene file.
+        #[serde(default)]
+        particles: Option<Value>,
     },
     SpawnPrefab(SpawnPrefabCommand),
     SyncEntity {

@@ -2,7 +2,7 @@ import super::super::scene_color::scene_color;
 import super::super::mesh_vertex::MeshVertexIn;
 import super::super::ibl_sampling::ibl_light;
 import super::super::shadow_sampling::{point_visibility, spot_visibility, sun_visibility};
-import super::super::view::scene;
+import super::super::view::{scene, fog_amount};
 import super::mesh::{InstanceIn, VertexOut, mesh_vertex};
 import super::hooks::{Surface, SurfaceInput, LightInput, F_Schlick_vec};
 import super::builtin_hooks::{hook_surface, hook_light};
@@ -151,10 +151,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     @if(!full_level)
     var color = ambient_diffuse + ambient_spec + sky_light + lo + surface.emissive;
 
-    // Exponential distance fog, as the DistanceFog of Bevy (MIT or Apache 2.0). See Environment.
-    let cam_dist = length(scene.camera_pos.xyz - in.world_pos);
-    let fog_t = 1.0 - exp(-cam_dist * scene.fog_params.x);
-    color = mix(color, scene.fog_color.rgb, clamp(fog_t * scene.fog_color.a, 0.0, 1.0));
+    color = mix(color, scene.fog_color.rgb, fog_amount(in.world_pos));
 
     return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
 }

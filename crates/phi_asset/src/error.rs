@@ -66,6 +66,6 @@ pub enum WaitError {
     Failed(AssetError),
     #[error("{0}: the asset was not requested")]
     NotRequested(AssetPath),
-    #[error("the asset load timed out")]
-    Timeout,
+    #[error("the asset loads did not end in {0:?}")]
+    Timeout(std::time::Duration),
 }

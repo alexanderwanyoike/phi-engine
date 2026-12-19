@@ -3,6 +3,8 @@ import { applyTransform3DValues } from '../scene/Transform3D';
 import { prepareBlueprintTransforms, type PreparedBlueprint } from './prepareBlueprintTransforms';
 import type { Component, ComponentClass, ComponentConstructor } from '../scene/Component';
 import { validateCollisionLayers } from './validateCollisionLayers';
+import { readParticlesOptions } from '../particles/readParticlesOptions';
+import { spawnedParticles } from '../particles/spawnedParticles';
 import type { PrefabPath } from '../scene/PrefabPath';
 import type { PrefabSpawnOptions } from '../scene/PrefabSpawnOptions';
 import { applyPrefabTransforms } from './applyPrefabTransforms';
@@ -25,6 +27,7 @@ import {
   setEntityParent,
   setUseWorldSnapshot,
   syncAnimator,
+  syncParticles,
   watchEntity,
 } from './internal';
 import { assetBridge } from './AssetBridge';
@@ -245,6 +248,9 @@ export class RuntimeWorld implements EntityWorld {
       );
     }
 
+    const particles =
+      blueprint.particles === undefined ? undefined : readParticlesOptions(blueprint.particles);
+
     const id = this.nextLocalId;
     this.nextLocalId -= 1;
     const entity = new RuntimeEntity(id, blueprint.name ?? '', blueprint.tag ?? '', this);
@@ -267,6 +273,7 @@ export class RuntimeWorld implements EntityWorld {
     spawnRenderData(entity, blueprint);
 
     spawnPhysicsData(entity, blueprint);
+    if (particles) entity[syncParticles](spawnedParticles(particles), this.output);
 
     if (blueprint.components) {
       for (const spec of blueprint.components) {
@@ -283,7 +290,7 @@ export class RuntimeWorld implements EntityWorld {
     entities.push(entity);
     entity[setEntityParent](parent);
     if (parent) entity[setUseWorldSnapshot](true);
-    this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers));
+    this.pendingSpawns.push(serializeSpawn(entity, this.collisionLayers, particles));
     for (const child of prepared.children) {
       this.spawnOne(child, entity, entities);
     }
@@ -389,6 +396,7 @@ export class RuntimeWorld implements EntityWorld {
     }
     hydratePhysicsData(entity, we);
     if (we.animator) entity[syncAnimator](we.animator, this.output);
+    if (we.particles) entity[syncParticles](we.particles, this.output);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity, this.collisionLayers);

@@ -36,6 +36,7 @@
 !/.prettierrc.json
 # The names file of the type tests keeps the form that `phi types` writes.
 /tests/sdk-types/phi-names.d.ts
+/tests/sdk-types/many-effects/phi-names.d.ts
 
 /tests/replay/jump-buffer/phi-names.d.ts
 /tests/web/mouse-look-project/phi-names.d.ts

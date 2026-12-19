@@ -529,6 +529,78 @@ if (tip && marker) {
 
 The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a 2D transform, body or character body. When the model despawns, all its attached entities and their children also despawn.
 
+### Control particles
+
+An entity with a `particles` component plays an effect file (`.vfx`). Get its `Particles` with `get(Particles.of(effect))`. Use the exact typed effect path. An entity without particles gives `null`, and an entity with another effect gives an error.
+
+```ts
+import { Particles } from 'phi-engine/particles';
+import { Component } from 'phi-engine/scene';
+
+const RiftSparks = Particles.of('assets/effects/rift-sparks.vfx');
+
+export class RiftGate extends Component {
+  close(): void {
+    this.get(RiftSparks)?.stop();
+  }
+
+  open(): void {
+    this.get(RiftSparks)?.play();
+  }
+}
+```
+
+`Particles` has these members:
+
+| Member | Description |
+| :--- | :--- |
+| `effect`, `playing`, `finished` | The effect path and the play state. `effect` is null for an effect that the engine did not load from a file |
+| `tint` | A `Color` that multiplies each particle. Set it to change the colour of the effect |
+| `play()` | Lets the emitters spawn. A finished effect starts again from the start |
+| `stop()` | Stops the spawns. The live particles finish their life |
+| `clear()` | Removes the live particles at once |
+| `emitter(name)` | The `ParticleEmitter` with that name in the effect file |
+| `reset()` | Removes the emitter values of this entity, also for emitter names that the effect does not have. Each emitter has the values of the effect file again. The live particles stay |
+| `error` | The load error of the effect file, or else the first emitter patch of this entity that the effect refused at the last step, or null. A saved effect file that does not parse gives its error with the file and the JSON path. The effect plays with the last good file until a save fixes the file, and then the error clears. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
+
+`ParticleEmitter` has `name`, `count` (the live particles) and `emitting`. Set `emitting` to start or stop one emitter. `burst(count)` spawns particles at the next step, also when the emitter does not emit. `set(patch)` changes the values of the emitter for this entity only. `reset()` gives the emitter the values of the effect file again, `emitting` too.
+
+```ts
+import { Vector3 } from 'phi-engine/math';
+
+const WraithInk = Particles.of('assets/effects/wraith-ink.vfx');
+
+const ink = this.get(WraithInk);
+ink?.emitter('plume').set({ spreadDegrees: 6, speed: [0.1, 0.2], gravity: new Vector3(0, 1, 0) });
+if (ink) ink.emitter('trail').emitting = true;
+```
+
+An `EmitterPatch` has each field of an effect file except `name` and `emitting`, in camelCase. A vector is a `Vector3` and a colour is a `Color`. The other values use the forms of the file, such as `[min, max]` for a range and `[[t, value], ...]` for a curve. A field that the patch does not give keeps its value.
+
+The getters read the state from the start of the current script phase. A call does not change them in the same phase. Each call sends one scene command, and an agent can do the same change with the `particles.*` RPC methods.
+
+TypeScript checks the names. `EffectPath` in `phi-engine/assets` gives the `.vfx` paths in `assets/` from `phi-names.d.ts`. `EmitterName<E>` in `phi-engine/particles` gives the emitter names of effect path `E`. `emitter(name)` takes only the emitter names of its effect, so a misspelt path or emitter name is a TypeScript error.
+
+Each call checks its values at once. An unknown option gives the nearest name, for example `ParticleEmitter.set does not know the option 'spred'. Did you mean 'spreadDegrees'?`. A value of the wrong form gives a TypeError, and a value out of range gives a RangeError. An unknown emitter name gives an error with the nearest name. Rust checks the patch again with the rules between fields, such as `image` with `shape`. A refused command gives a script error at the next step.
+
+#### Spawn an effect
+
+Give `particles` in an entity blueprint to spawn an entity that plays an effect. It has the fields of the `particles` of a scene file in camelCase: `effect` (needed), `playing`, `seed`, `tint`, `despawnWhenDone` and `emitters`, with an `EmitterPatch` for each emitter name of the effect. With `despawnWhenDone: true`, the entity despawns when the effect finishes, so a hit or a death takes one call:
+
+```ts
+this.scene.spawn({
+  transform2d: { x, y, z: 0.4 },
+  particles: { effect: 'assets/effects/hit-burst.vfx', tint: color, despawnWhenDone: true },
+});
+```
+
+An emitter patch of a spawn cannot give `emitting`. To turn an emitter on or off, use `emitter.emitting` after the spawn. The effect of a one-shot burst needs a `duration`, or it never finishes. With no `seed`, the engine gives the next seed in spawn order. The spawn call checks the fields as the other calls do. `get(Particles.of(effect))` on the new entity works at once. Its emitter names and counts come in the next phase, after the effect loads. Rust checks the emitter names and the patches against the effect file in two ways:
+
+- When the effect is already loaded, an unknown emitter name or a patch that the effect refuses refuses the spawn. The scripts get a script error, and they get the entity as dead.
+- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in `error` of the `Particles` of the entity. The script phase after the load can read it. The RPC method `particles.state` (MCP `particles_get_state`) gives the same error.
+
+To get the first behaviour every time, load the effect before the spawn, for example with an entity in the scene that uses it.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
@@ -547,7 +619,7 @@ The mesh keeps its normal lighting when it stops casting shadows. To stop it fro
 
 ## Preload assets
 
-`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths and prefab paths. A prefab holds all the files that it references. A failed file ends its hold but is not ready.
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds and effect files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A failed file ends its hold but is not ready.
 
 Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
 
@@ -590,8 +662,9 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
-| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `EffectPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
+| `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
@@ -749,7 +822,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names and the bone names of animated models. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names, the bone names of animated models and the emitter names of effects. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -792,11 +865,16 @@ declare module "phi-engine/game" {
       | "assets/images/hero.png";
     sounds:
       | "assets/sounds/step.wav";
+    effects:
+      | "assets/effects/wraith-ink.vfx";
     clips: {
       "assets/models/hero.glb": "Idle" | "Walk";
     };
     bones: {
       "assets/models/hero.glb": "Armature" | "Hips" | "Spine" | "Head";
+    };
+    emitters: {
+      "assets/effects/wraith-ink.vfx": "plume" | "trail";
     };
   }
 }
@@ -808,7 +886,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -1199,6 +1277,16 @@ Protocol 30 sends the animator state and model path for each new animated model 
 Protocol 33 adds animation layers. The animator state lists `layers` from bottom to top. Each layer has a name, bones, weight and clip state. The catalog gives the node names of each model in `bones`. Scripts send `set_animation_layer` and `stop_animation`. The `layer` field of `play_animation` is `null` for the base.
 
 Scripts check `play()` against the catalog and instance targets from the start of the phase before they queue `play_animation`. The command runs before deferred tree changes in that phase. Rust checks it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
+
+### Particles data
+
+Protocol 37 sends `particles` in the data of each new entity with `Particles`. It has `effect` (the path), `playing`, `finished`, `tint` (`[r, g, b, a]`) and `emitters`, with the `name`, `emitting` and live particle `count` of each emitter in file order. `playing`, `tint` and `emitting` are the values for the next simulation step, so a command in one phase shows in the next phase. `finished`, `count` and `error` come from the last simulation step. `error` is the first emitter patch that the effect refused, or null. Before the effect file loads, `emitters` is empty.
+
+The `spawn` command takes `particles`, with the fields of the `particles` of a scene file. Rust puts them on the new entity with `SetParticles` and one `SetParticleEmitter` for each emitter patch, so a spawn gets the checks and messages of the RPC methods. A refused command refuses the spawn.
+
+`particles_updates` in the step data has `{ id, particles }` for each known entity whose particles changed since the last step that the scripts accepted. `particles` is `null` when the entity no longer has `Particles`. A new entity gets no update, because its data has its particles. A failed step sends the same updates again.
+
+Scripts send `set_particles`, `clear_particles`, `set_particle_emitter` and `burst_particles`. They take the arguments of the RPC methods `particles.set`, `particles.clear`, `particles.set_emitter` and `particles.burst` (see [MCP_SPEC.md](MCP_SPEC.md)), with the script ID in `id`. Each command makes one `SceneCommand`. So a script and an agent get the same checks and messages. `set_particles` with `playing: true` plays a finished effect from the start. A stopped effect is finished when all its particles died, so a stop and then a play after that time also start the cycle again, with the bursts at time 0, the prewarm and the duration. A refused command does not stop the other commands of the phase, and a failed script phase does not send its particles commands again.
 
 ### Render view data
 
