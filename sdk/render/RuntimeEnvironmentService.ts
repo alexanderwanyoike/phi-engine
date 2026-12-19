@@ -1,4 +1,5 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import { checkSky } from './checkSky';
 import type { EnvironmentService } from './EnvironmentService';
 import type { EnvironmentPatch } from './EnvironmentPatch';
 
@@ -21,6 +22,7 @@ export class RuntimeEnvironmentService implements EnvironmentService {
         );
       }
     }
+    if (patch.sky !== undefined) checkSky(patch.sky);
     this.bus?.setEnvironment(patch);
   }
 }
