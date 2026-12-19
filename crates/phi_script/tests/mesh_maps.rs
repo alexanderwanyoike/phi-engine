@@ -5,8 +5,8 @@ use std::path::Path;
 use phi_asset::AssetServer;
 use phi_core::{App, Entity, Transform3D};
 use phi_scene::{
-    Image, Material3D, Mesh3D, MeshShape3D, ScenePlugin, ScriptAttachment, ScriptComponents,
-    TextureLink,
+    Image, Material3D, Mesh3D, MeshShape3D, RenderTextureSize, RenderTextures, ScenePlugin,
+    ScriptAttachment, ScriptComponents, TextureLink,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -16,6 +16,10 @@ fn start(component: &str, material: impl FnOnce(&mut App) -> Material3D) -> (App
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mesh_maps/index.ts");
     app.add_plugin(ScenePlugin)
         .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)));
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(64, 64))].into())
+            .unwrap();
+    app.insert_resource(textures);
     let material = material(&mut app);
     let entity = app.world.spawn();
     app.world.insert_component(entity, Transform3D::default());
@@ -70,4 +74,28 @@ fn a_script_change_of_another_field_keeps_the_maps_of_a_scene_mesh() {
     assert_eq!(material.occlusion_strength, 0.4);
     assert_eq!(material.normal_texture, Some(normal));
     assert_eq!(material.normal_scale, -0.5);
+}
+
+#[test]
+fn a_script_sets_the_maps_and_reads_them_back_from_the_wire() {
+    let (mut app, entity) = start("MapSetter", |_| Material3D::default());
+
+    step(&mut app);
+    step(&mut app);
+
+    let view = app
+        .world
+        .get_resource::<RenderTextures>()
+        .unwrap()
+        .get("view")
+        .unwrap()
+        .0;
+    let normal = image(&mut app, "assets/images/normal.png");
+    let metal = image(&mut app, "assets/images/metal.png");
+    let material = &app.world.get_component::<Mesh3D>(entity).unwrap().material;
+    assert_eq!(material.metallic_roughness_texture, Some(metal));
+    assert_eq!(material.occlusion_texture, Some(TextureLink::Render(view)));
+    assert_eq!(material.normal_texture, Some(normal));
+    assert_eq!(material.normal_scale, -2.0);
+    assert_eq!(material.occlusion_strength, 0.5);
 }
