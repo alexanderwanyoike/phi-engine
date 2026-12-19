@@ -69,7 +69,7 @@ fn the_environment_method_sets_a_sky_material_and_clears_it_to_the_gradient() {
         .dispatch(&mut app, "render.environment", json!({ "sky": "gradient" }))
         .unwrap();
 
-    assert!(result.get("sky").is_none(), "{result}");
+    assert_eq!(result["sky"], "gradient", "{result}");
     assert_eq!(app.world.get_resource::<Sky>(), Some(&Sky::default()));
 }
 
