@@ -1,10 +1,11 @@
+import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
-import { spawnHitBurst } from './hitBurst';
+import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 
 const ARENA_RADIUS = 17.2;
@@ -53,6 +54,7 @@ export class PlayerController extends Component {
   }
 
   override onStart(): void {
+    Assets.preload([HIT_BURST]);
     this.hp = this.maxHp;
     this.log('Neon Survivors PlayerController initialized');
   }
