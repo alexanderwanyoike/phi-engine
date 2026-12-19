@@ -1,13 +1,17 @@
 use phi_asset::{AssetPath, AssetPathError};
 use phi_core::Color;
 
-use crate::material_3d::{check_cutoff, InvalidAlphaCutoff};
+use crate::material_3d::{
+    check_cutoff, check_strength, InvalidAlphaCutoff, InvalidOcclusionStrength,
+};
 use crate::{AlphaMode, MaterialFile, TextureFileLink, TextureMapping, TexturePath};
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum MaterialError {
     #[error(transparent)]
     AlphaCutoff(#[from] InvalidAlphaCutoff),
+    #[error(transparent)]
+    OcclusionStrength(#[from] InvalidOcclusionStrength),
     #[error(transparent)]
     TexturePath(#[from] AssetPathError),
 }
@@ -20,6 +24,9 @@ pub(super) fn read(
     let pbr = material.pbr_metallic_roughness();
     let [r, g, b, a] = pbr.base_color_factor();
     let [er, eg, eb] = material.emissive_factor();
+    let occlusion = material
+        .occlusion_texture()
+        .filter(|occlusion| occlusion.tex_coord() == 0);
     Ok(MaterialFile {
         albedo: Color::rgba(r, g, b, a),
         metallic: pbr.metallic_factor(),
@@ -33,11 +40,17 @@ pub(super) fn read(
         },
         alpha_cutoff: check_cutoff(material.alpha_cutoff().unwrap_or(0.5))?,
         double_sided: material.double_sided(),
-        base_color_texture: texture_path(path, pbr.base_color_texture())?,
-        emissive_texture: texture_path(path, material.emissive_texture())?,
-        metallic_roughness_texture: None,
-        occlusion_texture: None,
-        occlusion_strength: 1.0,
+        base_color_texture: texture_path(path, pbr.base_color_texture().map(info))?,
+        emissive_texture: texture_path(path, material.emissive_texture().map(info))?,
+        metallic_roughness_texture: texture_path(path, pbr.metallic_roughness_texture().map(info))?,
+        occlusion_texture: texture_path(
+            path,
+            occlusion
+                .as_ref()
+                .map(|occlusion| (occlusion.tex_coord(), occlusion.texture())),
+        )?,
+        occlusion_strength: occlusion
+            .map_or(Ok(1.0), |occlusion| check_strength(occlusion.strength()))?,
         texture_mapping: TextureMapping::Mesh,
         unlit: material.unlit(),
         file: None,
@@ -45,13 +58,18 @@ pub(super) fn read(
     })
 }
 
+fn info(info: gltf::texture::Info<'_>) -> (u32, gltf::Texture<'_>) {
+    (info.tex_coord(), info.texture())
+}
+
+/// The labelled path of a map on UV set 0. A map on another set gives no link.
 fn texture_path(
     path: &AssetPath,
-    info: Option<gltf::texture::Info<'_>>,
+    map: Option<(u32, gltf::Texture<'_>)>,
 ) -> Result<Option<TextureFileLink>, AssetPathError> {
-    info.filter(|info| info.tex_coord() == 0)
-        .map(|info| {
-            let labelled = path.with_label(&format!("Texture{}", info.texture().index()))?;
+    map.filter(|(set, _)| *set == 0)
+        .map(|(_, texture)| {
+            let labelled = path.with_label(&format!("Texture{}", texture.index()))?;
             TexturePath::new(&labelled.to_string()).map(TextureFileLink::from)
         })
         .transpose()
@@ -61,16 +79,31 @@ pub(super) fn texture_coordinate_warnings(
     index: usize,
     material: &gltf::Material<'_>,
 ) -> Vec<String> {
+    let pbr = material.pbr_metallic_roughness();
     [
         (
             "base colour texture",
-            material.pbr_metallic_roughness().base_color_texture(),
+            pbr.base_color_texture().map(|info| info.tex_coord()),
         ),
-        ("emissive texture", material.emissive_texture()),
+        (
+            "emissive texture",
+            material.emissive_texture().map(|info| info.tex_coord()),
+        ),
+        (
+            "metallic and roughness texture",
+            pbr.metallic_roughness_texture()
+                .map(|info| info.tex_coord()),
+        ),
+        (
+            "occlusion texture",
+            material
+                .occlusion_texture()
+                .map(|occlusion| occlusion.tex_coord()),
+        ),
     ]
     .into_iter()
-    .filter_map(move |(field, info)| {
-        let set = info?.tex_coord();
+    .filter_map(move |(field, set)| {
+        let set = set?;
         (set != 0).then(|| {
             format!(
                 "Material{index} {field} uses texture coordinates {set}; only set 0 is supported."
