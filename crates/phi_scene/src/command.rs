@@ -313,7 +313,7 @@ pub enum SceneError {
     PreparedEffectMismatch(String),
     #[error("{0}: a material with alpha mode blend cannot have passes")]
     BlendedMaterialPasses(String),
-    #[error("{0} is a screen material. A mesh needs a mesh material")]
+    #[error("{0} is not a mesh material. A mesh needs a material with \"kind\": \"mesh\"")]
     ExpectedMesh(String),
     #[error("{0} is a mesh material. A screen effect needs a screen material")]
     ExpectedScreen(String),
