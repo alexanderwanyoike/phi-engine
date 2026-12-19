@@ -27,7 +27,16 @@ impl AssetLoader for CubeMapLoader {
             path: path.clone(),
             cause: cause.to_owned(),
         };
-        let reader = ktx2::Reader::new(bytes).map_err(|error| parse(error.to_string()))?;
+        let needs_cube = || {
+            unsupported(
+                "needs a cube with R16G16B16A16_SFLOAT. Export it with -targetFormat \
+                 R16G16B16A16_SFLOAT.",
+            )
+        };
+        let reader = ktx2::Reader::new(bytes).map_err(|error| match error {
+            ktx2::ParseError::ZeroWidth | ktx2::ParseError::ZeroFaceCount => needs_cube(),
+            error => parse(error.to_string()),
+        })?;
         let header = reader.header();
         if header.supercompression_scheme.is_some() {
             return Err(unsupported(
@@ -39,14 +48,11 @@ impl AssetLoader for CubeMapLoader {
             && header.layer_count <= 1
             && header.pixel_depth == 0
             && header.pixel_height == header.pixel_width
-            // The ktx2 reader refuses a width of 0, so ilog2 has a value.
+            // The reader refuses a width of 0, so ilog2 has a value.
             && header.level_count <= header.pixel_width.ilog2() + 1
             && header.format == Some(ktx2::Format::R16G16B16A16_SFLOAT);
         if !is_cube {
-            return Err(unsupported(
-                "needs a cube with R16G16B16A16_SFLOAT. Export it with -targetFormat \
-                 R16G16B16A16_SFLOAT.",
-            ));
+            return Err(needs_cube());
         }
         let size = header.pixel_width;
         let levels = reader
