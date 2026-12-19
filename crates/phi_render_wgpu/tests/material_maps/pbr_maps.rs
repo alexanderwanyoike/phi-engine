@@ -1,6 +1,6 @@
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Quat, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{AmbientOcclusion, FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     load_scene_into_world, DirectionalLight, Environment, Image, ImageLoader, MaterialFile,
@@ -125,6 +125,79 @@ fn a_metal_and_rough_map_scales_the_factors_on_full_and_standard() {
         assert!(
             close(actual, expected),
             "{level:?}: the mapped plane shows {actual:?}, the factors give {expected:?}"
+        );
+    }
+}
+
+const OCCLUSION: &str = "assets/occlusion.png";
+
+/// Sets a sun of this intensity and grey ambient light of this level. The sky stays black, so
+/// it gives no sky light.
+fn light(world: &mut World, sun: f32, ambient: f32) {
+    world.insert_resource(DirectionalLight {
+        direction: Vec3::NEG_Z,
+        intensity: sun,
+        ..Default::default()
+    });
+    world.insert_resource(Environment {
+        sky_zenith: Color::BLACK,
+        sky_horizon: Color::BLACK,
+        sky_horizon_glow: Color::BLACK,
+        sky_ambient: Color::rgb(ambient, ambient, ambient),
+        ground_ambient: Color::rgb(ambient, ambient, ambient),
+        ..Default::default()
+    });
+}
+
+fn centre_without_ao(renderer: &mut HeadlessRenderer, world: &World) -> [u8; 3] {
+    let mut frame = FrameDesc::extract(world);
+    frame.graphics.ambient_occlusion = AmbientOcclusion::Off;
+    sample(&renderer.render_to_rgba8(&frame, None).unwrap(), WIDTH / 2)
+}
+
+#[test]
+fn an_occlusion_map_darkens_only_indirect_light_on_full_and_standard() {
+    // Red 128 with a strength of 0.5 gives 1 + 0.5 * (128/255 - 1).
+    let occlusion = 1.0 + 0.5 * (128.0 / 255.0 - 1.0);
+    let map = [128, 0, 0, 255, 128, 0, 0, 255];
+    let mapped = |sun: f32, ambient: f32| {
+        let mut world = plane_world(
+            &[(OCCLUSION, map)],
+            material(
+                0.2,
+                0.5,
+                json!({"occlusion_texture": OCCLUSION, "occlusion_strength": 0.5}),
+            ),
+        );
+        light(&mut world, sun, ambient);
+        world
+    };
+    let unmapped = |sun: f32, ambient: f32| {
+        let mut world = plane_world(&[], material(0.2, 0.5, json!({})));
+        light(&mut world, sun, ambient);
+        world
+    };
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        assert_eq!(renderer.caps().level, level);
+
+        let indirect = centre_without_ao(&mut renderer, &mapped(0.0, 0.6));
+        let darker = centre_without_ao(&mut renderer, &unmapped(0.0, 0.6 * occlusion));
+        let plain = centre_without_ao(&mut renderer, &unmapped(0.0, 0.6));
+        assert!(
+            distance(plain, darker) > 12,
+            "{level:?}: the occlusion does not change the picture: {plain:?} and {darker:?}"
+        );
+        assert!(
+            close(indirect, darker),
+            "{level:?}: the occluded ambient light gives {indirect:?}, expected {darker:?}"
+        );
+
+        let direct = centre_without_ao(&mut renderer, &mapped(0.5, 0.0));
+        let open = centre_without_ao(&mut renderer, &unmapped(0.5, 0.0));
+        assert!(
+            close(direct, open),
+            "{level:?}: the occlusion map darkens the sun: {direct:?}, expected {open:?}"
         );
     }
 }
