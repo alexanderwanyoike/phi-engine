@@ -1,5 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use phi_render::Camera2DDesc;
+use phi_scene::CameraClear;
 use wgpu::util::DeviceExt;
 
 #[repr(C)]
@@ -61,7 +62,11 @@ impl Camera2DResources {
             bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: camera.position.to_array(),
                 half_size: [camera.half_height * aspect, camera.half_height],
-                clear_color: camera.clear_color().to_array(),
+                // Only the background of a colour clear reads it. A sky clear draws the sky.
+                clear_color: match camera.clear {
+                    CameraClear::Color(color) => color.to_array(),
+                    CameraClear::Sky => [0.0; 4],
+                },
             }),
         );
     }

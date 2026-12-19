@@ -1,0 +1,26 @@
+{
+  "version": 22,
+  "environment": {
+    "sky": { "material": "assets/sky.mat" }
+  },
+  "camera2d": {
+    "position": [4.0, 0.0],
+    "half_height": 3.0,
+    "clear": "sky"
+  },
+  "post_process": {
+    "bloom_enabled": false
+  },
+  "entities": [
+    {
+      "name": "Box",
+      "transform2d": { "position": [4.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "sprite2d": {
+        "color": { "r": 1.0, "g": 0.1, "b": 0.1, "a": 1.0 },
+        "emissive": 1.0,
+        "shape": "quad",
+        "visible": true
+      }
+    }
+  ]
+}

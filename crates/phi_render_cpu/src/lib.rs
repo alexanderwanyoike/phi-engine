@@ -22,6 +22,7 @@ mod ribbons;
 mod scene_2d;
 mod scene_3d;
 mod shape_sdf;
+mod sky;
 mod sprite_placement;
 mod ui_image;
 mod ui_pass;

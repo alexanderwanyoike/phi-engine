@@ -16,6 +16,8 @@ use serde_json::{json, Value};
 mod sky_world;
 #[path = "sky_material/texture_views.rs"]
 mod texture_views;
+#[path = "sky_material/two_d.rs"]
+mod two_d;
 use sky_world::{render, world, world_from, MATERIAL, SHADER};
 
 const RAY_SKY: &str = include_str!("fixtures/skies/ray.wesl");
