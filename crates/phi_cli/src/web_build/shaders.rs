@@ -34,6 +34,10 @@ pub(super) fn compose(
     let mut files = BTreeMap::new();
     let mut indices = BTreeMap::new();
     for (path, kind) in uses {
+        // The browser draws the built-in gradient sky, so a sky shader has no web variant.
+        if kind == MaterialShaderUse::Sky {
+            continue;
+        }
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
         let file = path.file().as_str();
@@ -56,6 +60,7 @@ pub(super) fn compose(
                 MaterialShaderUse::Screen => ShaderUse::Screen,
                 MaterialShaderUse::Pass => ShaderUse::Pass { skinned },
                 MaterialShaderUse::Mesh => ShaderUse::Forward { skinned },
+                MaterialShaderUse::Sky => unreachable!("the loop skips sky shaders"),
             };
             let code = compose_game_shader(&shader, usage(false), level)?;
             if kind == MaterialShaderUse::Screen {

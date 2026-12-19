@@ -118,6 +118,7 @@ pub enum MaterialShaderUse {
     Mesh,
     Pass,
     Screen,
+    Sky,
 }
 
 impl GameMaterialLoader {
@@ -128,8 +129,9 @@ impl GameMaterialLoader {
     ) -> Result<impl Iterator<Item = (AssetPath, MaterialShaderUse)>, AssetError> {
         let source = material_source(bytes, path)?;
         let kind = match source.kind {
+            MaterialKind::Mesh => MaterialShaderUse::Mesh,
             MaterialKind::Screen(_) => MaterialShaderUse::Screen,
-            MaterialKind::Mesh | MaterialKind::Sky => MaterialShaderUse::Mesh,
+            MaterialKind::Sky => MaterialShaderUse::Sky,
         };
         Ok(std::iter::once((source.shader, kind)).chain(
             source
