@@ -66,6 +66,11 @@ pub(crate) struct MeshDrawRange {
     pub(crate) depth: f32,
 }
 
+/// Bits of `material_flags[0]`. The mesh pipeline uses all 16 vertex attributes of WebGL2, so
+/// new material flags go into bits of this word.
+const MIRRORED_FLAG: u32 = 1 << 2;
+const SCREEN_MAPPING_FLAG: u32 = 1 << 3;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct MeshInstance3D {
@@ -101,9 +106,14 @@ impl MeshInstance3D {
                     AlphaMode::Opaque => 0,
                     AlphaMode::Mask => 1,
                     AlphaMode::Blend => 2,
-                },
-                u32::from(mirrored),
-                u32::from(material.texture_mapping == TextureMapping::Screen),
+                } | if mirrored { MIRRORED_FLAG } else { 0 }
+                    | if material.texture_mapping == TextureMapping::Screen {
+                        SCREEN_MAPPING_FLAG
+                    } else {
+                        0
+                    },
+                0,
+                0,
                 lights.indices().len() as u32,
             ],
         }

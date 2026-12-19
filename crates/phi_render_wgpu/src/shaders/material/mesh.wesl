@@ -11,7 +11,7 @@ struct InstanceIn {
     @location(7) emissive_str: vec4<f32>,  // rgb, emissive_strength
     @location(8) pbr_params: vec4<f32>,    // metallic, roughness, skip shadows, alpha cutoff
     @location(9) light_indices: vec4<u32>, // four 8-bit point light indices in each word
-    @location(13) material_flags: vec4<u32>, // alpha mode, mirrored transform, screen mapping, light count
+    @location(13) material_flags: vec4<u32>, // flag bits (see surface.wesl), 0, 0, light count
 };
 
 struct VertexOut {
