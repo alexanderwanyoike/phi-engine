@@ -1,5 +1,4 @@
 //! Writes small KTX2 files, as the glTF IBL Sampler writes its cubes, for the cube map tests.
-#![allow(dead_code)]
 
 use ktx2::{dfd, Format, Header, Index, LevelIndex, SupercompressionScheme};
 
