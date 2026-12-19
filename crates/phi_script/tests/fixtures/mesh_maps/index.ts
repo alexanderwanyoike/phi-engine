@@ -42,6 +42,22 @@ class MapSetter extends Component {
   }
 }
 
+/** Writes one map field in each update, so each write must send its own change. */
+class MapSteps extends Component {
+  private updates = 0;
+
+  override onUpdate(): void {
+    const mesh = this.get(Mesh3D);
+    if (!mesh) throw new Error('A mesh is required.');
+    this.updates += 1;
+    if (this.updates === 1) mesh.metallicRoughnessTexture = 'assets/images/metal.png';
+    if (this.updates === 2) mesh.occlusionTexture = { renderTexture: 'view' };
+    if (this.updates === 3) mesh.occlusionStrength = 0.5;
+    if (this.updates === 4) mesh.normalTexture = 'assets/images/normal.png';
+    if (this.updates === 5) mesh.normalScale = -2;
+  }
+}
+
 /** Throws unless `call` throws a RangeError with exactly `message`. */
 function expectRangeError(call: () => void, message: string): void {
   try {
@@ -91,4 +107,10 @@ class SourceChange extends Component {
   }
 }
 
-registerComponents({ MapSetter, MapValueErrors, MetalShift, SourceChange });
+registerComponents({
+  MapSetter,
+  MapSteps,
+  MapValueErrors,
+  MetalShift,
+  SourceChange,
+});

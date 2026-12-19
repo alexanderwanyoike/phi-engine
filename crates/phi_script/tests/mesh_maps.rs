@@ -100,6 +100,51 @@ fn a_script_sets_the_maps_and_reads_them_back_from_the_wire() {
     assert_eq!(material.occlusion_strength, 0.5);
 }
 
+fn view(app: &App) -> TextureLink {
+    let textures = app.world.get_resource::<RenderTextures>().unwrap();
+    TextureLink::Render(textures.get("view").unwrap().0)
+}
+
+#[test]
+fn each_map_write_alone_in_an_update_reaches_the_mesh() {
+    let (mut app, entity) = start("MapSteps", |_| Material3D::default());
+    let metal = image(&mut app, "assets/images/metal.png");
+    let normal = image(&mut app, "assets/images/normal.png");
+    let view = view(&app);
+    let mut expected = Material3D::default();
+    let writes: [&dyn Fn(&mut Material3D); 5] = [
+        &|material| material.metallic_roughness_texture = Some(metal),
+        &|material| material.occlusion_texture = Some(view),
+        &|material| material.occlusion_strength = 0.5,
+        &|material| material.normal_texture = Some(normal),
+        &|material| material.normal_scale = -2.0,
+    ];
+
+    for (update, write) in writes.into_iter().enumerate() {
+        step(&mut app);
+        write(&mut expected);
+        let material = &app.world.get_component::<Mesh3D>(entity).unwrap().material;
+        assert_eq!(
+            (
+                material.metallic_roughness_texture,
+                material.occlusion_texture,
+                material.occlusion_strength,
+                material.normal_texture,
+                material.normal_scale,
+            ),
+            (
+                expected.metallic_roughness_texture,
+                expected.occlusion_texture,
+                expected.occlusion_strength,
+                expected.normal_texture,
+                expected.normal_scale,
+            ),
+            "update {}",
+            update + 1
+        );
+    }
+}
+
 #[test]
 fn a_bad_normal_scale_or_occlusion_strength_throws_and_a_negative_scale_is_allowed() {
     let (mut app, entity) = start("MapValueErrors", |_| Material3D {
