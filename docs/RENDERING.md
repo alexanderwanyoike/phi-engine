@@ -1212,13 +1212,15 @@ This experiment found an explicit canvas failure. In a second test, the shipped 
 
 CI draws a fixed 2D sprite scene and a fixed 3D mesh scene at 256 by 144 pixels. Full, Standard and Basic each have a reference PNG in `crates/phi_render_wgpu/tests/references`. Standard uses the WebGL2 limits on the same desktop adapter as Full.
 
-The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 2 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
+The comparison follows the reference image and changed-pixel ratio pattern of [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots). The mean absolute RGB channel difference must be at most 1 on an 8-bit scale. At most 1 percent of pixels can have an RGB channel difference greater than 16. These two limits detect widespread color changes and large changes to individual pixels.
 
 The Linux job requires Vulkan lavapipe. A local Linux run still checks Basic if no Vulkan adapter opens. On Windows the tests request DX12 WARP. The macOS job builds the desktop workspace and runs Basic on every runner. It runs Full and Standard when Metal can open a device with the Standard limits. The job log states the reason when Metal is unavailable.
 
 The particle cases in `crates/phi_render_wgpu/src/particle_screenshots.rs` run the `phi_particles` simulation with a fixed seed for a fixed number of steps.
 
 Run `cargo test --locked -p phi_render_wgpu --lib screenshot_tests -- --nocapture --test-threads=1` to compare the images locally. Set `PHI_SCREENSHOT_DIR` to save the actual PNGs for review. CI uploads them for all three systems.
+
+The shared references come from Linux lavapipe. On macOS and Windows, the test first looks for a reference in `tests/references/macos` or `tests/references/windows` and uses the shared file when there is no platform file. Add a platform file only when the render on that platform is correct but its GPU rounds 8-bit values differently and the mean difference goes above the limit. Never raise the limit. This is the same approach that Chromium, Skia and Flutter use. To update a platform file, download the CI artifact `render-screenshots-<os>`, look at each image to make sure that it is correct, and copy only the files that need it into the platform folder with `git add -f`, because `.gitignore` ignores `*.png`. A platform file replaces the shared file, so when you change a shared reference, update its platform files too. The failure message names the reference path that the test used.
 
 ## Tunable Post-Process Parameters
 
