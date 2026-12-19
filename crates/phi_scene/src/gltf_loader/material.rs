@@ -36,6 +36,8 @@ pub(super) fn read(
         base_color_texture: texture_path(path, pbr.base_color_texture())?,
         emissive_texture: texture_path(path, material.emissive_texture())?,
         metallic_roughness_texture: None,
+        occlusion_texture: None,
+        occlusion_strength: 1.0,
         texture_mapping: TextureMapping::Mesh,
         unlit: material.unlit(),
         file: None,

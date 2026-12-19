@@ -116,7 +116,7 @@ impl MeshInstance3D {
                     }
                     | if material.unlit { UNLIT_FLAG } else { 0 },
                 0,
-                0,
+                material.occlusion_strength.to_bits(),
                 lights.indices().len() as u32,
             ],
         }
@@ -372,6 +372,6 @@ mod tests {
 
         let flags = MeshInstance3D::new(&mesh, &LightList::default(), true).material_flags;
 
-        assert_eq!(flags, [1 | 4 | 8 | 16, 0, 0, 0]);
+        assert_eq!(flags, [1 | 4 | 8 | 16, 0, 1.0_f32.to_bits(), 0]);
     }
 }

@@ -6,7 +6,7 @@ import super::super::view::{scene, fog_amount};
 import super::mesh::{InstanceIn, VertexOut, mesh_vertex};
 import super::hooks::{Surface, SurfaceInput, LightInput, F_Schlick_vec};
 import super::builtin_hooks::{hook_surface, hook_light};
-import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, metallic_roughness_texture, metallic_roughness_sampler, material_uv, alpha, face_normal, is_unlit};
+import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, metallic_roughness_texture, metallic_roughness_sampler, occlusion_texture, occlusion_sampler, material_uv, alpha, face_normal, is_unlit};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -61,6 +61,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     let emissive = in.emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     // Bevy 0.18.1 pbr_fragment.wgsl (MIT or Apache 2.0): metal in blue, roughness in green.
     let metallic_roughness = textureSample(metallic_roughness_texture, metallic_roughness_sampler, uv);
+    // glTF 2.0 occlusion: 1 + strength * (sample - 1), with the strength in material_flags.z.
+    // The sample comes before the unlit return, because textureSample needs uniform control flow.
+    let occlusion = 1.0 + bitcast<f32>(in.material_flags.z) * (textureSample(occlusion_texture, occlusion_sampler, uv).r - 1.0);
     let normal = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
     let surface = hook_surface(SurfaceInput(
@@ -159,9 +162,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
         indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
     }
     @if(full_level)
-    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility + lo + surface.emissive;
+    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility * occlusion + lo + surface.emissive;
     @if(!full_level)
-    var color = ambient_diffuse + ambient_spec + sky_light + lo + surface.emissive;
+    var color = (ambient_diffuse + ambient_spec + sky_light) * occlusion + lo + surface.emissive;
 
     return fogged_scene_color(in, color, coverage);
 }

@@ -59,6 +59,12 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     /// value multiplies its factor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metallic_roughness_texture: Option<T>,
+    /// Linear data with the occlusion in red, as glTF gives it. It darkens only indirect light.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occlusion_texture: Option<T>,
+    /// How much the occlusion map darkens, from 0 (none) to 1 (all of the map).
+    #[serde(default = "full_strength", skip_serializing_if = "is_full_strength")]
+    pub occlusion_strength: f32,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
     /// Shows the base colour plus the emissive colour, then fog. It receives no light or shadow.
@@ -75,6 +81,14 @@ pub enum NoMaterialParams {}
 
 const fn default_cutoff() -> f32 {
     0.5
+}
+
+const fn full_strength() -> f32 {
+    1.0
+}
+
+fn is_full_strength(value: &f32) -> bool {
+    *value == full_strength()
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -109,6 +123,7 @@ impl<C, T, F, P> Material<C, T, F, P> {
                 "metallic_roughness_texture",
                 self.metallic_roughness_texture.as_ref(),
             ),
+            ("occlusion_texture", self.occlusion_texture.as_ref()),
         ]
         .into_iter()
         .filter_map(|(field, link)| link.map(|link| (field, link)))
@@ -185,6 +200,8 @@ impl<C, T, F, P> Material<C, T, F, P> {
             base_color_texture: texture(self.base_color_texture)?,
             emissive_texture: texture(self.emissive_texture)?,
             metallic_roughness_texture: texture(self.metallic_roughness_texture)?,
+            occlusion_texture: texture(self.occlusion_texture)?,
+            occlusion_strength: self.occlusion_strength,
             texture_mapping: self.texture_mapping,
             unlit: self.unlit,
             file: file(self.file)?,
@@ -207,6 +224,8 @@ impl<T, F, P> Default for Material<Color, T, F, P> {
             base_color_texture: None,
             emissive_texture: None,
             metallic_roughness_texture: None,
+            occlusion_texture: None,
+            occlusion_strength: full_strength(),
             texture_mapping: TextureMapping::Mesh,
             unlit: false,
             file: None,
