@@ -187,3 +187,25 @@ fn broken_effect_save_keeps_last_good_effect() {
     assert!(emitter.store().len() > kept);
     assert_eq!(drawn(&app, entity), emitter.store().len() as u32);
 }
+
+#[test]
+fn an_effect_that_never_loaded_draws_nothing_and_keeps_its_error() {
+    let project = project(&sparks(json!(-4)));
+    let mut app = start(project.path());
+    let (entity, effect) = sparks_entity(&app);
+    wait_for(&mut app, "the broken effect did not fail", |app| {
+        failed(app, effect)
+    });
+    let message = format!(
+        "Sparks (entity {}): {EFFECT}: the file is not a valid Effect: emitters[0].rate: needs a value of 0 or more. It got -4.",
+        entity.to_u64()
+    );
+    for _ in 0..3 {
+        app.step_frames(1, FRAME);
+        assert_eq!(
+            particles_error(&app, entity).as_deref(),
+            Some(message.as_str())
+        );
+        assert_eq!(drawn(&app, entity), 0);
+    }
+}
