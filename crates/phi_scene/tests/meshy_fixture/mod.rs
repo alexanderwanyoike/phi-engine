@@ -106,7 +106,17 @@ pub fn glb() -> Vec<u8> {
             &mut binary,
             jpeg(|x, _| image::Rgb([0, 120 + (x / 4) as u8, 64])),
         ),
-        view(&mut binary, jpeg(|_, _| image::Rgb([128, 128, 255]))),
+        // Grooves around the tube, as a sculpted Meshy normal map has. Each texel holds the
+        // tangent space normal (x, 0, z) as (n + 1) / 2.
+        view(
+            &mut binary,
+            jpeg(|x, _| {
+                let lean = 0.6 * (x as f32 * TAU / 32.0).sin();
+                let z = (1.0 - lean * lean).sqrt();
+                let encode = |value: f32| ((value + 1.0) * 127.5).round() as u8;
+                image::Rgb([encode(lean), 128, encode(z)])
+            }),
+        ),
         view(
             &mut binary,
             jpeg(|x, y| {
