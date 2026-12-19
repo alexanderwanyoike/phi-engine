@@ -95,9 +95,8 @@
             $userPath = $environment.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
             $entries = @("$userPath" -split ';' | Where-Object { $_ })
             $folder = $installDir.TrimEnd('\')
-            $onPath = @(($env:Path -split ';') + $entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
             $inUserPath = @($entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
-            if (-not $onPath) {
+            if (-not $inUserPath) {
                 if ($env:PHI_NO_MODIFY_PATH) {
                     Write-Output 'phi install: To use phi, run this command:'
                     $quoted = $installDir.Replace("'", "''")
