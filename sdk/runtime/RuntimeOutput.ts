@@ -1,3 +1,4 @@
+import { wireSky } from './SkyWire';
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 import type { PlayAnimationWire, SetAnimationLayerWire, StopAnimationWire } from './AnimationWire';
 import type {
@@ -174,6 +175,7 @@ export class RuntimeOutput implements EngineOutputBus {
       patch: {
         sky_light_intensity: patch.skyLightIntensity ?? null,
         sky_light_rotation: patch.skyLightRotation ?? null,
+        sky: patch.sky === undefined ? null : wireSky(patch.sky),
       },
     });
   }
