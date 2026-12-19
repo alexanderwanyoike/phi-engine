@@ -462,6 +462,7 @@ mod tests {
                 "fog_color",
                 "fog_density",
                 "ground_ambient",
+                "sky",
                 "sky_ambient",
                 "sky_horizon",
                 "sky_horizon_glow",
