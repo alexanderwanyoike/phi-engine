@@ -27,14 +27,34 @@ function lookPixels({ data, width, height }: Pixels): number[] {
   return counts;
 }
 
-/** Waits until each quarter of the canvas shows its effect, then saves the picture. */
-async function expectEffects(page: Page, scene: string): Promise<void> {
+/** The mean of r + g + b in the bottom rows. The lit 3D floor is bright and the 2D floor is dark. */
+function floorBrightness({ data, width, height }: Pixels): number {
+  const top = Math.floor(height * 0.85);
+  let sum = 0;
+  for (let y = top; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const offset = (y * width + x) * 4;
+      sum += data[offset] + data[offset + 1] + data[offset + 2];
+    }
+  }
+  return sum / ((height - top) * width);
+}
+
+const FLOOR_SPLIT = 150;
+
+/** Waits until the canvas shows the scene and each quarter shows its effect, then saves it. */
+async function expectEffects(page: Page, scene: '3d' | '2d'): Promise<void> {
   const canvas = page.locator('canvas');
   await expect
-    .poll(async () => Math.min(...lookPixels(await decodePng(page, await canvas.screenshot()))), {
-      timeout: 30_000,
-    })
-    .toBeGreaterThanOrEqual(MIN_LOOK_PIXELS);
+    .poll(
+      async () => {
+        const pixels = await decodePng(page, await canvas.screenshot());
+        const isScene = floorBrightness(pixels) > FLOOR_SPLIT === (scene === '3d');
+        return isScene && Math.min(...lookPixels(pixels)) >= MIN_LOOK_PIXELS;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   await canvas.screenshot({ path: test.info().outputPath(`particle-gallery-${scene}.png`) });
 }
 
