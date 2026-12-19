@@ -81,3 +81,49 @@ pub(crate) fn fog_amount(frame: &FrameDesc, position: Vec3) -> f32 {
     let fog = 1.0 - (-distance * environment.fog_density).exp();
     (fog * environment.fog_color.a).clamp(0.0, 1.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_core::{Color, World};
+    use phi_scene::{Camera3D, DirectionalLight, Environment};
+
+    use super::*;
+
+    #[test]
+    fn an_unlit_material_gives_its_base_and_emissive_colours_with_fog() {
+        let mut world = World::new();
+        world.insert_resource(Camera3D {
+            position: Vec3::new(0.0, 0.0, 4.0),
+            target: Vec3::ZERO,
+            ..Default::default()
+        });
+        world.insert_resource(DirectionalLight {
+            direction: Vec3::NEG_Z,
+            intensity: 3.0,
+            ..Default::default()
+        });
+        world.insert_resource(Environment {
+            sky_ambient: Color::rgb(0.5, 0.5, 0.5),
+            ground_ambient: Color::rgb(0.3, 0.3, 0.3),
+            fog_color: Color::rgb(1.0, 0.0, 1.0),
+            fog_density: 0.1,
+            ..Default::default()
+        });
+        let frame = FrameDesc::extract(&world);
+        let material = Material3D {
+            albedo: Color::rgb(0.2, 0.4, 0.1),
+            emissive: Color::rgb(0.1, 0.0, 0.0),
+            emissive_strength: 2.0,
+            unlit: true,
+            ..Default::default()
+        };
+        let lights = LightList::default();
+        let shaded = Lighting::new(&frame, &lights, &material).shade(Vec3::ZERO, Vec3::Z);
+        let expected =
+            Vec3::new(0.4, 0.4, 0.1).lerp(Vec3::new(1.0, 0.0, 1.0), fog_amount(&frame, Vec3::ZERO));
+        assert!(
+            shaded.abs_diff_eq(expected, 1e-5),
+            "{shaded} is not {expected}"
+        );
+    }
+}
