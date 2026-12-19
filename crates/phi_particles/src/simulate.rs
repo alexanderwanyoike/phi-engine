@@ -1,8 +1,9 @@
-use phi_asset::AssetServer;
+use phi_asset::{AssetServer, Assets, Handle};
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    apply_scene_command, patched_emitters, EmitterDesc, GlobalTransform2D, GlobalTransform3D,
-    ParticleDraws, ParticleEffect, ParticleSeeds, Particles, ParticlesState, SceneCommand,
+    apply_scene_command, effect_load_error, patched_emitters, EmitterDesc, GlobalTransform2D,
+    GlobalTransform3D, ParticleDraws, ParticleEffect, ParticleSeeds, Particles, ParticlesState,
+    SceneCommand,
 };
 
 use crate::emitter_pose::EmitterPose;
@@ -80,25 +81,35 @@ pub(crate) fn simulate_particles(world: &mut World) {
                 .instances
                 .get_mut(&entity)
                 .expect("the entity has a live instance");
-            if let Some(loaded) = effects
-                .get(effect)
-                .filter(|_| instance.patches() != patches)
+            if let Some((loaded, version)) = loaded(&effects, effect)
+                .filter(|(_, version)| !instance.has_values(*version, patches))
             {
-                let patches = patches.clone();
-                instance.set_emitters(patches, emitters_of(world, entity, loaded));
+                let values = (version, patches.clone());
+                instance.set_emitters(values, emitters_of(world, entity, loaded));
             }
         } else {
             particle_world.instances.remove(&entity);
             // The actions wait on the component until the effect loads.
-            let Some(loaded) = effects.get(effect) else {
-                world.remove_component::<ParticlesState>(entity);
+            let Some((loaded, version)) = loaded(&effects, effect) else {
+                // With no state, the scripts, RPC and MCP could not tell why nothing draws.
+                if let Some(error) = effect_load_error(world, entity) {
+                    let state = ParticlesState {
+                        playing,
+                        finished: false,
+                        emitters: Vec::new(),
+                        error: Some(error),
+                    };
+                    world.insert_component(entity, state);
+                } else {
+                    world.remove_component::<ParticlesState>(entity);
+                }
                 continue;
             };
-            let patches = patches.clone();
+            let values = (version, patches.clone());
             let emitters = emitters_of(world, entity, loaded);
             particle_world
                 .instances
-                .insert(entity, EffectInstance::new(effect, seed, patches, emitters));
+                .insert(entity, EffectInstance::new(effect, seed, values, emitters));
         }
         let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)
@@ -107,7 +118,11 @@ pub(crate) fn simulate_particles(world: &mut World) {
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, path_reset, pose(world, entity));
             instance.write_draws(entity, tint, &mut draws);
-            let state = instance.state(playing);
+            let mut state = instance.state(playing);
+            // The file is a larger fault than a patch, so its error comes first.
+            if let Some(error) = effect_load_error(world, entity) {
+                state.error = Some(error);
+            }
             if state.finished && despawn_when_done {
                 done.push(entity);
             }
@@ -127,6 +142,13 @@ pub(crate) fn simulate_particles(world: &mut World) {
             world.send_event(error);
         }
     }
+}
+
+fn loaded(
+    effects: &Assets<ParticleEffect>,
+    effect: Handle<ParticleEffect>,
+) -> Option<(&ParticleEffect, u32)> {
+    Some((effects.get(effect)?.as_ref(), effects.version(effect)?))
 }
 
 fn emitters_of(

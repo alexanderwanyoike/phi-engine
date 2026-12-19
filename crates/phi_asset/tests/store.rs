@@ -354,6 +354,11 @@ fn a_pending_wrong_type_does_not_change_the_path_or_block_a_correct_request() {
         server.handle_state(wrong),
         Some(LoadState::Failed(AssetError::WrongType { .. }))
     ));
+    assert!(matches!(
+        server.load_error(wrong),
+        Some(AssetError::WrongType { .. })
+    ));
+    assert_eq!(server.load_error(correct), None);
     assert!(server.assets::<String>().get(wrong).is_none());
     assert_eq!(
         server.assets::<Vec<u8>>().get(correct).unwrap().as_slice(),

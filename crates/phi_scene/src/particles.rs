@@ -125,6 +125,14 @@ pub fn patched_emitters(
     (emitters, error)
 }
 
+/// The load error of the effect file of the `Particles` on `entity`. After a failed reload the
+/// effect plays with the last good file, and the error stays until a load is ready.
+pub fn effect_load_error(world: &World, entity: Entity) -> Option<String> {
+    let effect = world.get_component::<Particles>(entity)?.effect;
+    let error = world.get_resource::<AssetServer>()?.load_error(effect)?;
+    Some(format!("{}: {error}", entity_label(world, entity)))
+}
+
 fn entity_label(world: &World, entity: Entity) -> String {
     let id = entity.to_u64();
     match world.get_component::<Name>(entity) {

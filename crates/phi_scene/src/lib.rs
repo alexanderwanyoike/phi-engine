@@ -202,7 +202,7 @@ pub use particle_effect::{
     ParticleRange, ParticleShape, ParticleSpace,
 };
 pub use particle_seeds::ParticleSeeds;
-pub use particles::{patched_emitters, Particles};
+pub use particles::{effect_load_error, patched_emitters, Particles};
 pub use particles_error::ParticlesError;
 pub use particles_file::ParticlesFile;
 pub use particles_state::ParticlesState;
