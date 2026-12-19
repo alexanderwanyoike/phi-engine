@@ -129,6 +129,24 @@ const STONE: &str = "assets/materials/stone.mat";
 const SHADER: &str = "assets/shaders/space.wesl";
 
 #[test]
+fn a_sky_material_that_still_loads_becomes_the_sky() {
+    let mut world = world_with_materials();
+
+    let result = apply_scene_command(&mut world, SceneCommand::SetEnvironment(sky_patch(SKY)));
+
+    let Ok(SceneCommandResult::EnvironmentUpdated(environment)) = result else {
+        panic!("expected EnvironmentUpdated, got {result:?}");
+    };
+    assert_eq!(
+        serde_json::to_value(&*environment).unwrap()["sky"],
+        serde_json::json!({ "material": SKY })
+    );
+    let server = world.get_resource::<AssetServer>().unwrap();
+    let sky = world.get_resource::<Sky>().unwrap();
+    assert_eq!(server.path(sky.material.unwrap()).unwrap().to_string(), SKY);
+}
+
+#[test]
 fn a_loaded_mesh_material_as_the_sky_gives_expected_sky_and_keeps_the_environment() {
     let mut world = world_with_materials();
     let server = world.get_resource_mut::<AssetServer>().unwrap();
