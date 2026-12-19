@@ -151,7 +151,10 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     @if(!full_level)
     var color = ambient_diffuse + ambient_spec + sky_light + lo + surface.emissive;
 
-    color = mix(color, scene.fog_color.rgb, fog_amount(in.world_pos));
+    return fogged_scene_color(in, color, coverage);
+}
 
-    return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
+fn fogged_scene_color(in: VertexOut, color: vec3<f32>, coverage: f32) -> vec4<f32> {
+    let fogged = mix(color, scene.fog_color.rgb, fog_amount(in.world_pos));
+    return scene_color(max(fogged, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
 }
