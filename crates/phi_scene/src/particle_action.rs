@@ -5,4 +5,6 @@ pub enum ParticleAction {
     Burst { emitter: String, count: u32 },
     /// Removes the live particles of each emitter.
     Clear,
+    /// Starts each emitter from the start of its cycle, with its prewarm.
+    Restart,
 }
