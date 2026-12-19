@@ -1,9 +1,11 @@
-use phi_render::{FrameDesc, MaterialShaderLayout, Msaa, RenderLevel};
+use std::collections::HashMap;
+
+use phi_core::Entity;
+use phi_render::{Camera3DDesc, FrameDesc, MaterialShaderLayout, Msaa, RenderLevel};
 
 use crate::{
     engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
-    pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline, sky_view::SkyView,
-    RenderError,
+    pipeline_hdr::scene_bind_groups, sky_view::SkyView, RenderError,
 };
 
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -15,6 +17,9 @@ use sky_pipelines::SkyPipelines;
 pub(crate) struct SkyPass {
     view: wgpu::Buffer,
     group: wgpu::BindGroup,
+    layout: wgpu::BindGroupLayout,
+    /// The `SkyView` of each 3D texture view that clears to the sky.
+    views: HashMap<Entity, (wgpu::Buffer, wgpu::BindGroup)>,
     pipelines: SkyPipelines,
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     game: sky_material::SkyMaterialPipelines,
@@ -29,11 +34,11 @@ pub(crate) struct SkyTargets {
     pub(crate) level: RenderLevel,
 }
 
-/// The target that a view draws its sky into.
+/// The view that draws its sky, and so its target.
 #[derive(Clone, Copy)]
 pub(crate) enum SkyViewTarget {
     Scene,
-    Texture,
+    Texture(Entity),
 }
 
 impl SkyPass {
@@ -61,6 +66,8 @@ impl SkyPass {
         Self {
             view,
             group,
+            layout: layout.clone(),
+            views: HashMap::new(),
             pipelines: SkyPipelines::new(device, &module, &pipeline_layout, targets),
             #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             game: sky_material::SkyMaterialPipelines::new(
@@ -69,9 +76,7 @@ impl SkyPass {
                 sky_material::SkyMaterialTargets {
                     view_layout: layout,
                     forward_layout: forward.cloned(),
-                    format: targets.scene,
-                    msaa4_available: targets.msaa4_available,
-                    level: targets.level,
+                    targets,
                 },
             ),
         }
@@ -94,8 +99,31 @@ impl SkyPass {
         Ok(())
     }
 
-    /// Draws the sky behind the meshes. A texture view uses the main view and the gradient until
-    /// it gets its own.
+    /// Writes the `SkyView` of a 3D texture view. The ray uses the camera without its clip plane,
+    /// because an oblique near plane would bend the sky.
+    pub(crate) fn prepare_view(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        entity: Entity,
+        (camera, aspect): (&Camera3DDesc, f32),
+        frame: &FrameDesc,
+    ) {
+        let (buffer, _) = self.views.entry(entity).or_insert_with(|| {
+            let buffer = SkyView::buffer(device, "phi_texture_sky_view");
+            let group = fragment_uniform::group(device, &self.layout, &buffer);
+            (buffer, group)
+        });
+        let view = SkyView::view(camera, aspect, frame);
+        queue.write_buffer(buffer, 0, bytemuck::bytes_of(&view));
+    }
+
+    /// Keeps the `SkyView` of the texture views that `keep` gives.
+    pub(crate) fn retain_views(&mut self, keep: impl Fn(Entity) -> bool) {
+        self.views.retain(|entity, _| keep(*entity));
+    }
+
+    /// Draws the sky behind the meshes.
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -103,13 +131,13 @@ impl SkyPass {
         target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
-        let game = match target {
-            SkyViewTarget::Scene => self.game_sky(),
-            SkyViewTarget::Texture => None,
+        let (pipelines, params) = self.game_sky().unwrap_or((&self.pipelines, None));
+        let group = match target {
+            SkyViewTarget::Scene => &self.group,
+            SkyViewTarget::Texture(entity) => &self.views[&entity].1,
         };
-        let (pipelines, params) = game.unwrap_or_else(|| (self.pipelines.for_target(target), None));
-        rpass.set_pipeline(pipelines.for_samples(samples));
-        rpass.set_bind_group(0, &self.group, &[]);
+        rpass.set_pipeline(pipelines.for_target(target).for_samples(samples));
+        rpass.set_bind_group(0, group, &[]);
         if let Some(forward) = forward {
             rpass.set_bind_group(1, forward, &[]);
         }
@@ -126,12 +154,12 @@ impl SkyPass {
     }
 
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-    fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
+    fn game_sky(&self) -> Option<(&SkyPipelines, Option<&wgpu::BindGroup>)> {
         self.game.ready()
     }
 
     #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
-    fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
+    fn game_sky(&self) -> Option<(&SkyPipelines, Option<&wgpu::BindGroup>)> {
         None
     }
 }

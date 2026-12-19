@@ -32,7 +32,7 @@ impl SkyPipelines {
     pub(super) fn for_target(&self, target: SkyViewTarget) -> &SampledPipeline {
         match target {
             SkyViewTarget::Scene => &self.scene,
-            SkyViewTarget::Texture => self.texture.as_ref().unwrap_or(&self.scene),
+            SkyViewTarget::Texture(_) => self.texture.as_ref().unwrap_or(&self.scene),
         }
     }
 }
