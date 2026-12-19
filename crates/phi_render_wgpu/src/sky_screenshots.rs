@@ -1,9 +1,8 @@
-use std::{sync::Arc, time::Duration};
-
 use super::{compare, screenshot_gpu, CpuRenderer, HeadlessRenderer, HEIGHT, WIDTH};
-use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_render::{Msaa, RenderAssets, RenderLevel};
-use phi_scene::{GameMaterial, GameMaterialLoader};
+use phi_render::{Msaa, RenderLevel};
+
+#[path = "../../phi_render_cpu/tests/support/game_sky.rs"]
+mod game_sky;
 
 #[path = "../tests/support/sky_light_scene.rs"]
 mod sky_light_scene;
@@ -51,29 +50,10 @@ fn rough_to_smooth_spheres_match_reference_images_at_each_level() {
 
 #[test]
 fn basic_draws_the_gradient_for_a_game_sky() {
-    const MATERIAL: &str = "assets/sky.mat";
-    let reader = MemoryReader::default();
-    reader
-        .insert(
-            MATERIAL,
-            br#"{"kind":"sky","shader":"assets/sky.wesl"}"#.to_vec(),
-        )
-        .unwrap();
-    reader.insert("assets/sky.wesl", Vec::new()).unwrap();
-    let mut server = AssetServer::new(reader);
-    server.add_loader(GameMaterialLoader);
-    let sky = server.load::<GameMaterial>(MATERIAL).unwrap();
-    server
-        .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
-        .unwrap();
     let mut frame = sky_light_scene::frame();
     frame.graphics.msaa = Msaa::Off;
     frame.environment.sky_light_intensity = 0.0;
-    frame.sky.material = Some(sky);
-    frame.assets = Arc::new(RenderAssets {
-        materials: server.assets(),
-        ..Default::default()
-    });
+    game_sky::add_game_sky(&mut frame);
     let mut basic = CpuRenderer::new(WIDTH, HEIGHT).unwrap();
     basic.render(&frame, None).unwrap();
     let mut failures = Vec::new();

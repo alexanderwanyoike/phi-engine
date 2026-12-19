@@ -130,7 +130,12 @@ mod tests {
 
         for level in [RenderLevel::Full, RenderLevel::Standard] {
             let index = web_shader::index_path("assets/shaders/sky.wesl", level);
-            let index: serde_json::Value = serde_json::from_str(&files[&index]).unwrap();
+            let index: serde_json::Value = serde_json::from_str(
+                files
+                    .get(&index)
+                    .unwrap_or_else(|| panic!("the build has no {index}")),
+            )
+            .unwrap();
             assert!(index.get("sky").is_some(), "{level:?}: {index}");
             let source = web_shader::source_path("assets/shaders/sky.wesl", "sky", level);
             assert!(
