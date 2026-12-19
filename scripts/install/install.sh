@@ -3,6 +3,10 @@
 #
 #   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
 #
+# The installer adds the folder of phi to PATH in the config of your shell. To change no file:
+#
+#   curl ... | sh -s -- --no-modify-path
+#
 # PHI_INSTALL_DIR sets the folder for phi (default ~/.phi/bin).
 # PHI_DOWNLOAD_URL sets the address of the release files (the tests use a local server).
 set -eu
@@ -104,22 +108,116 @@ name_missing_libraries() {
   fi
 }
 
-path_help() {
-  case ":$PATH:" in
-    *":$1:"*) return ;;
-  esac
+# As rustup does (src/cli/self_update/shell.rs), bash gets each startup file that exists, fish gets
+# a conf.d file, and another shell gets .profile. zsh gets .zshrc, as bun does, where rustup uses
+# .zshenv. Bash with no startup file gets a new .bashrc on Linux, where a terminal starts an
+# interactive shell, and .profile on macOS, where a terminal starts a login shell.
+shell_configs() {
   case "$(basename "${SHELL:-sh}")" in
-    zsh) profile="$HOME/.zshrc" ;;
-    bash) profile="$HOME/.bashrc" ;;
-    fish)
-      say "To use phi, run: fish_add_path \"$1\""
-      return
+    zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    bash)
+      found=no
+      for file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.bashrc"; do
+        if [ -f "$file" ]; then
+          echo "$file"
+          found=yes
+        fi
+      done
+      if [ "$found" = no ]; then
+        if [ "$(uname -s)" = Darwin ]; then echo "$HOME/.profile"; else echo "$HOME/.bashrc"; fi
+      fi
       ;;
-    *) profile="$HOME/.profile" ;;
+    fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/phi.fish" ;;
+    *) echo "$HOME/.profile" ;;
   esac
-  say "To use phi, add this line to $profile and open a new terminal:"
-  printf "  export PATH=\"%s:\$PATH\"\n" "$1"
 }
+
+# Gives the folder as $HOME/... when it is in the home folder, as rustup and bun do. The line
+# then stays correct when the home folder moves.
+config_folder() {
+  case "$1" in
+    "$HOME"/*) echo "\$HOME/${1#"$HOME"/}" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# The PATH line for the config file $2 that adds the folder $1.
+path_line() {
+  case "$2" in
+    *.fish) echo "if not contains \"$1\" \$PATH; set -gx PATH \"$1\" \$PATH; end" ;;
+    *) echo "export PATH=\"$1:\$PATH\"" ;;
+  esac
+}
+
+add_to_path() {
+  folder="$(config_folder "$1")"
+  shell_configs | while IFS= read -r config; do
+    line="$(path_line "$folder" "$config")"
+    if [ -f "$config" ] && grep -qxF "$line" "$config"; then
+      continue
+    fi
+    # The shell itself reports a failed redirection, so only a group can hide that error.
+    if [ "$modify_path" = yes ] &&
+      mkdir -p "$(dirname "$config")" 2>/dev/null &&
+      { printf '\n# Added by the phi installer\n%s\n' "$line" >> "$config"; } 2>/dev/null; then
+      say "Added $folder to PATH in $config"
+    else
+      say "To use phi, add this line to $config:"
+      printf '  %s\n' "$line"
+    fi
+  done
+  say 'Open a new terminal to use phi.'
+}
+
+# True when each shell config has the PATH line for the folder $1.
+configs_have_line() {
+  folder="$(config_folder "$1")"
+  shell_configs | {
+    while IFS= read -r config; do
+      line="$(path_line "$folder" "$config")"
+      if [ ! -f "$config" ] || ! grep -qxF "$line" "$config"; then
+        exit 1
+      fi
+    done
+  }
+}
+
+warn() {
+  printf 'phi install: warning: %s\n' "$1" >&2
+}
+
+# The shell of the user runs the first phi on PATH, and it can be an older phi from cargo install.
+# The line at the end of the config puts the folder first, so a new terminal runs the new phi,
+# unless the folder is already on PATH after the other phi.
+warn_other_phi() {
+  found="$(command -v phi 2>/dev/null || true)"
+  if [ -z "$found" ] || [ "$found" = "$1/phi" ]; then
+    return
+  fi
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *)
+      if configs_have_line "$1"; then
+        say "This terminal still runs $found. A new terminal runs the new phi."
+        return
+      fi
+      ;;
+  esac
+  other_version="$("$found" --version 2>/dev/null || echo 'an unknown version')"
+  warn "phi in this terminal is $found ($other_version), not the new $1/phi."
+  case "$found" in
+    */.cargo/bin/phi) warn 'To remove the old phi, run: cargo uninstall phi_cli' ;;
+    *) warn "Remove the old phi, or put $1 first on PATH." ;;
+  esac
+}
+
+modify_path=yes
+for option in "$@"; do
+  case "$option" in
+    --no-modify-path) modify_path=no ;;
+    *) fail "unknown option $option. The installer takes only --no-modify-path." ;;
+  esac
+done
 
 target="$(find_target)"
 case "$target" in
@@ -170,4 +268,5 @@ if ! version="$("$staged_phi" --version 2>&1)"; then
 fi
 mv -f "$staged_phi" "$install_dir/phi" || fail "The installer cannot replace $install_dir/phi"
 say "Installed $version in $install_dir"
-path_help "$install_dir"
+add_to_path "$install_dir"
+warn_other_phi "$install_dir"
