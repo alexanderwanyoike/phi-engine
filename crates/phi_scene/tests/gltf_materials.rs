@@ -138,8 +138,10 @@ fn a_normal_map_quad_gets_tangents_and_texture_samplers() {
     let mesh = meshes.get(mesh).unwrap();
     let tangents = mesh.tangents.as_ref().unwrap();
     assert_eq!(tangents.len(), mesh.positions.len());
+    // v grows with y on this quad, so the bitangent points to -y, the top of the image. A
+    // Blender glTF export with tangents has this sign.
     for tangent in tangents {
-        assert_eq!(*tangent, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(*tangent, [1.0, 0.0, 0.0, -1.0]);
     }
 
     let images = server.assets::<Image>();
