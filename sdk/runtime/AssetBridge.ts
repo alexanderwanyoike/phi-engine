@@ -10,7 +10,7 @@ function checkedPath(value: unknown, operation: 'preload' | 'isReady' | 'state')
     const canonical = parts.every((part) => part !== '' && part !== '.' && part !== '..');
     const asset =
       value.startsWith('assets/') &&
-      /\/[^/]+\.(glb|gltf|png|jpg|jpeg|wav|ogg|vfx)$/i.test(value) &&
+      /\/[^/]+\.(glb|gltf|png|jpg|jpeg|wav|ogg|vfx|mat)$/i.test(value) &&
       !value.includes('#');
     const prefab = value.startsWith('prefabs/') && /\/[^/]+\.pfb$/.test(value);
     if (
