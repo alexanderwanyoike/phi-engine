@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -14,7 +14,9 @@ mod capture_rpc;
 mod names_file_error;
 mod new_project_error;
 mod package_name;
+mod particle_rpc;
 mod rpc_args;
+mod rpc_params;
 mod rpc_request_error;
 mod screenshot_size;
 mod templates;
@@ -64,7 +66,10 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
-     \tstop-layer <id> <layer> [--crossfade <s>]";
+     \tstop-layer <id> <layer> [--crossfade <s>]\n\
+     \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done]\n\
+     \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
+     \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects";
 
 fn print_usage() {
     eprintln!("{USAGE}");
