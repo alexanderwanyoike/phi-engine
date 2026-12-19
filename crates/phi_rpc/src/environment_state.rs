@@ -13,13 +13,7 @@ pub(crate) struct EnvironmentState {
 
 impl EnvironmentState {
     pub(crate) fn read(world: &World) -> Result<Self, String> {
-        let sky = world
-            .get_resource::<Sky>()
-            .map(|sky| sky.to_file(world))
-            .transpose()
-            .map_err(|error| error.to_string())?
-            .flatten()
-            .unwrap_or(SkyFile::Gradient);
+        let sky = Sky::file_of(world).map_err(|error| error.to_string())?;
         Ok(Self {
             lighting: world
                 .get_resource::<Environment>()

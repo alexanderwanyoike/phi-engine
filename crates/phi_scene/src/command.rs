@@ -710,9 +710,9 @@ pub fn apply_scene_command(
             let environment = world.resource_or_default::<Environment>();
             patch.apply(environment);
             let lighting = *environment;
-            let sky = match world.get_resource::<crate::Sky>() {
-                Some(sky) => sky.to_file(world)?,
-                None => None,
+            let sky = match crate::Sky::file_of(world)? {
+                crate::SkyFile::Gradient => None,
+                file => Some(file),
             };
             Ok(SceneCommandResult::EnvironmentUpdated(Box::new(
                 crate::EnvironmentFile {

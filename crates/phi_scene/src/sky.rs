@@ -164,8 +164,16 @@ impl Sky {
         }
     }
 
+    /// The file form of the `Sky` resource. A world with no `Sky` has the gradient.
+    pub fn file_of(world: &World) -> Result<SkyFile, SceneError> {
+        Ok(match world.get_resource::<Self>() {
+            Some(sky) => sky.to_file(world)?.unwrap_or(SkyFile::Gradient),
+            None => SkyFile::Gradient,
+        })
+    }
+
     /// The file form of the sky. `None` for the gradient.
-    pub fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
+    fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
         let Some(handle) = self.material else {
             return Ok(None);
         };
