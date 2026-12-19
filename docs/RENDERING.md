@@ -860,7 +860,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 **Web.** The web build composes each sky shader with the other game shaders and writes `game/composed/<shader path>.sky.<level>.wgsl` for Full and Standard (see [Web game shaders](#web-game-shaders)). A bad sky shader stops the build with the file and line. The browser reads the `sky` variant of its level, as the desktop composes it. The shaders fixture of the web tests (`tests/web/fixtures/shaders`) has a green test sky. Its screen effect keeps the right half, so a Chrome test compares the sky there with the desktop captures of Full on WebGPU and of Standard on WebGL2.
 
-**Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, as for a mesh material.
+**Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
 
 **Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
 

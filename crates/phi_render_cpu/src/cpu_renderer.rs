@@ -78,7 +78,11 @@ impl CpuRenderer {
             .chain(frame.sky.material);
         for material in files.filter_map(|handle| frame.assets.materials.get(handle)) {
             if !self.reported_materials.contains(material.path()) {
-                tracing::info!("Basic draws {} with its built-in values", material.path());
+                if material.kind() == phi_scene::MaterialKind::Sky {
+                    tracing::info!("Basic draws the gradient for {}", material.path());
+                } else {
+                    tracing::info!("Basic draws {} with its built-in values", material.path());
+                }
                 self.reported_materials.insert(material.path().clone());
             }
         }
