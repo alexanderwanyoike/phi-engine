@@ -52,7 +52,7 @@ impl SkyView {
         }
     }
 
-    /// The main 3D view.
+    /// The view of a 3D camera, the main camera or a texture camera. It has no clip plane.
     pub(crate) fn view(camera: &Camera3DDesc, aspect: f32, frame: &FrameDesc) -> Self {
         let projection = camera.projection(aspect);
         // Only the rotation of the view, so a move of the camera does not change the ray.
