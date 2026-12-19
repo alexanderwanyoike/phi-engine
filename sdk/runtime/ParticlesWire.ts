@@ -35,6 +35,7 @@ export interface SetParticlesWire {
   id: number;
   playing?: boolean;
   tint?: [number, number, number, number];
+  reset?: boolean;
 }
 
 export interface ClearParticlesWire {

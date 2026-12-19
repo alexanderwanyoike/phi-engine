@@ -126,4 +126,12 @@ export class Particles<E extends EffectPath = EffectPath> {
   clear(): void {
     this.bus.clearParticles({ id: this.owner.id });
   }
+
+  /**
+   * Removes the emitter values of this entity, also for emitter names that the effect does not
+   * have. Each emitter has the values of the effect file again. The live particles stay.
+   */
+  reset(): void {
+    this.bus.setParticles({ id: this.owner.id, reset: true });
+  }
 }
