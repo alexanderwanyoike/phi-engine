@@ -344,7 +344,7 @@ fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
 }
 
 #[cfg(test)]
-mod flag_tests {
+mod tests {
     use phi_core::Mat4;
     use phi_render::{LightList, MeshInstanceDesc};
     use phi_scene::{AlphaMode, Material3D, MeshShape3D, MeshSource3D, TextureMapping};
@@ -352,7 +352,7 @@ mod flag_tests {
     use super::MeshInstance3D;
 
     #[test]
-    fn material_flags_pack_alpha_mirror_and_screen_mapping_into_bits_of_x() {
+    fn material_flags_pack_alpha_mirror_screen_mapping_and_unlit_into_bits_of_x() {
         let mesh = MeshInstanceDesc {
             entity: None,
             mesh: MeshSource3D::Shape(MeshShape3D::Cube),
@@ -360,6 +360,7 @@ mod flag_tests {
             material: Material3D {
                 alpha_mode: AlphaMode::Mask,
                 texture_mapping: TextureMapping::Screen,
+                unlit: true,
                 ..Material3D::default()
             },
             not_shadow_caster: false,
@@ -370,6 +371,6 @@ mod flag_tests {
 
         let flags = MeshInstance3D::new(&mesh, &LightList::default(), true).material_flags;
 
-        assert_eq!(flags, [1 | 1 << 2 | 1 << 3, 0, 0, 0]);
+        assert_eq!(flags, [1 | 4 | 8 | 16, 0, 0, 0]);
     }
 }
