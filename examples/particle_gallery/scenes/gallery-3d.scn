@@ -52,6 +52,17 @@
   },
   "entities": [
     {
+      "name": "Gallery",
+      "scripts": [
+        {
+          "component": "SceneSwitch",
+          "props": {
+            "next": "scenes/gallery-2d.scn"
+          }
+        }
+      ]
+    },
+    {
       "name": "Floor",
       "transform3d": {
         "position": [0, 0, 0],

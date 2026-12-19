@@ -6,6 +6,7 @@ declare module "phi-engine/game" {
   interface GameNames {
     actions:
       | "pause"
+      | "switch_scene"
       | "ui_accept"
       | "ui_back"
       | "ui_down"
