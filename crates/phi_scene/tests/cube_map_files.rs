@@ -46,3 +46,60 @@ fn a_small_half_float_cube_loads_with_its_mip_levels() {
         assert_eq!(&level[texels * 8..texels * 8 + 8], half_texel(BLUE));
     }
 }
+
+const SPECULAR: &str = "assets/sky/storm-specular.ktx2";
+const NEEDS_CUBE: &str = "assets/sky/storm-diffuse.ktx2: needs a cube with R16G16B16A16_SFLOAT. \
+                          Export it with -targetFormat R16G16B16A16_SFLOAT.";
+
+fn load_error(path: &str, file: &Ktx2) -> String {
+    match load_cube(path, file) {
+        Ok(_) => panic!("{path} must not load"),
+        Err(error) => error.to_string(),
+    }
+}
+
+#[test]
+fn a_file_with_one_face_is_not_a_cube() {
+    let mut file = Ktx2::cube(4, &[FACES]);
+    file.face_count = 1;
+    file.levels[0].truncate(16 * 8);
+    assert_eq!(load_error(DIFFUSE, &file), NEEDS_CUBE);
+}
+
+#[test]
+fn a_cube_array_is_not_one_cube() {
+    let mut file = Ktx2::cube(4, &[FACES]);
+    file.layer_count = 2;
+    file.levels[0] = file.levels[0].repeat(2);
+    assert_eq!(load_error(DIFFUSE, &file), NEEDS_CUBE);
+}
+
+#[test]
+fn a_cube_with_eight_bit_texels_has_the_wrong_format() {
+    let mut file = Ktx2::cube(4, &[FACES]);
+    file.format = ktx2::Format::R8G8B8A8_UNORM;
+    file.levels[0].truncate(6 * 16 * 4);
+    assert_eq!(load_error(DIFFUSE, &file), NEEDS_CUBE);
+}
+
+#[test]
+fn a_supercompressed_cube_names_the_files_that_phi_reads() {
+    let mut file = Ktx2::cube(4, &[FACES]);
+    file.supercompression_scheme = Some(ktx2::SupercompressionScheme::Zstandard);
+    assert_eq!(
+        load_error(SPECULAR, &file),
+        "assets/sky/storm-specular.ktx2: Phi reads KTX2 files with no supercompression. The glTF \
+         IBL Sampler writes such files."
+    );
+}
+
+#[test]
+fn a_level_with_too_few_bytes_gives_the_level_and_its_size() {
+    let mut file = Ktx2::cube(4, &[FACES, FACES]);
+    file.levels[1].truncate(8);
+    assert_eq!(
+        load_error(DIFFUSE, &file),
+        "assets/sky/storm-diffuse.ktx2: the file is not a valid CubeMap: level 1 has 8 bytes, but \
+         six faces of 2 by 2 texels need 192"
+    );
+}
