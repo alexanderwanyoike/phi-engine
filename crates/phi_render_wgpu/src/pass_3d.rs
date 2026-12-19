@@ -10,7 +10,7 @@ use crate::lighting_bindings::LightingBindings;
 use crate::material_bindings::MaterialBindings;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
-use crate::sky_pass::SkyPass;
+use crate::sky_pass::{SkyPass, SkyViewTarget};
 use crate::{ImageColorSpace, RenderError};
 use phi_core::Entity;
 use phi_render::Msaa;
@@ -433,8 +433,12 @@ impl Pass3D {
         view: ViewDraw<'_>,
     ) {
         if view.sky {
-            self.sky
-                .draw(rpass, view.samples, view.texture, view.forward);
+            let target = if view.texture {
+                SkyViewTarget::Texture
+            } else {
+                SkyViewTarget::Scene
+            };
+            self.sky.draw(rpass, view.samples, target, view.forward);
         }
         let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {
             if let Some(bg) = view.forward {

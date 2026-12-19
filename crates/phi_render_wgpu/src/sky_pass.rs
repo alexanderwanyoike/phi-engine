@@ -20,6 +20,13 @@ pub(crate) struct SkyTargets {
     pub(crate) msaa4_available: bool,
 }
 
+/// The target that a view draws its sky into.
+#[derive(Clone, Copy)]
+pub(crate) enum SkyViewTarget {
+    Scene,
+    Texture,
+}
+
 impl SkyPass {
     pub(crate) fn new(
         device: &wgpu::Device,
@@ -94,13 +101,12 @@ impl SkyPass {
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         samples: Msaa,
-        texture: bool,
+        target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
-        let pipelines = if texture {
-            self.texture_pipelines.as_ref().unwrap_or(&self.pipelines)
-        } else {
-            &self.pipelines
+        let pipelines = match target {
+            SkyViewTarget::Scene => &self.pipelines,
+            SkyViewTarget::Texture => self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
         };
         rpass.set_pipeline(pipelines.for_samples(samples));
         rpass.set_bind_group(0, &self.group, &[]);
