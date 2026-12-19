@@ -5,7 +5,7 @@ use std::path::Path;
 use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::{App, Color};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{Environment, ScenePlugin, Sky};
+use phi_scene::{Environment, GameMaterial, ScenePlugin, Sky};
 use serde_json::json;
 
 const SKY: &str = "assets/materials/space-sky.mat";
@@ -169,9 +169,65 @@ fn the_state_of_the_engine_has_the_environment() {
 
     let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
 
+    let mut expected = serde_json::to_value(Environment::default()).unwrap();
+    expected["sky"] = json!("gradient");
+    expected["sky_state"] = json!(null);
+    assert_eq!(state["environment"], expected);
+}
+
+#[test]
+fn the_state_of_the_engine_has_the_sky_and_its_load_state() {
+    let (mut app, mut rpc) = game_with_materials();
+    let sky = json!({ "material": SKY, "params": { "starDensity": 1.4 } });
+    rpc.dispatch(&mut app, "render.environment", json!({ "sky": sky }))
+        .unwrap();
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    assert_eq!(state["environment"]["sky"], sky);
     assert_eq!(
-        state["environment"],
-        serde_json::to_value(Environment::default()).unwrap()
+        state["environment"]["sky_state"],
+        json!({ "state": "ready" })
+    );
+
+    let missing = "assets/materials/missing-sky.mat";
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let material = server.load::<GameMaterial>(missing).unwrap();
+    let _ = server.wait_ready(
+        &[AssetPath::new(missing).unwrap()],
+        std::time::Duration::from_secs(2),
+    );
+    app.insert_resource(Sky {
+        material: Some(material),
+        ..Sky::default()
+    });
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    let sky_state = &state["environment"]["sky_state"];
+    assert_eq!(sky_state["state"], "failed", "{sky_state}");
+    assert!(
+        sky_state["error"].as_str().unwrap().contains(missing),
+        "{sky_state}"
+    );
+}
+
+#[test]
+fn the_state_of_the_engine_gives_a_sky_that_still_loads() {
+    let (mut app, mut rpc) = game_with_materials();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([AssetPath::new(SKY).unwrap()]);
+    let material = server.load::<GameMaterial>(SKY).unwrap();
+    app.insert_resource(Sky {
+        material: Some(material),
+        ..Sky::default()
+    });
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    assert_eq!(
+        state["environment"]["sky_state"],
+        json!({ "state": "loading" })
     );
 }
 
