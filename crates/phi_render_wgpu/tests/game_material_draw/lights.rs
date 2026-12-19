@@ -185,3 +185,42 @@ fn a_game_light_hook_receives_shadow_separately_from_attenuation() {
         );
     }
 }
+
+#[test]
+fn a_game_light_hook_is_not_called_on_an_unlit_mesh() {
+    const RED: &str = r#"
+import phi::material::hooks::{LightInput, LightOutput};
+
+fn light(input: LightInput) -> LightOutput {
+    return LightOutput(vec3<f32>(4.0, 0.0, 0.0), vec3<f32>(0.0));
+}
+"#;
+    let mut lit = FrameDesc::extract(&world(RED));
+    lit.sun.intensity = 1.0;
+    for mesh in &mut lit.meshes {
+        mesh.material.albedo = Color::rgb(0.0, 0.3, 0.0);
+        mesh.material.emissive_strength = 0.0;
+    }
+    let mut unlit = lit.clone();
+    for mesh in &mut unlit.meshes {
+        mesh.material.unlit = true;
+    }
+    let mut builtin = unlit.clone();
+    for mesh in &mut builtin.meshes {
+        mesh.material.file = None;
+    }
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let red = renderer.render_to_rgba8(&lit, None).unwrap();
+        let actual = renderer.render_to_rgba8(&unlit, None).unwrap();
+        let expected = renderer.render_to_rgba8(&builtin, None).unwrap();
+        assert_ne!(
+            red, expected,
+            "{level:?}: the red light hook changes no pixel"
+        );
+        assert_eq!(
+            actual, expected,
+            "{level:?}: the unlit mesh called the light hook"
+        );
+    }
+}

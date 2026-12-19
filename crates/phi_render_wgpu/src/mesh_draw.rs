@@ -66,6 +66,13 @@ pub(crate) struct MeshDrawRange {
     pub(crate) depth: f32,
 }
 
+/// Bits of `material_flags[0]`. docs/RENDERING.md gives the layout and the reason for it.
+const ALPHA_MASK: u32 = 1;
+const ALPHA_BLEND: u32 = 2;
+const MIRRORED_FLAG: u32 = 1 << 2;
+const SCREEN_MAPPING_FLAG: u32 = 1 << 3;
+const UNLIT_FLAG: u32 = 1 << 4;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct MeshInstance3D {
@@ -99,11 +106,17 @@ impl MeshInstance3D {
             material_flags: [
                 match material.alpha_mode {
                     AlphaMode::Opaque => 0,
-                    AlphaMode::Mask => 1,
-                    AlphaMode::Blend => 2,
-                },
-                u32::from(mirrored),
-                u32::from(material.texture_mapping == TextureMapping::Screen),
+                    AlphaMode::Mask => ALPHA_MASK,
+                    AlphaMode::Blend => ALPHA_BLEND,
+                } | if mirrored { MIRRORED_FLAG } else { 0 }
+                    | if material.texture_mapping == TextureMapping::Screen {
+                        SCREEN_MAPPING_FLAG
+                    } else {
+                        0
+                    }
+                    | if material.unlit { UNLIT_FLAG } else { 0 },
+                0,
+                0,
                 lights.indices().len() as u32,
             ],
         }
@@ -329,4 +342,36 @@ fn packed_light_indices(light_list: &LightList) -> [u32; LIGHT_INDEX_WORDS] {
         words[i / 4] |= u32::from(index) << ((i % 4) * 8);
     }
     words
+}
+
+#[cfg(test)]
+mod tests {
+    use phi_core::Mat4;
+    use phi_render::{LightList, MeshInstanceDesc};
+    use phi_scene::{AlphaMode, Material3D, MeshShape3D, MeshSource3D, TextureMapping};
+
+    use super::MeshInstance3D;
+
+    #[test]
+    fn material_flags_pack_alpha_mirror_screen_mapping_and_unlit_into_bits_of_x() {
+        let mesh = MeshInstanceDesc {
+            entity: None,
+            mesh: MeshSource3D::Shape(MeshShape3D::Cube),
+            transform: Mat4::IDENTITY,
+            material: Material3D {
+                alpha_mode: AlphaMode::Mask,
+                texture_mapping: TextureMapping::Screen,
+                unlit: true,
+                ..Material3D::default()
+            },
+            not_shadow_caster: false,
+            not_shadow_receiver: false,
+            skin: None,
+            layer_bit: 1,
+        };
+
+        let flags = MeshInstance3D::new(&mesh, &LightList::default(), true).material_flags;
+
+        assert_eq!(flags, [1 | 4 | 8 | 16, 0, 0, 0]);
+    }
 }

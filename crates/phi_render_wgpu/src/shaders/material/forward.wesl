@@ -6,7 +6,7 @@ import super::super::view::{scene, fog_amount};
 import super::mesh::{InstanceIn, VertexOut, mesh_vertex};
 import super::hooks::{Surface, SurfaceInput, LightInput, F_Schlick_vec};
 import super::builtin_hooks::{hook_surface, hook_light};
-import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, material_uv, alpha, face_normal};
+import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, material_uv, alpha, face_normal, is_unlit};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -72,6 +72,10 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
         Surface(base, emissive, normal, clamp(in.pbr.x, 0.0, 1.0), clamp(in.pbr.y, 0.06, 1.0)),
     ));
     let coverage = alpha(in, surface.albedo.a);
+    // Bevy 0.18.1 StandardMaterial::unlit (MIT or Apache 2.0).
+    if is_unlit(in) {
+        return fogged_scene_color(in, surface.albedo.rgb + surface.emissive, coverage);
+    }
     let n = surface.normal;
     let metallic = surface.metallic;
     let roughness = surface.roughness;
@@ -151,7 +155,10 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     @if(!full_level)
     var color = ambient_diffuse + ambient_spec + sky_light + lo + surface.emissive;
 
-    color = mix(color, scene.fog_color.rgb, fog_amount(in.world_pos));
+    return fogged_scene_color(in, color, coverage);
+}
 
-    return scene_color(max(color, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
+fn fogged_scene_color(in: VertexOut, color: vec3<f32>, coverage: f32) -> vec4<f32> {
+    let fogged = mix(color, scene.fog_color.rgb, fog_amount(in.world_pos));
+    return scene_color(max(fogged, vec3<f32>(0.0)), coverage, in.clip_pos.xy);
 }

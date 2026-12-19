@@ -37,7 +37,7 @@ A scene file gives either a built-in `shape` or a glTF `mesh` path on a `mesh3d`
 
 Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0, smooth normal, tangent and colour. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
 
-Mesh preparation for the GPU calculates smooth normals when it makes the vertex buffer. The built-in shapes use the same calculation. Sphere poles and closed rings use exact shared positions. It adds face normals for each exact position with weights equal to the corner angles, then makes each sum a unit normal. Positive and negative zero give the same position. If a group has no direction, it uses the first vertex normal or the positive Y axis. The original vertex normals do not change. The two octahedral coordinates of the smooth normal share location 11 with UV0. Location 10 holds the linear RGBA vertex colour. The [glTF colour attribute](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes) supplies the colour. A mesh with no colour attribute gets white. The instance flags at location 13 hold the alpha mode, mirror flag, screen mapping flag and light count. This layout fits the 16 attributes of WebGL2, including the two skin attributes.
+Mesh preparation for the GPU calculates smooth normals when it makes the vertex buffer. The built-in shapes use the same calculation. Sphere poles and closed rings use exact shared positions. It adds face normals for each exact position with weights equal to the corner angles, then makes each sum a unit normal. Positive and negative zero give the same position. If a group has no direction, it uses the first vertex normal or the positive Y axis. The original vertex normals do not change. The two octahedral coordinates of the smooth normal share location 11 with UV0. Location 10 holds the linear RGBA vertex colour. The [glTF colour attribute](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes) supplies the colour. A mesh with no colour attribute gets white. The instance flags at location 13 are four words. The first word holds the alpha mode in bits 0 and 1, the mirror flag in bit 2, the screen mapping flag in bit 3 and the unlit flag in bit 4. The second and third words are zero. The fourth word holds the light count. This layout fits the 16 attributes of WebGL2, including the two skin attributes, so a new material flag goes into a free bit of the first word.
 
 Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of a rigid mesh. A mesh that is not ready does not draw.
 
@@ -234,15 +234,15 @@ Use a named texture in either material map. For example, these fields on a cube 
     "emissive": {"r": 1, "g": 1, "b": 1, "a": 1},
     "emissive_strength": 1,
     "emissive_texture": {"render_texture": "portal-view"},
-    "texture_mapping": "screen"
+    "texture_mapping": "screen",
+    "unlit": true
   }
 }
 ```
 
 The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh. Use `screen` to sample both maps at the fragment pixel position divided by the size of the view that draws the mesh. The texture and the view can have different sizes. Render textures use a linear filter and clamp at the edges.
 
-**Tech Debt.** A portal with a black base and an emissive render texture still reflects ambient light and sky light.
-Use an unlit game shader when a portal must show only the camera view.
+With `"unlit": true`, the portal shows only the camera view, with no ambient light or sky light. See [Unlit surfaces](#unlit-surfaces).
 
 A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
 
@@ -300,7 +300,7 @@ The default file name is `<texture name>.png` for a texture and `viewport.png` f
 
 ### Browser portal test
 
-The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
+The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The script also makes the portal disk unlit. The five feed and frame meshes are unlit too. The scene has bright ambient light, so a lit disk misses each expected colour by more than 40. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
 
 ## Particles on Full and Standard
 
@@ -486,7 +486,7 @@ Force Basic with `phi run <project> --render-level basic` or the `level = "basic
 
 The Basic browser build contains the same CPU renderer and no `wgpu`. It presents RGBA pixels with `putImageData` on the canvas 2D context. The browser uses the same game lifecycle, input and interface as the GPU builds.
 
-The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point and spot lights, and ambient light from the environment. Emissive materials light up independently of those lights. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
+The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point and spot lights, and ambient light from the environment. Emissive materials light up independently of those lights. An unlit material gives its base colour plus its emissive colour, then fog. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
 
 The rasterizer starts from the Phi CPU renderer spike. Interpolation of world position and normals for each pixel lets a small point light reach the middle of a large triangle without subdividing the mesh.
 
@@ -566,6 +566,15 @@ Cargo composes `material/forward.wesl` and `material/depth.wesl` for Full and St
 - The shadow and AO passes do not call the surface hook. The AO pass still tests the base colour map and alpha cutoff.
 
 The built-in material uses these templates on both GPU levels. Basic keeps its existing CPU material.
+
+### Unlit surfaces
+
+A mesh material with `"unlit": true` shows only its own colours. The default is `false`, and export leaves the field out when it is `false`. The design and the flag come from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/pbr_material.rs) `StandardMaterial::unlit`.
+
+- **Full and Standard.** The vertex and surface hooks run. After the alpha step, the forward pass gives the albedo of the surface plus its emissive colour, then applies fog. It samples no shadow, uses no sun, local, ambient or sky light, and calls no light hook. The flag is bit 4 of the instance flags, so an unlit mesh needs no new pipeline.
+- **Shadows.** An unlit mesh still casts a shadow, unless it has `not_shadow_caster`.
+- **Basic.** The CPU material gives the base colour plus the emissive colour, then applies fog.
+- **glTF.** A material with the `KHR_materials_unlit` extension loads as unlit, and the loader gives no warning for the extension.
 
 ### Game surface shaders on the desktop
 

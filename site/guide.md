@@ -173,14 +173,15 @@ Use the `portal-view` texture from the project settings above. Add a texture cam
         "emissive": { "r": 1, "g": 1, "b": 1, "a": 1 },
         "emissive_strength": 1,
         "emissive_texture": { "render_texture": "portal-view" },
-        "texture_mapping": "screen"
+        "texture_mapping": "screen",
+        "unlit": true
       }
     }
   }
 ]
 ```
 
-The camera draws down its local negative Z axis. Move it to the destination. The layer mask hides the portal surface from its own camera. Screen mapping makes the view match the main camera's screen coordinates. For a fixed display, use mesh mapping instead.
+The camera draws down its local negative Z axis. Move it to the destination. The layer mask hides the portal surface from its own camera. Screen mapping makes the view match the main camera's screen coordinates. For a fixed display, use mesh mapping instead. The unlit flag shows only the camera view, with no scene light on the surface.
 
 A moving portal must turn and move its texture camera with the main camera. Set its clip plane at the far portal to hide objects behind that plane. The [portal script](https://github.com/alexanderwanyoike/phi-engine/blob/dev/tests/web/fixtures/portal/scripts/index.ts) shows the camera transform and the clip plane.
 
