@@ -779,6 +779,45 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 }
 ```
 
+### The sky hook
+
+`shaders/sky.wesl` is the module `phi::sky`. It gives `SkyInput`, the gradient hook `default_sky` and `panorama_uv`. The fields of `SkyInput` follow the sky shaders of Godot 4.
+
+| Field | What it holds |
+| :--- | :--- |
+| `ray` | The unit world direction from the camera |
+| `screen` | 0 to 1 from the top left of the view, or the position on a face of the sky light cube |
+| `camera_position` | The world position of the camera |
+| `world_xy` | 2D only: the world x and y of the pixel. 0 in 3D |
+| `time` | The game time in seconds. 0 in the light pass |
+| `sun_direction` | The unit direction to the sun |
+| `sun_color` | The linear sun colour times the sun intensity |
+| `zenith`, `horizon`, `horizon_glow` | The sky colours of the `Environment` |
+| `light_pass` | True when the sky draws into the sky light cube |
+
+`default_sky` mixes by `ray.y` in the light pass and by `screen.y` in a view. Each branch does the same float operations on the same inputs as the sky shaders before the hook, so the pixels do not change. `panorama_uv(ray)` gives the panorama coordinates of the `PanoramaSkyMaterial` of Godot: `u` turns from -Z to +X and goes from 0 to 1, and `v` goes from 0 straight up to 1 straight down.
+
+The template `shaders/material/sky.wesl` calls `hook_sky` of the built-in shim `material/sky_hook.wesl`, which calls `default_sky`. `build.rs` compiles it into `sky-full.wgsl` and `sky-standard.wgsl`.
+
+- `vs_sky` draws one full-screen triangle at depth 0.9999.
+- `fs_sky` makes the `SkyInput` of a view and returns `scene_color(color, 1.0, position)`, so Full keeps HDR for the bloom and Standard tone maps.
+- `fs_sky_light` makes the `SkyInput` of a cube face and returns `max(color, 0) / scale`.
+
+Each view and each cube face has its own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use.
+
+| View | Uniform | Pass and depth |
+| :--- | :--- | :--- |
+| Main 3D | one `SkyView` in `SkyPass` | the 3D scene pass, `LessEqual`, no depth write |
+| 3D texture view with `clear: "sky"` | the `SkyView` of the main view for now | the texture pipelines |
+| Each face of the sky light cube | six `SkyView` buffers in `SkyLight` | `fs_sky_light`, no depth |
+
+| Group | A view | A cube face |
+| :--- | :--- | :--- |
+| 0 | The `SkyView` of the view | The `SkyView` of the face |
+| 1 | Standard: the tone map group. Full: none | None |
+
+`SkyLight` writes its six face views only when the sky colours change and the sky light intensity is above 0. A test draws the old sky shaders, kept as test fixtures in `shaders/test_fixtures`, and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
+
 ## Scene Environment
 
 The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
@@ -809,7 +848,7 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 }
 ```
 
-- **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
+- **Sky**: the gradient hook `default_sky` of `phi::sky` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height. See [The sky hook](#the-sky-hook).
 - **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
 - **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
 - **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
@@ -821,7 +860,7 @@ flowchart LR
     R[render.environment and SetEnvironment] --> E
     E --> X[Extract step]
     X --> D[Environment in FrameDesc]
-    D --> SKY[sky3d.wesl: sky and glow]
+    D --> SKY[SkyPass: sky hook, sky and glow]
     D --> IBL[Procedural sky cubes]
     IBL --> PBR[material/forward.wesl: indirect light and fog]
     D --> PBR
