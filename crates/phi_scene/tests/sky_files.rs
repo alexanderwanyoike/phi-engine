@@ -4,7 +4,8 @@ use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
 use phi_scene::{
     export_scene, load_scene_into_world, GameMaterial, GameMaterialLoader, MaterialFile,
-    MaterialKind, MaterialShaderUse, SceneDocument, SceneError, ScenePlugin, ScenePrepareError,
+    MaterialKind, MaterialShaderUse, PrefabLibrary, SceneDocument, SceneError, ScenePlugin,
+    ScenePrepareError,
 };
 use serde_json::{json, Value};
 
@@ -174,5 +175,29 @@ fn a_mesh_material_as_the_sky_gives_an_error_with_its_path() {
         )),
         "{error}"
     );
+    assert!(app.world.is_alive(old));
+}
+
+#[test]
+fn the_scene_load_waits_for_the_sky_material_and_its_images() {
+    const STARS: &str = "assets/images/stars.png";
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "environment": {"sky": {"material": SKY, "params": {"stars": STARS}}}
+    }))
+    .unwrap();
+    assert_eq!(
+        scene.asset_paths(&PrefabLibrary::default()).unwrap(),
+        [SKY, STARS]
+            .into_iter()
+            .map(|path| AssetPath::new(path).unwrap())
+            .collect()
+    );
+    let mut app = app(reader(&sky_material()));
+    let old = app.world.spawn();
+    assert!(matches!(
+        load_scene_into_world(&mut app.world, &scene),
+        Err(ScenePrepareError::Assets(SceneError::AssetNotReady(_)))
+    ));
     assert!(app.world.is_alive(old));
 }
