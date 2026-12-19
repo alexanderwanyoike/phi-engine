@@ -23,13 +23,12 @@ const skyPoints = [
 
 /** Whether the game canvas has a context of the kind. */
 const hasContext = (page: Page, kind: string): Promise<boolean> =>
-  page.locator('canvas').evaluate((canvas: HTMLCanvasElement, contextKind) => {
-    const getContext = Reflect.get(canvas, 'getContext') as (
-      this: HTMLCanvasElement,
-      kind: string,
-    ) => unknown;
-    return getContext.call(canvas, contextKind) !== null;
-  }, kind);
+  page
+    .locator('canvas')
+    .evaluate(
+      (canvas: HTMLCanvasElement, contextKind) => canvas.getContext(contextKind) !== null,
+      kind,
+    );
 
 /** Compares the sky of the canvas with the desktop capture of the same level. */
 const expectDesktopSky = async (page: Page, reference: string, level: string): Promise<void> => {
