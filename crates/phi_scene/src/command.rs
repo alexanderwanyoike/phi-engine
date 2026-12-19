@@ -11,10 +11,11 @@ use crate::components::{
 };
 use crate::{
     animation_command, animation_layer_command, collider_command, despawn_tree,
-    invertible_parent_transform_3d, set_parent, set_world_position_2d, set_world_position_3d,
-    spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D, BodyImpulses3D,
-    BodyKind, Collider2D, Collider3D, Environment, EnvironmentPatch, KeepTransform, PhysicsFields,
-    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetSpotLightArgs,
+    invertible_parent_transform_3d, particles_command, set_parent, set_world_position_2d,
+    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
+    BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
+    EnvironmentPatch, KeepTransform, PhysicsFields, PlayAnimationArgs, ScenePhysicsError,
+    SetAnimationLayerArgs, SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs,
     ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
 };
 
@@ -177,6 +178,12 @@ pub enum SceneCommand {
     PlayAnimation(PlayAnimationArgs),
     SetAnimationLayer(SetAnimationLayerArgs),
     StopAnimation(StopAnimationArgs),
+    SetParticles(SetParticlesArgs),
+    ClearParticles {
+        id: u64,
+    },
+    SetParticleEmitter(Box<SetParticleEmitterArgs>),
+    BurstParticles(BurstParticlesArgs),
     SpawnEntity(SpawnEntityArgs),
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
@@ -274,12 +281,16 @@ pub enum SceneError {
     AmbiguousExportBone { model: String, bone: String },
     #[error(transparent)]
     Animation(#[from] AnimationError),
+    #[error(transparent)]
+    Particles(#[from] crate::ParticlesError),
     #[error("the world has no asset store for mesh {0}")]
     MeshAssetStore(String),
     #[error("the world has no asset store for material {0}")]
     MaterialAssetStore(String),
     #[error("the world has no path for material handle {0}")]
     UnknownMaterialHandle(u32),
+    #[error("the world has no asset store for image {0}")]
+    ImageAssetStore(String),
     #[error("the world has no asset store for effect {0}")]
     EffectAssetStore(String),
     #[error("the world has no path for effect handle {0}")]
@@ -370,6 +381,10 @@ pub fn apply_scene_command(
         SceneCommand::PlayAnimation(args) => animation_command::play(world, args),
         SceneCommand::SetAnimationLayer(args) => animation_layer_command::set_layer(world, args),
         SceneCommand::StopAnimation(args) => animation_layer_command::stop(world, args),
+        SceneCommand::SetParticles(args) => particles_command::set(world, args),
+        SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
+        SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),
+        SceneCommand::BurstParticles(args) => particles_command::burst(world, args),
         SceneCommand::SetCollider2D { id, collider } => {
             collider_command::set_collider(world, id, collider, |node, collider| {
                 node.collider2d = collider

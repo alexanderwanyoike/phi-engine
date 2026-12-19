@@ -1,7 +1,9 @@
+use serde::Serialize;
+
 use crate::EmitterStatus;
 
 /// The state of the `Particles` of an entity after the last step. `phi_particles` writes it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ParticlesState {
     pub playing: bool,
     /// No emitter can spawn again and no particle lives.

@@ -45,6 +45,10 @@ impl EmitterState {
         &self.desc
     }
 
+    pub(crate) fn set_desc(&mut self, desc: EmitterDesc) {
+        self.desc = desc;
+    }
+
     pub fn store(&self) -> &ParticleStore {
         &self.store
     }
