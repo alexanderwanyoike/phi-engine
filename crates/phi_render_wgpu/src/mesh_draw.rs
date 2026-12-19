@@ -70,6 +70,7 @@ pub(crate) struct MeshDrawRange {
 /// new material flags go into bits of this word.
 const MIRRORED_FLAG: u32 = 1 << 2;
 const SCREEN_MAPPING_FLAG: u32 = 1 << 3;
+const UNLIT_FLAG: u32 = 1 << 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -111,7 +112,8 @@ impl MeshInstance3D {
                         SCREEN_MAPPING_FLAG
                     } else {
                         0
-                    },
+                    }
+                    | if material.unlit { UNLIT_FLAG } else { 0 },
                 0,
                 0,
                 lights.indices().len() as u32,

@@ -10,6 +10,7 @@ import super::mesh::VertexOut;
 const ALPHA_MODE_BITS: u32 = 3u;
 const MIRRORED_FLAG: u32 = 4u;
 const SCREEN_MAPPING_FLAG: u32 = 8u;
+const UNLIT_FLAG: u32 = 16u;
 
 fn face_normal(in: VertexOut, front_facing: bool) -> vec3<f32> {
     let normal = normalize(in.world_normal);
@@ -22,6 +23,10 @@ fn alpha(in: VertexOut, base_alpha: f32) -> f32 {
         discard;
     }
     return select(1.0, clamp(base_alpha, 0.0, 1.0), alpha_mode == 2u);
+}
+
+fn is_unlit(in: VertexOut) -> bool {
+    return (in.material_flags.x & UNLIT_FLAG) != 0u;
 }
 
 // Bevy 0.20.0 screen_space_texture_material.wesl (MIT or Apache 2.0).
