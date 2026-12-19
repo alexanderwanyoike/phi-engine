@@ -673,6 +673,24 @@ pub fn soft_floor_puffs_with_sprite() -> FrameDesc {
     scene.frame(1)
 }
 
+/// One soft puff in the sky with no mesh, so the frame has no opaque depth.
+pub fn soft_puff_without_meshes() -> FrameDesc {
+    let soft = "assets/effects/soft.vfx";
+    let mut scene = ParticleScene::new(&[(soft, floor_puff(2.5))]);
+    let meshes: Vec<Entity> = scene
+        .app
+        .world
+        .query::<Mesh3D>()
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    for mesh in meshes {
+        scene.app.world.despawn(mesh);
+    }
+    scene.effect(soft, Transform3D::from_xyz(0.0, 0.8, 0.0));
+    scene.frame(1)
+}
+
 fn soft_floor_scene() -> ParticleScene {
     let hard = "assets/effects/hard.vfx";
     let soft = "assets/effects/soft.vfx";

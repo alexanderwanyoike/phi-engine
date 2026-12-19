@@ -301,7 +301,7 @@ The portal fixture in `tests/web/fixtures/portal` uses a script to move the text
 
 ## Particles on Full and Standard
 
-The extract step moves the `ParticleDraws` of the last simulation step into `FrameDesc.particles`, a `ParticleFrame`, with no copy. The frame also has the view layer bit of the entity of each draw, and `soft_effects`. `soft_effects` has the sorted paths of the loaded effects that an entity uses and that have an emitter with a `soft_distance` above 0. A capture between two steps copies the particles of the last frame.
+The extract step moves the `ParticleDraws` of the last simulation step into `FrameDesc.particles`, a `ParticleFrame`, with no copy. The frame also has the view layer bit of the entity of each draw, and `soft_effects`. `soft_effects` is true when an entity uses a loaded effect with an emitter that has a `soft_distance` above 0. `soft_effect_paths` has the sorted paths of those effects, only when the frame asks for MSAA, for the Standard warning. A capture between two steps copies the particles of the last frame.
 
 `ParticlePass` (`crates/phi_render_wgpu/src/particle_pass.rs`) draws the particles. It writes all instances of the frame into one vertex buffer that grows to the next power of two. Each emitter is one instanced draw of 6 vertices over its instance range, as in [bevy_firework 0.10.0](https://github.com/mbrea-c/bevy_firework/blob/v0.10.0/src/render.rs) (MIT or Apache 2.0). The vertex layout is the 4 `Float32x4` values of `ParticleInstance`.
 

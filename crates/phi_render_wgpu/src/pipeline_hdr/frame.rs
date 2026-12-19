@@ -59,11 +59,11 @@ impl HdrPipeline {
         let soft_edges = soft_edges(
             self.target_config.level,
             samples,
-            !frame.particles.soft_effects.is_empty(),
+            frame.particles.soft_effects,
         );
         if standard && samples != Msaa::Off {
             self.particles
-                .warn_hard_edges(&frame.particles.soft_effects);
+                .warn_hard_edges(&frame.particles.soft_effect_paths);
         }
         let prepass = prepass || soft_edges == SoftEdges::InScenePass;
         let sample_depth = sample_depth || soft_edges == SoftEdges::SoftPass;
@@ -172,7 +172,8 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let main_3d = !frame.meshes.is_empty() || !particles.main.is_empty();
+        let main_3d =
+            !frame.meshes.is_empty() || !particles.main.is_empty() || !particles.soft.is_empty();
         let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
