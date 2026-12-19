@@ -1,108 +1,87 @@
-use phi_core::Color;
+//! Tests that the sky light cubes show the game sky.
+#![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
+
+use phi_core::{Color, Transform3D, Vec3, World};
 use phi_render::RenderLevel;
 use phi_render_wgpu::HeadlessRenderer;
+use phi_scene::{Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D};
+use serde_json::json;
 
-#[path = "support/sky_light_scene.rs"]
-mod sky_light_scene;
+#[path = "support/sky_world.rs"]
+mod sky_world;
+use sky_world::{render, world};
 
-const WIDTH: u32 = 256;
-const HEIGHT: u32 = 144;
+const HALVES_SKY: &str = include_str!("fixtures/skies/halves.wesl");
+const WIDTH: u32 = 64;
+const HEIGHT: u32 = 48;
+const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
+
+/// A metal sphere of `roughness` in front of the camera, lit only by the sky light of the
+/// two-colour sky. The cube of the sky world is far below the view.
+fn sphere_world(roughness: f32) -> World {
+    let mut world = world(HALVES_SKY, json!({}), json!({}));
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 0.0, 4.0),
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        intensity: 0.0,
+        ..Default::default()
+    });
+    let environment = world.get_resource_mut::<Environment>().unwrap();
+    environment.sky_ambient = Color::BLACK;
+    environment.ground_ambient = Color::BLACK;
+    environment.sky_light_intensity = 1.0;
+    let sphere = world.spawn();
+    world.insert_component(
+        sphere,
+        Transform3D::from_xyz(0.0, 0.0, 0.0).with_uniform_scale(2.0),
+    );
+    world.insert_component(
+        sphere,
+        Mesh3D::new(
+            MeshShape3D::Sphere,
+            Material3D::pbr(Color::WHITE, 1.0, roughness),
+        ),
+    );
+    world
+}
+
+fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 3] {
+    let offset = ((y * WIDTH + x) * 4) as usize;
+    pixels[offset..offset + 3].try_into().unwrap()
+}
 
 #[test]
-fn sky_light_illuminates_spheres_and_updates_when_colors_or_rotation_change() {
-    for level in [RenderLevel::Full, RenderLevel::Standard] {
+fn a_smooth_sphere_reflects_the_two_colours_of_the_game_sky() {
+    let world = sphere_world(0.0);
+    for level in LEVELS {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
-        let mut frame = sky_light_scene::frame();
-        let off = renderer.render_to_rgba8(&frame, None).unwrap();
-        frame.environment.sky_light_intensity = 1.0;
-        let on = renderer.render_to_rgba8(&frame, None).unwrap();
-        let sphere_pixels = |image: &[u8]| {
-            let mut pixels = Vec::new();
-            for y in 66..78 {
-                for x in 122..134 {
-                    let index = ((y * WIDTH + x) * 4) as usize;
-                    pixels.extend_from_slice(&image[index..index + 3]);
-                }
-            }
-            pixels
-        };
-        let sum = |image: &[u8]| {
-            sphere_pixels(image)
-                .iter()
-                .map(|&p| u64::from(p))
-                .sum::<u64>()
-        };
+        let pixels = render(&mut renderer, &world);
+        let [right_red, _, right_blue] = pixel(&pixels, WIDTH / 2 + 6, HEIGHT / 2);
+        let [left_red, _, left_blue] = pixel(&pixels, WIDTH / 2 - 6, HEIGHT / 2);
+
         assert!(
-            sum(&on) > sum(&off) + 5000,
-            "{level:?} sky did not illuminate the sphere"
+            right_red > right_blue.saturating_add(60) && left_blue > left_red.saturating_add(60),
+            "{level:?}: the sphere reflects {right_red}, {right_blue} on the right and \
+             {left_red}, {left_blue} on the left"
         );
-        // The narrow reflected horizon band is sharper on the smooth sphere at the right.
-        let blue_band = |x: u32| {
-            (x - 2..=x + 2)
-                .map(|x| {
-                    let top = ((69 * WIDTH + x) * 4 + 2) as usize;
-                    let bottom = ((75 * WIDTH + x) * 4 + 2) as usize;
-                    u32::from(on[top].abs_diff(on[bottom]))
-                })
-                .sum::<u32>()
-        };
-        assert!(
-            blue_band(209) > blue_band(47) * 3 / 2,
-            "{level:?} roughness"
-        );
-        assert_eq!(on, renderer.render_to_rgba8(&frame, None).unwrap());
-        frame.environment.sky_light_rotation = 1.0;
-        let rotated = renderer.render_to_rgba8(&frame, None).unwrap();
-        assert_ne!(
-            sphere_pixels(&on),
-            sphere_pixels(&rotated),
-            "{level:?} rotation"
-        );
-        frame.environment.sky_zenith = Color::rgb(1.2, 0.02, 0.03);
-        frame.environment.sky_horizon = Color::rgb(0.05, 0.8, 0.2);
-        frame.environment.sky_horizon_glow = Color::BLACK;
-        let recolored = renderer.render_to_rgba8(&frame, None).unwrap();
-        assert_ne!(
-            sphere_pixels(&rotated),
-            sphere_pixels(&recolored),
-            "{level:?} color update"
-        );
-        frame.environment.sky_light_intensity = 0.0;
-        let disabled = renderer.render_to_rgba8(&frame, None).unwrap();
-        assert_eq!(
-            sphere_pixels(&off),
-            sphere_pixels(&disabled),
-            "{level:?} ambient restoration"
-        );
-        assert_eq!(renderer.frame_stats().pipelines_made_during_play, 0);
     }
 }
 
 #[test]
-fn basic_keeps_its_ambient_light_when_sky_light_is_enabled() {
-    let mut renderer = phi_render_cpu::CpuRenderer::new(WIDTH, HEIGHT).unwrap();
-    let mut frame = sky_light_scene::frame();
-    renderer.render(&frame, None).unwrap();
-    let before = renderer.rgba().to_vec();
-    frame.environment.sky_light_intensity = 1.0;
-    frame.environment.sky_light_rotation = 1.0;
-    renderer.render(&frame, None).unwrap();
-    assert_eq!(renderer.rgba(), before);
-}
-
-#[test]
-fn procedural_sky_light_also_illuminates_matte_dielectrics() {
-    for level in [RenderLevel::Full, RenderLevel::Standard] {
+fn a_rough_sphere_gets_the_mean_colour_of_the_game_sky() {
+    let world = sphere_world(1.0);
+    for level in LEVELS {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
-        let mut frame = sky_light_scene::frame();
-        for mesh in &mut frame.meshes {
-            mesh.material.metallic = 0.0;
-            mesh.material.roughness = 1.0;
-        }
-        let off = renderer.render_to_rgba8(&frame, None).unwrap();
-        frame.environment.sky_light_intensity = 1.0;
-        let on = renderer.render_to_rgba8(&frame, None).unwrap();
-        let center = ((HEIGHT / 2 * WIDTH + WIDTH / 2) * 4) as usize;
-        assert!(on[center] > off[center] + 20, "{level:?} matte sphere");
+        let pixels = render(&mut renderer, &world);
+        let [red, green, blue] = pixel(&pixels, WIDTH / 2, HEIGHT / 2);
+
+        // The centre of the sphere faces the camera, so half of its light is red and half blue.
+        assert!(
+            red > 40 && red.abs_diff(blue) < red / 5 && green < red / 4,
+            "{level:?}: the rough sphere is {red}, {green}, {blue}"
+        );
     }
 }

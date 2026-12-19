@@ -45,6 +45,22 @@ impl SkyParams {
         self.gpu.as_ref().err()
     }
 
+    /// The asset versions of the param images, in the order of the texture slots.
+    pub(super) fn image_versions(&self, frame: &FrameDesc) -> Vec<Option<u32>> {
+        let Ok(gpu) = &self.gpu else {
+            return Vec::new();
+        };
+        gpu.packed
+            .textures
+            .iter()
+            .flatten()
+            .filter_map(|link| match link {
+                TextureLink::Image(handle) => Some(frame.assets.images.version(*handle)),
+                _ => None,
+            })
+            .collect()
+    }
+
     pub(super) fn matches(&self, frame: &FrameDesc) -> bool {
         Arc::ptr_eq(&self.values, &frame.sky.params) && self.targets == frame.render_textures
     }
