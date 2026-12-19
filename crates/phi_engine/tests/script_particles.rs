@@ -8,7 +8,9 @@ use phi_particles::ParticleWorld;
 #[cfg(feature = "live_tools")]
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{ParticleEffect, Particles};
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(feature = "live_tools")]
+use serde_json::Value;
 
 use script_particles_game::*;
 
