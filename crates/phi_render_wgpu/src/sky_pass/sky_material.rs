@@ -190,7 +190,6 @@ impl SkyMaterialPipelines {
         })
     }
 
-    /// `base` with the state of the game sky material.
     pub(super) fn states(&self, base: MaterialStates) -> MaterialStates {
         let Some(cached) = &self.cached else {
             return base;
