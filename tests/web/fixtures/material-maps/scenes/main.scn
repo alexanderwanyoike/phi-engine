@@ -1,0 +1,100 @@
+{
+  "version": 22,
+  "camera3d": {
+    "position": [0, 0, 4],
+    "target": [0, 0, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 50,
+    "near": 0.1,
+    "far": 100
+  },
+  "directional_light": {
+    "direction": [0.3, -0.2, -1],
+    "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "a": 1
+    },
+    "intensity": 2
+  },
+  "environment": {
+    "sky_ambient": {
+      "r": 0.5,
+      "g": 0.5,
+      "b": 0.5,
+      "a": 1
+    },
+    "ground_ambient": {
+      "r": 0.5,
+      "g": 0.5,
+      "b": 0.5,
+      "a": 1
+    }
+  },
+  "post_process": {
+    "bloom_enabled": false
+  },
+  "entities": [
+    {
+      "name": "Mapped plane",
+      "transform3d": {
+        "position": [-1.05, 0, 0],
+        "rotation": [0.7071068, 0, 0, 0.7071068],
+        "scale": [1.8, 1.8, 1.8]
+      },
+      "mesh3d": {
+        "shape": "plane",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0.8,
+            "g": 0.3,
+            "b": 0.2,
+            "a": 1
+          },
+          "metallic": 1,
+          "roughness": 1,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0,
+          "metallic_roughness_texture": "assets/metal-rough.png",
+          "occlusion_texture": "assets/occlusion.png"
+        }
+      }
+    },
+    {
+      "name": "Plain plane",
+      "transform3d": {
+        "position": [1.05, 0, 0],
+        "rotation": [0.7071068, 0, 0, 0.7071068],
+        "scale": [1.8, 1.8, 1.8]
+      },
+      "mesh3d": {
+        "shape": "plane",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0.8,
+            "g": 0.3,
+            "b": 0.2,
+            "a": 1
+          },
+          "metallic": 1,
+          "roughness": 1,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        }
+      }
+    }
+  ]
+}
