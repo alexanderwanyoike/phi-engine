@@ -1,14 +1,9 @@
-import { Color } from '../math/Color';
 import { Vector3 } from '../math/Vector3';
-import type { CameraClear } from '../render/CameraClear';
 import { TextureCamera2D } from '../render/TextureCamera2D';
 import { TextureCamera3D } from '../render/TextureCamera3D';
 import type { RenderTextureName } from '../render/RenderTextureName';
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
-
-type ColorWire = Pick<Color, 'r' | 'g' | 'b' | 'a'>;
-
-type ClearWire = 'sky' | { color: ColorWire };
+import { clearFromWire, clearToWire, type ClearWire } from './ClearWire';
 
 interface CameraFields {
   target: RenderTextureName;
@@ -41,16 +36,6 @@ function fields(camera: TextureCamera2D | TextureCamera3D): CameraFields {
 
 function fieldsFromWire(wire: CameraFields): CameraFields {
   return { target: wire.target, order: wire.order, active: wire.active, layers: wire.layers };
-}
-
-function clearToWire(clear: CameraClear): ClearWire {
-  return clear === 'sky' ? clear : { color: clear };
-}
-
-function clearFromWire(clear: ClearWire): CameraClear {
-  return clear === 'sky'
-    ? clear
-    : new Color(clear.color.r, clear.color.g, clear.color.b, clear.color.a);
 }
 
 export function textureCamera2dToWire(camera: TextureCamera2D): TextureCamera2DWire {

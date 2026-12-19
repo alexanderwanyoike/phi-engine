@@ -1,14 +1,14 @@
-import { Color } from '../math/Color';
 import { Vector2 } from '../math/Vector2';
 import { Vector3 } from '../math/Vector3';
 import type { MainCamera2D } from '../render/MainCamera2D';
 import type { MainCamera3D } from '../render/MainCamera3D';
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
+import { clearFromWire, type ClearWire } from './ClearWire';
 
 interface Camera2DWire {
   position: [number, number];
   half_height: number;
-  clear: 'sky' | { color: Pick<Color, 'r' | 'g' | 'b' | 'a'> };
+  clear: ClearWire;
   layers?: ViewLayerSelection;
 }
 
@@ -35,14 +35,10 @@ function frozenLayers(layers: ViewLayerSelection | undefined): ViewLayerSelectio
 }
 
 export function main2DFromWire(wire: Camera2DWire): MainCamera2D {
-  const { clear } = wire;
   return Object.freeze({
     position: Object.freeze(new Vector2(...wire.position)),
     halfHeight: wire.half_height,
-    clear:
-      clear === 'sky'
-        ? clear
-        : Object.freeze(new Color(clear.color.r, clear.color.g, clear.color.b, clear.color.a)),
+    clear: clearFromWire(wire.clear),
     layers: frozenLayers(wire.layers),
   });
 }
