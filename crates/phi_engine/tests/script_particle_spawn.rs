@@ -326,7 +326,7 @@ fn reported_errors(app: &App, name: &str) -> Vec<Value> {
 }
 
 #[test]
-fn a_script_reads_the_particles_error_and_a_valid_change_clears_it() {
+fn a_script_reads_the_particles_error_and_a_reset_clears_it() {
     let mut app = start_scene(vec![entity("Probe", &["ErrorProbe"])]);
     app.step_frames(1, DT);
     assert_eq!(reported_errors(&app, "LateName"), vec![Value::Null]);
@@ -335,12 +335,14 @@ fn a_script_reads_the_particles_error_and_a_valid_change_clears_it() {
     app.step_frames(4, DT);
     assert_eq!(script_error(&app), None);
 
+    // The particles reset takes away the patch of the unknown name, so the error clears.
     let late_name = reported_errors(&app, "LateName");
-    assert_eq!(late_name.len(), 2, "{late_name:?}");
+    assert_eq!(late_name.len(), 3, "{late_name:?}");
     let error = late_name[1].as_str().unwrap_or_default();
     assert!(error.contains("has no emitter \"sharsd\""), "{error}");
+    assert_eq!(late_name[2], Value::Null);
 
-    // The reset takes the refused patch away, so the error clears.
+    // The emitter reset takes the refused patch away, so the error clears.
     let late_image = reported_errors(&app, "LateImage");
     assert_eq!(late_image.len(), 3, "{late_image:?}");
     let error = late_image[1].as_str().unwrap_or_default();

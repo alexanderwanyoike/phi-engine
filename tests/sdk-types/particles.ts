@@ -53,3 +53,4 @@ if (ink) {
   // @ts-expect-error The error is read-only.
   ink.error = null;
 }
+ink?.reset();

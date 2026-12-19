@@ -6,7 +6,8 @@ const HitSpark = Particles.of('assets/effects/hit-spark.vfx');
 /**
  * Spawns two hit sparks before their effect loads, one with an emitter name that the effect
  * does not have and one with a patch that the effect refuses. Reports each change of their
- * errors, and resets the refused patch when its error comes.
+ * errors. When an error comes, it resets the particles of the first and the refused emitter of
+ * the second.
  */
 export class ErrorProbe extends Component {
   private readonly sparks: Entity[] = [];
@@ -38,6 +39,7 @@ export class ErrorProbe extends Component {
       this.last.set(spark.name, error);
       this.scene.spawn({ name: JSON.stringify({ entity: spark.name, error }) });
       if (spark.name === 'LateImage' && error) particles.emitter('shards').reset();
+      if (spark.name === 'LateName' && error) particles.reset();
     }
   }
 }
