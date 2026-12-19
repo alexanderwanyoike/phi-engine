@@ -1,4 +1,4 @@
-use super::{SkyTargets, SkyViewTarget};
+use super::{SkyDepth, SkyTargets, SkyViewTarget};
 use crate::{pass_3d::DEPTH_FORMAT, sampled_pipeline::SampledPipeline};
 
 /// The pipelines of one sky shader for the scene target, and for the texture views when their
@@ -57,16 +57,15 @@ impl SkyPipelines {
         }
     }
 
-    /// The pipeline for the target of the view, for a pass with a depth target when `depth`.
-    pub(super) fn for_target(&self, target: SkyViewTarget, depth: bool) -> &SampledPipeline {
+    /// The pipeline for the target of the view and the depth of the pass.
+    pub(super) fn for_target(&self, target: SkyViewTarget, depth: SkyDepth) -> &SampledPipeline {
         let pipelines = match target {
             SkyViewTarget::Scene | SkyViewTarget::Scene2D => &self.scene,
             SkyViewTarget::Texture(_) => self.texture.as_ref().unwrap_or(&self.scene),
         };
-        if depth {
-            &pipelines.depth
-        } else {
-            &pipelines.flat
+        match depth {
+            SkyDepth::Tested => &pipelines.depth,
+            SkyDepth::NoTarget => &pipelines.flat,
         }
     }
 }

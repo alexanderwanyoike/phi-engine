@@ -177,7 +177,7 @@ impl HdrPipeline {
             !frame.meshes.is_empty() || !particles.main.is_empty() || !particles.soft.is_empty();
         let sky_2d = !main_3d && frame.camera_2d.clear == CameraClear::Sky;
         let sky_2d_views = frame.views.iter().any(|view| {
-            matches!(view.camera, ViewCamera::TwoD(camera) if camera.clear == CameraClear::Sky)
+            matches!(view.camera, ViewCamera::TwoD(_)) && view.camera.clear() == CameraClear::Sky
         });
         let size = (self.targets.width, self.targets.height);
         if main_3d || has_3d_view || prepass || sky_2d || sky_2d_views {

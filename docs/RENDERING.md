@@ -789,9 +789,9 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 
 | Field | What it holds |
 | :--- | :--- |
-| `ray` | The unit world direction from the camera |
+| `ray` | The unit world direction from the camera. `(0, 0, -1)` in 2D |
 | `screen` | 0 to 1 from the top left of the view, or the position on a face of the sky light cube |
-| `camera_position` | The world position of the camera |
+| `camera_position` | The world position of the camera. In 2D, the camera x and y with z = 0 |
 | `world_xy` | 2D only: the world x and y of the pixel. 0 in 3D and in the light pass |
 | `time` | The game time in seconds. 0 in the light pass |
 | `sun_direction` | The unit direction to the sun |
@@ -862,6 +862,10 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 **Web.** The web build composes each sky shader with the other game shaders and writes `game/composed/<shader path>.sky.<level>.wgsl` for Full and Standard (see [Web game shaders](#web-game-shaders)). A bad sky shader stops the build with the file and line. The browser reads the `sky` variant of its level, as the desktop composes it. The browser makes the sky pipeline with no validation error scope, as for mesh and screen materials, because the browser reports GPU errors asynchronously. The web build has validated the WGSL before, and the Chrome test draws a sky with an image param on WebGL2. The shaders fixture of the web tests (`tests/web/fixtures/shaders`) has a green test sky. Its screen effect keeps the right half, so a Chrome test compares the sky there with the desktop captures of Full on WebGPU and of Standard on WebGL2. The 2D sky fixture (`tests/web/fixtures/sky-2d`) has a 2D camera that clears to a blue and green sky with an edge that moves by a quarter of the camera move, and a red sprite over it. A Chrome test compares Standard on WebGL2 with the desktop capture.
 
+**Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
+
+**Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
+
 ### The 2D sky
 
 Set `"clear": "sky"` on `camera2d` or `texture_camera2d` to draw the sky of the scene behind the sprites. The main 2D sky draws only in a frame with no 3D scene, because a 3D scene draws the sky itself. With no game sky, the 2D view draws the gradient as a 3D view shows it on the screen: `default_sky` mixes by `screen.y`, so the pixels are the same.
@@ -880,11 +884,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 `world_xy * 0.25` alone does not move slower. It only makes the pattern four times larger. A sky with no `world_xy` and no `camera_position` stays at the same place on the screen.
 
-**Basic.** Basic draws the gradient behind the 2D sprites for a 2D camera with `clear: "sky"`, the same gradient as for a 3D view. It draws the gradient for a game sky.
-
-**Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
-
-**Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
+**Basic.** Basic draws the gradient behind the 2D sprites for a 2D camera with `clear: "sky"`, the same gradient as for a 3D view.
 
 ## Scene Environment
 

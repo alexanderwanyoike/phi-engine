@@ -1,7 +1,10 @@
 use phi_render::FrameDesc;
 use phi_scene::CameraClear;
 
-use crate::{prepared_particles::PreparedParticles, sky_pass::SkyViewTarget};
+use crate::{
+    prepared_particles::PreparedParticles,
+    sky_pass::{SkyDepth, SkyViewTarget},
+};
 
 use super::{HdrPipeline, MeshDrawRange, ParticleBatch, SpriteBatch};
 
@@ -56,7 +59,7 @@ impl HdrPipeline {
         } else if frame.camera_2d.clear == CameraClear::Sky {
             self.pass_3d.draw_sky_2d(
                 &mut rpass,
-                (self.attachments.samples, true),
+                (self.attachments.samples, SkyDepth::Tested),
                 SkyViewTarget::Scene2D,
                 Some(&self.tonemap_bindings.group),
             );
@@ -161,7 +164,7 @@ impl HdrPipeline {
             if !has_3d && frame.camera_2d.clear == CameraClear::Sky {
                 self.pass_3d.draw_sky_2d(
                     &mut rpass,
-                    (self.attachments.samples, false),
+                    (self.attachments.samples, SkyDepth::NoTarget),
                     SkyViewTarget::Scene2D,
                     None,
                 );

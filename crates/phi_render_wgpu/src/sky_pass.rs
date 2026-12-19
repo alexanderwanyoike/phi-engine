@@ -42,6 +42,15 @@ pub(crate) struct SkyTargets {
     pub(crate) msaa4_available: bool,
 }
 
+/// Whether the pass that draws the sky has a depth target.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SkyDepth {
+    /// The sky draws behind the meshes with a depth test.
+    Tested,
+    /// A 2D pass with no depth target.
+    NoTarget,
+}
+
 /// The view that draws its sky, and so its target.
 #[derive(Clone, Copy)]
 pub(crate) enum SkyViewTarget {
@@ -153,12 +162,11 @@ impl SkyPass {
         self.views.retain(|entity, _| keep(*entity));
     }
 
-    /// Draws the sky behind the meshes or the sprites. `depth` tells if the pass has a depth
-    /// target.
+    /// Draws the sky behind the meshes or the sprites.
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        (samples, depth): (Msaa, bool),
+        (samples, depth): (Msaa, SkyDepth),
         target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
