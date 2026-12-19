@@ -155,7 +155,7 @@ impl Pass3D {
         let sun = &frame.sun;
         let environment = &frame.environment;
 
-        self.sky.prepare(device, queue, frame, aspect, textures)?;
+        self.sky.prepare(device, queue, frame, aspect, textures);
 
         let projection = cam.projection(aspect);
         let view = projection.view;

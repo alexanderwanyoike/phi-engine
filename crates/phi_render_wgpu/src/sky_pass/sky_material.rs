@@ -17,7 +17,6 @@ use crate::{
     pass_3d::game_material_values::material_bind_group_layout,
     pipeline_hdr::scene_bind_groups,
     sampled_pipeline::SampledPipeline,
-    RenderError,
 };
 
 struct SkyPipeline {
@@ -85,7 +84,7 @@ impl SkyMaterialPipelines {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
-    ) -> Result<(), RenderError> {
+    ) {
         self.params_group = None;
         let materials = &frame.assets.materials;
         let Some((handle, asset)) = frame.sky.material.and_then(|handle| {
@@ -93,7 +92,7 @@ impl SkyMaterialPipelines {
             (asset.kind() == MaterialKind::Sky).then_some((handle, asset))
         }) else {
             self.cached = None;
-            return Ok(());
+            return;
         };
         let version = materials.version(handle);
         if !self.cached.as_ref().is_some_and(|cached| {
@@ -121,7 +120,7 @@ impl SkyMaterialPipelines {
             ..
         }) = &mut self.cached
         else {
-            return Ok(());
+            return;
         };
         if !params.as_ref().is_some_and(|params| params.matches(frame)) {
             let packed = SkyParams::pack(device, asset, &pipeline.schema, frame);
@@ -131,7 +130,7 @@ impl SkyMaterialPipelines {
             *params = Some(packed);
         }
         let (Some(params), Some(layout)) = (params, &pipeline.params_layout) else {
-            return Ok(());
+            return;
         };
         let group = params.group(
             device,
@@ -155,7 +154,6 @@ impl SkyMaterialPipelines {
             tracing::warn!(%error, "Draw the gradient sky");
         }
         self.bind_error = error;
-        Ok(())
     }
 
     fn make(

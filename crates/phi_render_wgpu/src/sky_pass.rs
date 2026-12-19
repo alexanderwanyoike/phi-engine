@@ -3,7 +3,7 @@ use phi_render::{FrameDesc, MaterialShaderLayout, Msaa, RenderLevel};
 use crate::{
     engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
     pass_3d::DEPTH_FORMAT, pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline,
-    sky_view::SkyView, RenderError,
+    sky_view::SkyView,
 };
 
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -86,14 +86,13 @@ impl SkyPass {
         frame: &FrameDesc,
         aspect: f32,
         textures: &mut FrameTextures<'_>,
-    ) -> Result<(), RenderError> {
+    ) {
         let view = SkyView::view(&frame.camera_3d, aspect, frame);
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-        self.game.prepare(device, queue, frame, textures)?;
+        self.game.prepare(device, queue, frame, textures);
         #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         let _ = (device, textures);
-        Ok(())
     }
 
     /// Draws the sky behind the meshes. A texture view uses the main view and the gradient until
