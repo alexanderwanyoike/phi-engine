@@ -147,6 +147,19 @@ path_start=''
 check test "$status" = 0
 check test "$(lines_in "$path_line" "$home/.zshrc")" = 1
 
+# root can write a read-only file.
+if [ "$(id -u)" != 0 ]; then
+  description='a read-only config gets no line, and the installer shows the line with no shell error'
+  use_shell /bin/zsh
+  printf '# fixed\n' > "$home/.zshrc"
+  chmod 444 "$home/.zshrc"
+  run_install
+  check test "$status" = 0
+  check test "$(cat "$home/.zshrc")" = '# fixed'
+  check grep -q "add this line to $home/.zshrc" "$work/out.txt"
+  check test "$(grep -cv '^phi install: \|^  export PATH=' "$work/out.txt")" = 0
+fi
+
 description='--no-modify-path changes no file and shows the line to add'
 use_shell /bin/zsh
 run_install --no-modify-path
