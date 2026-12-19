@@ -5,6 +5,7 @@ mod script_particles_game;
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::Color;
 use phi_particles::ParticleWorld;
+#[cfg(feature = "live_tools")]
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{ParticleEffect, Particles};
 use serde_json::{json, Value};
@@ -110,6 +111,7 @@ fn wrong_particles_calls_throw_at_the_call() {
     assert!(particles(&app, "Wraith").emitters.is_empty());
 }
 
+#[cfg(feature = "live_tools")]
 #[test]
 fn a_script_and_an_agent_make_the_same_particles_changes() {
     let mut scripted = start(&[("Wraith", WRAITH_INK, &["InkTwin"])]);
@@ -154,6 +156,7 @@ fn a_script_and_an_agent_make_the_same_particles_changes() {
 }
 
 /// The values of the InkTwin script, in the form of an effect file.
+#[cfg(feature = "live_tools")]
 fn every_field() -> Value {
     json!({
         "max": 512, "rate": 30, "rate_per_unit": 2, "bursts": [{ "time": 0, "count": 4 }],
