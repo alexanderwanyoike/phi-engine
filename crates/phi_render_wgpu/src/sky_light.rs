@@ -510,3 +510,5 @@ fn draw_face(
 
 #[cfg(test)]
 mod cube_tests;
+#[cfg(test)]
+mod file_cubes_tests;
