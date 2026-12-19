@@ -82,7 +82,7 @@ pub fn run_project_with_level(
                 .resource_or_default::<UiViewport>()
                 .resize(width, height, 1.0);
             app.startup();
-            app.step_frames(frames, 1.0 / 60.0);
+            phi_asset::step_frames_after_held_loads(&mut app, frames, 1.0 / 60.0)?;
             if let Some(error) = app
                 .world
                 .get_resource::<ScriptRuntime>()
