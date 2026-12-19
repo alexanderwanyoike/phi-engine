@@ -28,7 +28,9 @@ declare module "phi-engine/game" {
     images: never;
     sounds:
       | "assets/sounds/jump.wav";
+    effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    emitters: Record<never, never>;
   }
 }

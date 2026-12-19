@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::{gltf_bone_names, gltf_clip_names};
+use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names};
 use phi_ui::UiAction;
 
 use crate::project::{ProjectError, ProjectManifest};
@@ -31,15 +31,19 @@ pub struct GameNames {
     models: BTreeSet<String>,
     images: BTreeSet<String>,
     sounds: BTreeSet<String>,
+    effects: BTreeSet<String>,
     clips: BTreeMap<String, BTreeSet<String>>,
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
+    emitters: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl GameNames {
-    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets and model clips.
+    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets, model clips and
+    /// effect emitters.
     /// # Errors
-    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid.
+    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid, or if
+    /// an effect file cannot be read or is not a valid effect.
     pub fn from_sources(
         sources: &ProjectSources,
         prefabs: BTreeSet<String>,
@@ -59,7 +63,7 @@ impl GameNames {
         scenes: impl IntoIterator<Item = String>,
         prefabs: BTreeSet<String>,
         assets: impl IntoIterator<Item = String>,
-        read_model: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
+        read_asset: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
     ) -> Result<Self, ProjectError> {
         let input = &manifest.input;
         let mut names = Self {
@@ -88,8 +92,10 @@ impl GameNames {
             models: BTreeSet::new(),
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
+            effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
+            emitters: BTreeMap::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -100,7 +106,7 @@ impl GameNames {
             }
             match asset.kind() {
                 Ok(AssetKind::Model) => {
-                    let bytes = read_model(&path)?;
+                    let bytes = read_asset(&path)?;
                     let clips =
                         gltf_clip_names(&bytes).map_err(|source| ProjectError::ClipNames {
                             path: path.clone(),
@@ -121,9 +127,16 @@ impl GameNames {
                 }
                 Ok(AssetKind::Image) => names.images.insert(path),
                 Ok(AssetKind::Sound) => names.sounds.insert(path),
-                Ok(AssetKind::Shader | AssetKind::Material | AssetKind::Effect) | Err(_) => {
-                    continue
+                Ok(AssetKind::Effect) => {
+                    let bytes = read_asset(&path)?;
+                    let emitters =
+                        effect_emitter_names(&bytes, &asset).map_err(ProjectError::EmitterNames)?;
+                    names
+                        .emitters
+                        .insert(path.clone(), emitters.into_iter().collect());
+                    names.effects.insert(path)
                 }
+                Ok(AssetKind::Shader | AssetKind::Material) | Err(_) => continue,
             };
         }
         Ok(names)
@@ -143,6 +156,7 @@ impl GameNames {
             ("models", &self.models),
             ("images", &self.images),
             ("sounds", &self.sounds),
+            ("effects", &self.effects),
         ] {
             text.push_str("    ");
             text.push_str(kind);
@@ -161,38 +175,43 @@ impl GameNames {
             .clips
             .iter()
             .map(|(model, names)| (model, names.iter()));
-        push_model_names(&mut text, "clips", clips);
+        push_name_map(&mut text, "clips", clips);
         let bones = self
             .bones
             .iter()
             .map(|(model, names)| (model, names.iter()));
-        push_model_names(&mut text, "bones", bones);
+        push_name_map(&mut text, "bones", bones);
+        let emitters = self
+            .emitters
+            .iter()
+            .map(|(effect, names)| (effect, names.iter()));
+        push_name_map(&mut text, "emitters", emitters);
         text.push_str(FOOTER);
         text
     }
 }
 
-/// Writes a map from each model path to a union of its names.
+/// Writes a map from each model or effect path to a union of its names.
 ///
-/// The models come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
+/// The paths and names come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
 /// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
-fn push_model_names<'a, N>(
+fn push_name_map<'a, N>(
     text: &mut String,
     kind: &str,
-    models: impl ExactSizeIterator<Item = (&'a String, N)>,
+    files: impl ExactSizeIterator<Item = (&'a String, N)>,
 ) where
     N: Iterator<Item = &'a String>,
 {
     text.push_str("    ");
     text.push_str(kind);
-    if models.len() == 0 {
+    if files.len() == 0 {
         text.push_str(": Record<never, never>;\n");
         return;
     }
     text.push_str(": {\n");
-    for (model, names) in models {
+    for (file, names) in files {
         text.push_str("      ");
-        text.push_str(&serde_json::Value::from(model.as_str()).to_string());
+        text.push_str(&serde_json::Value::from(file.as_str()).to_string());
         text.push_str(": ");
         let mut empty = true;
         for name in names {
@@ -239,6 +258,62 @@ mod tests {
         )
         .unwrap()
         .to_typescript()
+    }
+
+    /// The names of a game with only these effect files, each a path and its JSON text.
+    fn effect_names(effects: &[(&str, &str)]) -> Result<String, ProjectError> {
+        let files: BTreeMap<String, String> = effects
+            .iter()
+            .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+            .collect();
+        GameNames::from_paths(
+            &parse_manifest("[project]\nname = 'Game'\n").expect("a valid phi.toml"),
+            [],
+            BTreeSet::new(),
+            files.keys().cloned(),
+            |path| Ok(files[path].clone().into_bytes()),
+        )
+        .map(|names| names.to_typescript())
+    }
+
+    #[test]
+    fn game_names_list_effects_and_emitters() {
+        let text = effect_names(&[
+            (
+                "assets/effects/wraith-ink.vfx",
+                r#"{ "emitters": [{ "name": "trail", "lifetime": 1 }, { "name": "plume", "lifetime": 1 }] }"#,
+            ),
+            (
+                "assets/effects/hit-burst.vfx",
+                r#"{ "emitters": [{ "name": "shards", "lifetime": 1 }] }"#,
+            ),
+        ])
+        .unwrap();
+        assert!(
+            text.contains(
+                "    effects:\n      | \"assets/effects/hit-burst.vfx\"\n      | \"assets/effects/wraith-ink.vfx\";\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "    emitters: {\n      \"assets/effects/hit-burst.vfx\": \"shards\";\n      \"assets/effects/wraith-ink.vfx\": \"plume\" | \"trail\";\n    };\n"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_bad_effect_file_stops_the_names_with_its_path_and_field() {
+        let result = effect_names(&[(
+            "assets/effects/hit-burst.vfx",
+            r#"{ "emitters": [{ "name": "shards", "lifetime": 1, "spred_degrees": 30 }] }"#,
+        )]);
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            r#"cannot read the emitter names: assets/effects/hit-burst.vfx: the file is not a valid Effect: emitters[0]: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
+        );
     }
 
     /// The same impl as `objc2::rc::Retained`, so the Linux build finds the E0275 of macOS.
@@ -342,8 +417,10 @@ declare module "phi-engine/game" {
     models: never;
     images: never;
     sounds: never;
+    effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    emitters: Record<never, never>;
   }
 }
 "#

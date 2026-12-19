@@ -398,3 +398,39 @@ fn changing_an_existing_model_updates_its_clip_names() {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+fn effect(names: &[&str]) -> String {
+    let emitters: Vec<_> = names
+        .iter()
+        .map(|name| serde_json::json!({ "name": name, "lifetime": 1 }))
+        .collect();
+    serde_json::json!({ "emitters": emitters }).to_string()
+}
+
+#[test]
+fn saving_an_effect_with_a_new_emitter_updates_its_emitter_names() {
+    let project = project("emitter_names");
+    fs::create_dir_all(project.join("assets/effects")).unwrap();
+    let file = project.join("assets/effects/wraith-ink.vfx");
+    fs::write(&file, effect(&["plume"])).unwrap();
+    let mut app = start(&project);
+    let text = names(&project);
+    assert!(
+        text.contains(r#""assets/effects/wraith-ink.vfx": "plume";"#),
+        "{text}"
+    );
+    fs::write(&file, effect(&["plume", "trail"])).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.step_frames(1, FRAME);
+        let text = names(&project);
+        if text.contains(r#""assets/effects/wraith-ink.vfx": "plume" | "trail";"#) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the new emitter name is missing from {text}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}

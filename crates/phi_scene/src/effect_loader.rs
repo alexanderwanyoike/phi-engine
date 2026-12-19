@@ -9,7 +9,7 @@ use crate::ParticleEffect;
 
 pub struct EffectLoader;
 
-fn read_effect(bytes: &[u8], path: &AssetPath) -> Result<ParticleEffect, AssetError> {
+pub(crate) fn read_effect(bytes: &[u8], path: &AssetPath) -> Result<ParticleEffect, AssetError> {
     let error = |cause: String| AssetError::Parse {
         path: path.to_string(),
         kind: AssetKind::Effect,

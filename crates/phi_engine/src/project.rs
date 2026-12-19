@@ -64,6 +64,8 @@ pub enum ProjectError {
         #[source]
         source: phi_scene::GltfClipNamesError,
     },
+    #[error("cannot read the emitter names: {0}")]
+    EmitterNames(#[source] phi_asset::AssetError),
     #[error("cannot read the bone names in {path}: {source}")]
     BoneNames {
         path: String,

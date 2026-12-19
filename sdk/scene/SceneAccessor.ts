@@ -1,7 +1,7 @@
 import type { TextureCamera2DOptions } from '../render/TextureCamera2DOptions';
 import type { TextureCamera3DOptions } from '../render/TextureCamera3DOptions';
 import type { ViewLayer } from '../render/ViewLayer';
-import type { ParticlesOptions } from '../particles/ParticlesOptions';
+import type { BlueprintParticles } from '../particles/BlueprintParticles';
 import type { BodyOptions } from '../physics/Body';
 import type { Collider2DOptions } from '../physics/Collider2D';
 import type { Collider3DOptions } from '../physics/Collider3D';
@@ -39,7 +39,7 @@ export interface EntityBlueprint<C extends readonly Component[] = Component[]> {
   collider2d?: Collider2DOptions;
   collider3d?: Collider3DOptions;
   characterBody?: CharacterBodyOptions;
-  particles?: ParticlesOptions;
+  particles?: BlueprintParticles;
   components?: { [K in keyof C]: ComponentSpec<C[K]> };
 }
 

@@ -33,7 +33,9 @@ declare module "phi-engine/game" {
       | "assets/sounds/jump.wav"
       | "assets/sounds/level_up.wav"
       | "assets/sounds/pickup.wav";
+    effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    emitters: Record<never, never>;
   }
 }

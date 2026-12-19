@@ -26,11 +26,13 @@ declare module "phi-engine/game" {
       | "assets/models/block.glb";
     images: never;
     sounds: never;
+    effects: never;
     clips: {
       "assets/models/block.glb": "Aim" | "AimWalk" | "Walk";
     };
     bones: {
       "assets/models/block.glb": "Block" | "Hips" | "HipsBlock" | "LegLeft" | "LegLeftBlock" | "LegRight" | "LegRightBlock" | "Spine" | "Torso" | "Head" | "HeadBlock" | "ArmLeft" | "ArmLeftBlock" | "ArmRight" | "ArmRightBlock";
     };
+    emitters: Record<never, never>;
   }
 }
