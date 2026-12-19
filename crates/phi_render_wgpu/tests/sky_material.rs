@@ -285,6 +285,10 @@ fn a_failed_sky_logs_its_error_once_with_the_file() {
             .collect();
         assert_eq!(failures.len(), 1, "{lines:#?}");
         assert!(failures[0].contains(&file), "{failures:?}");
+        assert!(
+            failures[0].contains(&format!("material={MATERIAL} ")),
+            "{failures:?}"
+        );
     }
 }
 
