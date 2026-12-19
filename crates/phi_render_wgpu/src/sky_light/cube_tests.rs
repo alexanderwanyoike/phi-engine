@@ -157,25 +157,26 @@ mod game_sky {
             let reader = MemoryReader::default();
             let mut world = world(&reader);
             let mut renderer = HeadlessRenderer::new_with_level(16, 16, Some(level)).unwrap();
+            // The redraw count and the pixels of the frame.
             let mut draw = |frame: FrameDesc| {
-                renderer.render_to_rgba8(&frame, None).unwrap();
-                renderer.sky_light_generations()
+                let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+                (renderer.sky_light_generations(), pixels)
             };
 
             assert_eq!(
-                draw(FrameDesc::extract(&world)),
+                draw(FrameDesc::extract(&world)).0,
                 1,
                 "{level:?}: first frame"
             );
             let mut later = FrameDesc::extract(&world);
             later.time += 2.5;
             later.sun.direction = -later.sun.direction;
-            assert_eq!(draw(later), 1, "{level:?}: time and sun");
+            assert_eq!(draw(later).0, 1, "{level:?}: time and sun");
 
             set_sky_params(&mut world, [0.0, 0.0, 1.0, 1.0]);
-            assert_eq!(draw(FrameDesc::extract(&world)), 2, "{level:?}: params");
+            assert_eq!(draw(FrameDesc::extract(&world)).0, 2, "{level:?}: params");
             assert_eq!(
-                draw(FrameDesc::extract(&world)),
+                draw(FrameDesc::extract(&world)).0,
                 2,
                 "{level:?}: same params"
             );
@@ -185,29 +186,28 @@ mod game_sky {
                 &mut world,
                 &format!("{TINT_SKY}\n// Saved again.\n"),
             );
-            assert_eq!(draw(FrameDesc::extract(&world)), 3, "{level:?}: reload");
+            assert_eq!(draw(FrameDesc::extract(&world)).0, 3, "{level:?}: reload");
 
             save_shader(&reader, &mut world, TYPE_ERROR_SKY);
             let failed = FrameDesc::extract(&world);
-            assert_eq!(draw(failed.clone()), 4, "{level:?}: failed shader");
-            assert_eq!(draw(failed.clone()), 4, "{level:?}: still failed");
-            let mut gradient = failed.clone();
+            let (count, failed_pixels) = draw(failed.clone());
+            assert_eq!(count, 4, "{level:?}: failed shader");
+            assert_eq!(draw(failed.clone()).0, 4, "{level:?}: still failed");
+            let mut gradient = failed;
             gradient.sky.material = None;
-            let first_frame = |frame: &FrameDesc| {
-                HeadlessRenderer::new_with_level(16, 16, Some(level))
-                    .unwrap()
-                    .render_to_rgba8(frame, None)
-                    .unwrap()
-            };
+            let gradient_pixels = HeadlessRenderer::new_with_level(16, 16, Some(level))
+                .unwrap()
+                .render_to_rgba8(&gradient, None)
+                .unwrap();
             assert!(
-                first_frame(&failed) == first_frame(&gradient),
+                failed_pixels == gradient_pixels,
                 "{level:?}: a failed sky does not light the scene as the gradient does"
             );
 
             world.get_resource_mut::<Environment>().unwrap().sky_horizon =
                 Color::rgb(0.2, 0.9, 0.1);
             assert_eq!(
-                draw(FrameDesc::extract(&world)),
+                draw(FrameDesc::extract(&world)).0,
                 5,
                 "{level:?}: sky colours"
             );
