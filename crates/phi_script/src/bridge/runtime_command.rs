@@ -34,6 +34,9 @@ pub enum RuntimeCommand {
         render: WireRenderData,
         #[serde(flatten)]
         physics: PhysicsFields,
+        /// The `particles` field of a scene file.
+        #[serde(default)]
+        particles: Option<Value>,
     },
     SpawnPrefab(SpawnPrefabCommand),
     SyncEntity {

@@ -2,18 +2,9 @@ import { Color, Vector3 } from 'phi-engine/math';
 import { Particles, type EmitterPatch } from 'phi-engine/particles';
 import { Component } from 'phi-engine/scene';
 
+import { expectError } from '../expect-error';
 import { RiftSparks } from '../level/rift-sparks';
 import { WraithInk } from './wraith-ink';
-
-function expectError(call: () => void, kind: typeof Error, message: string): void {
-  try {
-    call();
-  } catch (error) {
-    if (!(error instanceof kind) || error.message !== message) throw error;
-    return;
-  }
-  throw new Error(`Expected ${kind.name}: ${message}`);
-}
 
 /** Checks that each wrong call throws at the call, with the message of the HLDD. */
 export class CallErrors extends Component {

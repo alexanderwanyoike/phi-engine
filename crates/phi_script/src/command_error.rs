@@ -34,6 +34,11 @@ pub enum CommandError {
     Mutation(#[from] SceneError),
     #[error("script spawn {local_id}: {source}")]
     SpawnPhysics { local_id: i64, source: SceneError },
+    #[error("script spawn {local_id} particles: {source}")]
+    SpawnParticles {
+        local_id: i64,
+        source: Box<CommandError>,
+    },
     #[error("the scripts cannot apply an impulse to unknown entity {0}")]
     UnknownImpulseBody(i64),
     #[error("the scripts cannot reset physics interpolation for unknown entity {0}")]

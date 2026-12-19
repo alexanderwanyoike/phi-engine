@@ -59,7 +59,7 @@ export class ParticleEmitter {
 
   /** Changes the values of the emitter for this entity only. A value that is not given stays. */
   set(patch: EmitterPatch): void {
-    this.#send({ set: readEmitterPatch(patch) });
+    this.#send({ set: readEmitterPatch(patch, 'ParticleEmitter.set') });
   }
 
   /** Gives the emitter the values of the effect file again, `emitting` too. */

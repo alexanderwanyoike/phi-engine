@@ -102,6 +102,7 @@ pub fn apply_runtime_commands(
                 transform3d,
                 mut render,
                 physics,
+                particles,
             } => {
                 let parent_entity = match script_parent(world, js_to_world, parent) {
                     Ok(parent) => parent,
@@ -142,6 +143,16 @@ pub fn apply_runtime_commands(
                     });
                     world.despawn(entity);
                     continue;
+                }
+                if let Some(raw) = particles {
+                    if let Err(error) = crate::particle_commands::spawn(world, entity, raw) {
+                        world.despawn(entity);
+                        errors.push(CommandError::SpawnParticles {
+                            local_id,
+                            source: Box::new(error),
+                        });
+                        continue;
+                    }
                 }
                 if let Some(parent_entity) = parent_entity {
                     let command = SceneCommand::SetParent {

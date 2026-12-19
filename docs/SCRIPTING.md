@@ -579,6 +579,24 @@ The getters read the state from the start of the current script phase. A call do
 
 Each call checks its values at once. An unknown option gives the nearest name, for example `ParticleEmitter.set does not know the option 'spred'. Did you mean 'spreadDegrees'?`. A value of the wrong form gives a TypeError, and a value out of range gives a RangeError. An unknown emitter name gives an error with the nearest name. Rust checks the patch again with the rules between fields, such as `image` with `shape`. A refused command gives a script error at the next step.
 
+#### Spawn an effect
+
+Give `particles` in an entity blueprint to spawn an entity that plays an effect. It has the fields of the `particles` of a scene file in camelCase: `effect` (needed), `playing`, `seed`, `tint`, `despawnWhenDone` and `emitters`, with an `EmitterPatch` for each emitter name. With `despawnWhenDone: true`, the entity despawns when the effect finishes, so a hit or a death takes one call:
+
+```ts
+this.scene.spawn({
+  transform2d: { x, y, z: 0.4 },
+  particles: { effect: 'assets/effects/hit-burst.vfx', tint: color, despawnWhenDone: true },
+});
+```
+
+An emitter patch of a spawn cannot give `emitting`. To turn an emitter on or off, use `emitter.emitting` after the spawn. The effect of a one-shot burst needs a `duration`, or it never finishes. With no `seed`, the engine gives the next seed in spawn order. The spawn call checks the fields as the other calls do. `get(Particles.of(effect))` on the new entity works at once. Its emitter names and counts come in the next phase, after the effect loads. Rust checks the emitter names and the patches against the effect file in two ways:
+
+- When the effect is already loaded, an unknown emitter name or a patch that the effect refuses refuses the spawn. The scripts get a script error, and they get the entity as dead.
+- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in the `error` of the particles state that the RPC method `particles.state` (MCP `particles_get_state`) gives. The scripts get no error, and they cannot read this error yet.
+
+To get the first behaviour every time, load the effect before the spawn, for example with an entity in the scene that uses it.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
@@ -1254,6 +1272,8 @@ Scripts check `play()` against the catalog and instance targets from the start o
 ### Particles data
 
 Protocol 37 sends `particles` in the data of each new entity with `Particles`. It has `effect` (the path), `playing`, `finished`, `tint` (`[r, g, b, a]`) and `emitters`, with the `name`, `emitting` and live particle `count` of each emitter in file order. `playing`, `tint` and `emitting` are the values for the next simulation step, so a command in one phase shows in the next phase. `finished` and `count` come from the last simulation step. Before the effect file loads, `emitters` is empty.
+
+The `spawn` command takes `particles`, with the fields of the `particles` of a scene file. Rust puts them on the new entity with `SetParticles` and one `SetParticleEmitter` for each emitter patch, so a spawn gets the checks and messages of the RPC methods. A refused command refuses the spawn.
 
 `particles_updates` in the step data has `{ id, particles }` for each known entity whose particles changed since the last step that the scripts accepted. `particles` is `null` when the entity no longer has `Particles`. A new entity gets no update, because its data has its particles. A failed step sends the same updates again.
 

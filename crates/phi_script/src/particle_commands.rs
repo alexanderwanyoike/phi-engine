@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use phi_core::{Entity, World};
 use phi_scene::{
@@ -6,7 +6,7 @@ use phi_scene::{
 };
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{json, Map, Value};
 
 use crate::command_error::CommandError;
 use crate::command_payload::read;
@@ -76,5 +76,26 @@ pub(crate) fn burst(
 ) -> Result<(), CommandError> {
     let args: BurstParticlesArgs = scene_args(world, ids, raw, "burst_particles")?;
     apply_scene_command(world, SceneCommand::BurstParticles(args))?;
+    Ok(())
+}
+
+/// Puts the particles of a script spawn on `entity`. The effect fields and each emitter patch
+/// go through the scene commands of the RPC methods, with their checks and messages.
+pub(crate) fn spawn(world: &mut World, entity: Entity, raw: Value) -> Result<(), CommandError> {
+    let id = entity.to_u64();
+    let mut fields: Map<String, Value> = read(raw, "spawn")?;
+    let emitters: BTreeMap<String, Value> = fields
+        .remove("emitters")
+        .map(|emitters| read(emitters, "spawn"))
+        .transpose()?
+        .unwrap_or_default();
+    fields.insert("id".to_owned(), id.into());
+    let args: SetParticlesArgs = read(Value::Object(fields), "spawn")?;
+    apply_scene_command(world, SceneCommand::SetParticles(args))?;
+    for (emitter, set) in emitters {
+        let raw = json!({ "id": id, "emitter": emitter, "set": set });
+        let args: SetParticleEmitterArgs = read(raw, "spawn")?;
+        apply_scene_command(world, SceneCommand::SetParticleEmitter(Box::new(args)))?;
+    }
     Ok(())
 }
