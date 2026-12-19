@@ -111,7 +111,7 @@ struct ViewDraw<'a> {
     lighting: &'a wgpu::BindGroup,
     forward: Option<&'a wgpu::BindGroup>,
     samples: Msaa,
-    sky: bool,
+    sky: Option<SkyViewTarget>,
     texture: bool,
 }
 
@@ -132,11 +132,13 @@ impl Pass3D {
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
-        self.views.retain(|entity, _| {
+        let live = |entity: Entity| {
             views
                 .iter()
-                .any(|view| view.entity == *entity && matches!(view.camera, ViewCamera::ThreeD(_)))
-        });
+                .any(|view| view.entity == entity && matches!(view.camera, ViewCamera::ThreeD(_)))
+        };
+        self.views.retain(|entity, _| live(*entity));
+        self.sky.retain_views(live);
     }
 
     pub(crate) fn prepare(
@@ -234,7 +236,8 @@ impl Pass3D {
                 continue;
             };
             let (width, height) = textures.targets.get(view.target)?.size();
-            let projection = match camera.projection(width as f32 / height as f32) {
+            let aspect = width as f32 / height as f32;
+            let projection = match camera.projection(aspect) {
                 Ok(projection) => projection,
                 Err(error) => {
                     textures.feedback.report_skip(
@@ -246,6 +249,10 @@ impl Pass3D {
                     continue;
                 }
             };
+            if camera.clear == CameraClear::Sky {
+                self.sky
+                    .prepare_view(device, queue, view.entity, (&camera.camera, aspect), frame);
+            }
             let batches = MeshBatches::prepare(
                 frame,
                 &self.meshes,
@@ -395,7 +402,7 @@ impl Pass3D {
                 lighting: &self.lighting.group,
                 forward: forward_bg,
                 samples,
-                sky: true,
+                sky: Some(SkyViewTarget::Scene),
                 texture: false,
             },
         );
@@ -419,7 +426,8 @@ impl Pass3D {
                 lighting: &self.lighting.texture_group,
                 forward,
                 samples: Msaa::Off,
-                sky: view.clear == CameraClear::Sky,
+                sky: (view.clear == CameraClear::Sky)
+                    .then_some(SkyViewTarget::Texture(view.entity)),
                 texture: true,
             },
         );
@@ -432,12 +440,7 @@ impl Pass3D {
         mut farther: impl FnMut(&mut wgpu::RenderPass<'_>, f32) -> bool,
         view: ViewDraw<'_>,
     ) {
-        if view.sky {
-            let target = if view.texture {
-                SkyViewTarget::Texture
-            } else {
-                SkyViewTarget::Scene
-            };
+        if let Some(target) = view.sky {
             self.sky.draw(rpass, view.samples, target, view.forward);
         }
         let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {

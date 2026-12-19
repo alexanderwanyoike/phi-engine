@@ -1,4 +1,4 @@
-//! Tests that a game sky shader draws the sky of the main 3D view.
+//! Tests that a game sky shader draws the sky of the 3D views.
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
 use std::{num::NonZeroUsize, time::Duration};
@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 
 #[path = "support/sky_world.rs"]
 mod sky_world;
+#[path = "sky_material/texture_views.rs"]
+mod texture_views;
 use sky_world::{render, world, world_from, MATERIAL, SHADER};
 
 const RAY_SKY: &str = include_str!("fixtures/skies/ray.wesl");

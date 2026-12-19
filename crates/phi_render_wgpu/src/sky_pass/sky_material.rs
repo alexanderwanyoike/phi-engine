@@ -9,18 +9,17 @@ use phi_scene::{GameMaterial, MaterialKind};
 mod sky_params;
 use sky_params::SkyParams;
 
-use super::{pipeline, SkyTargets};
+use super::{sky_pipelines::SkyPipelines, SkyTargets};
 use crate::{
     frame_textures::FrameTextures,
     game_shader::{shader_for, ShaderUse},
     material_bindings::{game_sampler, solid_map},
     pass_3d::game_material_values::material_bind_group_layout,
     pipeline_hdr::scene_bind_groups,
-    sampled_pipeline::SampledPipeline,
 };
 
 struct SkyPipeline {
-    pipelines: SampledPipeline,
+    pipelines: SkyPipelines,
     schema: MaterialShaderLayout,
     params_layout: Option<wgpu::BindGroupLayout>,
 }
@@ -38,8 +37,7 @@ struct CachedSky {
 pub(super) struct SkyMaterialPipelines {
     view_layout: wgpu::BindGroupLayout,
     forward_layout: Option<wgpu::BindGroupLayout>,
-    format: wgpu::TextureFormat,
-    msaa4_available: bool,
+    targets: SkyTargets,
     level: RenderLevel,
     black: wgpu::TextureView,
     sampler: wgpu::Sampler,
@@ -61,8 +59,7 @@ impl SkyMaterialPipelines {
         Self {
             view_layout,
             forward_layout,
-            format: targets.scene,
-            msaa4_available: targets.msaa4_available,
+            targets: *targets,
             level,
             black: solid_map(device, queue, "phi_zero_sky_parameter", [0; 4]),
             sampler: game_sampler(device),
@@ -175,7 +172,7 @@ impl SkyMaterialPipelines {
             label: Some("phi_game_sky_shader"),
             source: wgpu::ShaderSource::Wgsl(shader.wgsl().into()),
         });
-        let pipelines = pipeline(device, &module, &layout, self.format, self.msaa4_available);
+        let pipelines = SkyPipelines::new(device, &module, &layout, self.targets);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(ShaderError::at_file(
@@ -212,7 +209,7 @@ impl SkyMaterialPipelines {
     }
 
     /// The pipelines of the game sky and its params group, when they are ready.
-    pub(super) fn ready(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
+    pub(super) fn ready(&self) -> Option<(&SkyPipelines, Option<&wgpu::BindGroup>)> {
         let cached = self.cached.as_ref()?;
         let pipeline = cached.pipeline.as_ref().ok()?;
         if cached.params.as_ref()?.error().is_some() {
