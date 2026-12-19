@@ -25,6 +25,11 @@ fn sparks(rate: Value) -> Value {
 
 /// A project whose scene has one entity that plays `effect`.
 fn project(effect: &Value) -> tempfile::TempDir {
+    project_with(effect, json!({ "effect": EFFECT, "seed": 3 }))
+}
+
+/// A project whose scene has one entity with the `particles` field `particles`.
+fn project_with(effect: &Value, particles: Value) -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path();
     fs::create_dir_all(path.join("scenes")).unwrap();
@@ -36,7 +41,7 @@ fn project(effect: &Value) -> tempfile::TempDir {
     .unwrap();
     let scene = json!({
         "version": 21,
-        "entities": [{ "name": "Sparks", "particles": { "effect": EFFECT, "seed": 3 } }]
+        "entities": [{ "name": "Sparks", "particles": particles }]
     });
     fs::write(path.join("scenes/main.scn"), scene.to_string()).unwrap();
     fs::write(path.join(EFFECT), effect.to_string()).unwrap();
@@ -345,4 +350,63 @@ fn rpc_and_mcp_show_the_reload_error_and_a_fixed_save_clears_it() {
         errors(&mut app),
         (Value::Null, json!("ready"), Value::Null, Value::Null)
     );
+}
+
+fn looping_sparks(rate: u32, duration: Option<f32>) -> Value {
+    let mut effect = json!({ "emitters": [{ "name": "sparks", "lifetime": 10, "rate": rate }] });
+    if let Some(duration) = duration {
+        effect["emitters"][0]["duration"] = json!(duration);
+    }
+    effect
+}
+
+#[test]
+fn a_reload_keeps_the_patches_of_the_scene_and_checks_them_again() {
+    let particles = json!({
+        "effect": EFFECT, "seed": 3, "emitters": { "sparks": { "loop": true } }
+    });
+    let project = project_with(&looping_sparks(60, Some(2.0)), particles);
+    let file = project.path().join(EFFECT);
+    let mut app = start(project.path());
+    let (entity, effect) = sparks_entity(&app);
+    wait_for(&mut app, "the effect did not load", |app| {
+        version(app, effect).is_some()
+    });
+    app.step_frames(10, FRAME);
+    assert!(emitter(&app, entity).desc().looping);
+    let first = version(&app, effect);
+
+    save(&file, &looping_sparks(120, Some(2.0)));
+    wait_for(&mut app, "the new rate did not reload", |app| {
+        version(app, effect) > first
+    });
+    app.step_frames(1, FRAME);
+    assert_eq!(emitter(&app, entity).desc().rate, 120.0);
+    assert!(emitter(&app, entity).desc().looping);
+    assert_eq!(particles_error(&app, entity), None);
+    let second = version(&app, effect);
+    let kept = emitter(&app, entity).store().len();
+
+    // With no duration, the loop of the patch makes a bad emitter.
+    save(&file, &looping_sparks(90, None));
+    wait_for(
+        &mut app,
+        "the file with no duration did not reload",
+        |app| version(app, effect) > second,
+    );
+    app.step_frames(1, FRAME);
+    let message = format!(
+        "Sparks (entity {}): particles.emitters.sparks.loop: needs a duration.",
+        entity.to_u64()
+    );
+    assert_eq!(
+        particles_error(&app, entity).as_deref(),
+        Some(message.as_str())
+    );
+    let emitter_now = emitter(&app, entity);
+    assert_eq!(emitter_now.desc().rate, 90.0);
+    assert!(!emitter_now.desc().looping);
+    assert!(emitter_now.store().len() > kept);
+    app.step_frames(1, FRAME);
+    assert!(emitter(&app, entity).store().len() > kept + 1);
 }
