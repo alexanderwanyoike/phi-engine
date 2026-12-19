@@ -372,6 +372,9 @@ mod tests {
 
         let flags = MeshInstance3D::new(&mesh, &LightList::default(), true).material_flags;
 
-        assert_eq!(flags, [1 | 4 | 8 | 16, 0, 1.0_f32.to_bits(), 0]);
+        assert_eq!(
+            flags,
+            [1 | 4 | 8 | 16, 1.0_f32.to_bits(), 1.0_f32.to_bits(), 0]
+        );
     }
 }
