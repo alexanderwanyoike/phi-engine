@@ -2,7 +2,8 @@
 #
 #   powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 #
-# The installer adds the folder of phi to the user Path. Set PHI_NO_MODIFY_PATH=1 to change nothing.
+# The installer adds the folder of phi to the user Path. Set PHI_NO_MODIFY_PATH=1 (or true) to
+# change nothing.
 # PHI_INSTALL_DIR sets the folder for phi (default %LOCALAPPDATA%\Phi\bin).
 # PHI_DOWNLOAD_URL sets the address of the release files (the tests use a local server).
 
@@ -98,7 +99,7 @@
             $folder = $installDir.TrimEnd('\')
             $inUserPath = @($entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
             if (-not $inUserPath) {
-                if ($env:PHI_NO_MODIFY_PATH) {
+                if ($env:PHI_NO_MODIFY_PATH -in '1', 'true') {
                     Write-Output "phi install: To use phi, add $installDir to your user Path. Open Settings, search for 'Edit environment variables for your account', and add the folder to Path."
                 } else {
                     $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
