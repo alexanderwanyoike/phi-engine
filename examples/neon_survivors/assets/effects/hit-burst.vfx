@@ -17,9 +17,9 @@
       "blend": "alpha"
     },
     {
-      "name": "shards",
-      "max": 16,
-      "bursts": [{ "time": 0, "count": 8 }],
+      "name": "diamonds",
+      "max": 8,
+      "bursts": [{ "time": 0, "count": 4 }],
       "duration": 0.1,
       "lifetime": 0.35,
       "spread_degrees": 180,
@@ -29,6 +29,27 @@
       "rotation_degrees": [0, 360],
       "spin_degrees": 229,
       "shape": "diamond",
+      "color": [
+        [0, [1, 1, 1, 1]],
+        [1, [0.4, 0.4, 0.4, 1]]
+      ],
+      "emissive": 3.8,
+      "alpha": [[0, 1], [1, 0]],
+      "blend": "alpha"
+    },
+    {
+      "name": "circles",
+      "max": 8,
+      "bursts": [{ "time": 0, "count": 4 }],
+      "duration": 0.1,
+      "lifetime": 0.35,
+      "spread_degrees": 180,
+      "speed": [4.5, 9.7],
+      "drag": 5,
+      "size": { "start": 0.56, "curve": [[0, 1], [1, 0.14]] },
+      "rotation_degrees": [0, 360],
+      "spin_degrees": 229,
+      "shape": "circle",
       "color": [
         [0, [1, 1, 1, 1]],
         [1, [0.4, 0.4, 0.4, 1]]

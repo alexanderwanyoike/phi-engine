@@ -1,7 +1,10 @@
 import type { Color } from 'phi-engine/math';
 import type { SceneAccessor } from 'phi-engine/scene';
 
-/** Spawns a ring and `shardCount` shards in `color`. The entity goes when the effect ends. */
+/**
+ * Spawns a ring and `shardCount` shards in `color`, half diamonds and half circles. The entity
+ * goes when the effect ends.
+ */
 export function spawnHitBurst(
   scene: SceneAccessor,
   x: number,
@@ -16,7 +19,10 @@ export function spawnHitBurst(
       effect: 'assets/effects/hit-burst.vfx',
       tint: color,
       despawnWhenDone: true,
-      emitters: { shards: { bursts: [{ time: 0, count: shardCount }] } },
+      emitters: {
+        diamonds: { bursts: [{ time: 0, count: Math.ceil(shardCount / 2) }] },
+        circles: { bursts: [{ time: 0, count: Math.floor(shardCount / 2) }] },
+      },
     },
   });
 }
