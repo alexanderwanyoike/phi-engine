@@ -122,7 +122,8 @@ pub fn compose_game_shader(
         // in the WGSL even when the game uses every default hook.
         hooks.link_default_vertex(&mut game);
     }
-    let resolver = ShaderResolver::new(shader, game, hooks.shim());
+    let resolver =
+        ShaderResolver::new(shader, game, (&["material", "builtin_hooks"], hooks.shim()));
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.
