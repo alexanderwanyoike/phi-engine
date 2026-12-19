@@ -2,7 +2,7 @@ use crate::SceneError;
 use phi_asset::{AssetPath, AssetServer, Assets, Handle, LoadState};
 use serde::Deserialize;
 
-use crate::{GameShaderSource, Image, MaterialParams, TextureFileLink};
+use crate::{GameShaderSource, Image, MaterialKind, MaterialParams, TextureFileLink};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -26,7 +26,7 @@ pub struct GameMaterial {
     pub(crate) path: AssetPath,
     pub(crate) shader: GameShaderSource,
     pub(crate) params: MaterialParams<TextureFileLink<Handle<Image>>>,
-    pub(crate) stage: Option<crate::ScreenStage>,
+    pub(crate) kind: MaterialKind,
     pub(crate) passes: Vec<MaterialPass>,
 }
 
@@ -57,8 +57,8 @@ impl GameMaterial {
         &self.shader
     }
 
-    pub fn stage(&self) -> Option<crate::ScreenStage> {
-        self.stage
+    pub fn kind(&self) -> MaterialKind {
+        self.kind
     }
 
     pub fn passes(&self) -> &[MaterialPass] {

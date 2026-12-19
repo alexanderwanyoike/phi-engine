@@ -96,7 +96,7 @@ impl ScreenEffects {
             }
             for &handle in &files {
                 if let Some(material) = GameMaterial::ready(server, &assets, handle)? {
-                    if material.stage().is_none() {
+                    if !matches!(material.kind(), crate::MaterialKind::Screen(_)) {
                         return Err(SceneError::ExpectedScreen(material.path().to_string()));
                     }
                 }
@@ -111,7 +111,7 @@ impl ScreenEffects {
 
 impl GameMaterial {
     pub(crate) fn require_mesh(&self) -> Result<(), SceneError> {
-        if self.stage().is_some() {
+        if self.kind() != crate::MaterialKind::Mesh {
             return Err(SceneError::ExpectedMesh(self.path().to_string()));
         }
         Ok(())

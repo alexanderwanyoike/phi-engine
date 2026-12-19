@@ -5,7 +5,7 @@ use phi_render::{
     FrameDesc, MaterialShaderLayout, MaterialState, MaterialStates, RenderAssets, RenderLevel,
     RenderTextureDesc, ShaderError,
 };
-use phi_scene::{GameMaterial, GameShaderSource, MaterialParams, TextureLink};
+use phi_scene::{GameMaterial, GameShaderSource, MaterialKind, MaterialParams, TextureLink};
 
 mod pass_parameters;
 use pass_parameters::PassParameters;
@@ -169,7 +169,7 @@ impl GameMaterialPipelines {
         let mut by_shader = HashMap::new();
         for (handle, _, asset) in loaded
             .iter()
-            .filter(|(_, _, asset)| asset.stage().is_none())
+            .filter(|(_, _, asset)| asset.kind() == MaterialKind::Mesh)
         {
             if let Some(Ok(sets)) = self.materials.get(&handle).map(|cached| &cached.pipelines) {
                 for (source, set) in shader_keys(asset).zip(sets) {
@@ -179,7 +179,7 @@ impl GameMaterialPipelines {
         }
         for (handle, version, asset) in loaded
             .iter()
-            .filter(|(_, _, asset)| asset.stage().is_none())
+            .filter(|(_, _, asset)| asset.kind() == MaterialKind::Mesh)
         {
             if let Some(cached) = self.materials.get_mut(&handle) {
                 if targets_changed {

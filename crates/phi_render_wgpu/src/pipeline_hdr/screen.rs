@@ -7,7 +7,7 @@ use phi_asset::Handle;
 use phi_render::{
     FrameDesc, MaterialState, MaterialStates, Msaa, RenderLevel, RenderTextureDesc, ShaderError,
 };
-use phi_scene::{GameMaterial, ScreenStage};
+use phi_scene::{GameMaterial, MaterialKind, ScreenStage};
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -169,7 +169,9 @@ impl ScreenPass {
             let Some(asset) = frame.assets.materials.get(handle) else {
                 continue;
             };
-            let Some(stage) = asset.stage() else { continue };
+            let MaterialKind::Screen(stage) = asset.kind() else {
+                continue;
+            };
             let (list, target) = match stage {
                 ScreenStage::BeforeTonemap => (&mut self.before, config.format),
                 ScreenStage::AfterTonemap => (&mut self.after, format),
