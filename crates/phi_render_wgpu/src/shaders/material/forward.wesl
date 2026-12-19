@@ -72,7 +72,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
         Surface(base, emissive, normal, clamp(in.pbr.x, 0.0, 1.0), clamp(in.pbr.y, 0.06, 1.0)),
     ));
     let coverage = alpha(in, surface.albedo.a);
-    // Bevy 0.18.1 StandardMaterial::unlit (MIT or Apache 2.0): no light, but fog.
+    // Bevy 0.18.1 StandardMaterial::unlit (MIT or Apache 2.0).
     if is_unlit(in) {
         return fogged_scene_color(in, surface.albedo.rgb + surface.emissive, coverage);
     }
