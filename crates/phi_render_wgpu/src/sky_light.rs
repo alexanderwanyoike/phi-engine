@@ -4,7 +4,7 @@ use phi_render::{RenderLevel, SunDesc};
 use phi_scene::Environment;
 use wgpu::util::DeviceExt;
 
-use crate::sky_view::SkyView;
+use crate::{fragment_uniform, sky_view::SkyView};
 
 mod cube;
 use cube::{last_mip, roughness_for_mip, CubeFace, CubeMap, FaceTarget};
@@ -87,8 +87,8 @@ impl SkyLight {
             _ => (64, wgpu::TextureFormat::Rgba8Unorm),
         };
         let last_mip = last_mip(size);
-        let face_layout = uniform_layout(device, "phi_sky_face_layout");
-        let sky_view_layout = uniform_layout(device, "phi_sky_light_view_layout");
+        let face_layout = fragment_uniform::layout(device, "phi_sky_face_layout");
+        let sky_view_layout = fragment_uniform::layout(device, "phi_sky_light_view_layout");
         let source_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_sky_source_layout"),
             entries: &[
@@ -310,37 +310,6 @@ fn cube_texture_binding() -> wgpu::BindingType {
     }
 }
 
-fn uniform_layout(device: &wgpu::Device, label: &str) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
-    })
-}
-
-fn uniform_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None,
-        layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: buffer.as_entire_binding(),
-        }],
-    })
-}
-
 fn targets(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -367,7 +336,7 @@ fn targets(
             });
             targets.push(FaceTarget {
                 view: map.face_view(index as u32, mip),
-                group: uniform_group(device, layout, &buffer),
+                group: fragment_uniform::group(device, layout, &buffer),
             });
         }
     }
@@ -382,15 +351,10 @@ fn source_targets(
 ) -> (Vec<FaceTarget>, Vec<wgpu::Buffer>) {
     (0..6)
         .map(|index| {
-            let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("phi_sky_light_view"),
-                size: size_of::<SkyView>() as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
+            let buffer = SkyView::buffer(device, "phi_sky_light_view");
             let target = FaceTarget {
                 view: map.face_view(index, 0),
-                group: uniform_group(device, layout, &buffer),
+                group: fragment_uniform::group(device, layout, &buffer),
             };
             (target, buffer)
         })

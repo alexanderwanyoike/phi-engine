@@ -11,6 +11,7 @@ mod camera_2d_resources;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
+mod fragment_uniform;
 mod frame_textures;
 mod frustum;
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]

@@ -22,6 +22,16 @@ pub(crate) struct SkyView {
 }
 
 impl SkyView {
+    /// A uniform buffer for one `SkyView`.
+    pub(crate) fn buffer(device: &wgpu::Device, label: &str) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: size_of::<Self>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
     /// A face of the sky light cube. `scale` divides the colours, so Standard can keep them in
     /// 8-bit channels.
     pub(crate) fn face(

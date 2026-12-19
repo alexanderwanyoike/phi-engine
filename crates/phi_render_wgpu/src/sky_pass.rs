@@ -1,8 +1,8 @@
 use phi_render::{FrameDesc, Msaa};
 
 use crate::{
-    engine_shaders::EngineShaders, pass_3d::DEPTH_FORMAT, pipeline_hdr::scene_bind_groups,
-    sampled_pipeline::SampledPipeline, sky_view::SkyView,
+    engine_shaders::EngineShaders, fragment_uniform, pass_3d::DEPTH_FORMAT,
+    pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline, sky_view::SkyView,
 };
 
 /// Draws the sky of the 3D views with the sky template.
@@ -27,33 +27,9 @@ impl SkyPass {
         forward: Option<&wgpu::BindGroupLayout>,
         targets: SkyTargets,
     ) -> Self {
-        let view = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_sky_view"),
-            size: size_of::<SkyView>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_sky_view_layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("phi_sky_view_group"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: view.as_entire_binding(),
-            }],
-        });
+        let view = SkyView::buffer(device, "phi_sky_view");
+        let layout = fragment_uniform::layout(device, "phi_sky_view_layout");
+        let group = fragment_uniform::group(device, &layout, &view);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sky_shader"),
             source: wgpu::ShaderSource::Wgsl(shaders.sky.into()),
