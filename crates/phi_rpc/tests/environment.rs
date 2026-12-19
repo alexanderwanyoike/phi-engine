@@ -225,6 +225,32 @@ fn the_state_of_the_engine_has_the_sky_and_its_load_state() {
 }
 
 #[test]
+fn the_state_of_the_engine_gives_a_sky_it_cannot_write_as_failed() {
+    let (mut app, mut rpc) = game_with_materials();
+    let mut other = AssetServer::new(MemoryReader::default());
+    let material = other.load::<GameMaterial>(SKY).unwrap();
+    app.insert_resource(Sky {
+        material: Some(material),
+        ..Sky::default()
+    });
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({}));
+
+    assert!(state.is_ok(), "{state:?}");
+    let environment = &state.unwrap()["environment"];
+    assert_eq!(environment["sky"], json!(null), "{environment}");
+    assert_eq!(environment["sky_state"]["state"], "failed", "{environment}");
+    assert!(
+        !environment["sky_state"]["error"]
+            .as_str()
+            .unwrap()
+            .is_empty(),
+        "{environment}"
+    );
+    assert_eq!(environment["fog_density"], 0.0);
+}
+
+#[test]
 fn the_state_of_the_engine_gives_a_sky_that_still_loads() {
     let (mut app, mut rpc) = game_with_materials();
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
