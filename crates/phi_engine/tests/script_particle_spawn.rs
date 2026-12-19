@@ -1,6 +1,8 @@
 //! Scripts spawn entities with particles, and the four script controls of the particles spike
 //! card run with the real simulation.
 
+#![cfg(all(not(target_arch = "wasm32"), feature = "live_tools"))]
+
 mod script_particles_game;
 
 use phi_core::{Color, Name, Transform3D, Vec3};
