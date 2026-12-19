@@ -702,11 +702,21 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
+            if let Some(sky) = &patch.sky {
+                let sky = crate::Sky::resolve(Some(sky), world)?;
+                world.insert_resource(sky);
+            }
             let environment = world.resource_or_default::<Environment>();
             patch.apply(environment);
+            let lighting = *environment;
+            let sky = match world.get_resource::<crate::Sky>() {
+                Some(sky) => sky.to_file(world)?,
+                None => None,
+            };
             Ok(SceneCommandResult::EnvironmentUpdated(Box::new(
                 crate::EnvironmentFile {
-                    lighting: *environment,
+                    lighting,
+                    sky,
                     ..Default::default()
                 },
             )))

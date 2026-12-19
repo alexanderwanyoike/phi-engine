@@ -1,7 +1,7 @@
 use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
-use crate::Environment;
+use crate::{Environment, SkyFile};
 
 /// A change of some values of the `Environment`. A missing value keeps its setting.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -17,6 +17,9 @@ pub struct EnvironmentPatch {
     pub fog_color: Option<Color>,
     /// A negative density gives no fog.
     pub fog_density: Option<f32>,
+    /// `"gradient"` or `{ material, params }`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<SkyFile>,
 }
 
 impl EnvironmentPatch {

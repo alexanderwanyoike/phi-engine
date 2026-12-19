@@ -43,7 +43,7 @@ const GRADIENT: &str = "gradient";
 
 impl SkyFile {
     /// The material file and the images of its params.
-    pub(crate) fn asset_paths(&self) -> Vec<AssetPath> {
+    pub fn asset_paths(&self) -> Vec<AssetPath> {
         let Self::Material { material, params } = self else {
             return Vec::new();
         };
