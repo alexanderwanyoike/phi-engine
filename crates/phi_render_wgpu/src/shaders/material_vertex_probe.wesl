@@ -32,4 +32,7 @@ fn test_material_vertex() {
     probe[2] = vec4<f32>(vertex.smooth_normal, 1.0);
     probe[3] = vertex.color;
     probe[4] = vec4<f32>(vertex.uv, 0.0, 1.0);
+    probe[5] = material_vertex(input, model, clip_from_world).tangent;
+    let mirrored = mat4x4<f32>(-model[0], model[1], model[2], model[3]);
+    probe[6] = material_vertex(input, mirrored, clip_from_world).tangent;
 }
