@@ -8,7 +8,7 @@ use phi_render::{
 use phi_scene::{MeshShape3D, MeshSource3D};
 
 use crate::{
-    clip::ClipVertex, hdr_image::HdrImage, lighting::Lighting, rasterizer::draw_triangle,
+    clip::ClipVertex, hdr_image::HdrImage, lighting::Lighting, rasterizer::draw_triangle, sky,
     CpuRenderError,
 };
 
@@ -23,7 +23,7 @@ pub(crate) struct Scene3d {
 
 impl Scene3d {
     pub fn draw(&mut self, scene: &mut HdrImage, frame: &FrameDesc) -> Result<(), CpuRenderError> {
-        sky(scene, frame);
+        sky::draw(scene, frame);
         if self.depth.len() != scene.pixels.len() {
             self.depth.clear();
             self.depth
@@ -153,19 +153,4 @@ fn draw_mesh_triangle(
 ) {
     let [a, b, c] = triangle.map(|index| vertices[index as usize]);
     draw_triangle(scene, depth, [a, b, c], lighting, mirrored);
-}
-
-fn sky(scene: &mut HdrImage, frame: &FrameDesc) {
-    let environment = &frame.environment;
-    let zenith = Vec3::from(environment.sky_zenith.to_rgb_array());
-    let horizon = Vec3::from(environment.sky_horizon.to_rgb_array());
-    let glow = Vec3::from(environment.sky_horizon_glow.to_rgb_array());
-    for y in 0..scene.height {
-        let v = (y as f32 + 0.5) / scene.height as f32;
-        let curve = (1.0 - v).clamp(0.0, 1.0).powf(0.65);
-        let band = (-(v - 0.52).abs() * 7.5).exp();
-        let color = horizon.lerp(zenith, curve) + glow * band;
-        let start = y as usize * scene.width as usize;
-        scene.pixels[start..start + scene.width as usize].fill(color);
-    }
 }

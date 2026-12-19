@@ -43,12 +43,12 @@ fn vs_sky(@builtin(vertex_index) index: u32) -> VertexOut {
     return out;
 }
 
-fn sky_input(ray: vec3<f32>, screen: vec2<f32>, time: f32, light_pass: bool) -> SkyInput {
+fn sky_input(ray: vec3<f32>, screen: vec2<f32>, world_xy: vec2<f32>, time: f32, light_pass: bool) -> SkyInput {
     return SkyInput(
         ray,
         screen,
         sky_view.camera_position.xyz,
-        vec2<f32>(0.0),
+        world_xy,
         time,
         sky_view.sun_direction.xyz,
         sky_view.sun_color.xyz,
@@ -62,9 +62,15 @@ fn sky_input(ray: vec3<f32>, screen: vec2<f32>, time: f32, light_pass: bool) -> 
 @fragment
 fn fs_sky(in: VertexOut) -> @location(0) vec4<f32> {
     let ndc = vec2<f32>(in.screen.x * 2.0 - 1.0, 1.0 - in.screen.y * 2.0);
-    let p = sky_view.inverse_view_projection * vec4<f32>(ndc, 0.5, 1.0);
-    let ray = normalize(p.xyz / p.w);
-    let color = hook_sky(sky_input(ray, in.screen, sky_view.time_scale.x, false));
+    var ray = vec3<f32>(0.0, 0.0, -1.0);
+    var world_xy = vec2<f32>(0.0);
+    if sky_view.time_scale.z > 0.5 {
+        world_xy = sky_view.plane.xy + ndc * sky_view.plane.zw;
+    } else {
+        let p = sky_view.inverse_view_projection * vec4<f32>(ndc, 0.5, 1.0);
+        ray = normalize(p.xyz / p.w);
+    }
+    let color = hook_sky(sky_input(ray, in.screen, world_xy, sky_view.time_scale.x, false));
     return scene_color(color, 1.0, in.position.xy);
 }
 
@@ -73,6 +79,6 @@ fn fs_sky(in: VertexOut) -> @location(0) vec4<f32> {
 fn fs_sky_light(in: VertexOut) -> @location(0) vec4<f32> {
     let p = in.screen * 2.0 - 1.0;
     let ray = normalize(sky_view.face_direction.xyz + sky_view.face_right.xyz * p.x + sky_view.face_down.xyz * p.y);
-    let color = hook_sky(sky_input(ray, in.screen, 0.0, true));
+    let color = hook_sky(sky_input(ray, in.screen, vec2<f32>(0.0), 0.0, true));
     return vec4<f32>(max(color, vec3<f32>(0.0)) / sky_view.time_scale.y, 1.0);
 }

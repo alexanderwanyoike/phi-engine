@@ -92,3 +92,35 @@ fn the_bloom_halo_falls_off_at_the_full_output_scale() {
         "the halo is too wide: near {near}, far {far}"
     );
 }
+
+#[test]
+fn a_2d_camera_that_clears_to_the_sky_draws_the_basic_gradient_behind_the_sprites() {
+    use phi_core::Transform3D;
+    use phi_scene::{CameraClear, Material3D, Mesh3D, MeshShape3D};
+
+    let mut world = World::new();
+    world.insert_resource(Camera2D {
+        clear: CameraClear::Sky,
+        ..Default::default()
+    });
+    let mut renderer = CpuRenderer::new(64, 48).expect("CPU renderer");
+    renderer
+        .render(&FrameDesc::extract(&world), None)
+        .expect("2D frame");
+    let two_d = renderer.rgba().to_vec();
+    // A cube far below the camera, so the frame draws the 3D sky and no mesh shows.
+    let cube = world.spawn();
+    world.insert_component(cube, Transform3D::from_xyz(0.0, -500.0, 0.0));
+    world.insert_component(
+        cube,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
+    );
+    renderer
+        .render(&FrameDesc::extract(&world), None)
+        .expect("3D frame");
+
+    assert!(
+        two_d == renderer.rgba(),
+        "the 2D sky is not the gradient of the 3D sky"
+    );
+}

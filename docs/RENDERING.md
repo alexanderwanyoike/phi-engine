@@ -269,7 +269,7 @@ Set `texture_camera2d` on an entity in a scene or prefab.
 }
 ```
 
-The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. `clear` takes `"sky"` or `{"color": ...}`, as on a 3D camera. The default is the clear colour of the main 2D camera. Phi has no 2D sky pass yet, so a 2D camera with `"sky"` clears to the default colour. The 2D and 3D texture cameras share one order. They draw before the main view.
+The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. `clear` takes `"sky"` or `{"color": ...}`, as on a 3D camera. The default is the clear colour of the main 2D camera. A 2D camera with `"sky"` draws the sky behind its sprites (see [The 2D sky](#the-2d-sky)). The 2D and 3D texture cameras share one order. They draw before the main view.
 
 A sprite can show the full render texture instead of an image file. These sprite fields go on an entity with a 2D transform:
 
@@ -443,7 +443,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
+- **Contents**: the 2D camera with its clear (the sky or a colour), the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -789,10 +789,10 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 
 | Field | What it holds |
 | :--- | :--- |
-| `ray` | The unit world direction from the camera |
+| `ray` | The unit world direction from the camera. `(0, 0, -1)` in 2D |
 | `screen` | 0 to 1 from the top left of the view, or the position on a face of the sky light cube |
-| `camera_position` | The world position of the camera |
-| `world_xy` | 2D only: the world x and y of the pixel. 0 in 3D |
+| `camera_position` | The world position of the camera. In 2D, the camera x and y with z = 0 |
+| `world_xy` | 2D only: the world x and y of the pixel. 0 in 3D and in the light pass |
 | `time` | The game time in seconds. 0 in the light pass |
 | `sun_direction` | The unit direction to the sun |
 | `sun_color` | The linear sun colour times the sun intensity |
@@ -807,12 +807,14 @@ The template `shaders/material/sky.wesl` calls `hook_sky` of the built-in shim `
 - `fs_sky` makes the `SkyInput` of a view and returns `scene_color(color, 1.0, position)`, so Full keeps HDR for the bloom and Standard tone maps.
 - `fs_sky_light` makes the `SkyInput` of a cube face and returns `max(color, 0) / scale`.
 
-The main 3D view, each 3D texture view with `clear: "sky"` and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use.
+The main 3D view, the main 2D view, each texture view with `clear: "sky"` and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use. In 2D, the ray is `(0, 0, -1)`, the camera position is `(x, y, 0)` and `world_xy = plane.xy + ndc * plane.zw`. The plane holds the camera x and y, and half the width and half the height of the view in world units.
 
 | View | Uniform | Pass and depth |
 | :--- | :--- | :--- |
 | Main 3D | one `SkyView` in `SkyPass` | the 3D scene pass, `LessEqual`, no depth write |
 | 3D texture view with `clear: "sky"` | one `SkyView` in `SkyPass` for each view entity, kept while the view lives. The ray uses the projection without the clip plane | the texture pipelines, one sample |
+| Main 2D with `clear: "sky"` and no 3D scene | one `SkyView` in `SkyPass` | Full: the 2D pass, before the sprites, no depth. Standard: the 3D scene pass in place of the 2D background |
+| 2D texture view with `clear: "sky"` | one `SkyView` in `SkyPass` for each view entity, kept while the view lives | the texture pipelines, one sample, no depth, before the sprites |
 | Each face of the sky light cube | six `SkyView` buffers in `SkyLight` | `fs_sky_light`, no depth |
 
 | Group | A view | A cube face |
@@ -824,7 +826,7 @@ The main 3D view, each 3D texture view with `clear: "sky"` and each cube face ha
 
 ### Sky shaders
 
-A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. Full and Standard draw it in the main 3D view and in each 3D texture view with `clear: "sky"`, on the desktop and in the browser. A desktop build with no shader composer draws the gradient and gives no error.
+A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. Full and Standard draw it in the main 3D view, in a main 2D view with `clear: "sky"` and in each texture view with `clear: "sky"`, on the desktop and in the browser. A desktop build with no shader composer draws the gradient and gives no error.
 
 ```wgsl
 import phi::sky::SkyInput;
@@ -858,11 +860,31 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 `engine.state` gives these errors in `sky_state` as `{ "state": "failed", "error": "..." }` when the files of the sky loaded.
 
-**Web.** The web build composes each sky shader with the other game shaders and writes `game/composed/<shader path>.sky.<level>.wgsl` for Full and Standard (see [Web game shaders](#web-game-shaders)). A bad sky shader stops the build with the file and line. The browser reads the `sky` variant of its level, as the desktop composes it. The browser makes the sky pipeline with no validation error scope, as for mesh and screen materials, because the browser reports GPU errors asynchronously. The web build has validated the WGSL before, and the Chrome test draws a sky with an image param on WebGL2. The shaders fixture of the web tests (`tests/web/fixtures/shaders`) has a green test sky. Its screen effect keeps the right half, so a Chrome test compares the sky there with the desktop captures of Full on WebGPU and of Standard on WebGL2.
+**Web.** The web build composes each sky shader with the other game shaders and writes `game/composed/<shader path>.sky.<level>.wgsl` for Full and Standard (see [Web game shaders](#web-game-shaders)). A bad sky shader stops the build with the file and line. The browser reads the `sky` variant of its level, as the desktop composes it. The browser makes the sky pipeline with no validation error scope, as for mesh and screen materials, because the browser reports GPU errors asynchronously. The web build has validated the WGSL before, and the Chrome test draws a sky with an image param on WebGL2. The shaders fixture of the web tests (`tests/web/fixtures/shaders`) has a green test sky. Its screen effect keeps the right half, so a Chrome test compares the sky there with the desktop captures of Full on WebGPU and of Standard on WebGL2. The 2D sky fixture (`tests/web/fixtures/sky-2d`) has a 2D camera that clears to a blue and green sky with an edge that moves by a quarter of the camera move, and a red sprite over it. A Chrome test compares Standard on WebGL2 with the desktop capture.
 
 **Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
 
 **Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
+
+### The 2D sky
+
+Set `"clear": "sky"` on `camera2d` or `texture_camera2d` to draw the sky of the scene behind the sprites. The main 2D sky draws only in a frame with no 3D scene, because a 3D scene draws the sky itself. With no game sky, the 2D view draws the gradient as a 3D view shows it on the screen: `default_sky` mixes by `screen.y`, so the pixels are the same.
+
+A game sky in 2D reads `input.world_xy`, the world position of the pixel on the 2D plane, and `input.camera_position.xy`. A sky that moves slower than the sprites takes away part of the camera move. This sky moves by a quarter of the camera move:
+
+```wgsl
+import phi::sky::SkyInput;
+
+fn sky(input: SkyInput) -> vec3<f32> {
+    let camera = input.camera_position.xy;
+    let far = input.world_xy - camera + camera * 0.25;
+    return mix(input.horizon, input.zenith, 0.5 + 0.5 * sin(far.x));
+}
+```
+
+`world_xy * 0.25` alone does not move slower. It only makes the pattern four times larger. A sky with no `world_xy` and no `camera_position` stays at the same place on the screen.
+
+**Basic.** Basic draws the gradient behind the 2D sprites for a 2D camera with `clear: "sky"`, the same gradient as for a 3D view.
 
 ## Scene Environment
 

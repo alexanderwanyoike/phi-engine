@@ -1,6 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
-use phi_render::{Camera3DDesc, FrameDesc, SunDesc};
+use phi_render::{Camera2DDesc, Camera3DDesc, FrameDesc, SunDesc};
 use phi_scene::Environment;
 
 /// The uniform of the sky template for one view or one face of the sky light cube.
@@ -64,6 +64,18 @@ impl SkyView {
                 .to_cols_array_2d(),
             camera_position: camera.position.extend(1.0).to_array(),
             time_scale: [frame.time, 1.0, 0.0, 0.0],
+            ..Self::sky(&frame.environment, &frame.sun)
+        }
+    }
+
+    /// The view of a 2D camera. Its ray is (0, 0, -1), and `plane` gives the world position of
+    /// each pixel.
+    pub(crate) fn view_2d(camera: &Camera2DDesc, aspect: f32, frame: &FrameDesc) -> Self {
+        let [x, y] = camera.position.to_array();
+        Self {
+            camera_position: [x, y, 0.0, 1.0],
+            plane: [x, y, camera.half_height * aspect, camera.half_height],
+            time_scale: [frame.time, 1.0, 1.0, 0.0],
             ..Self::sky(&frame.environment, &frame.sun)
         }
     }
