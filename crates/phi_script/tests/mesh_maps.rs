@@ -1,0 +1,73 @@
+//! Scripts keep, set and read the metal and rough, occlusion and normal maps of `Mesh3D`.
+
+use std::path::Path;
+
+use phi_asset::AssetServer;
+use phi_core::{App, Entity, Transform3D};
+use phi_scene::{
+    Image, Material3D, Mesh3D, MeshShape3D, ScenePlugin, ScriptAttachment, ScriptComponents,
+    TextureLink,
+};
+use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
+
+/// The game with one cube that has the script `component` and `material`.
+fn start(component: &str, material: impl FnOnce(&mut App) -> Material3D) -> (App, Entity) {
+    let mut app = App::new();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mesh_maps/index.ts");
+    app.add_plugin(ScenePlugin)
+        .add_plugin(ScriptPlugin::new(ScriptSource::Watched(script)));
+    let material = material(&mut app);
+    let entity = app.world.spawn();
+    app.world.insert_component(entity, Transform3D::default());
+    app.world
+        .insert_component(entity, Mesh3D::new(MeshShape3D::Cube, material));
+    app.world.insert_component(
+        entity,
+        ScriptComponents(vec![ScriptAttachment {
+            component: component.to_owned(),
+            props: serde_json::Map::new(),
+        }]),
+    );
+    (app, entity)
+}
+
+fn image(app: &mut App, path: &str) -> TextureLink {
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    TextureLink::Image(server.load::<Image>(path).unwrap())
+}
+
+fn step(app: &mut App) {
+    app.step_frames(1, 1.0 / 60.0);
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.last_error(), None);
+}
+
+#[test]
+fn a_script_change_of_another_field_keeps_the_maps_of_a_scene_mesh() {
+    let mut links = None;
+    let (mut app, entity) = start("MetalShift", |app| {
+        let metal = image(app, "assets/images/metal.png");
+        let occlusion = image(app, "assets/images/occlusion.png");
+        let normal = image(app, "assets/images/normal.png");
+        links = Some((metal, occlusion, normal));
+        Material3D {
+            metallic_roughness_texture: Some(metal),
+            occlusion_texture: Some(occlusion),
+            occlusion_strength: 0.4,
+            normal_texture: Some(normal),
+            normal_scale: -0.5,
+            ..Default::default()
+        }
+    });
+    let (metal, occlusion, normal) = links.unwrap();
+
+    step(&mut app);
+
+    let material = &app.world.get_component::<Mesh3D>(entity).unwrap().material;
+    assert_eq!(material.metallic, 0.25);
+    assert_eq!(material.metallic_roughness_texture, Some(metal));
+    assert_eq!(material.occlusion_texture, Some(occlusion));
+    assert_eq!(material.occlusion_strength, 0.4);
+    assert_eq!(material.normal_texture, Some(normal));
+    assert_eq!(material.normal_scale, -0.5);
+}
