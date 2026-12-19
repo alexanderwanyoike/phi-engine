@@ -440,7 +440,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
+- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -752,6 +752,32 @@ Check `has_depth()` and `has_normals()` before you use view depth in metres or w
 Full supplies both on request, even with ambient occlusion off.
 Standard supplies depth only with MSAA off. Use FXAA when you need depth on Standard.
 Screen parameters use group 3.
+
+### Sky materials
+
+A sky is a material file with `"kind": "sky"`. A scene names it in `environment.sky`. See [ADR 0020](adr/0020-skies-are-game-materials-with-a-sky-hook.md).
+
+```json
+{
+  "kind": "sky",
+  "shader": "assets/shaders/space.wesl",
+  "params": { "starDensity": 1.0, "planetDirection": [0.55, 0.3, -1.0] }
+}
+```
+
+- A sky material cannot set `stage` (only a screen material can) or `passes` (only a mesh material can). The loader gives the error with the file, for example `assets/materials/space-sky.mat: the file is not a valid Material: only a screen material can set stage`.
+- `environment.sky` is `"gradient"` or `{ "material": "<path>", "params": { ... } }`. The scene params use the value forms of mesh material params: numbers, vectors, colours and texture links. With no `sky` field, the scene has the gradient.
+- The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
+- A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
+- Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so the scene version stays 21.
+- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full, Standard and Basic still draw the gradient of the `Environment` colours. The web build makes no shader variant for a sky shader. It writes an empty shader index for each level, so the sky material loads in the browser.
+
+```json
+"environment": {
+  "sky": { "material": "assets/materials/space-sky.mat", "params": { "starDensity": 1.2 } },
+  "fog_density": 0.01
+}
+```
 
 ## Scene Environment
 

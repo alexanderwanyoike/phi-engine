@@ -63,6 +63,10 @@ impl FrameDesc {
                 .get_resource::<phi_scene::ScreenEffects>()
                 .map(|effects| effects.files.clone())
                 .unwrap_or_default(),
+            sky: world
+                .get_resource::<phi_scene::Sky>()
+                .cloned()
+                .unwrap_or_default(),
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,

@@ -110,7 +110,13 @@ impl PreparedModel {
         let server = world
             .get_resource::<AssetServer>()
             .ok_or(SceneError::UnknownMaterialHandle(default.0.id()))?;
-        crate::prepared_meshes::check_mesh_material(server, &server.assets(), default.0, blended)
+        crate::prepared_meshes::check_mesh_material(
+            server,
+            &server.assets(),
+            default.0,
+            blended,
+            crate::prepared_meshes::DEFAULT_MATERIAL_FIELD,
+        )
     }
 
     fn check_target(&self, path: &ModelPath, world: &World) -> Result<(), SceneError> {

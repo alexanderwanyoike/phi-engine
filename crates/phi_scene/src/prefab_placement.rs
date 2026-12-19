@@ -126,7 +126,7 @@ impl PreparedPrefab {
         self.prefab.model_instances()
     }
 
-    pub(crate) fn mesh_files(&self) -> impl Iterator<Item = &crate::MeshFile> {
+    pub(crate) fn mesh_files(&self) -> impl Iterator<Item = (String, &crate::MeshFile)> {
         self.prefab
             .nodes()
             .into_iter()
@@ -137,7 +137,8 @@ impl PreparedPrefab {
                 } else {
                     node.node.as_entity()
                 };
-                entity?.mesh3d.as_ref()
+                let mesh = entity?.mesh3d.as_ref()?;
+                Some((format!("prefab {} node[{index}]", self.path.as_str()), mesh))
             })
     }
 

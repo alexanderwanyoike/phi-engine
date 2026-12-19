@@ -272,6 +272,6 @@ fn an_opaque_mesh_waits_for_the_material_kind_before_replacing_the_scene() {
         .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
         .unwrap();
     assert!(matches!(load_scene_into_world(&mut app.world,&scene),
-        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::ExpectedMesh(path))) if path==MATERIAL));
+        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::ExpectedMesh { path, .. })) if path==MATERIAL));
     assert!(app.world.is_alive(old));
 }

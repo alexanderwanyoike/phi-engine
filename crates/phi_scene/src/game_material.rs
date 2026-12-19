@@ -2,7 +2,7 @@ use crate::SceneError;
 use phi_asset::{AssetPath, AssetServer, Assets, Handle, LoadState};
 use serde::Deserialize;
 
-use crate::{GameShaderSource, Image, MaterialParams, TextureFileLink};
+use crate::{GameShaderSource, Image, MaterialKind, MaterialParams, TextureFileLink};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -26,7 +26,7 @@ pub struct GameMaterial {
     pub(crate) path: AssetPath,
     pub(crate) shader: GameShaderSource,
     pub(crate) params: MaterialParams<TextureFileLink<Handle<Image>>>,
-    pub(crate) stage: Option<crate::ScreenStage>,
+    pub(crate) kind: MaterialKind,
     pub(crate) passes: Vec<MaterialPass>,
 }
 
@@ -49,6 +49,19 @@ impl GameMaterial {
         Ok(Some(material))
     }
 
+    /// Gives `error` with the path and the kind of this file when `wanted` refuses its kind.
+    pub(crate) fn require_kind(
+        &self,
+        wanted: fn(MaterialKind) -> bool,
+        error: impl FnOnce(String, MaterialKind) -> SceneError,
+    ) -> Result<(), SceneError> {
+        if wanted(self.kind) {
+            Ok(())
+        } else {
+            Err(error(self.path.to_string(), self.kind))
+        }
+    }
+
     pub fn path(&self) -> &AssetPath {
         &self.path
     }
@@ -57,8 +70,8 @@ impl GameMaterial {
         &self.shader
     }
 
-    pub fn stage(&self) -> Option<crate::ScreenStage> {
-        self.stage
+    pub fn kind(&self) -> MaterialKind {
+        self.kind
     }
 
     pub fn passes(&self) -> &[MaterialPass] {

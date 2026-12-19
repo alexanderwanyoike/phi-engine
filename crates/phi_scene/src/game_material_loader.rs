@@ -7,22 +7,24 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    GameMaterial, GameShaderSource, MaterialParams, MaterialPass, PassCull, TextureFileLink,
+    GameMaterial, GameShaderSource, MaterialKind, MaterialParams, MaterialPass, PassCull,
+    TextureFileLink,
 };
 
 pub struct GameMaterialLoader;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum MaterialKind {
+enum KindField {
     Mesh,
     Screen,
+    Sky,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MaterialFields {
-    kind: MaterialKind,
+    kind: KindField,
     stage: Option<crate::ScreenStage>,
     passes: Option<Vec<PassFields>>,
     #[serde(flatten)]
@@ -46,7 +48,7 @@ struct ShaderFields {
 }
 
 struct MaterialSource {
-    stage: Option<crate::ScreenStage>,
+    kind: MaterialKind,
     shader: AssetPath,
     passes: Vec<(AssetPath, PassCull)>,
     params: MaterialParams<TextureFileLink>,
@@ -60,15 +62,16 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
     };
     let fields: MaterialFields =
         serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
-    let stage = match fields.kind {
-        MaterialKind::Mesh if fields.stage.is_some() => {
+    let kind = match fields.kind {
+        KindField::Mesh | KindField::Sky if fields.stage.is_some() => {
             return Err(error("only a screen material can set stage".into()))
         }
-        MaterialKind::Mesh => None,
-        MaterialKind::Screen if fields.passes.is_some() => {
+        KindField::Screen | KindField::Sky if fields.passes.is_some() => {
             return Err(error("only a mesh material can set passes".into()))
         }
-        MaterialKind::Screen => Some(fields.stage.unwrap_or_default()),
+        KindField::Mesh => MaterialKind::Mesh,
+        KindField::Screen => MaterialKind::Screen(fields.stage.unwrap_or_default()),
+        KindField::Sky => MaterialKind::Sky,
     };
     let shader_path = |name: &str| {
         let shader = AssetPath::new(name).map_err(|cause| error(cause.to_string()))?;
@@ -103,7 +106,7 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
         })
         .collect::<Result<_, AssetError>>()?;
     Ok(MaterialSource {
-        stage,
+        kind,
         shader,
         passes,
         params,
@@ -115,6 +118,7 @@ pub enum MaterialShaderUse {
     Mesh,
     Pass,
     Screen,
+    Sky,
 }
 
 impl GameMaterialLoader {
@@ -124,10 +128,10 @@ impl GameMaterialLoader {
         path: &AssetPath,
     ) -> Result<impl Iterator<Item = (AssetPath, MaterialShaderUse)>, AssetError> {
         let source = material_source(bytes, path)?;
-        let kind = if source.stage.is_some() {
-            MaterialShaderUse::Screen
-        } else {
-            MaterialShaderUse::Mesh
+        let kind = match source.kind {
+            MaterialKind::Mesh => MaterialShaderUse::Mesh,
+            MaterialKind::Screen(_) => MaterialShaderUse::Screen,
+            MaterialKind::Sky => MaterialShaderUse::Sky,
         };
         Ok(std::iter::once((source.shader, kind)).chain(
             source
@@ -175,7 +179,7 @@ impl AssetLoader for GameMaterialLoader {
         context: &mut LoadContext,
     ) -> Result<(), AssetError> {
         let MaterialSource {
-            stage,
+            kind,
             shader: path,
             passes,
             params,
@@ -209,7 +213,7 @@ impl AssetLoader for GameMaterialLoader {
             })
             .collect::<Result<_, AssetError>>()?;
         context.set_asset(GameMaterial {
-            stage,
+            kind,
             path: context.path().clone(),
             shader,
             params,
