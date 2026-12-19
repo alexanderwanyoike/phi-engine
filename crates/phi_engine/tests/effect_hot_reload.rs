@@ -6,11 +6,12 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use phi_asset::{AssetServer, Handle};
+use phi_asset::{AssetServer, Handle, LoadState};
 use phi_core::{App, Entity};
 use phi_engine::{LoadedProject, MANIFEST_FILE};
 use phi_particles::{EmitterState, ParticleWorld};
-use phi_scene::{ParticleEffect, Particles};
+use phi_render::FrameDesc;
+use phi_scene::{ParticleEffect, Particles, ParticlesState};
 use serde_json::{json, Value};
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -111,4 +112,78 @@ fn a_saved_effect_file_changes_the_live_emitters_and_keeps_their_particles() {
     let emitter = emitter(&app, entity);
     assert_eq!(emitter.desc().rate, 120.0);
     assert!(emitter.store().len() > before, "{}", emitter.store().len());
+}
+
+fn particles_error(app: &App, entity: Entity) -> Option<String> {
+    app.world
+        .get_component::<ParticlesState>(entity)
+        .and_then(|state| state.error.clone())
+}
+
+/// The particle instances of `entity` in the frame for the renderer.
+fn drawn(app: &App, entity: Entity) -> u32 {
+    app.world
+        .get_resource::<FrameDesc>()
+        .unwrap()
+        .particles
+        .draws
+        .draws
+        .iter()
+        .filter(|draw| draw.entity == entity)
+        .map(|draw| draw.instances.len() as u32)
+        .sum()
+}
+
+fn failed(app: &App, effect: Handle<ParticleEffect>) -> bool {
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    matches!(server.handle_state(effect), Some(LoadState::Failed(_)))
+}
+
+#[test]
+fn broken_effect_save_keeps_last_good_effect() {
+    let project = project(&sparks(json!(60)));
+    let file = project.path().join(EFFECT);
+    let mut app = start(project.path());
+    let (entity, effect) = sparks_entity(&app);
+    wait_for(&mut app, "the effect did not load", |app| {
+        version(app, effect).is_some()
+    });
+    app.step_frames(10, FRAME);
+    let good = version(&app, effect);
+    assert_eq!(particles_error(&app, entity), None);
+
+    save(&file, &sparks(json!(-4)));
+    wait_for(&mut app, "the broken save did not fail", |app| {
+        failed(app, effect)
+    });
+    app.step_frames(1, FRAME);
+    let message = format!(
+        "Sparks (entity {}): {EFFECT}: the file is not a valid Effect: emitters[0].rate: needs a value of 0 or more. It got -4.",
+        entity.to_u64()
+    );
+    assert_eq!(
+        particles_error(&app, entity).as_deref(),
+        Some(message.as_str())
+    );
+    assert_eq!(version(&app, effect), good);
+    let kept = emitter(&app, entity).store().len();
+    assert_eq!(emitter(&app, entity).desc().rate, 60.0);
+    assert_eq!(drawn(&app, entity), kept as u32);
+    app.step_frames(1, FRAME);
+    assert_eq!(
+        particles_error(&app, entity).as_deref(),
+        Some(message.as_str())
+    );
+    assert!(emitter(&app, entity).store().len() > kept);
+
+    save(&file, &sparks(json!(90)));
+    wait_for(&mut app, "the fixed save did not reload", |app| {
+        version(app, effect) > good
+    });
+    app.step_frames(1, FRAME);
+    assert_eq!(particles_error(&app, entity), None);
+    let emitter = emitter(&app, entity);
+    assert_eq!(emitter.desc().rate, 90.0);
+    assert!(emitter.store().len() > kept);
+    assert_eq!(drawn(&app, entity), emitter.store().len() as u32);
 }
