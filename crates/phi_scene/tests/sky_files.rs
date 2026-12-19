@@ -39,3 +39,31 @@ fn a_sky_material_file_loads_with_the_sky_kind() {
     assert_eq!(material.kind(), MaterialKind::Sky);
     assert_eq!(material.shader().path().to_string(), SHADER);
 }
+
+#[test]
+fn a_sky_material_refuses_stage_and_passes() {
+    for (field, value, expected) in [
+        (
+            "stage",
+            json!("after-tonemap"),
+            "only a screen material can set stage",
+        ),
+        (
+            "passes",
+            json!([{"shader": SHADER}]),
+            "only a mesh material can set passes",
+        ),
+    ] {
+        let mut sky = sky_material();
+        sky[field] = value;
+        let mut app = app(reader(&sky));
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        server.load::<GameMaterial>(SKY).unwrap();
+        let error = server
+            .wait_ready(&[AssetPath::new(SKY).unwrap()], Duration::from_secs(2))
+            .map_err(|error| error.to_string());
+        let error = error.expect_err(field);
+        assert!(error.contains(SKY), "{error}");
+        assert!(error.contains(expected), "{error}");
+    }
+}
