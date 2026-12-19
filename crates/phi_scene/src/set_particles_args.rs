@@ -26,4 +26,8 @@ pub struct SetParticlesArgs {
     pub seed: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub despawn_when_done: Option<bool>,
+    /// Removes the emitter values of the entity, also for names that the effect does not have.
+    /// It runs before the other fields.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reset: bool,
 }
