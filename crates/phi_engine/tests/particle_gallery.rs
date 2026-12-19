@@ -9,6 +9,7 @@ use phi_engine::render::{with_frame, FrameDesc, HeadlessRenderer, RenderLevel};
 use phi_engine::render_cpu::CpuRenderer;
 use phi_engine::scene::{ParticlePlace, Particles};
 use phi_engine::LoadedProject;
+use phi_input::{InputState, KeyCode};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -70,6 +71,32 @@ fn drawn_effects(app: &App, in_3d: bool) -> (BTreeSet<String>, usize) {
         .map(ToString::to_string)
         .collect();
     (effects, wrong_place)
+}
+
+/// Presses Tab for one frame, then runs the new scene for half a second.
+fn press_tab(app: &mut App) {
+    for held in [true, false] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_key(KeyCode::Tab, held);
+        app.step_frames(1, 1.0 / 60.0);
+    }
+    app.step_frames(30, 1.0 / 60.0);
+    let scripts = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(scripts.first_error(), None);
+}
+
+#[test]
+fn tab_switches_between_the_3d_and_the_2d_gallery() {
+    let mut app = run("scenes/gallery-3d.scn");
+    for in_3d in [false, true] {
+        press_tab(&mut app);
+        let (effects, wrong_place) = drawn_effects(&app, in_3d);
+        assert_eq!(effects.len(), EFFECTS.len(), "in 3D: {in_3d}");
+        assert_eq!(
+            wrong_place, 0,
+            "in 3D: {in_3d}: draws in the other dimension"
+        );
+    }
 }
 
 #[test]
