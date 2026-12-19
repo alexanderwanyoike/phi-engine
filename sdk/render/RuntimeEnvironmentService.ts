@@ -1,6 +1,6 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
 import type { EnvironmentService } from './EnvironmentService';
-import type { SkyLightPatch } from './SkyLightPatch';
+import type { EnvironmentPatch } from './EnvironmentPatch';
 
 export class RuntimeEnvironmentService implements EnvironmentService {
   private bus: EngineOutputBus | null = null;
@@ -9,8 +9,8 @@ export class RuntimeEnvironmentService implements EnvironmentService {
     this.bus = bus;
   }
 
-  set(patch: SkyLightPatch): void {
-    for (const name of Object.keys(patch) as (keyof SkyLightPatch)[]) {
+  set(patch: EnvironmentPatch): void {
+    for (const name of Object.keys(patch) as (keyof EnvironmentPatch)[]) {
       const value = patch[name];
       if (
         value !== undefined &&

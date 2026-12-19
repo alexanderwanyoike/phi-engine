@@ -23,7 +23,7 @@ import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData } from './internal';
 import type { SoundPath } from '../assets/SoundPath';
 import type { CursorMode } from '../input/CursorMode';
-import type { SkyLightPatch } from '../render/SkyLightPatch';
+import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import { runtimeTime } from './RuntimeTime';
 import { moveCharacter, type CharacterMovement } from './moveCharacter';
 import type { OutCommand } from './StepInputWire';
@@ -168,7 +168,7 @@ export class RuntimeOutput implements EngineOutputBus {
     });
   }
 
-  setEnvironment(patch: SkyLightPatch): void {
+  setEnvironment(patch: EnvironmentPatch): void {
     this.pendingCommands.push({
       op: 'set_environment',
       patch: {

@@ -6,7 +6,7 @@ import type {
   SetParticleEmitterWire,
   SetParticlesWire,
 } from './ParticlesWire';
-import type { SkyLightPatch } from '../render/SkyLightPatch';
+import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
@@ -61,7 +61,7 @@ export interface EngineOutputBus {
     layers?: ViewLayerSelection,
   ): void;
   setPostProcess(patch: PostProcessPatch): void;
-  setEnvironment(patch: SkyLightPatch): void;
+  setEnvironment(patch: EnvironmentPatch): void;
   setPaused(paused: boolean): void;
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
   setTextScale(scale: number): void;
