@@ -820,7 +820,7 @@ The main 3D view and each cube face have their own `SkyView` uniform of 240 byte
 
 ### Sky shaders
 
-A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. On the desktop, Full and Standard draw it in the main 3D view. Texture views draw the gradient until they get their own `SkyView`.
+A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. On the desktop, Full and Standard draw it in the main 3D view. Texture views draw the gradient until they get their own `SkyView`. A build with no shader composer, such as the web build, draws the gradient and gives no error, because it has no sky shaders yet.
 
 ```wgsl
 import phi::sky::SkyInput;
@@ -850,6 +850,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 - A WGSL error gives the file, line and message of the composer diagnostics, for example `assets/shaders/space.wesl: in fn sky (line 4): ...`.
 - A param name that no shader of the material has gives the material file and the known names: `assets/materials/space-sky.mat: no shader of this material has a parameter "starDensty". Its parameters are planetDirection, starDensity`. The renderer checks the names of the file params and of the scene params.
+- A param image that the renderer cannot upload, or a render texture that the frame does not have, gives the material file and the error. The frame goes on.
 
 `engine.state` gives these errors in `sky_state` as `{ "state": "failed", "error": "..." }` when the files of the sky loaded.
 
