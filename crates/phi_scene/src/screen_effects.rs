@@ -100,7 +100,13 @@ impl ScreenEffects {
         if let Some(server) = world.get_resource::<AssetServer>() {
             let assets = server.assets::<GameMaterial>();
             if let Some(default) = default {
-                crate::prepared_meshes::check_mesh_material(server, &assets, default.0, false)?;
+                crate::prepared_meshes::check_mesh_material(
+                    server,
+                    &assets,
+                    default.0,
+                    false,
+                    crate::prepared_meshes::DEFAULT_MATERIAL_FIELD,
+                )?;
             }
             for &handle in &files {
                 if let Some(material) = GameMaterial::ready(server, &assets, handle)? {

@@ -313,8 +313,11 @@ pub enum SceneError {
     PreparedEffectMismatch(String),
     #[error("{0}: a material with alpha mode blend cannot have passes")]
     BlendedMaterialPasses(String),
-    #[error("{path} is a {kind} material. A mesh needs a material with \"kind\": \"mesh\".")]
+    #[error(
+        "{field}: {path} is a {kind} material. A mesh needs a material with \"kind\": \"mesh\"."
+    )]
     ExpectedMesh {
+        field: String,
         path: String,
         kind: crate::MaterialKind,
     },

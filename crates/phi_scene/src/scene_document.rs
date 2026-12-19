@@ -308,9 +308,9 @@ impl SceneDocument {
     fn mesh_files<'a>(
         &'a self,
         prefabs: &'a [PreparedPrefab],
-    ) -> impl Iterator<Item = &'a crate::MeshFile> {
+    ) -> impl Iterator<Item = (String, &'a crate::MeshFile)> {
         self.nodes()
-            .filter_map(|(_, node)| node.as_entity()?.mesh3d.as_ref())
+            .filter_map(|(path, node)| Some((path, node.as_entity()?.mesh3d.as_ref()?)))
             .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files))
     }
 }

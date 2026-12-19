@@ -60,7 +60,7 @@ impl PreparedMeshes {
     pub(crate) fn check_materials<'a>(
         &self,
         world: &World,
-        meshes: impl Iterator<Item = &'a MeshFile>,
+        meshes: impl Iterator<Item = (String, &'a MeshFile)>,
     ) -> Result<(), SceneError> {
         let default = world.get_resource::<crate::DefaultMaterial>();
         if self.materials.is_empty() && default.is_none() {
@@ -70,20 +70,22 @@ impl PreparedMeshes {
             return Ok(());
         };
         let assets = server.assets::<GameMaterial>();
-        for mesh in meshes {
+        for (node, mesh) in meshes {
             let file = match &mesh.material.file {
-                Some(crate::MeshMaterialChoice::File(path)) => {
-                    Some(self.materials[path.asset_path()])
-                }
+                Some(crate::MeshMaterialChoice::File(path)) => Some((
+                    self.materials[path.asset_path()],
+                    format!("{node}.mesh3d.material.file"),
+                )),
                 Some(crate::MeshMaterialChoice::Standard) => None,
-                None => default.map(|default| default.0),
+                None => default.map(|default| (default.0, DEFAULT_MATERIAL_FIELD.to_owned())),
             };
-            if let Some(file) = file {
+            if let Some((file, field)) = file {
                 check_mesh_material(
                     server,
                     &assets,
                     file,
                     mesh.material.alpha_mode == crate::AlphaMode::Blend,
+                    &field,
                 )?;
             }
         }
@@ -165,18 +167,26 @@ impl PreparedMeshes {
     }
 }
 
+/// The `phi.toml` field of the project mesh material.
+pub(crate) const DEFAULT_MATERIAL_FIELD: &str = "render.default_material";
+
 pub(crate) fn check_mesh_material(
     server: &AssetServer,
     assets: &phi_asset::Assets<GameMaterial>,
     handle: Handle<GameMaterial>,
     blended: bool,
+    field: &str,
 ) -> Result<(), SceneError> {
     let Some(material) = GameMaterial::ready(server, assets, handle)? else {
         return Ok(());
     };
     material.require_kind(
         |kind| kind == crate::MaterialKind::Mesh,
-        |path, kind| SceneError::ExpectedMesh { path, kind },
+        |path, kind| SceneError::ExpectedMesh {
+            field: field.to_owned(),
+            path,
+            kind,
+        },
     )?;
     if blended && !material.passes().is_empty() {
         return Err(SceneError::BlendedMaterialPasses(
