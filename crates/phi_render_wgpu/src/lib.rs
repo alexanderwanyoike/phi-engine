@@ -11,6 +11,7 @@ mod camera_2d_resources;
 mod debug_line_pass;
 mod device_status;
 mod engine_shaders;
+mod fragment_uniform;
 mod frame_textures;
 mod frustum;
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -46,7 +47,11 @@ mod render_texture_targets;
 mod sampled_pipeline;
 mod scene_mesh_bindings;
 mod skin_vertex;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod sky_hook_tests;
 mod sky_light;
+mod sky_pass;
+mod sky_view;
 mod soft_edges;
 mod sprite_batch;
 mod sprite_pass;

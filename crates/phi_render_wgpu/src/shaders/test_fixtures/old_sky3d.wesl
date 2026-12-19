@@ -1,4 +1,6 @@
-import super::scene_color::scene_color;
+// Test fixture: the sky of the 3D view before the sky hook. The exact sky test compares its
+// bytes with the gradient hook.
+import super::super::scene_color::scene_color;
 
 struct SkyUniform {
     zenith: vec4<f32>,

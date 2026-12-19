@@ -16,7 +16,7 @@ impl EnvironmentState {
     pub(crate) fn read(world: &World) -> Self {
         let (sky, sky_state) = match Sky::file_of(world) {
             Ok(sky) => {
-                let state = SkyState::of(&sky, world.get_resource());
+                let state = SkyState::of(&sky, world);
                 (Some(sky), state)
             }
             Err(error) => (
