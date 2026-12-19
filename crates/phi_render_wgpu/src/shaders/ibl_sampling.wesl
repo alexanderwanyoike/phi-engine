@@ -16,7 +16,14 @@ fn sky_direction(direction: vec3<f32>, rotation: vec2<f32>) -> vec3<f32> {
     // The procedural sky is symmetric about Y. Tilt it about world X to rotate its gradient.
     let s = rotation.x;
     let c = rotation.y;
-    return vec3<f32>(direction.x, c * direction.y + s * direction.z, -s * direction.y + c * direction.z);
+    let tilted = vec3<f32>(direction.x, c * direction.y + s * direction.z, -s * direction.y + c * direction.z);
+    return cube_direction(tilted);
+}
+
+// Bevy 0.18.1 environment_map.wgsl: cube maps are left-handed, so Z turns. The drawn light cubes
+// use the same rule (SkyLight::prepare), so a file cube and a drawn cube point the same way.
+fn cube_direction(world: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(world.xy, -world.z);
 }
 
 fn ibl_light(n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>,

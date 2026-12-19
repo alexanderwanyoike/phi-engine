@@ -257,10 +257,13 @@ impl SkyLight {
             self.pending = Some(game.map_or(SourceSky::Gradient, |game| {
                 SourceSky::Game(game.pipeline.clone(), game.params.cloned())
             }));
+            // A texel of a left-handed cube shows the sky of its direction with Z turned, as
+            // `cube_direction` in ibl_sampling.wesl samples it.
+            let world = |cube: Vec3| Vec3::new(cube.x, cube.y, -cube.z);
             for (index, buffer) in self.source_views.iter().enumerate() {
                 let face = CubeFace::at(index);
                 let view = SkyView::face(
-                    [face.direction, face.right, face.down],
+                    [world(face.direction), world(face.right), world(face.down)],
                     environment,
                     sun,
                     scale,
