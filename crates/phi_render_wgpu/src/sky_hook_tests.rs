@@ -365,3 +365,62 @@ fn the_gradient_hook_draws_the_bytes_of_each_old_sky_light_face() {
         }
     }
 }
+
+/// Godot's panorama coordinates of each ray: u turns from -Z to +X, v goes from up to down.
+const PANORAMA: [([f32; 3], [f32; 2]); 6] = [
+    ([0.0, 0.0, -1.0], [0.0, 0.5]),
+    ([1.0, 0.0, 0.0], [0.25, 0.5]),
+    ([0.0, 0.0, 1.0], [0.5, 0.5]),
+    ([-1.0, 0.0, 0.0], [0.75, 0.5]),
+    ([0.0, 1.0, -1.0], [0.0, 0.25]),
+    ([0.0, -1.0, -1.0], [0.0, 0.75]),
+];
+
+#[test]
+fn panorama_uv_gives_the_panorama_coordinates_of_godot() {
+    let sky = include_str!("shaders/sky.wesl");
+    assert!(
+        sky.contains("fn panorama_uv("),
+        "phi::sky has no panorama_uv"
+    );
+    let rays = PANORAMA
+        .iter()
+        .map(|([x, y, z], _)| format!("vec3<f32>({x:?}, {y:?}, {z:?})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let probe = format!(
+        "{sky}
+@vertex
+fn vs_probe(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {{
+    var points = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+    return vec4<f32>(points[index], 0.0, 1.0);
+}}
+
+@fragment
+fn fs_probe(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {{
+    var rays = array<vec3<f32>, {count}>({rays});
+    return vec4<f32>(panorama_uv(normalize(rays[u32(position.x)])), 0.0, 1.0);
+}}
+",
+        count = PANORAMA.len()
+    );
+    let gpu = Gpu::new(RenderLevel::Full);
+
+    let bytes = gpu.draw(
+        &probe,
+        "vs_probe",
+        "fs_probe",
+        &[],
+        wgpu::TextureFormat::Rgba32Float,
+        PANORAMA.len() as u32,
+        1,
+    );
+
+    let texels: &[[f32; 4]] = bytemuck::cast_slice(&bytes);
+    for ((ray, [u, v]), texel) in PANORAMA.iter().zip(texels) {
+        assert!(
+            (texel[0] - u).abs() < 1e-4 && (texel[1] - v).abs() < 1e-4,
+            "{ray:?} gives {texel:?}, not [{u}, {v}]"
+        );
+    }
+}
