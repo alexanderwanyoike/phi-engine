@@ -82,10 +82,7 @@ impl SkyLight {
         filter_source: &str,
         sky_source: &str,
     ) -> Self {
-        let (size, format) = match level {
-            RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
-            _ => (64, wgpu::TextureFormat::Rgba8Unorm),
-        };
+        let (size, format) = cube_size_and_format(level);
         let last_mip = last_mip(size);
         let face_layout = fragment_uniform::layout(device, "phi_sky_face_layout");
         let sky_view_layout = fragment_uniform::layout(device, "phi_sky_light_view_layout");
@@ -161,19 +158,19 @@ impl SkyLight {
             immediate_size: 0,
         });
         let filters = FilterPipelines {
-            sky: pipeline(
+            sky: face_pipeline(
                 device,
                 (&sky_shader, "vs_sky", "fs_sky_light"),
                 &sky_pipeline_layout,
                 format,
             ),
-            diffuse: pipeline(
+            diffuse: face_pipeline(
                 device,
                 (&shader, "vs_main", "fs_diffuse"),
                 &filter_layout,
                 format,
             ),
-            specular: pipeline(
+            specular: face_pipeline(
                 device,
                 (&shader, "vs_main", "fs_specular"),
                 &filter_layout,
@@ -288,7 +285,7 @@ impl SkyLight {
                 encoder,
                 target,
                 &self.filters.diffuse,
-                Some(&self.source_group),
+                Some((2, &self.source_group)),
             );
         }
         for target in &self.maps.specular_faces {
@@ -296,9 +293,17 @@ impl SkyLight {
                 encoder,
                 target,
                 &self.filters.specular,
-                Some(&self.source_group),
+                Some((2, &self.source_group)),
             );
         }
+    }
+}
+
+/// The size and format of the light cubes of a level.
+fn cube_size_and_format(level: RenderLevel) -> (u32, wgpu::TextureFormat) {
+    match level {
+        RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
+        _ => (64, wgpu::TextureFormat::Rgba8Unorm),
     }
 }
 
@@ -361,7 +366,8 @@ fn source_targets(
         .unzip()
 }
 
-fn pipeline(
+/// A pipeline that draws one cube face with no depth.
+fn face_pipeline(
     device: &wgpu::Device,
     (module, vertex, entry): (&wgpu::ShaderModule, &str, &str),
     layout: &wgpu::PipelineLayout,
@@ -398,7 +404,7 @@ fn draw_face(
     encoder: &mut wgpu::CommandEncoder,
     target: &FaceTarget,
     pipeline: &wgpu::RenderPipeline,
-    source: Option<&wgpu::BindGroup>,
+    extra: Option<(u32, &wgpu::BindGroup)>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("phi_sky_cube_face"),
@@ -415,8 +421,8 @@ fn draw_face(
     });
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, &target.group, &[]);
-    if let Some(source) = source {
-        pass.set_bind_group(2, source, &[]);
+    if let Some((index, group)) = extra {
+        pass.set_bind_group(index, group, &[]);
     }
     pass.draw(0..3, 0..1);
 }
