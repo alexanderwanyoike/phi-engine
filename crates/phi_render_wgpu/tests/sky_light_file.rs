@@ -24,6 +24,7 @@ const SPECULAR: &str = "assets/sky/test-specular.ktx2";
 
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// A white sphere of `roughness` in front of the camera, lit only by the sky light file with
@@ -116,3 +117,24 @@ fn a_two_colour_file_lights_the_sides_of_a_sphere_on_full_and_standard() {
     }
 }
 
+#[test]
+fn the_faces_of_a_file_cube_point_as_in_bevy_with_z_turned_for_the_left_handed_cube() {
+    // +Y is green, +Z red and -Z blue. A cube file is left-handed, so the -Z face is in front of
+    // the camera that looks along world -Z at the sphere.
+    let world = sphere_world([BLACK, BLACK, GREEN, BLACK, RED, BLUE], 1.0);
+    for level in LEVELS {
+        let pixels = render(level, &world);
+        let [front_red, _, front_blue] = pixel(&pixels, WIDTH / 2, HEIGHT / 2);
+        // Near its top edge, the normal of the sphere points up more than to the camera.
+        let [top_red, top_green, top_blue] = pixel(&pixels, WIDTH / 2, HEIGHT / 2 - 12);
+
+        assert!(
+            front_blue > front_red.saturating_add(60),
+            "{level:?}: the front of the sphere is {front_red}, {front_blue} in red and blue"
+        );
+        assert!(
+            top_green > 150 && top_green > top_red.saturating_add(60),
+            "{level:?}: the top of the sphere is {top_red}, {top_green}, {top_blue}"
+        );
+    }
+}
