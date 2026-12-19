@@ -1,5 +1,5 @@
 /// The known name a user most likely meant, as `nearestField` of the SDK finds it.
-pub(crate) fn nearest_name<'a>(name: &str, known: &[&'a str]) -> Option<&'a str> {
+pub fn nearest_name<'a>(name: &str, known: &[&'a str]) -> Option<&'a str> {
     // An edit distance of 3 or more is a different word, not a misspelling.
     known
         .iter()
