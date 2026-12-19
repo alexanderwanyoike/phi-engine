@@ -7,12 +7,14 @@ const fixture = join(import.meta.dirname, 'fixtures/material-maps');
 
 test.use({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 
-/** Two points on the plane with the metal, rough and occlusion maps, then one on the plain plane. */
+/** Two points on the plane with the metal, rough and occlusion maps. */
 const mapped = [
-  [0.4, 0.65],
-  [0.25, 0.68],
+  [0.3, 0.6],
+  [0.24, 0.5],
 ] as const;
-const plain = [0.72, 0.65] as const;
+/** The middle plane has only the occlusion map, and the right plane has no map. */
+const occluded = [0.5, 0.5] as const;
+const plain = [0.71, 0.5] as const;
 
 const difference = (a: number[], b: number[]): number =>
   a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0);
@@ -36,7 +38,7 @@ test('Standard WebGL2 draws the metal, rough and occlusion maps of the desktop c
   const desktop = await decodePng(page, await readFile(join(fixture, 'reference-2.png')));
   expect([browser.width, browser.height]).toEqual([desktop.width, desktop.height]);
   const plainColour = sample(desktop, ...plain);
-  for (const [u, v] of [...mapped, plain]) {
+  for (const [u, v] of [...mapped, occluded, plain]) {
     const expected = sample(desktop, u, v);
     const actual = sample(browser, u, v);
     actual.forEach((value, i) =>
@@ -51,4 +53,6 @@ test('Standard WebGL2 draws the metal, rough and occlusion maps of the desktop c
     // draws the colour of the plain plane and misses the desktop colour.
     expect(difference(sample(desktop, u, v), plainColour)).toBeGreaterThan(60);
   }
+  // The occlusion map darkens the ambient light, so a browser that drops it draws the plain colour.
+  expect(difference(sample(desktop, ...occluded), plainColour)).toBeGreaterThan(60);
 });
