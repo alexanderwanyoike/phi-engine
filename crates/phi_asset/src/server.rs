@@ -174,6 +174,12 @@ impl AssetServer {
         Some(entry.state.clone())
     }
 
+    /// The error of the last load of the handle. A load in retry after a failed load keeps the
+    /// error until it is ready.
+    pub fn load_error<T: Asset>(&self, handle: Handle<T>) -> Option<&AssetError> {
+        self.entries.get(self.path(handle)?)?.load_error()
+    }
+
     pub fn state(&self, path: &AssetPath) -> Option<&LoadState> {
         self.entries.get(path).map(|entry| &entry.state)
     }

@@ -1,8 +1,9 @@
 use phi_asset::{AssetServer, Assets, Handle};
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    apply_scene_command, patched_emitters, EmitterDesc, GlobalTransform2D, GlobalTransform3D,
-    ParticleDraws, ParticleEffect, ParticleSeeds, Particles, ParticlesState, SceneCommand,
+    apply_scene_command, effect_load_error, patched_emitters, EmitterDesc, GlobalTransform2D,
+    GlobalTransform3D, ParticleDraws, ParticleEffect, ParticleSeeds, Particles, ParticlesState,
+    SceneCommand,
 };
 
 use crate::emitter_pose::EmitterPose;
@@ -106,7 +107,11 @@ pub(crate) fn simulate_particles(world: &mut World) {
         if let Some(instance) = particle_world.instances.get_mut(&entity) {
             instance.step(dt, playing, &actions, path_reset, pose(world, entity));
             instance.write_draws(entity, tint, &mut draws);
-            let state = instance.state(playing);
+            let mut state = instance.state(playing);
+            // The file is a larger fault than a patch, so its error comes first.
+            if let Some(error) = effect_load_error(world, entity) {
+                state.error = Some(error);
+            }
             if state.finished && despawn_when_done {
                 done.push(entity);
             }
