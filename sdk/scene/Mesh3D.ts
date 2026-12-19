@@ -191,6 +191,9 @@ export class Mesh3D {
   private clearTextures(): void {
     this.baseColorLink = null;
     this.emissiveLink = null;
+    this.metallicRoughnessLink = null;
+    this.occlusionLink = null;
+    this.normalLink = null;
     this.mapping = 'mesh';
   }
 
