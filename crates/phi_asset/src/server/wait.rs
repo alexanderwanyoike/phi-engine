@@ -53,7 +53,7 @@ impl AssetServer {
             }
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             if left.is_zero() {
-                return Err(crate::WaitError::Timeout);
+                return Err(crate::WaitError::Timeout(timeout));
             }
             self.reader.wait(left);
         }
