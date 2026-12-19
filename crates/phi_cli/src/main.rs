@@ -68,7 +68,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
      \tstop-layer <id> <layer> [--crossfade <s>]\n\
-     \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done]\n\
+     \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done] [--reset]\n\
      \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
      \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects";
 

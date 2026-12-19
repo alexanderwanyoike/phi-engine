@@ -5,7 +5,7 @@
 
 mod script_particles_game;
 
-use phi_core::{Color, Name, Transform3D, Vec3};
+use phi_core::{App, Color, Name, Transform3D, Vec3};
 use phi_particles::ParticleStore;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Camera3D, Environment, Particles, ParticlesState};
@@ -311,4 +311,43 @@ fn a_spawn_before_the_effect_loads_reports_bad_emitters_in_the_state() {
     // The emitters keep the values of the file, so each burst spawns its 24 shards.
     assert_eq!(counts(&app, "LateName"), vec![24]);
     assert_eq!(counts(&app, "LateImage"), vec![24]);
+}
+
+/// The errors that the `ErrorProbe` reported for the spark `name`, in order.
+fn reported_errors(app: &App, name: &str) -> Vec<Value> {
+    reports(app)
+        .into_iter()
+        .filter(|report| report["entity"] == name)
+        .map(|report| {
+            report
+                .get("error")
+                .cloned()
+                .unwrap_or(json!("no error field"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_script_reads_the_particles_error_and_a_reset_clears_it() {
+    let mut app = start_scene(vec![entity("Probe", &["ErrorProbe"])]);
+    app.step_frames(1, DT);
+    assert_eq!(reported_errors(&app, "LateName"), vec![Value::Null]);
+    assert_eq!(reported_errors(&app, "LateImage"), vec![Value::Null]);
+    wait_for(&mut app, HIT_SPARK);
+    app.step_frames(4, DT);
+    assert_eq!(script_error(&app), None);
+
+    // The particles reset takes away the patch of the unknown name, so the error clears.
+    let late_name = reported_errors(&app, "LateName");
+    assert_eq!(late_name.len(), 3, "{late_name:?}");
+    let error = late_name[1].as_str().unwrap_or_default();
+    assert!(error.contains("has no emitter \"sharsd\""), "{error}");
+    assert_eq!(late_name[2], Value::Null);
+
+    // The emitter reset takes the refused patch away, so the error clears.
+    let late_image = reported_errors(&app, "LateImage");
+    assert_eq!(late_image.len(), 3, "{late_image:?}");
+    let error = late_image[1].as_str().unwrap_or_default();
+    assert!(error.contains("give image or shape, not both"), "{error}");
+    assert_eq!(late_image[2], Value::Null);
 }

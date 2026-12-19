@@ -10,7 +10,10 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{App, Entity};
 use phi_particles::{EmitterState, ParticleWorld, ParticlesPlugin};
-use phi_scene::{load_scene_into_world, ParticlesState, SceneDocument, ScenePlugin};
+use phi_scene::{
+    apply_scene_command, load_scene_into_world, Particles, ParticlesState, SceneCommand,
+    SceneDocument, ScenePlugin, SetParticlesArgs,
+};
 use serde_json::{json, Value};
 
 fn sparks() -> Value {
@@ -121,6 +124,64 @@ fn an_unknown_emitter_in_a_scene_patch_is_an_error_in_the_log_and_the_state() {
     assert_eq!(state.error.as_deref(), Some(message.as_str()));
     assert_eq!(log.matches(&message).count(), 1, "{log}");
     assert_eq!(emitter(&app, entities[0]).store().len(), 2);
+}
+
+#[test]
+fn a_particles_reset_drops_an_unknown_emitter_patch_and_clears_the_error() {
+    let (mut app, entities) = scene_app_with_entities(vec![json!({
+        "particles": { "effect": EFFECT, "emitters": { "spark": { "rate": 8 } } }
+    })]);
+    app.step_frames(1, STEP);
+    let id = entities[0].to_u64();
+    let state = app
+        .world
+        .get_component::<ParticlesState>(entities[0])
+        .unwrap();
+    let error = state.error.as_deref().unwrap_or_default();
+    assert!(error.contains("has no emitter \"spark\""), "{error}");
+    let reset = serde_json::from_value::<SceneCommand>(
+        json!({ "type": "set_particles", "id": id, "reset": true }),
+    )
+    .map_err(|error| error.to_string())
+    .and_then(|command| {
+        apply_scene_command(&mut app.world, command).map_err(|error| error.to_string())
+    });
+    assert_eq!(reset.err(), None);
+    app.step_frames(1, STEP);
+    let state = app
+        .world
+        .get_component::<ParticlesState>(entities[0])
+        .unwrap();
+    assert_eq!(state.error, None);
+    let particles = app.world.get_component::<Particles>(entities[0]).unwrap();
+    assert!(particles.emitters.is_empty(), "{:?}", particles.emitters);
+}
+
+#[test]
+fn a_particles_reset_keeps_the_live_particles() {
+    let (mut app, entities) = scene_app(&[json!({
+        "effect": EFFECT,
+        "seed": 7,
+        "emitters": { "sparks": { "rate": 128 } }
+    })]);
+    app.step_frames(4, STEP);
+    let before = emitter(&app, entities[0]).store().clone();
+    assert_eq!(before.len(), 8);
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::SetParticles(SetParticlesArgs {
+            id: entities[0].to_u64(),
+            reset: true,
+            ..SetParticlesArgs::default()
+        }),
+    )
+    .unwrap();
+    app.step_frames(1, STEP);
+    let emitter = emitter(&app, entities[0]);
+    assert_eq!(emitter.desc().rate, 64.0);
+    // A restart would empty the store and spawn again from the first seed.
+    assert_eq!(emitter.store().len(), 9);
+    assert_eq!(&emitter.store().seeds()[..8], before.seeds());
 }
 
 #[test]

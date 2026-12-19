@@ -33,6 +33,9 @@ pub(crate) fn set(
         (None, Some(effect)) => Particles::new(effect),
         (None, None) => return Err(ParticlesError::NoParticles(args.id).into()),
     };
+    if args.reset {
+        particles.emitters.clear();
+    }
     if let Some(playing) = args.playing {
         let finished = world
             .get_component::<ParticlesState>(entity)

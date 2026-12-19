@@ -12,6 +12,8 @@ pub struct WireParticles {
     tint: [f32; 4],
     /// In the order of the effect file.
     emitters: Vec<EmitterStatus>,
+    /// The first patch of the entity that the effect refused at the last step.
+    error: Option<String>,
 }
 
 impl WireParticles {
@@ -27,6 +29,7 @@ impl WireParticles {
             finished: state.is_some_and(|state| state.finished),
             tint: particles.tint.to_array(),
             emitters: emitters(server, particles, state),
+            error: state.and_then(|state| state.error.clone()),
         })
     }
 }

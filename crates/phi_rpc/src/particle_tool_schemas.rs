@@ -5,7 +5,7 @@ pub(crate) fn particle_tool_definitions() -> Vec<Value> {
         json!({
             "name": "particles_set",
             "rpcMethod": "particles.set",
-            "description": "Put an effect file on an entity, or change its Particles. A field that is not given keeps its value. With effect, the entity gets Particles, or plays the new effect from the start with no emitter values. The call waits until the effect file loads. tint is [r, g, b, a]. With despawn_when_done, the entity despawns when the effect is finished.",
+            "description": "Put an effect file on an entity, or change its Particles. A field that is not given keeps its value. With effect, the entity gets Particles, or plays the new effect from the start with no emitter values. The call waits until the effect file loads. tint is [r, g, b, a]. With despawn_when_done, the entity despawns when the effect is finished. reset removes all emitter values of the entity before the other fields, also for emitter names that the effect does not have, so their error clears.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -20,7 +20,8 @@ pub(crate) fn particle_tool_definitions() -> Vec<Value> {
                         "maxItems": 4
                     },
                     "seed": { "type": "integer", "minimum": 0, "maximum": u32::MAX },
-                    "despawn_when_done": { "type": "boolean" }
+                    "despawn_when_done": { "type": "boolean" },
+                    "reset": { "type": "boolean" }
                 }
             }
         }),

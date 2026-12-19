@@ -82,6 +82,7 @@ fn sparks_state(playing: bool, finished: bool, emitting: bool, count: u32) -> Va
     json!({
         "effect": SPARKS, "playing": playing, "finished": finished, "tint": [1, 1, 1, 1],
         "emitters": [{ "name": "sparks", "emitting": emitting, "count": count }],
+        "error": null,
     })
 }
 

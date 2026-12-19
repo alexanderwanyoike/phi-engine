@@ -560,6 +560,8 @@ export class RiftGate extends Component {
 | `stop()` | Stops the spawns. The live particles finish their life |
 | `clear()` | Removes the live particles at once |
 | `emitter(name)` | The `ParticleEmitter` with that name in the effect file |
+| `reset()` | Removes the emitter values of this entity, also for emitter names that the effect does not have. Each emitter has the values of the effect file again. The live particles stay |
+| `error` | The first emitter patch of this entity that the effect refused at the last step, or null. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
 
 `ParticleEmitter` has `name`, `count` (the live particles) and `emitting`. Set `emitting` to start or stop one emitter. `burst(count)` spawns particles at the next step, also when the emitter does not emit. `set(patch)` changes the values of the emitter for this entity only. `reset()` gives the emitter the values of the effect file again, `emitting` too.
 
@@ -595,7 +597,7 @@ this.scene.spawn({
 An emitter patch of a spawn cannot give `emitting`. To turn an emitter on or off, use `emitter.emitting` after the spawn. The effect of a one-shot burst needs a `duration`, or it never finishes. With no `seed`, the engine gives the next seed in spawn order. The spawn call checks the fields as the other calls do. `get(Particles.of(effect))` on the new entity works at once. Its emitter names and counts come in the next phase, after the effect loads. Rust checks the emitter names and the patches against the effect file in two ways:
 
 - When the effect is already loaded, an unknown emitter name or a patch that the effect refuses refuses the spawn. The scripts get a script error, and they get the entity as dead.
-- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in the `error` of the particles state that the RPC method `particles.state` (MCP `particles_get_state`) gives. The scripts get no error, and they cannot read this error yet.
+- When the effect is not loaded yet, the spawn goes through. When the effect loads, the bad patch is not used, the emitters keep the values of the file, and the error is in `error` of the `Particles` of the entity. The script phase after the load can read it. The RPC method `particles.state` (MCP `particles_get_state`) gives the same error.
 
 To get the first behaviour every time, load the effect before the spawn, for example with an entity in the scene that uses it.
 
@@ -1278,7 +1280,7 @@ Scripts check `play()` against the catalog and instance targets from the start o
 
 ### Particles data
 
-Protocol 37 sends `particles` in the data of each new entity with `Particles`. It has `effect` (the path), `playing`, `finished`, `tint` (`[r, g, b, a]`) and `emitters`, with the `name`, `emitting` and live particle `count` of each emitter in file order. `playing`, `tint` and `emitting` are the values for the next simulation step, so a command in one phase shows in the next phase. `finished` and `count` come from the last simulation step. Before the effect file loads, `emitters` is empty.
+Protocol 37 sends `particles` in the data of each new entity with `Particles`. It has `effect` (the path), `playing`, `finished`, `tint` (`[r, g, b, a]`) and `emitters`, with the `name`, `emitting` and live particle `count` of each emitter in file order. `playing`, `tint` and `emitting` are the values for the next simulation step, so a command in one phase shows in the next phase. `finished`, `count` and `error` come from the last simulation step. `error` is the first emitter patch that the effect refused, or null. Before the effect file loads, `emitters` is empty.
 
 The `spawn` command takes `particles`, with the fields of the `particles` of a scene file. Rust puts them on the new entity with `SetParticles` and one `SetParticleEmitter` for each emitter patch, so a spawn gets the checks and messages of the RPC methods. A refused command refuses the spawn.
 
