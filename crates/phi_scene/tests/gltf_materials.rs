@@ -307,3 +307,79 @@ fn a_khr_materials_unlit_material_loads_as_unlit_with_no_warning() {
     assert!(materials.get(unlit).unwrap().unlit);
     assert!(!materials.get(lit).unwrap().unlit);
 }
+
+#[test]
+fn metal_rough_and_occlusion_maps_load_from_uv_set_0_with_the_strength() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([
+        {
+            "pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}},
+            "occlusionTexture": {"index": 1, "strength": 0.4}
+        },
+        {
+            "pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0, "texCoord": 1}},
+            "occlusionTexture": {"index": 1, "texCoord": 1}
+        }
+    ]);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert_eq!(
+        report.warnings,
+        [
+            "Material1 metallic and roughness texture uses texture coordinates 1; only set 0 is supported.",
+            "Material1 occlusion texture uses texture coordinates 1; only set 0 is supported.",
+        ]
+    );
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let mapped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let skipped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    let path = |link: Option<&phi_scene::TextureFileLink>| {
+        link.and_then(phi_scene::TextureFileLink::image_path)
+            .map(ToString::to_string)
+    };
+    let mapped = materials.get(mapped).unwrap();
+    assert_eq!(
+        path(mapped.metallic_roughness_texture.as_ref()),
+        Some(format!("{FILE}#Texture0"))
+    );
+    assert_eq!(
+        path(mapped.occlusion_texture.as_ref()),
+        Some(format!("{FILE}#Texture1"))
+    );
+    assert_eq!(mapped.occlusion_strength, 0.4);
+    let skipped = materials.get(skipped).unwrap();
+    assert_eq!(skipped.metallic_roughness_texture, None);
+    assert_eq!(skipped.occlusion_texture, None);
+    assert_eq!(skipped.occlusion_strength, 1.0);
+}
+
+#[test]
+fn a_gltf_occlusion_strength_above_1_reports_the_material_path() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([{"occlusionTexture": {"index": 1, "strength": 1.5}}]);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let path = format!("{FILE}#Material0");
+    let handle = server.load::<MaterialFile>(&path).unwrap();
+    server.poll();
+    let state = server.handle_state(handle);
+    assert!(
+        matches!(
+            &state,
+            Some(LoadState::Failed(phi_asset::AssetError::Parse { path: failed, cause, .. }))
+                if *failed == path && cause.contains("occlusion strength")
+        ),
+        "{state:?}"
+    );
+}
