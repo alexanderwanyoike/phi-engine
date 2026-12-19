@@ -109,6 +109,13 @@ pub struct Sky {
 
 impl Sky {
     pub(crate) fn resolve(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
+        let sky = Self::load(file, world)?;
+        sky.check(world)?;
+        Ok(sky)
+    }
+
+    /// Starts the loads of the material and its images, with no check of the material kind.
+    fn load(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
         let Some(SkyFile::Material { material, params }) = file else {
             return Ok(Self::default());
         };
@@ -120,12 +127,10 @@ impl Sky {
                 Ok((name.clone(), value))
             })
             .collect::<Result<_, SceneError>>()?;
-        let sky = Self {
+        Ok(Self {
             material: Some(material),
             params: Arc::new(params),
-        };
-        sky.check(world)?;
-        Ok(sky)
+        })
     }
 
     /// A material that failed to load passes, so the renderers draw the gradient.
