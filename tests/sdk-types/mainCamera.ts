@@ -18,3 +18,8 @@ Camera.set2D(3, 4, { layers: ['poratl'] });
 eye.fovDegrees = 20;
 // @ts-expect-error A camera snapshot position is read-only.
 eye.position.x = 20;
+
+const background = Camera.main2D.clear;
+export const clearRed = background === 'sky' ? 0 : background.r;
+// @ts-expect-error The 2D background is in clear.
+export const oldClear = Camera.main2D.clearColor;
