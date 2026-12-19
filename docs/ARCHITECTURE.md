@@ -91,7 +91,7 @@ A loader registers its file extensions, requests file dependencies and sets the 
 
 Scene and prefab documents collect their asset paths. The entry scene waits before the first game step. A scene change keeps the old scene until each asset is ready or failed. The asset plugin updates the loading pause before input. It only clears its own pause. If a game or focus pause takes priority, Time keeps the loading owner and restores it on resume. The fixed-step gate still uses one pause reason.
 
-The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image, mesh, skin or game material version changes. A change in the game material load errors also replaces the view.
+The scene plugin registers the PNG and JPEG loader. An image holds RGBA8 mip levels and sampler values. It also registers `CubeMapLoader` for `.ktx2` files (`AssetKind::CubeMap`). The loader reads the file with the `ktx2` crate, which reads the header, the level index and the data format descriptor and does no upload or decode, so it builds for wasm32. A `CubeMap` keeps the `Rgba16Float` bytes of each mip level with its six faces. Scenes use two cubes as a sky light file (see [RENDERING.md](RENDERING.md#the-sky-light-file)). The extract step shares an `Arc<RenderAssets>` in `FrameDesc`. It replaces the view when an image, mesh, skin, game material or cube map version changes. A change in the game material load errors also replaces the view.
 
 `ScenePlugin` registers the glTF loader. It reads GLB and glTF files through the asset store.
 A model contains a list of nodes in depth-first order with local transforms and paths to mesh primitives.

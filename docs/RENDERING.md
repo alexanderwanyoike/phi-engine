@@ -892,6 +892,35 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 `tests/sky_light_game.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload, a failed shader and colour changes. `tests/sky_light.rs` checks the gradient sky light.
 
+### The sky light file
+
+A game with a photo sky gives a prefiltered sky light that matches it. The Khronos glTF IBL Sampler writes one KTX2 file for each distribution, a Lambertian (diffuse) cube and a GGX (specular) cube with mip levels:
+
+```bash
+cli -inputPath storm.hdr -distribution Lambertian -targetFormat R16G16B16A16_SFLOAT -outCubeMap storm-diffuse.ktx2
+cli -inputPath storm.hdr -distribution GGX -targetFormat R16G16B16A16_SFLOAT -outCubeMap storm-specular.ktx2
+```
+
+The scene names both files, as Bevy `EnvironmentMapLight` does:
+
+```json
+"environment": {
+  "sky_light_file": {
+    "diffuse": "assets/sky/storm-diffuse.ktx2",
+    "specular": "assets/sky/storm-specular.ktx2"
+  },
+  "sky_light_intensity": 0.6
+}
+```
+
+- **Files.** A `.ktx2` file is a `CubeMap` asset. `CubeMapLoader` reads it with the `ktx2` crate and accepts one cube (6 faces, 1 layer) with `R16G16B16A16_SFLOAT` texels and no supercompression. The IBL Sampler writes such files, so Phi needs no Zstandard decoder. Another format, a file that is not one cube, or a cube array gives `assets/sky/storm-diffuse.ktx2: needs a cube with R16G16B16A16_SFLOAT. Export it with -targetFormat R16G16B16A16_SFLOAT.` A supercompressed file gives `assets/sky/storm-specular.ktx2: Phi reads KTX2 files with no supercompression. The glTF IBL Sampler writes such files.` A level with the wrong byte count gives its level and size.
+- **Scene.** The scene load waits for both cubes, as it waits for images and materials. The `Sky` resource keeps the two cube handles in `light_file`. Export writes `sky_light_file` when the scene has one. A change of `sky` through `render.environment` or a script keeps the file.
+- **GPU.** `SkyLight` uploads each file as an `Rgba16Float` cube with all its mips on Full and Standard, binds the two file cubes in place of the drawn cubes and draws nothing. The light scale is 1, and the last mip of the specular file sets the roughness mapping (`mip = roughness * last`), which is the mapping of the IBL Sampler. A new file, or a new version of a cube, uploads again, and each view makes its scene bind group again. A cube that loads or failed to load leaves the drawn cubes. WebGL2 filters half-float textures, so the browser uses the same loader and upload. Basic ignores the file.
+- **Direction.** Cube maps are left-handed, so the sampler turns world Z, as Bevy `environment_map.wgsl` does: the `-Z` face of a file is in front of a camera that looks along world -Z. The drawn cubes follow the same rule, so a file cube and a drawn cube point the same way.
+- **Rotation.** `sky_light_rotation` tilts the file cubes about X as it tilts the drawn cubes.
+
+`crates/phi_scene/tests/cube_map_files.rs` loads small generated cubes and checks each error. `crates/phi_scene/tests/sky_light_files.rs` checks the scene wait, export and a sky change. `crates/phi_render_wgpu/tests/sky_light_file.rs` lights a sphere with a two-colour file and checks the face directions on Full and Standard. The `tests/web/fixtures/sky-light-file` project lights a rough sphere and a metal sphere with a file of six face colours, and its web test compares Chrome WebGL2 with the desktop Standard capture.
+
 ### The 2D sky
 
 Set `"clear": "sky"` on `camera2d` or `texture_camera2d` to draw the sky of the scene behind the sprites. The main 2D sky draws only in a frame with no 3D scene, because a 3D scene draws the sky itself. With no game sky, the 2D view draws the gradient as a 3D view shows it on the screen: `default_sky` mixes by `screen.y`, so the pixels are the same.
@@ -927,6 +956,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
 | `sky_light_intensity` | `0` | Procedural image-based light intensity; zero keeps the legacy ambient light |
 | `sky_light_rotation` | `0` | Tilt of the sky light about world X, in radians |
+| `sky_light_file` | none | The diffuse and specular KTX2 cubes of the sky light, in place of the drawn cubes. See [The sky light file](#the-sky-light-file). |
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
@@ -944,7 +974,7 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 
 - **Sky**: the gradient hook `default_sky` of `phi::sky` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height. See [The sky hook](#the-sky-hook).
 - **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
-- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours and the game sky invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
+- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours and the game sky invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. A scene with a `sky_light_file` uses its cubes in place of the drawn cubes (see [The sky light file](#the-sky-light-file)).
 - **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
 - **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, `phi rpc fog <density>` for the fog density and `phi rpc sky` for the sky). A `sky` in the patch sets the sky material and its params, or `"gradient"` clears it. The command does not wait for files. It checks the kind of a loaded material, and it sets a material that still loads. `render.environment` waits for the files first. An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment with `sky` and `sky_state`.
 
