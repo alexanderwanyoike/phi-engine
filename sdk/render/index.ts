@@ -7,6 +7,8 @@ export type { Tonemap } from './Tonemap';
 export { Environment } from './Environment';
 export type { EnvironmentService } from './EnvironmentService';
 export type { EnvironmentPatch } from './EnvironmentPatch';
+export type { MaterialParams, MaterialParamValue } from './MaterialParams';
+export type { SkyMaterial } from './SkyMaterial';
 export type { RenderTextureName } from './RenderTextureName';
 export type { MaterialTexture } from './MaterialTexture';
 export type { TextureLink } from './TextureLink';

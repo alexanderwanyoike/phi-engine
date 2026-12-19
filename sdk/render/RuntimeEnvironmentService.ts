@@ -10,7 +10,7 @@ export class RuntimeEnvironmentService implements EnvironmentService {
   }
 
   set(patch: EnvironmentPatch): void {
-    for (const name of Object.keys(patch) as (keyof EnvironmentPatch)[]) {
+    for (const name of ['skyLightIntensity', 'skyLightRotation'] as const) {
       const value = patch[name];
       if (
         value !== undefined &&

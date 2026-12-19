@@ -1,6 +1,7 @@
 export type { AssetPath } from './AssetPath';
 export type { EffectPath } from './EffectPath';
 export type { ImagePath } from './ImagePath';
+export type { MaterialPath, SkyMaterialPath } from './MaterialPath';
 export type { MeshPath } from './MeshPath';
 export type { ModelPath } from './ModelPath';
 export type { SoundPath } from './SoundPath';
