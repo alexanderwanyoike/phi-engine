@@ -90,6 +90,13 @@ fn a_cube_with_more_mip_levels_than_its_size_has_is_not_a_valid_cube() {
 }
 
 #[test]
+fn a_cube_with_depth_is_not_a_cube() {
+    let mut file = Ktx2::cube(4, &[FACES]);
+    file.pixel_depth = 4;
+    assert_eq!(load_error(DIFFUSE, &file), NEEDS_CUBE);
+}
+
+#[test]
 fn a_supercompressed_cube_names_the_files_that_phi_reads() {
     let mut file = Ktx2::cube(4, &[FACES]);
     file.supercompression_scheme = Some(ktx2::SupercompressionScheme::Zstandard);
