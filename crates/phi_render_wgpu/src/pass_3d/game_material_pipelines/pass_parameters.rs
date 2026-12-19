@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use phi_render::{MaterialParamSlot, MaterialUniformType};
 
-use super::super::game_material_values::{MaterialParamError, PackedMaterialParams};
+use super::super::game_material_values::{check_names, MaterialParamError, PackedMaterialParams};
 use super::*;
 
 pub(super) struct PassParameters;
@@ -62,22 +62,7 @@ fn validate_names<T>(
     sets: &PassPipelines,
     values: &MaterialParams<T>,
 ) -> Result<(), MaterialParamError> {
-    for name in values.keys() {
-        if !sets
-            .iter()
-            .any(|set| set.parameters.params.contains_key(name))
-        {
-            let names: std::collections::BTreeSet<_> = sets
-                .iter()
-                .flat_map(|set| set.parameters.params.keys().map(String::as_str))
-                .collect();
-            return Err(MaterialParamError::Unknown {
-                name: name.clone(),
-                known: names.into_iter().collect::<Vec<_>>().join(", "),
-            });
-        }
-    }
-    Ok(())
+    check_names(sets.iter().map(|set| &set.parameters), values)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
