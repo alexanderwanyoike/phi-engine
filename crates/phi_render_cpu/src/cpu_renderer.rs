@@ -252,4 +252,39 @@ mod tests {
             assert_eq!(renderer.reported_materials.len(), 1);
         }
     }
+
+    #[test]
+    fn basic_draws_the_gradient_for_a_game_sky_and_reports_its_file_once() {
+        let reader = MemoryReader::default();
+        reader
+            .insert(
+                "assets/sky.mat",
+                br#"{"kind":"sky","shader":"assets/sky.wesl"}"#.to_vec(),
+            )
+            .unwrap();
+        reader.insert("assets/sky.wesl", Vec::new()).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GameMaterialLoader);
+        let mut frame = FrameDesc::extract(&World::new());
+        let mut renderer = CpuRenderer::new(32, 32).unwrap();
+        renderer.render(&frame, None).unwrap();
+        let gradient = renderer.rgba().to_vec();
+        let file = server.load("assets/sky.mat").unwrap();
+        server
+            .wait_ready(
+                &[AssetPath::new("assets/sky.mat").unwrap()],
+                Duration::from_secs(2),
+            )
+            .unwrap();
+        frame.sky.material = Some(file);
+        frame.assets = Arc::new(RenderAssets {
+            materials: server.assets(),
+            ..Default::default()
+        });
+        for _ in 0..2 {
+            renderer.render(&frame, None).unwrap();
+            assert_eq!(renderer.rgba(), gradient);
+            assert_eq!(renderer.reported_materials.len(), 1);
+        }
+    }
 }
