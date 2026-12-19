@@ -327,7 +327,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "playtest_step_frames",
             "rpcMethod": "playtest.step",
-            "description": "Advance the game simulation deterministically by N frames.",
+            "description": "Advance the game simulation deterministically by N frames. Each frame first waits for the loads that Assets.preload holds.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
