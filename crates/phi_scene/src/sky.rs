@@ -1,6 +1,6 @@
 use std::{fmt, sync::Arc};
 
-use phi_asset::{AssetServer, Handle};
+use phi_asset::{AssetPath, AssetServer, Handle};
 use phi_core::World;
 use serde::de::{self, value::MapAccessDeserializer, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -40,6 +40,22 @@ struct MaterialFields {
 }
 
 const GRADIENT: &str = "gradient";
+
+impl SkyFile {
+    /// The material file and the images of its params.
+    pub(crate) fn asset_paths(&self) -> Vec<AssetPath> {
+        let Self::Material { material, params } = self else {
+            return Vec::new();
+        };
+        std::iter::once(material.asset_path().clone())
+            .chain(
+                params
+                    .values()
+                    .filter_map(|value| value.texture()?.image_path().cloned()),
+            )
+            .collect()
+    }
+}
 
 impl Serialize for SkyFile {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

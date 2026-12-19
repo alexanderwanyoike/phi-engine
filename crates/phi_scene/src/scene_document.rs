@@ -23,7 +23,7 @@ use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
     ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
-    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
+    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision, SkyFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -133,6 +133,7 @@ impl SceneDocument {
                 .flatten()
                 .map(|path| path.asset_path().clone()),
         );
+        paths.extend(self.environment.sky.iter().flat_map(SkyFile::asset_paths));
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
