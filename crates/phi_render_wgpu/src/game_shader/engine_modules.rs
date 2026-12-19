@@ -63,6 +63,11 @@ const MODULES: &[(&[&str], &str)] = &[
         include_str!("../shaders/material/screen.wesl"),
     ),
     (&["view"], include_str!("../shaders/view.wesl")),
+    (&["sky"], include_str!("../shaders/sky.wesl")),
+    (
+        &["material", "sky"],
+        include_str!("../shaders/material/sky.wesl"),
+    ),
 ];
 
 pub(super) fn module_path(package: &str, components: &[&str]) -> ModulePath {

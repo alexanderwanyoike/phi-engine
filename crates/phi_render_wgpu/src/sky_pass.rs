@@ -1,9 +1,12 @@
-use phi_render::{FrameDesc, Msaa};
+use phi_render::{FrameDesc, Msaa, RenderLevel};
 
 use crate::{
     engine_shaders::EngineShaders, fragment_uniform, pass_3d::DEPTH_FORMAT,
     pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline, sky_view::SkyView,
 };
+
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+mod sky_material;
 
 /// Draws the sky of the 3D views with the sky template.
 pub(crate) struct SkyPass {
@@ -11,6 +14,8 @@ pub(crate) struct SkyPass {
     group: wgpu::BindGroup,
     pipelines: SampledPipeline,
     texture_pipelines: Option<SampledPipeline>,
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+    game: sky_material::SkyMaterialPipelines,
 }
 
 pub(crate) struct SkyTargets {
@@ -18,6 +23,7 @@ pub(crate) struct SkyTargets {
     /// The format of the texture views, when it is not the scene format.
     pub(crate) texture: Option<wgpu::TextureFormat>,
     pub(crate) msaa4_available: bool,
+    pub(crate) level: RenderLevel,
 }
 
 /// The target that a view draws its sky into.
@@ -54,15 +60,34 @@ impl SkyPass {
             group,
             pipelines: pipelines(targets.scene, targets.msaa4_available),
             texture_pipelines: targets.texture.map(|format| pipelines(format, false)),
+            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+            game: sky_material::SkyMaterialPipelines::new(
+                layout,
+                forward.cloned(),
+                targets.scene,
+                targets.msaa4_available,
+                targets.level,
+            ),
         }
     }
 
-    pub(crate) fn prepare(&self, queue: &wgpu::Queue, frame: &FrameDesc, aspect: f32) {
+    pub(crate) fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        aspect: f32,
+    ) {
         let view = SkyView::view(&frame.camera_3d, aspect, frame);
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
+        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+        self.game.prepare(device, frame);
+        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+        let _ = device;
     }
 
-    /// Draws the sky behind the meshes. A texture view uses the main view until it gets its own.
+    /// Draws the sky behind the meshes. A texture view uses the main view and the gradient until
+    /// it gets its own.
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -71,7 +96,7 @@ impl SkyPass {
         forward: Option<&wgpu::BindGroup>,
     ) {
         let pipelines = match target {
-            SkyViewTarget::Scene => &self.pipelines,
+            SkyViewTarget::Scene => self.game_pipelines().unwrap_or(&self.pipelines),
             SkyViewTarget::Texture => self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
         };
         rpass.set_pipeline(pipelines.for_samples(samples));
@@ -80,6 +105,16 @@ impl SkyPass {
             rpass.set_bind_group(1, forward, &[]);
         }
         rpass.draw(0..3, 0..1);
+    }
+
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+    fn game_pipelines(&self) -> Option<&SampledPipeline> {
+        self.game.ready()
+    }
+
+    #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+    fn game_pipelines(&self) -> Option<&SampledPipeline> {
+        None
     }
 }
 
