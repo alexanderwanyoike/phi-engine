@@ -10,7 +10,7 @@ use crate::{AlphaMode, MaterialFile, TextureFileLink, TextureMapping, TexturePat
 pub(super) enum MaterialError {
     #[error(transparent)]
     AlphaCutoff(#[from] InvalidAlphaCutoff),
-    #[error(transparent)]
+    #[error("occlusionTexture.strength: {0}")]
     OcclusionStrength(#[from] InvalidOcclusionStrength),
     #[error(transparent)]
     TexturePath(#[from] AssetPathError),

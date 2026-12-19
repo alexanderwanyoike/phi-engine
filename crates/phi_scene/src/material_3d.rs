@@ -112,7 +112,7 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("occlusion strength must be a number from 0 to 1, such as 0.8. It is {0}")]
+#[error("needs a number from 0 to 1, such as 1. It is {0}")]
 pub(crate) struct InvalidOcclusionStrength(f32);
 
 pub(crate) fn check_strength(value: f32) -> Result<f32, InvalidOcclusionStrength> {
