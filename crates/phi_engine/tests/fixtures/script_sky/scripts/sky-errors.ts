@@ -54,6 +54,11 @@ export class SkyErrors extends Component {
       'Environment.set sky.params.drift needs a number, a vector, a colour or a texture, such as 0.5. It got {"x":1,"y":2,"z":"a"}.',
     );
     expectError(
+      undefined,
+      TypeError,
+      "Environment.set needs options, such as { sky: 'gradient' }. It got undefined.",
+    );
+    expectError(
       { skyy: 'gradient' },
       TypeError,
       "Environment.set does not know the option 'skyy'. Did you mean 'sky'?",
