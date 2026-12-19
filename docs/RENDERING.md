@@ -618,6 +618,7 @@ A shader error stops the build. The message names the original file.
 The build writes `game/composed/<shader path>.<use>.<level>.wgsl` for Full and Standard and lists these files in `files.json`.
 For example, `assets/paint.wesl` can supply a forward shader, a pass and their skinned variants.
 A mesh with a vertex hook also gets shadow variants and, on Full, ambient occlusion variants.
+A sky shader gets one `sky` variant for each level.
 
 The browser requests WGSL and a name index for its active level when it loads a material.
 The index maps compiled names to game names and records vertex hooks, including hooks that run only in depth passes.
@@ -773,7 +774,7 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 - The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
 - A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
 - Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so the scene version stays 21.
-- The extract step copies the `Sky` resource into `FrameDesc.sky`. On the desktop, Full and Standard draw the sky shader in the main 3D view (see [Sky shaders](#sky-shaders)). Basic, texture views and the sky light cube still draw the gradient of the `Environment` colours. The web build makes no shader variant for a sky shader. It writes an empty shader index for each level, so the sky material loads in the browser.
+- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full and Standard draw the sky shader on the desktop and in the browser (see [Sky shaders](#sky-shaders)). Basic and the sky light cube still draw the gradient of the `Environment` colours.
 
 ```json
 "environment": {
@@ -823,7 +824,7 @@ The main 3D view, each 3D texture view with `clear: "sky"` and each cube face ha
 
 ### Sky shaders
 
-A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. On the desktop, Full and Standard draw it in the main 3D view and in each 3D texture view with `clear: "sky"`. A build with no shader composer, such as the web build, draws the gradient and gives no error, because it has no sky shaders yet.
+A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. Full and Standard draw it in the main 3D view and in each 3D texture view with `clear: "sky"`, on the desktop and in the browser. A desktop build with no shader composer draws the gradient and gives no error.
 
 ```wgsl
 import phi::sky::SkyInput;
@@ -856,6 +857,10 @@ fn sky(input: SkyInput) -> vec3<f32> {
 - A param image that the renderer cannot upload, or a render texture that the frame does not have, gives the material file and the error. The frame goes on.
 
 `engine.state` gives these errors in `sky_state` as `{ "state": "failed", "error": "..." }` when the files of the sky loaded.
+
+**Web.** The web build composes each sky shader with the other game shaders and writes `game/composed/<shader path>.sky.<level>.wgsl` for Full and Standard (see [Web game shaders](#web-game-shaders)). A bad sky shader stops the build with the file and line. The browser reads the `sky` variant of its level, as the desktop composes it. The shaders fixture of the web tests (`tests/web/fixtures/shaders`) has a green test sky. Its screen effect keeps the right half, so a Chrome test compares the sky there with the desktop captures of Full on WebGPU and of Standard on WebGL2.
+
+**Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, as for a mesh material.
 
 **Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
 
