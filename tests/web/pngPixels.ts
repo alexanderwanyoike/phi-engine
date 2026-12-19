@@ -35,6 +35,12 @@ export const decodePng = async (page: Page, png: Buffer): Promise<Pixels> => {
   return { width, height, data: Buffer.from(rgba, 'base64') };
 };
 
+/** The RGB values at the point of the picture, with u and v from 0 to 1. */
+export const sample = ({ width, height, data }: Pixels, u: number, v: number): number[] => {
+  const offset = (Math.floor(v * height) * width + Math.floor(u * width)) * 4;
+  return Array.from(data.subarray(offset, offset + 3));
+};
+
 /** The number of different RGB colours in the picture. */
 export const colourCount = ({ data }: Pixels): number => {
   const colours = new Set<number>();

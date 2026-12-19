@@ -121,28 +121,62 @@ fn shadow_draws_must_use_the_forward_bindings() {
     );
 }
 
-#[test]
-fn a_sky_material_gets_an_empty_shader_index_so_it_loads_in_the_browser() {
-    let (project, out) = game("sky_index");
+fn add_sky(project: &Path, shader: &str) {
     fs::write(
         project.join("assets/sub/sky.mat"),
         r#"{"kind":"sky","shader":"assets/sub/sky.wesl"}"#,
     )
     .unwrap();
-    fs::write(
-        project.join("assets/sub/sky.wesl"),
-        "fn sky(input: SkyInput) -> vec3<f32> { return vec3<f32>(0.0); }",
-    )
-    .unwrap();
+    fs::write(project.join("assets/sub/sky.wesl"), shader).unwrap();
+}
+
+#[test]
+fn a_sky_material_gets_the_sky_variant_for_full_and_standard() {
+    let (project, out) = game("sky_variant");
+    add_sky(
+        &project,
+        "import phi::sky::SkyInput; fn sky(input: SkyInput) -> vec3<f32> { return input.ray; }",
+    );
     let output = build_web(&project, &out);
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    let index: Value = serde_json::from_slice(&fs::read(out.join("files.json")).unwrap()).unwrap();
+    let entries = index["files"].as_array().unwrap();
     for level in ["full", "standard"] {
         let index = out.join(format!("game/composed/assets/sub/sky.wesl.{level}.json"));
         let symbols: Value = serde_json::from_slice(&fs::read(&index).unwrap()).unwrap();
-        assert_eq!(symbols, serde_json::json!({}), "{}", index.display());
+        let usages: Vec<&String> = symbols.as_object().unwrap().keys().collect();
+        assert_eq!(usages, ["sky"], "{}", index.display());
+        let path = format!("game/composed/assets/sub/sky.wesl.sky.{level}.wgsl");
+        let source = fs::read_to_string(out.join(&path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert!(
+            source.contains("fs_sky") && !source.contains("import phi::"),
+            "{path}"
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|v| v["path"] == path && v["size"] == source.len()),
+            "{path}"
+        );
     }
+}
+
+#[test]
+fn a_bad_sky_shader_stops_the_build_with_its_file_and_line() {
+    let (project, out) = game("bad_sky");
+    add_sky(
+        &project,
+        "import phi::sky::SkyInput;\nfn sky(input: SkyInput) -> vec3<f32> {\n    return vec3<f32>(;\n}",
+    );
+    let output = build_web(&project, &out);
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success() && message.contains("assets/sub/sky.wesl:3:"),
+        "{message}"
+    );
+    assert!(!out.exists());
 }

@@ -22,7 +22,8 @@ declare module "phi-engine/game" {
       | "default";
     prefabs: never;
     models: never;
-    images: never;
+    images:
+      | "assets/sky.png";
     sounds: never;
     effects: never;
     clips: Record<never, never>;
