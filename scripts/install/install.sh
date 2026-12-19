@@ -167,16 +167,40 @@ add_to_path() {
   say 'Open a new terminal to use phi.'
 }
 
+# True when each shell config has the PATH line for the folder $1.
+configs_have_line() {
+  folder="$(config_folder "$1")"
+  shell_configs | {
+    while IFS= read -r config; do
+      line="$(path_line "$folder" "$config")"
+      if [ ! -f "$config" ] || ! grep -qxF "$line" "$config"; then
+        exit 1
+      fi
+    done
+  }
+}
+
 warn() {
   printf 'phi install: warning: %s\n' "$1" >&2
 }
 
 # The shell of the user runs the first phi on PATH, and it can be an older phi from cargo install.
+# The line at the end of the config puts the folder first, so a new terminal runs the new phi,
+# unless the folder is already on PATH after the other phi.
 warn_other_phi() {
   found="$(command -v phi 2>/dev/null || true)"
   if [ -z "$found" ] || [ "$found" = "$1/phi" ]; then
     return
   fi
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *)
+      if configs_have_line "$1"; then
+        say "This terminal still runs $found. A new terminal runs the new phi."
+        return
+      fi
+      ;;
+  esac
   other_version="$("$found" --version 2>/dev/null || echo 'an unknown version')"
   warn "phi in this terminal is $found ($other_version), not the new $1/phi."
   case "$found" in
