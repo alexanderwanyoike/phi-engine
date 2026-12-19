@@ -1,9 +1,19 @@
-use phi_render::{FrameDesc, Msaa};
+use phi_render::{FrameDesc, MaterialShaderLayout, MaterialStates, Msaa};
 
 use crate::{
-    engine_shaders::EngineShaders, fragment_uniform, pass_3d::DEPTH_FORMAT,
-    pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline, sky_view::SkyView,
+    engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
+    pass_3d::DEPTH_FORMAT, pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline,
+    sky_view::SkyView,
 };
+
+#[cfg(not(feature = "shader-composer"))]
+mod no_game_sky;
+#[cfg(feature = "shader-composer")]
+mod sky_material;
+#[cfg(not(feature = "shader-composer"))]
+use no_game_sky::NoGameSky as GameSky;
+#[cfg(feature = "shader-composer")]
+use sky_material::SkyMaterialPipelines as GameSky;
 
 /// Draws the sky of the 3D views with the sky template.
 pub(crate) struct SkyPass {
@@ -11,6 +21,7 @@ pub(crate) struct SkyPass {
     group: wgpu::BindGroup,
     pipelines: SampledPipeline,
     texture_pipelines: Option<SampledPipeline>,
+    game: GameSky,
 }
 
 pub(crate) struct SkyTargets {
@@ -30,6 +41,7 @@ pub(crate) enum SkyViewTarget {
 impl SkyPass {
     pub(crate) fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         shaders: &EngineShaders,
         forward: Option<&wgpu::BindGroupLayout>,
         targets: SkyTargets,
@@ -47,56 +59,38 @@ impl SkyPass {
             immediate_size: 0,
         });
         let pipelines = |format, msaa4_available| {
-            SampledPipeline::new(
-                device,
-                wgpu::RenderPipelineDescriptor {
-                    label: Some("phi_sky_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some("vs_sky"),
-                        buffers: &[],
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some("fs_sky"),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: wgpu::PrimitiveState::default(),
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format: DEPTH_FORMAT,
-                        depth_write_enabled: Some(false),
-                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState::default(),
-                    }),
-                    multisample: wgpu::MultisampleState::default(),
-                    multiview_mask: None,
-                    cache: None,
-                },
-                msaa4_available,
-            )
+            pipeline(device, &module, &pipeline_layout, format, msaa4_available)
         };
         Self {
             view,
             group,
             pipelines: pipelines(targets.scene, targets.msaa4_available),
             texture_pipelines: targets.texture.map(|format| pipelines(format, false)),
+            game: GameSky::new(
+                device,
+                queue,
+                (layout, forward.cloned()),
+                &targets,
+                shaders.level,
+            ),
         }
     }
 
-    pub(crate) fn prepare(&self, queue: &wgpu::Queue, frame: &FrameDesc, aspect: f32) {
+    pub(crate) fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        aspect: f32,
+        textures: &mut FrameTextures<'_>,
+    ) {
         let view = SkyView::view(&frame.camera_3d, aspect, frame);
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
+        self.game.prepare(device, queue, frame, textures);
     }
 
-    /// Draws the sky behind the meshes. A texture view uses the main view until it gets its own.
+    /// Draws the sky behind the meshes. A texture view uses the main view and the gradient until
+    /// it gets its own.
     pub(crate) fn draw(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -104,15 +98,77 @@ impl SkyPass {
         target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
-        let pipelines = match target {
-            SkyViewTarget::Scene => &self.pipelines,
-            SkyViewTarget::Texture => self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
+        let game = match target {
+            SkyViewTarget::Scene => self.game.ready(),
+            SkyViewTarget::Texture => None,
         };
+        let (pipelines, params) = game.unwrap_or_else(|| {
+            let pipelines = match target {
+                SkyViewTarget::Scene => &self.pipelines,
+                SkyViewTarget::Texture => {
+                    self.texture_pipelines.as_ref().unwrap_or(&self.pipelines)
+                }
+            };
+            (pipelines, None)
+        });
         rpass.set_pipeline(pipelines.for_samples(samples));
         rpass.set_bind_group(0, &self.group, &[]);
         if let Some(forward) = forward {
             rpass.set_bind_group(1, forward, &[]);
         }
+        if let Some(params) = params {
+            rpass.set_bind_group(MaterialShaderLayout::GROUP, params, &[]);
+        }
         rpass.draw(0..3, 0..1);
     }
+
+    /// `base` with the state of the game sky material.
+    pub(crate) fn states(&self, base: MaterialStates) -> MaterialStates {
+        self.game.states(base)
+    }
+}
+
+/// A sky pipeline that draws behind the meshes of a view.
+fn pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    format: wgpu::TextureFormat,
+    msaa4_available: bool,
+) -> SampledPipeline {
+    SampledPipeline::new(
+        device,
+        wgpu::RenderPipelineDescriptor {
+            label: Some("phi_sky_pipeline"),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module,
+                entry_point: Some("vs_sky"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module,
+                entry_point: Some("fs_sky"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        },
+        msaa4_available,
+    )
 }

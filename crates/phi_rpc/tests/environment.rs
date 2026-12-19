@@ -1,9 +1,10 @@
 //! Tests that RPC changes the environment of a game while it runs.
 
-use std::path::Path;
+use std::{num::NonZeroUsize, path::Path};
 
 use phi_asset::{AssetPath, AssetServer, FileReader, LoadState, MemoryReader, ReadResult};
 use phi_core::{App, Color};
+use phi_render::{MaterialState, MaterialStates, ShaderError};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Environment, GameMaterial, ScenePlugin, Sky};
 use serde_json::json;
@@ -379,4 +380,37 @@ fn the_environment_method_changes_and_preserves_sky_light_settings() {
         1.2
     );
     assert_eq!(state["environment"]["sky_light_rotation"], 1.0);
+}
+
+#[test]
+fn the_state_of_the_engine_gives_the_shader_and_param_errors_of_the_sky() {
+    let shader_error = ShaderError {
+        line: NonZeroUsize::new(4),
+        ..ShaderError::at_file(&AssetPath::new(SHADER).unwrap(), "a type error")
+    };
+    let param_error = ShaderError::at_file(
+        &AssetPath::new(SKY).unwrap(),
+        "no shader of this material has a parameter \"starDensty\". \
+         Its parameters are planetDirection, starDensity",
+    );
+    for error in [shader_error, param_error] {
+        let (mut app, mut rpc) = game_with_materials();
+        rpc.dispatch(
+            &mut app,
+            "render.environment",
+            json!({ "sky": { "material": SKY } }),
+        )
+        .unwrap();
+        app.insert_resource(MaterialStates::from_iter([(
+            AssetPath::new(SKY).unwrap(),
+            MaterialState::Failed(error.clone()),
+        )]));
+
+        let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+        assert_eq!(
+            state["environment"]["sky_state"],
+            json!({ "state": "failed", "error": error.to_string() })
+        );
+    }
 }

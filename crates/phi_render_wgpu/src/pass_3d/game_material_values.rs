@@ -156,6 +156,28 @@ impl PackedMaterialParams {
     }
 }
 
+/// Checks that a shader of `layouts` has each name of `values`.
+pub(crate) fn check_names<'a, T>(
+    layouts: impl Iterator<Item = &'a MaterialShaderLayout> + Clone,
+    values: &MaterialParams<T>,
+) -> Result<(), MaterialParamError> {
+    for name in values.keys() {
+        if !layouts
+            .clone()
+            .any(|layout| layout.params.contains_key(name))
+        {
+            let names: std::collections::BTreeSet<_> = layouts
+                .flat_map(|layout| layout.params.keys().map(String::as_str))
+                .collect();
+            return Err(MaterialParamError::Unknown {
+                name: name.clone(),
+                known: names.into_iter().collect::<Vec<_>>().join(", "),
+            });
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum MaterialParamError {
     #[error("no shader of this material has a parameter {name:?}. Its parameters are {known}")]

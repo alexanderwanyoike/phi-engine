@@ -19,6 +19,7 @@ pub use composer::compose_game_shader;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderUse {
     Screen,
+    Sky,
     Forward { skinned: bool },
     Pass { skinned: bool },
     Depth { pass: DepthPass, skinned: bool },
@@ -34,6 +35,7 @@ impl ShaderUse {
     pub fn name(self) -> &'static str {
         let (rigid, skinned, is_skinned) = match self {
             Self::Screen => return "screen",
+            Self::Sky => return "sky",
             Self::Forward { skinned } => ("forward", "forward-skinned", skinned),
             Self::Pass { skinned } => ("pass", "pass-skinned", skinned),
             Self::Depth {
@@ -111,6 +113,7 @@ impl ComposedShader {
         use crate::material_reflection::{active_material_textures, material_layout};
         let fragment = match usage {
             ShaderUse::Screen => Some("fs_screen"),
+            ShaderUse::Sky => Some("fs_sky"),
             ShaderUse::Forward { .. } | ShaderUse::Pass { .. } => {
                 Some(crate::pass_3d::MESH_FORWARD_FRAGMENT)
             }

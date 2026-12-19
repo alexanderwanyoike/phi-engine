@@ -102,6 +102,7 @@ impl Pass3D {
 
         let sky = SkyPass::new(
             device,
+            queue,
             shaders,
             forward_bgl,
             SkyTargets {
