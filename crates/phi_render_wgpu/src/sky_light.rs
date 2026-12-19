@@ -42,6 +42,12 @@ pub(crate) struct GameSkyLight<'a> {
     pub(crate) key: &'a GameSkyKey,
 }
 
+/// The sky that the next `update` draws into the source faces.
+enum SourceSky {
+    Gradient,
+    Game(wgpu::RenderPipeline, Option<wgpu::BindGroup>),
+}
+
 #[derive(Clone, PartialEq)]
 struct SkyKey {
     zenith: Color,
@@ -90,7 +96,8 @@ pub(crate) struct SkyLight {
     source_group: wgpu::BindGroup,
     key: Option<SkyKey>,
     last_mip: u32,
-    dirty: bool,
+    /// Set by `prepare` when the key changes, so `update` draws the sky that `prepare` saw.
+    pending: Option<SourceSky>,
     #[cfg(test)]
     pub(super) generations: u32,
 }
@@ -205,7 +212,7 @@ impl SkyLight {
             source_group,
             key: None,
             last_mip,
-            dirty: false,
+            pending: None,
             #[cfg(test)]
             generations: 0,
         }
@@ -216,9 +223,9 @@ impl SkyLight {
         queue: &wgpu::Queue,
         environment: &Environment,
         sun: &SunDesc,
-        game: Option<&GameSkyKey>,
+        game: Option<GameSkyLight<'_>>,
     ) -> [f32; 4] {
-        let key = SkyKey::new(environment, game);
+        let key = SkyKey::new(environment, game.as_ref().map(|game| game.key));
         let scale = key.scale();
         let intensity = if environment.sky_light_intensity.is_finite() {
             environment.sky_light_intensity.max(0.0)
@@ -227,7 +234,9 @@ impl SkyLight {
         };
         if intensity > 0.0 && self.key.as_ref() != Some(&key) {
             self.key = Some(key);
-            self.dirty = true;
+            self.pending = Some(game.map_or(SourceSky::Gradient, |game| {
+                SourceSky::Game(game.pipeline.clone(), game.params.cloned())
+            }));
             for (index, buffer) in self.source_views.iter().enumerate() {
                 let face = CubeFace::at(index);
                 let view = SkyView::face(
@@ -289,24 +298,19 @@ impl SkyLight {
         ]
     }
 
-    /// Draws the cubes again when `prepare` found a new key. `game` must be the game sky that
-    /// `prepare` had.
-    pub(crate) fn update(
-        &mut self,
-        encoder: &mut wgpu::CommandEncoder,
-        game: Option<GameSkyLight<'_>>,
-    ) {
-        if !self.dirty {
+    /// Draws the cubes again when `prepare` found a new key.
+    pub(crate) fn update(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        let Some(source) = self.pending.take() else {
             return;
-        }
-        self.dirty = false;
+        };
         #[cfg(test)]
         {
             self.generations += 1;
         }
-        let (sky, params) = game.map_or((&self.filters.sky, None), |game| {
-            (game.pipeline, game.params)
-        });
+        let (sky, params) = match &source {
+            SourceSky::Gradient => (&self.filters.sky, None),
+            SourceSky::Game(pipeline, params) => (pipeline, params.as_ref()),
+        };
         for target in &self.maps.source_faces {
             draw_face(
                 encoder,
