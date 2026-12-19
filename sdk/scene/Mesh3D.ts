@@ -8,6 +8,7 @@ import { checkMeshPath } from '../assets/checkMeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
 import { checkOptions } from '../runtime/checkOptions';
+import { isFiniteF32 } from '../runtime/isFiniteF32';
 
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
@@ -172,7 +173,7 @@ export class Mesh3D {
   }
 
   set normalScale(value: number) {
-    if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
+    if (!isFiniteF32(value)) {
       throw new RangeError(`Mesh3D.normalScale needs a finite number, such as 1. It got ${value}.`);
     }
     this.normalScaleValue = value;
@@ -233,7 +234,7 @@ export class Mesh3D {
   }
 
   set alphaCutoff(value: number) {
-    if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)) || value < 0) {
+    if (!isFiniteF32(value) || value < 0) {
       throw new RangeError(
         `Mesh3D.alphaCutoff needs a finite number at or above 0, such as 0.5. It got ${value}.`,
       );
