@@ -49,6 +49,11 @@ export class SkyErrors extends Component {
       'Environment.set sky.params.flashRate needs a number, a vector, a colour or a texture, such as 0.5. It got true.',
     );
     expectError(
+      { skyy: 'gradient' },
+      TypeError,
+      "Environment.set does not know the option 'skyy'. Did you mean 'sky'?",
+    );
+    expectError(
       { sky: { material: 'assets/materials/storm-sky.png' } },
       RangeError,
       'Environment.set sky.material needs a material path, such as assets/materials/space-sky.mat. It got assets/materials/storm-sky.png.',
