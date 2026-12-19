@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 
 use phi_core::{App, Entity, PauseReason, Tag, Time, Transform3D, Vec2, Vec3};
 use phi_engine::asset::AssetServer;
-use phi_engine::render::{with_frame, HeadlessRenderer};
 use phi_engine::ui::{Anchor, ElementId, ElementProps, UiFocus, UiLayout, UiRect, UiTree};
 use phi_engine::ReplayInput;
 use phi_input::{GamepadButton, InputState, KeyCode, MouseButton};
@@ -475,20 +474,6 @@ impl Game {
                 state.emitters.iter().map(|emitter| emitter.count).sum()
             });
         (effect, count)
-    }
-
-    /// Saves the current frame on Full, when `PHI_SCREENSHOT_DIR` names a folder.
-    pub fn save_picture(&mut self, file: &str) {
-        let Ok(folder) = std::env::var("PHI_SCREENSHOT_DIR") else {
-            return;
-        };
-        let path = std::path::Path::new(&folder).join(file);
-        with_frame(&mut self.app.world, |frame, fonts| {
-            HeadlessRenderer::new(960, 540)
-                .expect("headless renderer")
-                .render_to_png(frame, fonts, &path)
-                .expect("picture")
-        });
     }
 }
 

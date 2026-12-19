@@ -137,7 +137,6 @@ fn a_burning_lamp_shows_sparks_from_its_effect_file() {
 
     game.light("Lamp2");
     game.run(0.5);
-    game.save_picture("lampwarden-lamp-sparks.png");
     let (_, sparks) = game.particles("Lamp2");
     assert!(sparks > 0, "the burning lamp has no sparks");
 
