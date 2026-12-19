@@ -1,11 +1,14 @@
 use std::{fmt, sync::Arc};
 
-use phi_asset::Handle;
+use phi_asset::{AssetServer, Handle};
 use phi_core::World;
 use serde::de::{self, value::MapAccessDeserializer, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{GameMaterial, MaterialParams, MaterialPath, SceneError, TextureFileLink, TextureLink};
+use crate::{
+    GameMaterial, MaterialKind, MaterialParams, MaterialPath, SceneError, TextureFileLink,
+    TextureLink,
+};
 
 /// The sky in a scene file: `"gradient"` or `{ material, params }`.
 #[derive(Debug, Clone, PartialEq)]
@@ -101,17 +104,33 @@ impl Sky {
                 Ok((name.clone(), value))
             })
             .collect::<Result<_, SceneError>>()?;
-        Ok(Self {
+        let sky = Self {
             material: Some(material),
             params: Arc::new(params),
-        })
+        };
+        sky.check(world)?;
+        Ok(sky)
+    }
+
+    /// A material that failed to load passes, so the renderers draw the gradient.
+    pub(crate) fn check(&self, world: &World) -> Result<(), SceneError> {
+        let (Some(handle), Some(server)) = (self.material, world.get_resource::<AssetServer>())
+        else {
+            return Ok(());
+        };
+        if let Some(material) = GameMaterial::ready(server, &server.assets(), handle)? {
+            if material.kind() != MaterialKind::Sky {
+                return Err(SceneError::ExpectedSky(material.path().to_string()));
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
         let Some(handle) = self.material else {
             return Ok(None);
         };
-        let server = world.get_resource::<phi_asset::AssetServer>();
+        let server = world.get_resource::<AssetServer>();
         Ok(Some(SkyFile::Material {
             material: MaterialPath::from_runtime(handle, server)?,
             params: crate::material_params::params_to_file(world, &self.params)?,

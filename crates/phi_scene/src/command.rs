@@ -317,6 +317,10 @@ pub enum SceneError {
     ExpectedMesh(String),
     #[error("{0} is a mesh material. A screen effect needs a screen material")]
     ExpectedScreen(String),
+    #[error(
+        "environment.sky: {0} is not a sky material. The sky needs a material with \"kind\": \"sky\""
+    )]
+    ExpectedSky(String),
     #[error(transparent)]
     MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]

@@ -345,6 +345,7 @@ impl PreparedScene<'_> {
         self.meshes
             .check_materials(world, self.doc.mesh_files(&self.prefabs))?;
         self.models.check_target(world)?;
+        self.sky.check(world)?;
         let effects = crate::ScreenEffects::resolve(world, &self.doc.environment.screen_effects)?;
         world.insert_resource(effects);
         world.insert_resource(self.sky);
