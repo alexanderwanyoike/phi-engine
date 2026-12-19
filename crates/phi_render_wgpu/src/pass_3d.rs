@@ -236,7 +236,8 @@ impl Pass3D {
                 continue;
             };
             let (width, height) = textures.targets.get(view.target)?.size();
-            let projection = match camera.projection(width as f32 / height as f32) {
+            let aspect = width as f32 / height as f32;
+            let projection = match camera.projection(aspect) {
                 Ok(projection) => projection,
                 Err(error) => {
                     textures.feedback.report_skip(
@@ -249,7 +250,6 @@ impl Pass3D {
                 }
             };
             if camera.clear == CameraClear::Sky {
-                let aspect = width as f32 / height as f32;
                 self.sky
                     .prepare_view(device, queue, view.entity, (&camera.camera, aspect), frame);
             }
