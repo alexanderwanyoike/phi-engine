@@ -307,6 +307,10 @@ pub enum SceneError {
     EffectAssetStore(String),
     #[error("the world has no path for effect handle {0}")]
     UnknownEffectHandle(u32),
+    #[error("the world has no asset store for cube map {0}")]
+    CubeMapAssetStore(String),
+    #[error("the world has no path for cube map handle {0}")]
+    UnknownCubeMapHandle(u32),
     #[error("mesh handle {0} has no path in the world asset store")]
     UnknownMeshHandle(u32),
     #[error("image handle {0} has no path in the world asset store")]
@@ -716,8 +720,11 @@ pub fn apply_scene_command(
         }
         SceneCommand::SetEnvironment(patch) => {
             if let Some(sky) = &patch.sky {
-                let sky = crate::Sky::load(Some(sky), world)?;
+                let mut sky = crate::Sky::load(Some(sky), world)?;
                 sky.check_when_ready(world)?;
+                sky.light_file = world
+                    .get_resource::<crate::Sky>()
+                    .and_then(|old| old.light_file);
                 world.insert_resource(sky);
             }
             let environment = world.resource_or_default::<Environment>();

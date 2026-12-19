@@ -2,7 +2,9 @@ use phi_asset::{AssetServer, Handle};
 use phi_core::World;
 use serde::{Deserialize, Serialize};
 
-use crate::{DefaultMaterial, Environment, GameMaterial, MaterialPath, SceneError, SkyFile};
+use crate::{
+    DefaultMaterial, Environment, GameMaterial, MaterialPath, SceneError, SkyFile, SkyLightFile,
+};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -20,6 +22,8 @@ pub struct EnvironmentFile {
     pub screen_effects: Option<Vec<MaterialPath>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sky: Option<SkyFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky_light_file: Option<SkyLightFile>,
 }
 
 impl EnvironmentFile {
@@ -46,9 +50,13 @@ impl EnvironmentFile {
         let sky = take("sky")
             .map(|sky| read_at(sky, "environment.sky"))
             .transpose()?;
+        let sky_light_file = take("sky_light_file")
+            .map(|file| read_at(file, "environment.sky_light_file"))
+            .transpose()?;
         Ok(Self {
             screen_effects,
             sky,
+            sky_light_file,
             lighting: read_at(environment, "environment")?,
         })
     }
@@ -69,7 +77,10 @@ impl std::ops::DerefMut for EnvironmentFile {
 
 impl PartialEq<Environment> for EnvironmentFile {
     fn eq(&self, other: &Environment) -> bool {
-        self.screen_effects.is_none() && self.sky.is_none() && self.lighting == *other
+        self.screen_effects.is_none()
+            && self.sky.is_none()
+            && self.sky_light_file.is_none()
+            && self.lighting == *other
     }
 }
 
