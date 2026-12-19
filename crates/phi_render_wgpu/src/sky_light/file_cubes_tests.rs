@@ -4,7 +4,7 @@ use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_render::RenderLevel;
 use phi_scene::{CubeMap, CubeMapLoader, Environment, SkyLightFile};
 
-use super::SkyLight;
+use super::{FileSkyLight, SkyLight};
 use crate::{engine_shaders::EngineShaders, gpu, RenderCaps};
 
 #[path = "../../../phi_scene/tests/cube_map_fixture/mod.rs"]
@@ -58,11 +58,15 @@ fn a_cube_wider_than_the_device_limit_logs_its_file_once_and_keeps_the_drawn_cub
     let lines = log_lines::log_lines(|| {
         for _ in 0..3 {
             sky.prepare(
-                (&device, &queue),
+                &device,
+                &queue,
                 &environment,
                 &sun,
                 None,
-                Some((&file, &cubes)),
+                Some(FileSkyLight {
+                    file: &file,
+                    cubes: &cubes,
+                }),
             );
         }
     });

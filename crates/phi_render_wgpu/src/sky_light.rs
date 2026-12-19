@@ -44,6 +44,12 @@ pub(crate) struct GameSkyLight<'a> {
     pub(crate) key: &'a GameSkyKey,
 }
 
+/// The sky light file of the frame and the loaded cubes.
+pub(crate) struct FileSkyLight<'a> {
+    pub(crate) file: &'a SkyLightFile<Handle<CubeMap>>,
+    pub(crate) cubes: &'a Assets<CubeMap>,
+}
+
 /// The sky that the next `update` draws into the source faces.
 enum SourceSky {
     Gradient,
@@ -233,11 +239,12 @@ impl SkyLight {
 
     pub(crate) fn prepare(
         &mut self,
-        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
         environment: &Environment,
         sun: &SunDesc,
         game: Option<GameSkyLight<'_>>,
-        file: Option<(&SkyLightFile<Handle<CubeMap>>, &Assets<CubeMap>)>,
+        file: Option<FileSkyLight<'_>>,
     ) -> [f32; 4] {
         let intensity = if environment.sky_light_intensity.is_finite() {
             environment.sky_light_intensity.max(0.0)
@@ -284,14 +291,18 @@ impl SkyLight {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        file: Option<(&SkyLightFile<Handle<CubeMap>>, &Assets<CubeMap>)>,
+        file: Option<FileSkyLight<'_>>,
     ) {
-        let key = file.and_then(|(file, cubes)| Some((FileCubes::key(file, cubes)?, cubes)));
-        if key.map(|(key, _)| key) == self.file_key {
+        let key = file
+            .as_ref()
+            .and_then(|file| FileCubes::key(file.file, file.cubes));
+        if key == self.file_key {
             return;
         }
-        self.file_key = key.map(|(key, _)| key);
-        self.file = key.and_then(|(key, cubes)| FileCubes::upload(device, queue, key, cubes));
+        self.file_key = key;
+        self.file = file
+            .zip(key)
+            .and_then(|(file, key)| FileCubes::upload(device, queue, key, file.cubes));
         self.binding_version = self.binding_version.wrapping_add(1);
     }
 

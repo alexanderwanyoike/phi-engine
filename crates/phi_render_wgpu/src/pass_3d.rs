@@ -10,7 +10,7 @@ use crate::frame_textures::FrameTextures;
 use crate::lighting_bindings::LightingBindings;
 use crate::material_bindings::{MaterialBindings, MAP_COUNT};
 use crate::shadow_pass::ShadowPass;
-use crate::sky_light::SkyLight;
+use crate::sky_light::{FileSkyLight, SkyLight};
 use crate::sky_pass::{SkyDepth, SkyPass, SkyViewTarget};
 use crate::{ImageColorSpace, RenderError};
 use phi_core::Entity;
@@ -227,15 +227,15 @@ impl Pass3D {
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
             sky_light: self.sky_light.prepare(
-                (device, queue),
+                device,
+                queue,
                 environment,
                 sun,
                 self.sky.light(),
-                frame
-                    .sky
-                    .light_file
-                    .as_ref()
-                    .map(|file| (file, &frame.assets.cube_maps)),
+                frame.sky.light_file.as_ref().map(|file| FileSkyLight {
+                    file,
+                    cubes: &frame.assets.cube_maps,
+                }),
             ),
             view_size_time: [size.0 as f32, size.1 as f32, frame.time, 0.0],
         };
