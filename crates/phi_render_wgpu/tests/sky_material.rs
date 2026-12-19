@@ -203,3 +203,31 @@ fn a_save_that_fixes_the_sky_shader_shows_the_game_sky_again() {
         );
     }
 }
+
+#[test]
+fn a_wrong_sky_param_name_gives_the_material_file_and_the_known_names() {
+    let file = json!({ "tnt": [1.0, 0.0, 0.0, 1.0] });
+    let scene = json!({ "tnt": [1.0, 0.0, 0.0, 1.0] });
+    for (file_params, params) in [(file, json!({})), (json!({}), scene)] {
+        let mut world = world(TINT_SKY, file_params, params);
+        look(&mut world, Vec3::ZERO, Vec3::Z);
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, None).unwrap();
+
+        render(&mut renderer, &world);
+
+        let state = renderer
+            .material_states()
+            .get(&AssetPath::new(MATERIAL).unwrap())
+            .cloned();
+        let Some(MaterialState::Failed(error)) = state else {
+            panic!("the wrong name did not fail: {state:?}");
+        };
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "{MATERIAL}: no shader of this material has a parameter \"tnt\". \
+                 Its parameters are tint"
+            )
+        );
+    }
+}
