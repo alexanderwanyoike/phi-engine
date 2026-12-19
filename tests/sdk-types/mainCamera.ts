@@ -22,4 +22,4 @@ eye.position.x = 20;
 const background = Camera.main2D.clear;
 export const clearRed = background === 'sky' ? 0 : background.r;
 // @ts-expect-error The 2D background is in clear.
-export const oldClear = Camera.main2D.clearColor;
+export const oldCamera: { clearColor: unknown } = Camera.main2D;
