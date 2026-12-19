@@ -67,6 +67,10 @@ impl<'a> Lighting<'a> {
             .ground
             .lerp(self.sky, (normal.y * 0.5 + 0.5).clamp(0.0, 1.0));
         let color = self.albedo * (hemi + direct * FRAC_1_PI) + self.emissive;
+        self.fogged(color, position)
+    }
+
+    fn fogged(&self, color: Vec3, position: Vec3) -> Vec3 {
         color
             .lerp(self.fog, fog_amount(self.frame, position))
             .max(Vec3::ZERO)
