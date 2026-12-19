@@ -46,6 +46,8 @@ pub(super) struct SkyMaterialPipelines {
     sampler: wgpu::Sampler,
     cached: Option<CachedSky>,
     params_group: Option<wgpu::BindGroup>,
+    /// The error of the last bind of the param textures, kept so the log shows it once.
+    bind_error: Option<ShaderError>,
 }
 
 /// The layouts and targets of the sky pipelines.
@@ -73,6 +75,7 @@ impl SkyMaterialPipelines {
             sampler: game_sampler(device),
             cached: None,
             params_group: None,
+            bind_error: None,
         }
     }
 
@@ -102,6 +105,7 @@ impl SkyMaterialPipelines {
             if let Err(error) = &pipeline {
                 tracing::warn!(material = %asset.path(), %error, "Draw the gradient sky");
             }
+            self.bind_error = None;
             self.cached = Some(CachedSky {
                 handle,
                 version,
@@ -129,14 +133,28 @@ impl SkyMaterialPipelines {
         let (Some(params), Some(layout)) = (params, &pipeline.params_layout) else {
             return Ok(());
         };
-        self.params_group = params.group(
+        let group = params.group(
             device,
             queue,
             frame,
             textures,
             (layout, &pipeline.schema),
             (&self.black, &self.sampler),
-        )?;
+        );
+        let error = match group {
+            Ok(group) => {
+                self.params_group = group;
+                None
+            }
+            Err(error) => Some(ShaderError::at_file(asset.path(), error.to_string())),
+        };
+        if let Some(error) = error
+            .as_ref()
+            .filter(|error| self.bind_error.as_ref() != Some(error))
+        {
+            tracing::warn!(%error, "Draw the gradient sky");
+        }
+        self.bind_error = error;
         Ok(())
     }
 
@@ -187,7 +205,11 @@ impl SkyMaterialPipelines {
         };
         let error = match &cached.pipeline {
             Err(error) => Some(error),
-            Ok(_) => cached.params.as_ref().and_then(SkyParams::error),
+            Ok(_) => cached
+                .params
+                .as_ref()
+                .and_then(SkyParams::error)
+                .or(self.bind_error.as_ref()),
         };
         let state = error.map_or(MaterialState::Ready, |error| {
             MaterialState::Failed(error.clone())
