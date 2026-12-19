@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::particle_effect::nearest_name;
+use crate::nearest_name;
 
 /// A particles command that the entity or its effect cannot take.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

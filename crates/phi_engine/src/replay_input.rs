@@ -98,10 +98,7 @@ impl ReplayInput {
             if self.try_step_fixed(app) == ReplayStep::Complete {
                 return Ok(());
             }
-            app.world
-                .get_resource_mut::<AssetServer>()
-                .expect("a replay waits only for a held asset load")
-                .complete_held()?;
+            phi_asset::complete_held_loads(&mut app.world)?;
         }
     }
 }
