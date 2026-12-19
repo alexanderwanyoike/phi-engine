@@ -135,10 +135,27 @@ fn a_burning_lamp_shows_sparks_from_its_effect_file() {
         "a dark lamp has its sparks effect and no sparks"
     );
 
-    game.light("Lamp2");
+    // The rate gives about one spark a frame, so only the burst gives 16 in the first frame.
+    game.walk_to("Lamp2", 1.4);
+    game.hold("light", true);
+    let mut sparks = 0;
+    for _ in 0..(1.5 / FRAME) as u32 {
+        game.run(FRAME);
+        sparks = game.particles("Lamp2").1;
+        if sparks > 0 {
+            break;
+        }
+    }
+    game.hold("light", false);
+    assert!(
+        sparks >= 16,
+        "the lamp lit with {sparks} sparks, not with a burst of 16"
+    );
     game.run(0.5);
-    let (_, sparks) = game.particles("Lamp2");
-    assert!(sparks > 0, "the burning lamp has no sparks");
+    assert!(
+        game.particles("Lamp2").1 > 0,
+        "the burning lamp has no sparks"
+    );
 
     game.walk_to("Hearth", 2.0);
     game.run(70.0);
