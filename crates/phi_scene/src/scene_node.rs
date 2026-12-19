@@ -61,6 +61,7 @@ impl SceneNode {
         if value.get("model").is_some() {
             return read_at(value, path).map(Self::Model);
         }
+        check_particles(&value, path)?;
         let entity: EntityNode<Value> = read_at(value, path)?;
         check_entity_props(&entity, path)?;
         entity
@@ -93,6 +94,8 @@ pub(crate) enum NodeJsonError {
     },
     #[error(transparent)]
     ScriptProp(#[from] ScriptPropError),
+    #[error("{0}")]
+    Effect(String),
 }
 
 pub(crate) fn read_at<'de, T: Deserialize<'de>>(
@@ -102,6 +105,17 @@ pub(crate) fn read_at<'de, T: Deserialize<'de>>(
     serde_path_to_error::deserialize(value).map_err(|error| NodeJsonError::Json {
         path: field_path(prefix, &error.path().to_string()),
         source: error.into_inner(),
+    })
+}
+
+/// The scene reader adds its path before the message of a value, so the particles field reads
+/// first with the effect file reader, which gives the whole path in one message.
+pub(crate) fn check_particles(entity: &Value, path: &str) -> Result<(), NodeJsonError> {
+    let Some(particles) = entity.get("particles") else {
+        return Ok(());
+    };
+    crate::ParticlesFile::check_json(particles).map_err(|error| {
+        NodeJsonError::Effect(error.within(&field_path(path, "particles")).to_string())
     })
 }
 

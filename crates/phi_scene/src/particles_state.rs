@@ -8,4 +8,6 @@ pub struct ParticlesState {
     pub finished: bool,
     /// In the order of the effect file.
     pub emitters: Vec<EmitterStatus>,
+    /// The first patch of the entity that the effect could not take.
+    pub error: Option<String>,
 }

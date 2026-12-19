@@ -57,6 +57,7 @@ fn the_state_gives_playing_finished_and_each_emitter() {
                     count: 0
                 },
             ],
+            error: None,
         }
     );
     assert_eq!(app.emitter(0).store().len(), 4);

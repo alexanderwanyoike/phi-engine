@@ -1,13 +1,13 @@
 use phi_core::Color;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::field_checks::{key_times, Checked};
 use super::key_sampler::sample_keys;
 use super::EffectFieldError;
 
 /// A linear colour over the life of a particle: `(t, colour)` keys, `t` from 0 to 1.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(from = "GradientForm")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "GradientForm", into = "GradientForm")]
 pub struct ParticleGradient {
     pub keys: Vec<(f32, Color)>,
 }
@@ -35,7 +35,7 @@ impl ParticleGradient {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(
     untagged,
     expecting = "needs a colour [r, g, b, a] or a list of [t, colour] keys, such as [[0, [1, 1, 1, 1]], [1, [1, 1, 1, 0]]]."
@@ -47,6 +47,23 @@ enum GradientForm {
 
 fn color([r, g, b, a]: [f32; 4]) -> Color {
     Color::rgba(r, g, b, a)
+}
+
+impl From<ParticleGradient> for GradientForm {
+    fn from(gradient: ParticleGradient) -> Self {
+        match gradient.keys.as_slice() {
+            [(time, value)] if *time == 0.0 => Self::Colour(rgba(*value)),
+            keys => Self::Keys(
+                keys.iter()
+                    .map(|(time, value)| (*time, rgba(*value)))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+fn rgba(color: Color) -> [f32; 4] {
+    [color.r, color.g, color.b, color.a]
 }
 
 impl From<GradientForm> for ParticleGradient {

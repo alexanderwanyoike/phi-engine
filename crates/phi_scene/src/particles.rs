@@ -1,7 +1,11 @@
-use phi_asset::Handle;
-use phi_core::{Color, Entity, World};
+use std::collections::BTreeMap;
 
-use crate::{descendants, ParticleAction, ParticleEffect};
+use phi_asset::{AssetServer, Handle};
+use phi_core::{Color, Entity, Name, World};
+
+use crate::{
+    descendants, EmitterDesc, EmitterPatch, ParticleAction, ParticleEffect, ParticleSeeds,
+};
 
 /// Plays an effect file on its entity. `phi_particles` simulates the particles.
 #[derive(Debug, Clone, PartialEq)]
@@ -9,16 +13,20 @@ pub struct Particles {
     pub effect: Handle<ParticleEffect>,
     /// An effect that does not play spawns no particles, and its live particles age.
     pub playing: bool,
-    /// With no seed, Phi gives the next seed in the order of the entities.
+    /// With no seed, the effect takes the next value of `ParticleSeeds`.
     pub seed: Option<u32>,
     /// Multiplies the colour of each particle.
     pub tint: Color,
     /// The entity despawns when the effect is finished.
     pub despawn_when_done: bool,
+    /// The values of this entity for each emitter, by the name of the emitter.
+    pub emitters: BTreeMap<String, EmitterPatch>,
     // Only the methods below add actions, so `phi_particles` takes each action once.
     actions: Vec<ParticleAction>,
     /// Set by a teleport, so that `phi_particles` spawns no particles along the jump.
     path_reset: bool,
+    /// The seed from `ParticleSeeds` when `seed` is `None`. Export does not write it.
+    default_seed: Option<u32>,
 }
 
 impl Particles {
@@ -29,8 +37,10 @@ impl Particles {
             seed: None,
             tint: Color::WHITE,
             despawn_when_done: false,
+            emitters: BTreeMap::new(),
             actions: Vec::new(),
             path_reset: false,
+            default_seed: None,
         }
     }
 
@@ -43,6 +53,15 @@ impl Particles {
 
     pub fn clear(&mut self) {
         self.actions.push(ParticleAction::Clear);
+    }
+
+    /// The given seed, or else the default seed. The first call with no seed takes the next
+    /// value of `seeds`, and later calls give the same value.
+    pub fn take_seed(&mut self, seeds: &mut ParticleSeeds) -> u32 {
+        match self.seed {
+            Some(seed) => seed,
+            None => *self.default_seed.get_or_insert_with(|| seeds.take()),
+        }
     }
 
     /// Gives the actions since the last call, in their order.
@@ -63,4 +82,56 @@ pub(crate) fn reset_particle_paths(world: &mut World, entity: Entity) {
             particles.path_reset = true;
         }
     }
+}
+
+/// The emitters of `effect` with the patches of the `Particles` on `entity`. A patch for an
+/// emitter that the effect does not have, or a patch that makes a bad emitter, is not used. The
+/// first one gives the error.
+pub fn patched_emitters(
+    world: &World,
+    entity: Entity,
+    effect: &ParticleEffect,
+) -> (Vec<EmitterDesc>, Option<String>) {
+    let Some(particles) = world.get_component::<Particles>(entity) else {
+        return (effect.emitters().to_vec(), None);
+    };
+    let unknown = particles.emitters.keys().find(|name| {
+        !effect
+            .emitters()
+            .iter()
+            .any(|emitter| emitter.name == **name)
+    });
+    let (emitters, bad) = effect.patched_emitters(&particles.emitters);
+    let error = match unknown {
+        Some(name) => {
+            let names: Vec<&str> = effect
+                .emitters()
+                .iter()
+                .map(|emitter| emitter.name.as_str())
+                .collect();
+            Some(format!(
+                "{} has no emitter \"{name}\". It has {}.",
+                effect_label(world, particles.effect),
+                names.join(", ")
+            ))
+        }
+        None => bad.map(|bad| bad.to_string()),
+    };
+    let error = error.map(|error| format!("{}: {error}", entity_label(world, entity)));
+    (emitters, error)
+}
+
+fn entity_label(world: &World, entity: Entity) -> String {
+    let id = entity.to_u64();
+    match world.get_component::<Name>(entity) {
+        Some(name) => format!("{} (entity {id})", name.0),
+        None => format!("entity {id}"),
+    }
+}
+
+fn effect_label(world: &World, effect: Handle<ParticleEffect>) -> String {
+    world
+        .get_resource::<AssetServer>()
+        .and_then(|server| server.path(effect))
+        .map_or_else(|| format!("effect {}", effect.id()), ToString::to_string)
 }

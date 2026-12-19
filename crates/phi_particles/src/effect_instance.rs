@@ -1,7 +1,7 @@
 use glam::Affine3A;
 use phi_core::{Color, Entity};
 use phi_scene::{
-    ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticleEffect, ParticlesState,
+    EmitterDesc, ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticlesState,
 };
 
 use crate::emitter_path::EmitterPath;
@@ -14,18 +14,21 @@ pub struct EffectInstance {
     emitters: Vec<EmitterState>,
     /// The pose at the last step, and `None` before the first step.
     pose: Option<EmitterPose>,
+    /// The first patch of the entity that the effect could not take.
+    error: Option<String>,
 }
 
 impl EffectInstance {
-    pub(crate) fn new(effect: &ParticleEffect, seed: u32) -> Self {
+    pub(crate) fn new(emitters: Vec<EmitterDesc>, seed: u32, error: Option<String>) -> Self {
         Self {
             emitters: (0_u32..)
-                .zip(effect.emitters())
+                .zip(emitters)
                 .map(|(index, desc)| {
-                    EmitterState::new(desc.clone(), ParticleRng::hash(seed.wrapping_add(index)))
+                    EmitterState::new(desc, ParticleRng::hash(seed.wrapping_add(index)))
                 })
                 .collect(),
             pose: None,
+            error,
         }
     }
 
@@ -81,6 +84,7 @@ impl EffectInstance {
             playing,
             finished,
             emitters: self.emitters.iter().map(EmitterState::status).collect(),
+            error: self.error.clone(),
         }
     }
 

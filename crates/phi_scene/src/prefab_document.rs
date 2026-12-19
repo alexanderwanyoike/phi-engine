@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{value::RawValue, Value};
 
 use crate::physics::{validate_entity_layers, validate_physics_entity};
-use crate::scene_node::read_at;
+use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
 use crate::scene_upgrade::{PHYSICS_SCENE_VERSION, SCENE_VERSION};
 use crate::script_props::check_entity_props;
@@ -78,6 +78,7 @@ fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, Str
             .map(SceneNode::Model)
             .map_err(|error| error.to_string());
     }
+    check_particles(value, path).map_err(|error| error.to_string())?;
     let entity: EntityNode<Box<RawValue>> =
         read_at(&mut json, path).map_err(|error| error.to_string())?;
     check_entity_props(&entity, path).map_err(|error| error.to_string())?;

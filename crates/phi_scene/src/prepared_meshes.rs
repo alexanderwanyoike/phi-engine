@@ -6,8 +6,8 @@ use phi_core::World;
 use crate::prepared_images::PreparedImages;
 
 use crate::{
-    GameMaterial, MaterialPath, Mesh, Mesh3D, MeshFile, MeshFileSource, MeshMaterialParams,
-    MeshPath, MeshSource3D, RenderTextures, SceneError,
+    EffectPath, GameMaterial, MaterialPath, Mesh, Mesh3D, MeshFile, MeshFileSource,
+    MeshMaterialParams, MeshPath, MeshSource3D, ParticleEffect, RenderTextures, SceneError,
 };
 
 /// Resolve the file paths before the scene replaces any entities.
@@ -15,6 +15,7 @@ use crate::{
 pub(crate) struct PreparedMeshes {
     handles: BTreeMap<AssetPath, Handle<Mesh>>,
     materials: BTreeMap<AssetPath, Handle<GameMaterial>>,
+    effects: BTreeMap<AssetPath, Handle<ParticleEffect>>,
 }
 
 impl PreparedMeshes {
@@ -24,7 +25,14 @@ impl PreparedMeshes {
     ) -> Result<Self, SceneError> {
         let mut handles = BTreeMap::new();
         let mut materials = BTreeMap::new();
+        let mut effects = BTreeMap::new();
         for path in paths {
+            if let Ok(effect) = EffectPath::new(&path.to_string()) {
+                if let Entry::Vacant(entry) = effects.entry(path) {
+                    entry.insert(effect.resolve(world)?);
+                }
+                continue;
+            }
             if let Ok(material) = MaterialPath::new(&path.to_string()) {
                 if let Entry::Vacant(entry) = materials.entry(path) {
                     entry.insert(material.resolve(world)?);
@@ -42,7 +50,11 @@ impl PreparedMeshes {
             };
             handles.insert(path, handle);
         }
-        Ok(Self { handles, materials })
+        Ok(Self {
+            handles,
+            materials,
+            effects,
+        })
     }
 
     pub(crate) fn check_materials<'a>(
@@ -90,7 +102,16 @@ impl PreparedMeshes {
                 return Err(SceneError::PreparedMaterialMismatch(path.to_string()));
             }
         }
+        for (path, &handle) in &self.effects {
+            if server.and_then(|server| server.path(handle)) != Some(path) {
+                return Err(SceneError::PreparedEffectMismatch(path.to_string()));
+            }
+        }
         Ok(())
+    }
+
+    pub(crate) fn effect(&self, path: &EffectPath) -> Handle<ParticleEffect> {
+        self.effects[path.asset_path()]
     }
 
     pub(crate) fn resolve(

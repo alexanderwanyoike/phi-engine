@@ -1,5 +1,10 @@
 //! An app with one effect entity, for the particle tests.
 
+#![allow(
+    dead_code,
+    reason = "each test file compiles this module, and only some of them use each item"
+)]
+
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
@@ -25,21 +30,12 @@ impl ParticleApp {
     }
 
     pub fn with_emitters(emitters: &[Value], seed: Option<u32>) -> Self {
-        let reader = MemoryReader::default();
-        reader
-            .insert(
-                EFFECT,
-                json!({ "emitters": emitters }).to_string().into_bytes(),
-            )
-            .unwrap();
-        let mut app = App::new();
-        app.insert_resource(AssetServer::new(reader))
-            .add_plugin(ScenePlugin)
-            .add_plugin(ParticlesPlugin);
-        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        let effect = server.load::<ParticleEffect>(EFFECT).unwrap();
-        server
-            .wait_ready(&[AssetPath::new(EFFECT).unwrap()], Duration::from_secs(2))
+        let mut app = effect_app(emitters);
+        let effect = app
+            .world
+            .get_resource_mut::<AssetServer>()
+            .unwrap()
+            .load::<ParticleEffect>(EFFECT)
             .unwrap();
         let entity = app.world.spawn();
         let mut particles = Particles::new(effect);
@@ -64,11 +60,28 @@ impl ParticleApp {
     }
 }
 
+/// An app with the particle plugins and the loaded effect file `EFFECT` with the given
+/// emitters, and no entity.
+pub fn effect_app(emitters: &[Value]) -> App {
+    let reader = MemoryReader::default();
+    reader
+        .insert(
+            EFFECT,
+            json!({ "emitters": emitters }).to_string().into_bytes(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin)
+        .add_plugin(ParticlesPlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let paths = [AssetPath::new(EFFECT).unwrap()];
+    server.hold(paths.clone());
+    server.wait_ready(&paths, Duration::from_secs(2)).unwrap();
+    app
+}
+
 /// `base` with `fields` in place of its fields of the same name.
-#[allow(
-    dead_code,
-    reason = "each test file compiles this module, and only some of them use this function"
-)]
 pub fn merged(mut base: Value, fields: Value) -> Value {
     let Value::Object(fields) = fields else {
         panic!("the fields are not an object: {fields}");

@@ -1,11 +1,11 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::field_checks::{field, Checked};
 use super::{ParticleCurve, ParticleRange};
 
 /// A start value for each particle, times an optional curve over its life.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(from = "LifeValueForm")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "LifeValueForm", into = "LifeValueForm")]
 pub struct LifeValue {
     pub start: ParticleRange,
     pub curve: Option<ParticleCurve>,
@@ -26,7 +26,7 @@ impl LifeValue {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(
     untagged,
     expecting = r#"needs a number, [min, max] or {"start": range, "curve": curve}, such as {"start": 0.2, "curve": [[0, 1], [1, 0]]}."#
@@ -36,7 +36,7 @@ enum LifeValueForm {
     Curved(CurvedValue),
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CurvedValue {
     start: ParticleRange,
@@ -48,6 +48,18 @@ impl From<LifeValueForm> for LifeValue {
         match form {
             LifeValueForm::Range(start) => Self::new(start, None),
             LifeValueForm::Curved(CurvedValue { start, curve }) => Self::new(start, Some(curve)),
+        }
+    }
+}
+
+impl From<LifeValue> for LifeValueForm {
+    fn from(value: LifeValue) -> Self {
+        match value.curve {
+            None => Self::Range(value.start),
+            Some(curve) => Self::Curved(CurvedValue {
+                start: value.start,
+                curve,
+            }),
         }
     }
 }

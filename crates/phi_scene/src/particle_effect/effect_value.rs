@@ -9,6 +9,12 @@ use serde_json::Value;
 use super::effect_key::EffectKey;
 use super::EffectFieldError;
 
+/// Reads `value` as `T` and gives the JSON path of a bad field in the error.
+pub(crate) fn read_effect<T: de::DeserializeOwned>(value: &Value) -> Result<T, EffectFieldError> {
+    serde_path_to_error::deserialize(EffectValue(value))
+        .map_err(|error| error.inner().clone().at(error.path()))
+}
+
 /// Reads a JSON value with `EffectFieldError` as the error type.
 ///
 /// The error type of `serde_json` makes the message for an unknown field, so a loader cannot add

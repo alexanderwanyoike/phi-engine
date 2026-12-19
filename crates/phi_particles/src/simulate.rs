@@ -1,8 +1,10 @@
+use std::collections::hash_map::Entry;
+
 use phi_asset::AssetServer;
 use phi_core::{Entity, Time, World};
 use phi_scene::{
-    apply_scene_command, GlobalTransform2D, GlobalTransform3D, ParticleDraws, ParticleEffect,
-    Particles, ParticlesState, SceneCommand,
+    apply_scene_command, patched_emitters, GlobalTransform2D, GlobalTransform3D, ParticleDraws,
+    ParticleEffect, ParticleSeeds, Particles, ParticlesState, SceneCommand,
 };
 
 use crate::emitter_pose::EmitterPose;
@@ -18,24 +20,35 @@ pub(crate) fn simulate_particles(world: &mut World) {
         .get_resource::<AssetServer>()
         .map(AssetServer::assets::<ParticleEffect>)
         .unwrap_or_default();
-    let mut entities: Vec<_> = world
+    let mut found: Vec<_> = world
         .query::<Particles>()
         .into_iter()
         .map(|(entity, particles)| {
             let Particles {
                 effect,
                 playing,
-                seed,
                 tint,
                 despawn_when_done,
                 ..
             } = *particles;
+            (entity, effect, playing, tint, despawn_when_done)
+        })
+        .collect();
+    // The query has the order of a hash map. The entity order gives a component that code
+    // added the same seed in each run, before its effect loads.
+    found.sort_by_key(|(entity, ..)| entity.to_u64());
+    let mut seeds = world.remove_resource::<ParticleSeeds>().unwrap_or_default();
+    let entities: Vec<_> = found
+        .into_iter()
+        .map(|(entity, effect, playing, tint, despawn_when_done)| {
+            let seed = world
+                .get_component_mut::<Particles>(entity)
+                .expect("the query found the component")
+                .take_seed(&mut seeds);
             (entity, effect, seed, playing, tint, despawn_when_done)
         })
         .collect();
-    // The query has the order of a hash map. The entity order gives each new effect the same
-    // seed in each run.
-    entities.sort_by_key(|(entity, ..)| entity.to_u64());
+    world.insert_resource(seeds);
     // The world lends the resource for the step, because a step also takes the actions of
     // the components.
     let Some(mut particle_world) = world.remove_resource::<ParticleWorld>() else {
@@ -54,15 +67,16 @@ pub(crate) fn simulate_particles(world: &mut World) {
     let mut draws = ParticleDraws::default();
     let mut done = Vec::new();
     for (entity, effect, seed, playing, tint, despawn_when_done) in entities {
-        if !particle_world.instances.contains_key(&entity) {
+        if let Entry::Vacant(slot) = particle_world.instances.entry(entity) {
             // The actions wait on the component until the effect loads.
             let Some(effect) = effects.get(effect) else {
                 continue;
             };
-            let seed = seed.unwrap_or_else(|| particle_world.next_seed());
-            particle_world
-                .instances
-                .insert(entity, EffectInstance::new(effect, seed));
+            let (emitters, error) = patched_emitters(world, entity, effect);
+            if let Some(error) = &error {
+                tracing::warn!("{error}");
+            }
+            slot.insert(EffectInstance::new(emitters, seed, error));
         }
         let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)
