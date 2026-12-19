@@ -169,12 +169,19 @@ fn standard_draws_the_emissive_map() {
 
 #[test]
 fn basic_ignores_material_maps_and_draws_the_same_factors() {
-    let frame = FrameDesc::extract(&world(Map::Base));
-    assert!(frame.meshes[0].material.base_color_texture.is_some());
-    assert!(frame.meshes[0].material.emissive_texture.is_some());
+    let mut frame = FrameDesc::extract(&world(Map::Base));
+    let material = &mut frame.meshes[0].material;
+    assert!(material.base_color_texture.is_some());
+    assert!(material.emissive_texture.is_some());
+    material.metallic_roughness_texture = material.base_color_texture;
+    material.occlusion_texture = material.emissive_texture;
+    material.occlusion_strength = 0.5;
     let mut no_maps = frame.clone();
-    no_maps.meshes[0].material.base_color_texture = None;
-    no_maps.meshes[0].material.emissive_texture = None;
+    let material = &mut no_maps.meshes[0].material;
+    material.base_color_texture = None;
+    material.emissive_texture = None;
+    material.metallic_roughness_texture = None;
+    material.occlusion_texture = None;
     let mut renderer = phi_render_cpu::CpuRenderer::new(WIDTH, HEIGHT).unwrap();
     renderer.render(&frame, None).unwrap();
     let picture = renderer.rgba().to_vec();
