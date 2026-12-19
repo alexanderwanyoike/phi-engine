@@ -85,10 +85,10 @@ pub(super) fn read(
     if mesh.normals.is_empty() {
         flat_normals(&mut mesh)?;
     }
-    if mesh.tangents.is_none() {
-        if let Some(texture) = primitive.material().normal_texture() {
-            super::tangents::generate(&mut mesh, texture.tex_coord())?;
-        }
+    // Godot 4 glTF import ensure_tangents (MIT): each primitive with UV coordinates gets
+    // tangents, so a scene can add a normal map to any model.
+    if mesh.tangents.is_none() && mesh.uv0.is_some() {
+        super::tangents::generate(&mut mesh)?;
     }
     let (min, max) = mesh.positions.iter().copied().map(Vec3::from_array).fold(
         (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),

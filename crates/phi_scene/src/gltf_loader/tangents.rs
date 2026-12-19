@@ -49,13 +49,11 @@ impl Geometry for Primitive<'_> {
     }
 }
 
-pub(super) fn generate(mesh: &mut Mesh, coord: u32) -> Result<(), String> {
-    let uv = match coord {
-        0 => mesh.uv0.as_deref(),
-        1 => mesh.uv1.as_deref(),
-        _ => None,
-    }
-    .ok_or_else(|| format!("Normal texture needs TEXCOORD_{coord}"))?;
+/// Makes tangents from UV set 0, the set of the material maps.
+pub(super) fn generate(mesh: &mut Mesh) -> Result<(), String> {
+    let Some(uv) = mesh.uv0.as_deref() else {
+        return Ok(());
+    };
     let mut primitive = Primitive {
         mesh,
         uv,
