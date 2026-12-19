@@ -72,7 +72,7 @@ impl AssetLoader for CubeMapLoader {
                 }
             })
             .collect::<Result<_, _>>()?;
-        context.set_asset(CubeMap::new(size, levels));
+        context.set_asset(CubeMap::new(context.path().clone(), size, levels));
         Ok(())
     }
 }

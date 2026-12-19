@@ -11,7 +11,6 @@ pub(super) struct FileKey {
 
 /// The two cubes of a sky light file on the GPU.
 pub(super) struct FileCubes {
-    pub(super) key: FileKey,
     pub(super) diffuse: wgpu::TextureView,
     pub(super) specular: wgpu::TextureView,
     pub(super) last_mip: u32,
@@ -31,6 +30,8 @@ impl FileCubes {
         })
     }
 
+    /// Gives `None` when a cube has not loaded or is too wide for the device, and logs the file
+    /// of a cube that is too wide.
     pub(super) fn upload(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -39,8 +40,20 @@ impl FileCubes {
     ) -> Option<Self> {
         let diffuse = cubes.get(key.file.diffuse)?;
         let specular = cubes.get(key.file.specular)?;
+        let limit = device.limits().max_texture_dimension_2d;
+        if let Some(cube) = [diffuse, specular]
+            .into_iter()
+            .find(|cube| cube.size() > limit)
+        {
+            tracing::error!(
+                "{}: the cube is {} texels wide, but this GPU takes at most {limit}. Export a \
+                 smaller cube. The drawn sky light cubes light the scene.",
+                cube.path(),
+                cube.size()
+            );
+            return None;
+        }
         Some(Self {
-            key,
             diffuse: upload_cube(device, queue, diffuse),
             specular: upload_cube(device, queue, specular),
             last_mip: specular.levels().len().saturating_sub(1) as u32,

@@ -12,7 +12,7 @@ use crate::{fragment_uniform, sky_view::SkyView};
 mod cube;
 mod file_cubes;
 use cube::{last_mip, roughness_for_mip, CubeFace, FaceTarget, LightCube};
-use file_cubes::FileCubes;
+use file_cubes::{FileCubes, FileKey};
 
 const SAMPLES: u32 = 64;
 
@@ -100,6 +100,9 @@ pub(crate) struct SkyLight {
     last_mip: u32,
     /// Set by `prepare` when the key changes, so `update` draws the sky that `prepare` saw.
     pending: Option<SourceSky>,
+    /// The sky light file of the last frame, also when its cubes did not upload, so that a
+    /// cube that is too wide logs its error one time.
+    file_key: Option<FileKey>,
     /// The cubes of the sky light file of the frame. They take the place of the drawn cubes.
     file: Option<FileCubes>,
     /// Changes when the cubes that `sample_entries` gives change, so that the bind groups that
@@ -220,6 +223,7 @@ impl SkyLight {
             key: None,
             last_mip,
             pending: None,
+            file_key: None,
             file: None,
             binding_version: 0,
             #[cfg(test)]
@@ -283,9 +287,10 @@ impl SkyLight {
         file: Option<(&SkyLightFile<Handle<CubeMap>>, &Assets<CubeMap>)>,
     ) {
         let key = file.and_then(|(file, cubes)| Some((FileCubes::key(file, cubes)?, cubes)));
-        if key.map(|(key, _)| key) == self.file.as_ref().map(|file| file.key) {
+        if key.map(|(key, _)| key) == self.file_key {
             return;
         }
+        self.file_key = key.map(|(key, _)| key);
         self.file = key.and_then(|(key, cubes)| FileCubes::upload(device, queue, key, cubes));
         self.binding_version = self.binding_version.wrapping_add(1);
     }
