@@ -113,7 +113,8 @@ try {
     $status = Invoke-Install -NoModifyPath -PathStart "$otherBin;"
     Test-Check 'the installer warns with the path and the fix for another phi on Path' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $(Join-Path $otherBin 'phi.exe')") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "Remove the old phi, or put $installDir first on the Path."))
     $status = Invoke-Install -NoModifyPath
-    Test-Check 'PHI_NO_MODIFY_PATH leaves the user Path and shows the command' ($status -eq 0 -and (Get-UserPath) -eq $savedUserPath -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "SetEnvironmentVariable('Path', '$installDir;'"))
+    # SetEnvironmentVariable would write the %VAR% entries of the user Path as fixed folders.
+    Test-Check 'PHI_NO_MODIFY_PATH leaves the user Path and shows the Settings dialog' ($status -eq 0 -and (Get-UserPath) -eq $savedUserPath -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "To use phi, add $installDir to your user Path") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'Edit environment variables for your account') -and -not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'SetEnvironmentVariable'))
 
     $before = Get-Sha256 $phi
     Add-Content -LiteralPath (Join-Path $release $archive) -Value 'x' -NoNewline
