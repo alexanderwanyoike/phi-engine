@@ -17,6 +17,7 @@ const MATERIAL: &str = "assets/materials/test-sky.mat";
 const SHADER: &str = "assets/shaders/test-sky.wesl";
 const RAY_SKY: &str = include_str!("fixtures/skies/ray.wesl");
 const TINT_SKY: &str = include_str!("fixtures/skies/tint.wesl");
+const RED_SKY: &str = include_str!("fixtures/skies/red.wesl");
 const TYPE_ERROR_SKY: &str = include_str!("fixtures/skies/type-error.wesl");
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 48;
@@ -25,7 +26,10 @@ const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
 /// A world with the sky material of `shader` and `file_params`, with `params` in the scene, and a
 /// cube far below the views, so the 3D pass draws and only the sky shows.
 fn world(shader: &str, file_params: Value, params: Value) -> World {
-    let reader = MemoryReader::default();
+    world_from(MemoryReader::default(), shader, file_params, params)
+}
+
+fn world_from(reader: MemoryReader, shader: &str, file_params: Value, params: Value) -> World {
     reader
         .insert(
             MATERIAL,
@@ -149,6 +153,53 @@ fn a_bad_sky_shader_draws_the_gradient_and_gives_its_file_and_line() {
         assert!(
             pixels == gradient,
             "{level:?}: a bad sky did not draw the gradient"
+        );
+    }
+}
+
+#[test]
+fn a_save_that_fixes_the_sky_shader_shows_the_game_sky_again() {
+    let reader = MemoryReader::default();
+    let mut world = world_from(reader.clone(), TYPE_ERROR_SKY, json!({}), json!({}));
+    look(&mut world, Vec3::ZERO, Vec3::Z);
+    let material = AssetPath::new(MATERIAL).unwrap();
+    let shader = AssetPath::new(SHADER).unwrap();
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        reader
+            .insert(SHADER, TYPE_ERROR_SKY.as_bytes().to_vec())
+            .unwrap();
+        let server = world.get_resource_mut::<AssetServer>().unwrap();
+        server.reload_changed([shader.file()]);
+        server
+            .wait_ready(std::slice::from_ref(&material), Duration::from_secs(2))
+            .unwrap();
+        let gradient = render(&mut renderer, &world);
+        assert!(
+            matches!(
+                renderer.material_states().get(&material),
+                Some(MaterialState::Failed(_))
+            ),
+            "{level:?}"
+        );
+
+        reader.insert(SHADER, RED_SKY.as_bytes().to_vec()).unwrap();
+        let server = world.get_resource_mut::<AssetServer>().unwrap();
+        server.reload_changed([shader.file()]);
+        server
+            .wait_ready(std::slice::from_ref(&material), Duration::from_secs(2))
+            .unwrap();
+        let fixed = render(&mut renderer, &world);
+
+        assert_eq!(
+            renderer.material_states().get(&material),
+            Some(&MaterialState::Ready),
+            "{level:?}"
+        );
+        let [r, _, b] = centre(&fixed);
+        assert!(
+            fixed != gradient && r > b.saturating_add(100),
+            "{level:?}: {r}, {b}"
         );
     }
 }
