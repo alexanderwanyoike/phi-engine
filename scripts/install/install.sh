@@ -156,9 +156,10 @@ add_to_path() {
     if [ -f "$config" ] && grep -qxF "$line" "$config"; then
       continue
     fi
+    # The shell itself reports a failed redirection, so only a group can hide that error.
     if [ "$modify_path" = yes ] &&
       mkdir -p "$(dirname "$config")" 2>/dev/null &&
-      printf '\n# Added by the phi installer\n%s\n' "$line" >> "$config" 2>/dev/null; then
+      { printf '\n# Added by the phi installer\n%s\n' "$line" >> "$config"; } 2>/dev/null; then
       say "Added $folder to PATH in $config"
     else
       say "To use phi, add this line to $config:"
