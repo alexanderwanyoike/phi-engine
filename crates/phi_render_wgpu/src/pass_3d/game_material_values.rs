@@ -7,7 +7,7 @@ use phi_asset::Handle;
 use phi_scene::Image;
 use wgpu::util::DeviceExt;
 
-use crate::material_bindings::MaterialMaps;
+use crate::material_bindings::{MaterialMaps, MAP_COUNT};
 
 pub(crate) struct GameMaterialGpuParams {
     pub(crate) packed: PackedMaterialParams,
@@ -67,7 +67,7 @@ pub(crate) fn material_bind_group_layout(
             wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
         ));
     }
-    (entries.len() > 4).then(|| {
+    (entries.len() > 2 * MAP_COUNT).then(|| {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_game_material_layout"),
             entries: &entries,

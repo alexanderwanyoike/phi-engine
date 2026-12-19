@@ -7,7 +7,7 @@ use phi_scene::{GameMaterial, MaterialParams, TextureLink};
 
 use crate::{
     frame_textures::FrameTextures,
-    material_bindings::{map_entries, sample_texture, TextureSample},
+    material_bindings::{map_entries, sample_texture, TextureSample, MAP_COUNT},
     pass_3d::game_material_values::{check_names, GameMaterialGpuParams, PackedMaterialParams},
     ImageColorSpace, RenderError,
 };
@@ -89,7 +89,7 @@ impl SkyParams {
                 )?;
             }
         }
-        let mut entries = Vec::from(map_entries(fallback, fallback));
+        let mut entries = Vec::from(map_entries([fallback; MAP_COUNT]));
         if let Some(uniform) = &gpu.uniform {
             entries.push(wgpu::BindGroupEntry {
                 binding: Layout::UNIFORM_BINDING,
@@ -101,6 +101,7 @@ impl SkyParams {
                 let index = (binding - Layout::FIRST_TEXTURE_BINDING) as usize;
                 let (view, _) = sample_texture(
                     gpu.packed.textures[index],
+                    ImageColorSpace::Srgb,
                     textures.images,
                     textures.targets,
                     fallback,

@@ -5,9 +5,10 @@ use phi_scene::TextureLink;
 
 use crate::frame_textures::FrameTextures;
 use crate::material_bindings::{
-    map_entries, sample_texture, solid_map, DrawMaterial, MaterialBindings, TextureSample,
+    map_entries, sample_maps, sample_texture, solid_map, DrawMaterial, MaterialBindings,
+    TextureSample, MAP_COUNT,
 };
-use crate::RenderError;
+use crate::{ImageColorSpace, RenderError};
 
 use super::{
     game_material_pipelines::{GameMaterialPipelines, MaterialBindingData},
@@ -21,7 +22,7 @@ struct GameMaterialGroup {
     group: wgpu::BindGroup,
     layout: wgpu::BindGroupLayout,
     uniform: Option<wgpu::Buffer>,
-    maps: [(wgpu::TextureView, wgpu::Sampler); 2],
+    maps: [(wgpu::TextureView, wgpu::Sampler); MAP_COUNT],
     textures: ParameterViews<wgpu::TextureView>,
 }
 
@@ -29,7 +30,7 @@ impl GameMaterialGroup {
     fn matches(
         &self,
         data: &MaterialBindingData<'_>,
-        maps: [TextureSample<'_>; 2],
+        maps: [TextureSample<'_>; MAP_COUNT],
         views: &ParameterViews<wgpu::TextureView>,
     ) -> bool {
         &self.layout == data.layout
@@ -82,14 +83,8 @@ impl GameMaterialGroups {
             if !used.insert(key) {
                 continue;
             }
-            let base_map = sample_texture(
-                material.maps.base,
-                textures.images,
-                textures.targets,
-                base.fallback(),
-            )?;
-            let emissive_map = sample_texture(
-                material.maps.emissive,
+            let maps = sample_maps(
+                material.maps,
                 textures.images,
                 textures.targets,
                 base.fallback(),
@@ -107,6 +102,7 @@ impl GameMaterialGroups {
                         ),
                         (_, link) => sample_texture(
                             link,
+                            ImageColorSpace::Srgb,
                             textures.images,
                             textures.targets,
                             (&self.black, &self.sampler),
@@ -120,11 +116,11 @@ impl GameMaterialGroups {
             if self
                 .groups
                 .get(&key)
-                .is_some_and(|cached| cached.matches(&data, [base_map, emissive_map], &views))
+                .is_some_and(|cached| cached.matches(&data, maps, &views))
             {
                 continue;
             }
-            let mut entries = Vec::from(map_entries(base_map, emissive_map));
+            let mut entries = Vec::from(map_entries(maps));
             if let Some(uniform) = &data.params.uniform {
                 entries.push(wgpu::BindGroupEntry {
                     binding: MaterialShaderLayout::UNIFORM_BINDING,
@@ -154,8 +150,7 @@ impl GameMaterialGroups {
                     group,
                     layout: data.layout.clone(),
                     uniform: data.params.uniform.clone(),
-                    maps: [base_map, emissive_map]
-                        .map(|(view, sampler)| (view.clone(), sampler.clone())),
+                    maps: maps.map(|(view, sampler)| (view.clone(), sampler.clone())),
                     textures: views,
                 },
             );
