@@ -105,6 +105,36 @@ fn the_fog_command_changes_the_fog_density() {
 }
 
 #[test]
+fn the_sky_command_sets_the_gradient_or_a_sky_material() {
+    let sky = "assets/materials/space-sky.mat";
+    for (args, params) in [
+        (vec!["gradient"], json!({ "sky": "gradient" })),
+        (vec![sky], json!({ "sky": { "material": sky } })),
+        (
+            vec![sky, "--params", r#"{"starDensity": 1.4}"#],
+            json!({ "sky": { "material": sky, "params": { "starDensity": 1.4 } } }),
+        ),
+    ] {
+        assert_eq!(
+            rpc_command("sky", &args).ok(),
+            Some(("render.environment", params)),
+            "{args:?}"
+        );
+    }
+    for args in [
+        vec![],
+        vec!["gradient", "--params", "{}"],
+        vec![sky, "--params"],
+        vec![sky, "--params", "[1]"],
+        vec![sky, "--params", "{", "extra"],
+        vec![sky, "--tint", "{}"],
+    ] {
+        assert!(rpc_command("sky", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"sky"));
+}
+
+#[test]
 fn the_window_mode_command_changes_the_window_mode() {
     for mode in ["windowed", "borderless", "fullscreen"] {
         assert_eq!(
