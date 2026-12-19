@@ -189,6 +189,7 @@ flowchart TD
 - Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
 - An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
 - Texture views draw the 3D particles on their view layers (see [Particles in 3D texture views](#particles-in-3d-texture-views)).
+- A 3D texture view with `clear: "sky"` draws the sky in the direction of its own camera. It has its own `SkyView` uniform, which stays while the view lives. A game sky draws with pipelines for the texture format. A view with a colour clear draws no sky.
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can have no sun shadow outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
@@ -211,6 +212,8 @@ Set the optional `clip_plane` field of a `texture_camera3d` in a scene or prefab
 The point and normal are in world space. The normal points into the part of the world to draw. Its length does not change the plane. The point and normal must be finite, and the normal must not be zero.
 
 A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane can tilt. It still meets the opposite far corner of the original view. The camera must be on the clipped side of the plane.
+
+The sky of the view uses the projection without the clip plane, because the oblique near plane changes the depth row of the projection and would bend the sky rays. So a portal view shows the same sky as the same camera with no clip plane.
 
 Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
 
@@ -803,12 +806,12 @@ The template `shaders/material/sky.wesl` calls `hook_sky` of the built-in shim `
 - `fs_sky` makes the `SkyInput` of a view and returns `scene_color(color, 1.0, position)`, so Full keeps HDR for the bloom and Standard tone maps.
 - `fs_sky_light` makes the `SkyInput` of a cube face and returns `max(color, 0) / scale`.
 
-The main 3D view and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use.
+The main 3D view, each 3D texture view with `clear: "sky"` and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use.
 
 | View | Uniform | Pass and depth |
 | :--- | :--- | :--- |
 | Main 3D | one `SkyView` in `SkyPass` | the 3D scene pass, `LessEqual`, no depth write |
-| 3D texture view with `clear: "sky"` | the `SkyView` of the main view, until texture views get their own | the texture pipelines |
+| 3D texture view with `clear: "sky"` | one `SkyView` in `SkyPass` for each view entity, kept while the view lives. The ray uses the projection without the clip plane | the texture pipelines, one sample |
 | Each face of the sky light cube | six `SkyView` buffers in `SkyLight` | `fs_sky_light`, no depth |
 
 | Group | A view | A cube face |
@@ -820,7 +823,7 @@ The main 3D view and each cube face have their own `SkyView` uniform of 240 byte
 
 ### Sky shaders
 
-A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. On the desktop, Full and Standard draw it in the main 3D view. Texture views draw the gradient until they get their own `SkyView`. A build with no shader composer, such as the web build, draws the gradient and gives no error, because it has no sky shaders yet.
+A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. On the desktop, Full and Standard draw it in the main 3D view and in each 3D texture view with `clear: "sky"`. A build with no shader composer, such as the web build, draws the gradient and gives no error, because it has no sky shaders yet.
 
 ```wgsl
 import phi::sky::SkyInput;
