@@ -3,6 +3,7 @@ use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
+use crate::wire_particles::{WireParticles, WireParticlesUpdate};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::WirePrefabs;
@@ -31,6 +32,8 @@ pub struct WireEntity<'a> {
     pub tag: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animator: Option<WireAnimatorData>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub particles: Option<WireParticles>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transform2d: Option<WireTransform2D>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -73,6 +76,8 @@ pub struct StepPayload<'a> {
     pub(crate) asset_states: &'a [crate::asset_states::WireAssetState],
     pub(crate) animation_models: Option<&'a crate::animation_catalog::WireAnimationModels>,
     pub animator_updates: Vec<WireAnimatorUpdate>,
+    /// The particles of the entities whose particles changed, by ID.
+    pub particles_updates: Vec<WireParticlesUpdate>,
     pub(crate) world_links: &'a [crate::wire_transforms::WorldLink],
     pub(crate) local_transforms: &'a [TransformUpdate],
     /// The components that other tools changed after the scripts last had them.
@@ -153,6 +158,7 @@ pub fn serialize_world_entities<'a>(
             name: world.get_component::<Name>(entity).map(|n| n.0.as_str()),
             tag: world.get_component::<Tag>(entity).map(|t| t.0.as_str()),
             animator: WireAnimatorData::read_new(world, entity)?,
+            particles: WireParticles::read(world, entity),
             transform2d,
             transform3d,
             render: WireRenderData::from_world(world, entity)?,

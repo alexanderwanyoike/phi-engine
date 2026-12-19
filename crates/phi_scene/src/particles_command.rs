@@ -3,7 +3,7 @@ use phi_core::{Entity, World};
 
 use crate::{
     BurstParticlesArgs, EmitterDesc, EmitterPatch, Image, Particles, ParticlesError,
-    SceneCommandResult, SceneError, SetParticleEmitterArgs, SetParticlesArgs,
+    ParticlesState, SceneCommandResult, SceneError, SetParticleEmitterArgs, SetParticlesArgs,
 };
 
 pub(crate) fn set(
@@ -34,6 +34,12 @@ pub(crate) fn set(
         (None, None) => return Err(ParticlesError::NoParticles(args.id).into()),
     };
     if let Some(playing) = args.playing {
+        let finished = world
+            .get_component::<ParticlesState>(entity)
+            .is_some_and(|state| state.finished);
+        if playing && finished {
+            particles.restart();
+        }
         particles.playing = playing;
     }
     if let Some(tint) = args.tint {

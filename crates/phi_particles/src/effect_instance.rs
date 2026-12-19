@@ -77,7 +77,7 @@ impl EffectInstance {
         (emitters, error): (Vec<EmitterDesc>, Option<String>),
     ) {
         for (state, desc) in self.emitters.iter_mut().zip(emitters) {
-            state.set_desc(desc);
+            state.set_desc(desc, self.pose.as_ref());
         }
         self.patches = patches;
         self.error = error;
@@ -109,6 +109,9 @@ impl EffectInstance {
         for action in actions {
             match action {
                 ParticleAction::Clear => self.emitters.iter_mut().for_each(EmitterState::clear),
+                ParticleAction::Restart => {
+                    self.emitters.iter_mut().for_each(EmitterState::restart);
+                }
                 ParticleAction::Burst { emitter, count } => {
                     match self
                         .emitters

@@ -29,6 +29,7 @@ use crate::wire_animation::AnimatorTargets;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_main_views::WireMainViews;
+use crate::wire_particles::{read_particles_updates, AcceptedParticles};
 use crate::wire_physics_event::read_physics_events;
 use crate::wire_viewport::WireViewport;
 use crate::{ScriptError, ScriptHost, SoundPaths};
@@ -58,6 +59,7 @@ pub struct ScriptSession {
     image_sizes: ImageSizes,
     animation_catalog: AnimationCatalog,
     accepted_animation_targets: AnimatorTargets,
+    accepted_particles: AcceptedParticles,
 }
 
 /// A script step takes the physics world out for its queries, so each way out puts it back.
@@ -90,6 +92,7 @@ impl ScriptSession {
             image_sizes: ImageSizes::default(),
             animation_catalog: AnimationCatalog::default(),
             accepted_animation_targets: AnimatorTargets::default(),
+            accepted_particles: AcceptedParticles::default(),
         }
     }
 
@@ -163,6 +166,7 @@ impl ScriptSession {
         self.world_to_js.clear();
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
+        self.accepted_particles.clear();
         self.script_spawned.clear();
         self.transforms.reset_for_scene(ended.is_err());
         self.copies.clear();
@@ -219,6 +223,7 @@ impl ScriptSession {
             physics.prepare_queries(world);
         }
         let current_body_poses;
+        let particles_snapshot;
         let (cmds_result, context, transforms) = {
             let (new_entities, mut transforms) = {
                 self.dead_ids.extend(forget_removed_entities(
@@ -254,6 +259,12 @@ impl ScriptSession {
                 (new_entities, transforms)
             };
             current_body_poses = read_body_poses(world, &self.world_to_js);
+            particles_snapshot = read_particles_updates(
+                world,
+                &self.world_to_js,
+                &self.accepted_particles,
+                self.last_accepted_id,
+            );
             let entity_updates = if phase == ScriptPhase::EndScene {
                 Vec::new()
             } else {
@@ -308,6 +319,7 @@ impl ScriptSession {
                 asset_states: &asset_snapshot.changes,
                 animation_models: animation_snapshot.models.as_ref(),
                 animator_updates: animator_snapshot.updates,
+                particles_updates: particles_snapshot.updates,
                 world_links: &transforms.world_updates,
                 local_transforms: &transforms.local_updates,
                 entity_updates,
@@ -356,6 +368,7 @@ impl ScriptSession {
         self.asset_states.accept(asset_snapshot);
         self.animation_catalog.accept(animation_snapshot);
         self.accepted_animation_targets = animator_snapshot.targets;
+        self.accepted_particles = particles_snapshot.current;
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;

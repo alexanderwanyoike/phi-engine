@@ -45,8 +45,40 @@ impl EmitterState {
         &self.desc
     }
 
-    pub(crate) fn set_desc(&mut self, desc: EmitterDesc) {
+    /// A new space moves the live particles into it at `pose`, so they stay where they are
+    /// drawn. Before the first step, `pose` is `None` and no particle lives.
+    pub(crate) fn set_desc(&mut self, desc: EmitterDesc, pose: Option<&EmitterPose>) {
+        if let Some(pose) = pose.filter(|_| desc.space != self.desc.space) {
+            self.move_to_space(desc.space, pose);
+        }
         self.desc = desc;
+    }
+
+    /// Applies the spawn rules of `space` to the live particles: a world particle holds the
+    /// transform, the size scale and the 2D rotation of the entity.
+    fn move_to_space(&mut self, space: ParticleSpace, pose: &EmitterPose) {
+        let (transform, scale, turn) = match space {
+            ParticleSpace::World => (pose.transform, pose.size_scale(), pose.turn()),
+            ParticleSpace::Local => {
+                // A transform with a scale of 0 has no inverse. Its local particles draw at
+                // one point with a size of 0, so they keep their values.
+                if pose.transform.matrix3.determinant() == 0.0 {
+                    return;
+                }
+                (
+                    pose.transform.inverse(),
+                    1.0 / pose.size_scale(),
+                    -pose.turn(),
+                )
+            }
+        };
+        self.store
+            .change_each(|position, velocity, size, rotation| {
+                *position = transform.transform_point3(*position);
+                *velocity = transform.transform_vector3(*velocity);
+                *size *= scale;
+                *rotation += turn.to_degrees();
+            });
     }
 
     pub fn store(&self) -> &ParticleStore {
@@ -132,6 +164,13 @@ impl EmitterState {
 
     pub(crate) fn clear(&mut self) {
         self.store.clear();
+    }
+
+    /// The live particles stay, and the seeds of the next particles go on.
+    pub(crate) fn restart(&mut self) {
+        self.clock = EmitterClock::default();
+        self.remainder = 0.0;
+        self.cold = true;
     }
 
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.

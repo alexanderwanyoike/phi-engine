@@ -18,11 +18,13 @@ mod bun;
 #[cfg(not(target_arch = "wasm32"))]
 mod bundle_style;
 mod command_error;
+mod command_payload;
 mod commonjs_shim;
 mod image_sizes;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]
 mod page_scripts;
+mod particle_commands;
 mod phase_calls;
 mod physics_calls;
 mod play_animation;
@@ -55,6 +57,7 @@ mod wire_animation;
 mod wire_body_pose;
 mod wire_interpolated_pose;
 mod wire_main_views;
+mod wire_particles;
 mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;

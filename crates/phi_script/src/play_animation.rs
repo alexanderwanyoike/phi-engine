@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use phi_core::{Entity, World};
 use phi_scene::{apply_scene_command, ModelPath, PlayAnimationArgs, SceneCommand};
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::command_error::CommandError;
+use crate::command_payload::read;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,10 +20,6 @@ struct WirePlay {
     looped: bool,
     time: Option<f32>,
     layer: Option<String>,
-}
-
-pub(crate) fn read<T: DeserializeOwned>(raw: Value, op: &'static str) -> Result<T, CommandError> {
-    serde_json::from_value(raw).map_err(|source| CommandError::AnimationPayload { op, source })
 }
 
 pub(crate) fn animator_entity(

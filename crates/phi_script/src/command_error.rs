@@ -11,7 +11,7 @@ use crate::ui_command_error::UiCommandError;
 #[derive(Debug, Error)]
 pub enum CommandError {
     #[error("invalid {op} command: {source}")]
-    AnimationPayload {
+    Payload {
         op: &'static str,
         #[source]
         source: serde_json::Error,
@@ -20,6 +20,8 @@ pub enum CommandError {
     AnimationSource(#[source] phi_asset::AssetPathError),
     #[error("the scripts cannot animate unknown entity {0}")]
     UnknownAnimationEntity(i64),
+    #[error("the scripts cannot change the particles of unknown entity {0}")]
+    UnknownParticlesEntity(i64),
     #[error("{0}")]
     Lifecycle(String),
     #[error("the scripts cannot preload assets: {0}")]
