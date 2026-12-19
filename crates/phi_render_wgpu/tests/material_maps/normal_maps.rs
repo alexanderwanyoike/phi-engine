@@ -167,7 +167,7 @@ fn green_leans_the_normal_to_the_top_of_the_image_on_the_built_in_plane() {
             material(0.0, 0.8, json!({"normal_texture": GREEN_UP})),
         );
         light(&mut world, 0.0, 0.05);
-        // The plane shows its image upright: u grows to the right and v grows down.
+        // The plane shows its image upright, with u to the right and v down.
         let difference = top_lit_minus_bottom_lit(&mut renderer, world);
         assert!(
             difference > 60,
