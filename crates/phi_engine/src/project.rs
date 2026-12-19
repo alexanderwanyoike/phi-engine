@@ -116,6 +116,9 @@ pub enum ProjectError {
     #[cfg(target_arch = "wasm32")]
     #[error("cannot wait for the entry scene assets: {0}")]
     AssetWait(String),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    FrameLoadWait(phi_asset::WaitError),
     #[error("cannot place scene {scene}: {source}")]
     ScenePlacement {
         scene: String,
