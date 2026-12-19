@@ -803,12 +803,12 @@ The template `shaders/material/sky.wesl` calls `hook_sky` of the built-in shim `
 - `fs_sky` makes the `SkyInput` of a view and returns `scene_color(color, 1.0, position)`, so Full keeps HDR for the bloom and Standard tone maps.
 - `fs_sky_light` makes the `SkyInput` of a cube face and returns `max(color, 0) / scale`.
 
-Each view and each cube face has its own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use.
+The main 3D view and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use.
 
 | View | Uniform | Pass and depth |
 | :--- | :--- | :--- |
 | Main 3D | one `SkyView` in `SkyPass` | the 3D scene pass, `LessEqual`, no depth write |
-| 3D texture view with `clear: "sky"` | the `SkyView` of the main view for now | the texture pipelines |
+| 3D texture view with `clear: "sky"` | the `SkyView` of the main view, until texture views get their own | the texture pipelines |
 | Each face of the sky light cube | six `SkyView` buffers in `SkyLight` | `fs_sky_light`, no depth |
 
 | Group | A view | A cube face |
@@ -816,7 +816,7 @@ Each view and each cube face has its own `SkyView` uniform of 240 bytes at `@gro
 | 0 | The `SkyView` of the view | The `SkyView` of the face |
 | 1 | Standard: the tone map group. Full: none | None |
 
-`SkyLight` writes its six face views only when the sky colours change and the sky light intensity is above 0. A test draws the old sky shaders, kept as test fixtures in `shaders/test_fixtures`, and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
+`SkyLight` writes its six face views only when the sky colours change and the sky light intensity is above 0. A test compiles the old sky shaders, kept as test fixtures in `shaders/test_fixtures` and not in the engine builds, and draws them and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
 
 ## Scene Environment
 
