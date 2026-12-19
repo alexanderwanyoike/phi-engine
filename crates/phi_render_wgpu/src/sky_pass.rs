@@ -7,7 +7,7 @@ use phi_render::{
 
 use crate::{
     engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
-    pipeline_hdr::scene_bind_groups, sky_view::SkyView,
+    pipeline_hdr::scene_bind_groups, sky_light::GameSkyLight, sky_view::SkyView,
 };
 
 #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
@@ -185,6 +185,11 @@ impl SkyPass {
             rpass.set_bind_group(MaterialShaderLayout::GROUP, params, &[]);
         }
         rpass.draw(0..3, 0..1);
+    }
+
+    /// The game sky for the light cubes, when its pipelines are ready.
+    pub(crate) fn light(&self) -> Option<GameSkyLight<'_>> {
+        self.game.light()
     }
 
     /// `base` with the state of the game sky material.

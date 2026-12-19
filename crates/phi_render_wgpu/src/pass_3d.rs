@@ -226,7 +226,12 @@ impl Pass3D {
             ground_ambient: environment.ground_ambient.to_array(),
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
-            sky_light: self.sky_light.prepare(queue, environment, sun),
+            sky_light: self.sky_light.prepare(
+                queue,
+                environment,
+                sun,
+                self.sky.light().map(|game| game.key),
+            ),
             view_size_time: [size.0 as f32, size.1 as f32, frame.time, 0.0],
         };
         let bounds = crate::frustum::Bounds::for_frame(frame, |mesh| {
@@ -517,7 +522,7 @@ impl Pass3D {
     }
 
     pub(crate) fn update_sky_light(&mut self, encoder: &mut wgpu::CommandEncoder) {
-        self.sky_light.update(encoder);
+        self.sky_light.update(encoder, self.sky.light());
     }
 
     fn draw_mesh(
