@@ -121,10 +121,8 @@ fn capture(rpc: &mut RpcDispatcher, app: &mut App, name: &str) -> i32 {
 
 #[test]
 fn a_script_normal_map_shows_its_bumps_in_a_capture_on_full() {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("script_normal_map_{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
-    let mut rpc = RpcDispatcher::new(WIDTH, HEIGHT, ProjectFolder::new(&folder));
+    let folder = tempfile::tempdir().unwrap();
+    let mut rpc = RpcDispatcher::new(WIDTH, HEIGHT, ProjectFolder::new(folder.path()));
     let mut app = start();
     step(&mut app);
     let flat = capture(&mut rpc, &mut app, "flat.png");
@@ -142,5 +140,4 @@ fn a_script_normal_map_shows_its_bumps_in_a_capture_on_full() {
         ridge > 60,
         "with the sun on the left, the left side of the ridge is not brighter: {ridge}"
     );
-    std::fs::remove_dir_all(&folder).unwrap();
 }
