@@ -5,7 +5,9 @@ use std::path::Path;
 use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::{App, Entity, Transform3D};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{Mesh3D, ScenePlugin, TextureLink};
+use phi_scene::{
+    Mesh3D, RenderTextureSize, RenderTextures, ScenePlugin, TextureLink, TextureMapping,
+};
 use serde_json::{json, Value};
 
 const BUMPS: &str = "assets/images/bumps.png";
@@ -164,4 +166,57 @@ fn a_material_patch_on_an_entity_with_no_mesh_gives_an_error() {
         error,
         format!("scene.update material: entity {id} has no Mesh3D")
     );
+}
+
+#[test]
+fn an_agent_builds_a_live_portal_disk_from_a_render_texture() {
+    let (mut app, mut rpc) = game(images());
+    let textures =
+        RenderTextures::new([("portal-view".to_owned(), RenderTextureSize::Scale(0.5))].into())
+            .unwrap();
+    let view = textures.get("portal-view").unwrap().0;
+    app.insert_resource(textures);
+    let id = spawn_cube(&mut app, &mut rpc);
+
+    update_material(
+        &mut app,
+        &mut rpc,
+        id,
+        json!({
+            "unlit": true,
+            "texture_mapping": "screen",
+            "base_color_texture": { "render_texture": "portal-view" }
+        }),
+    )
+    .unwrap();
+
+    let material = &mesh(&app, id).material;
+    assert!(material.unlit);
+    assert_eq!(material.texture_mapping, TextureMapping::Screen);
+    assert_eq!(material.base_color_texture, Some(TextureLink::Render(view)));
+    let scene = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
+    let exported = scene.to_string();
+    assert!(
+        exported.contains(r#""render_texture":"portal-view""#),
+        "{exported}"
+    );
+}
+
+#[test]
+fn a_null_link_removes_the_map_and_a_missing_link_keeps_it() {
+    let (mut app, mut rpc) = game(images());
+    let id = spawn_cube(&mut app, &mut rpc);
+    update_material(
+        &mut app,
+        &mut rpc,
+        id,
+        json!({ "normal_texture": BUMPS, "occlusion_texture": BUMPS }),
+    )
+    .unwrap();
+
+    update_material(&mut app, &mut rpc, id, json!({ "normal_texture": null })).unwrap();
+
+    let material = &mesh(&app, id).material;
+    assert_eq!(material.normal_texture, None);
+    assert!(material.occlusion_texture.is_some());
 }
