@@ -103,3 +103,29 @@ fn a_level_with_too_few_bytes_gives_the_level_and_its_size() {
          six faces of 2 by 2 texels need 192"
     );
 }
+
+/// The cubes of the web fixture `tests/web/fixtures/sky-light-file`. Each face has one colour, so
+/// the browser test can see which face lights each side of its spheres.
+fn web_fixture_cubes() -> [(&'static str, Ktx2); 2] {
+    const DARK: [f32; 4] = [0.1, 0.1, 0.1, 1.0];
+    const GREEN: [f32; 4] = [0.0, 0.8, 0.0, 1.0];
+    const YELLOW: [f32; 4] = [0.8, 0.8, 0.0, 1.0];
+    const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+    let faces = [RED, BLUE, GREEN, DARK, BLACK, YELLOW];
+    [
+        ("light-diffuse.ktx2", Ktx2::cube(8, &[faces])),
+        ("light-specular.ktx2", Ktx2::cube(8, &[faces; 4])),
+    ]
+}
+
+#[test]
+fn the_web_fixture_cubes_are_the_generated_cubes() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/web/fixtures/sky-light-file/assets/sky");
+    for (name, cube) in web_fixture_cubes() {
+        let path = folder.join(name);
+        let file =
+            std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        assert!(file == cube.bytes(), "{name} is not the generated cube");
+    }
+}
