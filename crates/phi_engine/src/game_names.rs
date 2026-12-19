@@ -260,9 +260,9 @@ mod tests {
         .to_typescript()
     }
 
-    /// The names of a game with only these effect files, each a path and its JSON text.
-    fn effect_names(effects: &[(&str, &str)]) -> Result<String, ProjectError> {
-        let files: BTreeMap<String, String> = effects
+    /// The names of a game with only these asset files, each a path and its JSON text.
+    fn file_names(files: &[(&str, &str)]) -> Result<String, ProjectError> {
+        let files: BTreeMap<String, String> = files
             .iter()
             .map(|&(path, text)| (path.to_owned(), text.to_owned()))
             .collect();
@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn game_names_list_effects_and_emitters() {
-        let text = effect_names(&[
+        let text = file_names(&[
             (
                 "assets/effects/wraith-ink.vfx",
                 r#"{ "emitters": [{ "name": "trail", "lifetime": 1 }, { "name": "plume", "lifetime": 1 }] }"#,
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn a_bad_effect_file_stops_the_names_with_its_path_and_field() {
-        let result = effect_names(&[(
+        let result = file_names(&[(
             "assets/effects/hit-burst.vfx",
             r#"{ "emitters": [{ "name": "shards", "lifetime": 1, "spred_degrees": 30 }] }"#,
         )]);
