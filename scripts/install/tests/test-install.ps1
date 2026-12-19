@@ -101,6 +101,10 @@ try {
     Test-Check 'the installer gives no warning when the new phi comes first on Path' ($status -eq 0 -and -not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'warning'))
 
     Restore-UserPath $savedUserPath $savedUserPathKind
+    $status = Invoke-Install -PathStart "$installDir;"
+    Test-Check 'the installer adds the folder to the user Path also when only this terminal has it' ($status -eq 0 -and (Get-PathEntryCount) -eq 1)
+
+    Restore-UserPath $savedUserPath $savedUserPathKind
     $status = Invoke-Install -NoModifyPath -PathStart "$cargoBin;"
     Test-Check 'with PHI_NO_MODIFY_PATH, the installer warns, with the path and the fix, when a cargo phi comes first' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $cargoPhi (phi 0.0.0-test), not the new $phi.") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'cargo uninstall phi_cli'))
     $otherBin = Join-Path $work 'other'
