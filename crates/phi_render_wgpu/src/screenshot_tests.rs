@@ -182,21 +182,39 @@ fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>
             .expect("save actual screenshot");
     }
 
-    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/references")
-        .join(&file);
-    let reference = match image::open(reference) {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let reference = reference_path(&manifest.join("tests/references"), &file, platform_folder());
+    let label = reference
+        .strip_prefix(manifest)
+        .unwrap_or(&reference)
+        .display()
+        .to_string();
+    let reference = match image::open(&reference) {
         Ok(image) => image.into_rgba8(),
         Err(error) => {
-            failures.push(format!("{file}: cannot read reference image: {error}"));
+            failures.push(format!("{label}: cannot read reference image: {error}"));
             return;
         }
     };
-    compare_images(&file, &actual, &reference, failures);
+    compare_images(&label, &actual, &reference, failures);
 }
 
-fn reference_path(root: &Path, file: &str, _platform: Option<&str>) -> PathBuf {
-    root.join(file)
+/// GPUs round 8-bit values differently, so a platform can keep its own copy of a reference.
+fn platform_folder() -> Option<&'static str> {
+    if cfg!(target_os = "macos") {
+        Some("macos")
+    } else if cfg!(target_os = "windows") {
+        Some("windows")
+    } else {
+        None
+    }
+}
+
+fn reference_path(root: &Path, file: &str, platform: Option<&str>) -> PathBuf {
+    platform
+        .map(|platform| root.join(platform).join(file))
+        .filter(|path| path.is_file())
+        .unwrap_or_else(|| root.join(file))
 }
 
 fn reference_folder_with_macos_file(test: &str) -> PathBuf {
