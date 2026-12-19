@@ -1,4 +1,4 @@
-import type { MaterialPath, SkyMaterialPath } from 'phi-engine/assets';
+import { Assets, type MaterialPath, type SkyMaterialPath } from 'phi-engine/assets';
 import { Color, Vector2, Vector3 } from 'phi-engine/math';
 import { Environment } from 'phi-engine/render';
 
@@ -21,6 +21,7 @@ Environment.set({
   skyLightIntensity: 0.6,
 });
 Environment.set({ sky: { material: sky } });
+Assets.preload([sky, material]);
 
 // @ts-expect-error A mesh material is not a sky material.
 Environment.set({ sky: { material: 'assets/materials/stone.mat' } });
