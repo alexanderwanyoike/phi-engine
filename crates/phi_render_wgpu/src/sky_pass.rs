@@ -8,14 +8,14 @@ use crate::{
     pipeline_hdr::scene_bind_groups, sky_view::SkyView,
 };
 
-#[cfg(not(feature = "shader-composer"))]
+#[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
 mod no_game_sky;
-#[cfg(feature = "shader-composer")]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod sky_material;
 mod sky_pipelines;
-#[cfg(not(feature = "shader-composer"))]
+#[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
 use no_game_sky::NoGameSky as GameSky;
-#[cfg(feature = "shader-composer")]
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 use sky_material::SkyMaterialPipelines as GameSky;
 use sky_pipelines::SkyPipelines;
 
