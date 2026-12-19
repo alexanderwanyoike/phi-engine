@@ -64,7 +64,9 @@ fn a_run_with_no_script_error_saves_the_picture() {
 #[test]
 fn frames_after_a_preload_run_game_time_in_each_run() {
     // The large image takes longer to load than the 10 frames take to run, so a run that
-    // counts the frames of the loading wait stops before the game time of frame 10.
+    // counts the frames of the loading wait stops before the game time of frame 10. A fast
+    // computer can load it in time, so `playtest_load_wait.rs` of phi_rpc, with its slow
+    // reader, is the dependable guard.
     let (output, _) = run_screenshot("screenshot_preload");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");

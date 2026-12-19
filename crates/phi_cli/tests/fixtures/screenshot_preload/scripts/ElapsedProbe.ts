@@ -3,8 +3,8 @@ import { Time } from "phi-engine/game";
 import { Component } from "phi-engine/scene";
 
 /**
- * Preloads a large image at the start, and fails the run when frame 10 has not run the game
- * time of the frames after the preload.
+ * Preloads a large image at the start, and fails the run when frame 10 has not run exactly
+ * 10 frames of game time.
  */
 export class ElapsedProbe extends Component {
   static override runsWhenPaused = true;
@@ -14,8 +14,8 @@ export class ElapsedProbe extends Component {
   }
 
   override onUpdate(): void {
-    if (Time.frame === 10 && Time.elapsed < 8 / 60) {
-      throw new Error(`frame 10 ran only ${Time.elapsed} s of game time`);
+    if (Time.frame === 10 && Math.abs(Time.elapsed - 10 / 60) > 1e-6) {
+      throw new Error(`frame 10 ran ${Time.elapsed} s of game time, not 10/60 s`);
     }
   }
 }
