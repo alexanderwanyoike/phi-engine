@@ -42,7 +42,8 @@ impl HdrPipeline {
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
         // in the scene fragments. See THIRD_PARTY.md.
-        let mut rpass = self.begin_3d_pass(encoder, scene_view, true);
+        let split = !particles.soft.is_empty();
+        let mut rpass = self.begin_3d_pass(encoder, scene_view, !split);
         if let Some(draw_ranges) = draw_ranges {
             self.draw_3d(
                 &mut rpass,
@@ -63,7 +64,54 @@ impl HdrPipeline {
             }
             rpass.draw(0..3, 0..1);
         }
-        self.draw_2d(&mut rpass, sprites, &particles.main_2d);
+        if !split {
+            self.draw_2d(&mut rpass, sprites, &particles.main_2d);
+            return;
+        }
+        drop(rpass);
+        let has_2d = !sprites.is_empty();
+        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("phi_soft_particle_pass"),
+            color_attachments: &[Some(self.attachments.color(
+                scene_view,
+                wgpu::LoadOp::Load,
+                !has_2d,
+            ))],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        self.particles.draw_soft(
+            &mut rpass,
+            &particles.soft,
+            Some(&self.tonemap_bindings.group),
+        );
+        drop(rpass);
+        if has_2d {
+            // The 2D pass takes the depth target again, so sprites keep their Standard
+            // pipelines, which have a depth state.
+            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("phi_forward_2d_pass"),
+                color_attachments: &[Some(self.attachments.color(
+                    scene_view,
+                    wgpu::LoadOp::Load,
+                    true,
+                ))],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.attachments.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.draw_2d(&mut rpass, sprites, &particles.main_2d);
+        }
     }
 
     pub(super) fn render_full_scene(

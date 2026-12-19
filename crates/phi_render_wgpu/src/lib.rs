@@ -47,6 +47,7 @@ mod sampled_pipeline;
 mod scene_mesh_bindings;
 mod skin_vertex;
 mod sky_light;
+mod soft_edges;
 mod sprite_batch;
 mod sprite_pass;
 mod surface_formats;
