@@ -21,6 +21,9 @@ pub(crate) struct SkyView {
     time_scale: [f32; 4],
 }
 
+// The size of `SkyView` in material/sky.wesl.
+const _: () = assert!(size_of::<SkyView>() == 240);
+
 impl SkyView {
     /// A uniform buffer for one `SkyView`.
     pub(crate) fn buffer(device: &wgpu::Device, label: &str) -> wgpu::Buffer {
