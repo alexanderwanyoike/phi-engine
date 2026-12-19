@@ -69,6 +69,12 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
         skip_serializing_if = "is_full_strength"
     )]
     pub occlusion_strength: f32,
+    /// Linear tangent space normals as glTF gives them, with green up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_texture: Option<T>,
+    /// Multiplies x and y of each map normal. A negative value turns the bumps inside out.
+    #[serde(default = "full_strength", skip_serializing_if = "is_full_strength")]
+    pub normal_scale: f32,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
     /// Shows the base colour plus the emissive colour, then fog. It receives no light or shadow.
@@ -144,6 +150,7 @@ impl<C, T, F, P> Material<C, T, F, P> {
                 self.metallic_roughness_texture.as_ref(),
             ),
             ("occlusion_texture", self.occlusion_texture.as_ref()),
+            ("normal_texture", self.normal_texture.as_ref()),
         ]
         .into_iter()
         .filter_map(|(field, link)| link.map(|link| (field, link)))
@@ -222,6 +229,8 @@ impl<C, T, F, P> Material<C, T, F, P> {
             metallic_roughness_texture: texture(self.metallic_roughness_texture)?,
             occlusion_texture: texture(self.occlusion_texture)?,
             occlusion_strength: self.occlusion_strength,
+            normal_texture: texture(self.normal_texture)?,
+            normal_scale: self.normal_scale,
             texture_mapping: self.texture_mapping,
             unlit: self.unlit,
             file: file(self.file)?,
@@ -246,6 +255,8 @@ impl<T, F, P> Default for Material<Color, T, F, P> {
             metallic_roughness_texture: None,
             occlusion_texture: None,
             occlusion_strength: full_strength(),
+            normal_texture: None,
+            normal_scale: full_strength(),
             texture_mapping: TextureMapping::Mesh,
             unlit: false,
             file: None,

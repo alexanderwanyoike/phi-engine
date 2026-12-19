@@ -9,10 +9,11 @@ fn test_material_vertex() {
     let normal = vec3<f32>(0.0, 1.0, 0.0);
     let color = vec4<f32>(0.25, 0.5, 0.75, 0.5);
     let uv_smooth = vec4<f32>(0.25, 0.75, 2.0 / 3.0, 2.0 / 3.0);
+    let tangent = vec4<f32>(1.0, 0.0, 0.0, -1.0);
     @if(skinned)
-    let input = MeshVertexIn(position, normal, color, uv_smooth, vec4<u32>(0u), vec4<f32>(1.0, 0.0, 0.0, 0.0));
+    let input = MeshVertexIn(position, normal, color, uv_smooth, tangent, vec4<u32>(0u), vec4<f32>(1.0, 0.0, 0.0, 0.0));
     @if(!skinned)
-    let input = MeshVertexIn(position, normal, color, uv_smooth);
+    let input = MeshVertexIn(position, normal, color, uv_smooth, tangent);
     let model = mat4x4<f32>(
         vec4<f32>(2.0, 0.0, 0.0, 0.0),
         vec4<f32>(0.0, 3.0, 0.0, 0.0),
@@ -25,7 +26,7 @@ fn test_material_vertex() {
         vec4<f32>(0.0, 0.0, 1.0, 0.0),
         vec4<f32>(0.0, 0.0, 0.0, 1.0),
     );
-    let vertex = material_vertex(input, model, clip_from_world);
+    let vertex = material_vertex(input, model, clip_from_world).vertex;
     probe[0] = vec4<f32>(vertex.position, 1.0);
     probe[1] = vec4<f32>(vertex.normal, 1.0);
     probe[2] = vec4<f32>(vertex.smooth_normal, 1.0);

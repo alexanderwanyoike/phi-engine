@@ -18,7 +18,7 @@ fn vs_main(
     @location(5) model_3: vec4<f32>,
 ) -> @builtin(position) vec4<f32> {
     let model = mat4x4<f32>(model_0, model_1, model_2, model_3);
-    return material_vertex(v, model, clip_from_world()).clip;
+    return material_vertex(v, model, clip_from_world()).vertex.clip;
 }
 
 @if(!shadow_depth)

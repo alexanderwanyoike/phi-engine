@@ -72,6 +72,7 @@ const ALPHA_BLEND: u32 = 2;
 const MIRRORED_FLAG: u32 = 1 << 2;
 const SCREEN_MAPPING_FLAG: u32 = 1 << 3;
 const UNLIT_FLAG: u32 = 1 << 4;
+const NORMAL_MAP_FLAG: u32 = 1 << 5;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -114,8 +115,13 @@ impl MeshInstance3D {
                     } else {
                         0
                     }
-                    | if material.unlit { UNLIT_FLAG } else { 0 },
-                0,
+                    | if material.unlit { UNLIT_FLAG } else { 0 }
+                    | if material.normal_texture.is_some() {
+                        NORMAL_MAP_FLAG
+                    } else {
+                        0
+                    },
+                material.normal_scale.to_bits(),
                 material.occlusion_strength.to_bits(),
                 lights.indices().len() as u32,
             ],

@@ -60,6 +60,8 @@ pub(super) fn read(
         )?,
         occlusion_strength: occlusion
             .map_or(Ok(1.0), |occlusion| check_strength(occlusion.strength()))?,
+        normal_texture: None,
+        normal_scale: 1.0,
         texture_mapping: TextureMapping::Mesh,
         unlit: material.unlit(),
         file: None,
