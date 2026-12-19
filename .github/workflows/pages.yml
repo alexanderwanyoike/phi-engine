@@ -8,6 +8,7 @@ on:
       - "!site/README.md"
       - "sdk/**"
       - "examples/lampwarden/**"
+      - "examples/particle_gallery/**"
       # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
       - "crates/**"
       - "Cargo.toml"
@@ -25,6 +26,7 @@ on:
       - "!site/README.md"
       - "sdk/**"
       - "examples/lampwarden/**"
+      - "examples/particle_gallery/**"
       # The build job puts the web build of Lampwarden in the site, so it needs the engine files.
       - "crates/**"
       - "Cargo.toml"

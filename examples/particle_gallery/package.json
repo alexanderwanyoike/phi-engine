@@ -1,0 +1,9 @@
+{
+  "name": "particle-gallery",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "dependencies": {
+    "phi-engine": "^0.10.2"
+  }
+}
