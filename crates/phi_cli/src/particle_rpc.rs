@@ -28,6 +28,7 @@ pub(crate) fn request(
                         ("seed", json!(seed))
                     }
                     "--despawn-when-done" => ("despawn_when_done", json!(true)),
+                    "--reset" => ("reset", json!(true)),
                     _ => return Err(InvalidArguments),
                 };
                 set_once(&mut params, field, value)?;
