@@ -400,6 +400,8 @@ mesh.alphaMode = "blend";
 
 The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeError at the call. An unknown shape or alpha mode, a path that does not name one glTF primitive, a `Mesh3D` with both a `shape` and a `mesh`, an option that `Mesh3D` does not know, and options that are not an object throw an error at the call. The error names the property and gives a valid example. For a misspelt option, it gives the nearest option name.
 
+Set `unlit` to `true` to show only the base colour plus the emissive colour, with fog but no light. The default is `false`. See [Unlit surfaces](RENDERING.md#unlit-surfaces).
+
 The `baseColorTexture` and `emissiveTexture` properties take a `MaterialTexture` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
 
 A scene file can set a game material and parameter overrides for a mesh. Script changes to the mesh factors, maps or source keep those values.
@@ -417,6 +419,7 @@ export class PortalSurface extends Component {
     mesh.emissiveStrength = 1;
     mesh.emissiveTexture = { renderTexture: 'portal-view' };
     mesh.textureMapping = 'screen';
+    mesh.unlit = true;
   }
 }
 ```
