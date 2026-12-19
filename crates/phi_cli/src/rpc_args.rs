@@ -3,7 +3,7 @@ use std::path::Path;
 use phi_engine::render::{RenderPreference, WindowMode};
 use serde_json::json;
 
-use crate::{animation_rpc, capture_rpc, rpc_request_error::RpcRequestError};
+use crate::{animation_rpc, capture_rpc, particle_rpc, rpc_request_error::RpcRequestError};
 
 /// Separates `--project <dir>` from the other arguments of `phi rpc`.
 pub(crate) fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), String> {
@@ -116,6 +116,12 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "clip-state",
     "set-layer",
     "stop-layer",
+    "particles-set",
+    "particles-clear",
+    "particles-emitter",
+    "particles-burst",
+    "particles-state",
+    "effects",
     "capture",
     "mcp-bridge",
 ];
@@ -128,6 +134,8 @@ pub(crate) fn rpc_command(
         "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
             animation_rpc::request(command, args)
         }
+        "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
+        | "particles-state" | "effects" => particle_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
         _ => rpc_request(command, args.first().copied()),
     }

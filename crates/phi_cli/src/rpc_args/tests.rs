@@ -157,3 +157,19 @@ fn each_hint_command_dispatches() {
         );
     }
 }
+
+#[test]
+fn a_mistyped_particles_command_gets_a_hint() {
+    for (typed, nearest) in [
+        ("particle-set", "particles-set"),
+        ("particles-stat", "particles-state"),
+        ("particles-emiter", "particles-emitter"),
+        ("efects", "effects"),
+    ] {
+        let error = rpc_command(typed, &[]).unwrap_err().to_string();
+        assert!(
+            error.contains(&format!("Did you mean \"{nearest}\"?")),
+            "{typed}: {error}"
+        );
+    }
+}
