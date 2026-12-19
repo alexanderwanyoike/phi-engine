@@ -108,8 +108,10 @@ name_missing_libraries() {
   fi
 }
 
-# The config files follow rustup (src/cli/self_update/shell.rs): each bash startup file that
-# exists, .zshrc in ZDOTDIR, a fish conf.d file, and .profile for another shell.
+# As rustup does (src/cli/self_update/shell.rs), bash gets each startup file that exists, fish gets
+# a conf.d file, and another shell gets .profile. zsh gets .zshrc, as bun does, where rustup uses
+# .zshenv. Bash with no startup file gets a new .bashrc on Linux, where a terminal starts an
+# interactive shell, and .profile on macOS, where a terminal starts a login shell.
 shell_configs() {
   case "$(basename "${SHELL:-sh}")" in
     zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
@@ -121,7 +123,9 @@ shell_configs() {
           found=yes
         fi
       done
-      if [ "$found" = no ]; then echo "$HOME/.bashrc"; fi
+      if [ "$found" = no ]; then
+        if [ "$(uname -s)" = Darwin ]; then echo "$HOME/.profile"; else echo "$HOME/.bashrc"; fi
+      fi
       ;;
     fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/phi.fish" ;;
     *) echo "$HOME/.profile" ;;
