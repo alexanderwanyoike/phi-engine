@@ -125,6 +125,33 @@ fn a_lamp_becomes_dim_and_then_goes_out() {
 }
 
 #[test]
+fn a_burning_lamp_shows_sparks_from_its_effect_file() {
+    const LAMP_SPARKS: &str = "assets/effects/lamp-sparks.vfx";
+    let mut game = Game::start_without_glooms();
+    game.run(1.0);
+    assert_eq!(
+        game.particles("Lamp2"),
+        (Some(LAMP_SPARKS.to_owned()), 0),
+        "a dark lamp has its sparks effect and no sparks"
+    );
+
+    game.light("Lamp2");
+    game.run(0.5);
+    game.save_picture("lampwarden-lamp-sparks.png");
+    let (_, sparks) = game.particles("Lamp2");
+    assert!(sparks > 0, "the burning lamp has no sparks");
+
+    game.walk_to("Hearth", 2.0);
+    game.run(70.0);
+    assert_eq!(game.brightness("Lamp2"), 0.0);
+    assert_eq!(
+        game.particles("Lamp2").1,
+        0,
+        "the lamp that went out still has sparks"
+    );
+}
+
+#[test]
 fn a_gloom_hunts_the_warden_in_the_dark_and_takes_oil() {
     let mut game = Game::start();
     game.run(0.1);
