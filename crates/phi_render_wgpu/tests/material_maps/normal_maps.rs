@@ -135,3 +135,42 @@ fn turn_plane(world: &mut World, rotation: Quat) {
         .unwrap()
         .rotation = rotation;
 }
+
+const GREEN_UP: &str = "assets/green-up.png";
+/// Both texels lean to the top of the image, which glTF names green up: (0, 0.6, 0.8).
+const TILT_UP: [u8; 8] = [128, 204, 230, 255, 128, 204, 230, 255];
+
+/// The brightness of the middle of the green-up plane under a sun from above, less the
+/// brightness under a sun from below.
+fn top_lit_minus_bottom_lit(renderer: &mut HeadlessRenderer, mut world: World) -> i32 {
+    let mut centre = |down: f32| {
+        world.insert_resource(DirectionalLight {
+            direction: Vec3::new(0.0, down, -1.0).normalize(),
+            intensity: 1.0,
+            ..Default::default()
+        });
+        let pixels = renderer
+            .render_to_rgba8(&FrameDesc::extract(&world), None)
+            .unwrap();
+        brightness(sample(&pixels, WIDTH / 2))
+    };
+    centre(-1.0) - centre(1.0)
+}
+
+#[test]
+fn green_leans_the_normal_to_the_top_of_the_image_on_the_built_in_plane() {
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut world = plane_world(
+            &[(GREEN_UP, TILT_UP)],
+            material(0.0, 0.8, json!({"normal_texture": GREEN_UP})),
+        );
+        light(&mut world, 0.0, 0.05);
+        // The plane shows its image upright: u grows to the right and v grows down.
+        let difference = top_lit_minus_bottom_lit(&mut renderer, world);
+        assert!(
+            difference > 60,
+            "{level:?}: a sun from above does not light the green-up plane more: {difference}"
+        );
+    }
+}
