@@ -62,7 +62,7 @@ Use `entity.get(Mesh3D)` or `this.get(Mesh3D)` in a script component to get the 
 | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | [`Entity`](./reference/scene/interfaces/Entity.md)                                                                                     | Contains transforms, visuals, lights and components |
 | [`Transform2D`](./reference/scene/classes/Transform2D.md) and [`Transform3D`](./reference/scene/classes/Transform3D.md)                | Set the position, rotation and scale                |
-| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                                | Set the shape and material                          |
+| [`Sprite2D`](./reference/scene/classes/Sprite2D.md) and [`Mesh3D`](./reference/scene/classes/Mesh3D.md)                                | Set the shape, the material, its maps and unlit    |
 | [`TextureCamera2D`](./reference/render/classes/TextureCamera2D.md), [`TextureCamera3D`](./reference/render/classes/TextureCamera3D.md) | Draw a view into a named render texture             |
 | [`ViewLayer`](./reference/render/classes/ViewLayer.md)                                                                                 | Set the view layer of an entity                     |
 | [`PointLight`](./reference/scene/classes/PointLight.md)                                                                                | Set light colour, strength, radius and shadows      |
