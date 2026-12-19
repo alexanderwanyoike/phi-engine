@@ -73,6 +73,45 @@ fn the_environment_method_sets_a_sky_material_and_clears_it_to_the_gradient() {
     assert_eq!(app.world.get_resource::<Sky>(), Some(&Sky::default()));
 }
 
+/// Sets the sky material and the fog, then gives the environment and the sky after a bad call.
+fn refuse_sky(sky: serde_json::Value) -> (String, App) {
+    let (mut app, mut rpc) = game_with_materials();
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({ "sky": { "material": SKY }, "fog_density": 0.5 }),
+    )
+    .unwrap();
+    let error = rpc
+        .dispatch(
+            &mut app,
+            "render.environment",
+            json!({ "sky": sky, "fog_density": 0.25 }),
+        )
+        .unwrap_err();
+    assert_eq!(
+        app.world.get_resource::<Environment>().unwrap().fog_density,
+        0.5
+    );
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    let live = app.world.get_resource::<Sky>().unwrap();
+    assert_eq!(
+        server.path(live.material.unwrap()).unwrap().to_string(),
+        SKY
+    );
+    (error, app)
+}
+
+#[test]
+fn a_mesh_material_as_the_sky_gives_an_error_and_keeps_the_environment() {
+    let (error, _) = refuse_sky(json!({ "material": STONE }));
+
+    assert!(
+        error.starts_with(&format!("environment.sky: {STONE} is a mesh material.")),
+        "{error}"
+    );
+}
+
 #[test]
 fn the_environment_method_changes_the_fog_while_the_game_runs() {
     let (mut app, mut rpc) = game();
