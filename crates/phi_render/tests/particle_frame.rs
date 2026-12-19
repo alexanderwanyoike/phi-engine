@@ -69,8 +69,8 @@ fn a_capture_between_two_steps_keeps_the_particles_of_the_last_step() {
 }
 
 #[test]
-fn soft_effects_is_true_when_an_entity_uses_a_loaded_effect_with_soft_edges() {
-    for (soft_distance, expected) in [(0.0, false), (0.5, true)] {
+fn soft_effects_lists_the_loaded_effects_with_soft_edges() {
+    for (soft_distance, soft) in [(0.0, false), (0.5, true)] {
         let path = "assets/effects/smoke.vfx";
         let reader = MemoryReader::default();
         let effect = json!({ "emitters": [
@@ -93,6 +93,10 @@ fn soft_effects_is_true_when_an_entity_uses_a_loaded_effect_with_soft_edges() {
         app.world.insert_component(entity, Particles::new(effect));
         app.step_frames(1, 1.0 / 60.0);
         let frame = app.world.get_resource::<FrameDesc>().unwrap();
+        let expected: Vec<_> = soft
+            .then(|| AssetPath::new(path).unwrap())
+            .into_iter()
+            .collect();
         assert_eq!(frame.particles.soft_effects, expected, "{soft_distance}");
     }
 }

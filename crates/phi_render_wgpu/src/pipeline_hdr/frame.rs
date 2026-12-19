@@ -54,8 +54,8 @@ impl HdrPipeline {
         let (has_effects, sample_depth, prepass) = (false, false, false);
         // The key is a loaded soft effect, not a visible soft draw, so the depth targets stay
         // when soft emitters go on or off the screen.
-        let soft_depth =
-            self.target_config.level == RenderLevel::Full && frame.particles.soft_effects;
+        let soft_depth = self.target_config.level == RenderLevel::Full
+            && !frame.particles.soft_effects.is_empty();
         let prepass = prepass || soft_depth;
         if let Some(ao) = &mut self.pass_3d.ao {
             ao.screen_reads = prepass;
