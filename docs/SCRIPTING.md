@@ -964,7 +964,7 @@ Use `get(TextureCamera3D)`, `get(TextureCamera2D)` and `get(ViewLayer)` to read 
 | `TextureCamera2D` | `halfHeight`, `clear` |
 | `TextureCamera3D` | `fovDegrees`, `near`, `far`, `clear`, `clipPlane` |
 
-The `clear` value of a camera is `'sky'` or a Color. `Camera.main2D.clear` gives the same form for the main 2D camera. Its clip plane is `null` or a point and normal in world space. Give the complete colour or plane to the setter. A wrong numeric value or zero plane normal gives an error at the call.
+The `clear` value of a camera is `'sky'` or a Color. `Camera.main2D.clear` gives the same form for the main 2D camera. A 3D texture camera's clip plane is `null` or a point and normal in world space. Give the complete colour or plane to the setter. A wrong numeric value or zero plane normal gives an error at the call.
 
 A script can create a camera or layer in an entity blueprint. Scene and prefab data use the same names. This component makes a map view.
 

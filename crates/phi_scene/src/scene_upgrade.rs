@@ -120,8 +120,8 @@ fn version_21_to_22(scene: &mut Map<String, Value>) {
     scene.insert("version".to_owned(), Value::from(22_u32));
 }
 
-/// Moves the `clear_color` of each 2D texture camera in the node tree into `clear`. Prefab
-/// files use this for their root. Returns whether a camera changed.
+/// Moves the `clear_color` of each 2D texture camera in the node tree into `clear`. Returns
+/// whether a camera changed.
 pub(crate) fn node_version_21_to_22(node: &mut Value) -> bool {
     let Some(node) = node.as_object_mut() else {
         return false;
