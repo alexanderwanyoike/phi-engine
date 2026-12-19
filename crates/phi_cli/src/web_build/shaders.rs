@@ -36,6 +36,11 @@ pub(super) fn compose(
     for (path, kind) in uses {
         // The browser draws the built-in gradient sky, so a sky shader has no web variant.
         if kind == MaterialShaderUse::Sky {
+            for level in [RenderLevel::Full, RenderLevel::Standard] {
+                indices
+                    .entry(web_shader::index_path(path.file().as_str(), level))
+                    .or_insert_with(BTreeMap::new);
+            }
             continue;
         }
         let shader =
