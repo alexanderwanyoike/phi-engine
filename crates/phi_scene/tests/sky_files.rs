@@ -3,8 +3,8 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
 use phi_scene::{
-    load_scene_into_world, GameMaterial, GameMaterialLoader, MaterialFile, MaterialKind,
-    MaterialShaderUse, SceneDocument, SceneError, ScenePlugin, ScenePrepareError,
+    export_scene, load_scene_into_world, GameMaterial, GameMaterialLoader, MaterialFile,
+    MaterialKind, MaterialShaderUse, SceneDocument, SceneError, ScenePlugin, ScenePrepareError,
 };
 use serde_json::{json, Value};
 
@@ -119,4 +119,26 @@ fn a_mesh_that_names_a_sky_material_gives_expected_mesh_with_its_path() {
         "{message}"
     );
     assert!(app.world.is_alive(old));
+}
+
+#[test]
+fn export_keeps_a_sky_material_and_leaves_out_the_gradient() {
+    let material_sky = json!({"material": SKY, "params": {"starDensity": 1.2}});
+    for (sky, exported) in [
+        (material_sky.clone(), Some(material_sky)),
+        (json!("gradient"), None),
+    ] {
+        let scene = serde_json::from_value::<SceneDocument>(json!({
+            "version": 21,
+            "environment": {"sky": sky, "fog_density": 0.5}
+        }));
+        let scene = scene.map_err(|error| error.to_string());
+        assert!(scene.is_ok(), "{scene:?}");
+        let mut app = ready_app(reader(&sky_material()), &[SKY]);
+        load_scene_into_world(&mut app.world, &scene.unwrap()).unwrap();
+        let file = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+        assert_eq!(file["environment"].get("sky"), exported.as_ref());
+        assert_eq!(file["environment"]["fog_density"], 0.5);
+        assert_eq!(file["version"], 21);
+    }
 }
