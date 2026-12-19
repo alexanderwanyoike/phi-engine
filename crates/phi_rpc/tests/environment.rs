@@ -47,13 +47,13 @@ fn the_environment_method_sets_a_sky_material_and_clears_it_to_the_gradient() {
     let result = rpc.dispatch(
         &mut app,
         "render.environment",
-        json!({ "sky": sky, "fog_density": 0.05 }),
+        json!({ "sky": sky, "fog_density": 0.5 }),
     );
 
     let result = result.unwrap();
     assert_eq!(result["kind"], "environment_updated");
     assert_eq!(result["sky"], sky);
-    assert_eq!(result["fog_density"], 0.05);
+    assert_eq!(result["fog_density"], 0.5);
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert_eq!(
         server.state(&AssetPath::new(SKY).unwrap()),
