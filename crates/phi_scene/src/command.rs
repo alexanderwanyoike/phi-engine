@@ -313,20 +313,20 @@ pub enum SceneError {
     PreparedEffectMismatch(String),
     #[error("{0}: a material with alpha mode blend cannot have passes")]
     BlendedMaterialPasses(String),
-    #[error("{path} is not a mesh material. A mesh needs a material with \"kind\": \"mesh\"")]
+    #[error("{path} is a {kind} material. A mesh needs a material with \"kind\": \"mesh\".")]
     ExpectedMesh {
         path: String,
         kind: crate::MaterialKind,
     },
     #[error(
-        "{path} is not a screen material. A screen effect needs a material with \"kind\": \"screen\""
+        "{path} is a {kind} material. A screen effect needs a material with \"kind\": \"screen\"."
     )]
     ExpectedScreen {
         path: String,
         kind: crate::MaterialKind,
     },
     #[error(
-        "environment.sky: {path} is not a sky material. The sky needs a material with \"kind\": \"sky\""
+        "environment.sky: {path} is a {kind} material. The sky needs a material with \"kind\": \"sky\"."
     )]
     ExpectedSky {
         path: String,
