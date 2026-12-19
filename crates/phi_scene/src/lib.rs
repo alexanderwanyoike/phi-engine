@@ -51,6 +51,7 @@ mod keyframes;
 mod layer_names;
 mod material_3d;
 mod material_kind;
+mod material_kind_of;
 mod material_params;
 mod material_patch;
 mod material_path;
@@ -185,6 +186,7 @@ pub use material_3d::{
     AlphaMode, InvalidNormalScale, InvalidOcclusionStrength, Material, MaterialFile, TextureMapping,
 };
 pub use material_kind::MaterialKind;
+pub use material_kind_of::material_kind_of;
 pub use material_params::{MaterialParamValue, MaterialParams};
 pub use material_patch::{MaterialPatch, MaterialPatchError};
 pub use material_path::{DefaultMaterial, MaterialPath, MeshMaterialChoice, StandardMaterial};

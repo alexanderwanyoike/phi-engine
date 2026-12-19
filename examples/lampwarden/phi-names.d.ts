@@ -41,5 +41,6 @@ declare module "phi-engine/game" {
     emitters: {
       "assets/effects/lamp-sparks.vfx": "embers";
     };
+    materials: Record<never, never>;
   }
 }

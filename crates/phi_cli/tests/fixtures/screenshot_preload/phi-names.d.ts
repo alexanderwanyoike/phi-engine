@@ -25,7 +25,10 @@ declare module "phi-engine/game" {
     images:
       | "assets/images/large.png";
     sounds: never;
+    effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    emitters: Record<never, never>;
+    materials: Record<never, never>;
   }
 }

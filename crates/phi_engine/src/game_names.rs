@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names};
+use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of};
 use phi_ui::UiAction;
 
 use crate::project::{ProjectError, ProjectManifest};
@@ -36,6 +36,8 @@ pub struct GameNames {
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
     emitters: BTreeMap<String, BTreeSet<String>>,
+    /// The kind of each material: `mesh`, `screen` or `sky`.
+    materials: BTreeMap<String, String>,
 }
 
 impl GameNames {
@@ -96,6 +98,7 @@ impl GameNames {
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
             emitters: BTreeMap::new(),
+            materials: BTreeMap::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -136,7 +139,13 @@ impl GameNames {
                         .insert(path.clone(), emitters.into_iter().collect());
                     names.effects.insert(path)
                 }
-                Ok(AssetKind::Shader | AssetKind::Material) | Err(_) => continue,
+                Ok(AssetKind::Material) => {
+                    let bytes = read_asset(&path)?;
+                    let kind =
+                        material_kind_of(&bytes, &asset).map_err(ProjectError::MaterialKinds)?;
+                    names.materials.insert(path, kind.to_string()).is_none()
+                }
+                Ok(AssetKind::Shader) | Err(_) => continue,
             };
         }
         Ok(names)
@@ -186,12 +195,17 @@ impl GameNames {
             .iter()
             .map(|(effect, names)| (effect, names.iter()));
         push_name_map(&mut text, "emitters", emitters);
+        let materials = self
+            .materials
+            .iter()
+            .map(|(material, kind)| (material, std::iter::once(kind)));
+        push_name_map(&mut text, "materials", materials);
         text.push_str(FOOTER);
         text
     }
 }
 
-/// Writes a map from each model or effect path to a union of its names.
+/// Writes a map from each model, effect or material path to a union of its names.
 ///
 /// The paths and names come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
 /// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
@@ -472,6 +486,7 @@ declare module "phi-engine/game" {
     clips: Record<never, never>;
     bones: Record<never, never>;
     emitters: Record<never, never>;
+    materials: Record<never, never>;
   }
 }
 "#
