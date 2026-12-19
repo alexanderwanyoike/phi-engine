@@ -54,6 +54,8 @@ impl SkyPass {
             bind_group_layouts: &scene_bind_groups(&layout, forward),
             immediate_size: 0,
         });
+        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+        let _ = (queue, targets.level);
         let pipelines = |format, msaa4_available| {
             pipeline(device, &module, &pipeline_layout, format, msaa4_available)
         };
