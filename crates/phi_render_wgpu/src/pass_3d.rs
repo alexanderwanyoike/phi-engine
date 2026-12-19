@@ -177,11 +177,11 @@ impl Pass3D {
     pub(crate) fn draw_sky_2d(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        samples: (Msaa, SkyDepth),
+        pass: (Msaa, SkyDepth),
         target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
-        self.sky.draw(rpass, samples, target, forward);
+        self.sky.draw(rpass, pass, target, forward);
     }
 
     pub(crate) fn prepare(
