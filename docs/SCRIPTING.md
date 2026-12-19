@@ -619,7 +619,7 @@ The mesh keeps its normal lighting when it stops casting shadows. To stop it fro
 
 ## Preload assets
 
-`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths and prefab paths. A prefab holds all the files that it references. A failed file ends its hold but is not ready.
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds and effect files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A failed file ends its hold but is not ready.
 
 Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
 
