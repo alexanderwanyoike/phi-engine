@@ -55,6 +55,10 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub base_color_texture: Option<T>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive_texture: Option<T>,
+    /// Linear data with the metal in blue and the roughness in green, as glTF gives them. Each
+    /// value multiplies its factor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metallic_roughness_texture: Option<T>,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
     /// Shows the base colour plus the emissive colour, then fog. It receives no light or shadow.
@@ -101,6 +105,10 @@ impl<C, T, F, P> Material<C, T, F, P> {
         [
             ("base_color_texture", self.base_color_texture.as_ref()),
             ("emissive_texture", self.emissive_texture.as_ref()),
+            (
+                "metallic_roughness_texture",
+                self.metallic_roughness_texture.as_ref(),
+            ),
         ]
         .into_iter()
         .filter_map(|(field, link)| link.map(|link| (field, link)))
@@ -176,6 +184,7 @@ impl<C, T, F, P> Material<C, T, F, P> {
             double_sided: self.double_sided,
             base_color_texture: texture(self.base_color_texture)?,
             emissive_texture: texture(self.emissive_texture)?,
+            metallic_roughness_texture: texture(self.metallic_roughness_texture)?,
             texture_mapping: self.texture_mapping,
             unlit: self.unlit,
             file: file(self.file)?,
@@ -197,6 +206,7 @@ impl<T, F, P> Default for Material<Color, T, F, P> {
             double_sided: false,
             base_color_texture: None,
             emissive_texture: None,
+            metallic_roughness_texture: None,
             texture_mapping: TextureMapping::Mesh,
             unlit: false,
             file: None,
@@ -206,7 +216,7 @@ impl<T, F, P> Default for Material<Color, T, F, P> {
 }
 
 impl Material3D {
-    /// The render textures sampled by the two maps.
+    /// The render textures sampled by the maps.
     pub fn render_texture_links(&self) -> impl Iterator<Item = crate::RenderTextureId> + '_ {
         self.texture_links().filter_map(|(_, link)| match *link {
             TextureLink::Image(_) => None,

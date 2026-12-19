@@ -14,6 +14,7 @@ use crate::{
 pub(crate) struct MaterialMaps {
     pub(crate) base: Option<TextureLink>,
     pub(crate) emissive: Option<TextureLink>,
+    pub(crate) metallic_roughness: Option<TextureLink>,
 }
 
 impl From<Material3D> for MaterialMaps {
@@ -21,12 +22,13 @@ impl From<Material3D> for MaterialMaps {
         Self {
             base: material.base_color_texture,
             emissive: material.emissive_texture,
+            metallic_roughness: material.metallic_roughness_texture,
         }
     }
 }
 
 /// The number of maps in group 3. Each map has a texture binding and then a sampler binding.
-pub(crate) const MAP_COUNT: usize = 2;
+pub(crate) const MAP_COUNT: usize = 3;
 
 impl MaterialMaps {
     /// Each map in binding order, with the colour space of its image.
@@ -34,6 +36,7 @@ impl MaterialMaps {
         [
             (self.base, ImageColorSpace::Srgb),
             (self.emissive, ImageColorSpace::Srgb),
+            (self.metallic_roughness, ImageColorSpace::Linear),
         ]
     }
 

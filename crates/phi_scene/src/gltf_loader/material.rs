@@ -35,6 +35,7 @@ pub(super) fn read(
         double_sided: material.double_sided(),
         base_color_texture: texture_path(path, pbr.base_color_texture())?,
         emissive_texture: texture_path(path, material.emissive_texture())?,
+        metallic_roughness_texture: None,
         texture_mapping: TextureMapping::Mesh,
         unlit: material.unlit(),
         file: None,
