@@ -674,6 +674,18 @@ mod tests {
     use phi_render::RenderPreference;
 
     #[test]
+    fn a_slow_load_in_frame_steps_says_that_frames_wait_for_preloads() {
+        let error = ProjectError::FrameLoadWait(phi_asset::WaitError::Timeout(
+            std::time::Duration::from_secs(30),
+        ));
+        assert_eq!(
+            error.to_string(),
+            "phi run --frames waits for the loads that Assets.preload holds before each frame: \
+             the asset loads did not end in 30s"
+        );
+    }
+
+    #[test]
     fn the_old_web_size_limit_does_not_stop_desktop_loading() {
         let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
             .expect("the removed web setting does not affect game loading");
