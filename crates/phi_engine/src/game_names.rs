@@ -316,6 +316,57 @@ mod tests {
         );
     }
 
+    #[test]
+    fn game_names_map_each_material_to_its_kind() {
+        let text = file_names(&[
+            (
+                "assets/materials/stone.mat",
+                r#"{ "kind": "mesh", "shader": "assets/shaders/stone.wesl" }"#,
+            ),
+            (
+                "assets/materials/space-sky.mat",
+                r#"{ "kind": "sky", "shader": "assets/shaders/space-sky.wesl" }"#,
+            ),
+            (
+                "assets/materials/crt.mat",
+                r#"{ "kind": "screen", "stage": "after-tonemap", "shader": "assets/shaders/crt.wesl" }"#,
+            ),
+        ])
+        .unwrap();
+        assert!(
+            text.contains(concat!(
+                "    materials: {\n",
+                "      \"assets/materials/crt.mat\": \"screen\";\n",
+                "      \"assets/materials/space-sky.mat\": \"sky\";\n",
+                "      \"assets/materials/stone.mat\": \"mesh\";\n",
+                "    };\n",
+            )),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_project_with_no_materials_has_an_empty_material_map() {
+        let text = file_names(&[]).unwrap();
+        assert!(
+            text.contains("    materials: Record<never, never>;\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_bad_material_file_stops_the_names_with_its_path_and_field() {
+        let result = file_names(&[(
+            "assets/materials/stone.mat",
+            r#"{ "kind": "mesh", "shader": "assets/shaders/stone.wesl", "passes": [{ "shader": "assets/shaders/ink.wesl", "cull": "frnt" }] }"#,
+        )]);
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "cannot read the material kinds: assets/materials/stone.mat: the file is not a valid Material: passes[0].cull: unknown variant `frnt`, expected one of `back`, `front`, `none` at line 1 column 121"
+        );
+    }
+
     /// The same impl as `objc2::rc::Retained`, so the Linux build finds the E0275 of macOS.
     struct Retained<T>(T);
 
