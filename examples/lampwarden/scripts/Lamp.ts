@@ -1,11 +1,14 @@
 import { Audio } from 'phi-engine/audio';
 import { Input, Press } from 'phi-engine/input';
+import { Particles } from 'phi-engine/particles';
 import { Component, Mesh3D, PointLight } from 'phi-engine/scene';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';
 import { PlayState } from './PlayState';
 import { Warden } from './Warden';
+
+const LampSparks = Particles.of('assets/effects/lamp-sparks.vfx');
 
 /** A lamp that the warden lights with oil. It burns for a limited time. */
 export class Lamp extends Component {
@@ -83,6 +86,11 @@ export class Lamp extends Component {
     if (light) light.intensity = this.brightness * strength;
     const mesh = this.get(Mesh3D);
     if (mesh) mesh.emissiveStrength = this.glow * strength;
+    const sparks = this.get(LampSparks);
+    if (sparks && sparks.playing !== this.isBurning) {
+      if (this.isBurning) sparks.play();
+      else sparks.stop();
+    }
   }
 
   private burn(dt: number): void {
@@ -98,6 +106,7 @@ export class Lamp extends Component {
       this.lightingSeconds = 0;
       this.secondsLeft = this.burnSeconds;
       Audio.play('assets/sounds/pickup.wav');
+      this.get(LampSparks)?.emitter('embers').burst(16);
     }
   }
 }
