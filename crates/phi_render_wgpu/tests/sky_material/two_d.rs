@@ -1,9 +1,10 @@
 //! A 2D camera with `clear: "sky"` draws the game sky with the world position of each pixel.
 
 use phi_asset::MemoryReader;
-use phi_core::{Vec2, World};
+use phi_core::{Transform2D, Vec2, World};
+use phi_render::FrameDesc;
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{Camera2D, CameraClear};
+use phi_scene::{Camera2D, CameraClear, RenderTextureSize, RenderTextures, TextureCamera2D};
 use serde_json::json;
 
 use super::sky_world::{render, sky_world};
@@ -49,5 +50,43 @@ fn a_2d_parallax_sky_moves_by_a_quarter_of_the_camera_move() {
             (Some(WIDTH / 2), Some(WIDTH / 2 - sky_move)),
             "{level:?}"
         );
+    }
+}
+
+#[test]
+fn a_2d_texture_view_that_clears_to_the_sky_shows_it_at_its_own_position() {
+    let mut world = sky_world(MemoryReader::default(), PARALLAX_SKY, json!({}), json!({}));
+    let textures =
+        RenderTextures::new([("map".to_owned(), RenderTextureSize::Pixels(WIDTH, HEIGHT))].into())
+            .unwrap();
+    let target = textures.get("map").unwrap().0;
+    world.insert_resource(textures);
+    let camera = world.spawn();
+    world.insert_component(
+        camera,
+        Transform2D {
+            position: Vec2::new(4.0, 0.0),
+            ..Default::default()
+        },
+    );
+    world.insert_component(
+        camera,
+        TextureCamera2D {
+            half_height: HALF_HEIGHT,
+            clear: CameraClear::Sky,
+            ..TextureCamera2D::new(target)
+        },
+    );
+    let frame = FrameDesc::extract(&world);
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+
+        let texture = renderer.read_render_texture(target).unwrap();
+
+        let row = (HEIGHT / 2 * WIDTH) as usize;
+        let edge = (0..WIDTH).find(|x| texture.pixels[row + *x as usize][0] > 0.5);
+        // The view is 4 units to the right, so its sky edge is 8 pixels left of the centre.
+        assert_eq!(edge, Some(WIDTH / 2 - 8), "{level:?}");
     }
 }
