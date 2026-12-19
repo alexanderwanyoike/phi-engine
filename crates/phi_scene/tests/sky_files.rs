@@ -252,3 +252,20 @@ fn export_keeps_a_sky_image_param_and_a_sky_with_no_params() {
         assert_eq!(file["environment"]["sky"], sky);
     }
 }
+
+#[test]
+fn a_bad_sky_value_gives_an_error_at_environment_sky() {
+    for sky in [
+        json!(4),
+        json!("gradiant"),
+        json!({"material": SKY, "parms": {}}),
+    ] {
+        let error = serde_json::from_value::<SceneDocument>(json!({
+            "version": 21,
+            "environment": {"sky": sky}
+        }))
+        .unwrap_err()
+        .to_string();
+        assert!(error.starts_with("environment.sky"), "{error}");
+    }
+}
