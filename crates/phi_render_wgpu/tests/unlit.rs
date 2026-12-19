@@ -135,3 +135,40 @@ fn an_unlit_rift_disk_under_sun_ambient_and_sky_light_equals_its_texture_view() 
         }
     }
 }
+
+#[test]
+fn dense_fog_covers_an_unlit_mesh() {
+    let fogged = |density: f32, albedo: Color| {
+        let (mut world, _, result) = rift(density);
+        let meshes: Vec<_> = world
+            .query::<Mesh3D>()
+            .into_iter()
+            .map(|(e, _)| e)
+            .collect();
+        for entity in meshes {
+            let mesh = world.get_component_mut::<Mesh3D>(entity).unwrap();
+            mesh.material.albedo = albedo;
+            mesh.material.emissive = Color::BLACK;
+            mesh.material.emissive_texture = None;
+        }
+        (world, result)
+    };
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        let mut centre = |(world, result): (World, RenderTextureId)| {
+            renderer
+                .render_to_rgba8(&FrameDesc::extract(&world), None)
+                .unwrap();
+            pixel(&renderer.read_render_texture(result).unwrap(), 0.5, 0.5)
+        };
+        let actual = centre(fogged(50.0, Color::rgb(0.0, 0.8, 0.0)));
+        let expected = centre(fogged(0.0, Color::rgb(1.0, 0.0, 1.0)));
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(a, e)| (a - e).abs() < 0.025),
+            "{level:?}: the fogged mesh shows {actual:?}, the fog colour is {expected:?}"
+        );
+    }
+}
