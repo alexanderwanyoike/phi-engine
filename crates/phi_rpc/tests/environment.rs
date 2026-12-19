@@ -113,6 +113,14 @@ fn a_mesh_material_as_the_sky_gives_an_error_and_keeps_the_environment() {
 }
 
 #[test]
+fn a_sky_material_that_cannot_load_gives_the_load_error_and_keeps_the_environment() {
+    let missing = "assets/materials/missing-sky.mat";
+    let (error, _) = refuse_sky(json!({ "material": missing }));
+
+    assert!(error.contains(missing), "{error}");
+}
+
+#[test]
 fn the_environment_method_changes_the_fog_while_the_game_runs() {
     let (mut app, mut rpc) = game();
     rpc.dispatch(&mut app, "playtest.step", json!({ "count": 2 }))
