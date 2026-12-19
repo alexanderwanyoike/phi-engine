@@ -47,3 +47,9 @@ scene.spawn({
 
 declare const anyEffect: EffectPath;
 scene.spawn({ particles: { effect: anyEffect, despawnWhenDone: true } });
+
+export const inkError: string | null | undefined = ink?.error;
+if (ink) {
+  // @ts-expect-error The error is read-only.
+  ink.error = null;
+}
