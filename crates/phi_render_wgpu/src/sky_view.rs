@@ -41,8 +41,14 @@ impl SkyView {
 
     /// The main 3D view.
     pub(crate) fn view(camera: &Camera3DDesc, aspect: f32, frame: &FrameDesc) -> Self {
+        let projection = camera.projection(aspect);
+        // Only the rotation of the view, so a move of the camera does not change the ray.
+        let mut rotation = projection.view;
+        rotation.w_axis = phi_core::Vec4::W;
         Self {
-            inverse_view_projection: camera.view_projection(aspect).inverse().to_cols_array_2d(),
+            inverse_view_projection: (projection.projection * rotation)
+                .inverse()
+                .to_cols_array_2d(),
             camera_position: camera.position.extend(1.0).to_array(),
             time_scale: [frame.time, 1.0, 0.0, 0.0],
             ..Self::sky(&frame.environment, &frame.sun)
