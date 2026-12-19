@@ -140,3 +140,20 @@ fn the_project_option_needs_one_value() {
         .to_vec();
     assert!(split_project(&twice).is_err());
 }
+
+/// The hint list must name only commands that the match arms dispatch.
+#[test]
+fn each_hint_command_dispatches() {
+    for command in RPC_COMMANDS
+        .iter()
+        .filter(|&&command| command != "mcp-bridge")
+    {
+        assert!(
+            !matches!(
+                rpc_command(command, &[]),
+                Err(RpcRequestError::UnknownCommand(_))
+            ),
+            "{command}"
+        );
+    }
+}

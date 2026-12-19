@@ -19,6 +19,7 @@ mod rpc_request_error;
 mod screenshot_size;
 mod templates;
 mod types_args;
+mod unknown_command;
 mod web_build;
 
 use std::path::{Path, PathBuf};
@@ -30,40 +31,43 @@ use phi_engine::{
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use rpc_args::{rpc_command, split_project};
+use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use types_args::TypesArgs;
+use unknown_command::unknown_command_line;
+
+const USAGE: &str = "Phi Engine CLI\n\
+     \n\
+     Usage:\n\
+     \tphi run <project_dir> [options]     Run a Phi game project (phi.toml)\n\
+     \tphi new <dir> [--template <name>]   Make a project from a template (default: 2d)\n\
+     \tphi new --list                      List the templates\n\
+     \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
+     \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
+     \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
+     \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
+     \tphi --version | phi -V              Show the version of phi\n\
+     \tphi --help | phi -h                 Show this help\n\
+     \n\
+     Run Options:\n\
+     \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
+     \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
+     \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
+     \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
+     \t--mcp                               Run as embedded headless MCP server over stdio\n\
+     \t--rpc                               Let `phi rpc` control the game (off by default)\n\
+     \n\
+     RPC Subcommands:\n\
+     \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
+     \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
+     \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
+     \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
+     \tclip-state <id>\n\
+     \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
+     \tstop-layer <id> <layer> [--crossfade <s>]";
 
 fn print_usage() {
-    eprintln!(
-        "Phi Engine CLI\n\
-         \n\
-         Usage:\n\
-         \tphi run <project_dir> [options]     Run a Phi game project (phi.toml)\n\
-         \tphi new <dir> [--template <name>]   Make a project from a template (default: 2d)\n\
-         \tphi new --list                      List the templates\n\
-         \tphi rpc [--project <dir>] <cmd>     Control a game that uses --rpc (default: this directory)\n\
-         \tphi build --web <dir> --out <out>   Make the static files of a web game in <out>\n\
-         \tphi types [<dir>] [--check]         Write the names of the project to phi-names.d.ts\n\
-         \tphi asset inspect <file> [--json]   Inspect a glTF model file\n\
-         \tphi --version | phi -V              Show the version of phi\n\
-         \n\
-         Run Options:\n\
-         \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
-         \t--frames <N>                        Simulation frames before screenshot (default: 100)\n\
-         \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
-         \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
-         \t--mcp                               Run as embedded headless MCP server over stdio\n\
-         \t--rpc                               Let `phi rpc` control the game (off by default)\n\
-         \n\
-         RPC Subcommands:\n\
-         \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
-         \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
-         \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
-         \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
-         \tclip-state <id>\n\
-         \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
-         \tstop-layer <id> <layer> [--crossfade <s>]"
-    );
+    eprintln!("{USAGE}");
 }
 
 fn handle_run(args: &[String]) {
@@ -236,7 +240,9 @@ fn handle_rpc(args: &[String]) {
     let request = (cmd != "mcp-bridge").then(|| {
         rpc_command(cmd, &rest[1..]).unwrap_or_else(|error| {
             eprintln!("{error}");
-            print_usage();
+            if !matches!(error, RpcRequestError::UnknownCommand(_)) {
+                print_usage();
+            }
             std::process::exit(1);
         })
     });
@@ -357,8 +363,9 @@ fn main() {
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
         "build-web-engine" => handle_build_web_engine(&args[1..]),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
+        "--help" | "-h" => println!("{USAGE}"),
         _ => {
-            print_usage();
+            eprintln!("{}", unknown_command_line(sub));
             std::process::exit(1);
         }
     }
