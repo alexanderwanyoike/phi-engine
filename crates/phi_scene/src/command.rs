@@ -727,6 +727,10 @@ pub fn apply_scene_command(
                     .and_then(|old| old.light_file);
                 world.insert_resource(sky);
             }
+            if let Some(file) = &patch.sky_light_file {
+                let file = file.resolve(world)?;
+                world.resource_or_default::<crate::Sky>().light_file = Some(file);
+            }
             let environment = world.resource_or_default::<Environment>();
             patch.apply(environment);
             let lighting = *environment;
@@ -735,6 +739,7 @@ pub fn apply_scene_command(
                 crate::EnvironmentFile {
                     lighting,
                     sky,
+                    sky_light_file: crate::Sky::light_file_of(world)?,
                     ..Default::default()
                 },
             )))
