@@ -274,6 +274,8 @@ pub enum SceneError {
     #[error(transparent)]
     TextureLink(#[from] crate::TextureLinkError),
     #[error(transparent)]
+    MaterialPatch(#[from] crate::MaterialPatchError),
+    #[error(transparent)]
     TextureCamera(#[from] crate::TextureCameraError),
     #[error(transparent)]
     ViewLayer(#[from] crate::ViewLayerError),
@@ -513,7 +515,7 @@ pub fn apply_scene_command(
             let material = args
                 .material
                 .as_ref()
-                .map(|patch| patch.load(world))
+                .map(|patch| patch.load(world, entity))
                 .transpose()?;
             let rotation3d = if let Some(rotation) = args.rotation3d {
                 Some(

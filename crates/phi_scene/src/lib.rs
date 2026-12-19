@@ -181,10 +181,12 @@ pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use interpolation::Interpolation;
 pub use keyframes::Keyframes;
 pub use layer_names::{LayerNames, LayerNamesError};
-pub use material_3d::{AlphaMode, Material, MaterialFile, TextureMapping};
+pub use material_3d::{
+    AlphaMode, InvalidNormalScale, InvalidOcclusionStrength, Material, MaterialFile, TextureMapping,
+};
 pub use material_kind::MaterialKind;
 pub use material_params::{MaterialParamValue, MaterialParams};
-pub use material_patch::MaterialPatch;
+pub use material_patch::{MaterialPatch, MaterialPatchError};
 pub use material_path::{DefaultMaterial, MaterialPath, MeshMaterialChoice, StandardMaterial};
 pub use mesh::Mesh;
 pub use mesh_component::{MeshFile, MeshFileSource, MeshPath, MeshSource3D};

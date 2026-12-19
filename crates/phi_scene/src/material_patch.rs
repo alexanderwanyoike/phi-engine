@@ -1,8 +1,22 @@
 use phi_asset::AssetPath;
-use phi_core::World;
+use phi_core::{Entity, World};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Material3D, SceneError, TextureFileLink, TextureLink, TextureMapping};
+use crate::material_3d::{check_scale, check_strength};
+use crate::{
+    InvalidNormalScale, InvalidOcclusionStrength, Material3D, Mesh3D, SceneError, TextureFileLink,
+    TextureLink, TextureMapping,
+};
+
+#[derive(Debug, thiserror::Error)]
+pub enum MaterialPatchError {
+    #[error("scene.update material: entity {0} has no Mesh3D")]
+    NoMesh(u64),
+    #[error("scene.update material.normal_scale: {0}")]
+    NormalScale(#[from] InvalidNormalScale),
+    #[error("scene.update material.occlusion_strength: {0}")]
+    OcclusionStrength(#[from] InvalidOcclusionStrength),
+}
 
 /// A change of some values of a live mesh material. A missing value keeps its setting, and a
 /// texture link set to null removes the link.
@@ -97,8 +111,24 @@ impl MaterialPatch {
         .collect()
     }
 
-    /// Starts the image loads and finds the render textures of the new links.
-    pub(crate) fn load(&self, world: &mut World) -> Result<MaterialPatch<TextureLink>, SceneError> {
+    /// Checks the values for the mesh of `entity`, then starts the image loads and finds the
+    /// render textures of the new links.
+    pub(crate) fn load(
+        &self,
+        world: &mut World,
+        entity: Entity,
+    ) -> Result<MaterialPatch<TextureLink>, SceneError> {
+        if world.get_component::<Mesh3D>(entity).is_none() {
+            return Err(MaterialPatchError::NoMesh(entity.to_u64()).into());
+        }
+        self.normal_scale
+            .map(check_scale)
+            .transpose()
+            .map_err(MaterialPatchError::from)?;
+        self.occlusion_strength
+            .map(check_strength)
+            .transpose()
+            .map_err(MaterialPatchError::from)?;
         self.clone()
             .try_map_textures(|link| link.load(world).map_err(SceneError::from))
     }
