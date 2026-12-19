@@ -145,11 +145,11 @@ export class Mesh3D {
     this.normalLink = link('normalTexture', value);
   }
 
-  private strength = 1;
+  private occlusionStrengthValue = 1;
 
   /** How much of the occlusion map applies, from 0 to 1. The default is 1. */
   get occlusionStrength(): number {
-    return this.strength;
+    return this.occlusionStrengthValue;
   }
 
   set occlusionStrength(value: number) {
@@ -158,21 +158,21 @@ export class Mesh3D {
         `Mesh3D.occlusionStrength needs a number from 0 to 1, such as 1. It got ${value}.`,
       );
     }
-    this.strength = value;
+    this.occlusionStrengthValue = value;
   }
 
-  private scale = 1;
+  private normalScaleValue = 1;
 
   /** The scale of the X and Y of the normal map. A negative scale turns the bumps in. */
   get normalScale(): number {
-    return this.scale;
+    return this.normalScaleValue;
   }
 
   set normalScale(value: number) {
     if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
       throw new RangeError(`Mesh3D.normalScale needs a finite number, such as 1. It got ${value}.`);
     }
-    this.scale = value;
+    this.normalScaleValue = value;
   }
 
   get textureMapping(): TextureMapping {
