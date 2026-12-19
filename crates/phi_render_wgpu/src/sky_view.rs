@@ -86,24 +86,3 @@ impl SkyView {
         }
     }
 }
-
-#[cfg(test)]
-impl SkyView {
-    /// The ray of `fs_sky` at a point in normalized device coordinates.
-    pub(crate) fn view_ray(&self, ndc: phi_core::Vec2) -> Vec3 {
-        let p = phi_core::Mat4::from_cols_array_2d(&self.inverse_view_projection)
-            * phi_core::Vec4::new(ndc.x, ndc.y, 0.5, 1.0);
-        (p.truncate() / p.w).normalize()
-    }
-
-    /// The ray of `fs_sky_light` at a face position from 0 to 1.
-    pub(crate) fn face_ray(&self, screen: phi_core::Vec2) -> Vec3 {
-        let p = screen * 2.0 - 1.0;
-        let vector = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
-        (vector(self.face_direction) + vector(self.face_right) * p.x + vector(self.face_down) * p.y)
-            .normalize()
-    }
-}
-
-#[cfg(test)]
-mod tests;

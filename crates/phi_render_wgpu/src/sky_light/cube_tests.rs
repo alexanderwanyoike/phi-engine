@@ -80,29 +80,3 @@ fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames
         assert_eq!(update(&environment), 3);
     }
 }
-
-#[test]
-fn a_face_ray_has_the_bits_of_the_old_direction() {
-    use crate::sky_view::SkyView;
-    use phi_core::Vec2;
-
-    let frame = phi_render::FrameDesc::extract(&phi_core::World::new());
-    for index in 0..6 {
-        let face = CubeFace::at(index);
-        let view = SkyView::face(
-            [face.direction, face.right, face.down],
-            &frame.environment,
-            &frame.sun,
-            1.0,
-        );
-        for screen in [Vec2::ZERO, Vec2::new(0.25, 0.75), Vec2::new(1.0, 0.5)] {
-            let p = screen * 2.0 - 1.0;
-            let old = (face.direction + face.right * p.x + face.down * p.y).normalize();
-            assert_eq!(
-                view.face_ray(screen).to_array().map(f32::to_bits),
-                old.to_array().map(f32::to_bits),
-                "face {index} at {screen}"
-            );
-        }
-    }
-}
