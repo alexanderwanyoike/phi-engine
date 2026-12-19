@@ -31,6 +31,25 @@ pub(crate) fn wait_for_assets(
     Ok(())
 }
 
+/// Waits as `wait_for_assets` does, and gives the error of the first path that failed to load.
+pub(crate) fn wait_for_loaded_assets(
+    world: &mut World,
+    paths: &[phi_asset::AssetPath],
+) -> Result<(), String> {
+    use phi_asset::LoadState;
+    wait_for_assets(world, paths.iter().cloned())?;
+    let Some(server) = world.get_resource::<AssetServer>() else {
+        return Ok(());
+    };
+    match paths.iter().find_map(|path| match server.state(path) {
+        Some(LoadState::Failed(error)) => Some(error.to_string()),
+        _ => None,
+    }) {
+        Some(error) => Err(error),
+        None => Ok(()),
+    }
+}
+
 pub(crate) fn wait_for_animation_source(
     world: &mut World,
     source: &phi_scene::ModelPath,

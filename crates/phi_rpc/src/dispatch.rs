@@ -397,7 +397,10 @@ impl RpcDispatcher {
                     .map_err(|e| format!("invalid environment: {e}"))?;
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Some(sky) = &patch.sky {
-                    crate::scene_assets::wait_for_assets(&mut app.world, sky.asset_paths())?;
+                    crate::scene_assets::wait_for_loaded_assets(
+                        &mut app.world,
+                        &sky.asset_paths(),
+                    )?;
                 }
                 let res = apply_scene_command(&mut app.world, SceneCommand::SetEnvironment(patch))
                     .map_err(|e| e.to_string())?;
