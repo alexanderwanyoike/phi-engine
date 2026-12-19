@@ -298,6 +298,13 @@ impl RpcDispatcher {
             "scene.update" => {
                 let upd: UpdateEntityArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid update args: {e}"))?;
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(material) = &upd.material {
+                    crate::scene_assets::wait_for_loaded_assets(
+                        &mut app.world,
+                        &material.image_paths(),
+                    )?;
+                }
                 let res = apply_scene_command(&mut app.world, SceneCommand::UpdateEntity(upd))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())

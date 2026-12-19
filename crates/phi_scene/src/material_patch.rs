@@ -1,3 +1,4 @@
+use phi_asset::AssetPath;
 use phi_core::World;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -82,6 +83,20 @@ impl<T> MaterialPatch<T> {
 }
 
 impl MaterialPatch {
+    /// The paths of the new image links.
+    pub fn image_paths(&self) -> Vec<AssetPath> {
+        [
+            &self.base_color_texture,
+            &self.emissive_texture,
+            &self.metallic_roughness_texture,
+            &self.occlusion_texture,
+            &self.normal_texture,
+        ]
+        .into_iter()
+        .filter_map(|link| link.as_ref()?.as_ref()?.image_path().cloned())
+        .collect()
+    }
+
     /// Starts the image loads and finds the render textures of the new links.
     pub(crate) fn load(&self, world: &mut World) -> Result<MaterialPatch<TextureLink>, SceneError> {
         self.clone()
