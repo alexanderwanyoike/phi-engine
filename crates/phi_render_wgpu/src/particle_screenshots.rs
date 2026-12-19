@@ -17,6 +17,9 @@ mod ribbon_scene;
 #[path = "particle_ribbon_screenshots.rs"]
 mod particle_ribbon_screenshots;
 
+#[path = "particle_soft_screenshots.rs"]
+mod particle_soft_screenshots;
+
 /// Compares each case with its references on Full and Standard, with four-sample MSAA and with
 /// FXAA. `check` also gets each image, for the parts of a case that a reference cannot show
 /// clearly.

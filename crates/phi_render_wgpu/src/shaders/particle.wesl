@@ -1,5 +1,6 @@
 import super::view::{scene, fog_amount};
 import super::scene_color::scene_color;
+import super::particle_soft::soft_fade;
 import super::particle_look::{
     ParticleIn, RibbonIn, QUAD_FLAT, MIN_SQUARED_LENGTH, draw, quad_corner, particle_offset,
     is_streak, streak_offset, particle_uv, particle_color, ribbon_point, ribbon_uv,
@@ -71,9 +72,20 @@ fn vs_ribbon(@builtin(vertex_index) vidx: u32, segment: RibbonIn) -> ParticleOut
     return out;
 }
 
+// The colour of the particle with the soft fade in its alpha. The colour comes first, because
+// its derivatives need all pixels of the quad.
+fn faded_color(in: ParticleOut) -> vec4<f32> {
+    let color = particle_color(in.corner, in.uv, in.color);
+    let soft = soft_fade(in.clip_pos);
+    if (soft <= 0.0) {
+        discard;
+    }
+    return vec4<f32>(color.rgb, color.a * soft);
+}
+
 @fragment
 fn fs_main(in: ParticleOut) -> @location(0) vec4<f32> {
-    let color = particle_color(in.corner, in.uv, in.color);
+    let color = faded_color(in);
     // The add blend adds the colour times its alpha to the scene. Fog hides the light that
     // the particle adds, so the colour fades to 0.
     let fade = 1.0 - fog_amount(in.world_pos);
@@ -83,7 +95,7 @@ fn fs_main(in: ParticleOut) -> @location(0) vec4<f32> {
 // Standard tone maps the colour before the alpha blend, as for transparent meshes.
 @fragment
 fn fs_alpha(in: ParticleOut) -> @location(0) vec4<f32> {
-    let color = particle_color(in.corner, in.uv, in.color);
+    let color = faded_color(in);
     let rgb = mix(color.rgb, scene.fog_color.rgb, fog_amount(in.world_pos));
     return scene_color(rgb, color.a, in.clip_pos.xy);
 }

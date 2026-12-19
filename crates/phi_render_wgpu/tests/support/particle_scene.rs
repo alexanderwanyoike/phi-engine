@@ -642,3 +642,22 @@ fn png_bytes(image: &RgbaImage) -> Vec<u8> {
     image.write_to(&mut bytes, ImageFormat::Png).unwrap();
     bytes.into_inner()
 }
+
+/// One still quad puff with `soft_distance`.
+fn floor_puff(soft_distance: f32) -> Value {
+    json!({ "emitters": [{
+        "name": "puff", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
+        "size": 1.6, "shape": "quad", "color": [0.5, 0.25, 0.08, 1], "blend": "alpha",
+        "soft_distance": soft_distance,
+    }] })
+}
+
+/// Two puffs that go through the floor: a hard one on the left and a soft one on the right.
+pub fn soft_floor_puffs() -> FrameDesc {
+    let hard = "assets/effects/hard.vfx";
+    let soft = "assets/effects/soft.vfx";
+    let mut scene = ParticleScene::new(&[(hard, floor_puff(0.0)), (soft, floor_puff(2.5))]);
+    scene.effect(hard, Transform3D::from_xyz(-1.0, 0.1, 0.0));
+    scene.effect(soft, Transform3D::from_xyz(1.0, 0.1, 0.0));
+    scene.frame(1)
+}

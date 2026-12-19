@@ -312,13 +312,25 @@ The pass uses the 4 bind groups that WebGL2 allows:
 | 0 | In 3D, the `Scene3DUniform` buffer of the view, for the camera and the fog. A texture view binds the buffer of that view in `Pass3D`. In 2D, the `Camera2DResources` group of the view, the same group as for sprites |
 | 1 | On Standard, the tone map group, as for meshes and sprites. On Full, no group |
 | 2 | The image texture and its sampler from `Texture2DBindings`. A shape binds a white 1×1 texture, so shapes and images use one pipeline |
-| 3 | The draw uniform (`emissive`, the shape, the flipbook grid, the quad kind and the flat axes) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment` |
+| 3 | The draw uniform (`emissive`, the shape, the flipbook grid, the quad kind, the flat axes, and the `soft_distance` with the near and far planes) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment`. Binding 1 is the depth of the opaque scene for soft edges. A draw with hard edges binds a 1×1 depth texture. On Standard, binding 2 is a nearest sampler for the depth, as in `screen.wesl` |
 
 A later particle feature that needs more data must add bindings to group 3, not a new group.
 
 `particle.wesl` draws each particle as a billboard, a streak or a flat quad (see [Flipbooks, streaks and flat quads](#flipbooks-streaks-and-flat-quads)). The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
 
 The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Basic draws particles on the CPU (see [Particles on Basic](#particles-on-basic)).
+
+### Soft edges
+
+An emitter with a `soft_distance` above 0 fades where it meets an opaque surface. `particle_soft.wesl` changes the depth of the particle and the depth of the opaque scene behind it to view distances, and multiplies the alpha by `clamp((scene - particle) / soft_distance, 0, 1)`. A pixel with a fade of 0 is discarded. This is the proximity fade of Godot `BaseMaterial3D` with a linear ramp, from the soft particles of Lorach (NVIDIA, 2007).
+
+| Level | Soft edges |
+| :--- | :--- |
+| Full | The shader reads the AO prepass depth, which has the opaque meshes only. A loaded soft effect keeps the prepass on when AO is off |
+| Standard | Hard edges |
+| Basic | Hard edges. Basic has no depth texture |
+
+Texture views always draw hard edges, and 2D particles have no soft edges. The key of the prepass is `ParticleFrame.soft_effects`, a loaded soft effect, and not a visible soft draw, so the depth target is not built again when soft emitters go on or off the screen. A level with no depth draws hard edges and gives no error. The screenshot case `particles_soft_edges_near_floor` has a hard and a soft puff that go through the floor on each level.
 
 ### 2D particles
 

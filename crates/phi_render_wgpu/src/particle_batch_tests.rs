@@ -30,6 +30,7 @@ fn draw(entity: u64, emitter: u16, instances: std::ops::Range<u32>) -> ParticleD
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive: f32::from(emitter) + 1.0,
+        soft_distance: 0.0,
         instances,
     }
 }
@@ -64,6 +65,7 @@ fn each_emitter_is_one_draw_over_its_instances() {
             depth: -5.0,
             entity: Entity::from_u64(1),
             ribbon: false,
+            soft_distance: 0.0,
         }
     );
 }

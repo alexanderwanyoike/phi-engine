@@ -47,6 +47,9 @@ struct ParticleDraw {
     // The X and Y axes of a flat draw, in world space.
     flat_x: vec4<f32>,
     flat_y: vec4<f32>,
+    // The `soft_distance` and the near and far planes of the camera. A distance of 0 gives hard
+    // edges.
+    soft: vec4<f32>,
 };
 
 @group(2) @binding(0)

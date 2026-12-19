@@ -18,6 +18,9 @@ pub struct ParticleDraw {
     /// The columns and rows of the flipbook grid of the image.
     pub flipbook: Option<[u32; 2]>,
     pub emissive: f32,
+    /// The view depth over which a 3D particle fades in front of an opaque surface. 0 gives
+    /// hard edges.
+    pub soft_distance: f32,
     /// The instances of the draw in `ParticleDraws::instances`, in spawn order.
     pub instances: Range<u32>,
 }

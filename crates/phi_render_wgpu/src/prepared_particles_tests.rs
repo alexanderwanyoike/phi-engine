@@ -41,6 +41,7 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive,
+        soft_distance: 0.0,
         instances,
     };
     let mut frame = FrameDesc::extract(&World::new());
@@ -72,7 +73,7 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         ),
     ];
 
-    let prepared = PreparedParticles::new(&frame);
+    let prepared = PreparedParticles::new(&frame, false);
     let (a, b) = (
         &prepared.textures[&Entity::from_u64(10)],
         &prepared.textures[&Entity::from_u64(11)],
@@ -107,6 +108,7 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive,
+        soft_distance: 0.0,
         instances,
     };
     let mut frame = FrameDesc::extract(&World::new());
@@ -130,7 +132,7 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         },
     ];
 
-    let prepared = PreparedParticles::new(&frame);
+    let prepared = PreparedParticles::new(&frame, false);
     let view_3d = &prepared.textures[&Entity::from_u64(both)];
     assert_eq!(view_3d.draws.len(), 1);
     assert_eq!(view_3d.draws[0].instances, 0..2);
@@ -141,4 +143,54 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         .map(|slot| f32::from_le_bytes(slot[..4].try_into().unwrap()))
         .collect();
     assert_eq!(emissive, [3.0, 2.0, 3.0, 2.0]);
+}
+
+/// The `soft` field of each uniform slot: `soft_distance`, near and far.
+fn soft_fields(prepared: &PreparedParticles) -> Vec<[f32; 3]> {
+    prepared
+        .uniform_bytes()
+        .chunks_exact(DRAW_STRIDE)
+        .map(|slot| {
+            std::array::from_fn(|i| {
+                f32::from_le_bytes(slot[64 + i * 4..68 + i * 4].try_into().unwrap())
+            })
+        })
+        .collect()
+}
+
+/// Only the main view has the depth of its opaque scene, so a texture view of a soft draw has
+/// hard edges.
+#[test]
+fn soft_edges_are_on_the_main_view_only() {
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.camera_3d.position = Vec3::new(0.0, 0.0, 5.0);
+    frame.particles.draws = ParticleDraws {
+        draws: vec![ParticleDraw {
+            entity: Entity::from_u64(1),
+            emitter: 0,
+            place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
+            blend: ParticleBlend::Alpha,
+            look: ParticleLook::Shape(Shape2D::Circle),
+            quad: ParticleQuadKind::Billboard,
+            flipbook: None,
+            emissive: 1.0,
+            soft_distance: 1.5,
+            instances: 0..1,
+        }],
+        instances: vec![ParticleInstance::default()],
+    };
+    frame.particles.layer_bits = vec![1];
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(8, 8))].into()).unwrap();
+    frame.views = vec![view(10, frame.camera_3d, textures.get("view").unwrap().0)];
+    let (near, far) = (frame.camera_3d.near, frame.camera_3d.far);
+
+    assert_eq!(
+        soft_fields(&PreparedParticles::new(&frame, true)),
+        [[1.5, near, far], [0.0; 3]]
+    );
+    assert_eq!(
+        soft_fields(&PreparedParticles::new(&frame, false)),
+        [[0.0; 3], [0.0; 3]]
+    );
 }
