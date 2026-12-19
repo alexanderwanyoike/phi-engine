@@ -13,7 +13,7 @@ use phi_render::{FrameDesc, MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     apply_scene_command, Camera3D, GameMaterialLoader, Material3D, Mesh3D, MeshShape3D,
-    PostProcessSettings, SceneCommand, Sky,
+    PostProcessSettings, RenderTextureSize, RenderTextures, SceneCommand, Sky,
 };
 use serde_json::{json, Value};
 
@@ -22,6 +22,7 @@ const SHADER: &str = "assets/shaders/test-sky.wesl";
 const RAY_SKY: &str = include_str!("fixtures/skies/ray.wesl");
 const TINT_SKY: &str = include_str!("fixtures/skies/tint.wesl");
 const RED_SKY: &str = include_str!("fixtures/skies/red.wesl");
+const IMAGE_SKY: &str = include_str!("fixtures/skies/image.wesl");
 const TYPE_ERROR_SKY: &str = include_str!("fixtures/skies/type-error.wesl");
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 48;
@@ -284,5 +285,43 @@ fn a_failed_sky_logs_its_error_once_with_the_file() {
             .collect();
         assert_eq!(failures.len(), 1, "{lines:#?}");
         assert!(failures[0].contains(&file), "{failures:?}");
+    }
+}
+
+#[test]
+fn a_sky_param_texture_that_the_renderer_cannot_bind_fails_the_sky_and_not_the_frame() {
+    let mut world = world(IMAGE_SKY, json!({}), json!({}));
+    world.insert_resource(
+        RenderTextures::new([("map".to_owned(), RenderTextureSize::Pixels(4, 4))].into()).unwrap(),
+    );
+    let patch = serde_json::from_value(json!({ "sky": {
+        "material": MATERIAL, "params": { "skyMap": { "render_texture": "map" } }
+    } }))
+    .unwrap();
+    apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap();
+    look(&mut world, Vec3::ZERO, Vec3::Z);
+    // The scene links a render texture that the frame no longer has.
+    let mut frame = FrameDesc::extract(&world);
+    frame.render_textures.clear();
+    let mut gradient = frame.clone();
+    gradient.sky = Sky::default();
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+
+        let pixels = renderer.render_to_rgba8(&frame, None);
+
+        let state = renderer
+            .material_states()
+            .get(&AssetPath::new(MATERIAL).unwrap())
+            .cloned();
+        assert!(
+            matches!(&state, Some(MaterialState::Failed(error)) if error.file.to_string() == MATERIAL),
+            "{level:?}: {state:?}"
+        );
+        assert_eq!(
+            pixels.unwrap(),
+            renderer.render_to_rgba8(&gradient, None).unwrap(),
+            "{level:?}: the sky did not draw the gradient"
+        );
     }
 }
