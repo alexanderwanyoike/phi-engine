@@ -38,15 +38,7 @@ pub(super) fn compose(
             MaterialShaderUse::Screen => |_| ShaderUse::Screen,
             MaterialShaderUse::Pass => |skinned| ShaderUse::Pass { skinned },
             MaterialShaderUse::Mesh => |skinned| ShaderUse::Forward { skinned },
-            // Sky shaders have no web variant yet. An empty index lets the sky material load.
-            MaterialShaderUse::Sky => {
-                for level in [RenderLevel::Full, RenderLevel::Standard] {
-                    indices
-                        .entry(web_shader::index_path(path.file().as_str(), level))
-                        .or_insert_with(BTreeMap::new);
-                }
-                continue;
-            }
+            MaterialShaderUse::Sky => |_| ShaderUse::Sky,
         };
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
@@ -67,8 +59,8 @@ pub(super) fn compose(
                 Ok(())
             };
             let code = compose_game_shader(&shader, usage(false), level)?;
-            if kind == MaterialShaderUse::Screen {
-                add(ShaderUse::Screen, code)?;
+            if matches!(kind, MaterialShaderUse::Screen | MaterialShaderUse::Sky) {
+                add(usage(false), code)?;
                 continue;
             }
             let depth = kind == MaterialShaderUse::Mesh && code.declares_vertex_hook();
