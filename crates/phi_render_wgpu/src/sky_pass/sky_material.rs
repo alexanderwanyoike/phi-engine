@@ -31,7 +31,7 @@ struct CachedSky {
     version: Option<u32>,
     asset: Arc<GameMaterial>,
     pipeline: Result<SkyPipeline, ShaderError>,
-    params: Option<Result<SkyParams, ShaderError>>,
+    params: Option<SkyParams>,
 }
 
 /// The pipelines and params of the game sky material of the frame. A sky that loads or failed
@@ -119,27 +119,24 @@ impl SkyMaterialPipelines {
         else {
             return Ok(());
         };
-        if !params
-            .as_ref()
-            .is_some_and(|params| params.as_ref().is_ok_and(|params| params.matches(frame)))
-        {
+        if !params.as_ref().is_some_and(|params| params.matches(frame)) {
             let packed = SkyParams::pack(device, asset, &pipeline.schema, frame);
-            if let Err(error) = &packed {
+            if let Some(error) = packed.error() {
                 tracing::warn!(%error, "Draw the gradient sky");
             }
             *params = Some(packed);
         }
-        let (Some(Ok(params)), Some(layout)) = (params, &pipeline.params_layout) else {
+        let (Some(params), Some(layout)) = (params, &pipeline.params_layout) else {
             return Ok(());
         };
-        self.params_group = Some(params.group(
+        self.params_group = params.group(
             device,
             queue,
             frame,
             textures,
             (layout, &pipeline.schema),
             (&self.black, &self.sampler),
-        )?);
+        )?;
         Ok(())
     }
 
@@ -188,9 +185,9 @@ impl SkyMaterialPipelines {
         let Some(cached) = &self.cached else {
             return base;
         };
-        let error = match (&cached.pipeline, &cached.params) {
-            (Err(error), _) | (_, Some(Err(error))) => Some(error),
-            _ => None,
+        let error = match &cached.pipeline {
+            Err(error) => Some(error),
+            Ok(_) => cached.params.as_ref().and_then(SkyParams::error),
         };
         let state = error.map_or(MaterialState::Ready, |error| {
             MaterialState::Failed(error.clone())
@@ -205,7 +202,9 @@ impl SkyMaterialPipelines {
     pub(super) fn ready(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
         let cached = self.cached.as_ref()?;
         let pipeline = cached.pipeline.as_ref().ok()?;
-        cached.params.as_ref()?.as_ref().ok()?;
+        if cached.params.as_ref()?.error().is_some() {
+            return None;
+        }
         if pipeline.params_layout.is_some() && self.params_group.is_none() {
             return None;
         }

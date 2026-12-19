@@ -12,11 +12,12 @@ use crate::{
     ImageColorSpace, RenderError,
 };
 
-/// The params of the game sky: the file params with the scene params over them.
+/// The params of the game sky: the file params with the scene params over them. A failed pack
+/// stays until the params change, so the error shows once.
 pub(super) struct SkyParams {
     values: Arc<MaterialParams<TextureLink>>,
     targets: Vec<RenderTextureDesc>,
-    gpu: GameMaterialGpuParams,
+    gpu: Result<GameMaterialGpuParams, ShaderError>,
 }
 
 impl SkyParams {
@@ -25,26 +26,30 @@ impl SkyParams {
         asset: &GameMaterial,
         schema: &Layout,
         frame: &FrameDesc,
-    ) -> Result<Self, ShaderError> {
+    ) -> Self {
         let packed = check_names(std::iter::once(schema), asset.params())
             .and_then(|()| check_names(std::iter::once(schema), &frame.sky.params))
             .and_then(|()| {
                 PackedMaterialParams::defaults(asset.params(), schema, &frame.render_textures)
             })
             .and_then(|packed| packed.with_overrides(schema, &frame.sky.params))
-            .map_err(|error| ShaderError::at_file(asset.path(), error.to_string()))?;
-        Ok(Self {
+            .map_err(|error| ShaderError::at_file(asset.path(), error.to_string()));
+        Self {
             values: frame.sky.params.clone(),
             targets: frame.render_textures.clone(),
-            gpu: GameMaterialGpuParams::new(device, packed),
-        })
+            gpu: packed.map(|packed| GameMaterialGpuParams::new(device, packed)),
+        }
+    }
+
+    pub(super) fn error(&self) -> Option<&ShaderError> {
+        self.gpu.as_ref().err()
     }
 
     pub(super) fn matches(&self, frame: &FrameDesc) -> bool {
         Arc::ptr_eq(&self.values, &frame.sky.params) && self.targets == frame.render_textures
     }
 
-    /// Uploads the param images and makes the group 3 bind group.
+    /// Uploads the param images and makes the group 3 bind group. `None` when the pack failed.
     pub(super) fn group(
         &self,
         device: &wgpu::Device,
@@ -53,8 +58,11 @@ impl SkyParams {
         textures: &mut FrameTextures<'_>,
         (layout, schema): (&wgpu::BindGroupLayout, &Layout),
         fallback: TextureSample<'_>,
-    ) -> Result<wgpu::BindGroup, RenderError> {
-        for link in self.gpu.packed.textures.iter().flatten() {
+    ) -> Result<Option<wgpu::BindGroup>, RenderError> {
+        let Ok(gpu) = &self.gpu else {
+            return Ok(None);
+        };
+        for link in gpu.packed.textures.iter().flatten() {
             if let TextureLink::Image(handle) = link {
                 textures.images.upload(
                     device,
@@ -66,7 +74,7 @@ impl SkyParams {
             }
         }
         let mut entries = Vec::from(map_entries(fallback, fallback));
-        if let Some(uniform) = &self.gpu.uniform {
+        if let Some(uniform) = &gpu.uniform {
             entries.push(wgpu::BindGroupEntry {
                 binding: Layout::UNIFORM_BINDING,
                 resource: uniform.as_entire_binding(),
@@ -76,7 +84,7 @@ impl SkyParams {
             if let MaterialParamSlot::Texture { binding } = *slot {
                 let index = (binding - Layout::FIRST_TEXTURE_BINDING) as usize;
                 let (view, _) = sample_texture(
-                    self.gpu.packed.textures[index],
+                    gpu.packed.textures[index],
                     textures.images,
                     textures.targets,
                     fallback,
@@ -93,10 +101,10 @@ impl SkyParams {
                 resource: wgpu::BindingResource::Sampler(fallback.1),
             });
         }
-        Ok(device.create_bind_group(&wgpu::BindGroupDescriptor {
+        Ok(Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("phi_game_sky_params"),
             layout,
             entries: &entries,
-        }))
+        })))
     }
 }
