@@ -96,7 +96,7 @@ impl SkyMaterialPipelines {
         }) {
             let pipeline = self.make(device, asset);
             if let Err(error) = &pipeline {
-                tracing::warn!(material = %asset.path(), %error, "Draw the gradient sky");
+                warn(asset, error);
             }
             self.bind_error = None;
             self.cached = Some(CachedSky {
@@ -119,7 +119,7 @@ impl SkyMaterialPipelines {
         if !params.as_ref().is_some_and(|params| params.matches(frame)) {
             let packed = SkyParams::pack(device, asset, &pipeline.schema, frame);
             if let Some(error) = packed.error() {
-                tracing::warn!(%error, "Draw the gradient sky");
+                warn(asset, error);
             }
             *params = Some(packed);
         }
@@ -145,7 +145,7 @@ impl SkyMaterialPipelines {
             .as_ref()
             .filter(|error| self.bind_error.as_ref() != Some(error))
         {
-            tracing::warn!(%error, "Draw the gradient sky");
+            warn(asset, error);
         }
         self.bind_error = error;
     }
@@ -224,4 +224,8 @@ impl SkyMaterialPipelines {
         }
         Some((&pipeline.pipelines, self.params_group.as_ref()))
     }
+}
+
+fn warn(asset: &GameMaterial, error: &ShaderError) {
+    tracing::warn!(material = %asset.path(), %error, "Draw the gradient sky");
 }
