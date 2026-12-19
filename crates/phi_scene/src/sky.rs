@@ -135,9 +135,7 @@ impl Sky {
             return Ok(());
         };
         if let Some(material) = GameMaterial::ready(server, &server.assets(), handle)? {
-            if material.kind() != MaterialKind::Sky {
-                return Err(SceneError::ExpectedSky(material.path().to_string()));
-            }
+            material.require_kind(|kind| kind == MaterialKind::Sky, SceneError::ExpectedSky)?;
         }
         Ok(())
     }

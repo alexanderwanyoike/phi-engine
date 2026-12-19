@@ -105,9 +105,10 @@ impl ScreenEffects {
             }
             for &handle in &files {
                 if let Some(material) = GameMaterial::ready(server, &assets, handle)? {
-                    if !matches!(material.kind(), crate::MaterialKind::Screen(_)) {
-                        return Err(SceneError::ExpectedScreen(material.path().to_string()));
-                    }
+                    material.require_kind(
+                        |kind| matches!(kind, crate::MaterialKind::Screen(_)),
+                        SceneError::ExpectedScreen,
+                    )?;
                 }
             }
         }
@@ -115,14 +116,5 @@ impl ScreenEffects {
             scene: scene.clone(),
             files,
         })
-    }
-}
-
-impl GameMaterial {
-    pub(crate) fn require_mesh(&self) -> Result<(), SceneError> {
-        if self.kind() != crate::MaterialKind::Mesh {
-            return Err(SceneError::ExpectedMesh(self.path().to_string()));
-        }
-        Ok(())
     }
 }

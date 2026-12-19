@@ -49,6 +49,19 @@ impl GameMaterial {
         Ok(Some(material))
     }
 
+    /// Gives `error` with the path of this file when `wanted` refuses its kind.
+    pub(crate) fn require_kind(
+        &self,
+        wanted: fn(MaterialKind) -> bool,
+        error: fn(String) -> SceneError,
+    ) -> Result<(), SceneError> {
+        if wanted(self.kind) {
+            Ok(())
+        } else {
+            Err(error(self.path.to_string()))
+        }
+    }
+
     pub fn path(&self) -> &AssetPath {
         &self.path
     }

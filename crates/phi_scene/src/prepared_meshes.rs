@@ -174,7 +174,10 @@ pub(crate) fn check_mesh_material(
     let Some(material) = GameMaterial::ready(server, assets, handle)? else {
         return Ok(());
     };
-    material.require_mesh()?;
+    material.require_kind(
+        |kind| kind == crate::MaterialKind::Mesh,
+        SceneError::ExpectedMesh,
+    )?;
     if blended && !material.passes().is_empty() {
         return Err(SceneError::BlendedMaterialPasses(
             material.path().to_string(),
