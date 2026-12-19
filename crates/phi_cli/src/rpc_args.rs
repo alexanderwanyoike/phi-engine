@@ -104,6 +104,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "saturation",
     "fog",
     "sky",
+    "mesh-material",
     "vsync",
     "window-mode",
     "render-stats",
@@ -139,6 +140,7 @@ pub(crate) fn rpc_command(
         | "particles-state" | "effects" => particle_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
         "sky" => sky_request(args),
+        "mesh-material" => mesh_material_request(args),
         _ => rpc_request(command, args.first().copied()),
     }
 }
@@ -157,6 +159,20 @@ fn sky_request(args: &[&str]) -> Result<(&'static str, serde_json::Value), RpcRe
         _ => return Err(InvalidArguments),
     };
     Ok(("render.environment", json!({ "sky": sky })))
+}
+
+/// `phi rpc mesh-material <id> '<json>'`.
+fn mesh_material_request(
+    args: &[&str],
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    use RpcRequestError::InvalidArguments;
+    let [id, patch] = args else {
+        return Err(InvalidArguments);
+    };
+    let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
+    let patch: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(patch).map_err(|_| InvalidArguments)?;
+    Ok(("scene.update", json!({ "id": id, "material": patch })))
 }
 
 #[cfg(test)]

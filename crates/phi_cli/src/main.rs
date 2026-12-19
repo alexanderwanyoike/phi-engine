@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|sky|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -63,6 +63,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      RPC Subcommands:\n\
      \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
      \tsky gradient | sky <path.mat> [--params '<json>']\n\
+     \tmesh-material <id> '<json>'\n\
      \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
      \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
