@@ -99,3 +99,32 @@ fn a_scene_names_the_field_and_the_value_of_a_bad_occlusion_strength() {
         )
     );
 }
+
+#[test]
+fn a_scene_refuses_a_normal_scale_that_is_not_finite_and_keeps_a_negative_one() {
+    let plain = serde_json::to_value(MaterialFile::default()).unwrap();
+    let mut bumped = plain.clone();
+    // JSON has no infinity, so a number beyond the f32 range gives one.
+    bumped["normal_scale"] = json!(1e300);
+    let error = serde_json::from_value::<SceneDocument>(json!({
+        "version": 22,
+        "entities": [{ "name": "Plain", "mesh3d": mesh(&plain) }, { "name": "Bumped", "mesh3d": mesh(&bumped) }]
+    }))
+    .err()
+    .map(|error| error.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some(
+            "entities[1].mesh3d.material.normal_scale: needs a finite number, such as 1. It is inf"
+        )
+    );
+
+    bumped["normal_scale"] = json!(-0.5);
+    assert_eq!(
+        serde_json::from_value::<MaterialFile>(bumped)
+            .unwrap()
+            .normal_scale,
+        -0.5
+    );
+    assert!(plain.get("normal_scale").is_none());
+}
