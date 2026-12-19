@@ -161,8 +161,9 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     if any(textureDimensions(ao_visibility) > vec2<u32>(1u)) {
         indirect_visibility = textureLoad(ao_visibility, vec2<i32>(in.clip_pos.xy), 0).r;
     }
+    // Bevy 0.18.1 pbr_fragment.wgsl (MIT or Apache 2.0): the darker of the map and SSAO.
     @if(full_level)
-    var color = (ambient_diffuse + ambient_spec + sky_light) * indirect_visibility * occlusion + lo + surface.emissive;
+    var color = (ambient_diffuse + ambient_spec + sky_light) * min(occlusion, indirect_visibility) + lo + surface.emissive;
     @if(!full_level)
     var color = (ambient_diffuse + ambient_spec + sky_light) * occlusion + lo + surface.emissive;
 
