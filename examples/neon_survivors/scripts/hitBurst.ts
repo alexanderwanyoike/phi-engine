@@ -1,6 +1,9 @@
 import type { Color } from 'phi-engine/math';
 import type { SceneAccessor } from 'phi-engine/scene';
 
+/** Preload it before play, so the first hit does not wait for the file and its images. */
+export const HIT_BURST = 'assets/effects/hit-burst.vfx';
+
 /**
  * Spawns a ring and `shardCount` shards in `color`, half diamonds and half circles. The entity
  * goes when the effect ends.
@@ -16,7 +19,7 @@ export function spawnHitBurst(
     name: 'HitBurst',
     transform2d: { x, y, z: 0.5 },
     particles: {
-      effect: 'assets/effects/hit-burst.vfx',
+      effect: HIT_BURST,
       tint: color,
       despawnWhenDone: true,
       emitters: {
