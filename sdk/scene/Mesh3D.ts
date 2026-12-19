@@ -33,7 +33,18 @@ const OptionFields = Object.keys({
   emissiveTexture: true,
   textureMapping: true,
   unlit: true,
+  metallicRoughnessTexture: true,
+  occlusionTexture: true,
+  occlusionStrength: true,
+  normalTexture: true,
+  normalScale: true,
 } satisfies Record<keyof Mesh3DOptions, true>);
+
+function link(property: string, value: MaterialTexture | null): MaterialTexture | null {
+  return value === null
+    ? null
+    : copyTextureLink<'material'>(`Mesh3D.${property}`, value, checkMaterialTexturePath);
+}
 
 function checkShape(value: unknown): MeshShape3D {
   if (!Shapes.includes(value)) {
@@ -90,10 +101,7 @@ export class Mesh3D {
   }
 
   set baseColorTexture(value: MaterialTexture | null) {
-    this.baseColorLink =
-      value === null
-        ? null
-        : copyTextureLink<'material'>('Mesh3D.baseColorTexture', value, checkMaterialTexturePath);
+    this.baseColorLink = link('baseColorTexture', value);
   }
 
   get emissiveTexture(): MaterialTexture | null {
@@ -101,11 +109,47 @@ export class Mesh3D {
   }
 
   set emissiveTexture(value: MaterialTexture | null) {
-    this.emissiveLink =
-      value === null
-        ? null
-        : copyTextureLink<'material'>('Mesh3D.emissiveTexture', value, checkMaterialTexturePath);
+    this.emissiveLink = link('emissiveTexture', value);
   }
+
+  private metallicRoughnessLink: MaterialTexture | null = null;
+
+  private occlusionLink: MaterialTexture | null = null;
+
+  private normalLink: MaterialTexture | null = null;
+
+  /** Metal in the blue channel and roughness in the green channel, as in glTF. */
+  get metallicRoughnessTexture(): MaterialTexture | null {
+    return this.metallicRoughnessLink;
+  }
+
+  set metallicRoughnessTexture(value: MaterialTexture | null) {
+    this.metallicRoughnessLink = link('metallicRoughnessTexture', value);
+  }
+
+  /** Ambient occlusion in the red channel. */
+  get occlusionTexture(): MaterialTexture | null {
+    return this.occlusionLink;
+  }
+
+  set occlusionTexture(value: MaterialTexture | null) {
+    this.occlusionLink = link('occlusionTexture', value);
+  }
+
+  /** A tangent space normal map. */
+  get normalTexture(): MaterialTexture | null {
+    return this.normalLink;
+  }
+
+  set normalTexture(value: MaterialTexture | null) {
+    this.normalLink = link('normalTexture', value);
+  }
+
+  /** How much of the occlusion map applies, from 0 to 1. The default is 1. */
+  public occlusionStrength: number;
+
+  /** The scale of the X and Y of the normal map. A negative scale turns the bumps in. */
+  public normalScale: number;
 
   get textureMapping(): TextureMapping {
     return this.mapping;
@@ -199,5 +243,10 @@ export class Mesh3D {
     this.baseColorTexture = init?.baseColorTexture ?? null;
     this.emissiveTexture = init?.emissiveTexture ?? null;
     this.textureMapping = init?.textureMapping === undefined ? 'mesh' : init.textureMapping;
+    this.metallicRoughnessTexture = init?.metallicRoughnessTexture ?? null;
+    this.occlusionTexture = init?.occlusionTexture ?? null;
+    this.normalTexture = init?.normalTexture ?? null;
+    this.occlusionStrength = init?.occlusionStrength ?? 1;
+    this.normalScale = init?.normalScale ?? 1;
   }
 }
