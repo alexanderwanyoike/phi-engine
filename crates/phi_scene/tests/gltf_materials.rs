@@ -3,7 +3,7 @@ mod gltf_fixture;
 mod vertex_colors;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_scene::{AlphaMode, GltfLoader, MaterialFile};
+use phi_scene::{inspect_gltf, AlphaMode, GltfLoader, MaterialFile};
 use serde_json::json;
 
 const FILE: &str = "assets/models/material.glb";
@@ -278,4 +278,32 @@ fn scene_and_wire_materials_refuse_negative_cutoffs_but_accept_values_above_one(
             .alpha_cutoff,
         2.0
     );
+}
+
+#[test]
+fn a_khr_materials_unlit_material_loads_as_unlit_with_no_warning() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["extensionsUsed"] = json!(["KHR_materials_unlit"]);
+    root["materials"] = json!([
+        {"extensions": {"KHR_materials_unlit": {}}},
+        {}
+    ]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let unlit = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let lit = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    assert!(materials.get(unlit).unwrap().unlit);
+    assert!(!materials.get(lit).unwrap().unlit);
 }
