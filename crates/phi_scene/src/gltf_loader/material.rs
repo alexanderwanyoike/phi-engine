@@ -10,7 +10,7 @@ use crate::{AlphaMode, MaterialFile, TextureFileLink, TextureMapping, TexturePat
 pub(super) enum MaterialError {
     #[error(transparent)]
     AlphaCutoff(#[from] InvalidAlphaCutoff),
-    #[error(transparent)]
+    #[error("occlusionTexture.strength: {0}")]
     OcclusionStrength(#[from] InvalidOcclusionStrength),
     #[error(transparent)]
     TexturePath(#[from] AssetPathError),
@@ -40,14 +40,23 @@ pub(super) fn read(
         },
         alpha_cutoff: check_cutoff(material.alpha_cutoff().unwrap_or(0.5))?,
         double_sided: material.double_sided(),
-        base_color_texture: texture_path(path, pbr.base_color_texture().map(info))?,
-        emissive_texture: texture_path(path, material.emissive_texture().map(info))?,
-        metallic_roughness_texture: texture_path(path, pbr.metallic_roughness_texture().map(info))?,
+        base_color_texture: texture_path(
+            path,
+            pbr.base_color_texture().and_then(uv_set_0_texture),
+        )?,
+        emissive_texture: texture_path(
+            path,
+            material.emissive_texture().and_then(uv_set_0_texture),
+        )?,
+        metallic_roughness_texture: texture_path(
+            path,
+            pbr.metallic_roughness_texture().and_then(uv_set_0_texture),
+        )?,
         occlusion_texture: texture_path(
             path,
             occlusion
                 .as_ref()
-                .map(|occlusion| (occlusion.tex_coord(), occlusion.texture())),
+                .map(gltf::material::OcclusionTexture::texture),
         )?,
         occlusion_strength: occlusion
             .map_or(Ok(1.0), |occlusion| check_strength(occlusion.strength()))?,
@@ -58,17 +67,18 @@ pub(super) fn read(
     })
 }
 
-fn info(info: gltf::texture::Info<'_>) -> (u32, gltf::Texture<'_>) {
-    (info.tex_coord(), info.texture())
+/// The texture of a map on UV set 0. A map on another set gives no link.
+fn uv_set_0_texture(info: gltf::texture::Info<'_>) -> Option<gltf::Texture<'_>> {
+    (info.tex_coord() == 0).then(|| info.texture())
 }
 
-/// The labelled path of a map on UV set 0. A map on another set gives no link.
+/// The labelled path of the image of a map.
 fn texture_path(
     path: &AssetPath,
-    map: Option<(u32, gltf::Texture<'_>)>,
+    texture: Option<gltf::Texture<'_>>,
 ) -> Result<Option<TextureFileLink>, AssetPathError> {
-    map.filter(|(set, _)| *set == 0)
-        .map(|(_, texture)| {
+    texture
+        .map(|texture| {
             let labelled = path.with_label(&format!("Texture{}", texture.index()))?;
             TexturePath::new(&labelled.to_string()).map(TextureFileLink::from)
         })
