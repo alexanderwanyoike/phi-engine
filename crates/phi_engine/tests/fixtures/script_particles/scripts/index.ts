@@ -17,4 +17,4 @@ import { RiftGate } from './level/rift-gate';
 import { SparkProbe } from './level/spark-probe';
 import { SparkSpawner } from './level/spark-spawner';
 
-registerComponents({ BadEmitterSpawner, CallErrors, ErrorProbe, DashTrail, GateSwitch, HitFlash, HitSpawner, InkTwin, LateCheckSpawner, Mover, PlumeBreath, RiftGate, SparkProbe, SparkSpawner, SpawnErrors, WraithDash });
+registerComponents({ BadEmitterSpawner, CallErrors, DashTrail, ErrorProbe, GateSwitch, HitFlash, HitSpawner, InkTwin, LateCheckSpawner, Mover, PlumeBreath, RiftGate, SparkProbe, SparkSpawner, SpawnErrors, WraithDash });
