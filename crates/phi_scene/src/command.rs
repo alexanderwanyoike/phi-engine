@@ -315,7 +315,9 @@ pub enum SceneError {
     BlendedMaterialPasses(String),
     #[error("{0} is not a mesh material. A mesh needs a material with \"kind\": \"mesh\"")]
     ExpectedMesh(String),
-    #[error("{0} is a mesh material. A screen effect needs a screen material")]
+    #[error(
+        "{0} is not a screen material. A screen effect needs a material with \"kind\": \"screen\""
+    )]
     ExpectedScreen(String),
     #[error(
         "environment.sky: {0} is not a sky material. The sky needs a material with \"kind\": \"sky\""
