@@ -58,7 +58,7 @@ fn scene_and_wire_materials_refuse_an_occlusion_strength_outside_0_to_1() {
         assert!(
             error
                 .as_deref()
-                .is_some_and(|error| error.contains("occlusion strength")),
+                .is_some_and(|error| error.contains("needs a number from 0 to 1")),
             "{strength}: {error:?}"
         );
         assert!(
@@ -76,4 +76,26 @@ fn scene_and_wire_materials_refuse_an_occlusion_strength_outside_0_to_1() {
             strength
         );
     }
+}
+
+#[test]
+fn a_scene_names_the_field_and_the_value_of_a_bad_occlusion_strength() {
+    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
+    material["occlusion_strength"] = json!(1.5);
+    let error = serde_json::from_value::<SceneDocument>(json!({
+        "version": 22,
+        "entities": [
+            { "name": "Plain", "mesh3d": mesh(&serde_json::to_value(MaterialFile::default()).unwrap()) },
+            { "name": "Shaded", "mesh3d": mesh(&material) }
+        ]
+    }))
+    .err()
+    .map(|error| error.to_string());
+
+    assert_eq!(
+        error.as_deref(),
+        Some(
+            "entities[1].mesh3d.material.occlusion_strength: needs a number from 0 to 1, such as 1. It is 1.5"
+        )
+    );
 }

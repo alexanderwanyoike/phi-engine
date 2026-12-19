@@ -378,7 +378,9 @@ fn a_gltf_occlusion_strength_above_1_reports_the_material_path() {
         matches!(
             &state,
             Some(LoadState::Failed(phi_asset::AssetError::Parse { path: failed, cause, .. }))
-                if *failed == path && cause.contains("occlusion strength")
+                if *failed == path && cause.contains(
+                    "occlusionTexture.strength: needs a number from 0 to 1, such as 1. It is 1.5"
+                )
         ),
         "{state:?}"
     );
