@@ -852,7 +852,7 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 `SkyMaterialPipelines` in `sky_pass/sky_material.rs` keeps the pipeline of the sky material of the frame. It makes the pipeline again when the handle or the version of the material changes, and packs the params again when the scene params or the render textures change.
 
-**Errors.** A sky that loads or failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material:
+**Errors.** A sky that is loading or that failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material:
 
 - A WGSL error gives the file, line and message of the composer diagnostics, for example `assets/shaders/space.wesl: in fn sky (line 4): ...`.
 - A param name that no shader of the material has gives the material file and the known names: `assets/materials/space-sky.mat: no shader of this material has a parameter "starDensty". Its parameters are planetDirection, starDensity`. The renderer checks the names of the file params and of the scene params.
@@ -868,14 +868,14 @@ fn sky(input: SkyInput) -> vec3<f32> {
 
 ### Sky light from the game sky
 
-`SkyLight` draws the six source faces of the sky light cube with the `fs_sky_light` pipeline of the game sky and its params at group 3. The diffuse and specular filters then run as for the gradient. A sky that loads or failed, and a desktop build with no shader composer, draw the gradient faces.
+`SkyLight` draws the six source faces of the sky light cube with the `fs_sky_light` pipeline of the game sky and its params at group 3. The diffuse and specular filters then run as for the gradient. A sky that is loading or that failed, and a desktop build with no shader composer, draw the gradient faces.
 
 - In this pass `light_pass` is true and `time` is 0, so a shader can leave out small details such as stars. The sun is the sun of the frame of the redraw.
 - `SkyKey` holds the three sky colours and, when the sky pipelines are ready, the material handle, its asset version, the scene params and the versions of the param images. The cubes draw again only when the key changes and `sky_light_intensity` is above 0. A change of time, sun or camera does not draw them again. A day cycle that shows the sun in its sky light must change a param when the sun moves far enough.
 - The scale stays the largest colour of the zenith and horizon plus the largest colour of the glow, at least 1. Full stores `Rgba16Float` and Standard stores `Rgba8Unorm`, so a game sky brighter than the scale clips in the sky light on Standard.
 - `sky_light_rotation` tilts the reflections of a game sky away from the visible sky. A game sky leaves it at 0.
 
-`tests/sky_light.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload and colour changes.
+`tests/sky_light_game.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload, a failed shader and colour changes. `tests/sky_light.rs` checks the gradient sky light.
 
 ### The 2D sky
 
