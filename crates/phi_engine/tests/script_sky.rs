@@ -21,7 +21,7 @@ fn start(component: &str) -> App {
     let scripts =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/script_sky/scripts/index.ts");
     let scene = json!({
-        "version": 21,
+        "version": 22,
         "entities": [{
             "name": "Rift",
             "transform3d": {
