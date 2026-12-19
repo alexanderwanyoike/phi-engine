@@ -89,11 +89,13 @@ fn rpc_request(
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
         }
-        _ => return Err(InvalidArguments),
+        _ if RPC_COMMANDS.contains(&cmd) => return Err(InvalidArguments),
+        _ => return Err(RpcRequestError::UnknownCommand(cmd.to_owned())),
     })
 }
 
-/// The commands of `phi rpc`, for the hint of an unknown command.
+/// The commands of `phi rpc`, for the hint of an unknown command. The match arms dispatch first,
+/// so a command that is not on this list still works.
 pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",

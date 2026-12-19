@@ -30,10 +30,11 @@ use phi_engine::{
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
-use rpc_args::{rpc_command, split_project, RPC_COMMANDS};
+use rpc_args::{rpc_command, split_project};
+use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use types_args::TypesArgs;
-use unknown_command::{unknown_command_line, unknown_name_line};
+use unknown_command::unknown_command_line;
 
 const USAGE: &str = "Phi Engine CLI\n\
      \n\
@@ -235,15 +236,13 @@ fn handle_rpc(args: &[String]) {
         print_usage();
         std::process::exit(1);
     };
-    if !RPC_COMMANDS.contains(&cmd) {
-        eprintln!("{}", unknown_name_line("rpc command", cmd, RPC_COMMANDS));
-        std::process::exit(1);
-    }
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
         rpc_command(cmd, &rest[1..]).unwrap_or_else(|error| {
             eprintln!("{error}");
-            print_usage();
+            if !matches!(error, RpcRequestError::UnknownCommand(_)) {
+                print_usage();
+            }
             std::process::exit(1);
         })
     });
