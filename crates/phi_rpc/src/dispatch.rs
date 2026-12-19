@@ -247,7 +247,7 @@ impl RpcDispatcher {
                     .get_resource::<PostProcessSettings>()
                     .copied()
                     .unwrap_or_default();
-                let environment = crate::environment_state::EnvironmentState::read(&app.world)?;
+                let environment = crate::environment_state::EnvironmentState::read(&app.world);
                 Ok(json!({
                     "frame": time.frame,
                     "elapsed_seconds": time.elapsed,

@@ -7,20 +7,32 @@ use serde::Serialize;
 pub(crate) struct EnvironmentState {
     #[serde(flatten)]
     lighting: Environment,
-    sky: SkyFile,
+    /// `None` when the live sky has no file form, and `sky_state` gives the error.
+    sky: Option<SkyFile>,
     sky_state: Option<SkyState>,
 }
 
 impl EnvironmentState {
-    pub(crate) fn read(world: &World) -> Result<Self, String> {
-        let sky = Sky::file_of(world).map_err(|error| error.to_string())?;
-        Ok(Self {
+    pub(crate) fn read(world: &World) -> Self {
+        let (sky, sky_state) = match Sky::file_of(world) {
+            Ok(sky) => {
+                let state = SkyState::of(&sky, world.get_resource());
+                (Some(sky), state)
+            }
+            Err(error) => (
+                None,
+                Some(SkyState::Failed {
+                    error: error.to_string(),
+                }),
+            ),
+        };
+        Self {
             lighting: world
                 .get_resource::<Environment>()
                 .copied()
                 .unwrap_or_default(),
-            sky_state: SkyState::of(&sky, world.get_resource()),
             sky,
-        })
+            sky_state,
+        }
     }
 }
