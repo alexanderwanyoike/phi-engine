@@ -350,7 +350,7 @@ fn environment_errors_name_the_field_or_effect_index() {
     }
 }
 
-const CLEAR: &str = r#"{ "r": 0.1, "g": 0.2, "b": 0.3, "a": 1.0 }"#;
+const CLEAR: &str = r#"{ "r": 0.5, "g": 0.25, "b": 0.125, "a": 1.0 }"#;
 
 #[test]
 fn a_version_21_main_2d_camera_gets_its_clear_colour_in_clear() {
