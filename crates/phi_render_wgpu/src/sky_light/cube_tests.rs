@@ -54,7 +54,7 @@ fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames
         let mut environment = Environment::default();
         let mut update = |environment: &Environment| {
             let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            sky.prepare(&queue, environment, &sun, None);
+            sky.prepare((&device, &queue), environment, &sun, None, None);
             let mut encoder = device.create_command_encoder(&Default::default());
             sky.update(&mut encoder);
             queue.submit([encoder.finish()]);

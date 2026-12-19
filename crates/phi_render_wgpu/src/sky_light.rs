@@ -1,16 +1,18 @@
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use phi_asset::Handle;
+use phi_asset::{Assets, Handle};
 use phi_core::{Color, Vec3};
 use phi_render::{MaterialShaderLayout, RenderLevel, SunDesc};
-use phi_scene::{Environment, GameMaterial, MaterialParams, TextureLink};
+use phi_scene::{CubeMap, Environment, GameMaterial, MaterialParams, SkyLightFile, TextureLink};
 use wgpu::util::DeviceExt;
 
 use crate::{fragment_uniform, sky_view::SkyView};
 
 mod cube;
+mod file_cubes;
 use cube::{last_mip, roughness_for_mip, CubeFace, FaceTarget, LightCube};
+use file_cubes::FileCubes;
 
 const SAMPLES: u32 = 64;
 
@@ -98,6 +100,11 @@ pub(crate) struct SkyLight {
     last_mip: u32,
     /// Set by `prepare` when the key changes, so `update` draws the sky that `prepare` saw.
     pending: Option<SourceSky>,
+    /// The cubes of the sky light file of the frame. They take the place of the drawn cubes.
+    file: Option<FileCubes>,
+    /// Changes when the cubes that `sample_entries` gives change, so that the bind groups that
+    /// hold them are made again.
+    binding_version: u32,
     #[cfg(test)]
     pub(super) generations: u32,
 }
@@ -213,6 +220,8 @@ impl SkyLight {
             key: None,
             last_mip,
             pending: None,
+            file: None,
+            binding_version: 0,
             #[cfg(test)]
             generations: 0,
         }
@@ -220,18 +229,29 @@ impl SkyLight {
 
     pub(crate) fn prepare(
         &mut self,
-        queue: &wgpu::Queue,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         environment: &Environment,
         sun: &SunDesc,
         game: Option<GameSkyLight<'_>>,
+        file: Option<(&SkyLightFile<Handle<CubeMap>>, &Assets<CubeMap>)>,
     ) -> [f32; 4] {
-        let key = SkyKey::new(environment, game.as_ref().map(|game| game.key));
-        let scale = key.scale();
         let intensity = if environment.sky_light_intensity.is_finite() {
             environment.sky_light_intensity.max(0.0)
         } else {
             0.0
         };
+        let rotation = environment.sky_light_rotation;
+        let (sin, cos) = if rotation.is_finite() {
+            rotation.sin_cos()
+        } else {
+            (0.0, 1.0)
+        };
+        self.prepare_file(device, queue, file);
+        if let Some(file) = &self.file {
+            return [intensity, sin, cos, file.last_mip as f32];
+        }
+        let key = SkyKey::new(environment, game.as_ref().map(|game| game.key));
+        let scale = key.scale();
         if intensity > 0.0 && self.key.as_ref() != Some(&key) {
             self.key = Some(key);
             self.pending = Some(game.map_or(SourceSky::Gradient, |game| {
@@ -248,24 +268,43 @@ impl SkyLight {
                 queue.write_buffer(buffer, 0, bytemuck::bytes_of(&view));
             }
         }
-        let rotation = environment.sky_light_rotation;
-        let (sin, cos) = if rotation.is_finite() {
-            rotation.sin_cos()
-        } else {
-            (0.0, 1.0)
-        };
         [intensity * scale, sin, cos, self.last_mip as f32]
     }
 
+    /// Uploads the cubes of a new sky light file. A file whose cubes have not loaded, or failed
+    /// to load, leaves the drawn cubes.
+    fn prepare_file(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        file: Option<(&SkyLightFile<Handle<CubeMap>>, &Assets<CubeMap>)>,
+    ) {
+        let key = file.and_then(|(file, cubes)| Some((FileCubes::key(file, cubes)?, cubes)));
+        if key.map(|(key, _)| key) == self.file.as_ref().map(|file| file.key) {
+            return;
+        }
+        self.file = key.and_then(|(key, cubes)| FileCubes::upload(device, queue, key, cubes));
+        self.binding_version = self.binding_version.wrapping_add(1);
+    }
+
+    /// Changes when `sample_entries` gives other cubes.
+    pub(crate) fn binding_version(&self) -> u32 {
+        self.binding_version
+    }
+
     pub(crate) fn sample_entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+        let (diffuse, specular) = match &self.file {
+            Some(file) => (&file.diffuse, &file.specular),
+            None => (&self.maps.diffuse.view, &self.maps.specular.view),
+        };
         [
             wgpu::BindGroupEntry {
                 binding: 2,
-                resource: wgpu::BindingResource::TextureView(&self.maps.diffuse.view),
+                resource: wgpu::BindingResource::TextureView(diffuse),
             },
             wgpu::BindGroupEntry {
                 binding: 3,
-                resource: wgpu::BindingResource::TextureView(&self.maps.specular.view),
+                resource: wgpu::BindingResource::TextureView(specular),
             },
             wgpu::BindGroupEntry {
                 binding: 4,

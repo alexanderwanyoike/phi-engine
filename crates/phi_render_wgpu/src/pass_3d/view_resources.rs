@@ -15,6 +15,8 @@ pub(super) struct ViewResources {
     pub(super) scene_bindings: SceneMeshBindings,
     pub(super) joints: JointBuffer,
     scene_buf: wgpu::Buffer,
+    /// The `SkyLight::binding_version` of the scene bindings.
+    sky_version: u32,
 }
 
 impl ViewResources {
@@ -45,6 +47,7 @@ impl ViewResources {
             scene_bindings,
             joints,
             scene_buf,
+            sky_version: sky.binding_version(),
         }
     }
 
@@ -63,7 +66,17 @@ impl ViewResources {
     ) -> bool {
         queue.write_buffer(&self.scene_buf, 0, bytemuck::bytes_of(uniform));
         let resized = self.joints.upload(device, queue, &batches.joints);
-        if resized {
+        if self.sky_version != sky.binding_version() {
+            self.scene_bindings = SceneMeshBindings::new(
+                device,
+                &self.scene_buf,
+                lights,
+                sky,
+                &self.joints,
+                self.scene_bindings.layouts.clone(),
+            );
+            self.sky_version = sky.binding_version();
+        } else if resized {
             self.scene_bindings.replace_skin_group(
                 device,
                 &self.scene_buf,
