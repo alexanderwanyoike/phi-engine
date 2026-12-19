@@ -399,7 +399,11 @@ fn a_version_22_main_2d_camera_with_a_clear_colour_is_an_unknown_field() {
     .unwrap_err()
     .to_string();
 
-    assert!(error.contains("unknown field `clear_color`"), "{error}");
+    assert_eq!(
+        error,
+        "camera2d.clear_color: unknown field `clear_color`, \
+         expected one of `position`, `half_height`, `clear`, `layers`"
+    );
 }
 
 /// A version 21 entity with a 2D texture camera, and a child with one more.
@@ -440,17 +444,20 @@ fn a_version_22_2d_texture_camera_with_a_clear_colour_is_an_unknown_field() {
     let prefab =
         serde_json::from_str::<PrefabDocument>(&format!(r#"{{ "version": 22, "root": {nodes} }}"#));
 
-    for error in [
+    let fields = "unknown field `clear_color`, \
+                  expected one of `target`, `order`, `active`, `half_height`, `clear`, `layers`";
+    assert_eq!(
         scene.err().map(|error| error.to_string()),
+        Some(format!(
+            "entities[0].texture_camera2d.clear_color: {fields}"
+        ))
+    );
+    assert_eq!(
         prefab.err().map(|error| error.to_string()),
-    ] {
-        assert!(
-            error
-                .as_deref()
-                .is_some_and(|error| error.contains("unknown field `clear_color`")),
-            "{error:?}"
-        );
-    }
+        Some(format!(
+            "root.texture_camera2d.clear_color: {fields} at line 1 column 69"
+        ))
+    );
 }
 
 #[test]
