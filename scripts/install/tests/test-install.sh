@@ -106,11 +106,15 @@ check grep -q 'Open a new terminal' "$work/out.txt"
 run_install
 check test "$(lines_in "$path_line" "$home/.zshrc")" = 1
 
-description='bash with no startup file gets the PATH line in .bashrc'
+# A macOS terminal starts a login shell, which does not read .bashrc. A new .bash_profile would
+# stop bash from reading an existing .profile.
+description='bash with no startup file gets the PATH line in .bashrc, or in .profile on macOS'
+if [ "$(uname -s)" = Darwin ]; then bash_config=.profile; else bash_config=.bashrc; fi
 use_shell /bin/bash
 run_install
 run_install
-check test "$(lines_in "$path_line" "$home/.bashrc")" = 1
+check test "$(lines_in "$path_line" "$home/$bash_config")" = 1
+check test "$(find "$home" -maxdepth 1 -type f | wc -l | tr -d ' ')" = 1
 
 description='bash gets the PATH line once in each startup file that exists'
 use_shell /usr/bin/bash
