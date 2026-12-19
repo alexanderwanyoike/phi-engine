@@ -23,6 +23,7 @@ mod material_states;
 mod mesh_gen;
 mod mesh_instance_desc;
 mod msaa;
+mod normal_map_warnings;
 mod particle_frame;
 mod pbr_neutral;
 mod point_light_desc;
