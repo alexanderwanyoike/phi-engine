@@ -2,6 +2,7 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
 use std::{
+    num::NonZeroUsize,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -147,7 +148,7 @@ fn a_bad_sky_shader_draws_the_gradient_and_gives_its_file_and_line() {
             .cloned();
         assert!(
             matches!(&state, Some(MaterialState::Failed(error))
-                if error.file.to_string() == SHADER && error.line.is_some()),
+                if error.file.to_string() == SHADER && error.line == NonZeroUsize::new(4)),
             "{level:?}: {state:?}"
         );
         world.insert_resource(Sky::default());
