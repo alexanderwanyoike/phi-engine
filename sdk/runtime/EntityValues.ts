@@ -256,6 +256,11 @@ export class EntityValues {
     this.read(m.visible);
     this.readTextureLink(m.baseColorTexture);
     this.readTextureLink(m.emissiveTexture);
+    this.readTextureLink(m.metallicRoughnessTexture);
+    this.readTextureLink(m.occlusionTexture);
+    this.read(m.occlusionStrength);
+    this.readTextureLink(m.normalTexture);
+    this.read(m.normalScale);
     this.read(m.textureMapping);
     this.read(m.unlit);
   }
