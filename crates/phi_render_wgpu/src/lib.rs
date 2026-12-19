@@ -49,6 +49,7 @@ mod skin_vertex;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod sky_hook_tests;
 mod sky_light;
+mod sky_view;
 mod soft_edges;
 mod sprite_batch;
 mod sprite_pass;

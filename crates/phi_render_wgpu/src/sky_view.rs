@@ -1,0 +1,59 @@
+use bytemuck::{Pod, Zeroable};
+use phi_core::Vec3;
+use phi_render::SunDesc;
+use phi_scene::Environment;
+
+/// The uniform of the sky template for one view or one face of the sky light cube.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub(crate) struct SkyView {
+    inverse_view_projection: [[f32; 4]; 4],
+    camera_position: [f32; 4],
+    face_direction: [f32; 4],
+    face_right: [f32; 4],
+    face_down: [f32; 4],
+    zenith: [f32; 4],
+    horizon: [f32; 4],
+    horizon_glow: [f32; 4],
+    sun_direction: [f32; 4],
+    sun_color: [f32; 4],
+    plane: [f32; 4],
+    time_scale: [f32; 4],
+}
+
+impl SkyView {
+    /// A face of the sky light cube. `scale` divides the colours, so Standard can keep them in
+    /// 8-bit channels.
+    pub(crate) fn face(
+        [direction, right, down]: [Vec3; 3],
+        environment: &Environment,
+        sun: &SunDesc,
+        scale: f32,
+    ) -> Self {
+        Self {
+            face_direction: direction.extend(0.0).to_array(),
+            face_right: right.extend(0.0).to_array(),
+            face_down: down.extend(0.0).to_array(),
+            time_scale: [0.0, scale, 0.0, 0.0],
+            ..Self::sky(environment, sun)
+        }
+    }
+
+    fn sky(environment: &Environment, sun: &SunDesc) -> Self {
+        let colour = |color: phi_core::Color| [color.r, color.g, color.b, 0.0];
+        let to_sun = -sun.direction.normalize_or_zero();
+        Self {
+            zenith: colour(environment.sky_zenith),
+            horizon: colour(environment.sky_horizon),
+            horizon_glow: colour(environment.sky_horizon_glow),
+            sun_direction: to_sun.extend(0.0).to_array(),
+            sun_color: [
+                sun.color.r * sun.intensity,
+                sun.color.g * sun.intensity,
+                sun.color.b * sun.intensity,
+                0.0,
+            ],
+            ..Self::zeroed()
+        }
+    }
+}

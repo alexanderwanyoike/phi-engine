@@ -68,7 +68,7 @@ impl Pass3D {
             mapped_at_creation: false,
         });
 
-        let sky_light = SkyLight::new(device, shaders.level, shaders.sky_cube_filter);
+        let sky_light = SkyLight::new(device, shaders.level, shaders.sky_cube_filter, shaders.sky);
         let main = ViewResources::new(
             device,
             &lights_buf,

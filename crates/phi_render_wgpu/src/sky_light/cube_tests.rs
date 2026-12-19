@@ -49,11 +49,12 @@ fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames
         )
         .unwrap();
         let shaders = EngineShaders::for_level(level).unwrap();
-        let mut sky = SkyLight::new(&device, level, shaders.sky_cube_filter);
+        let mut sky = SkyLight::new(&device, level, shaders.sky_cube_filter, shaders.sky);
+        let sun = phi_render::FrameDesc::extract(&phi_core::World::new()).sun;
         let mut environment = Environment::default();
         let mut update = |environment: &Environment| {
             let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            sky.prepare(&queue, environment);
+            sky.prepare(&queue, environment, &sun);
             let mut encoder = device.create_command_encoder(&Default::default());
             sky.update(&mut encoder);
             queue.submit([encoder.finish()]);
