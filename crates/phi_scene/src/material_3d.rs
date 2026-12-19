@@ -63,7 +63,11 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occlusion_texture: Option<T>,
     /// How much the occlusion map darkens, from 0 (none) to 1 (all of the map).
-    #[serde(default = "full_strength", skip_serializing_if = "is_full_strength")]
+    #[serde(
+        default = "full_strength",
+        deserialize_with = "deserialize_strength",
+        skip_serializing_if = "is_full_strength"
+    )]
     pub occlusion_strength: f32,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
@@ -105,6 +109,22 @@ pub(crate) fn check_cutoff(value: f32) -> Result<f32, InvalidAlphaCutoff> {
 
 fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
     check_cutoff(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("occlusion strength must be a number from 0 to 1, such as 0.8. It is {0}")]
+pub(crate) struct InvalidOcclusionStrength(f32);
+
+pub(crate) fn check_strength(value: f32) -> Result<f32, InvalidOcclusionStrength> {
+    if (0.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        Err(InvalidOcclusionStrength(value))
+    }
+}
+
+fn deserialize_strength<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    check_strength(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
 /// A live material with typed texture links.
