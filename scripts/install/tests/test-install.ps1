@@ -92,12 +92,22 @@ try {
     $cargoBin = Join-Path $work '.cargo\bin'
     New-Item -ItemType Directory -Path $cargoBin | Out-Null
     Copy-Item -LiteralPath (Join-Path $build 'phi.exe') -Destination $cargoBin
+    $cargoPhi = Join-Path $cargoBin 'phi.exe'
     $status = Invoke-Install -PathStart "$cargoBin;"
-    Test-Check 'the installer warns, with the path and the fix, when a cargo phi comes first on Path' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $(Join-Path $cargoBin 'phi.exe') (phi 0.0.0-test), not the new $phi.") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'cargo uninstall phi_cli'))
+    Test-Check 'with the folder in the user Path, the installer says that only this terminal runs the cargo phi' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "phi install: This terminal still runs $cargoPhi. A new terminal runs the new phi.") -and -not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'warning'))
+    $status = Invoke-Install -PathStart "$cargoBin;$installDir;"
+    Test-Check 'the installer warns when its folder is already on the Path after a cargo phi' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $cargoPhi (phi 0.0.0-test), not the new $phi.") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'cargo uninstall phi_cli'))
     $status = Invoke-Install -PathStart "$installDir;$cargoBin;"
     Test-Check 'the installer gives no warning when the new phi comes first on Path' ($status -eq 0 -and -not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'warning'))
 
     Restore-UserPath $savedUserPath $savedUserPathKind
+    $status = Invoke-Install -NoModifyPath -PathStart "$cargoBin;"
+    Test-Check 'with PHI_NO_MODIFY_PATH, the installer warns, with the path and the fix, when a cargo phi comes first' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $cargoPhi (phi 0.0.0-test), not the new $phi.") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'cargo uninstall phi_cli'))
+    $otherBin = Join-Path $work 'other'
+    New-Item -ItemType Directory -Path $otherBin | Out-Null
+    Copy-Item -LiteralPath (Join-Path $build 'phi.exe') -Destination $otherBin
+    $status = Invoke-Install -NoModifyPath -PathStart "$otherBin;"
+    Test-Check 'the installer warns with the path and the fix for another phi on Path' ($status -eq 0 -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "warning: phi in this terminal is $(Join-Path $otherBin 'phi.exe')") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "Remove the old phi, or put $installDir first on the Path."))
     $status = Invoke-Install -NoModifyPath
     Test-Check 'PHI_NO_MODIFY_PATH leaves the user Path and shows the command' ($status -eq 0 -and (Get-UserPath) -eq $savedUserPath -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "SetEnvironmentVariable('Path', '$installDir;'"))
 
