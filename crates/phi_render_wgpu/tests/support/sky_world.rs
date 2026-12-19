@@ -22,6 +22,18 @@ pub fn world(shader: &str, file_params: Value, params: Value) -> World {
 }
 
 pub fn world_from(reader: MemoryReader, shader: &str, file_params: Value, params: Value) -> World {
+    let mut world = sky_world(reader, shader, file_params, params);
+    let cube = world.spawn();
+    world.insert_component(cube, Transform3D::from_xyz(0.0, -500.0, 0.0));
+    world.insert_component(
+        cube,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
+    );
+    world
+}
+
+/// A world with only the sky material of `shader`, so a frame of it has no 3D scene.
+pub fn sky_world(reader: MemoryReader, shader: &str, file_params: Value, params: Value) -> World {
     reader
         .insert(
             MATERIAL,
@@ -47,12 +59,6 @@ pub fn world_from(reader: MemoryReader, shader: &str, file_params: Value, params
         serde_json::from_value(json!({ "sky": { "material": MATERIAL, "params": params } }))
             .unwrap();
     apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap();
-    let cube = world.spawn();
-    world.insert_component(cube, Transform3D::from_xyz(0.0, -500.0, 0.0));
-    world.insert_component(
-        cube,
-        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
-    );
     world
 }
 
