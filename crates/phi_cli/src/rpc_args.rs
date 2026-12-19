@@ -89,9 +89,42 @@ fn rpc_request(
             let count: u32 = arg.and_then(|s| s.parse().ok()).unwrap_or(1);
             ("playtest.step", json!({ "count": count }))
         }
-        _ => return Err(InvalidArguments),
+        _ if RPC_COMMANDS.contains(&cmd) => return Err(InvalidArguments),
+        _ => return Err(RpcRequestError::UnknownCommand(cmd.to_owned())),
     })
 }
+
+/// The commands of `phi rpc`, for the hint of an unknown command. The match arms dispatch first,
+/// so a command that is not on this list still works.
+pub(crate) const RPC_COMMANDS: &[&str] = &[
+    "state",
+    "list",
+    "export",
+    "bloom",
+    "saturation",
+    "fog",
+    "vsync",
+    "window-mode",
+    "render-stats",
+    "render-textures",
+    "graphics",
+    "set-graphics",
+    "render-level",
+    "frame-limit",
+    "step",
+    "play-clip",
+    "clip-state",
+    "set-layer",
+    "stop-layer",
+    "particles-set",
+    "particles-clear",
+    "particles-emitter",
+    "particles-burst",
+    "particles-state",
+    "effects",
+    "capture",
+    "mcp-bridge",
+];
 
 pub(crate) fn rpc_command(
     command: &str,
