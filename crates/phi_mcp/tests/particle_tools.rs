@@ -40,6 +40,7 @@ fn particle_tool_schemas_accept_only_the_documented_fields() {
                 "tint",
                 "seed",
                 "despawn_when_done",
+                "reset",
             ],
         ),
         (

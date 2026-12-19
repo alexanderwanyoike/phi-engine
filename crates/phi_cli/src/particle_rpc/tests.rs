@@ -31,6 +31,10 @@ fn particle_cli_sends_the_exact_rpc_fields() {
         ("particles.set", json!({ "id": 12, "playing": true }))
     );
     assert_eq!(
+        request("particles-set", &["12", "--reset"]).ok(),
+        Some(("particles.set", json!({ "id": 12, "reset": true })))
+    );
+    assert_eq!(
         request("particles-clear", &["12"]).unwrap(),
         ("particles.clear", json!({ "id": 12 }))
     );
