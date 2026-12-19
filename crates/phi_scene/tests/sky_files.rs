@@ -115,7 +115,7 @@ fn a_mesh_that_names_a_sky_material_gives_expected_mesh_with_its_path() {
     );
     assert!(
         message.contains(&format!(
-            r#"{SKY} is not a mesh material. A mesh needs a material with "kind": "mesh""#
+            r#"{SKY} is a sky material. A mesh needs a material with "kind": "mesh"."#
         )),
         "{message}"
     );
@@ -171,7 +171,7 @@ fn a_mesh_material_as_the_sky_gives_an_error_with_its_path() {
     let error = error.to_string();
     assert!(
         error.contains(&format!(
-            r#"environment.sky: {STONE} is not a sky material. The sky needs a material with "kind": "sky""#
+            r#"environment.sky: {STONE} is a mesh material. The sky needs a material with "kind": "sky"."#
         )),
         "{error}"
     );
@@ -218,7 +218,7 @@ fn a_sky_material_as_a_screen_effect_gives_expected_screen_with_its_path() {
     );
     assert!(
         message.contains(&format!(
-            r#"{SKY} is not a screen material. A screen effect needs a material with "kind": "screen""#
+            r#"{SKY} is a sky material. A screen effect needs a material with "kind": "screen"."#
         )),
         "{message}"
     );
