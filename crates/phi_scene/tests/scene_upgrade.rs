@@ -376,6 +376,22 @@ fn a_version_21_main_2d_camera_gets_its_clear_colour_in_clear() {
 }
 
 #[test]
+fn a_version_22_main_2d_camera_needs_clear_as_it_needed_clear_color() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{ "version": 22, "camera2d": { "position": [0.0, 0.0], "half_height": 8.0 } }"#,
+    )
+    .err()
+    .map(|error| error.to_string());
+
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|error| error.contains("missing field `clear`")),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn a_version_22_main_2d_camera_with_a_clear_colour_is_an_unknown_field() {
     let error = serde_json::from_str::<SceneDocument>(&format!(
         r#"{{ "version": 22, "camera2d": {{ "position": [0.0, 0.0], "half_height": 8.0, "clear_color": {CLEAR} }} }}"#
