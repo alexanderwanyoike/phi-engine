@@ -313,16 +313,25 @@ pub enum SceneError {
     PreparedEffectMismatch(String),
     #[error("{0}: a material with alpha mode blend cannot have passes")]
     BlendedMaterialPasses(String),
-    #[error("{0} is not a mesh material. A mesh needs a material with \"kind\": \"mesh\"")]
-    ExpectedMesh(String),
+    #[error("{path} is not a mesh material. A mesh needs a material with \"kind\": \"mesh\"")]
+    ExpectedMesh {
+        path: String,
+        kind: crate::MaterialKind,
+    },
     #[error(
-        "{0} is not a screen material. A screen effect needs a material with \"kind\": \"screen\""
+        "{path} is not a screen material. A screen effect needs a material with \"kind\": \"screen\""
     )]
-    ExpectedScreen(String),
+    ExpectedScreen {
+        path: String,
+        kind: crate::MaterialKind,
+    },
     #[error(
-        "environment.sky: {0} is not a sky material. The sky needs a material with \"kind\": \"sky\""
+        "environment.sky: {path} is not a sky material. The sky needs a material with \"kind\": \"sky\""
     )]
-    ExpectedSky(String),
+    ExpectedSky {
+        path: String,
+        kind: crate::MaterialKind,
+    },
     #[error(transparent)]
     MeshAsset(#[from] phi_asset::AssetPathError),
     #[error("entity {0} does not exist or was despawned")]

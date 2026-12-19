@@ -176,7 +176,7 @@ pub(crate) fn check_mesh_material(
     };
     material.require_kind(
         |kind| kind == crate::MaterialKind::Mesh,
-        SceneError::ExpectedMesh,
+        |path, kind| SceneError::ExpectedMesh { path, kind },
     )?;
     if blended && !material.passes().is_empty() {
         return Err(SceneError::BlendedMaterialPasses(

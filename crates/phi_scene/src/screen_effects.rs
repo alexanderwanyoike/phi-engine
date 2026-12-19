@@ -106,7 +106,7 @@ impl ScreenEffects {
                 if let Some(material) = GameMaterial::ready(server, &assets, handle)? {
                     material.require_kind(
                         |kind| matches!(kind, crate::MaterialKind::Screen(_)),
-                        SceneError::ExpectedScreen,
+                        |path, kind| SceneError::ExpectedScreen { path, kind },
                     )?;
                 }
             }

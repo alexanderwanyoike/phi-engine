@@ -110,7 +110,7 @@ fn a_mesh_that_names_a_sky_material_gives_expected_mesh_with_its_path() {
     let error = load_scene_into_world(&mut app.world, &scene).unwrap_err();
     let message = error.to_string();
     assert!(
-        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedMesh(path)) if path == SKY),
+        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedMesh { path, .. }) if path == SKY),
         "{message}"
     );
     assert!(
@@ -165,7 +165,7 @@ fn a_mesh_material_as_the_sky_gives_an_error_with_its_path() {
     let old = app.world.spawn();
     let error = load_scene_into_world(&mut app.world, &scene).unwrap_err();
     assert!(
-        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedSky(path)) if path == STONE),
+        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedSky { path, .. }) if path == STONE),
         "{error}"
     );
     let error = error.to_string();
@@ -213,7 +213,7 @@ fn a_sky_material_as_a_screen_effect_gives_expected_screen_with_its_path() {
     let error = load_scene_into_world(&mut app.world, &scene).unwrap_err();
     let message = error.to_string();
     assert!(
-        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedScreen(path)) if path == SKY),
+        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedScreen { path, .. }) if path == SKY),
         "{message}"
     );
     assert!(
