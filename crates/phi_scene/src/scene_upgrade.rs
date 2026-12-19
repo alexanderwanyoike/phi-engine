@@ -7,7 +7,7 @@ use crate::Environment;
 pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 21;
+pub(crate) const SCENE_VERSION: u32 = 22;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -101,7 +101,24 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 21 {
         scene.insert("version".to_owned(), Value::from(21_u32));
     }
+    if version < 22 {
+        version_21_to_22(scene);
+    }
     Ok(())
+}
+
+/// Version 22 gives 2D cameras the `clear` field of 3D cameras in place of `clear_color`.
+fn version_21_to_22(scene: &mut Map<String, Value>) {
+    if let Some(Value::Object(camera)) = scene.get_mut("camera2d") {
+        clear_color_to_clear(camera);
+    }
+    scene.insert("version".to_owned(), Value::from(22_u32));
+}
+
+fn clear_color_to_clear(camera: &mut Map<String, Value>) {
+    if let Some(color) = camera.remove("clear_color") {
+        camera.insert("clear".to_owned(), serde_json::json!({ "color": color }));
+    }
 }
 
 fn check_legacy_physics(scene: &Map<String, Value>) -> Result<(), String> {

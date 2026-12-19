@@ -42,7 +42,7 @@ fn half_height() -> f32 {
 }
 
 fn clear_color() -> Color {
-    Camera2D::default().clear_color
+    Color::DEEP_VOID
 }
 
 impl<T, L> TextureCamera2D<T, L> {

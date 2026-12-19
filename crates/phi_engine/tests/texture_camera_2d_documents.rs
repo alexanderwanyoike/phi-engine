@@ -55,7 +55,7 @@ fn scene_and_prefab_2d_texture_cameras_keep_their_named_fields() {
     assert_eq!(cameras[2]["half_height"], 12.0);
     assert_eq!(
         cameras[2]["clear_color"],
-        serde_json::to_value(phi_scene::Camera2D::default().clear_color).unwrap()
+        serde_json::to_value(phi_scene::Camera2D::default().clear).unwrap()["color"]
     );
     assert!(cameras[2].get("layers").is_none());
 }

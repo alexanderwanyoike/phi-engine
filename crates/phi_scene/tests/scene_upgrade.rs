@@ -225,7 +225,10 @@ fn assert_legacy_grid_is_removed(enabled: bool) {
         serde_json::json!([2.0, 3.0])
     );
     assert_eq!(scene.camera2d.half_height, 8.0);
-    assert_eq!(scene.camera2d.clear_color, Color::rgb(0.1, 0.2, 0.3));
+    assert_eq!(
+        scene.camera2d.clear,
+        phi_scene::CameraClear::Color(Color::rgb(0.1, 0.2, 0.3))
+    );
 }
 
 #[test]

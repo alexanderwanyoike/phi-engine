@@ -8,7 +8,7 @@ import type { ViewLayerSelection } from '../render/ViewLayerSelection';
 interface Camera2DWire {
   position: [number, number];
   half_height: number;
-  clear_color: Pick<Color, 'r' | 'g' | 'b' | 'a'>;
+  clear: 'sky' | { color: Pick<Color, 'r' | 'g' | 'b' | 'a'> };
   layers?: ViewLayerSelection;
 }
 
@@ -35,11 +35,14 @@ function frozenLayers(layers: ViewLayerSelection | undefined): ViewLayerSelectio
 }
 
 export function main2DFromWire(wire: Camera2DWire): MainCamera2D {
-  const { r, g, b, a } = wire.clear_color;
+  const { clear } = wire;
   return Object.freeze({
     position: Object.freeze(new Vector2(...wire.position)),
     halfHeight: wire.half_height,
-    clearColor: Object.freeze(new Color(r, g, b, a)),
+    clear:
+      clear === 'sky'
+        ? clear
+        : Object.freeze(new Color(clear.color.r, clear.color.g, clear.color.b, clear.color.a)),
     layers: frozenLayers(wire.layers),
   });
 }

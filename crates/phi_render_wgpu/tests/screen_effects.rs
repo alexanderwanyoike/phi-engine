@@ -73,7 +73,7 @@ fn effects_run_in_stage_and_list_order_and_release_the_direct_path() {
         ],
         false,
     );
-    frame.camera_2d.clear_color = Color::BLACK;
+    frame.camera_2d.clear = phi_scene::CameraClear::Color(Color::BLACK);
     let mut plain = frame.clone();
     plain.screen_effects.clear();
     for level in [RenderLevel::Full, RenderLevel::Standard] {

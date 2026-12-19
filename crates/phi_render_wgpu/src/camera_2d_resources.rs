@@ -61,7 +61,7 @@ impl Camera2DResources {
             bytemuck::bytes_of(&Camera2DUniform {
                 view_pos: camera.position.to_array(),
                 half_size: [camera.half_height * aspect, camera.half_height],
-                clear_color: camera.clear_color.to_array(),
+                clear_color: camera.clear_color().to_array(),
             }),
         );
     }

@@ -7,7 +7,7 @@ use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     let entity = world.spawn();
@@ -44,7 +44,7 @@ fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
 fn an_empty_scene_draws_only_the_black_background() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     let mut frame = FrameDesc::extract(&world);
@@ -66,7 +66,7 @@ fn an_empty_scene_draws_only_the_black_background() {
 fn the_bloom_halo_falls_off_at_the_full_output_scale() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         half_height: 8.0,
         ..Default::default()
     });

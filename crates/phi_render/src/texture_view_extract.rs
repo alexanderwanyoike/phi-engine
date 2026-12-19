@@ -110,7 +110,7 @@ fn camera_2d(
     Ok(ViewCamera::TwoD(Camera2DDesc {
         position,
         half_height: camera.half_height,
-        clear_color: camera.clear_color,
+        clear: phi_scene::CameraClear::Color(camera.clear_color),
         layer_mask: camera.layers,
     }))
 }
