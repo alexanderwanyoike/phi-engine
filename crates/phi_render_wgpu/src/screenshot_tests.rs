@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
 use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
@@ -193,6 +193,37 @@ fn compare(level: &str, scene: &str, pixels: Vec<u8>, failures: &mut Vec<String>
         }
     };
     compare_images(&file, &actual, &reference, failures);
+}
+
+fn reference_path(root: &Path, file: &str, _platform: Option<&str>) -> PathBuf {
+    root.join(file)
+}
+
+fn reference_folder_with_macos_file(test: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("phi-{test}-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("macos")).expect("platform folder");
+    std::fs::write(root.join("macos/standard-a.png"), []).expect("platform file");
+    root
+}
+
+#[test]
+fn a_platform_reference_replaces_the_shared_reference() {
+    let root = reference_folder_with_macos_file("platform-reference");
+    let path = reference_path(&root, "standard-a.png", Some("macos"));
+    std::fs::remove_dir_all(&root).expect("remove temp folder");
+
+    assert_eq!(path, root.join("macos/standard-a.png"));
+}
+
+#[test]
+fn the_shared_reference_is_used_without_a_platform_file() {
+    let root = reference_folder_with_macos_file("shared-reference");
+    let other_file = reference_path(&root, "standard-b.png", Some("macos"));
+    let no_platform = reference_path(&root, "standard-a.png", None);
+    std::fs::remove_dir_all(&root).expect("remove temp folder");
+
+    assert_eq!(other_file, root.join("standard-b.png"));
+    assert_eq!(no_platform, root.join("standard-a.png"));
 }
 
 fn compare_images(
