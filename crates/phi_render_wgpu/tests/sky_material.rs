@@ -5,11 +5,11 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::{Color, Transform3D, Vec3, World};
-use phi_render::{FrameDesc, RenderLevel};
+use phi_render::{FrameDesc, MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
     apply_scene_command, Camera3D, GameMaterialLoader, Material3D, Mesh3D, MeshShape3D,
-    PostProcessSettings, SceneCommand,
+    PostProcessSettings, SceneCommand, Sky,
 };
 use serde_json::{json, Value};
 
@@ -17,6 +17,7 @@ const MATERIAL: &str = "assets/materials/test-sky.mat";
 const SHADER: &str = "assets/shaders/test-sky.wesl";
 const RAY_SKY: &str = include_str!("fixtures/skies/ray.wesl");
 const TINT_SKY: &str = include_str!("fixtures/skies/tint.wesl");
+const TYPE_ERROR_SKY: &str = include_str!("fixtures/skies/type-error.wesl");
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 48;
 const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
@@ -119,6 +120,35 @@ fn scene_params_change_the_colour_of_the_sky() {
         assert!(
             b > r.saturating_add(100),
             "{level:?}: scene params gave {r}, {b}"
+        );
+    }
+}
+
+#[test]
+fn a_bad_sky_shader_draws_the_gradient_and_gives_its_file_and_line() {
+    let mut world = world(TYPE_ERROR_SKY, json!({}), json!({}));
+    look(&mut world, Vec3::ZERO, Vec3::Z);
+    let sky = world.get_resource::<Sky>().unwrap().clone();
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+
+        let pixels = render(&mut renderer, &world);
+
+        let state = renderer
+            .material_states()
+            .get(&AssetPath::new(MATERIAL).unwrap())
+            .cloned();
+        assert!(
+            matches!(&state, Some(MaterialState::Failed(error))
+                if error.file.to_string() == SHADER && error.line.is_some()),
+            "{level:?}: {state:?}"
+        );
+        world.insert_resource(Sky::default());
+        let gradient = render(&mut renderer, &world);
+        world.insert_resource(sky.clone());
+        assert!(
+            pixels == gradient,
+            "{level:?}: a bad sky did not draw the gradient"
         );
     }
 }
