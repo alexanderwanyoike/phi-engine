@@ -116,6 +116,12 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "clip-state",
     "set-layer",
     "stop-layer",
+    "particles-set",
+    "particles-clear",
+    "particles-emitter",
+    "particles-burst",
+    "particles-state",
+    "effects",
     "capture",
     "mcp-bridge",
 ];
