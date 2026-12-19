@@ -1,11 +1,9 @@
-import { Color } from '../math/Color';
 import { Vector3 } from '../math/Vector3';
 import { TextureCamera2D } from '../render/TextureCamera2D';
 import { TextureCamera3D } from '../render/TextureCamera3D';
 import type { RenderTextureName } from '../render/RenderTextureName';
 import type { ViewLayerSelection } from '../render/ViewLayerSelection';
-
-type ColorWire = Pick<Color, 'r' | 'g' | 'b' | 'a'>;
+import { clearFromWire, clearToWire, type ClearWire } from './ClearWire';
 
 interface CameraFields {
   target: RenderTextureName;
@@ -16,14 +14,14 @@ interface CameraFields {
 
 export interface TextureCamera2DWire extends CameraFields {
   half_height: number;
-  clear_color: ColorWire;
+  clear: ClearWire;
 }
 
 export interface TextureCamera3DWire extends CameraFields {
   fov_y_degrees: number;
   near: number;
   far: number;
-  clear: 'sky' | { color: ColorWire };
+  clear: ClearWire;
   clip_plane?: { point: [number, number, number]; normal: [number, number, number] } | null;
 }
 
@@ -40,19 +38,15 @@ function fieldsFromWire(wire: CameraFields): CameraFields {
   return { target: wire.target, order: wire.order, active: wire.active, layers: wire.layers };
 }
 
-function colorFromWire(color: ColorWire): Color {
-  return new Color(color.r, color.g, color.b, color.a);
-}
-
 export function textureCamera2dToWire(camera: TextureCamera2D): TextureCamera2DWire {
-  return { ...fields(camera), half_height: camera.halfHeight, clear_color: camera.clearColor };
+  return { ...fields(camera), half_height: camera.halfHeight, clear: clearToWire(camera.clear) };
 }
 
 export function textureCamera2dFromWire(wire: TextureCamera2DWire): TextureCamera2D {
   return new TextureCamera2D({
     ...fieldsFromWire(wire),
     halfHeight: wire.half_height,
-    clearColor: colorFromWire(wire.clear_color),
+    clear: clearFromWire(wire.clear),
   });
 }
 
@@ -63,7 +57,7 @@ export function textureCamera3dToWire(camera: TextureCamera3D): TextureCamera3DW
     fov_y_degrees: camera.fovDegrees,
     near: camera.near,
     far: camera.far,
-    clear: clear === 'sky' ? clear : { color: clear },
+    clear: clearToWire(clear),
     clip_plane: clipPlane
       ? { point: clipPlane.point.toArray(), normal: clipPlane.normal.toArray() }
       : null,
@@ -74,7 +68,7 @@ export function textureCamera3dFromWire(wire: TextureCamera3DWire): TextureCamer
   return new TextureCamera3D({
     ...fieldsFromWire(wire),
     fovDegrees: wire.fov_y_degrees,
-    clear: wire.clear === 'sky' ? wire.clear : colorFromWire(wire.clear.color),
+    clear: clearFromWire(wire.clear),
     clipPlane: wire.clip_plane
       ? {
           point: new Vector3(...wire.clip_plane.point),

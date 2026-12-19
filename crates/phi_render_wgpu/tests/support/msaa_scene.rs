@@ -15,7 +15,7 @@ pub fn frame(msaa: Msaa) -> FrameDesc {
     });
     world.insert_resource(Camera2D {
         half_height: 3.0,
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     world.insert_resource(DirectionalLight {

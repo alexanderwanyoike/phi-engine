@@ -32,7 +32,7 @@ fn capture_saves_the_named_texture_after_the_scene_tone_map() {
         app.world.insert_component(
             camera,
             TextureCamera2D {
-                clear_color: Color::rgb(0.25, 0.5, 2.0),
+                clear: phi_scene::CameraClear::Color(Color::rgb(0.25, 0.5, 2.0)),
                 ..TextureCamera2D::new(target)
             },
         );

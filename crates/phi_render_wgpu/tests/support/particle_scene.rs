@@ -87,7 +87,7 @@ impl ParticleScene {
             .add_plugin(ParticlesPlugin);
         app.world.insert_resource(Camera2D {
             half_height: 3.0,
-            clear_color: Color::rgb(0.01, 0.01, 0.03),
+            clear: phi_scene::CameraClear::Color(Color::rgb(0.01, 0.01, 0.03)),
             ..Default::default()
         });
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
@@ -173,7 +173,7 @@ impl ParticleScene {
             entity,
             TextureCamera2D {
                 half_height: 1.5,
-                clear_color: Color::BLACK,
+                clear: phi_scene::CameraClear::Color(Color::BLACK),
                 layers: portal_mask,
                 ..TextureCamera2D::new(target)
             },

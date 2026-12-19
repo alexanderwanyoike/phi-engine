@@ -1,5 +1,5 @@
 import type { CameraClear } from './CameraClear';
-import { cameraColor, cameraFov, cameraVector, positiveCameraNumber } from './CameraValues';
+import { cameraClear, cameraFov, cameraVector, positiveCameraNumber } from './CameraValues';
 import type { ClipPlane } from './ClipPlane';
 import type { RenderTextureName } from './RenderTextureName';
 import { TextureCameraState } from './TextureCameraState';
@@ -25,10 +25,6 @@ function checkFar(far: number, near: number): number {
     );
   }
   return far;
-}
-
-function checkClear(value: CameraClear): CameraClear {
-  return value === 'sky' ? value : cameraColor('TextureCamera3D.clear', value);
 }
 
 function checkPlane(plane: ClipPlane | null): ClipPlane | null {
@@ -89,7 +85,10 @@ export class TextureCamera3D {
         ? checkNear(near, far)
         : positiveCameraNumber('TextureCamera3D.near', near, 0.1);
     this.farDistance = checkFar(far, this.nearDistance);
-    this.clearValue = checkClear(init.clear === undefined ? 'sky' : init.clear);
+    this.clearValue = cameraClear(
+      'TextureCamera3D.clear',
+      init.clear === undefined ? 'sky' : init.clear,
+    );
     this.plane = checkPlane(init.clipPlane ?? null);
   }
 
@@ -154,7 +153,7 @@ export class TextureCamera3D {
   }
 
   set clear(value: CameraClear) {
-    this.clearValue = checkClear(value);
+    this.clearValue = cameraClear('TextureCamera3D.clear', value);
   }
 
   get clipPlane(): ClipPlane | null {

@@ -6,7 +6,7 @@ pub fn color_scene(tonemap: Tonemap, bloom_enabled: bool) -> FrameDesc {
     let mut world = World::new();
     world.insert_resource(Camera2D {
         half_height: 4.0,
-        clear_color: Color::rgb(0.08, 0.09, 0.1),
+        clear: phi_scene::CameraClear::Color(Color::rgb(0.08, 0.09, 0.1)),
         ..Default::default()
     });
     world.insert_resource(PostProcessSettings {

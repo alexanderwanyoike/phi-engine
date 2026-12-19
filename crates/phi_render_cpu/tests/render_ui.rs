@@ -13,7 +13,7 @@ use phi_ui::{
 fn unavailable_text_leaves_other_interface_elements_visible() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     let mut frame = FrameDesc::extract(&world);

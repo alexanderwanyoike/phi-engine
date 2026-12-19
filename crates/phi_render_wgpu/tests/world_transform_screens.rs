@@ -35,7 +35,7 @@ fn scene_2d() -> (FrameDesc, FrameDesc) {
     for world in [&mut tree, &mut flat] {
         world.insert_resource(Camera2D {
             half_height: 5.0,
-            clear_color: Color::rgb(0.035, 0.05, 0.07),
+            clear: phi_scene::CameraClear::Color(Color::rgb(0.035, 0.05, 0.07)),
             ..Default::default()
         });
         world.insert_resource(PostProcessSettings {

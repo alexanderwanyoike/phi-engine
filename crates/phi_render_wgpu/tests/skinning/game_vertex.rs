@@ -128,7 +128,7 @@ fn vertex(input: Vertex) -> Vertex {
         assert!(different_pixels(&stationary, &displaced, 12) > 100);
         for (clear, expected) in [(Color::WHITE, &stationary), (Color::BLACK, &displaced)] {
             let mut camera = game.camera_2d;
-            camera.clear_color = clear;
+            camera.clear = phi_scene::CameraClear::Color(clear);
             game.views[0].camera = ViewCamera::TwoD(camera);
             let actual = renderer.render_to_rgba8(&game, None).unwrap();
             let difference = different_pixels(expected, &actual, 12);

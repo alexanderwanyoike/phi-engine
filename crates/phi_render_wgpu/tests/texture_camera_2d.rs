@@ -22,7 +22,7 @@ fn world() -> (World, RenderTextureId, RenderTextureId) {
     world.insert_resource(textures);
     let names = ViewLayerNames::new(vec!["display".to_owned()]).unwrap();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         half_height: 2.0,
         layers: names
             .mask(&ViewLayerSelection::Names(vec!["display".to_owned()]))
@@ -61,7 +61,7 @@ fn camera(
         camera,
         TextureCamera2D {
             half_height: 2.0,
-            clear_color: Color::rgb(0.0, 0.0, 0.4),
+            clear: phi_scene::CameraClear::Color(Color::rgb(0.0, 0.0, 0.4)),
             layers: layer_mask,
             order,
             ..TextureCamera2D::new(target)
