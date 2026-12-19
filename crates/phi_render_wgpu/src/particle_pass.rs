@@ -284,7 +284,8 @@ impl ParticlePass {
     /// has no frame depth with MSAA.
     pub(crate) fn warn_hard_edges(&mut self, soft_effects: &[phi_asset::AssetPath]) {
         for path in soft_effects {
-            if self.warned.insert(path.clone()) {
+            if !self.warned.contains(path) {
+                self.warned.insert(path.clone());
                 tracing::warn!(
                     "{path} has soft edges, but Standard has no frame depth with MSAA. Use FXAA \
                      on Standard."
