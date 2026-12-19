@@ -4,7 +4,7 @@ mod skinned_mesh;
 use phi_core::{Name, Quat, Transform3D, Vec3};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::Camera3D;
+use phi_scene::{Camera3D, DirectionalLight, ModelInstance};
 use serde_json::{json, Value};
 
 use super::{glb, material_maps, model_world, HEIGHT, WIDTH};
@@ -114,5 +114,62 @@ fn full_and_standard_draw_a_textured_skin_in_a_non_rest_pose() {
                 .unwrap();
             }
         }
+    }
+}
+
+#[test]
+fn a_normal_map_on_a_skin_turns_with_the_bones_on_full_and_standard() {
+    // The ridge leans to smaller u on the left half of the strip and to larger u on the right.
+    let bytes = skin_with_image(
+        json!({
+            "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8},
+            "normalTexture": {"index": 0}
+        }),
+        [51, 128, 230, 255, 204, 128, 230, 255],
+    );
+    let mut world = model_world(bytes);
+    super::pbr_maps::light(&mut world, 0.0, 0.05);
+    // A quarter turn about Z lays the strip along -x. Its u direction then points up, so the
+    // half at larger u is the top half. The instance transform of a skin is the identity, so only
+    // the joint matrices can turn the tangent.
+    let root = world
+        .query::<ModelInstance>()
+        .first()
+        .map(|(entity, _)| *entity)
+        .unwrap();
+    world
+        .get_component_mut::<Transform3D>(root)
+        .unwrap()
+        .rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    // The strip is 4 units from a camera with a 50 degree field of view, so 1 unit is 48 pixels.
+    // Its middle row is at x = -1, and u = 0.25 and 0.75 are at y = -0.25 and 0.25.
+    let pixel = |pixels: &[u8], up: i32| -> i32 {
+        let x = WIDTH as i32 / 2 - 48;
+        let y = HEIGHT as i32 / 2 - up * 12;
+        let start = ((y * WIDTH as i32 + x) * 4) as usize;
+        pixels[start..start + 3]
+            .iter()
+            .map(|&value| i32::from(value))
+            .sum()
+    };
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut top_minus_bottom = |down: f32| {
+            world.insert_resource(DirectionalLight {
+                direction: Vec3::new(0.0, down, -1.0).normalize(),
+                intensity: 1.0,
+                ..Default::default()
+            });
+            let frame = FrameDesc::extract(&world);
+            assert!(frame.meshes[0].skin.is_some());
+            let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+            pixel(&pixels, 1) - pixel(&pixels, -1)
+        };
+        let sun_above = top_minus_bottom(-1.0);
+        let sun_below = top_minus_bottom(1.0);
+        assert!(
+            sun_above > 60 && sun_below < -60,
+            "{level:?}: the ridge on the turned skin does not face up and down: {sun_above}, {sun_below}"
+        );
     }
 }
