@@ -5,10 +5,12 @@ use std::path::Path;
 
 use phi_engine::asset::AssetServer;
 use phi_engine::core::App;
-use phi_engine::render::FrameDesc;
+use phi_engine::render::{with_frame, FrameDesc, HeadlessRenderer, RenderLevel};
+use phi_engine::render_cpu::CpuRenderer;
 use phi_engine::scene::{ParticlePlace, Particles};
 use phi_engine::LoadedProject;
 use phi_script::ScriptRuntime;
+use phi_ui::UiViewport;
 
 const SCENES: [(&str, bool); 2] = [
     ("scenes/gallery-3d.scn", true),
@@ -22,6 +24,9 @@ const EFFECTS: [&str; 4] = [
     "assets/effects/trail.vfx",
 ];
 
+const WIDTH: u32 = 640;
+const HEIGHT: u32 = 360;
+
 /// Runs the scene for one second.
 fn run(scene: &str) -> App {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/particle_gallery");
@@ -34,6 +39,9 @@ fn run(scene: &str) -> App {
     let mut project = project.unwrap();
     project.manifest.project.entry_scene = scene.to_owned();
     let mut app = project.build_app(true).expect("the app builds");
+    app.world
+        .resource_or_default::<UiViewport>()
+        .resize(WIDTH, HEIGHT, 1.0);
     app.startup();
     app.step_frames(60, 1.0 / 60.0);
     let scripts = app.world.get_resource::<ScriptRuntime>().unwrap();
@@ -73,4 +81,72 @@ fn each_gallery_scene_draws_its_four_effects() {
         assert_eq!(effects, expected, "{scene}");
         assert_eq!(wrong_place, 0, "{scene}: draws in the wrong dimension");
     }
+}
+
+/// Each effect has a quarter of the picture, from left to right: the cyan ring sparks, the grey
+/// smoke, the orange fire and the magenta trail.
+const LOOKS: [(&str, fn([u8; 3]) -> bool); 4] = [
+    ("ring sparks", |[r, g, b]| b > 180 && g > 120 && r < 160),
+    ("smoke", |[r, g, b]| {
+        r > 90 && r.abs_diff(g) < 25 && g.abs_diff(b) < 30
+    }),
+    ("fire", |[r, g, b]| r > 200 && g > 90 && b < 120),
+    ("trail", |[r, g, b]| r > 150 && b > 150 && g < 150),
+];
+
+/// The fewest pixels of a look in its quarter. The captures show at least 119.
+const MIN_LOOK_PIXELS: usize = 60;
+
+/// The pixels of each look in its quarter of the picture.
+fn look_pixels(rgba: &[u8]) -> [usize; 4] {
+    let mut counts = [0; 4];
+    for (index, pixel) in rgba.chunks_exact(4).enumerate() {
+        let quarter = (index as u32 % WIDTH) * 4 / WIDTH;
+        let (_, looks) = LOOKS[quarter as usize];
+        if looks([pixel[0], pixel[1], pixel[2]]) {
+            counts[quarter as usize] += 1;
+        }
+    }
+    counts
+}
+
+fn render(app: &mut App, level: RenderLevel) -> Vec<u8> {
+    with_frame(&mut app.world, |frame, fonts| {
+        if level == RenderLevel::Basic {
+            let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
+            renderer.render(frame, fonts).expect("Basic picture");
+            return renderer.rgba().to_vec();
+        }
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
+            .expect("headless renderer");
+        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
+    })
+}
+
+#[test]
+fn each_gallery_scene_shows_its_effects_on_each_level() {
+    let mut failures = Vec::new();
+    for (scene, _) in SCENES {
+        let mut app = run(scene);
+        for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
+            let rgba = render(&mut app, level);
+            let name = format!(
+                "{}-{level:?}",
+                scene.trim_start_matches("scenes/").trim_end_matches(".scn")
+            );
+            if let Ok(folder) = std::env::var("PHI_SCREENSHOT_DIR") {
+                image::RgbaImage::from_raw(WIDTH, HEIGHT, rgba.clone())
+                    .unwrap()
+                    .save(Path::new(&folder).join(format!("{name}.png")))
+                    .unwrap();
+            }
+            let counts = look_pixels(&rgba);
+            for ((look, _), count) in LOOKS.iter().zip(counts) {
+                if count < MIN_LOOK_PIXELS {
+                    failures.push(format!("{name}: {count} pixels of the {look}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
