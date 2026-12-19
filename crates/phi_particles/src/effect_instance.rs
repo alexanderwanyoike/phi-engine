@@ -17,6 +17,8 @@ use crate::{EmitterState, ParticleRng};
 pub struct EffectInstance {
     effect: Handle<ParticleEffect>,
     seed: u32,
+    /// The asset version of the effect file in `emitters`.
+    version: u32,
     /// The values of the entity in `emitters`.
     patches: BTreeMap<String, EmitterPatch>,
     emitters: Vec<EmitterState>,
@@ -30,12 +32,13 @@ impl EffectInstance {
     pub(crate) fn new(
         effect: Handle<ParticleEffect>,
         seed: u32,
-        patches: BTreeMap<String, EmitterPatch>,
+        (version, patches): (u32, BTreeMap<String, EmitterPatch>),
         (emitters, error): (Vec<EmitterDesc>, Option<String>),
     ) -> Self {
         Self {
             effect,
             seed,
+            version,
             patches,
             emitters: (0_u32..)
                 .zip(emitters)
@@ -65,20 +68,26 @@ impl EffectInstance {
         self.effect == effect && self.seed == seed && same_emitters
     }
 
-    pub(crate) fn patches(&self) -> &BTreeMap<String, EmitterPatch> {
-        &self.patches
+    /// True when the emitters have the values of this file version and these patches.
+    pub(crate) fn has_values(
+        &self,
+        version: u32,
+        patches: &BTreeMap<String, EmitterPatch>,
+    ) -> bool {
+        self.version == version && self.patches == *patches
     }
 
     /// Gives the emitters new values and keeps their live particles. `emitters` has the
     /// emitters of the same effect, in the same order.
     pub(crate) fn set_emitters(
         &mut self,
-        patches: BTreeMap<String, EmitterPatch>,
+        (version, patches): (u32, BTreeMap<String, EmitterPatch>),
         (emitters, error): (Vec<EmitterDesc>, Option<String>),
     ) {
         for (state, desc) in self.emitters.iter_mut().zip(emitters) {
             state.set_desc(desc, self.pose.as_ref());
         }
+        self.version = version;
         self.patches = patches;
         self.error = error;
     }

@@ -1,4 +1,4 @@
-use phi_asset::AssetServer;
+use phi_asset::{AssetServer, Assets, Handle};
 use phi_core::{Entity, Time, World};
 use phi_scene::{
     apply_scene_command, patched_emitters, EmitterDesc, GlobalTransform2D, GlobalTransform3D,
@@ -80,25 +80,24 @@ pub(crate) fn simulate_particles(world: &mut World) {
                 .instances
                 .get_mut(&entity)
                 .expect("the entity has a live instance");
-            if let Some(loaded) = effects
-                .get(effect)
-                .filter(|_| instance.patches() != patches)
+            if let Some((loaded, version)) = loaded(&effects, effect)
+                .filter(|(_, version)| !instance.has_values(*version, patches))
             {
-                let patches = patches.clone();
-                instance.set_emitters(patches, emitters_of(world, entity, loaded));
+                let values = (version, patches.clone());
+                instance.set_emitters(values, emitters_of(world, entity, loaded));
             }
         } else {
             particle_world.instances.remove(&entity);
             // The actions wait on the component until the effect loads.
-            let Some(loaded) = effects.get(effect) else {
+            let Some((loaded, version)) = loaded(&effects, effect) else {
                 world.remove_component::<ParticlesState>(entity);
                 continue;
             };
-            let patches = patches.clone();
+            let values = (version, patches.clone());
             let emitters = emitters_of(world, entity, loaded);
             particle_world
                 .instances
-                .insert(entity, EffectInstance::new(effect, seed, patches, emitters));
+                .insert(entity, EffectInstance::new(effect, seed, values, emitters));
         }
         let (actions, path_reset) = world
             .get_component_mut::<Particles>(entity)
@@ -127,6 +126,13 @@ pub(crate) fn simulate_particles(world: &mut World) {
             world.send_event(error);
         }
     }
+}
+
+fn loaded(
+    effects: &Assets<ParticleEffect>,
+    effect: Handle<ParticleEffect>,
+) -> Option<(&ParticleEffect, u32)> {
+    Some((effects.get(effect)?.as_ref(), effects.version(effect)?))
 }
 
 fn emitters_of(
