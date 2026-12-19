@@ -2,7 +2,7 @@ use phi_asset::{AssetServer, Handle};
 use phi_core::World;
 use serde::{Deserialize, Serialize};
 
-use crate::{DefaultMaterial, Environment, GameMaterial, MaterialPath, SceneError};
+use crate::{DefaultMaterial, Environment, GameMaterial, MaterialPath, SceneError, SkyFile};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -18,6 +18,8 @@ pub struct EnvironmentFile {
     pub lighting: Environment,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen_effects: Option<Vec<MaterialPath>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<SkyFile>,
 }
 
 impl EnvironmentFile {
@@ -32,15 +34,22 @@ impl EnvironmentFile {
         else {
             return Ok(Self::default());
         };
-        let screen_effects = match environment
-            .as_object_mut()
-            .and_then(|object| object.remove("screen_effects"))
-        {
+        let mut take = |field: &str| {
+            environment
+                .as_object_mut()
+                .and_then(|object| object.remove(field))
+        };
+        let screen_effects = match take("screen_effects") {
             Some(list) => read_at(list, "environment.screen_effects")?,
+            None => None,
+        };
+        let sky = match take("sky") {
+            Some(sky) => Some(read_at(sky, "environment.sky")?),
             None => None,
         };
         Ok(Self {
             screen_effects,
+            sky,
             lighting: read_at(environment, "environment")?,
         })
     }
@@ -61,7 +70,7 @@ impl std::ops::DerefMut for EnvironmentFile {
 
 impl PartialEq<Environment> for EnvironmentFile {
     fn eq(&self, other: &Environment) -> bool {
-        self.screen_effects.is_none() && self.lighting == *other
+        self.screen_effects.is_none() && self.sky.is_none() && self.lighting == *other
     }
 }
 

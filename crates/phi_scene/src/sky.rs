@@ -1,0 +1,120 @@
+use std::{fmt, sync::Arc};
+
+use phi_asset::Handle;
+use phi_core::World;
+use serde::de::{self, value::MapAccessDeserializer, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::{GameMaterial, MaterialParams, MaterialPath, SceneError, TextureFileLink, TextureLink};
+
+/// The sky in a scene file: `"gradient"` or `{ material, params }`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SkyFile {
+    Gradient,
+    Material {
+        material: MaterialPath,
+        params: MaterialParams<TextureFileLink>,
+    },
+}
+
+#[derive(Serialize)]
+struct MaterialForm<'a> {
+    material: &'a MaterialPath,
+    #[serde(skip_serializing_if = "no_params")]
+    params: &'a MaterialParams<TextureFileLink>,
+}
+
+fn no_params(params: &&MaterialParams<TextureFileLink>) -> bool {
+    params.is_empty()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MaterialFields {
+    material: MaterialPath,
+    #[serde(default)]
+    params: MaterialParams<TextureFileLink>,
+}
+
+const GRADIENT: &str = "gradient";
+
+impl Serialize for SkyFile {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Gradient => serializer.serialize_str(GRADIENT),
+            Self::Material { material, params } => {
+                MaterialForm { material, params }.serialize(serializer)
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SkyFile {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(SkyFileVisitor)
+    }
+}
+
+struct SkyFileVisitor;
+
+impl<'de> Visitor<'de> for SkyFileVisitor {
+    type Value = SkyFile;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(r#""gradient" or { material, params }, such as "gradient""#)
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<SkyFile, E> {
+        if value == GRADIENT {
+            Ok(SkyFile::Gradient)
+        } else {
+            Err(E::invalid_value(de::Unexpected::Str(value), &self))
+        }
+    }
+
+    fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<SkyFile, M::Error> {
+        let fields = MaterialFields::deserialize(MapAccessDeserializer::new(map))?;
+        Ok(SkyFile::Material {
+            material: fields.material,
+            params: fields.params,
+        })
+    }
+}
+
+/// The live sky of the scene. With no material, the renderers draw the built-in gradient.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Sky {
+    pub material: Option<Handle<GameMaterial>>,
+    pub params: Arc<MaterialParams<TextureLink>>,
+}
+
+impl Sky {
+    pub(crate) fn resolve(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
+        let Some(SkyFile::Material { material, params }) = file else {
+            return Ok(Self::default());
+        };
+        let material = material.resolve(world)?;
+        let params = params
+            .iter()
+            .map(|(name, value)| {
+                let value = value.clone().try_map_texture(|link| link.load(world))?;
+                Ok((name.clone(), value))
+            })
+            .collect::<Result<_, SceneError>>()?;
+        Ok(Self {
+            material: Some(material),
+            params: Arc::new(params),
+        })
+    }
+
+    pub(crate) fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
+        let Some(handle) = self.material else {
+            return Ok(None);
+        };
+        let server = world.get_resource::<phi_asset::AssetServer>();
+        Ok(Some(SkyFile::Material {
+            material: MaterialPath::from_runtime(handle, server)?,
+            params: crate::material_params::params_to_file(world, &self.params)?,
+        }))
+    }
+}

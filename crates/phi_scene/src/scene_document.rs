@@ -277,6 +277,7 @@ impl SceneDocument {
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;
         crate::ScreenEffects::resolve(world, &self.environment.screen_effects)?;
+        let sky = crate::Sky::resolve(self.environment.sky.as_ref(), world)?;
         let models = PreparedModels::new(
             world,
             SceneNode::model_instances(&self.entities)
@@ -290,6 +291,7 @@ impl SceneDocument {
             PreparedAttachments::for_scene(&self.entities, &models).map_err(SceneError::from)?;
         Ok(PreparedScene {
             doc: self,
+            sky,
             textures,
             view_layers,
             prefabs,
@@ -315,6 +317,7 @@ impl SceneDocument {
 /// A scene and the prefab library that passed its placement checks.
 pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
+    sky: crate::Sky,
     textures: crate::RenderTextures,
     view_layers: crate::ViewLayerNames,
     prefabs: Vec<PreparedPrefab>,
@@ -344,6 +347,7 @@ impl PreparedScene<'_> {
         self.models.check_target(world)?;
         let effects = crate::ScreenEffects::resolve(world, &self.doc.environment.screen_effects)?;
         world.insert_resource(effects);
+        world.insert_resource(self.sky);
         Ok(load_prepared_scene(
             world,
             self.doc,

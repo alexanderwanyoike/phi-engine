@@ -107,6 +107,7 @@ mod set_particles_args;
 mod shadow_markers;
 mod skin;
 mod skinned_mesh;
+mod sky;
 mod snapshot;
 mod spot_light;
 mod spot_light_command;
@@ -248,6 +249,7 @@ pub use set_particles_args::SetParticlesArgs;
 pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use skin::{Skin, MAX_JOINTS};
 pub use skinned_mesh::SkinnedMesh3D;
+pub use sky::{Sky, SkyFile};
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
 };
