@@ -1,0 +1,4 @@
+{
+  "kind": "sky",
+  "shader": "assets/sky.wesl"
+}
