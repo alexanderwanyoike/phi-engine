@@ -23,7 +23,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-e
 powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 ```
 
-Phi also needs [Bun](https://bun.com/docs/installation), [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) gives the versions, the `PATH` help, a given version, update and removal, and how to check a download with `gh attestation verify`.
+Phi also needs [Bun](https://bun.com/docs/installation), [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) gives the versions, the shell files that the installer changes, a given version, update and removal, and how to check a download with `gh attestation verify`.
 
 ```bash
 phi new my-game --template 3d   # 2d by default; phi new --list shows the templates
