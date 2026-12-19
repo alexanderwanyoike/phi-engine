@@ -64,9 +64,9 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub occlusion_texture: Option<T>,
     /// How much the occlusion map darkens, from 0 (none) to 1 (all of the map).
     #[serde(
-        default = "full_strength",
-        deserialize_with = "deserialize_strength",
-        skip_serializing_if = "is_full_strength"
+        default = "full_map_effect",
+        deserialize_with = "deserialize_occlusion_strength",
+        skip_serializing_if = "is_full_map_effect"
     )]
     pub occlusion_strength: f32,
     /// Linear tangent space normals as glTF gives them, with green up.
@@ -74,9 +74,9 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub normal_texture: Option<T>,
     /// Multiplies x and y of each map normal. A negative value turns the bumps inside out.
     #[serde(
-        default = "full_strength",
-        deserialize_with = "deserialize_scale",
-        skip_serializing_if = "is_full_strength"
+        default = "full_map_effect",
+        deserialize_with = "deserialize_normal_scale",
+        skip_serializing_if = "is_full_map_effect"
     )]
     pub normal_scale: f32,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
@@ -97,12 +97,13 @@ const fn default_cutoff() -> f32 {
     0.5
 }
 
-const fn full_strength() -> f32 {
+/// The default occlusion strength and normal scale, which give each map its full effect.
+const fn full_map_effect() -> f32 {
     1.0
 }
 
-fn is_full_strength(value: &f32) -> bool {
-    *value == full_strength()
+fn is_full_map_effect(value: &f32) -> bool {
+    *value == full_map_effect()
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -125,7 +126,7 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
 #[error("needs a number from 0 to 1, such as 1. It is {0}")]
 pub struct InvalidOcclusionStrength(f32);
 
-pub(crate) fn check_strength(value: f32) -> Result<f32, InvalidOcclusionStrength> {
+pub(crate) fn check_occlusion_strength(value: f32) -> Result<f32, InvalidOcclusionStrength> {
     if (0.0..=1.0).contains(&value) {
         Ok(value)
     } else {
@@ -133,15 +134,17 @@ pub(crate) fn check_strength(value: f32) -> Result<f32, InvalidOcclusionStrength
     }
 }
 
-fn deserialize_strength<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
-    check_strength(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+fn deserialize_occlusion_strength<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<f32, D::Error> {
+    check_occlusion_strength(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
 #[derive(Debug, thiserror::Error)]
 #[error("needs a finite number, such as 1. It is {0}")]
 pub struct InvalidNormalScale(f32);
 
-pub(crate) fn check_scale(value: f32) -> Result<f32, InvalidNormalScale> {
+pub(crate) fn check_normal_scale(value: f32) -> Result<f32, InvalidNormalScale> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -149,8 +152,8 @@ pub(crate) fn check_scale(value: f32) -> Result<f32, InvalidNormalScale> {
     }
 }
 
-fn deserialize_scale<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
-    check_scale(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+fn deserialize_normal_scale<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    check_normal_scale(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
 /// A live material with typed texture links.
@@ -274,9 +277,9 @@ impl<T, F, P> Default for Material<Color, T, F, P> {
             emissive_texture: None,
             metallic_roughness_texture: None,
             occlusion_texture: None,
-            occlusion_strength: full_strength(),
+            occlusion_strength: full_map_effect(),
             normal_texture: None,
-            normal_scale: full_strength(),
+            normal_scale: full_map_effect(),
             texture_mapping: TextureMapping::Mesh,
             unlit: false,
             file: None,

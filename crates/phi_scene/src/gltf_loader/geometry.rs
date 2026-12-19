@@ -85,8 +85,9 @@ pub(super) fn read(
     if mesh.normals.is_empty() {
         flat_normals(&mut mesh)?;
     }
-    // Godot 4 glTF import ensure_tangents (MIT): each primitive with UV coordinates gets
-    // tangents, so a scene can add a normal map to any model.
+    // Each primitive with UV coordinates gets tangents, so a scene can add a normal map to any
+    // model. The glTF import of Godot 4.4 (MIT) does the same with ensure_tangents, in
+    // https://github.com/godotengine/godot/blob/4.4-stable/modules/gltf/gltf_document.cpp
     if mesh.tangents.is_none() && mesh.uv0.is_some() {
         super::tangents::generate(&mut mesh)?;
     }

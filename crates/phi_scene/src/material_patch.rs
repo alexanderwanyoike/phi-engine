@@ -2,7 +2,7 @@ use phi_asset::AssetPath;
 use phi_core::{Entity, World};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::material_3d::{check_scale, check_strength};
+use crate::material_3d::{check_normal_scale, check_occlusion_strength};
 use crate::{
     InvalidNormalScale, InvalidOcclusionStrength, Material3D, Mesh3D, SceneError, TextureFileLink,
     TextureLink, TextureMapping,
@@ -122,11 +122,11 @@ impl MaterialPatch {
             return Err(MaterialPatchError::NoMesh(entity.to_u64()).into());
         }
         self.normal_scale
-            .map(check_scale)
+            .map(check_normal_scale)
             .transpose()
             .map_err(MaterialPatchError::from)?;
         self.occlusion_strength
-            .map(check_strength)
+            .map(check_occlusion_strength)
             .transpose()
             .map_err(MaterialPatchError::from)?;
         self.clone()

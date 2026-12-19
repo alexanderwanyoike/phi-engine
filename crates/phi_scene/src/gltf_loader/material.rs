@@ -2,8 +2,8 @@ use phi_asset::{AssetPath, AssetPathError};
 use phi_core::Color;
 
 use crate::material_3d::{
-    check_cutoff, check_scale, check_strength, InvalidAlphaCutoff, InvalidNormalScale,
-    InvalidOcclusionStrength,
+    check_cutoff, check_normal_scale, check_occlusion_strength, InvalidAlphaCutoff,
+    InvalidNormalScale, InvalidOcclusionStrength,
 };
 use crate::{AlphaMode, MaterialFile, TextureFileLink, TextureMapping, TexturePath};
 
@@ -64,13 +64,14 @@ pub(super) fn read(
                 .as_ref()
                 .map(gltf::material::OcclusionTexture::texture),
         )?,
-        occlusion_strength: occlusion
-            .map_or(Ok(1.0), |occlusion| check_strength(occlusion.strength()))?,
+        occlusion_strength: occlusion.map_or(Ok(1.0), |occlusion| {
+            check_occlusion_strength(occlusion.strength())
+        })?,
         normal_texture: texture_path(
             path,
             normal.as_ref().map(gltf::material::NormalTexture::texture),
         )?,
-        normal_scale: normal.map_or(Ok(1.0), |normal| check_scale(normal.scale()))?,
+        normal_scale: normal.map_or(Ok(1.0), |normal| check_normal_scale(normal.scale()))?,
         texture_mapping: TextureMapping::Mesh,
         unlit: material.unlit(),
         file: None,

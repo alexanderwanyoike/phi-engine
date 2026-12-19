@@ -1,8 +1,18 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  captureWithDesktop,
+  expectDesktopPoints,
+  hasContext,
+  playFull,
+  type Point,
+} from './desktopCapture';
 import { expect, openTestPage, test } from './fixtures';
-import { captureCanvas, decodePng, sample } from './pngPixels';
+import { decodePng } from './pngPixels';
+import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 import type { GameFiles, HookedGame } from './testPage';
+
+test.use({ launchOptions: swiftShaderLaunchOptions });
 
 const build = join(import.meta.dirname, 'page/meshy-build');
 const fixture = join(import.meta.dirname, 'fixtures/meshy');
@@ -95,40 +105,39 @@ test('Chrome captures the Meshy-sized model from the packaged GLB', async ({ pag
  * Points on the ring where the grooves of the normal map change the desktop capture by more than
  * 90: two on the dark side of a groove and one on its lit side.
  */
-const grooves = [
+const grooves: Point[] = [
   [0.709, 0.565],
   [0.322, 0.32],
   [0.284, 0.43],
-] as const;
+];
 
-test.describe('Standard WebGL2', () => {
+test.describe('normal map', () => {
   test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
 
-  test('draws the normal map of the Meshy model as the desktop capture does', async ({ page }) => {
+  test('Standard WebGL2 draws the normal map of the Meshy model as the desktop capture does', async ({
+    page,
+  }) => {
     await page.goto('/meshy-build/index.html?play&level=standard');
-    await expect(page.locator('canvas')).toBeFocused({ timeout: 30_000 });
-    // WebGL validation can report an error after the first frame.
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-        }),
+    const { browser, desktop } = await captureWithDesktop(
+      page,
+      join(fixture, 'reference-2.png'),
+      'Standard',
     );
-    await expect(page.getByRole('alert')).toBeHidden();
-    const image = await captureCanvas(page);
-    await test.info().attach('Standard', { body: image, contentType: 'image/png' });
-    const browser = await decodePng(page, image);
-    const desktop = await decodePng(page, await readFile(join(fixture, 'reference-2.png')));
-    expect([browser.width, browser.height]).toEqual([desktop.width, desktop.height]);
-    for (const [u, v] of grooves) {
-      const expected = sample(desktop, u, v);
-      const actual = sample(browser, u, v);
-      actual.forEach((value, i) =>
-        expect(
-          Math.abs(value - expected[i]),
-          `the ring ${actual.join(',')} differs from ${expected.join(',')} at ${u},${v}`,
-        ).toBeLessThanOrEqual(12),
-      );
-    }
+    expectDesktopPoints(browser, desktop, grooves, 'the ring');
+    expect(await hasContext(page, 'webgl2')).toBe(true);
+  });
+
+  test('Full WebGPU draws the normal map of the Meshy model as the desktop capture does', async ({
+    page,
+  }) => {
+    test.skip(process.platform !== 'linux', 'This WebGPU test uses SwiftShader on Linux.');
+    await playFull(page, '/meshy-build/index.html');
+    const { browser, desktop } = await captureWithDesktop(
+      page,
+      join(fixture, 'reference-full-2.png'),
+      'Full',
+    );
+    expectDesktopPoints(browser, desktop, grooves, 'the ring');
+    expect(await hasContext(page, 'webgpu')).toBe(true);
   });
 });

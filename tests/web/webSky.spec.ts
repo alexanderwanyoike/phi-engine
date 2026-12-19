@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { hasContext } from './desktopCapture';
 import { captureCanvas, decodePng, sample } from './pngPixels';
 import { permitFullProbe, swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 
@@ -20,15 +21,6 @@ const skyPoints = [
   [0.95, 0.5],
   [0.85, 0.9],
 ];
-
-/** Whether the game canvas has a context of the kind. */
-const hasContext = (page: Page, kind: string): Promise<boolean> =>
-  page
-    .locator('canvas')
-    .evaluate(
-      (canvas: HTMLCanvasElement, contextKind) => canvas.getContext(contextKind) !== null,
-      kind,
-    );
 
 /** Compares the sky of the canvas with the desktop capture of the same level. */
 const expectDesktopSky = async (page: Page, reference: string, level: string): Promise<void> => {

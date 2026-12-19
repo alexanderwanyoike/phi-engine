@@ -2,8 +2,6 @@ use phi_core::{Vec2, Vec3};
 use phi_render::generate_primitive;
 use phi_scene::MeshShape3D;
 
-/// glTF puts the UV origin at the top left and green up, so the bitangent `w * cross(N, T)`
-/// points to smaller v. A Blender glTF export with tangents has this sign on each triangle.
 #[test]
 fn built_in_shapes_have_gltf_tangent_frames() {
     for shape in [
