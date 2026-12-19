@@ -39,14 +39,13 @@ impl EnvironmentFile {
                 .as_object_mut()
                 .and_then(|object| object.remove(field))
         };
-        let screen_effects = match take("screen_effects") {
-            Some(list) => read_at(list, "environment.screen_effects")?,
-            None => None,
-        };
-        let sky = match take("sky") {
-            Some(sky) => Some(read_at(sky, "environment.sky")?),
-            None => None,
-        };
+        let screen_effects = take("screen_effects")
+            .map(|list| read_at::<Option<_>>(list, "environment.screen_effects"))
+            .transpose()?
+            .flatten();
+        let sky = take("sky")
+            .map(|sky| read_at(sky, "environment.sky"))
+            .transpose()?;
         Ok(Self {
             screen_effects,
             sky,
