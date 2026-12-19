@@ -85,8 +85,10 @@ export class Particles<E extends EffectPath = EffectPath> {
   }
 
   /**
-   * The first emitter patch of this entity that the effect refused, such as an emitter name that
-   * the effect does not have, or null. Rust checks the patches at each step. For an unknown
+   * The load error of the effect file, or else the first emitter patch of this entity that the
+   * effect refused, such as an emitter name that the effect does not have, or null. After a
+   * failed reload, the effect plays with the last good file until a save fixes the file. Rust
+   * checks the patches at each step. For an unknown
    * emitter name, only `reset()` of the particles clears it, because `emitter(name)` refuses the
    * name. For a refused value of a known emitter, `reset()` of the particles or of the emitter
    * clears it, and so does a `set(patch)` that makes the values valid.
