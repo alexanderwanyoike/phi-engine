@@ -2,7 +2,10 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
-use phi_scene::{GameMaterial, GameMaterialLoader, MaterialKind, MaterialShaderUse, ScenePlugin};
+use phi_scene::{
+    load_scene_into_world, GameMaterial, GameMaterialLoader, MaterialFile, MaterialKind,
+    MaterialShaderUse, SceneDocument, SceneError, ScenePlugin, ScenePrepareError,
+};
 use serde_json::{json, Value};
 
 const SKY: &str = "assets/materials/space-sky.mat";
@@ -20,6 +23,18 @@ fn app(reader: MemoryReader) -> App {
     let mut app = App::new();
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
+    app
+}
+
+fn ready_app(reader: MemoryReader, paths: &[&str]) -> App {
+    let mut app = app(reader);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let paths: Vec<_> = paths
+        .iter()
+        .map(|path| AssetPath::new(path).unwrap())
+        .collect();
+    server.hold(paths.clone());
+    server.wait_ready(&paths, Duration::from_secs(2)).unwrap();
     app
 }
 
@@ -78,4 +93,30 @@ fn a_sky_material_names_its_shader_as_a_sky_shader() {
         uses,
         [(AssetPath::new(SHADER).unwrap(), MaterialShaderUse::Sky)]
     );
+}
+
+#[test]
+fn a_mesh_that_names_a_sky_material_gives_expected_mesh_with_its_path() {
+    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
+    material["file"] = json!(SKY);
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "entities": [{"mesh3d": {"shape": "cube", "material": material, "visible": true}}]
+    }))
+    .unwrap();
+    let mut app = ready_app(reader(&sky_material()), &[SKY]);
+    let old = app.world.spawn();
+    let error = load_scene_into_world(&mut app.world, &scene).unwrap_err();
+    let message = error.to_string();
+    assert!(
+        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedMesh(path)) if path == SKY),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            r#"{SKY} is not a mesh material. A mesh needs a material with "kind": "mesh""#
+        )),
+        "{message}"
+    );
+    assert!(app.world.is_alive(old));
 }
