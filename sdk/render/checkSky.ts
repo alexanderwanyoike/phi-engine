@@ -2,17 +2,11 @@ import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
 import { isProjectFilePath } from '../assets/checkImagePath';
 import { unknownOption } from '../runtime/unknownOption';
 import type { MaterialTexture } from './MaterialTexture';
+import { paramNumbers } from './paramNumbers';
 import type { SkyMaterial } from './SkyMaterial';
 import { copyTextureLink } from './TextureLink';
 
 const NAME = 'Environment.set sky';
-
-/** The keys of each vector form, in the order of its wire array. */
-const VECTOR_KEYS = [
-  ['r', 'g', 'b', 'a'],
-  ['x', 'y', 'z'],
-  ['x', 'y'],
-] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -29,16 +23,10 @@ function checkParam(name: string, value: unknown): void {
     copyTextureLink<'material'>(property, value as MaterialTexture, checkMaterialTexturePath);
     return;
   }
-  const record = isRecord(value) ? value : {};
-  const numbers =
-    typeof value === 'number'
-      ? [value]
-      : VECTOR_KEYS.find((keys) => keys.every((key) => typeof record[key] === 'number'))?.map(
-          (key) => record[key] as number,
-        );
+  const numbers = paramNumbers(value);
   if (!numbers) {
     throw new RangeError(
-      `${property} needs a number, a vector, a colour or a texture, such as 0.5. It got ${String(value)}.`,
+      `${property} needs a number, a vector, a colour or a texture, such as 0.5. It got ${JSON.stringify(value)}.`,
     );
   }
   const bad = numbers.find((number) => !isFiniteFloat(number));
