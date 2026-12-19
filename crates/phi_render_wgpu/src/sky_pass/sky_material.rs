@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use phi_asset::Handle;
-use phi_render::{FrameDesc, MaterialShaderLayout, MaterialState, MaterialStates, ShaderError};
+use phi_render::{
+    FrameDesc, MaterialShaderLayout, MaterialState, MaterialStates, RenderLevel, ShaderError,
+};
 use phi_scene::{GameMaterial, MaterialKind};
 
 mod sky_params;
@@ -14,7 +16,6 @@ use crate::{
     material_bindings::{game_sampler, solid_map},
     pass_3d::game_material_values::material_bind_group_layout,
     pipeline_hdr::scene_bind_groups,
-    RenderError,
 };
 
 struct SkyPipeline {
@@ -37,33 +38,34 @@ pub(super) struct SkyMaterialPipelines {
     view_layout: wgpu::BindGroupLayout,
     forward_layout: Option<wgpu::BindGroupLayout>,
     targets: SkyTargets,
+    level: RenderLevel,
     black: wgpu::TextureView,
     sampler: wgpu::Sampler,
     cached: Option<CachedSky>,
     params_group: Option<wgpu::BindGroup>,
-}
-
-/// The layouts and targets of the sky pipelines.
-pub(super) struct SkyMaterialTargets {
-    pub(super) view_layout: wgpu::BindGroupLayout,
-    pub(super) forward_layout: Option<wgpu::BindGroupLayout>,
-    pub(super) targets: SkyTargets,
+    /// The error of the last bind of the param textures, kept so the log shows it once.
+    bind_error: Option<ShaderError>,
 }
 
 impl SkyMaterialPipelines {
+    /// `layouts` are the layouts of the `SkyView` and of the tone map group of Standard.
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        targets: SkyMaterialTargets,
+        (view_layout, forward_layout): (wgpu::BindGroupLayout, Option<wgpu::BindGroupLayout>),
+        targets: &SkyTargets,
+        level: RenderLevel,
     ) -> Self {
         Self {
-            view_layout: targets.view_layout,
-            forward_layout: targets.forward_layout,
-            targets: targets.targets,
+            view_layout,
+            forward_layout,
+            targets: *targets,
+            level,
             black: solid_map(device, queue, "phi_zero_sky_parameter", [0; 4]),
             sampler: game_sampler(device),
             cached: None,
             params_group: None,
+            bind_error: None,
         }
     }
 
@@ -73,7 +75,7 @@ impl SkyMaterialPipelines {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
-    ) -> Result<(), RenderError> {
+    ) {
         self.params_group = None;
         let materials = &frame.assets.materials;
         let Some((handle, asset)) = frame.sky.material.and_then(|handle| {
@@ -81,7 +83,7 @@ impl SkyMaterialPipelines {
             (asset.kind() == MaterialKind::Sky).then_some((handle, asset))
         }) else {
             self.cached = None;
-            return Ok(());
+            return;
         };
         let version = materials.version(handle);
         if !self.cached.as_ref().is_some_and(|cached| {
@@ -91,8 +93,9 @@ impl SkyMaterialPipelines {
         }) {
             let pipeline = self.make(device, asset);
             if let Err(error) = &pipeline {
-                tracing::warn!(material = %asset.path(), %error, "Draw the gradient sky");
+                warn(asset, error);
             }
+            self.bind_error = None;
             self.cached = Some(CachedSky {
                 handle,
                 version,
@@ -108,27 +111,40 @@ impl SkyMaterialPipelines {
             ..
         }) = &mut self.cached
         else {
-            return Ok(());
+            return;
         };
         if !params.as_ref().is_some_and(|params| params.matches(frame)) {
             let packed = SkyParams::pack(device, asset, &pipeline.schema, frame);
             if let Some(error) = packed.error() {
-                tracing::warn!(%error, "Draw the gradient sky");
+                warn(asset, error);
             }
             *params = Some(packed);
         }
         let (Some(params), Some(layout)) = (params, &pipeline.params_layout) else {
-            return Ok(());
+            return;
         };
-        self.params_group = params.group(
+        let group = params.group(
             device,
             queue,
             frame,
             textures,
             (layout, &pipeline.schema),
             (&self.black, &self.sampler),
-        )?;
-        Ok(())
+        );
+        let error = match group {
+            Ok(group) => {
+                self.params_group = group;
+                None
+            }
+            Err(error) => Some(ShaderError::at_file(asset.path(), error.to_string())),
+        };
+        if let Some(error) = error
+            .as_ref()
+            .filter(|error| self.bind_error.as_ref() != Some(error))
+        {
+            warn(asset, error);
+        }
+        self.bind_error = error;
     }
 
     fn make(
@@ -136,7 +152,7 @@ impl SkyMaterialPipelines {
         device: &wgpu::Device,
         asset: &GameMaterial,
     ) -> Result<SkyPipeline, ShaderError> {
-        let shader = shader_for(asset.shader(), ShaderUse::Sky, self.targets.level)?;
+        let shader = shader_for(asset.shader(), ShaderUse::Sky, self.level)?;
         let schema = shader.material_layout().clone();
         // The composer checks WGSL. wgpu also checks the device limits and pipeline layout.
         #[cfg(not(target_arch = "wasm32"))]
@@ -171,14 +187,17 @@ impl SkyMaterialPipelines {
         })
     }
 
-    /// `base` with the state of the game sky material.
     pub(super) fn states(&self, base: MaterialStates) -> MaterialStates {
         let Some(cached) = &self.cached else {
             return base;
         };
         let error = match &cached.pipeline {
             Err(error) => Some(error),
-            Ok(_) => cached.params.as_ref().and_then(SkyParams::error),
+            Ok(_) => cached
+                .params
+                .as_ref()
+                .and_then(SkyParams::error)
+                .or(self.bind_error.as_ref()),
         };
         let state = error.map_or(MaterialState::Ready, |error| {
             MaterialState::Failed(error.clone())
@@ -201,4 +220,8 @@ impl SkyMaterialPipelines {
         }
         Some((&pipeline.pipelines, self.params_group.as_ref()))
     }
+}
+
+fn warn(asset: &GameMaterial, error: &ShaderError) {
+    tracing::warn!(material = %asset.path(), %error, "Draw the gradient sky");
 }

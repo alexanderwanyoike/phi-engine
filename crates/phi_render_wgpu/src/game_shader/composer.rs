@@ -7,7 +7,7 @@ use phi_render::ShaderError;
 use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
 use wesl::sourcemap::{BasicSourceMap, SourceMap};
-use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
+use wesl::syntax::{Attribute, Function, GlobalDeclaration, TranslationUnit};
 
 use super::diagnostics::{syntax_error, ShaderDiagnostics};
 use super::engine_modules::{module_path, ShaderResolver};
@@ -65,31 +65,38 @@ fn game_hooks(
     Ok(hooks)
 }
 
+fn functions(syntax: &TranslationUnit) -> impl Iterator<Item = &Function> {
+    syntax
+        .global_declarations
+        .iter()
+        .filter_map(|declaration| match declaration.node() {
+            GlobalDeclaration::Function(function) => Some(function),
+            _ => None,
+        })
+}
+
+/// The game declares `name` with one parameter and a return value, as `fn screen` and
+/// `fn sky` need.
+fn has_entry_function(syntax: &TranslationUnit, name: &str) -> bool {
+    functions(syntax).any(|function| {
+        function.ident.name().as_str() == name
+            && function.parameters.len() == 1
+            && function.return_type.is_some()
+    })
+}
+
 /// A sky shader has `fn sky` and none of the mesh hooks.
 fn check_sky_functions(
     shader: &GameShaderSource,
     syntax: &TranslationUnit,
 ) -> Result<(), ShaderError> {
-    let functions = || {
-        syntax
-            .global_declarations
-            .iter()
-            .filter_map(|declaration| match declaration.node() {
-                GlobalDeclaration::Function(function) => Some(function),
-                _ => None,
-            })
-    };
-    if !functions().any(|function| {
-        function.ident.name().as_str() == "sky"
-            && function.parameters.len() == 1
-            && function.return_type.is_some()
-    }) {
+    if !has_entry_function(syntax, "sky") {
         return Err(ShaderError::at_file(
             shader.path(),
             "a sky shader needs fn sky(input: SkyInput) -> vec3<f32>",
         ));
     }
-    if functions().any(|function| GameHook::named(function.ident.name().as_str()).is_some()) {
+    if functions(syntax).any(|function| GameHook::named(function.ident.name().as_str()).is_some()) {
         return Err(ShaderError::at_file(
             shader.path(),
             "a sky shader has only fn sky",
@@ -140,10 +147,11 @@ pub fn compose_game_shader(
     wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
     let screen = use_ == ShaderUse::Screen;
     let sky = use_ == ShaderUse::Sky;
-    if screen && !syntax.global_declarations.iter().any(|declaration| matches!(
-        declaration.node(), GlobalDeclaration::Function(f) if f.ident.name().as_str() == "screen" && f.parameters.len() == 1 && f.return_type.is_some()
-    )) {
-        return Err(ShaderError::at_file(shader.path(), "a screen shader needs fn screen(in: ScreenInput) -> vec4<f32>"));
+    if screen && !has_entry_function(&syntax, "screen") {
+        return Err(ShaderError::at_file(
+            shader.path(),
+            "a screen shader needs fn screen(in: ScreenInput) -> vec4<f32>",
+        ));
     }
     if sky {
         check_sky_functions(shader, &syntax)?;

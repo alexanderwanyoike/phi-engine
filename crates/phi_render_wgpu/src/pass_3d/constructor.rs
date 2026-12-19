@@ -109,7 +109,6 @@ impl Pass3D {
                 scene: scene_format,
                 texture: (texture_format != scene_format).then_some(texture_format),
                 msaa4_available,
-                level: shaders.level,
             },
         );
 

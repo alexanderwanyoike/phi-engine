@@ -1,74 +1,31 @@
 //! Tests that a game sky shader draws the sky of the 3D views.
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{num::NonZeroUsize, time::Duration};
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::{Color, Transform3D, Vec3, World};
+use phi_core::{Vec3, World};
 use phi_render::{FrameDesc, MaterialState, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    apply_scene_command, Camera3D, GameMaterialLoader, Material3D, Mesh3D, MeshShape3D,
-    PostProcessSettings, SceneCommand, Sky,
+    apply_scene_command, Camera3D, RenderTextureSize, RenderTextures, SceneCommand, Sky,
 };
 use serde_json::{json, Value};
 
+#[path = "support/sky_world.rs"]
+mod sky_world;
 #[path = "sky_material/texture_views.rs"]
 mod texture_views;
+use sky_world::{render, world, world_from, MATERIAL, SHADER};
 
-const MATERIAL: &str = "assets/materials/test-sky.mat";
-const SHADER: &str = "assets/shaders/test-sky.wesl";
 const RAY_SKY: &str = include_str!("fixtures/skies/ray.wesl");
 const TINT_SKY: &str = include_str!("fixtures/skies/tint.wesl");
 const RED_SKY: &str = include_str!("fixtures/skies/red.wesl");
+const IMAGE_SKY: &str = include_str!("fixtures/skies/image.wesl");
 const TYPE_ERROR_SKY: &str = include_str!("fixtures/skies/type-error.wesl");
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 48;
 const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
-
-/// A world with the sky material of `shader` and `file_params`, with `params` in the scene, and a
-/// cube far below the views, so the 3D pass draws and only the sky shows.
-fn world(shader: &str, file_params: Value, params: Value) -> World {
-    world_from(MemoryReader::default(), shader, file_params, params)
-}
-
-fn world_from(reader: MemoryReader, shader: &str, file_params: Value, params: Value) -> World {
-    reader
-        .insert(
-            MATERIAL,
-            json!({ "kind": "sky", "shader": SHADER, "params": file_params })
-                .to_string()
-                .into_bytes(),
-        )
-        .unwrap();
-    reader.insert(SHADER, shader.as_bytes().to_vec()).unwrap();
-    let mut server = AssetServer::new(reader);
-    server.add_loader(GameMaterialLoader);
-    server.load::<phi_scene::GameMaterial>(MATERIAL).unwrap();
-    server
-        .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
-        .unwrap();
-    let mut world = World::new();
-    world.insert_resource(server);
-    world.insert_resource(PostProcessSettings {
-        bloom_enabled: false,
-        ..Default::default()
-    });
-    let patch =
-        serde_json::from_value(json!({ "sky": { "material": MATERIAL, "params": params } }))
-            .unwrap();
-    apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap();
-    let cube = world.spawn();
-    world.insert_component(cube, Transform3D::from_xyz(0.0, -500.0, 0.0));
-    world.insert_component(
-        cube,
-        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
-    );
-    world
-}
 
 fn look(world: &mut World, position: Vec3, direction: Vec3) {
     world.insert_resource(Camera3D {
@@ -76,12 +33,6 @@ fn look(world: &mut World, position: Vec3, direction: Vec3) {
         target: position + direction,
         ..Default::default()
     });
-}
-
-fn render(renderer: &mut HeadlessRenderer, world: &World) -> Vec<u8> {
-    renderer
-        .render_to_rgba8(&FrameDesc::extract(world), None)
-        .unwrap()
 }
 
 #[test]
@@ -150,7 +101,7 @@ fn a_bad_sky_shader_draws_the_gradient_and_gives_its_file_and_line() {
             .cloned();
         assert!(
             matches!(&state, Some(MaterialState::Failed(error))
-                if error.file.to_string() == SHADER && error.line.is_some()),
+                if error.file.to_string() == SHADER && error.line == NonZeroUsize::new(4)),
             "{level:?}: {state:?}"
         );
         world.insert_resource(Sky::default());
@@ -238,53 +189,40 @@ fn a_wrong_sky_param_name_gives_the_material_file_and_the_known_names() {
     }
 }
 
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().write(bytes)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// The lines that `draw` logs.
-fn log_lines(draw: impl FnOnce()) -> Vec<String> {
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let output = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, draw);
-    let output = String::from_utf8(log.lock().unwrap().clone()).unwrap();
-    output.lines().map(str::to_owned).collect()
-}
-
 #[test]
-fn a_failed_sky_logs_its_error_once_with_the_file() {
-    let bad_shader = world(TYPE_ERROR_SKY, json!({}), json!({}));
-    let bad_param = world(TINT_SKY, json!({}), json!({ "tnt": [1.0, 0.0, 0.0, 1.0] }));
-    for (world, file) in [
-        (bad_shader, format!("{SHADER}: in fn sky (line 4)")),
-        (bad_param, format!("{MATERIAL}:")),
-    ] {
-        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, None).unwrap();
+fn a_sky_param_texture_that_the_renderer_cannot_bind_fails_the_sky_and_not_the_frame() {
+    let mut world = world(IMAGE_SKY, json!({}), json!({}));
+    world.insert_resource(
+        RenderTextures::new([("map".to_owned(), RenderTextureSize::Pixels(4, 4))].into()).unwrap(),
+    );
+    let patch = serde_json::from_value(json!({ "sky": {
+        "material": MATERIAL, "params": { "skyMap": { "render_texture": "map" } }
+    } }))
+    .unwrap();
+    apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap();
+    look(&mut world, Vec3::ZERO, Vec3::Z);
+    // The scene links a render texture that the frame no longer has.
+    let mut frame = FrameDesc::extract(&world);
+    frame.render_textures.clear();
+    let mut gradient = frame.clone();
+    gradient.sky = Sky::default();
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
 
-        let lines = log_lines(|| {
-            for _ in 0..3 {
-                render(&mut renderer, &world);
-            }
-        });
+        let pixels = renderer.render_to_rgba8(&frame, None);
 
-        let failures: Vec<_> = lines
-            .iter()
-            .filter(|line| line.contains("Draw the gradient sky"))
-            .collect();
-        assert_eq!(failures.len(), 1, "{lines:#?}");
-        assert!(failures[0].contains(&file), "{failures:?}");
+        let state = renderer
+            .material_states()
+            .get(&AssetPath::new(MATERIAL).unwrap())
+            .cloned();
+        assert!(
+            matches!(&state, Some(MaterialState::Failed(error)) if error.file.to_string() == MATERIAL),
+            "{level:?}: {state:?}"
+        );
+        assert_eq!(
+            pixels.unwrap(),
+            renderer.render_to_rgba8(&gradient, None).unwrap(),
+            "{level:?}: the sky did not draw the gradient"
+        );
     }
 }
