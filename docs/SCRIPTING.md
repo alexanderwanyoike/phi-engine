@@ -560,7 +560,8 @@ export class RiftGate extends Component {
 | `stop()` | Stops the spawns. The live particles finish their life |
 | `clear()` | Removes the live particles at once |
 | `emitter(name)` | The `ParticleEmitter` with that name in the effect file |
-| `error` | The first emitter patch of this entity that the effect refused at the last step, or null. A valid change, such as `reset()` of the emitter, clears it |
+| `reset()` | Removes the emitter values of this entity, also for emitter names that the effect does not have. Each emitter has the values of the effect file again. The live particles stay |
+| `error` | The first emitter patch of this entity that the effect refused at the last step, or null. Rust checks the patches at each step, so the error clears at the next step when no patch is refused. For an emitter name that the effect does not have, only `reset()` of the `Particles` clears it, because `emitter(name)` refuses the name. For a refused value of a known emitter, `reset()` of the `Particles` or of the emitter clears it, and so does a `set(patch)` that makes the values valid |
 
 `ParticleEmitter` has `name`, `count` (the live particles) and `emitting`. Set `emitting` to start or stop one emitter. `burst(count)` spawns particles at the next step, also when the emitter does not emit. `set(patch)` changes the values of the emitter for this entity only. `reset()` gives the emitter the values of the effect file again, `emitting` too.
 
