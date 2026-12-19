@@ -257,6 +257,7 @@ export class EntityValues {
     this.readTextureLink(m.baseColorTexture);
     this.readTextureLink(m.emissiveTexture);
     this.read(m.textureMapping);
+    this.read(m.unlit);
   }
 
   private readPointLight(p: PointLight | null): void {

@@ -32,6 +32,7 @@ const OptionFields = Object.keys({
   baseColorTexture: true,
   emissiveTexture: true,
   textureMapping: true,
+  unlit: true,
 } satisfies Record<keyof Mesh3DOptions, true>);
 
 function checkShape(value: unknown): MeshShape3D {
@@ -170,6 +171,9 @@ export class Mesh3D {
 
   public visible: boolean;
 
+  /** Shows only the base colour plus the emissive colour, with fog but no light or shadow. */
+  public unlit: boolean;
+
   constructor(init?: Mesh3DOptions) {
     checkOptions('Mesh3D', init, OptionFields, "{ shape: 'sphere' }");
     const { mesh, shape } = init ?? {};
@@ -191,6 +195,7 @@ export class Mesh3D {
     this.alphaCutoff = init?.alphaCutoff ?? 0.5;
     this.doubleSided = init?.doubleSided ?? false;
     this.visible = init?.visible ?? true;
+    this.unlit = init?.unlit ?? false;
     this.baseColorTexture = init?.baseColorTexture ?? null;
     this.emissiveTexture = init?.emissiveTexture ?? null;
     this.textureMapping = init?.textureMapping === undefined ? 'mesh' : init.textureMapping;
