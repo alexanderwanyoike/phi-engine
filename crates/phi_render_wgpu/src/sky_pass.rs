@@ -6,13 +6,13 @@ use crate::{
     sky_view::SkyView,
 };
 
-#[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+#[cfg(not(feature = "shader-composer"))]
 mod no_game_sky;
-#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+#[cfg(feature = "shader-composer")]
 mod sky_material;
-#[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+#[cfg(not(feature = "shader-composer"))]
 use no_game_sky::NoGameSky as GameSky;
-#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+#[cfg(feature = "shader-composer")]
 use sky_material::SkyMaterialPipelines as GameSky;
 
 /// Draws the sky of the 3D views with the sky template.
