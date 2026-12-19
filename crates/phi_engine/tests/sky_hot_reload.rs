@@ -1,4 +1,5 @@
-//! A saved sky material, sky shader or param image changes the running desktop game.
+//! A saved sky material, sky shader or param image changes the running desktop game, and a sky
+//! error of the renderer shows in `engine.state`.
 
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -164,5 +165,47 @@ fn a_saved_sky_material_shader_or_param_image_changes_the_running_game() {
         &mut renderer,
         "the saved shader did not show",
         |[r, g, b]| g > r.saturating_add(60) && g > b.saturating_add(60),
+    );
+}
+
+#[cfg(feature = "live_tools")]
+#[test]
+fn a_bad_sky_shader_from_the_renderer_shows_in_the_sky_state_of_the_engine() {
+    use phi_render::MaterialState;
+    use phi_rpc::{ProjectFolder, RpcDispatcher};
+    /// A sky shader with a type error in `fn sky` on line 3.
+    const BAD_SKY: &str = "import phi::sky::SkyInput;\n\nfn sky(input: SkyInput) -> vec3<f32> {\n    return input.ray.x;\n}\n";
+
+    let project = project();
+    let path = project.path();
+    let mut app = start(path);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Standard)).unwrap();
+    wait_for_sky(&mut app, &mut renderer, "the red sky did not show", red);
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(path));
+    let material = phi_asset::AssetPath::new(MATERIAL).unwrap();
+
+    save(&path.join(SHADER), BAD_SKY.as_bytes());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !matches!(
+        renderer.material_states().get(&material),
+        Some(MaterialState::Failed(_))
+    ) {
+        assert!(Instant::now() < deadline, "the bad shader did not fail");
+        app.step_frames(1, FRAME);
+        centre(&mut renderer, &app);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // The desktop host gives the renderer states to the world after each frame.
+    app.world.insert_resource(renderer.material_states());
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    let sky_state = &state["environment"]["sky_state"];
+    assert_eq!(sky_state["state"], "failed", "{sky_state}");
+    let error = sky_state["error"].as_str().unwrap();
+    assert!(
+        error.starts_with(&format!("{SHADER}: in fn sky (line 3): ")),
+        "{error}"
     );
 }
