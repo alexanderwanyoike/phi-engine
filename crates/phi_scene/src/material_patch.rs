@@ -1,6 +1,6 @@
 use phi_asset::AssetPath;
 use phi_core::{Entity, World};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::material_3d::{check_normal_scale, check_occlusion_strength};
 use crate::{
@@ -36,41 +36,34 @@ pub struct MaterialPatch<T = TextureFileLink> {
     pub texture_mapping: Option<TextureMapping>,
     #[serde(
         default,
-        deserialize_with = "present",
+        deserialize_with = "crate::present::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub base_color_texture: Option<Option<T>>,
     #[serde(
         default,
-        deserialize_with = "present",
+        deserialize_with = "crate::present::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub emissive_texture: Option<Option<T>>,
     #[serde(
         default,
-        deserialize_with = "present",
+        deserialize_with = "crate::present::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub metallic_roughness_texture: Option<Option<T>>,
     #[serde(
         default,
-        deserialize_with = "present",
+        deserialize_with = "crate::present::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub occlusion_texture: Option<Option<T>>,
     #[serde(
         default,
-        deserialize_with = "present",
+        deserialize_with = "crate::present::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub normal_texture: Option<Option<T>>,
-}
-
-/// Keeps a null value apart from a missing field, which `default` gives as `None`.
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(deserializer).map(Some)
 }
 
 impl<T> MaterialPatch<T> {
