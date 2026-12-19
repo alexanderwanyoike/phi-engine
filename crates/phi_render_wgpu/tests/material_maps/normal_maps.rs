@@ -124,16 +124,17 @@ fn the_back_face_of_a_double_sided_ridge_is_a_valley() {
     }
 }
 
-fn turn_plane(world: &mut World, rotation: Quat) {
+fn plane_transform(world: &mut World) -> &mut Transform3D {
     let entity = world
         .query::<Mesh3D>()
         .first()
         .map(|(entity, _)| *entity)
         .unwrap();
-    world
-        .get_component_mut::<Transform3D>(entity)
-        .unwrap()
-        .rotation = rotation;
+    world.get_component_mut::<Transform3D>(entity).unwrap()
+}
+
+fn turn_plane(world: &mut World, rotation: Quat) {
+    plane_transform(world).rotation = rotation;
 }
 
 const GREEN_UP: &str = "assets/green-up.png";
@@ -184,16 +185,8 @@ fn a_mirrored_plane_keeps_its_green_up_bumps_on_full_and_standard() {
             material(0.0, 0.8, json!({"normal_texture": GREEN_UP})),
         );
         light(&mut world, 0.0, 0.05);
-        let entity = world
-            .query::<Mesh3D>()
-            .first()
-            .map(|(entity, _)| *entity)
-            .unwrap();
         // A negative x scale shows the image mirrored, but its top stays at the top.
-        world
-            .get_component_mut::<Transform3D>(entity)
-            .unwrap()
-            .scale = Vec3::new(-2.0, 2.0, 2.0);
+        plane_transform(&mut world).scale = Vec3::new(-2.0, 2.0, 2.0);
         let difference = top_lit_minus_bottom_lit(&mut renderer, world);
         assert!(
             difference > 60,
