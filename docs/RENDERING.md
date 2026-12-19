@@ -774,7 +774,7 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 - The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
 - A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
 - Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so it needs no new scene version.
-- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full and Standard draw the sky shader on the desktop and in the browser (see [Sky shaders](#sky-shaders)). Basic and the sky light cube still draw the gradient of the `Environment` colours.
+- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full and Standard draw the sky shader on the desktop and in the browser (see [Sky shaders](#sky-shaders)). The sky light cubes show the game sky too (see [Sky light from the game sky](#sky-light-from-the-game-sky)). Basic draws the gradient of the `Environment` colours.
 
 ```json
 "environment": {
@@ -822,7 +822,7 @@ The main 3D view, the main 2D view, each texture view with `clear: "sky"` and ea
 | 0 | The `SkyView` of the view | The `SkyView` of the face |
 | 1 | Standard: the tone map group. Full: none | None |
 
-`SkyLight` writes its six face views only when the sky colours change and the sky light intensity is above 0. A test compiles the old sky shaders, kept as test fixtures in `shaders/test_fixtures` and not in the engine builds, and draws them and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
+`SkyLight` writes its six face views only when its key changes and the sky light intensity is above 0 (see [Sky light from the game sky](#sky-light-from-the-game-sky)). A test compiles the old sky shaders, kept as test fixtures in `shaders/test_fixtures` and not in the engine builds, and draws them and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
 
 ### Sky shaders
 
@@ -865,6 +865,17 @@ fn sky(input: SkyInput) -> vec3<f32> {
 **Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
 
 **Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
+
+### Sky light from the game sky
+
+`SkyLight` draws the six source faces of the sky light cube with the `fs_sky_light` pipeline of the game sky and its params at group 3. The diffuse and specular filters then run as for the gradient. A sky that loads or failed, and a desktop build with no shader composer, draw the gradient faces.
+
+- In this pass `light_pass` is true and `time` is 0, so a shader can leave out small details such as stars. The sun is the sun of the frame of the redraw.
+- `SkyKey` holds the three sky colours and, when the sky pipelines are ready, the material handle, its asset version, the scene params and the versions of the param images. The cubes draw again only when the key changes and `sky_light_intensity` is above 0. A change of time, sun or camera does not draw them again. A day cycle that shows the sun in its sky light must change a param when the sun moves far enough.
+- The scale stays the largest colour of the zenith and horizon plus the largest colour of the glow, at least 1. Full stores `Rgba16Float` and Standard stores `Rgba8Unorm`, so a game sky brighter than the scale clips in the sky light on Standard.
+- `sky_light_rotation` tilts the reflections of a game sky away from the visible sky. A game sky leaves it at 0.
+
+`tests/sky_light.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload and colour changes.
 
 ### The 2D sky
 
@@ -918,7 +929,7 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 
 - **Sky**: the gradient hook `default_sky` of `phi::sky` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height. See [The sky hook](#the-sky-hook).
 - **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
-- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
+- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours and the game sky invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
 - **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
 - **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, `phi rpc fog <density>` for the fog density and `phi rpc sky` for the sky). A `sky` in the patch sets the sky material and its params, or `"gradient"` clears it. The command does not wait for files. It checks the kind of a loaded material, and it sets a material that still loads. `render.environment` waits for the files first. An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment with `sky` and `sky_state`.
 
