@@ -89,7 +89,8 @@
         Write-Output "phi install: Installed $version in $installDir"
 
         # The raw registry value, as the bun installer reads it, so that an entry such as
-        # %USERPROFILE%\bin keeps its variable. [Environment]::SetEnvironmentVariable expands it.
+        # %USERPROFILE%\bin keeps its variable. [Environment]::SetEnvironmentVariable expands it, so the
+        # opt-out advice names the Settings dialog, which also keeps it.
         $environment = (Get-Item -LiteralPath 'HKCU:\').OpenSubKey('Environment', $true)
         try {
             $userPath = $environment.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
@@ -98,9 +99,7 @@
             $inUserPath = @($entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
             if (-not $inUserPath) {
                 if ($env:PHI_NO_MODIFY_PATH) {
-                    Write-Output 'phi install: To use phi, run this command:'
-                    $quoted = $installDir.Replace("'", "''")
-                    Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$quoted;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+                    Write-Output "phi install: To use phi, add $installDir to your user Path. Open Settings, search for 'Edit environment variables for your account', and add the folder to Path."
                 } else {
                     $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
                     if ($null -ne $userPath) { $kind = $environment.GetValueKind('Path') }
