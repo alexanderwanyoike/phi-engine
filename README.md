@@ -9,7 +9,32 @@ Game projects live in clean directories (`phi.toml`, `scenes/*.scn`, and object-
 
 ![A Gloom beside the warden in Lampwarden, a game made with Phi](site/public/lampwarden/chase.webp)
 
-## Quick Start
+## Install Phi
+
+One command installs the `phi` command. It needs no Rust.
+
+```bash
+# Linux and macOS
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.sh | sh
+```
+
+```powershell
+# Windows
+powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
+```
+
+Phi also needs [Bun](https://bun.com/docs/installation), [Node.js](https://nodejs.org/) and [Yarn 1](https://classic.yarnpkg.com/en/docs/install). The [guide](https://alexanderwanyoike.github.io/phi-engine/guide#install-phi) gives the versions, the shell files that the installer changes, a given version, update and removal, and how to check a download with `gh attestation verify`.
+
+```bash
+phi new my-game --template 3d   # 2d by default; phi new --list shows the templates
+cd my-game
+yarn install
+phi run .
+```
+
+## Build from the Repository
+
+To work on Phi itself, build it with Rust:
 
 ```bash
 # Link the phi-engine SDK package that the example scripts import (once, and after a change to a package.json)
@@ -31,11 +56,9 @@ cargo run -p phi_cli -- run examples/lampwarden
 # See the particle effects in 3D and 2D (Space changes the scene)
 cargo run -p phi_cli -- run examples/particle_gallery
 
-# Install the phi command, then make a new project outside the repository
-# (2d by default; --list shows the templates)
+# Install the phi command from the repository
 cargo install --locked --path crates/phi_cli
 phi --version
-cd .. && phi new my-game --template 3d
 ```
 
 ## How a Phi Game Is Structured
@@ -61,20 +84,20 @@ examples/crystal_runner_3d/
 A normal `phi run` window does not open a port. To control a game from other tools, start it with `--rpc`. The game then opens a JSON-RPC 2.0 port on `127.0.0.1` and saves its address and a new secret token in `<project>/.phi/rpc.json`. On Linux and macOS, only you can read that file. Git ignores the folder. While the game runs, it holds a lock on `.phi/rpc.lock`, and `phi rpc` connects only when a game holds that lock. See [ADR 0003](docs/adr/0003-opt-in-authenticated-rpc.md).
 
 ```bash
-cargo run -p phi_cli -- run examples/neon_survivors --rpc
+phi run examples/neon_survivors --rpc
 
 # In a second terminal. The commands read the session file of the project.
-cargo run -p phi_cli -- rpc --project examples/neon_survivors state
-cargo run -p phi_cli -- rpc --project examples/neon_survivors bloom 0.65
-cargo run -p phi_cli -- rpc --project examples/neon_survivors capture live_frame.png
-cargo run -p phi_cli -- rpc --project examples/neon_survivors render-textures
-cargo run -p phi_cli -- rpc --project examples/neon_survivors capture minimap.png --render-texture minimap
+phi rpc --project examples/neon_survivors state
+phi rpc --project examples/neon_survivors bloom 0.65
+phi rpc --project examples/neon_survivors capture live_frame.png
+phi rpc --project examples/neon_survivors render-textures
+phi rpc --project examples/neon_survivors capture minimap.png --render-texture minimap
 
 # Attach an MCP host directly to a running game window
-cargo run -p phi_cli -- rpc --project examples/neon_survivors mcp-bridge
+phi rpc --project examples/neon_survivors mcp-bridge
 
 # Or run a project headlessly as an embedded MCP stdio server
-cargo run -p phi_cli -- run examples/neon_survivors --mcp
+phi run examples/neon_survivors --mcp
 ```
 
 ## Workspace Crates

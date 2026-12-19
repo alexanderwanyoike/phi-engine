@@ -2,6 +2,8 @@
 #
 #   powershell -c "irm https://github.com/alexanderwanyoike/phi-engine/releases/latest/download/install.ps1 | iex"
 #
+# The installer adds the folder of phi to the user Path. Set PHI_NO_MODIFY_PATH=1 (or true) to
+# change nothing.
 # PHI_INSTALL_DIR sets the folder for phi (default %LOCALAPPDATA%\Phi\bin).
 # PHI_DOWNLOAD_URL sets the address of the release files (the tests use a local server).
 
@@ -87,12 +89,61 @@
         }
         Write-Output "phi install: Installed $version in $installDir"
 
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        $onPath = @(($env:Path -split ';') + ($userPath -split ';')) -contains $installDir
-        if (-not $onPath) {
-            Write-Output 'phi install: To use phi, run this command, then open a new terminal:'
-            $quoted = $installDir.Replace("'", "''")
-            Write-Output "  [Environment]::SetEnvironmentVariable('Path', '$quoted;' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')"
+        # The raw registry value, as the bun installer reads it, so that an entry such as
+        # %USERPROFILE%\bin keeps its variable. [Environment]::SetEnvironmentVariable expands it, so the
+        # opt-out advice names the Settings dialog, which also keeps it.
+        $environment = (Get-Item -LiteralPath 'HKCU:\').OpenSubKey('Environment', $true)
+        try {
+            $userPath = $environment.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
+            $entries = @("$userPath" -split ';' | Where-Object { $_ })
+            $folder = $installDir.TrimEnd('\')
+            $inUserPath = @($entries | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
+            if (-not $inUserPath) {
+                if ($env:PHI_NO_MODIFY_PATH -in '1', 'true') {
+                    Write-Output "phi install: To use phi, add $installDir to your user Path. Open Settings, search for 'Edit environment variables for your account', and add the folder to Path."
+                } else {
+                    $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+                    if ($null -ne $userPath) { $kind = $environment.GetValueKind('Path') }
+                    $environment.SetValue('Path', (@($installDir) + $entries) -join ';', $kind)
+                    # The broadcast of the bun installer tells Explorer to read the user Path again,
+                    # so that a new terminal gets it.
+                    if (-not ('PhiInstall.NativeMethods' -as [Type])) {
+                        Add-Type -Namespace PhiInstall -Name NativeMethods -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+                    }
+                    $result = [UIntPtr]::Zero
+                    $broadcast = [IntPtr]0xffff
+                    $settingChange = 0x1a
+                    $abortIfHung = 2
+                    [PhiInstall.NativeMethods]::SendMessageTimeout($broadcast, $settingChange, [UIntPtr]::Zero, 'Environment', $abortIfHung, 5000, [ref]$result) | Out-Null
+                    $inUserPath = $true
+                    Write-Output "phi install: Added $installDir to the user Path."
+                }
+                Write-Output 'phi install: Open a new terminal to use phi.'
+            }
+        } finally {
+            $environment.Close()
+        }
+
+        # The shell of the user runs the first phi on the Path, and it can be an older phi from cargo install.
+        # The installer puts the folder first in the user Path, so a new terminal runs the new phi,
+        # unless the folder is already on the Path after the other phi, or the other phi is in the
+        # machine Path, which comes before the user Path.
+        $other = Get-Command phi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $inSessionPath = @($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -contains $folder
+        $otherFolder = if ($other) { (Split-Path -Parent $other.Source).TrimEnd('\') } else { $null }
+        $machinePath = @([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | ForEach-Object { $_.TrimEnd('\') })
+        if ($other -and $other.Source -ne $installed -and $inUserPath -and -not $inSessionPath -and $machinePath -notcontains $otherFolder) {
+            Write-Output "phi install: This terminal still runs $($other.Source). A new terminal runs the new phi."
+        } elseif ($other -and $other.Source -ne $installed) {
+            $otherVersion = $null
+            try { $otherVersion = & $other.Source --version } catch { $otherVersion = $null }
+            if (-not $otherVersion) { $otherVersion = 'an unknown version' }
+            Write-Output "phi install: warning: phi in this terminal is $($other.Source) ($otherVersion), not the new $installed."
+            if ($other.Source -like '*\.cargo\bin\phi.exe') {
+                Write-Output 'phi install: warning: To remove the old phi, run: cargo uninstall phi_cli'
+            } else {
+                Write-Output "phi install: warning: Remove the old phi, or put $installDir first on the Path."
+            }
         }
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
