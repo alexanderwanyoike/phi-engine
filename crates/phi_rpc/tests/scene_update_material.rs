@@ -220,3 +220,22 @@ fn a_null_link_removes_the_map_and_a_missing_link_keeps_it() {
     assert_eq!(material.normal_texture, None);
     assert!(material.occlusion_texture.is_some());
 }
+
+#[test]
+fn the_entity_checks_come_before_the_image_wait() {
+    let missing = "assets/images/missing.png";
+    let (mut app, mut rpc) = game(images());
+    let no_mesh = app.world.spawn().to_u64();
+    let patch = json!({ "normal_texture": missing });
+
+    let gone = update_material(&mut app, &mut rpc, 999, patch.clone()).unwrap_err();
+    let plain = update_material(&mut app, &mut rpc, no_mesh, patch).unwrap_err();
+
+    assert_eq!(gone, "entity 999 does not exist or was despawned");
+    assert_eq!(
+        plain,
+        format!("scene.update material: entity {no_mesh} has no Mesh3D")
+    );
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(server.state(&AssetPath::new(missing).unwrap()), None);
+}
