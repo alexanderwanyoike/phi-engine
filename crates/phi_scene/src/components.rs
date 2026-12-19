@@ -53,7 +53,6 @@ pub struct Camera2DData<L> {
     /// Half-height of the visible world in world units.
     pub half_height: f32,
     /// The background of a frame with no 3D scene.
-    #[serde(default = "clear_2d")]
     pub clear: CameraClear,
     #[serde(
         default,
@@ -67,16 +66,12 @@ pub type Camera2D = Camera2DData<LayerMask>;
 /// The main 2D camera in a scene file.
 pub type Camera2DFile = Camera2DData<ViewLayerSelection>;
 
-fn clear_2d() -> CameraClear {
-    CameraClear::Color(Color::DEEP_VOID)
-}
-
 impl<L: Default> Default for Camera2DData<L> {
     fn default() -> Self {
         Self {
             position: Vec2::ZERO,
             half_height: 12.0,
-            clear: clear_2d(),
+            clear: CameraClear::Color(Color::DEEP_VOID),
             layers: L::default(),
         }
     }
