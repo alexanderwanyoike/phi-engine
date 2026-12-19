@@ -84,6 +84,15 @@ export class Particles<E extends EffectPath = EffectPath> {
     });
   }
 
+  /**
+   * The first emitter patch of this entity that the effect refused, such as an emitter name that
+   * the effect does not have, or null. Rust checks the patches at each step, so a valid change,
+   * such as `reset()` of the emitter, clears it.
+   */
+  get error(): string | null {
+    return this.#state.error;
+  }
+
   /** Gives the emitter with the name from the effect file. */
   emitter(name: EmitterName<E>): ParticleEmitter {
     const names = this.#state.emitters.map((status) => status.name);

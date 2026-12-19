@@ -11,5 +11,6 @@ export function spawnedParticles(spawn: SpawnParticlesWire): ParticlesWire {
     finished: false,
     tint: spawn.tint ?? [1, 1, 1, 1],
     emitters: [],
+    error: null,
   };
 }
