@@ -1,9 +1,11 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_core::Entity;
+use phi_core::{Entity, Vec3};
 use phi_render::{sort_far_to_near, Camera3DDesc, ParticleFrame};
-use phi_scene::{LayerMask, ParticleBlend, ParticleDraw, ParticleInstance, ParticleLook};
+use phi_scene::{
+    LayerMask, ParticleBlend, ParticleDraw, ParticleInstance, ParticleLook, ParticleQuadKind,
+};
 
 /// Each draw uniform starts at a multiple of this offset. It is the WebGL2
 /// `min_uniform_buffer_offset_alignment`.
@@ -16,7 +18,15 @@ pub(crate) struct ParticleDrawUniform {
     emissive: f32,
     /// The `Shape2D` index, or -1 for an image.
     shape: i32,
-    _pad: [u32; 2],
+    /// The columns and rows of the flipbook grid, or 1 by 1 with no flipbook.
+    grid: [f32; 2],
+    /// The `QUAD_` value of the `ParticleQuadKind` in `particle_look.wesl`.
+    kind: u32,
+    /// WGSL puts the next `vec4` at the next multiple of 16 bytes.
+    _pad: [u32; 3],
+    /// The X and Y axes of a flat draw, in world space.
+    flat_x: [f32; 4],
+    flat_y: [f32; 4],
 }
 
 /// One instanced draw over the instances of one emitter.
@@ -55,6 +65,11 @@ impl ParticleBatch {
     fn from_draws(draws: Vec<(&ParticleDraw, f32)>) -> Self {
         let mut batch = Self::default();
         for (draw, depth) in draws {
+            let (kind, flat_x, flat_y) = match draw.quad {
+                ParticleQuadKind::Billboard => (0, Vec3::ZERO, Vec3::ZERO),
+                ParticleQuadKind::Velocity => (1, Vec3::ZERO, Vec3::ZERO),
+                ParticleQuadKind::Flat { x, y } => (2, x, y),
+            };
             batch.draws.push(ParticleBatchDraw {
                 blend: draw.blend,
                 look: draw.look,
@@ -68,7 +83,13 @@ impl ParticleBatch {
                     ParticleLook::Shape(shape) => shape.as_u32() as i32,
                     ParticleLook::Image(..) => -1,
                 },
-                _pad: [0; 2],
+                grid: draw
+                    .flipbook
+                    .map_or([1.0; 2], |grid| grid.map(|cells| cells as f32)),
+                kind,
+                _pad: [0; 3],
+                flat_x: flat_x.extend(0.0).to_array(),
+                flat_y: flat_y.extend(0.0).to_array(),
             });
         }
         batch

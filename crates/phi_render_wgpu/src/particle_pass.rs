@@ -89,7 +89,7 @@ impl ParticlePass {
         let view = view_group(device, &view_layout, scene);
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_particle_draw_layout"),
-            entries: &[uniform_entry(wgpu::ShaderStages::FRAGMENT, true)],
+            entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT, true)],
         });
         let images = Texture2DBindings::new(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

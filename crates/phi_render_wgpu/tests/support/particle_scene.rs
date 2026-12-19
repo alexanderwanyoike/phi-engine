@@ -1,11 +1,12 @@
 //! Frames of 3D particle effects after a fixed number of simulation steps.
 
+use std::f32::consts::FRAC_PI_2;
 use std::io::Cursor;
 use std::time::Duration;
 
 use image::{ImageFormat, Rgba, RgbaImage};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::{App, Color, Entity, Transform2D, Transform3D, Vec3};
+use phi_core::{App, Color, Entity, Quat, Transform2D, Transform3D, Vec3};
 use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
@@ -17,9 +18,21 @@ use phi_scene::{
 use serde_json::{json, Value};
 
 const SPARK: &str = "assets/images/spark.png";
+const SMOKE: &str = "assets/images/smoke.png";
+const CHECKER: &str = "assets/images/checker.png";
+const CELLS: &str = "assets/images/cells.png";
+/// The path of an image and the function that makes its PNG bytes.
+type TestImage = (&'static str, fn() -> Vec<u8>);
+/// The images that each scene loads.
+const IMAGES: [TestImage; 4] = [
+    (SPARK, spark_png),
+    (SMOKE, smoke_png),
+    (CHECKER, checker_png),
+    (CELLS, cells_png),
+];
 const STEP: f32 = 1.0 / 64.0;
 
-/// An app that loads the given effect files and the spark image.
+/// An app that loads the given effect files and the test images.
 pub struct ParticleScene {
     pub app: App,
 }
@@ -60,7 +73,9 @@ impl ParticleScene {
     /// centre.
     pub fn new_2d(effects: &[(&str, Value)]) -> Self {
         let reader = MemoryReader::default();
-        reader.insert(SPARK, spark_png()).unwrap();
+        for (path, png) in IMAGES {
+            reader.insert(path, png()).unwrap();
+        }
         for (path, effect) in effects {
             reader
                 .insert(path, effect.to_string().into_bytes())
@@ -76,14 +91,16 @@ impl ParticleScene {
             ..Default::default()
         });
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        server.load::<Image>(SPARK).unwrap();
+        for (path, _) in IMAGES {
+            server.load::<Image>(path).unwrap();
+        }
         let paths: Vec<AssetPath> = effects
             .iter()
             .map(|(path, _)| {
                 server.load::<ParticleEffect>(path).unwrap();
                 AssetPath::new(path).unwrap()
             })
-            .chain([AssetPath::new(SPARK).unwrap()])
+            .chain(IMAGES.map(|(path, _)| AssetPath::new(path).unwrap()))
             .collect();
         server.wait_ready(&paths, Duration::from_secs(5)).unwrap();
         Self { app }
@@ -408,6 +425,188 @@ pub fn fog_sparks() -> FrameDesc {
     scene.frame(1)
 }
 
+/// Puffs that rise for 2 s and play the 8 frames of the smoke flipbook once over their life.
+fn smoke_column(speed: f32, size: [f32; 2]) -> Value {
+    json!({ "emitters": [{
+        "name": "smoke", "lifetime": 2, "rate": 10, "prewarm": 2, "speed": speed,
+        "direction": [0, 1, 0], "spread_degrees": 15, "size": size,
+        "image": SMOKE, "flipbook": { "columns": 4, "rows": 2 }, "blend": "alpha",
+    }] })
+}
+
+/// A smoke column on the left whose puffs turn from warm to cool frames as they rise. On the
+/// right, one still particle with a pixelated checker of 2 by 2 texels.
+pub fn flipbook_smoke() -> FrameDesc {
+    let smoke = "assets/effects/smoke.vfx";
+    let checker = "assets/effects/checker.vfx";
+    let mut scene = ParticleScene::new(&[
+        (smoke, smoke_column(0.8, [0.7, 0.9])),
+        (
+            checker,
+            json!({ "emitters": [{
+                "name": "checker", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
+                "size": 1.2, "image": CHECKER, "filter": "pixelated", "blend": "alpha",
+            }] }),
+        ),
+    ]);
+    scene.effect(smoke, Transform3D::from_xyz(-1.0, -0.1, 0.0));
+    scene.effect(checker, Transform3D::from_xyz(1.2, 0.7, 0.0));
+    scene.frame(1)
+}
+
+/// Sparks from a vertical line that all move along +x, with the given size and speed.
+fn streaks(size: f32, speed: f32, half_height: f32) -> Value {
+    json!({ "emitters": [{
+        "name": "streaks", "lifetime": 10, "bursts": [{ "time": 0, "count": 6 }],
+        "emission_shape": { "kind": "box", "extents": [0, half_height, 0] },
+        "direction": [1, 0, 0], "speed": speed, "size": size, "color": ORANGE,
+        "draw": { "kind": "velocity", "stretch": 0.15 }, "blend": "add",
+    }] })
+}
+
+/// The steps of the streak cases, so the sparks move away from their line.
+const STREAK_STEPS: u32 = 8;
+
+/// Orange streaks on the left that move along +x. On the right, a cyan flat ring that lies on
+/// the floor.
+pub fn velocity_streaks() -> FrameDesc {
+    let streak = "assets/effects/streaks.vfx";
+    let ring = "assets/effects/ring.vfx";
+    let mut scene = ParticleScene::new(&[
+        (streak, streaks(0.1, 3.0, 0.5)),
+        (
+            ring,
+            json!({ "emitters": [{
+                "name": "ring", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
+                "size": 1.4, "shape": "ring", "color": CYAN, "draw": { "kind": "flat" },
+                "blend": "add",
+            }] }),
+        ),
+    ]);
+    scene.effect(streak, Transform3D::from_xyz(-1.9, 0.7, 0.0));
+    scene.effect(
+        ring,
+        Transform3D::from_xyz(1.2, -0.1, 0.8).with_rotation(Quat::from_rotation_x(-FRAC_PI_2)),
+    );
+    scene.frame(STREAK_STEPS)
+}
+
+/// One velocity spark with a high drag. After the steps of the streak cases its velocity is
+/// so small that the square of its stretch axis is 0 in f32, so it draws as a billboard.
+pub fn decayed_streak() -> FrameDesc {
+    let streak = "assets/effects/decayed.vfx";
+    let mut scene = ParticleScene::new(&[(
+        streak,
+        json!({ "emitters": [{
+            "name": "decayed", "lifetime": 10, "bursts": [{ "time": 0, "count": 1 }],
+            "direction": [1, 0, 0], "speed": 1, "drag": 440, "size": 0.4, "color": ORANGE,
+            "draw": { "kind": "velocity", "stretch": 0.15 }, "blend": "add",
+        }] }),
+    )]);
+    scene.effect(streak, Transform3D::from_xyz(0.0, 0.7, 0.0));
+    scene.frame(STREAK_STEPS)
+}
+
+/// The colours of the cells of `cells_png`, frame by frame.
+pub const CELL_COLORS: [[u8; 3]; 6] = [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+    [0, 255, 255],
+    [255, 0, 255],
+];
+
+/// The 2D x position of the particle that shows the given frame in `flipbook_cells`.
+pub fn cell_x(frame: usize) -> f32 {
+    -4.0 + 1.6 * frame as f32
+}
+
+/// In 2D, a row of six still particles that show the frames 0 to 5 of a flipbook of 3 columns
+/// and 2 rows, from left to right.
+pub fn flipbook_cells() -> FrameDesc {
+    let paths: Vec<String> = (0..6)
+        .map(|frame| format!("assets/effects/cell{frame}.vfx"))
+        .collect();
+    let effects: Vec<(&str, Value)> = paths
+        .iter()
+        .enumerate()
+        .map(|(frame, path)| {
+            let effect = json!({ "emitters": [{
+                "name": "cell", "lifetime": 100, "bursts": [{ "time": 0, "count": 1 }],
+                "size": 1.2, "image": CELLS, "filter": "pixelated", "blend": "alpha",
+                "flipbook": { "columns": 3, "rows": 2, "start_frame": frame },
+            }] });
+            (path.as_str(), effect)
+        })
+        .collect();
+    let mut scene = ParticleScene::new_2d(&effects);
+    for (frame, path) in paths.iter().enumerate() {
+        scene.effect(path, Transform2D::from_xy(cell_x(frame), 0.0));
+    }
+    scene.frame(1)
+}
+
+/// In 2D, orange streaks on the left that move along +x, and a smoke column on the right.
+pub fn flipbook_and_streaks_2d() -> FrameDesc {
+    let streak = "assets/effects/streaks.vfx";
+    let smoke = "assets/effects/smoke.vfx";
+    let mut scene = ParticleScene::new_2d(&[
+        (streak, streaks(0.12, 6.0, 1.5)),
+        (smoke, smoke_column(2.0, [1.0, 1.2])),
+    ]);
+    scene.effect(streak, Transform2D::from_xy(-4.0, 0.0));
+    scene.effect(smoke, Transform2D::from_xy(2.5, -2.6));
+    scene.frame(STREAK_STEPS)
+}
+
+/// A flipbook of 4 by 2 frames of 16 by 16 texels. Each frame is a soft disc that grows from
+/// frame to frame. Frames 0 to 3 are warm and frames 4 to 7 are cool.
+fn smoke_png() -> Vec<u8> {
+    const COLORS: [[u8; 3]; 8] = [
+        [255, 220, 120],
+        [255, 160, 60],
+        [240, 100, 40],
+        [200, 60, 40],
+        [90, 90, 150],
+        [70, 90, 170],
+        [60, 90, 200],
+        [50, 80, 220],
+    ];
+    let cell = 16;
+    let image = RgbaImage::from_fn(cell * 4, cell * 2, |x, y| {
+        let frame = (y / cell * 4 + x / cell) as usize;
+        let centre = (cell as f32 - 1.0) * 0.5;
+        let (dx, dy) = ((x % cell) as f32 - centre, (y % cell) as f32 - centre);
+        let radius = centre * (0.55 + 0.06 * frame as f32);
+        let alpha = ((1.0 - (dx * dx + dy * dy).sqrt() / radius) * 2.0).clamp(0.0, 1.0);
+        let [r, g, b] = COLORS[frame];
+        Rgba([r, g, b, (alpha * 255.0).round() as u8])
+    });
+    png_bytes(&image)
+}
+
+/// A flipbook of 3 by 2 frames of one texel each, in the colours of `CELL_COLORS`.
+fn cells_png() -> Vec<u8> {
+    let image = RgbaImage::from_fn(3, 2, |x, y| {
+        let [r, g, b] = CELL_COLORS[(y * 3 + x) as usize];
+        Rgba([r, g, b, 255])
+    });
+    png_bytes(&image)
+}
+
+/// A red and blue checker of 2 by 2 texels.
+fn checker_png() -> Vec<u8> {
+    let image = RgbaImage::from_fn(2, 2, |x, y| {
+        if (x + y) % 2 == 0 {
+            Rgba([255, 0, 0, 255])
+        } else {
+            Rgba([0, 0, 255, 255])
+        }
+    });
+    png_bytes(&image)
+}
+
 /// A white star with a soft edge on a clear background.
 fn spark_png() -> Vec<u8> {
     let size = 32;
@@ -419,6 +618,10 @@ fn spark_png() -> Vec<u8> {
         let alpha = (star * round * 2.0).min(1.0);
         Rgba([255, 255, 255, (alpha * 255.0).round() as u8])
     });
+    png_bytes(&image)
+}
+
+fn png_bytes(image: &RgbaImage) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     image.write_to(&mut bytes, ImageFormat::Png).unwrap();
     bytes.into_inner()

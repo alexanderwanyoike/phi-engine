@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::field_checks::{at_least, between, field, more_than, Checked};
+use super::field_checks::{at_least, at_most, between, field, more_than, Checked};
 
 /// The frames of an image in a grid of `columns` by `rows`.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -33,6 +33,7 @@ impl ParticleFlipbook {
         between(&field(path, "frames"), self.frames(), 1, cells)?;
         if let Some(fps) = self.fps {
             more_than(&field(path, "fps"), fps, 0.0)?;
+            at_most(&field(path, "fps"), fps, MAX_FPS)?;
         }
         between(
             &field(path, "start_frame"),
@@ -42,3 +43,6 @@ impl ParticleFlipbook {
         )
     }
 }
+
+/// A higher rate shows no new frames, and a rate near `f32::MAX` makes the frame infinite.
+const MAX_FPS: f32 = 1000.0;

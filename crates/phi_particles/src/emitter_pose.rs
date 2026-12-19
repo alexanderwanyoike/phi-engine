@@ -1,5 +1,7 @@
 use glam::{Affine3A, Vec3A};
-use phi_scene::{GlobalTransform2D, GlobalTransform3D, ParticlePlace};
+use phi_scene::{
+    GlobalTransform2D, GlobalTransform3D, ParticleDrawKind, ParticlePlace, ParticleQuadKind,
+};
 
 /// The world transform of an emitter in one step. A `flat` emitter is on a 2D entity, so its
 /// particles use only `x` and `y`.
@@ -39,6 +41,21 @@ impl EmitterPose {
             libm::atan2f(x_axis.y, x_axis.x)
         } else {
             0.0
+        }
+    }
+
+    /// The quad of each particle of a draw. A 2D quad lies in the screen plane, so a flat 2D
+    /// draw is a billboard.
+    pub(crate) fn quad_kind(&self, draw: ParticleDrawKind) -> ParticleQuadKind {
+        match draw {
+            ParticleDrawKind::Velocity { .. } => ParticleQuadKind::Velocity,
+            ParticleDrawKind::Flat if !self.flat => ParticleQuadKind::Flat {
+                x: self.transform.matrix3.x_axis.normalize_or_zero().into(),
+                y: self.transform.matrix3.y_axis.normalize_or_zero().into(),
+            },
+            ParticleDrawKind::Billboard | ParticleDrawKind::Flat | ParticleDrawKind::Ribbon => {
+                ParticleQuadKind::Billboard
+            }
         }
     }
 

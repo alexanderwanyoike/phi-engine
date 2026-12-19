@@ -8,10 +8,24 @@ struct ParticleIn {
     @location(3) frame_u: vec4<f32>,
 };
 
+// The kinds of `ParticleQuadKind`, as `ParticleDrawUniform` gives them.
+const QUAD_VELOCITY: u32 = 1u;
+const QUAD_FLAT: u32 = 2u;
+
+// A shorter stretch axis, or a streak side, cannot be normalized safely. Basic uses the same
+// value in `particle_axes.rs`.
+const MIN_SQUARED_LENGTH: f32 = 1e-12;
+
 struct ParticleDraw {
     emissive: f32,
     // The `Shape2D` index, or -1 for an image.
     shape: i32,
+    // The columns and rows of the flipbook grid, or 1 by 1 with no flipbook.
+    grid: vec2<f32>,
+    kind: u32,
+    // The X and Y axes of a flat draw, in world space.
+    flat_x: vec4<f32>,
+    flat_y: vec4<f32>,
 };
 
 @group(2) @binding(0)
@@ -43,10 +57,49 @@ fn particle_offset(corner: vec2<f32>, particle: ParticleIn) -> vec2<f32> {
     return turned * particle.position_size.w * 0.5;
 }
 
-// The colour and alpha of the particle at this pixel, not multiplied by alpha.
-fn particle_color(corner: vec2<f32>, color: vec4<f32>) -> vec4<f32> {
+// For a velocity draw, the corner along the side and the stretch axis of the particle, with
+// a length of `size + |axis|` along the axis. `side` is a unit vector normal to the axis.
+fn streak_offset(corner: vec2<f32>, particle: ParticleIn, side: vec3<f32>) -> vec3<f32> {
+    let axis = particle.axis_rotation.xyz;
+    let size = particle.position_size.w;
+    return side * corner.x * size * 0.5 + normalize(axis) * corner.y * (size + length(axis)) * 0.5;
+}
+
+// True for a velocity draw of a moving particle. A particle at rest draws as a billboard.
+fn is_streak(particle: ParticleIn) -> bool {
+    let axis = particle.axis_rotation.xyz;
+    return draw.kind == QUAD_VELOCITY && dot(axis, axis) > MIN_SQUARED_LENGTH;
+}
+
+// The image position of the corner in the flipbook frame of the particle (xy), and the cell
+// of that frame (zw). Frames go along the rows from the top left cell.
+fn particle_uv(corner: vec2<f32>, particle: ParticleIn) -> vec4<f32> {
     let uv = vec2<f32>((corner.x + 1.0) * 0.5, (1.0 - corner.y) * 0.5);
-    let texel = textureSample(image_texture, image_sampler, uv);
+    // Integer division is exact. Float division may be 2.5 ULP off in WGSL, and then the
+    // floor of 6 / 3 can be 1.
+    let frame = u32(particle.frame_u.x + 0.5);
+    let columns = u32(draw.grid.x);
+    let cell = vec2<f32>(f32(frame % columns), f32(frame / columns));
+    return vec4<f32>((uv + cell) / draw.grid, cell);
+}
+
+// The colour and alpha of the particle at this pixel, not multiplied by alpha.
+fn particle_color(corner: vec2<f32>, uv: vec4<f32>, color: vec4<f32>) -> vec4<f32> {
+    // With MSAA, an edge pixel runs at its centre, which can be outside the quad, and a smooth
+    // filter reads the next texel. So the sample stays half a texel of the full-size image
+    // inside the frame cell. This stops the bleed only at mip level 0. At a lower mip level a
+    // texel is larger, so a smooth flipbook can still blend in some of the next cell. The
+    // gradients of the position before the clamp keep the mip level.
+    let inset = 0.5 / vec2<f32>(textureDimensions(image_texture));
+    let low = uv.zw / draw.grid + inset;
+    let high = (uv.zw + 1.0) / draw.grid - inset;
+    let texel = textureSampleGrad(
+        image_texture,
+        image_sampler,
+        clamp(uv.xy, low, high),
+        dpdx(uv.xy),
+        dpdy(uv.xy),
+    );
     var alpha = color.a * texel.a;
     if (draw.shape >= 0) {
         let d = shape_distance(corner, draw.shape);

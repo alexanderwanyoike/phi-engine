@@ -92,6 +92,10 @@ impl EffectInstance {
                 place: self.pose.place(),
                 blend: desc.blend,
                 look: desc.look(),
+                quad: self.pose.quad_kind(desc.draw),
+                flipbook: desc
+                    .flipbook
+                    .map(|flipbook| [flipbook.columns, flipbook.rows]),
                 emissive: desc.emissive,
                 instances: start..instance_index(&draws.instances),
             });

@@ -6,6 +6,7 @@ mod emission_sampler;
 mod emitter_clock;
 mod emitter_pose;
 mod emitter_state;
+mod flipbook_frame;
 mod new_particle;
 mod particle_forces;
 mod particle_rng;

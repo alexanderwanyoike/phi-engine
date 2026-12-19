@@ -16,6 +16,8 @@ pub struct ParticleStore {
     rotation: Vec<f32>,
     /// The start value of the life value `spin_degrees`.
     spin: Vec<f32>,
+    /// The first flipbook frame.
+    first_frame: Vec<f32>,
 }
 
 impl ParticleStore {
@@ -60,6 +62,11 @@ impl ParticleStore {
         &self.rotation
     }
 
+    /// The first flipbook frame of each particle.
+    pub fn first_frames(&self) -> &[f32] {
+        &self.first_frame
+    }
+
     pub(crate) fn clear(&mut self) {
         self.age.clear();
         self.lifetime.clear();
@@ -69,6 +76,7 @@ impl ParticleStore {
         self.size.clear();
         self.rotation.clear();
         self.spin.clear();
+        self.first_frame.clear();
     }
 
     pub(crate) fn push(&mut self, particle: NewParticle) {
@@ -80,6 +88,7 @@ impl ParticleStore {
         self.size.push(particle.size);
         self.rotation.push(particle.rotation);
         self.spin.push(particle.spin);
+        self.first_frame.push(particle.first_frame);
     }
 
     /// Gives the position and the velocity of each particle to `step`.
@@ -115,6 +124,7 @@ impl ParticleStore {
                 self.size.swap(kept, index);
                 self.rotation.swap(kept, index);
                 self.spin.swap(kept, index);
+                self.first_frame.swap(kept, index);
                 kept += 1;
             }
         }
@@ -126,5 +136,6 @@ impl ParticleStore {
         self.size.truncate(kept);
         self.rotation.truncate(kept);
         self.spin.truncate(kept);
+        self.first_frame.truncate(kept);
     }
 }

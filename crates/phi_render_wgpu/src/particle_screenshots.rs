@@ -8,6 +8,9 @@ use super::{compare, screenshot_gpu, HeadlessRenderer, HEIGHT, WIDTH};
 #[path = "../tests/support/particle_scene.rs"]
 mod particle_scene;
 
+#[path = "particle_look_screenshots.rs"]
+mod particle_look_screenshots;
+
 /// Compares each case with its references on Full and Standard, with four-sample MSAA and with
 /// FXAA. `check` also gets each image, for the parts of a case that a reference cannot show
 /// clearly.

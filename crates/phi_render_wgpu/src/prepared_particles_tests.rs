@@ -2,7 +2,8 @@ use phi_core::{Entity, Vec3, World};
 use phi_render::{Camera3DDesc, FrameDesc, TextureView3D, ViewCamera, ViewDesc};
 use phi_scene::{
     CameraClear, ParticleBlend, ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook,
-    ParticlePlace, RenderTextureSize, RenderTextures, Shape2D, ViewLayerNames, ViewLayerSelection,
+    ParticlePlace, ParticleQuadKind, RenderTextureSize, RenderTextures, Shape2D, ViewLayerNames,
+    ViewLayerSelection,
 };
 
 use crate::particle_batch::DRAW_STRIDE;
@@ -37,6 +38,8 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
         blend,
         look: ParticleLook::Shape(Shape2D::Circle),
+        quad: ParticleQuadKind::Billboard,
+        flipbook: None,
         emissive,
         instances,
     };
@@ -101,6 +104,8 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         place,
         blend: ParticleBlend::Add,
         look: ParticleLook::Shape(Shape2D::Circle),
+        quad: ParticleQuadKind::Billboard,
+        flipbook: None,
         emissive,
         instances,
     };
