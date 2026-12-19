@@ -1,7 +1,9 @@
 use image::RgbaImage;
 use phi_render::{Msaa, RenderLevel};
 
-use super::{compare, particle_scene, screenshot_gpu, HeadlessRenderer, HEIGHT, WIDTH};
+use super::{
+    compare, compare_basic, particle_scene, screenshot_gpu, HeadlessRenderer, HEIGHT, WIDTH,
+};
 
 /// True when the level and the sample count give the frame depth that soft edges need.
 fn has_soft_edges(level: RenderLevel, _msaa: Msaa) -> bool {
@@ -51,6 +53,15 @@ const SOFT: std::ops::Range<u32> = 148..168;
 /// Rows near the top of the puffs, far from the floor, and rows just above the floor.
 const TOP: std::ops::Range<u32> = 70..76;
 const NEAR_FLOOR: std::ops::Range<u32> = 88..95;
+
+/// Basic has no depth texture, so both puffs keep hard edges.
+#[test]
+fn particles_soft_edges_near_floor_on_basic() {
+    compare_basic(
+        &[("particles-soft-floor", particle_scene::soft_floor_puffs())],
+        |_, image| check_edges(image, false),
+    );
+}
 
 /// The mean red channel in the given columns and rows.
 fn red(image: &RgbaImage, columns: std::ops::Range<u32>, rows: std::ops::Range<u32>) -> f32 {
