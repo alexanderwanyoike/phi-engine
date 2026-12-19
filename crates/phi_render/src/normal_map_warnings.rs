@@ -10,7 +10,7 @@ use crate::FrameDesc;
 #[derive(Debug, Default)]
 pub(crate) struct NormalMapWarnings(HashSet<AssetPath>);
 
-/// A primitive with no UV0 keeps the fallback tangent of `Vertex3D::from_mesh`, which does not
+/// A primitive with no UV0 and no TANGENT keeps the fallback tangent of `Vertex3D::from_mesh`, which does not
 /// follow the map, so its bumps point in no useful direction.
 pub(crate) fn warn_normal_maps_without_uv0(world: &mut World, frame: &FrameDesc) {
     let Some(server) = world.get_resource::<AssetServer>() else {
@@ -29,7 +29,7 @@ pub(crate) fn warn_normal_maps_without_uv0(world: &mut World, frame: &FrameDesc)
                 .assets
                 .meshes
                 .get(handle)
-                .is_some_and(|mesh| mesh.uv0.is_none())
+                .is_some_and(|mesh| mesh.uv0.is_none() && mesh.tangents.is_none())
         })
         .filter_map(|handle| server.path(handle).cloned())
         .collect();
