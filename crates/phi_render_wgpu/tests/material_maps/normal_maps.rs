@@ -1,7 +1,7 @@
-use phi_core::{Vec3, World};
+use phi_core::{Quat, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::DirectionalLight;
+use phi_scene::{DirectionalLight, Mesh3D};
 use serde_json::{json, Value};
 
 use super::{
@@ -61,4 +61,77 @@ fn the_bright_side_of_a_ridge_map_follows_the_sun_on_full_and_standard() {
             "{level:?}: with the sun on the right, the right side is not brighter: {sun_right}"
         );
     }
+}
+
+fn texels(renderer: &mut HeadlessRenderer, world: &World) -> [[u8; 3]; 2] {
+    let pixels = renderer
+        .render_to_rgba8(&FrameDesc::extract(world), None)
+        .unwrap();
+    [
+        sample(&pixels, WIDTH / 2 - TEXEL_OFFSET),
+        sample(&pixels, WIDTH / 2 + TEXEL_OFFSET),
+    ]
+}
+
+#[test]
+fn a_normal_scale_of_0_equals_no_map_and_a_negative_scale_turns_the_ridge_inside_out() {
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let flat = texels(
+            &mut renderer,
+            &ridge_world(json!({"normal_texture": NORMAL, "normal_scale": 0.0}), true),
+        );
+        let plain = texels(&mut renderer, &ridge_world(json!({}), true));
+        for (actual, expected) in flat.into_iter().zip(plain) {
+            assert!(
+                actual.iter().zip(expected).all(|(a, e)| a.abs_diff(e) <= 1),
+                "{level:?}: a scale of 0 gives {actual:?}, no map gives {expected:?}"
+            );
+        }
+        let inside_out = left_minus_right(
+            &mut renderer,
+            &ridge_world(
+                json!({"normal_texture": NORMAL, "normal_scale": -1.0}),
+                true,
+            ),
+        );
+        assert!(
+            inside_out < -60,
+            "{level:?}: with a scale of -1 and the sun on the left, the right side is not brighter: {inside_out}"
+        );
+    }
+}
+
+#[test]
+fn the_back_face_of_a_double_sided_ridge_is_a_valley() {
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut world = ridge_world(
+            json!({"normal_texture": NORMAL, "double_sided": true}),
+            true,
+        );
+        turn_plane(
+            &mut world,
+            Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+        );
+        let back = left_minus_right(&mut renderer, &world);
+        // From behind, the left texel still shows on the left, but the bump is a dent, so the
+        // side that faced the sun now faces away from it.
+        assert!(
+            back < -60,
+            "{level:?}: the back face with the sun on the left does not light the right side: {back}"
+        );
+    }
+}
+
+fn turn_plane(world: &mut World, rotation: Quat) {
+    let entity = world
+        .query::<Mesh3D>()
+        .first()
+        .map(|(entity, _)| *entity)
+        .unwrap();
+    world
+        .get_component_mut::<Transform3D>(entity)
+        .unwrap()
+        .rotation = rotation;
 }
