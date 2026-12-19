@@ -195,6 +195,7 @@ pub use particle_action::ParticleAction;
 pub use particle_draws::{
     ParticleDraw, ParticleDraws, ParticleInstance, ParticleLook, ParticlePlace, ParticleQuadKind,
 };
+pub use particle_effect::nearest_name::nearest_name;
 pub use particle_effect::{
     EmissionShape, EmitterDesc, EmitterPatch, LifeValue, ParticleBlend, ParticleBurst,
     ParticleCurve, ParticleDrawKind, ParticleEffect, ParticleFlipbook, ParticleGradient,
