@@ -7,7 +7,7 @@ mod emitter_desc;
 mod field_checks;
 mod key_sampler;
 mod life_value;
-mod nearest_name;
+pub(crate) mod nearest_name;
 mod particle_blend;
 mod particle_burst;
 mod particle_curve;
