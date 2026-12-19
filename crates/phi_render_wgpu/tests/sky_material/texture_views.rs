@@ -1,9 +1,11 @@
 //! Each 3D texture view with `clear: "sky"` shows the game sky in its own direction.
 
-use phi_core::{Entity, Quat, Transform3D, World};
+use phi_core::{Color, Entity, Quat, Transform3D, Vec3, World};
 use phi_render::FrameDesc;
 use phi_render_wgpu::{HeadlessRenderer, RenderTextureReadback};
-use phi_scene::{RenderTextureId, RenderTextureSize, RenderTextures, TextureCamera3D};
+use phi_scene::{
+    CameraClear, ClipPlane, RenderTextureId, RenderTextureSize, RenderTextures, TextureCamera3D,
+};
 use serde_json::json;
 
 use super::{world, LEVELS, RAY_SKY};
@@ -73,6 +75,70 @@ fn two_texture_views_that_look_in_opposite_directions_show_different_colours_of_
         assert!(
             east_red > west_red + 0.5,
             "{level:?}: the east view has red {east_red} and the west view {west_red}"
+        );
+    }
+}
+
+#[test]
+fn a_texture_view_with_a_colour_clear_has_no_sky() {
+    let mut world = world(RAY_SKY, json!({}), json!({}));
+    let [target] = targets(&mut world, &["view"])[..] else {
+        unreachable!()
+    };
+    let clear = Color::rgb(0.25, 0.5, 0.75);
+    camera(
+        &mut world,
+        TextureCamera3D {
+            clear: CameraClear::Color(clear),
+            ..TextureCamera3D::new(target)
+        },
+        0.0,
+    );
+    let frame = FrameDesc::extract(&world);
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(level)).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+
+        let texture = renderer.read_render_texture(target).unwrap();
+
+        for pixel in texture.pixels {
+            for (actual, expected) in pixel.into_iter().zip(clear.to_array()) {
+                assert!((actual - expected).abs() < 0.01, "{level:?}: {pixel:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_portal_view_with_a_clip_plane_shows_the_sky_of_the_same_camera_with_no_clip_plane() {
+    let mut world = world(RAY_SKY, json!({}), json!({}));
+    let [open, portal] = targets(&mut world, &["open", "portal"])[..] else {
+        unreachable!()
+    };
+    let angle = 0.6;
+    camera(&mut world, TextureCamera3D::new(open), angle);
+    camera(
+        &mut world,
+        TextureCamera3D {
+            clip_plane: Some(ClipPlane {
+                point: Vec3::new(0.0, 0.0, -2.0),
+                normal: Vec3::new(0.4, 0.3, -1.0),
+            }),
+            ..TextureCamera3D::new(portal)
+        },
+        angle,
+    );
+    let frame = FrameDesc::extract(&world);
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(SIZE, SIZE, Some(level)).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+
+        let open = renderer.read_render_texture(open).unwrap();
+        let portal = renderer.read_render_texture(portal).unwrap();
+
+        assert!(
+            open.pixels == portal.pixels,
+            "{level:?}: the clip plane bent the sky"
         );
     }
 }
