@@ -4,10 +4,11 @@
 use std::{fs, path::Path};
 
 use bytemuck::{Pod, Zeroable};
-use phi_render::RenderLevel;
+use phi_core::Vec3;
+use phi_render::{FrameDesc, RenderLevel};
 use wgpu::util::DeviceExt;
 
-use crate::{gpu, RenderCaps};
+use crate::{gpu, sky_view::SkyView, RenderCaps};
 
 const VIEW_WIDTH: u32 = 96;
 const VIEW_HEIGHT: u32 = 64;
@@ -53,37 +54,14 @@ struct OldLightSky {
     scale: [f32; 4],
 }
 
-/// The `SkyView` of the sky template, as the HLDD gives it.
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct NewSkyView {
-    inverse_view_projection: [[f32; 4]; 4],
-    camera_position: [f32; 4],
-    face_direction: [f32; 4],
-    face_right: [f32; 4],
-    face_down: [f32; 4],
-    zenith: [f32; 4],
-    horizon: [f32; 4],
-    horizon_glow: [f32; 4],
-    sun_direction: [f32; 4],
-    sun_color: [f32; 4],
-    plane: [f32; 4],
-    time_scale: [f32; 4],
-}
-
-impl NewSkyView {
-    fn colours() -> Self {
-        Self {
-            inverse_view_projection: phi_core::Mat4::IDENTITY.to_cols_array_2d(),
-            zenith: ZENITH,
-            horizon: HORIZON,
-            horizon_glow: GLOW,
-            sun_direction: [0.0, 1.0, 0.0, 0.0],
-            sun_color: [1.0, 1.0, 1.0, 0.0],
-            time_scale: [0.0, LIGHT_SCALE, 0.0, 0.0],
-            ..Self::zeroed()
-        }
-    }
+/// A frame with the sky colours of the test.
+fn frame() -> FrameDesc {
+    let mut frame = FrameDesc::extract(&phi_core::World::new());
+    let colour = |[r, g, b, a]: [f32; 4]| phi_core::Color::rgba(r, g, b, a);
+    frame.environment.sky_zenith = colour(ZENITH);
+    frame.environment.sky_horizon = colour(HORIZON);
+    frame.environment.sky_horizon_glow = colour(GLOW);
+    frame
 }
 
 fn shader(name: &str, level: RenderLevel) -> String {
@@ -324,7 +302,11 @@ fn the_gradient_hook_draws_the_bytes_of_the_old_view_sky() {
             &shader("sky", level),
             "vs_sky",
             "fs_sky",
-            bytemuck::bytes_of(&NewSkyView::colours()),
+            bytemuck::bytes_of(&SkyView::view(
+                &frame().camera_3d,
+                VIEW_WIDTH as f32 / VIEW_HEIGHT as f32,
+                &frame(),
+            )),
         );
 
         assert!(old == new, "{level:?}: the view sky changed");
@@ -362,12 +344,13 @@ fn the_gradient_hook_draws_the_bytes_of_each_old_sky_light_face() {
                 size,
             );
 
-            let (view_layout, view_group) = gpu.uniform(bytemuck::bytes_of(&NewSkyView {
-                face_direction: vector(direction),
-                face_right: vector(right),
-                face_down: vector(down),
-                ..NewSkyView::colours()
-            }));
+            let frame = frame();
+            let (view_layout, view_group) = gpu.uniform(bytemuck::bytes_of(&SkyView::face(
+                [direction, right, down].map(Vec3::from_array),
+                &frame.environment,
+                &frame.sun,
+                LIGHT_SCALE,
+            )));
             let new = gpu.draw(
                 &shader("sky", level),
                 "vs_sky",
