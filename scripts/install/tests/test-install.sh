@@ -145,18 +145,34 @@ check grep -q "add this line to $home/.zshrc" "$work/out.txt"
 
 stand_in="$work/build/phi_cli-$target/phi"
 
-description='the installer warns, with the path and the fix, when a cargo phi comes first on PATH'
+description='with a new PATH line, the installer says that only this terminal runs the cargo phi'
 use_shell /bin/sh
 mkdir -p "$home/.cargo/bin"
 cp "$stand_in" "$home/.cargo/bin/phi"
 path_start="$home/.cargo/bin:"
 run_install
 check test "$status" = 0
-check grep -qF "warning: phi in this terminal is $home/.cargo/bin/phi (phi 0.0.0-test), not the new $install_dir/phi." "$work/out.txt"
+check grep -qF "phi install: This terminal still runs $home/.cargo/bin/phi. A new terminal runs the new phi." "$work/out.txt"
+check test "$(grep -c 'warning' "$work/out.txt")" = 0
+
+description='with --no-modify-path, the installer warns, with the path and the fix, when a cargo phi comes first'
+cargo_bin="$home/.cargo/bin"
+use_shell /bin/sh
+path_start="$cargo_bin:"
+run_install --no-modify-path
+check test "$status" = 0
+check grep -qF "warning: phi in this terminal is $cargo_bin/phi (phi 0.0.0-test), not the new $install_dir/phi." "$work/out.txt"
+check grep -qF 'cargo uninstall phi_cli' "$work/out.txt"
+
+description='the installer warns when its folder is already on PATH after a cargo phi'
+path_start="$cargo_bin:$install_dir:"
+run_install
+check test "$status" = 0
+check grep -qF "warning: phi in this terminal is $cargo_bin/phi (phi 0.0.0-test), not the new $install_dir/phi." "$work/out.txt"
 check grep -qF 'cargo uninstall phi_cli' "$work/out.txt"
 
 description='the installer gives no warning when the new phi comes first on PATH'
-path_start="$install_dir:$home/.cargo/bin:"
+path_start="$install_dir:$cargo_bin:"
 run_install
 check test "$status" = 0
 check test "$(grep -c 'warning' "$work/out.txt")" = 0
@@ -164,8 +180,9 @@ check test "$(grep -c 'warning' "$work/out.txt")" = 0
 description='the installer warns with the path and the fix for another phi on PATH'
 mkdir -p "$work/other"
 cp "$stand_in" "$work/other/phi"
+use_shell /bin/sh
 path_start="$work/other:"
-run_install
+run_install --no-modify-path
 check grep -qF "warning: phi in this terminal is $work/other/phi" "$work/out.txt"
 check grep -qF "Remove the old phi, or put $install_dir first on PATH." "$work/out.txt"
 path_start=''
