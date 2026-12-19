@@ -32,7 +32,7 @@ export function serializeMesh3D(mesh: Mesh3D) {
   };
 }
 
-type TextureFields =
+type OptionalFields =
   | 'base_color_texture'
   | 'emissive_texture'
   | 'metallic_roughness_texture'
@@ -40,8 +40,8 @@ type TextureFields =
   | 'occlusion_strength'
   | 'normal_texture'
   | 'normal_scale'
-  | 'texture_mapping';
-type OptionalFields = TextureFields | 'unlit';
+  | 'texture_mapping'
+  | 'unlit';
 type MeshFields = ReturnType<typeof serializeMesh3D>;
 export type MeshWire = MeshSourceWire &
   Omit<MeshFields, OptionalFields> &
