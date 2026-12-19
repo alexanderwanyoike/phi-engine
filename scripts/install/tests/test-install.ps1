@@ -61,13 +61,13 @@ try {
     $output = Join-Path $work 'out.txt'
     # The installs get a Path with no other phi, such as a phi from cargo install on this computer.
     $cleanPath = @($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ 'phi.exe')) }) -join ';'
-    function Invoke-Install([string]$DownloadUrl = "http://127.0.0.1:$port", [switch]$NoModifyPath, [string]$PathStart = '') {
+    function Invoke-Install([string]$DownloadUrl = "http://127.0.0.1:$port", [switch]$NoModifyPath, [string]$PathStart = '', [string]$NoModifyPathValue = '1') {
         # Windows PowerShell 5.1 makes the error output of a program into an error that stops this script.
         $ErrorActionPreference = 'Continue'
         $env:Path = $PathStart + $cleanPath
         $env:PHI_DOWNLOAD_URL = $DownloadUrl
         $env:PHI_INSTALL_DIR = $installDir
-        $env:PHI_NO_MODIFY_PATH = if ($NoModifyPath) { '1' } else { $null }
+        $env:PHI_NO_MODIFY_PATH = if ($NoModifyPath) { $NoModifyPathValue } else { $null }
         $shell = (Get-Process -Id $PID).Path
         & $shell -NoProfile -File (Join-Path $staged 'install.ps1') *> $output
         $LASTEXITCODE
@@ -115,6 +115,12 @@ try {
     $status = Invoke-Install -NoModifyPath
     # SetEnvironmentVariable would write the %VAR% entries of the user Path as fixed folders.
     Test-Check 'PHI_NO_MODIFY_PATH leaves the user Path and shows the Settings dialog' ($status -eq 0 -and (Get-UserPath) -eq $savedUserPath -and (Select-String -Quiet -LiteralPath $output -SimpleMatch "To use phi, add $installDir to your user Path") -and (Select-String -Quiet -LiteralPath $output -SimpleMatch 'Edit environment variables for your account') -and -not (Select-String -Quiet -LiteralPath $output -SimpleMatch 'SetEnvironmentVariable'))
+
+    $status = Invoke-Install -NoModifyPath -NoModifyPathValue '0'
+    Test-Check 'PHI_NO_MODIFY_PATH=0 changes the user Path' ($status -eq 0 -and (Get-PathEntryCount) -eq 1)
+    Restore-UserPath $savedUserPath $savedUserPathKind
+    $status = Invoke-Install -NoModifyPath -NoModifyPathValue 'true'
+    Test-Check 'PHI_NO_MODIFY_PATH=true leaves the user Path' ($status -eq 0 -and (Get-UserPath) -eq $savedUserPath)
 
     $before = Get-Sha256 $phi
     Add-Content -LiteralPath (Join-Path $release $archive) -Value 'x' -NoNewline
