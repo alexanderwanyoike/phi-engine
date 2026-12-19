@@ -4,6 +4,8 @@
 mod glb;
 #[path = "../../phi_scene/tests/gltf_fixture/material_maps.rs"]
 mod material_maps;
+#[path = "material_maps/normal_maps.rs"]
+mod normal_maps;
 #[path = "material_maps/pbr_maps.rs"]
 mod pbr_maps;
 #[path = "material_maps/skinned.rs"]

@@ -14,7 +14,7 @@ const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
 const METAL_ROUGH: &str = "assets/metal-rough.png";
 
 /// A plane that faces the camera, with a material of these values and the given image files.
-fn plane_world(images: &[(&str, [u8; 8])], material: Value) -> World {
+pub(super) fn plane_world(images: &[(&str, [u8; 8])], material: Value) -> World {
     let reader = MemoryReader::default();
     for (path, pixels) in images {
         reader.insert(path, material_maps::png(*pixels)).unwrap();
@@ -68,7 +68,7 @@ fn plane_world(images: &[(&str, [u8; 8])], material: Value) -> World {
 }
 
 /// A dull red material with these factors and the extra map fields.
-fn material(metallic: f32, roughness: f32, maps: Value) -> Value {
+pub(super) fn material(metallic: f32, roughness: f32, maps: Value) -> Value {
     let mut value = serde_json::to_value(MaterialFile {
         albedo: Color::rgb(0.8, 0.3, 0.2),
         metallic,
@@ -133,7 +133,7 @@ const OCCLUSION: &str = "assets/occlusion.png";
 
 /// Sets a sun of this intensity and grey ambient light of this level. The sky stays black, so
 /// it gives no sky light.
-fn light(world: &mut World, sun: f32, ambient: f32) {
+pub(super) fn light(world: &mut World, sun: f32, ambient: f32) {
     world.insert_resource(DirectionalLight {
         direction: Vec3::NEG_Z,
         intensity: sun,
