@@ -69,12 +69,13 @@ fn a_sky_material_refuses_stage_and_passes() {
 }
 
 #[test]
-fn a_sky_material_does_not_name_its_shader_as_a_mesh_shader() {
+fn a_sky_material_names_its_shader_as_a_sky_shader() {
     let path = AssetPath::new(SKY).unwrap();
     let uses: Vec<_> = GameMaterialLoader::shaders(sky_material().to_string().as_bytes(), &path)
         .unwrap()
         .collect();
-    assert_eq!(uses.len(), 1);
-    assert_eq!(uses[0].0.to_string(), SHADER);
-    assert_ne!(uses[0].1, MaterialShaderUse::Mesh);
+    assert_eq!(
+        uses,
+        [(AssetPath::new(SHADER).unwrap(), MaterialShaderUse::Sky)]
+    );
 }
