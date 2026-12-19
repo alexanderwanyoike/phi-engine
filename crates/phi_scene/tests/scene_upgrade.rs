@@ -1,7 +1,7 @@
 //! Tests how old scene files upgrade to the current version.
 
 use phi_core::Color;
-use phi_scene::{Environment, SceneDocument};
+use phi_scene::{Environment, PrefabDocument, SceneDocument};
 
 /// The fog that the 3D shader added to each version 1 scene.
 fn version_1_fog() -> (Color, f32) {
@@ -384,4 +384,55 @@ fn a_version_22_main_2d_camera_with_a_clear_colour_is_an_unknown_field() {
     .to_string();
 
     assert!(error.contains("unknown field `clear_color`"), "{error}");
+}
+
+/// A version 21 entity with a 2D texture camera, and a child with one more.
+fn texture_camera_nodes() -> String {
+    let camera = format!(r#""texture_camera2d": {{ "target": "map", "clear_color": {CLEAR} }}"#);
+    format!(r#"{{ "name": "map", {camera}, "children": [{{ "name": "inset", {camera} }}] }}"#)
+}
+
+#[test]
+fn version_21_2d_texture_cameras_get_their_clear_colour_in_clear_in_scenes_and_prefabs() {
+    let nodes = texture_camera_nodes();
+    let scene: SceneDocument =
+        serde_json::from_str(&format!(r#"{{ "version": 21, "entities": [{nodes}] }}"#)).unwrap();
+    let prefab: PrefabDocument =
+        serde_json::from_str(&format!(r#"{{ "version": 21, "root": {nodes} }}"#)).unwrap();
+
+    let scene = serde_json::to_value(&scene).unwrap();
+    let prefab = serde_json::to_value(&prefab).unwrap();
+    let clear =
+        serde_json::json!({ "color": serde_json::from_str::<serde_json::Value>(CLEAR).unwrap() });
+    for root in [&scene["entities"][0], &prefab["root"]] {
+        for node in [root, &root["children"][0]] {
+            assert_eq!(node["texture_camera2d"]["clear"], clear, "{node}");
+            assert!(
+                node["texture_camera2d"].get("clear_color").is_none(),
+                "{node}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_version_22_2d_texture_camera_with_a_clear_colour_is_an_unknown_field() {
+    let nodes = texture_camera_nodes();
+    let scene = serde_json::from_str::<SceneDocument>(&format!(
+        r#"{{ "version": 22, "entities": [{nodes}] }}"#
+    ));
+    let prefab =
+        serde_json::from_str::<PrefabDocument>(&format!(r#"{{ "version": 22, "root": {nodes} }}"#));
+
+    for error in [
+        scene.err().map(|error| error.to_string()),
+        prefab.err().map(|error| error.to_string()),
+    ] {
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|error| error.contains("unknown field `clear_color`")),
+            "{error:?}"
+        );
+    }
 }
