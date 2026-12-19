@@ -109,7 +109,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_sky_shader_gets_an_empty_index_for_each_level() {
+    fn a_sky_shader_gets_the_sky_variant_for_each_level() {
         let root =
             std::env::temp_dir().join(format!("phi-sky-shader-index-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -129,7 +129,7 @@ mod tests {
         .unwrap();
         fs::write(
             root.join("assets/shaders/sky.wesl"),
-            "fn sky(input: SkyInput) -> vec3<f32> { return vec3<f32>(0.0); }",
+            "import phi::sky::SkyInput; fn sky(input: SkyInput) -> vec3<f32> { return input.ray; }",
         )
         .unwrap();
         let project = ProjectSources::read(&root).unwrap();
@@ -138,7 +138,15 @@ mod tests {
 
         for level in [RenderLevel::Full, RenderLevel::Standard] {
             let index = web_shader::index_path("assets/shaders/sky.wesl", level);
-            assert_eq!(files.get(&index).map(String::as_str), Some("{}"), "{index}");
+            let index: serde_json::Value = serde_json::from_str(&files[&index]).unwrap();
+            assert!(index.get("sky").is_some(), "{level:?}: {index}");
+            let source = web_shader::source_path("assets/shaders/sky.wesl", "sky", level);
+            assert!(
+                files
+                    .get(&source)
+                    .is_some_and(|wgsl| wgsl.contains("fs_sky")),
+                "{source}"
+            );
         }
         fs::remove_dir_all(&root).unwrap();
     }
