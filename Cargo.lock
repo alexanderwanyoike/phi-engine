@@ -2923,8 +2923,10 @@ name = "phi_rpc"
 version = "0.11.0"
 dependencies = [
  "getrandom 0.4.3",
+ "half",
  "image",
  "jsonschema",
+ "ktx2",
  "libc",
  "phi_animation",
  "phi_asset",
