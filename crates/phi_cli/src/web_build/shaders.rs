@@ -34,15 +34,20 @@ pub(super) fn compose(
     let mut files = BTreeMap::new();
     let mut indices = BTreeMap::new();
     for (path, kind) in uses {
-        // The browser draws the built-in gradient sky, so a sky shader has no web variant.
-        if kind == MaterialShaderUse::Sky {
-            for level in [RenderLevel::Full, RenderLevel::Standard] {
-                indices
-                    .entry(web_shader::index_path(path.file().as_str(), level))
-                    .or_insert_with(BTreeMap::new);
+        let usage: fn(bool) -> ShaderUse = match kind {
+            MaterialShaderUse::Screen => |_| ShaderUse::Screen,
+            MaterialShaderUse::Pass => |skinned| ShaderUse::Pass { skinned },
+            MaterialShaderUse::Mesh => |skinned| ShaderUse::Forward { skinned },
+            // The browser draws the built-in gradient sky. An empty index lets the material load.
+            MaterialShaderUse::Sky => {
+                for level in [RenderLevel::Full, RenderLevel::Standard] {
+                    indices
+                        .entry(web_shader::index_path(path.file().as_str(), level))
+                        .or_insert_with(BTreeMap::new);
+                }
+                continue;
             }
-            continue;
-        }
+        };
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
         let file = path.file().as_str();
@@ -60,12 +65,6 @@ pub(super) fn compose(
                         serde_json::to_value(code.symbols()).map_err(WebBuildError::ShaderIndex)?,
                     );
                 Ok(())
-            };
-            let usage = |skinned| match kind {
-                MaterialShaderUse::Screen => ShaderUse::Screen,
-                MaterialShaderUse::Pass => ShaderUse::Pass { skinned },
-                MaterialShaderUse::Mesh => ShaderUse::Forward { skinned },
-                MaterialShaderUse::Sky => unreachable!("the loop skips sky shaders"),
             };
             let code = compose_game_shader(&shader, usage(false), level)?;
             if kind == MaterialShaderUse::Screen {
