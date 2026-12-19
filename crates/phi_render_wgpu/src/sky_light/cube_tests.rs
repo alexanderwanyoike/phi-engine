@@ -99,6 +99,16 @@ mod game_sky {
     const MATERIAL: &str = "assets/materials/tint-sky.mat";
     const SHADER: &str = "assets/shaders/tint-sky.wesl";
     const TINT_SKY: &str = include_str!("../../tests/fixtures/skies/tint.wesl");
+    const TYPE_ERROR_SKY: &str = include_str!("../../tests/fixtures/skies/type-error.wesl");
+
+    fn save_shader(reader: &MemoryReader, world: &mut World, text: &str) {
+        reader.insert(SHADER, text.as_bytes().to_vec()).unwrap();
+        let server = world.get_resource_mut::<AssetServer>().unwrap();
+        server.reload_changed([AssetPath::new(SHADER).unwrap().file()]);
+        server
+            .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
+            .unwrap();
+    }
 
     fn set_sky_params(world: &mut World, tint: [f32; 4]) {
         let patch = serde_json::from_value(
@@ -142,7 +152,7 @@ mod game_sky {
     }
 
     #[test]
-    fn game_sky_cubes_draw_again_for_params_reload_and_colours_but_not_for_time_or_sun() {
+    fn game_sky_cubes_draw_again_for_params_reload_failure_and_colours_but_not_for_time_or_sun() {
         for level in [RenderLevel::Full, RenderLevel::Standard] {
             let reader = MemoryReader::default();
             let mut world = world(&reader);
@@ -170,24 +180,35 @@ mod game_sky {
                 "{level:?}: same params"
             );
 
-            reader
-                .insert(
-                    SHADER,
-                    format!("{TINT_SKY}\n// Saved again.\n").into_bytes(),
-                )
-                .unwrap();
-            let server = world.get_resource_mut::<AssetServer>().unwrap();
-            server.reload_changed([AssetPath::new(SHADER).unwrap().file()]);
-            server
-                .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
-                .unwrap();
+            save_shader(
+                &reader,
+                &mut world,
+                &format!("{TINT_SKY}\n// Saved again.\n"),
+            );
             assert_eq!(draw(FrameDesc::extract(&world)), 3, "{level:?}: reload");
+
+            save_shader(&reader, &mut world, TYPE_ERROR_SKY);
+            let failed = FrameDesc::extract(&world);
+            assert_eq!(draw(failed.clone()), 4, "{level:?}: failed shader");
+            assert_eq!(draw(failed.clone()), 4, "{level:?}: still failed");
+            let mut gradient = failed.clone();
+            gradient.sky.material = None;
+            let first_frame = |frame: &FrameDesc| {
+                HeadlessRenderer::new_with_level(16, 16, Some(level))
+                    .unwrap()
+                    .render_to_rgba8(frame, None)
+                    .unwrap()
+            };
+            assert!(
+                first_frame(&failed) == first_frame(&gradient),
+                "{level:?}: a failed sky does not light the scene as the gradient does"
+            );
 
             world.get_resource_mut::<Environment>().unwrap().sky_horizon =
                 Color::rgb(0.2, 0.9, 0.1);
             assert_eq!(
                 draw(FrameDesc::extract(&world)),
-                4,
+                5,
                 "{level:?}: sky colours"
             );
         }
