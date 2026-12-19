@@ -1,8 +1,9 @@
-use phi_render::{FrameDesc, Msaa, RenderLevel};
+use phi_render::{FrameDesc, MaterialShaderLayout, Msaa, RenderLevel};
 
 use crate::{
-    engine_shaders::EngineShaders, fragment_uniform, pass_3d::DEPTH_FORMAT,
-    pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline, sky_view::SkyView,
+    engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
+    pass_3d::DEPTH_FORMAT, pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline,
+    sky_view::SkyView, RenderError,
 };
 
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -36,6 +37,7 @@ pub(crate) enum SkyViewTarget {
 impl SkyPass {
     pub(crate) fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         shaders: &EngineShaders,
         forward: Option<&wgpu::BindGroupLayout>,
         targets: SkyTargets,
@@ -62,11 +64,15 @@ impl SkyPass {
             texture_pipelines: targets.texture.map(|format| pipelines(format, false)),
             #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             game: sky_material::SkyMaterialPipelines::new(
-                layout,
-                forward.cloned(),
-                targets.scene,
-                targets.msaa4_available,
-                targets.level,
+                device,
+                queue,
+                sky_material::SkyMaterialTargets {
+                    view_layout: layout,
+                    forward_layout: forward.cloned(),
+                    format: targets.scene,
+                    msaa4_available: targets.msaa4_available,
+                    level: targets.level,
+                },
             ),
         }
     }
@@ -77,13 +83,15 @@ impl SkyPass {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         aspect: f32,
-    ) {
+        textures: &mut FrameTextures<'_>,
+    ) -> Result<(), RenderError> {
         let view = SkyView::view(&frame.camera_3d, aspect, frame);
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-        self.game.prepare(device, frame);
+        self.game.prepare(device, queue, frame, textures)?;
         #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
-        let _ = device;
+        let _ = (device, textures);
+        Ok(())
     }
 
     /// Draws the sky behind the meshes. A texture view uses the main view and the gradient until
@@ -95,25 +103,37 @@ impl SkyPass {
         target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
-        let pipelines = match target {
-            SkyViewTarget::Scene => self.game_pipelines().unwrap_or(&self.pipelines),
-            SkyViewTarget::Texture => self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
+        let game = match target {
+            SkyViewTarget::Scene => self.game_sky(),
+            SkyViewTarget::Texture => None,
         };
+        let (pipelines, params) = game.unwrap_or_else(|| {
+            let pipelines = match target {
+                SkyViewTarget::Scene => &self.pipelines,
+                SkyViewTarget::Texture => {
+                    self.texture_pipelines.as_ref().unwrap_or(&self.pipelines)
+                }
+            };
+            (pipelines, None)
+        });
         rpass.set_pipeline(pipelines.for_samples(samples));
         rpass.set_bind_group(0, &self.group, &[]);
         if let Some(forward) = forward {
             rpass.set_bind_group(1, forward, &[]);
         }
+        if let Some(params) = params {
+            rpass.set_bind_group(MaterialShaderLayout::GROUP, params, &[]);
+        }
         rpass.draw(0..3, 0..1);
     }
 
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-    fn game_pipelines(&self) -> Option<&SampledPipeline> {
+    fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
         self.game.ready()
     }
 
     #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
-    fn game_pipelines(&self) -> Option<&SampledPipeline> {
+    fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
         None
     }
 }
