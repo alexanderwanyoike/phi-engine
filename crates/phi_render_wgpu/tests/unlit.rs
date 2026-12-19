@@ -172,3 +172,64 @@ fn dense_fog_covers_an_unlit_mesh() {
         );
     }
 }
+
+#[test]
+fn an_unlit_mesh_still_casts_a_shadow() {
+    let mut world = World::new();
+    world.insert_resource(Camera3D {
+        position: Vec3::new(0.0, 4.0, 4.0),
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    world.insert_resource(DirectionalLight {
+        direction: Vec3::new(0.0, -1.0, -0.05),
+        intensity: 1.0,
+        shadows: true,
+        ..Default::default()
+    });
+    world.insert_resource(Environment {
+        sky_ambient: Color::rgb(0.1, 0.1, 0.1),
+        ground_ambient: Color::rgb(0.1, 0.1, 0.1),
+        ..Default::default()
+    });
+    world.insert_resource(PostProcessSettings {
+        bloom_enabled: false,
+        ..Default::default()
+    });
+    cube(
+        &mut world,
+        Vec3::new(0.0, -0.05, 0.0),
+        Vec3::new(6.0, 0.1, 6.0),
+        Material3D::pbr(Color::WHITE, 0.0, 0.8),
+    );
+    // The camera ray to the centre of the ground passes beside this cube.
+    cube(
+        &mut world,
+        Vec3::new(0.0, 1.5, 0.0),
+        Vec3::ONE,
+        Material3D {
+            unlit: true,
+            ..Default::default()
+        },
+    );
+    let with_caster = FrameDesc::extract(&world);
+    let mut without_caster = with_caster.clone();
+    without_caster.meshes.pop();
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(320, 180, Some(level)).unwrap();
+        let mut centre = |frame: &FrameDesc| {
+            let pixels = renderer.render_to_rgba8(frame, None).unwrap();
+            let start = (90 * 320 + 160) * 4;
+            pixels[start..start + 3]
+                .iter()
+                .map(|&channel| u32::from(channel))
+                .sum::<u32>()
+        };
+        let shadowed = centre(&with_caster);
+        let open = centre(&without_caster);
+        assert!(
+            shadowed + 60 < open,
+            "{level:?}: the ground under the unlit cube has {shadowed}, open ground has {open}"
+        );
+    }
+}
