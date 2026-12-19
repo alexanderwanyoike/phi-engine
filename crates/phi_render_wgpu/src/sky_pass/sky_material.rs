@@ -9,7 +9,7 @@ use phi_scene::{GameMaterial, MaterialKind};
 mod sky_params;
 use sky_params::SkyParams;
 
-use super::pipeline;
+use super::sky_pipelines::pipeline;
 use crate::{
     frame_textures::FrameTextures,
     game_shader::{shader_for, ShaderUse},

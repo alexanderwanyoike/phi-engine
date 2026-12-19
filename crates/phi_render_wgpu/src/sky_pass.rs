@@ -2,23 +2,25 @@ use phi_render::{FrameDesc, MaterialShaderLayout, Msaa, RenderLevel};
 
 use crate::{
     engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
-    pass_3d::DEPTH_FORMAT, pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline,
-    sky_view::SkyView, RenderError,
+    pipeline_hdr::scene_bind_groups, sampled_pipeline::SampledPipeline, sky_view::SkyView,
+    RenderError,
 };
 
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod sky_material;
+mod sky_pipelines;
+use sky_pipelines::SkyPipelines;
 
 /// Draws the sky of the 3D views with the sky template.
 pub(crate) struct SkyPass {
     view: wgpu::Buffer,
     group: wgpu::BindGroup,
-    pipelines: SampledPipeline,
-    texture_pipelines: Option<SampledPipeline>,
+    pipelines: SkyPipelines,
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     game: sky_material::SkyMaterialPipelines,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct SkyTargets {
     pub(crate) scene: wgpu::TextureFormat,
     /// The format of the texture views, when it is not the scene format.
@@ -56,14 +58,10 @@ impl SkyPass {
         });
         #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         let _ = (queue, targets.level);
-        let pipelines = |format, msaa4_available| {
-            pipeline(device, &module, &pipeline_layout, format, msaa4_available)
-        };
         Self {
             view,
             group,
-            pipelines: pipelines(targets.scene, targets.msaa4_available),
-            texture_pipelines: targets.texture.map(|format| pipelines(format, false)),
+            pipelines: SkyPipelines::new(device, &module, &pipeline_layout, targets),
             #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
             game: sky_material::SkyMaterialPipelines::new(
                 device,
@@ -109,15 +107,7 @@ impl SkyPass {
             SkyViewTarget::Scene => self.game_sky(),
             SkyViewTarget::Texture => None,
         };
-        let (pipelines, params) = game.unwrap_or_else(|| {
-            let pipelines = match target {
-                SkyViewTarget::Scene => &self.pipelines,
-                SkyViewTarget::Texture => {
-                    self.texture_pipelines.as_ref().unwrap_or(&self.pipelines)
-                }
-            };
-            (pipelines, None)
-        });
+        let (pipelines, params) = game.unwrap_or_else(|| (self.pipelines.for_target(target), None));
         rpass.set_pipeline(pipelines.for_samples(samples));
         rpass.set_bind_group(0, &self.group, &[]);
         if let Some(forward) = forward {
@@ -144,49 +134,4 @@ impl SkyPass {
     fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
         None
     }
-}
-
-/// A sky pipeline that draws behind the meshes of a view.
-fn pipeline(
-    device: &wgpu::Device,
-    module: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
-    format: wgpu::TextureFormat,
-    msaa4_available: bool,
-) -> SampledPipeline {
-    SampledPipeline::new(
-        device,
-        wgpu::RenderPipelineDescriptor {
-            label: Some("phi_sky_pipeline"),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module,
-                entry_point: Some("vs_sky"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module,
-                entry_point: Some("fs_sky"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        },
-        msaa4_available,
-    )
 }
