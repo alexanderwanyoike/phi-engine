@@ -74,7 +74,8 @@ impl CpuRenderer {
             .meshes
             .iter()
             .filter_map(|mesh| mesh.material.file)
-            .chain(frame.screen_effects.iter().copied());
+            .chain(frame.screen_effects.iter().copied())
+            .chain(frame.sky.material);
         for material in files.filter_map(|handle| frame.assets.materials.get(handle)) {
             if !self.reported_materials.contains(material.path()) {
                 tracing::info!("Basic draws {} with its built-in values", material.path());
