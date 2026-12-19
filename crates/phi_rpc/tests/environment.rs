@@ -251,6 +251,33 @@ fn the_state_of_the_engine_gives_a_sky_it_cannot_write_as_failed() {
 }
 
 #[test]
+fn the_state_of_the_engine_checks_the_kind_of_a_sky_material_when_it_loads() {
+    let (mut app, mut rpc) = game_with_materials();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([AssetPath::new(STONE).unwrap()]);
+    let patch = serde_json::from_value(json!({ "sky": { "material": STONE } })).unwrap();
+    phi_scene::apply_scene_command(
+        &mut app.world,
+        phi_scene::SceneCommand::SetEnvironment(patch),
+    )
+    .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.complete_held().unwrap();
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    let sky_state = &state["environment"]["sky_state"];
+    assert_eq!(sky_state["state"], "failed", "{sky_state}");
+    assert!(
+        sky_state["error"]
+            .as_str()
+            .unwrap()
+            .starts_with(&format!("environment.sky: {STONE} is a mesh material.")),
+        "{sky_state}"
+    );
+}
+
+#[test]
 fn the_state_of_the_engine_gives_a_sky_that_still_loads() {
     let (mut app, mut rpc) = game_with_materials();
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
