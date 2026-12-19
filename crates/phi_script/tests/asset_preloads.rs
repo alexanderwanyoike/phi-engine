@@ -35,7 +35,7 @@ impl FileReader for Reader {
 struct Loader;
 impl AssetLoader for Loader {
     fn extensions(&self) -> &'static [&'static str] {
-        &["png"]
+        &["png", "vfx"]
     }
 
     fn load(
@@ -275,4 +275,23 @@ fn asset_service_rejects_invalid_paths_at_the_call() {
         .get_resource::<AssetServer>()
         .unwrap()
         .is_holding());
+}
+
+#[test]
+fn sdk_preloads_an_effect_file() {
+    let (mut app, _) = start("preload_sdk", "index.ts");
+    attach(&mut app, "EffectPreload");
+    app.tick(FRAME);
+    assert_eq!(
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .last_error(),
+        None
+    );
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert!(server.is_holding());
+    assert!(server
+        .state(&AssetPath::new("assets/effects/burst.vfx").unwrap())
+        .is_some());
 }

@@ -6,6 +6,7 @@ service.preload([
   'assets/models/hero.glb',
   'assets/images/hero.png',
   'assets/sounds/step.wav',
+  'assets/effects/hit-burst.vfx',
   'prefabs/room.pfb',
 ]);
 export const ready: boolean = service.isReady('prefabs/room.pfb');
@@ -16,6 +17,8 @@ service.preload(['scenes/main.scn']);
 service.isReady('assets/images/unknown.png');
 // @ts-expect-error Preload accepts files, not mesh labels.
 service.preload(['assets/models/hero.glb#Mesh0/Primitive0']);
+// @ts-expect-error The effect is not in phi-names.d.ts.
+service.preload(['assets/effects/unknown.vfx']);
 // @ts-expect-error The prefab is not in phi-names.d.ts.
 service.preload(['prefabs/unknown.pfb']);
 
