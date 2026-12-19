@@ -1,10 +1,10 @@
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_core::{Color, Quat, Transform3D, Vec3, World};
-use phi_render::{AmbientOcclusion, FrameDesc, RenderLevel};
+use phi_core::{Color, Mat4, Quat, Transform3D, Vec3, World};
+use phi_render::{AmbientOcclusion, FrameDesc, MeshInstanceDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    load_scene_into_world, DirectionalLight, Environment, Image, ImageLoader, MaterialFile,
-    SceneDocument,
+    load_scene_into_world, Camera3D, DirectionalLight, Environment, Image, ImageLoader,
+    MaterialFile, MeshShape3D, MeshSource3D, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -200,4 +200,79 @@ fn an_occlusion_map_darkens_only_indirect_light_on_full_and_standard() {
             "{level:?}: the occlusion map darkens the sun: {direct:?}, expected {open:?}"
         );
     }
+}
+
+/// The two walls, floor and cube of the ambient occlusion test, under ambient light only. Each
+/// surface has an occlusion map of this red value, if any.
+fn corner_frame(occlusion: Option<u8>, ao: AmbientOcclusion) -> FrameDesc {
+    let images: Vec<_> = occlusion
+        .map(|red| (OCCLUSION, [red, 0, 0, 255, red, 0, 0, 255]))
+        .into_iter()
+        .collect();
+    let maps = if occlusion.is_some() {
+        json!({ "occlusion_texture": OCCLUSION })
+    } else {
+        json!({})
+    };
+    let mut world = plane_world(&images, material(0.0, 0.8, maps));
+    light(&mut world, 0.0, 0.6);
+    world.insert_resource(Camera3D {
+        position: Vec3::new(4.0, 3.0, 5.0),
+        target: Vec3::new(-0.5, 0.6, -0.5),
+        ..Default::default()
+    });
+    let mut frame = FrameDesc::extract(&world);
+    let surface = frame.meshes[0];
+    frame.meshes.clear();
+    for (position, scale) in [
+        (Vec3::new(0.0, -0.1, 0.0), Vec3::new(5.0, 0.2, 5.0)),
+        (Vec3::new(0.0, 1.5, -2.4), Vec3::new(5.0, 3.0, 0.2)),
+        (Vec3::new(-2.4, 1.5, 0.0), Vec3::new(0.2, 3.0, 5.0)),
+        (Vec3::new(-0.75, 0.5, -0.75), Vec3::ONE),
+    ] {
+        frame.meshes.push(MeshInstanceDesc {
+            mesh: MeshSource3D::Shape(MeshShape3D::Cube),
+            transform: Mat4::from_scale_rotation_translation(scale, Quat::IDENTITY, position),
+            ..surface
+        });
+    }
+    frame.graphics.ambient_occlusion = ao;
+    frame
+}
+
+#[test]
+fn full_takes_the_darker_of_map_occlusion_and_screen_space_ao() {
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Full)).unwrap();
+    // Red 230 gives a map occlusion of about 0.9, so screen space AO is darker in the corners.
+    let both = renderer
+        .render_to_rgba8(&corner_frame(Some(230), AmbientOcclusion::High), None)
+        .unwrap();
+    let ao_only = renderer
+        .render_to_rgba8(&corner_frame(None, AmbientOcclusion::High), None)
+        .unwrap();
+    let map_only = renderer
+        .render_to_rgba8(&corner_frame(Some(230), AmbientOcclusion::Off), None)
+        .unwrap();
+    let pixels = |image: &[u8]| -> Vec<[u8; 4]> { image.as_chunks::<4>().0.to_vec() };
+    let (both, ao_only, map_only) = (pixels(&both), pixels(&ao_only), pixels(&map_only));
+    let mut darker_ao = 0;
+    let mut wrong = 0;
+    for ((both, ao), map) in both.iter().zip(&ao_only).zip(&map_only) {
+        if ao[0] + 3 < map[0] {
+            darker_ao += 1;
+        }
+        let expected = ao[0].min(map[0]);
+        if both[0].abs_diff(expected) > 1 {
+            wrong += 1;
+        }
+    }
+    assert!(
+        darker_ao > 500,
+        "screen space AO is darker than the map at only {darker_ao} pixels"
+    );
+    assert!(
+        wrong < both.len() / 200,
+        "{wrong} pixels are not the darker of the map and screen space AO"
+    );
 }
