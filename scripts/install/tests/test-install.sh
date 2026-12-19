@@ -135,6 +135,14 @@ run_install
 run_install
 check test "$(lines_in "$path_line" "$home/.profile")" = 1
 
+description='the installer writes the PATH line also when the folder is on PATH only in this terminal'
+use_shell /bin/zsh
+path_start="$install_dir:"
+run_install
+path_start=''
+check test "$status" = 0
+check test "$(lines_in "$path_line" "$home/.zshrc")" = 1
+
 description='--no-modify-path changes no file and shows the line to add'
 use_shell /bin/zsh
 run_install --no-modify-path
