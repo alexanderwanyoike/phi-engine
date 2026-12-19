@@ -424,3 +424,43 @@ fn a_normal_map_on_a_primitive_with_no_uv0_loads_with_no_tangents() {
     assert_eq!(mesh.uv0, None);
     assert_eq!(mesh.tangents, None);
 }
+
+#[test]
+fn a_normal_map_loads_from_uv_set_0_with_its_scale() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([
+        {"normalTexture": {"index": 0, "scale": -0.5}},
+        {"normalTexture": {"index": 0, "texCoord": 1, "scale": 2.0}}
+    ]);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert_eq!(
+        report.warnings,
+        ["Material1 normal texture uses texture coordinates 1; only set 0 is supported."]
+    );
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let mapped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let skipped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    let mapped = materials.get(mapped).unwrap();
+    assert_eq!(
+        mapped
+            .normal_texture
+            .as_ref()
+            .and_then(phi_scene::TextureFileLink::image_path)
+            .map(ToString::to_string),
+        Some(format!("{FILE}#Texture0"))
+    );
+    assert_eq!(mapped.normal_scale, -0.5);
+    let skipped = materials.get(skipped).unwrap();
+    assert_eq!(skipped.normal_texture, None);
+    assert_eq!(skipped.normal_scale, 1.0);
+}
