@@ -1,13 +1,15 @@
 //! Tests how the command bus changes the environment of the scene.
 
+use phi_asset::{AssetPath, AssetServer};
 use phi_core::{Color, World};
 use phi_scene::{
     apply_scene_command, Environment, EnvironmentPatch, SceneCommand, SceneCommandResult,
+    SceneError, Sky,
 };
 
 fn set_environment(world: &mut World, patch: EnvironmentPatch) -> Environment {
     match apply_scene_command(world, SceneCommand::SetEnvironment(patch)).unwrap() {
-        SceneCommandResult::EnvironmentUpdated(environment) => environment,
+        SceneCommandResult::EnvironmentUpdated(environment) => environment.lighting,
         other => panic!("expected EnvironmentUpdated, got {other:?}"),
     }
 }
@@ -56,6 +58,7 @@ fn each_value_of_the_environment_can_change() {
             fog_density: Some(0.5),
             sky_light_intensity: Some(1.5),
             sky_light_rotation: Some(0.6),
+            sky: None,
         },
     );
 
@@ -97,4 +100,75 @@ fn a_patch_with_an_unknown_name_is_an_error() {
         .to_string();
 
     assert!(error.contains("fog_densty"), "{error}");
+}
+
+/// A world with a sky material and a mesh material. It holds their loads.
+fn world_with_materials() -> World {
+    let reader = phi_asset::MemoryReader::default();
+    for (path, kind) in [(SKY, "sky"), (STONE, "mesh")] {
+        let file = serde_json::json!({ "kind": kind, "shader": SHADER });
+        reader.insert(path, file.to_string().into_bytes()).unwrap();
+    }
+    reader
+        .insert(SHADER, b"// A test shader.".to_vec())
+        .unwrap();
+    let mut app = phi_core::App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(phi_scene::ScenePlugin);
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.hold([AssetPath::new(SKY).unwrap(), AssetPath::new(STONE).unwrap()]);
+    app.world
+}
+
+fn sky_patch(material: &str) -> EnvironmentPatch {
+    serde_json::from_value(serde_json::json!({ "sky": { "material": material } })).unwrap()
+}
+
+const SKY: &str = "assets/materials/space-sky.mat";
+const STONE: &str = "assets/materials/stone.mat";
+const SHADER: &str = "assets/shaders/space.wesl";
+
+#[test]
+fn a_sky_material_that_still_loads_becomes_the_sky() {
+    let mut world = world_with_materials();
+
+    let result = apply_scene_command(&mut world, SceneCommand::SetEnvironment(sky_patch(SKY)));
+
+    let Ok(SceneCommandResult::EnvironmentUpdated(environment)) = result else {
+        panic!("expected EnvironmentUpdated, got {result:?}");
+    };
+    assert_eq!(
+        serde_json::to_value(&*environment).unwrap()["sky"],
+        serde_json::json!({ "material": SKY })
+    );
+    let server = world.get_resource::<AssetServer>().unwrap();
+    let sky = world.get_resource::<Sky>().unwrap();
+    assert_eq!(server.path(sky.material.unwrap()).unwrap().to_string(), SKY);
+}
+
+#[test]
+fn a_loaded_mesh_material_as_the_sky_gives_expected_sky_and_keeps_the_environment() {
+    let mut world = world_with_materials();
+    let server = world.get_resource_mut::<AssetServer>().unwrap();
+    server.complete_held().unwrap();
+    let mut patch = sky_patch(STONE);
+    patch.fog_density = Some(0.5);
+
+    let result = apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch));
+
+    assert!(
+        matches!(&result, Err(SceneError::ExpectedSky { path, .. }) if path == STONE),
+        "{result:?}"
+    );
+    assert_eq!(
+        world
+            .get_resource::<Environment>()
+            .copied()
+            .unwrap_or_default(),
+        Environment::default()
+    );
+    assert_eq!(
+        world.get_resource::<Sky>().cloned().unwrap_or_default(),
+        Sky::default()
+    );
 }

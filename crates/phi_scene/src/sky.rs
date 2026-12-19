@@ -43,7 +43,7 @@ const GRADIENT: &str = "gradient";
 
 impl SkyFile {
     /// The material file and the images of its params.
-    pub(crate) fn asset_paths(&self) -> Vec<AssetPath> {
+    pub fn asset_paths(&self) -> Vec<AssetPath> {
         let Self::Material { material, params } = self else {
             return Vec::new();
         };
@@ -109,6 +109,13 @@ pub struct Sky {
 
 impl Sky {
     pub(crate) fn resolve(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
+        let sky = Self::load(file, world)?;
+        sky.check(world)?;
+        Ok(sky)
+    }
+
+    /// Starts the loads of the material and its images, with no check of the material kind.
+    pub(crate) fn load(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
         let Some(SkyFile::Material { material, params }) = file else {
             return Ok(Self::default());
         };
@@ -120,12 +127,10 @@ impl Sky {
                 Ok((name.clone(), value))
             })
             .collect::<Result<_, SceneError>>()?;
-        let sky = Self {
+        Ok(Self {
             material: Some(material),
             params: Arc::new(params),
-        };
-        sky.check(world)?;
-        Ok(sky)
+        })
     }
 
     /// A material that failed to load passes, so the renderers draw the gradient.
@@ -143,7 +148,32 @@ impl Sky {
         Ok(())
     }
 
-    pub(crate) fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
+    /// Checks the kind as `check` does, but a material that still loads passes. A command does
+    /// not wait for files, so a script can set a sky that still loads.
+    pub(crate) fn check_when_ready(&self, world: &World) -> Result<(), SceneError> {
+        let loading = match (self.material, world.get_resource::<AssetServer>()) {
+            (Some(handle), Some(server)) => {
+                server.handle_state(handle) == Some(phi_asset::LoadState::Loading)
+            }
+            _ => false,
+        };
+        if loading {
+            Ok(())
+        } else {
+            self.check(world)
+        }
+    }
+
+    /// The file form of the `Sky` resource. A world with no `Sky` has the gradient.
+    pub fn file_of(world: &World) -> Result<SkyFile, SceneError> {
+        Ok(match world.get_resource::<Self>() {
+            Some(sky) => sky.to_file(world)?.unwrap_or(SkyFile::Gradient),
+            None => SkyFile::Gradient,
+        })
+    }
+
+    /// The file form of the sky. `None` for the gradient.
+    fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
         let Some(handle) = self.material else {
             return Ok(None);
         };

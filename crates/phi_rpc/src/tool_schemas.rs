@@ -218,7 +218,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "sky_ambient": color_schema("The ambient light from above."),
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
-                    "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." }
+                    "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." },
+                    "sky": sky_schema()
                 },
                 "additionalProperties": false
             }
@@ -377,6 +378,24 @@ fn spot_light_schema() -> Value {
             "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."}
         },
         "additionalProperties": false
+    })
+}
+
+fn sky_schema() -> Value {
+    json!({
+        "description": "\"gradient\" draws the sky colours. A sky material file with \"kind\": \"sky\" and its params draws the sky of the game. The call waits until the file loads.",
+        "oneOf": [
+            { "const": "gradient" },
+            {
+                "type": "object",
+                "properties": {
+                    "material": { "type": "string", "description": "The path of the .mat file, for example assets/materials/space-sky.mat." },
+                    "params": { "type": "object", "description": "Values for the params of the material. A missing param keeps the value of the file." }
+                },
+                "required": ["material"],
+                "additionalProperties": false
+            }
+        ]
     })
 }
 
