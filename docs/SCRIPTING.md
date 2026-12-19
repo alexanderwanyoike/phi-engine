@@ -409,7 +409,7 @@ The five map properties take a `MaterialTexture` or `null`:
 - `occlusionTexture`, with the occlusion in red.
 - `normalTexture`, a tangent space normal map with green up, as in glTF.
 
-Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the five links and sets mesh mapping. A return to the old source does not restore the links.
+Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of `shape` or `mesh` removes all five links, the maps included, and sets mesh mapping. So set the links after the shape. A return to the old source does not restore the links.
 
 `normalScale` scales the X and Y of the normal map. The default is 1, 0 gives no bumps, and a negative scale turns the bumps in. A value that is not finite throws a `RangeError`, such as `Mesh3D.normalScale needs a finite number, such as 1. It got NaN.` `occlusionStrength` sets how much of the occlusion map applies, from 0 to 1. The default is 1. A value outside 0 to 1 throws a `RangeError`, such as `Mesh3D.occlusionStrength needs a number from 0 to 1, such as 1. It got 1.5.` [RENDERING.md](RENDERING.md) gives the formulas of the maps.
 
