@@ -8,6 +8,7 @@ use phi_scene::{
 
 use crate::particle_batch::DRAW_STRIDE;
 use crate::prepared_particles::PreparedParticles;
+use crate::soft_edges::SoftEdges;
 
 fn view(entity: u64, camera: Camera3DDesc, target: phi_scene::RenderTextureId) -> ViewDesc {
     ViewDesc {
@@ -73,7 +74,7 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         ),
     ];
 
-    let prepared = PreparedParticles::new(&frame, false);
+    let prepared = PreparedParticles::new(&frame, SoftEdges::Off);
     let (a, b) = (
         &prepared.textures[&Entity::from_u64(10)],
         &prepared.textures[&Entity::from_u64(11)],
@@ -132,7 +133,7 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         },
     ];
 
-    let prepared = PreparedParticles::new(&frame, false);
+    let prepared = PreparedParticles::new(&frame, SoftEdges::Off);
     let view_3d = &prepared.textures[&Entity::from_u64(both)];
     assert_eq!(view_3d.draws.len(), 1);
     assert_eq!(view_3d.draws[0].instances, 0..2);
@@ -186,11 +187,11 @@ fn soft_edges_are_on_the_main_view_only() {
     let (near, far) = (frame.camera_3d.near, frame.camera_3d.far);
 
     assert_eq!(
-        soft_fields(&PreparedParticles::new(&frame, true)),
+        soft_fields(&PreparedParticles::new(&frame, SoftEdges::InScenePass)),
         [[1.5, near, far], [0.0; 3]]
     );
     assert_eq!(
-        soft_fields(&PreparedParticles::new(&frame, false)),
+        soft_fields(&PreparedParticles::new(&frame, SoftEdges::Off)),
         [[0.0; 3], [0.0; 3]]
     );
 }

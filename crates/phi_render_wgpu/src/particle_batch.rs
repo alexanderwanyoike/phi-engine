@@ -106,6 +106,22 @@ impl ParticleBatch {
         batch
     }
 
+    /// Splits the batch into the draws with hard edges and the draws with soft edges, each in
+    /// the order of the batch.
+    pub(crate) fn split_soft(self) -> (Self, Self) {
+        let (mut hard, mut soft) = (Self::default(), Self::default());
+        for (draw, uniform) in self.draws.into_iter().zip(self.uniforms) {
+            let batch = if draw.soft_distance > 0.0 {
+                &mut soft
+            } else {
+                &mut hard
+            };
+            batch.draws.push(draw);
+            batch.uniforms.push(uniform);
+        }
+        (hard, soft)
+    }
+
     /// Gives the soft draws their fade, for a view with the depth of its opaque scene.
     pub(crate) fn with_soft_depth(mut self, camera: &Camera3DDesc) -> Self {
         for (draw, uniform) in self.draws.iter().zip(&mut self.uniforms) {

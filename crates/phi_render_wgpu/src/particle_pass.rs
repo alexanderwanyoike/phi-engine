@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use phi_core::Entity;
 use phi_render::{FrameDesc, Msaa, RenderLevel};
@@ -12,6 +12,7 @@ use crate::particle_draw_group::{draw_group, draw_layout, uniform_entry, DepthIn
 use crate::particle_pipelines::{BlendPipelines, PipelineShader};
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::prepared_particles::PreparedParticles;
+use crate::soft_edges::SoftEdges;
 use crate::texture_2d_bindings::Texture2DBindings;
 use crate::RenderError;
 
@@ -37,8 +38,13 @@ pub(crate) struct ParticlePass {
     draw_buffer: wgpu::Buffer,
     /// The draw uniforms with the 1 by 1 depth texture, for the draws with no soft edges.
     draw_group: wgpu::BindGroup,
-    /// The draw uniforms with the depth of the opaque scene, for the main 3D draws.
+    /// The draw uniforms with the depth of the opaque scene, for the soft draws: the main 3D
+    /// draws on Full and the soft pass on Standard.
     soft: Option<SoftDepth>,
+    /// The Standard pipelines of the soft pass, with no depth target and no MSAA.
+    soft_pipelines: Option<BlendPipelines>,
+    /// The soft effect files that have a warning for hard edges.
+    warned: HashSet<phi_asset::AssetPath>,
     depth_inputs: DepthInputs,
     instances: wgpu::Buffer,
 }
@@ -139,6 +145,8 @@ impl ParticlePass {
                 depth_3d.clone(),
                 msaa4_available,
             ),
+            soft_pipelines: (!full).then(|| pipelines(&shader_3d, &layout, format, None, false)),
+            warned: HashSet::new(),
             texture_pipelines: (texture_format != format)
                 .then(|| pipelines(&shader_3d, &layout, texture_format, depth_3d, false)),
             pipelines_2d: pipelines(&shader_2d, &layout_2d, format, depth_2d, msaa4_available),
@@ -169,9 +177,9 @@ impl ParticlePass {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
-        soft_depth: bool,
+        soft_edges: SoftEdges,
     ) -> Result<PreparedParticles, RenderError> {
-        let prepared = PreparedParticles::new(frame, soft_depth);
+        let prepared = PreparedParticles::new(frame, soft_edges);
         if prepared.is_empty() {
             return Ok(prepared);
         }
@@ -258,12 +266,51 @@ impl ParticlePass {
             group: &self.view,
             pipelines: &self.pipelines,
             samples,
-            draws: self
-                .soft
-                .as_ref()
-                .map_or(&self.draw_group, |soft| &soft.group),
+            draws: self.main_draws(),
         };
         self.draw_view(rpass, view, batch, draws, forward)
+    }
+
+    /// On Standard the 3D pass has the frame depth as its target, so the main draws cannot bind
+    /// it as a texture.
+    fn main_draws(&self) -> &wgpu::BindGroup {
+        match (&self.soft, &self.soft_pipelines) {
+            (Some(soft), None) => &soft.group,
+            _ => &self.draw_group,
+        }
+    }
+
+    /// Warns once for each soft effect file that Standard draws with hard edges, because it
+    /// has no frame depth with MSAA.
+    pub(crate) fn warn_hard_edges(&mut self, soft_effects: &[phi_asset::AssetPath]) {
+        for path in soft_effects {
+            if !self.warned.contains(path) {
+                self.warned.insert(path.clone());
+                tracing::warn!(
+                    "{path} has soft edges, but Standard has no frame depth with MSAA. Use FXAA \
+                     on Standard."
+                );
+            }
+        }
+    }
+
+    /// Draws the soft draws of the Standard soft pass.
+    pub(crate) fn draw_soft(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        batch: &ParticleBatch,
+        forward: Option<&wgpu::BindGroup>,
+    ) {
+        let (Some(pipelines), Some(soft)) = (&self.soft_pipelines, &self.soft) else {
+            return;
+        };
+        let view = ViewTarget {
+            group: &self.view,
+            pipelines,
+            samples: Msaa::Off,
+            draws: &soft.group,
+        };
+        self.draw_view(rpass, view, batch, 0..batch.draws.len(), forward);
     }
 
     /// Draws the given draws of the batch of a 3D texture view, and tells if the range has a

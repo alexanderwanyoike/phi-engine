@@ -43,6 +43,7 @@ fn frame(draws: Vec<ParticleDraw>) -> ParticleFrame {
             instances: Vec::new(),
         },
         soft_effects: false,
+        soft_effect_paths: Vec::new(),
     }
 }
 

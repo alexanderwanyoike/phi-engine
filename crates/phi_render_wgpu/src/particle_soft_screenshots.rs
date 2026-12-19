@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use image::RgbaImage;
 use phi_render::{Msaa, RenderLevel};
 
@@ -6,8 +8,9 @@ use super::{
 };
 
 /// True when the level and the sample count give the frame depth that soft edges need.
-fn has_soft_edges(level: RenderLevel, _msaa: Msaa) -> bool {
-    level == RenderLevel::Full
+/// Standard has no frame depth with MSAA.
+fn has_soft_edges(level: RenderLevel, msaa: Msaa) -> bool {
+    level != RenderLevel::Basic && (level == RenderLevel::Full || msaa == Msaa::Off)
 }
 
 /// The puffs go through the floor near row 96. A hard puff keeps its colour down to
@@ -53,6 +56,123 @@ const SOFT: std::ops::Range<u32> = 148..168;
 /// Rows near the top of the puffs, far from the floor, and rows just above the floor.
 const TOP: std::ops::Range<u32> = 70..76;
 const NEAR_FLOOR: std::ops::Range<u32> = 88..95;
+
+/// A frame with a soft puff and no mesh still prepares the 3D scene, so the puff and the sky
+/// draw with the camera of the frame.
+#[test]
+fn a_soft_puff_with_no_mesh_draws_in_the_sky() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = particle_scene::soft_puff_without_meshes();
+    frame.graphics.msaa = Msaa::Off;
+    frame.graphics.fxaa = true;
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+        let puff = red(&image, 120..136, 50..60);
+        if puff < 150.0 {
+            failures.push(format!("{name}: the red of the puff is {puff:.1}"));
+        }
+        compare(name, "particles-soft-sky-fxaa", pixels, &mut failures);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A split Standard frame still draws its sprites, over the soft particles.
+#[test]
+fn sprites_draw_over_soft_particles() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = particle_scene::soft_floor_puffs_with_sprite();
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        frame.graphics.msaa = Msaa::Off;
+        frame.graphics.fxaa = true;
+        let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+        let cyan = (138..147)
+            .flat_map(|x| (78..86).map(move |y| (x, y)))
+            .filter(|&(x, y)| {
+                let [r, g, b, _] = image.get_pixel(x, y).0;
+                b > 150 && g > 120 && r < 120
+            })
+            .count();
+        if cyan < 40 {
+            failures.push(format!(
+                "{name}: {cyan} cyan sprite pixels over the soft puff"
+            ));
+        }
+        if let Some(failure) = check_edges(&image, true) {
+            failures.push(format!("{name}: {failure}"));
+        }
+        compare(
+            name,
+            "particles-soft-floor-sprite-fxaa",
+            pixels,
+            &mut failures,
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Standard with MSAA has no frame depth, so it warns once for each soft effect file.
+#[test]
+fn standard_with_msaa_warns_once_for_each_soft_effect() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut renderer =
+        HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(RenderLevel::Standard), &gpu)
+            .expect("headless GPU renderer");
+    if !renderer.caps().msaa4_available {
+        return;
+    }
+    let mut frame = particle_scene::soft_floor_puffs();
+    frame.graphics.msaa = Msaa::X4;
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || Log(writer.clone()))
+        .without_time()
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        for _ in 0..2 {
+            renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        }
+    });
+    let output = String::from_utf8(log.lock().unwrap().clone()).unwrap();
+    let message = "assets/effects/soft.vfx has soft edges, but Standard has no frame depth with \
+                   MSAA. Use FXAA on Standard.";
+    assert_eq!(output.matches(message).count(), 1, "{output}");
+    assert!(!output.contains("hard.vfx"), "{output}");
+}
+
+/// A log writer that keeps the output for the test.
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
 
 /// Basic has no depth texture, so both puffs keep hard edges.
 #[test]

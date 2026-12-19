@@ -654,10 +654,48 @@ fn floor_puff(soft_distance: f32) -> Value {
 
 /// Two puffs that go through the floor: a hard one on the left and a soft one on the right.
 pub fn soft_floor_puffs() -> FrameDesc {
+    soft_floor_scene().frame(1)
+}
+
+/// The soft floor puffs with a cyan sprite over the left side of the soft puff. Standard draws
+/// the sprite in the 2D pass after the soft pass.
+pub fn soft_floor_puffs_with_sprite() -> FrameDesc {
+    let mut scene = soft_floor_scene();
+    let sprite = scene.app.world.spawn();
+    scene.app.world.insert_component(
+        sprite,
+        Transform2D::from_xy(0.58, -0.42).with_scale(0.25, 0.25),
+    );
+    scene.app.world.insert_component(
+        sprite,
+        Sprite2D::neon(Color::rgb(0.1, 0.9, 1.0), 1.0, Shape2D::Quad),
+    );
+    scene.frame(1)
+}
+
+/// One soft puff in the sky with no mesh, so the frame has no opaque depth.
+pub fn soft_puff_without_meshes() -> FrameDesc {
+    let soft = "assets/effects/soft.vfx";
+    let mut scene = ParticleScene::new(&[(soft, floor_puff(2.5))]);
+    let meshes: Vec<Entity> = scene
+        .app
+        .world
+        .query::<Mesh3D>()
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    for mesh in meshes {
+        scene.app.world.despawn(mesh);
+    }
+    scene.effect(soft, Transform3D::from_xyz(0.0, 0.8, 0.0));
+    scene.frame(1)
+}
+
+fn soft_floor_scene() -> ParticleScene {
     let hard = "assets/effects/hard.vfx";
     let soft = "assets/effects/soft.vfx";
     let mut scene = ParticleScene::new(&[(hard, floor_puff(0.0)), (soft, floor_puff(2.5))]);
     scene.effect(hard, Transform3D::from_xyz(-1.0, 0.1, 0.0));
     scene.effect(soft, Transform3D::from_xyz(1.0, 0.1, 0.0));
-    scene.frame(1)
+    scene
 }

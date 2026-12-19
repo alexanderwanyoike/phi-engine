@@ -1,7 +1,9 @@
-use phi_render::{Camera2DDesc, FrameDesc, RenderLevel, ViewCamera, BLOOM_FILTER_RADIUS};
+use phi_render::{Camera2DDesc, FrameDesc, Msaa, RenderLevel, ViewCamera, BLOOM_FILTER_RADIUS};
 use phi_ui::UiFonts;
 
-use crate::{frame_textures::FrameTextures, ui_target::UiTarget, RenderError};
+use crate::{
+    frame_textures::FrameTextures, soft_edges::SoftEdges, ui_target::UiTarget, RenderError,
+};
 
 use super::{BloomParams, HdrPipeline, PostProcessUniform, SceneAttachments, HDR_BLOOM_SUM_LIMIT};
 
@@ -54,9 +56,17 @@ impl HdrPipeline {
         let (has_effects, sample_depth, prepass) = (false, false, false);
         // The key is a loaded soft effect, not a visible soft draw, so the depth targets stay
         // when soft emitters go on or off the screen.
-        let soft_depth =
-            self.target_config.level == RenderLevel::Full && frame.particles.soft_effects;
-        let prepass = prepass || soft_depth;
+        let soft_edges = soft_edges(
+            self.target_config.level,
+            samples,
+            frame.particles.soft_effects,
+        );
+        if standard && samples != Msaa::Off {
+            self.particles
+                .warn_hard_edges(&frame.particles.soft_effect_paths);
+        }
+        let prepass = prepass || soft_edges == SoftEdges::InScenePass;
+        let sample_depth = sample_depth || soft_edges == SoftEdges::SoftPass;
         if let Some(ao) = &mut self.pass_3d.ao {
             ao.screen_reads = prepass;
         }
@@ -149,7 +159,7 @@ impl HdrPipeline {
         };
         let particles = self
             .particles
-            .prepare(device, queue, frame, &mut textures, soft_depth)?;
+            .prepare(device, queue, frame, &mut textures, soft_edges)?;
         let sprites = self
             .sprites
             .prepare(device, queue, frame, &mut textures, &particles)?;
@@ -162,7 +172,8 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let main_3d = !frame.meshes.is_empty() || !particles.main.is_empty();
+        let main_3d =
+            !frame.meshes.is_empty() || !particles.main.is_empty() || !particles.soft.is_empty();
         let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
@@ -180,9 +191,12 @@ impl HdrPipeline {
             .map(|views| views.main.as_slice());
         self.particles
             .bind_texture_views(device, &self.pass_3d, &particles);
-        let depth = self.pass_3d.ao.as_ref().and_then(|ao| ao.depth_view());
-        self.particles
-            .bind_soft_depth(device, depth.filter(|_| soft_depth));
+        let depth = match soft_edges {
+            SoftEdges::Off => None,
+            SoftEdges::InScenePass => self.pass_3d.ao.as_ref().and_then(|ao| ao.depth_view()),
+            SoftEdges::SoftPass => Some(&self.attachments.depth),
+        };
+        self.particles.bind_soft_depth(device, depth);
         if let Some(views) = &prepared {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
             self.pass_3d.update_sky_light(&mut encoder);
@@ -307,5 +321,15 @@ impl HdrPipeline {
 
         queue.submit(Some(encoder.finish()));
         Ok(())
+    }
+}
+
+/// Standard has no frame depth with MSAA, and Basic draws on the CPU.
+fn soft_edges(level: RenderLevel, samples: Msaa, soft_effects: bool) -> SoftEdges {
+    match level {
+        _ if !soft_effects => SoftEdges::Off,
+        RenderLevel::Full => SoftEdges::InScenePass,
+        RenderLevel::Standard if samples == Msaa::Off => SoftEdges::SoftPass,
+        _ => SoftEdges::Off,
     }
 }
