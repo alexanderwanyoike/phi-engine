@@ -11,7 +11,7 @@ use phi_core::{App, Entity};
 use phi_engine::{LoadedProject, MANIFEST_FILE};
 use phi_particles::{EmitterState, ParticleWorld};
 use phi_render::FrameDesc;
-use phi_scene::{ParticleEffect, Particles, ParticlesState};
+use phi_scene::{Image, ParticleEffect, ParticleLook, Particles, ParticlesState, TextureLink};
 use serde_json::{json, Value};
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -208,4 +208,74 @@ fn an_effect_that_never_loaded_draws_nothing_and_keeps_its_error() {
         );
         assert_eq!(drawn(&app, entity), 0);
     }
+}
+
+const IMAGE: &str = "assets/images/spark.png";
+const RED: &[u8] = include_bytes!("fixtures/asset_reload/red.png");
+const BLUE: &[u8] = include_bytes!("fixtures/asset_reload/blue.png");
+
+fn image_version(app: &App, image: Handle<Image>) -> Option<u32> {
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    frame.assets.images.version(image)
+}
+
+/// The images of the draws of `entity` in the frame for the renderer.
+fn drawn_images(app: &App, entity: Entity) -> Vec<Handle<Image>> {
+    app.world
+        .get_resource::<FrameDesc>()
+        .unwrap()
+        .particles
+        .draws
+        .draws
+        .iter()
+        .filter(|draw| draw.entity == entity)
+        .filter_map(|draw| match &draw.look {
+            ParticleLook::Image(TextureLink::Image(image), _) => Some(*image),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_saved_image_of_an_effect_changes_the_draw_and_keeps_the_particles() {
+    let effect = json!({ "emitters": [{
+        "name": "sparks", "lifetime": 10, "rate": 60, "image": IMAGE
+    }] });
+    let project = project(&effect);
+    fs::create_dir_all(project.path().join("assets/images")).unwrap();
+    fs::write(project.path().join(IMAGE), RED).unwrap();
+    let mut app = start(project.path());
+    let (entity, effect) = sparks_entity(&app);
+    wait_for(&mut app, "the effect did not load", |app| {
+        version(app, effect).is_some()
+    });
+    let image = emitter(&app, entity).desc().image_handle().unwrap();
+    wait_for(&mut app, "the image did not load", |app| {
+        image_version(app, image).is_some()
+    });
+    app.step_frames(10, FRAME);
+    let (effect_before, image_before) = (version(&app, effect), image_version(&app, image));
+    let kept = emitter(&app, entity).store().len();
+
+    let temporary = project.path().join("assets/images/spark.new");
+    fs::write(&temporary, BLUE).unwrap();
+    fs::rename(temporary, project.path().join(IMAGE)).unwrap();
+    wait_for(&mut app, "the saved image did not reload", |app| {
+        image_version(app, image) > image_before
+    });
+    app.step_frames(1, FRAME);
+
+    // The effect links the image, so the draw takes the new image with no effect reload.
+    assert_eq!(version(&app, effect), effect_before);
+    assert_eq!(drawn_images(&app, entity), vec![image]);
+    assert!(emitter(&app, entity).store().len() > kept);
+    assert_eq!(
+        drawn(&app, entity),
+        emitter(&app, entity).store().len() as u32
+    );
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    assert_eq!(
+        &frame.assets.images.get(image).unwrap().mips().unwrap()[0][..4],
+        &[30, 60, 230, 255]
+    );
 }
