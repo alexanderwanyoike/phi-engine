@@ -110,9 +110,12 @@ fn each_gallery_scene_draws_its_four_effects() {
     }
 }
 
+/// Tells if an RGB pixel has the colour of one effect.
+type Look = fn([u8; 3]) -> bool;
+
 /// Each effect has a quarter of the picture, from left to right: the cyan ring sparks, the grey
 /// smoke, the orange fire and the magenta trail.
-const LOOKS: [(&str, fn([u8; 3]) -> bool); 4] = [
+const LOOKS: [(&str, Look); 4] = [
     ("ring sparks", |[r, g, b]| b > 180 && g > 120 && r < 160),
     ("smoke", |[r, g, b]| {
         r > 90 && r.abs_diff(g) < 25 && g.abs_diff(b) < 30
