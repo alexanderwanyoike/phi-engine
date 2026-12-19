@@ -73,7 +73,11 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normal_texture: Option<T>,
     /// Multiplies x and y of each map normal. A negative value turns the bumps inside out.
-    #[serde(default = "full_strength", skip_serializing_if = "is_full_strength")]
+    #[serde(
+        default = "full_strength",
+        deserialize_with = "deserialize_scale",
+        skip_serializing_if = "is_full_strength"
+    )]
     pub normal_scale: f32,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
@@ -131,6 +135,22 @@ pub(crate) fn check_strength(value: f32) -> Result<f32, InvalidOcclusionStrength
 
 fn deserialize_strength<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
     check_strength(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("needs a finite number, such as 1. It is {0}")]
+pub(crate) struct InvalidNormalScale(f32);
+
+pub(crate) fn check_scale(value: f32) -> Result<f32, InvalidNormalScale> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(InvalidNormalScale(value))
+    }
+}
+
+fn deserialize_scale<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    check_scale(f32::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
 /// A live material with typed texture links.
