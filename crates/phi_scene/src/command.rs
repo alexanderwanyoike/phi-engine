@@ -703,7 +703,8 @@ pub fn apply_scene_command(
         }
         SceneCommand::SetEnvironment(patch) => {
             if let Some(sky) = &patch.sky {
-                let sky = crate::Sky::resolve(Some(sky), world)?;
+                let sky = crate::Sky::load(Some(sky), world)?;
+                sky.check_when_ready(world)?;
                 world.insert_resource(sky);
             }
             let environment = world.resource_or_default::<Environment>();

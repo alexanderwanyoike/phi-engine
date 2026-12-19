@@ -115,7 +115,7 @@ impl Sky {
     }
 
     /// Starts the loads of the material and its images, with no check of the material kind.
-    fn load(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
+    pub(crate) fn load(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
         let Some(SkyFile::Material { material, params }) = file else {
             return Ok(Self::default());
         };
@@ -146,6 +146,22 @@ impl Sky {
             )?;
         }
         Ok(())
+    }
+
+    /// Checks the kind as `check` does, but a material that still loads passes. A command does
+    /// not wait for files, so a script can set a sky that still loads.
+    pub(crate) fn check_when_ready(&self, world: &World) -> Result<(), SceneError> {
+        let loading = match (self.material, world.get_resource::<AssetServer>()) {
+            (Some(handle), Some(server)) => {
+                server.handle_state(handle) == Some(phi_asset::LoadState::Loading)
+            }
+            _ => false,
+        };
+        if loading {
+            Ok(())
+        } else {
+            self.check(world)
+        }
     }
 
     /// The file form of the sky. `None` for the gradient.
