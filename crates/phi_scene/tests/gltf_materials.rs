@@ -399,7 +399,7 @@ fn load_primitive(root: serde_json::Value, bin: Vec<u8>) -> phi_scene::Mesh {
         .unwrap();
     server.poll();
     assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
-    Mesh::clone(&server.assets::<Mesh>().get(handle).unwrap())
+    Mesh::clone(server.assets::<Mesh>().get(handle).unwrap())
 }
 
 #[test]
