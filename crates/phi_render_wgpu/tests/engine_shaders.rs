@@ -12,7 +12,7 @@ fn engine_shader_variants_are_valid_wgsl() {
             "pbr3d",
             "shadow_depth",
             "postprocess",
-            "sky3d",
+            "sky",
             "sprite2d",
             "ui_shapes",
         ]

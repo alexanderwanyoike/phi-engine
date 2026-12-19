@@ -1,6 +1,6 @@
 use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
-use phi_render::SunDesc;
+use phi_render::{Camera3DDesc, FrameDesc, SunDesc};
 use phi_scene::Environment;
 
 /// The uniform of the sky template for one view or one face of the sky light cube.
@@ -36,6 +36,16 @@ impl SkyView {
             face_down: down.extend(0.0).to_array(),
             time_scale: [0.0, scale, 0.0, 0.0],
             ..Self::sky(environment, sun)
+        }
+    }
+
+    /// The main 3D view.
+    pub(crate) fn view(camera: &Camera3DDesc, aspect: f32, frame: &FrameDesc) -> Self {
+        Self {
+            inverse_view_projection: camera.view_projection(aspect).inverse().to_cols_array_2d(),
+            camera_position: camera.position.extend(1.0).to_array(),
+            time_scale: [frame.time, 1.0, 0.0, 0.0],
+            ..Self::sky(&frame.environment, &frame.sun)
         }
     }
 

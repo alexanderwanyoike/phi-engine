@@ -17,7 +17,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "particle_2d",
             "postprocess",
             "sky",
-            "sky3d",
             "sky_cube_filter",
             "sprite2d",
             "sprite_image",

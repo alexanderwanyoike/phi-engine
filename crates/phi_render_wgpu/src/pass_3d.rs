@@ -8,9 +8,9 @@ use crate::ambient_occlusion::AoPass;
 use crate::frame_textures::FrameTextures;
 use crate::lighting_bindings::LightingBindings;
 use crate::material_bindings::MaterialBindings;
-use crate::sampled_pipeline::SampledPipeline;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
+use crate::sky_pass::SkyPass;
 use crate::{ImageColorSpace, RenderError};
 use phi_core::Entity;
 use phi_render::Msaa;
@@ -36,14 +36,6 @@ use crate::mesh_draw::{MeshBatches, MeshViewFilter};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct SkyUniform {
-    zenith: [f32; 4],
-    horizon: [f32; 4],
-    horizon_glow: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
 struct Scene3DUniform {
     view_proj: [[f32; 4]; 4],
     camera_pos: [f32; 4],
@@ -60,8 +52,7 @@ struct Scene3DUniform {
 
 /// Forward PBR pass for both GPU levels.
 pub struct Pass3D {
-    sky_buf: wgpu::Buffer,
-    sky_bg: wgpu::BindGroup,
+    sky: SkyPass,
     pipelines: ForwardPipelines,
     texture_pipelines: Option<ForwardPipelines>,
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -100,7 +91,6 @@ mod vertex_texture_copies;
 mod view_resources;
 
 struct ForwardPipelines {
-    sky: SampledPipeline,
     pbr: forward_mesh::MeshForwardPipelines,
 }
 
@@ -165,15 +155,7 @@ impl Pass3D {
         let sun = &frame.sun;
         let environment = &frame.environment;
 
-        queue.write_buffer(
-            &self.sky_buf,
-            0,
-            bytemuck::bytes_of(&SkyUniform {
-                zenith: environment.sky_zenith.to_array(),
-                horizon: environment.sky_horizon.to_array(),
-                horizon_glow: environment.sky_horizon_glow.to_array(),
-            }),
-        );
+        self.sky.prepare(queue, frame, aspect);
 
         let projection = cam.projection(aspect);
         let view = projection.view;
@@ -451,12 +433,8 @@ impl Pass3D {
         view: ViewDraw<'_>,
     ) {
         if view.sky {
-            rpass.set_pipeline(view.pipelines.sky.for_samples(view.samples));
-            rpass.set_bind_group(0, &self.sky_bg, &[]);
-            if let Some(bg) = view.forward {
-                rpass.set_bind_group(1, bg, &[]);
-            }
-            rpass.draw(0..3, 0..1);
+            self.sky
+                .draw(rpass, view.samples, view.texture, view.forward);
         }
         let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {
             if let Some(bg) = view.forward {
