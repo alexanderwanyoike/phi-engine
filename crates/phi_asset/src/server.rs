@@ -164,20 +164,31 @@ impl AssetServer {
 
     /// Reports a type mismatch after the loader has found the type of the data.
     pub fn handle_state<T: Asset>(&self, handle: Handle<T>) -> Option<LoadState> {
+        match self.handle_entry(handle)? {
+            Ok(entry) => Some(entry.state.clone()),
+            Err(error) => Some(LoadState::Failed(error)),
+        }
+    }
+
+    /// The error of the last load of the handle, or a type mismatch. A load in retry after a
+    /// failed load keeps the error until it is ready.
+    pub fn load_error<T: Asset>(&self, handle: Handle<T>) -> Option<AssetError> {
+        match self.handle_entry(handle)? {
+            Ok(entry) => entry.load_error().cloned(),
+            Err(error) => Some(error),
+        }
+    }
+
+    /// The entry of the handle, or a `WrongType` error when the loader found another type.
+    fn handle_entry<T: Asset>(&self, handle: Handle<T>) -> Option<Result<&Entry, AssetError>> {
         let path = self.path(handle)?;
         let entry = self.entries.get(path)?;
         if entry.kind.is_some_and(|kind| kind != TypeId::of::<T>()) {
-            return Some(LoadState::Failed(AssetError::WrongType {
+            return Some(Err(AssetError::WrongType {
                 path: path.to_string(),
             }));
         }
-        Some(entry.state.clone())
-    }
-
-    /// The error of the last load of the handle. A load in retry after a failed load keeps the
-    /// error until it is ready.
-    pub fn load_error<T: Asset>(&self, handle: Handle<T>) -> Option<&AssetError> {
-        self.entries.get(self.path(handle)?)?.load_error()
+        Some(Ok(entry))
     }
 
     pub fn state(&self, path: &AssetPath) -> Option<&LoadState> {
