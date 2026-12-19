@@ -22,6 +22,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             "sprite_image",
             "ui_shapes",
             "ui_image",
+            // Test fixtures for the exact sky test. The engine does not use them.
+            "old_sky3d",
+            "old_sky_light",
         ]
         .into_iter()
         .chain((!full).then_some("background2d"))
@@ -42,6 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let components = match shader {
                     "pbr3d" => vec!["material", "forward"],
                     "shadow_depth" | "ao_prepass" => vec!["material", "depth"],
+                    "old_sky3d" | "old_sky_light" => vec!["test_fixtures", shader],
                     _ => vec![shader],
                 };
                 let source = ModulePath::new(

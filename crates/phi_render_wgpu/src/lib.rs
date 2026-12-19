@@ -46,6 +46,8 @@ mod render_texture_targets;
 mod sampled_pipeline;
 mod scene_mesh_bindings;
 mod skin_vertex;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod sky_hook_tests;
 mod sky_light;
 mod soft_edges;
 mod sprite_batch;
