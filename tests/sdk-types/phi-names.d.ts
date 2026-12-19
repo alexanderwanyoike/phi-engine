@@ -49,6 +49,12 @@ declare module "phi-engine/game" {
     effects:
       | "assets/effects/hit-burst.vfx"
       | "assets/effects/wraith-ink.vfx";
+    materials: {
+      "assets/materials/crt.mat": "screen";
+      "assets/materials/space-sky.mat": "sky";
+      "assets/materials/stone.mat": "mesh";
+      "assets/materials/storm-sky.mat": "sky";
+    };
     emitters: {
       "assets/effects/hit-burst.vfx": "ring" | "shards";
       "assets/effects/wraith-ink.vfx": "plume" | "trail";
