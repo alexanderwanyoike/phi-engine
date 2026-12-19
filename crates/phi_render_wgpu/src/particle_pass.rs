@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::num::NonZeroU64;
 
 use phi_core::Entity;
 use phi_render::{FrameDesc, Msaa};
@@ -8,7 +7,8 @@ use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
-use crate::particle_batch::{ParticleBatch, ParticleDrawUniform, DRAW_STRIDE};
+use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
+use crate::particle_draw_group::{draw_group, draw_layout, uniform_entry};
 use crate::particle_pipelines::{BlendPipelines, PipelineShader};
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::prepared_particles::PreparedParticles;
@@ -70,10 +70,7 @@ impl ParticlePass {
             entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT, false)],
         });
         let view = view_group(device, &view_layout, scene);
-        let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("phi_particle_draw_layout"),
-            entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT, true)],
-        });
+        let draw_layout = draw_layout(device);
         let images = Texture2DBindings::new(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_particle_layout"),
@@ -381,48 +378,12 @@ fn view_group(
     })
 }
 
-fn uniform_entry(visibility: wgpu::ShaderStages, dynamic: bool) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding: 0,
-        visibility,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: dynamic,
-            min_binding_size: dynamic.then(uniform_size),
-        },
-        count: None,
-    }
-}
-
-fn uniform_size() -> NonZeroU64 {
-    NonZeroU64::new(size_of::<ParticleDrawUniform>() as u64).expect("the uniform has a size")
-}
-
 fn draw_buffer(device: &wgpu::Device, slots: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("phi_particle_draws"),
         size: (slots * DRAW_STRIDE) as u64,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
-    })
-}
-
-fn draw_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("phi_particle_draw"),
-        layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                buffer,
-                offset: 0,
-                size: Some(uniform_size()),
-            }),
-        }],
     })
 }
 

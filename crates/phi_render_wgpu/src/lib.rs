@@ -30,6 +30,7 @@ mod material_reflection;
 mod mesh_draw;
 mod mesh_store;
 mod particle_batch;
+mod particle_draw_group;
 mod particle_pass;
 mod particle_pipelines;
 mod pass_3d;
