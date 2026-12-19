@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
-use phi_core::{App, Entity};
+use phi_core::{App, Entity, Transform3D};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Mesh3D, ScenePlugin, TextureLink};
 use serde_json::{json, Value};
@@ -112,4 +112,56 @@ fn an_image_that_cannot_load_gives_the_load_error_and_keeps_the_mesh() {
 
     assert!(error.contains(missing), "{error}");
     assert_eq!(mesh(&app, id).material, before);
+}
+
+#[test]
+fn a_bad_scale_or_strength_gives_the_range_error_and_changes_nothing() {
+    let (mut app, mut rpc) = game(images());
+    let id = spawn_cube(&mut app, &mut rpc);
+    let entity = Entity::from_u64(id);
+    let before = mesh(&app, id).material;
+    let position = app
+        .world
+        .get_component::<Transform3D>(entity)
+        .unwrap()
+        .position;
+
+    for (material, expected) in [
+        (
+            json!({ "unlit": true, "occlusion_strength": 1.5 }),
+            "scene.update material.occlusion_strength: needs a number from 0 to 1, such as 1. It is 1.5",
+        ),
+        (
+            json!({ "unlit": true, "normal_scale": 1e40 }),
+            "scene.update material.normal_scale: needs a finite number, such as 1. It is inf",
+        ),
+    ] {
+        let error = rpc
+            .dispatch(
+                &mut app,
+                "scene.update",
+                json!({ "id": id, "x": 5, "material": material }),
+            )
+            .unwrap_err();
+
+        assert_eq!(error, expected);
+        assert_eq!(mesh(&app, id).material, before);
+        assert_eq!(
+            app.world.get_component::<Transform3D>(entity).unwrap().position,
+            position
+        );
+    }
+}
+
+#[test]
+fn a_material_patch_on_an_entity_with_no_mesh_gives_an_error() {
+    let (mut app, mut rpc) = game(images());
+    let id = app.world.spawn().to_u64();
+
+    let error = update_material(&mut app, &mut rpc, id, json!({ "unlit": true })).unwrap_err();
+
+    assert_eq!(
+        error,
+        format!("scene.update material: entity {id} has no Mesh3D")
+    );
 }
