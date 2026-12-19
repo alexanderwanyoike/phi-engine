@@ -115,6 +115,12 @@ impl HeadlessRenderer {
         &self.caps
     }
 
+    /// How many times the sky light cubes drew.
+    #[cfg(all(test, feature = "shader-composer"))]
+    pub(crate) fn sky_light_generations(&self) -> u32 {
+        self.pipeline.sky_light_generations()
+    }
+
     /// The state of each game material on this renderer.
     pub fn material_states(&self) -> phi_render::MaterialStates {
         self.pipeline.material_states()

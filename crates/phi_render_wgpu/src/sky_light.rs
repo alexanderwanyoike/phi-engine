@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use bytemuck::{Pod, Zeroable};
+use phi_asset::Handle;
 use phi_core::{Color, Vec3};
-use phi_render::{RenderLevel, SunDesc};
-use phi_scene::Environment;
+use phi_render::{MaterialShaderLayout, RenderLevel, SunDesc};
+use phi_scene::{Environment, GameMaterial, MaterialParams, TextureLink};
 use wgpu::util::DeviceExt;
 
 use crate::{fragment_uniform, sky_view::SkyView};
@@ -22,25 +25,48 @@ struct FaceUniform {
     padding: [u32; 2],
 }
 
-#[derive(Clone, Copy, PartialEq)]
+/// What the light cubes of a game sky show: its material, the asset version, the params and the
+/// versions of the param images.
+#[derive(Clone, PartialEq)]
+pub(crate) struct GameSkyKey {
+    pub(crate) material: Handle<GameMaterial>,
+    pub(crate) version: Option<u32>,
+    pub(crate) params: Arc<MaterialParams<TextureLink>>,
+    pub(crate) images: Vec<Option<u32>>,
+}
+
+/// The game sky of the frame, when its pipelines are ready.
+pub(crate) struct GameSkyLight<'a> {
+    pub(crate) pipeline: &'a wgpu::RenderPipeline,
+    pub(crate) params: Option<&'a wgpu::BindGroup>,
+    pub(crate) key: &'a GameSkyKey,
+}
+
+/// The sky that the next `update` draws into the source faces.
+enum SourceSky {
+    Gradient,
+    Game(wgpu::RenderPipeline, Option<wgpu::BindGroup>),
+}
+
+#[derive(Clone, PartialEq)]
 struct SkyKey {
     zenith: Color,
     horizon: Color,
     glow: Color,
+    game: Option<GameSkyKey>,
 }
 
-impl From<&Environment> for SkyKey {
-    fn from(env: &Environment) -> Self {
+impl SkyKey {
+    fn new(env: &Environment, game: Option<&GameSkyKey>) -> Self {
         Self {
             zenith: env.sky_zenith,
             horizon: env.sky_horizon,
             glow: env.sky_horizon_glow,
+            game: game.cloned(),
         }
     }
-}
 
-impl SkyKey {
-    fn scale(self) -> f32 {
+    fn scale(&self) -> f32 {
         let max = |color: Color| color.r.max(color.g).max(color.b).max(0.0);
         (max(self.zenith).max(max(self.horizon)) + max(self.glow)).max(1.0)
     }
@@ -70,9 +96,10 @@ pub(crate) struct SkyLight {
     source_group: wgpu::BindGroup,
     key: Option<SkyKey>,
     last_mip: u32,
-    dirty: bool,
+    /// Set by `prepare` when the key changes, so `update` draws the sky that `prepare` saw.
+    pending: Option<SourceSky>,
     #[cfg(test)]
-    generations: u32,
+    pub(super) generations: u32,
 }
 
 impl SkyLight {
@@ -82,10 +109,7 @@ impl SkyLight {
         filter_source: &str,
         sky_source: &str,
     ) -> Self {
-        let (size, format) = match level {
-            RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
-            _ => (64, wgpu::TextureFormat::Rgba8Unorm),
-        };
+        let (size, format) = cube_size_and_format(level);
         let last_mip = last_mip(size);
         let face_layout = fragment_uniform::layout(device, "phi_sky_face_layout");
         let sky_view_layout = fragment_uniform::layout(device, "phi_sky_light_view_layout");
@@ -161,19 +185,19 @@ impl SkyLight {
             immediate_size: 0,
         });
         let filters = FilterPipelines {
-            sky: pipeline(
+            sky: face_pipeline(
                 device,
                 (&sky_shader, "vs_sky", "fs_sky_light"),
                 &sky_pipeline_layout,
                 format,
             ),
-            diffuse: pipeline(
+            diffuse: face_pipeline(
                 device,
                 (&shader, "vs_main", "fs_diffuse"),
                 &filter_layout,
                 format,
             ),
-            specular: pipeline(
+            specular: face_pipeline(
                 device,
                 (&shader, "vs_main", "fs_specular"),
                 &filter_layout,
@@ -188,7 +212,7 @@ impl SkyLight {
             source_group,
             key: None,
             last_mip,
-            dirty: false,
+            pending: None,
             #[cfg(test)]
             generations: 0,
         }
@@ -199,17 +223,20 @@ impl SkyLight {
         queue: &wgpu::Queue,
         environment: &Environment,
         sun: &SunDesc,
+        game: Option<GameSkyLight<'_>>,
     ) -> [f32; 4] {
-        let key = SkyKey::from(environment);
+        let key = SkyKey::new(environment, game.as_ref().map(|game| game.key));
         let scale = key.scale();
         let intensity = if environment.sky_light_intensity.is_finite() {
             environment.sky_light_intensity.max(0.0)
         } else {
             0.0
         };
-        if intensity > 0.0 && self.key != Some(key) {
+        if intensity > 0.0 && self.key.as_ref() != Some(&key) {
             self.key = Some(key);
-            self.dirty = true;
+            self.pending = Some(game.map_or(SourceSky::Gradient, |game| {
+                SourceSky::Game(game.pipeline.clone(), game.params.cloned())
+            }));
             for (index, buffer) in self.source_views.iter().enumerate() {
                 let face = CubeFace::at(index);
                 let view = SkyView::face(
@@ -271,24 +298,33 @@ impl SkyLight {
         ]
     }
 
+    /// Draws the cubes again when `prepare` found a new key.
     pub(crate) fn update(&mut self, encoder: &mut wgpu::CommandEncoder) {
-        if !self.dirty {
+        let Some(source) = self.pending.take() else {
             return;
-        }
-        self.dirty = false;
+        };
         #[cfg(test)]
         {
             self.generations += 1;
         }
+        let (sky, params) = match &source {
+            SourceSky::Gradient => (&self.filters.sky, None),
+            SourceSky::Game(pipeline, params) => (pipeline, params.as_ref()),
+        };
         for target in &self.maps.source_faces {
-            draw_face(encoder, target, &self.filters.sky, None);
+            draw_face(
+                encoder,
+                target,
+                sky,
+                params.map(|params| (MaterialShaderLayout::GROUP, params)),
+            );
         }
         for target in &self.maps.diffuse_faces {
             draw_face(
                 encoder,
                 target,
                 &self.filters.diffuse,
-                Some(&self.source_group),
+                Some((2, &self.source_group)),
             );
         }
         for target in &self.maps.specular_faces {
@@ -296,9 +332,17 @@ impl SkyLight {
                 encoder,
                 target,
                 &self.filters.specular,
-                Some(&self.source_group),
+                Some((2, &self.source_group)),
             );
         }
+    }
+}
+
+/// The size and format of the light cubes of a level.
+pub(crate) fn cube_size_and_format(level: RenderLevel) -> (u32, wgpu::TextureFormat) {
+    match level {
+        RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
+        _ => (64, wgpu::TextureFormat::Rgba8Unorm),
     }
 }
 
@@ -361,7 +405,8 @@ fn source_targets(
         .unzip()
 }
 
-fn pipeline(
+/// A pipeline that draws one cube face with no depth.
+pub(crate) fn face_pipeline(
     device: &wgpu::Device,
     (module, vertex, entry): (&wgpu::ShaderModule, &str, &str),
     layout: &wgpu::PipelineLayout,
@@ -398,7 +443,7 @@ fn draw_face(
     encoder: &mut wgpu::CommandEncoder,
     target: &FaceTarget,
     pipeline: &wgpu::RenderPipeline,
-    source: Option<&wgpu::BindGroup>,
+    extra: Option<(u32, &wgpu::BindGroup)>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("phi_sky_cube_face"),
@@ -415,8 +460,8 @@ fn draw_face(
     });
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, &target.group, &[]);
-    if let Some(source) = source {
-        pass.set_bind_group(2, source, &[]);
+    if let Some((index, group)) = extra {
+        pass.set_bind_group(index, group, &[]);
     }
     pass.draw(0..3, 0..1);
 }

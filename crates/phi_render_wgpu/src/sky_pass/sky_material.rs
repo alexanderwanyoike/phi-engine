@@ -16,10 +16,13 @@ use crate::{
     material_bindings::{game_sampler, solid_map},
     pass_3d::game_material_values::material_bind_group_layout,
     pipeline_hdr::scene_bind_groups,
+    sky_light::{cube_size_and_format, GameSkyKey, GameSkyLight},
 };
 
 struct SkyPipeline {
     pipelines: SkyPipelines,
+    /// The `fs_sky_light` pipeline for the faces of the sky light cube.
+    light: wgpu::RenderPipeline,
     schema: MaterialShaderLayout,
     params_layout: Option<wgpu::BindGroupLayout>,
 }
@@ -45,6 +48,8 @@ pub(super) struct SkyMaterialPipelines {
     params_group: Option<wgpu::BindGroup>,
     /// The error of the last bind of the param textures, kept so the log shows it once.
     bind_error: Option<ShaderError>,
+    /// What the light cubes show of the sky, when its pipelines are ready.
+    light_key: Option<GameSkyKey>,
 }
 
 impl SkyMaterialPipelines {
@@ -66,10 +71,34 @@ impl SkyMaterialPipelines {
             cached: None,
             params_group: None,
             bind_error: None,
+            light_key: None,
         }
     }
 
     pub(super) fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        textures: &mut FrameTextures<'_>,
+    ) {
+        self.prepare_material(device, queue, frame, textures);
+        self.light_key = self
+            .ready()
+            .and(self.cached.as_ref())
+            .map(|cached| GameSkyKey {
+                material: cached.handle,
+                version: cached.version,
+                params: frame.sky.params.clone(),
+                images: cached
+                    .params
+                    .as_ref()
+                    .map(|params| params.image_versions(frame))
+                    .unwrap_or_default(),
+            });
+    }
+
+    fn prepare_material(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -173,6 +202,7 @@ impl SkyMaterialPipelines {
             source: wgpu::ShaderSource::Wgsl(shader.wgsl().into()),
         });
         let pipelines = SkyPipelines::new(device, &module, &layout, self.targets);
+        let light = self.light_pipeline(device, &module, params_layout.as_ref());
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(ShaderError::at_file(
@@ -182,8 +212,45 @@ impl SkyMaterialPipelines {
         }
         Ok(SkyPipeline {
             pipelines,
+            light,
             schema,
             params_layout,
+        })
+    }
+
+    /// A light face binds only its `SkyView` and the params, so the layout has no tone map group.
+    fn light_pipeline(
+        &self,
+        device: &wgpu::Device,
+        module: &wgpu::ShaderModule,
+        params_layout: Option<&wgpu::BindGroupLayout>,
+    ) -> wgpu::RenderPipeline {
+        let mut groups = vec![Some(&self.view_layout)];
+        if params_layout.is_some() {
+            groups.resize(MaterialShaderLayout::GROUP as usize, None);
+            groups.push(params_layout);
+        }
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_game_sky_light_layout"),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
+        crate::sky_light::face_pipeline(
+            device,
+            (module, "vs_sky", "fs_sky_light"),
+            &layout,
+            cube_size_and_format(self.level).1,
+        )
+    }
+
+    /// The game sky for the light cubes, when its pipelines are ready.
+    pub(super) fn light(&self) -> Option<GameSkyLight<'_>> {
+        let key = self.light_key.as_ref()?;
+        let pipeline = self.cached.as_ref()?.pipeline.as_ref().ok()?;
+        Some(GameSkyLight {
+            pipeline: &pipeline.light,
+            params: self.params_group.as_ref(),
+            key,
         })
     }
 

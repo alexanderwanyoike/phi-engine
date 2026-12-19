@@ -222,6 +222,11 @@ impl HdrPipeline {
         ))
     }
 
+    #[cfg(all(test, feature = "shader-composer"))]
+    pub(crate) fn sky_light_generations(&self) -> u32 {
+        self.pass_3d.sky_light_generations()
+    }
+
     pub(crate) fn material_states(&self) -> phi_render::MaterialStates {
         let states = self.pass_3d.material_states();
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
