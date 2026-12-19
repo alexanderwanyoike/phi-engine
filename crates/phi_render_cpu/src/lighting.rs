@@ -10,6 +10,7 @@ pub(crate) struct Lighting<'a> {
     frame: &'a FrameDesc,
     lights: &'a LightList,
     pub(crate) double_sided: bool,
+    unlit: bool,
     albedo: Vec3,
     emissive: Vec3,
     sun_direction: Vec3,
@@ -25,6 +26,7 @@ impl<'a> Lighting<'a> {
             frame,
             lights,
             double_sided: material.double_sided,
+            unlit: material.unlit,
             albedo: Vec3::from(material.albedo.to_rgb_array()),
             emissive: Vec3::from(material.emissive.to_rgb_array()) * material.emissive_strength,
             sun_direction: -frame.sun.direction.normalize_or_zero(),
@@ -36,6 +38,9 @@ impl<'a> Lighting<'a> {
     }
 
     pub fn shade(&self, position: Vec3, normal: Vec3) -> Vec3 {
+        if self.unlit {
+            return self.fogged(self.albedo + self.emissive, position);
+        }
         let normal = normal.normalize_or_zero();
         let mut direct = self.sun_radiance * normal.dot(self.sun_direction).max(0.0);
         for &index in self.lights.indices() {
