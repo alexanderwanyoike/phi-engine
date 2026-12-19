@@ -92,7 +92,7 @@ pub(crate) struct SkyLight {
     last_mip: u32,
     dirty: bool,
     #[cfg(test)]
-    generations: u32,
+    pub(super) generations: u32,
 }
 
 impl SkyLight {

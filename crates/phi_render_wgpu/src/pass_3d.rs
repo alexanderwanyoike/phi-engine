@@ -521,6 +521,11 @@ impl Pass3D {
         farther(rpass, f32::INFINITY);
     }
 
+    #[cfg(all(test, feature = "shader-composer"))]
+    pub(crate) fn sky_light_generations(&self) -> u32 {
+        self.sky_light.generations
+    }
+
     pub(crate) fn update_sky_light(&mut self, encoder: &mut wgpu::CommandEncoder) {
         self.sky_light.update(encoder, self.sky.light());
     }

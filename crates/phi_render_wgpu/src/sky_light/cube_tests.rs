@@ -80,3 +80,116 @@ fn sky_maps_update_for_colors_but_not_for_intensity_rotation_or_unchanged_frames
         assert_eq!(update(&environment), 3);
     }
 }
+
+#[cfg(feature = "shader-composer")]
+mod game_sky {
+    use std::time::Duration;
+
+    use phi_asset::{AssetPath, AssetServer, MemoryReader};
+    use phi_core::{Color, Transform3D, World};
+    use phi_render::{FrameDesc, RenderLevel};
+    use phi_scene::{
+        apply_scene_command, Environment, GameMaterial, GameMaterialLoader, Material3D, Mesh3D,
+        MeshShape3D, SceneCommand,
+    };
+    use serde_json::json;
+
+    use crate::HeadlessRenderer;
+
+    const MATERIAL: &str = "assets/materials/tint-sky.mat";
+    const SHADER: &str = "assets/shaders/tint-sky.wesl";
+    const TINT_SKY: &str = include_str!("../../tests/fixtures/skies/tint.wesl");
+
+    fn set_sky_params(world: &mut World, tint: [f32; 4]) {
+        let patch = serde_json::from_value(
+            json!({ "sky": { "material": MATERIAL, "params": { "tint": tint } } }),
+        )
+        .unwrap();
+        apply_scene_command(world, SceneCommand::SetEnvironment(patch)).unwrap();
+    }
+
+    /// A world with the tint sky, a sky light and a cube, so the frame draws the 3D scene.
+    fn world(reader: &MemoryReader) -> World {
+        reader
+            .insert(
+                MATERIAL,
+                json!({ "kind": "sky", "shader": SHADER, "params": { "tint": [1.0, 0.0, 0.0, 1.0] } })
+                    .to_string()
+                    .into_bytes(),
+            )
+            .unwrap();
+        reader.insert(SHADER, TINT_SKY.as_bytes().to_vec()).unwrap();
+        let mut server = AssetServer::new(reader.clone());
+        server.add_loader(GameMaterialLoader);
+        server.load::<GameMaterial>(MATERIAL).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        let mut world = World::new();
+        world.insert_resource(server);
+        set_sky_params(&mut world, [1.0, 0.0, 0.0, 1.0]);
+        world
+            .get_resource_mut::<Environment>()
+            .unwrap()
+            .sky_light_intensity = 1.0;
+        let cube = world.spawn();
+        world.insert_component(cube, Transform3D::default());
+        world.insert_component(
+            cube,
+            Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::WHITE, 1.0, 0.2)),
+        );
+        world
+    }
+
+    #[test]
+    fn game_sky_cubes_draw_again_for_params_reload_and_colours_but_not_for_time_or_sun() {
+        for level in [RenderLevel::Full, RenderLevel::Standard] {
+            let reader = MemoryReader::default();
+            let mut world = world(&reader);
+            let mut renderer = HeadlessRenderer::new_with_level(16, 16, Some(level)).unwrap();
+            let mut draw = |frame: FrameDesc| {
+                renderer.render_to_rgba8(&frame, None).unwrap();
+                renderer.sky_light_generations()
+            };
+
+            assert_eq!(
+                draw(FrameDesc::extract(&world)),
+                1,
+                "{level:?}: first frame"
+            );
+            let mut later = FrameDesc::extract(&world);
+            later.time += 2.5;
+            later.sun.direction = -later.sun.direction;
+            assert_eq!(draw(later), 1, "{level:?}: time and sun");
+
+            set_sky_params(&mut world, [0.0, 0.0, 1.0, 1.0]);
+            assert_eq!(draw(FrameDesc::extract(&world)), 2, "{level:?}: params");
+            assert_eq!(
+                draw(FrameDesc::extract(&world)),
+                2,
+                "{level:?}: same params"
+            );
+
+            reader
+                .insert(
+                    SHADER,
+                    format!("{TINT_SKY}\n// Saved again.\n").into_bytes(),
+                )
+                .unwrap();
+            let server = world.get_resource_mut::<AssetServer>().unwrap();
+            server.reload_changed([AssetPath::new(SHADER).unwrap().file()]);
+            server
+                .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
+                .unwrap();
+            assert_eq!(draw(FrameDesc::extract(&world)), 3, "{level:?}: reload");
+
+            world.get_resource_mut::<Environment>().unwrap().sky_horizon =
+                Color::rgb(0.2, 0.9, 0.1);
+            assert_eq!(
+                draw(FrameDesc::extract(&world)),
+                4,
+                "{level:?}: sky colours"
+            );
+        }
+    }
+}
