@@ -11,7 +11,7 @@ use crate::lighting_bindings::LightingBindings;
 use crate::material_bindings::MaterialBindings;
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
-use crate::sky_pass::{SkyPass, SkyViewTarget};
+use crate::sky_pass::{SkyDepth, SkyPass, SkyViewTarget};
 use crate::{ImageColorSpace, RenderError};
 use phi_core::Entity;
 use phi_render::Msaa;
@@ -177,11 +177,11 @@ impl Pass3D {
             .prepare_view_2d(device, queue, entity, camera, frame);
     }
 
-    /// Draws the sky of a 2D view. `depth` tells if the pass has a depth target.
+    /// Draws the sky of a 2D view.
     pub(crate) fn draw_sky_2d(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        samples: (Msaa, bool),
+        samples: (Msaa, SkyDepth),
         target: SkyViewTarget,
         forward: Option<&wgpu::BindGroup>,
     ) {
@@ -486,8 +486,12 @@ impl Pass3D {
         view: ViewDraw<'_>,
     ) {
         if let Some(target) = view.sky {
-            self.sky
-                .draw(rpass, (view.samples, true), target, view.forward);
+            self.sky.draw(
+                rpass,
+                (view.samples, SkyDepth::Tested),
+                target,
+                view.forward,
+            );
         }
         let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {
             if let Some(bg) = view.forward {

@@ -4,7 +4,7 @@ use phi_scene::CameraClear;
 
 use crate::pass_3d::PreparedViews;
 use crate::prepared_particles::PreparedParticles;
-use crate::sky_pass::SkyViewTarget;
+use crate::sky_pass::{SkyDepth, SkyViewTarget};
 use crate::sprite_pass::PreparedSprites;
 use crate::RenderError;
 
@@ -29,7 +29,7 @@ impl HdrPipeline {
                             let mut pass = target.begin(encoder, wgpu::Color::BLACK, false);
                             self.pass_3d.draw_sky_2d(
                                 &mut pass,
-                                (Msaa::Off, false),
+                                (Msaa::Off, SkyDepth::NoTarget),
                                 SkyViewTarget::Texture(view.entity),
                                 forward,
                             );
