@@ -2896,6 +2896,7 @@ dependencies = [
  "glyphon",
  "half",
  "image",
+ "ktx2",
  "naga",
  "phi_asset",
  "phi_core",
