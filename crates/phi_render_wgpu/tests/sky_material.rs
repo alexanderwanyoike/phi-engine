@@ -4,11 +4,12 @@
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::{Vec3, World};
+use phi_core::{Color, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{
-    apply_scene_command, Camera3D, GameMaterialLoader, PostProcessSettings, SceneCommand,
+    apply_scene_command, Camera3D, GameMaterialLoader, Material3D, Mesh3D, MeshShape3D,
+    PostProcessSettings, SceneCommand,
 };
 use serde_json::{json, Value};
 
@@ -19,7 +20,8 @@ const WIDTH: u32 = 64;
 const HEIGHT: u32 = 48;
 const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
 
-/// A world with no meshes and the sky material of `shader`, with `params` in the scene.
+/// A world with the sky material of `shader`, with `params` in the scene, and a cube far below
+/// the views, so the 3D pass draws and only the sky shows.
 fn world(shader: &str, params: Value) -> World {
     let reader = MemoryReader::default();
     reader
@@ -47,6 +49,12 @@ fn world(shader: &str, params: Value) -> World {
         serde_json::from_value(json!({ "sky": { "material": MATERIAL, "params": params } }))
             .unwrap();
     apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap();
+    let cube = world.spawn();
+    world.insert_component(cube, Transform3D::from_xyz(0.0, -500.0, 0.0));
+    world.insert_component(
+        cube,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
+    );
     world
 }
 
