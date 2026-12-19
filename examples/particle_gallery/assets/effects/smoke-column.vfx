@@ -1,0 +1,22 @@
+{
+  "emitters": [
+    {
+      "name": "smoke",
+      "max": 64,
+      "rate": 8,
+      "prewarm": 3,
+      "lifetime": 3,
+      "speed": [0.5, 0.7],
+      "spread_degrees": 12,
+      "size": { "start": 0.6, "curve": [[0, 0.6], [1, 1.6]] },
+      "rotation_degrees": [0, 360],
+      "spin_degrees": [-20, 20],
+      "color": [0.75, 0.72, 0.7, 1],
+      "alpha": [[0, 0], [0.15, 0.8], [1, 0]],
+      "image": "assets/images/smoke.png",
+      "flipbook": { "columns": 4, "rows": 2 },
+      "blend": "alpha",
+      "soft_distance": 0.4
+    }
+  ]
+}
