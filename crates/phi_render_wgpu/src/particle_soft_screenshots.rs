@@ -10,7 +10,7 @@ use super::{
 /// True when the level and the sample count give the frame depth that soft edges need.
 /// Standard has no frame depth with MSAA.
 fn has_soft_edges(level: RenderLevel, msaa: Msaa) -> bool {
-    level == RenderLevel::Full || msaa == Msaa::Off
+    level != RenderLevel::Basic && (level == RenderLevel::Full || msaa == Msaa::Off)
 }
 
 /// The puffs go through the floor near row 96. A hard puff keeps its colour down to
