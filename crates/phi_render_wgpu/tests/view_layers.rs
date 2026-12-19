@@ -129,7 +129,7 @@ fn sprite_frame(selection: phi_scene::ViewLayerSelection) -> FrameDesc {
     let names = ViewLayerNames::new(vec![PORTAL.to_owned()]).unwrap();
     let portal = names.layer(PORTAL).unwrap();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         half_height: 3.0,
         layers: names.mask(&selection).unwrap(),
         ..Default::default()

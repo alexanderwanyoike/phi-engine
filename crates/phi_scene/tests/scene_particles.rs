@@ -71,7 +71,7 @@ fn scene_particles_field_round_trips_through_export() {
             scene["version"].clone(),
             scene["entities"][0]["particles"].clone()
         )),
-        Ok((json!(21), particles))
+        Ok((json!(22), particles))
     );
 }
 
@@ -237,7 +237,7 @@ fn a_version_20_scene_loads_and_exports_with_no_change() {
     let exported = export_after_load(json!({ "version": 20, "entities": entities }));
     assert_eq!(
         exported.map(|scene| (scene["version"].clone(), scene["entities"].clone())),
-        Ok((json!(21), entities))
+        Ok((json!(22), entities))
     );
 }
 

@@ -1,9 +1,9 @@
 {
-  "version": 19,
+  "version": 22,
   "camera2d": {
     "position": [0.0, 0.0],
     "half_height": 11.5,
-    "clear_color": { "r": 0.021, "g": 0.025, "b": 0.056, "a": 1.0 },
+    "clear": { "color": { "r": 0.021, "g": 0.025, "b": 0.056, "a": 1.0 } },
     "layers": ["default"]
   },
   "entities": [
@@ -2348,7 +2348,7 @@
         "target": "minimap",
         "half_height": 20,
         "layers": ["default", "minimap"],
-        "clear_color": { "r": 0.016, "g": 0.024, "b": 0.04, "a": 1.0 }
+        "clear": { "color": { "r": 0.016, "g": 0.024, "b": 0.04, "a": 1.0 } }
       }
     }
   ]

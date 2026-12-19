@@ -24,7 +24,7 @@ pub(crate) fn draw(
 ) -> Result<(), CpuRenderError> {
     scene
         .pixels
-        .fill(Vec3::from(frame.camera_2d.clear_color.to_rgb_array()));
+        .fill(Vec3::from(frame.camera_2d.clear_color().to_rgb_array()));
     draw_sprites(scene, frame, images)
 }
 

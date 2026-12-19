@@ -70,7 +70,7 @@ impl FrameDesc {
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
-                clear_color: camera_2d.clear_color,
+                clear: camera_2d.clear,
                 layer_mask: camera_2d.layers,
             },
             camera_3d,

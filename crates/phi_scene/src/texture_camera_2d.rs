@@ -1,10 +1,9 @@
-use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
 use crate::texture_camera::{active, target_id, target_name};
 use crate::{
-    Camera2D, LayerMask, RenderTextureId, RenderTextures, TextureCameraError, ViewLayerNames,
-    ViewLayerSelection,
+    Camera2D, CameraClear, LayerMask, RenderTextureId, RenderTextures, TextureCameraError,
+    ViewLayerNames, ViewLayerSelection,
 };
 
 /// A 2D view uses a file name or live target ID and the entity's world position.
@@ -25,8 +24,8 @@ pub struct TextureCamera2D<T = RenderTextureId, L = LayerMask> {
     pub active: bool,
     #[serde(default = "half_height")]
     pub half_height: f32,
-    #[serde(default = "clear_color")]
-    pub clear_color: Color,
+    #[serde(default = "clear")]
+    pub clear: CameraClear,
     #[serde(
         default,
         skip_serializing_if = "crate::view_layer_selection::is_default"
@@ -41,8 +40,8 @@ fn half_height() -> f32 {
     Camera2D::default().half_height
 }
 
-fn clear_color() -> Color {
-    Camera2D::default().clear_color
+fn clear() -> CameraClear {
+    Camera2D::default().clear
 }
 
 impl<T, L> TextureCamera2D<T, L> {
@@ -52,7 +51,7 @@ impl<T, L> TextureCamera2D<T, L> {
             order: self.order,
             active: self.active,
             half_height: self.half_height,
-            clear_color: self.clear_color,
+            clear: self.clear,
             layers,
         }
     }
@@ -70,14 +69,14 @@ impl<T, L> TextureCamera2D<T, L> {
 }
 
 impl TextureCamera2D {
-    /// Makes an active camera with the main 2D camera's default scale and clear colour.
+    /// Makes an active camera with the main 2D camera's default scale and background.
     pub fn new(target: RenderTextureId) -> Self {
         Self {
             target,
             order: 0,
             active: true,
             half_height: half_height(),
-            clear_color: clear_color(),
+            clear: clear(),
             layers: LayerMask::default(),
         }
     }

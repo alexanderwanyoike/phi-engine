@@ -1,13 +1,15 @@
 {
-  "version": 21,
+  "version": 22,
   "camera2d": {
     "position": [0, 0],
     "half_height": 3,
-    "clear_color": {
-      "r": 0.01,
-      "g": 0.012,
-      "b": 0.03,
-      "a": 1.0
+    "clear": {
+      "color": {
+        "r": 0.01,
+        "g": 0.012,
+        "b": 0.03,
+        "a": 1.0
+      }
     },
     "layers": ["default"]
   },

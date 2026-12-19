@@ -1,7 +1,7 @@
 //! Tests how old scene files upgrade to the current version.
 
 use phi_core::Color;
-use phi_scene::{Environment, SceneDocument};
+use phi_scene::{Environment, PrefabDocument, SceneDocument};
 
 /// The fog that the 3D shader added to each version 1 scene.
 fn version_1_fog() -> (Color, f32) {
@@ -40,7 +40,7 @@ fn a_version_1_scene_moves_its_sky_and_its_ambient_light_into_the_environment() 
     .unwrap();
 
     let (fog_color, fog_density) = version_1_fog();
-    assert_eq!(scene.version, 21);
+    assert_eq!(scene.version, 22);
     assert_eq!(
         scene.environment,
         Environment {
@@ -110,26 +110,26 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
     let text = serde_json::to_string(&scene).unwrap();
     let loaded: SceneDocument = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(loaded.version, 21);
+    assert_eq!(loaded.version, 22);
     assert_eq!(loaded.environment, scene.environment);
 }
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 22 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 23 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 22, but this version of Phi reads scenes up to version 21"
+        "the scene has version 23, but this version of Phi reads scenes up to version 22"
     );
 }
 
 #[test]
-fn a_scene_of_each_older_version_loads_as_version_21() {
+fn a_scene_of_each_older_version_loads_as_version_22() {
     for version in [
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
     ] {
         let entity = if version < 4 {
             serde_json::json!({ "id": 7, "name": "hero" })
@@ -142,7 +142,7 @@ fn a_scene_of_each_older_version_loads_as_version_21() {
         }))
         .unwrap_or_else(|error| panic!("version {version}: {error}"));
 
-        assert_eq!(scene.version, 21, "version {version}");
+        assert_eq!(scene.version, 22, "version {version}");
         assert_eq!(
             scene.entities[0].as_entity().unwrap().name.as_deref(),
             Some("hero")
@@ -219,13 +219,16 @@ fn assert_legacy_grid_is_removed(enabled: bool) {
         upgraded["camera2d"].get("show_grid").is_none(),
         "the old camera grid field must be removed"
     );
-    assert_eq!(scene.version, 21);
+    assert_eq!(scene.version, 22);
     assert_eq!(
         upgraded["camera2d"]["position"],
         serde_json::json!([2.0, 3.0])
     );
     assert_eq!(scene.camera2d.half_height, 8.0);
-    assert_eq!(scene.camera2d.clear_color, Color::rgb(0.1, 0.2, 0.3));
+    assert_eq!(
+        scene.camera2d.clear,
+        phi_scene::CameraClear::Color(Color::rgb(0.1, 0.2, 0.3))
+    );
 }
 
 #[test]
@@ -249,7 +252,7 @@ fn an_old_scene_keeps_aces_and_a_new_scene_can_choose_its_tonemap() {
         "version": 2, "post_process": post
     }))
     .unwrap();
-    assert_eq!(old.version, 21);
+    assert_eq!(old.version, 22);
     assert_eq!(to_value(&old).unwrap()["post_process"]["tonemap"], "aces");
 
     for choice in ["aces", "pbr_neutral", "tony_mc_mapface"] {
@@ -279,7 +282,7 @@ fn older_scenes_keep_the_default_vignette() {
         "version": 2, "post_process": post
     }))
     .unwrap();
-    assert_eq!(old.version, 21);
+    assert_eq!(old.version, 22);
     let strength = to_value(&old).unwrap()["post_process"]["vignette"]
         .as_f64()
         .unwrap();
@@ -314,7 +317,7 @@ fn all_known_top_level_fields_load_in_every_scene_version() {
         document["version"] = serde_json::json!(version);
         let decoded: SceneDocument = serde_json::from_value(document.clone())
             .unwrap_or_else(|error| panic!("version {version}: {error}"));
-        assert_eq!(decoded.version, 21);
+        assert_eq!(decoded.version, 22);
     }
 }
 
@@ -348,4 +351,129 @@ fn environment_errors_name_the_field_or_effect_index() {
             .to_string();
         assert!(error.contains(&format!("environment.{path}")), "{error}");
     }
+}
+
+const CLEAR: &str = r#"{ "r": 0.5, "g": 0.25, "b": 0.125, "a": 1.0 }"#;
+
+#[test]
+fn a_version_21_main_2d_camera_gets_its_clear_colour_in_clear() {
+    let scene: SceneDocument = serde_json::from_str(&format!(
+        r#"{{ "version": 21, "camera2d": {{ "position": [0.0, 0.0], "half_height": 8.0, "clear_color": {CLEAR} }} }}"#
+    ))
+    .unwrap();
+
+    let exported = serde_json::to_value(&scene).unwrap();
+
+    assert_eq!(exported["version"], 22);
+    assert_eq!(
+        exported["camera2d"]["clear"],
+        serde_json::json!({ "color": serde_json::from_str::<serde_json::Value>(CLEAR).unwrap() })
+    );
+    assert!(
+        exported["camera2d"].get("clear_color").is_none(),
+        "{exported}"
+    );
+}
+
+#[test]
+fn a_version_22_main_2d_camera_needs_clear_as_it_needed_clear_color() {
+    let error = serde_json::from_str::<SceneDocument>(
+        r#"{ "version": 22, "camera2d": { "position": [0.0, 0.0], "half_height": 8.0 } }"#,
+    )
+    .err()
+    .map(|error| error.to_string());
+
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|error| error.contains("missing field `clear`")),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_version_22_main_2d_camera_with_a_clear_colour_is_an_unknown_field() {
+    let error = serde_json::from_str::<SceneDocument>(&format!(
+        r#"{{ "version": 22, "camera2d": {{ "position": [0.0, 0.0], "half_height": 8.0, "clear_color": {CLEAR} }} }}"#
+    ))
+    .unwrap_err()
+    .to_string();
+
+    assert_eq!(
+        error,
+        "camera2d.clear_color: unknown field `clear_color`, \
+         expected one of `position`, `half_height`, `clear`, `layers`"
+    );
+}
+
+/// A version 21 entity with a 2D texture camera, and a child with one more.
+fn texture_camera_nodes() -> String {
+    let camera = format!(r#""texture_camera2d": {{ "target": "map", "clear_color": {CLEAR} }}"#);
+    format!(r#"{{ "name": "map", {camera}, "children": [{{ "name": "inset", {camera} }}] }}"#)
+}
+
+#[test]
+fn version_21_2d_texture_cameras_get_their_clear_colour_in_clear_in_scenes_and_prefabs() {
+    let nodes = texture_camera_nodes();
+    let scene: SceneDocument =
+        serde_json::from_str(&format!(r#"{{ "version": 21, "entities": [{nodes}] }}"#)).unwrap();
+    let prefab: PrefabDocument =
+        serde_json::from_str(&format!(r#"{{ "version": 21, "root": {nodes} }}"#)).unwrap();
+
+    let scene = serde_json::to_value(&scene).unwrap();
+    let prefab = serde_json::to_value(&prefab).unwrap();
+    let clear =
+        serde_json::json!({ "color": serde_json::from_str::<serde_json::Value>(CLEAR).unwrap() });
+    for root in [&scene["entities"][0], &prefab["root"]] {
+        for node in [root, &root["children"][0]] {
+            assert_eq!(node["texture_camera2d"]["clear"], clear, "{node}");
+            assert!(
+                node["texture_camera2d"].get("clear_color").is_none(),
+                "{node}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_version_22_2d_texture_camera_with_a_clear_colour_is_an_unknown_field() {
+    let nodes = texture_camera_nodes();
+    let scene = serde_json::from_str::<SceneDocument>(&format!(
+        r#"{{ "version": 22, "entities": [{nodes}] }}"#
+    ));
+    let prefab =
+        serde_json::from_str::<PrefabDocument>(&format!(r#"{{ "version": 22, "root": {nodes} }}"#));
+
+    let fields = "unknown field `clear_color`, \
+                  expected one of `target`, `order`, `active`, `half_height`, `clear`, `layers`";
+    assert_eq!(
+        scene.err().map(|error| error.to_string()),
+        Some(format!(
+            "entities[0].texture_camera2d.clear_color: {fields}"
+        ))
+    );
+    assert_eq!(
+        prefab.err().map(|error| error.to_string()),
+        Some(format!(
+            "root.texture_camera2d.clear_color: {fields} at line 1 column 69"
+        ))
+    );
+}
+
+#[test]
+fn export_writes_the_main_2d_background_of_a_version_21_scene_in_clear() {
+    let scene: SceneDocument = serde_json::from_str(&format!(
+        r#"{{ "version": 21, "camera2d": {{ "position": [0.0, 0.0], "half_height": 8.0, "clear_color": {CLEAR} }} }}"#
+    ))
+    .unwrap();
+    let mut world = phi_core::World::new();
+    phi_scene::load_scene_into_world(&mut world, &scene).unwrap();
+
+    let exported = serde_json::to_value(phi_scene::export_scene(&world).unwrap()).unwrap();
+
+    assert_eq!(
+        exported["camera2d"]["clear"],
+        serde_json::json!({ "color": serde_json::from_str::<serde_json::Value>(CLEAR).unwrap() })
+    );
+    assert!(exported["camera2d"].get("clear_color").is_none());
 }

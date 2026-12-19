@@ -4,12 +4,15 @@ use phi_asset::AssetPath;
 
 use serde::de::{value::MapAccessDeserializer, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::{value::RawValue, Value};
+use serde_json::{
+    value::{to_raw_value, RawValue},
+    Value,
+};
 
 use crate::physics::{validate_entity_layers, validate_physics_entity};
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
-use crate::scene_upgrade::{PHYSICS_SCENE_VERSION, SCENE_VERSION};
+use crate::scene_upgrade::{node_version_21_to_22, PHYSICS_SCENE_VERSION, SCENE_VERSION};
 use crate::script_props::check_entity_props;
 use crate::{CollisionLayerNames, EntityNode, ModelInstanceNode, SceneNode, ScenePhysicsError};
 
@@ -58,7 +61,13 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         }
         // The first parse checks the nesting limit and selects node types. The typed
         // parse of each raw node still reports duplicate fields.
-        let value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
+        let mut value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
+        // The raw root stays when nothing changes, so the typed parse still finds duplicates.
+        let root = if version < 22 && node_version_21_to_22(&mut value) {
+            to_raw_value(&value).map_err(D::Error::custom)?
+        } else {
+            root
+        };
         let root = read_node(&root, &value, "root").map_err(D::Error::custom)?;
         let prefab = Self { version, root };
         prefab.validate_fields().map_err(D::Error::custom)?;

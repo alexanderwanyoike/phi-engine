@@ -20,7 +20,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
     let camera_2d = Camera2D {
         position: Vec2::new(3.0, -2.0),
         half_height: 7.0,
-        clear_color: Color::rgb(0.1, 0.2, 0.3),
+        clear: phi_scene::CameraClear::Color(Color::rgb(0.1, 0.2, 0.3)),
         layers: Default::default(),
     };
     let camera_3d = Camera3D {
@@ -75,7 +75,7 @@ fn the_frame_has_the_cameras_the_environment_the_sun_the_post_process_and_the_ti
             layer_mask: Default::default(),
             position: camera_2d.position,
             half_height: camera_2d.half_height,
-            clear_color: camera_2d.clear_color,
+            clear: camera_2d.clear,
         }
     );
     assert_eq!(
@@ -117,7 +117,7 @@ fn a_world_with_no_cameras_no_sun_no_environment_and_no_settings_gives_the_defau
     );
     assert_eq!(frame.camera_2d.half_height, camera_2d.half_height);
     assert_eq!(frame.camera_3d.position, camera_3d.position);
-    assert_eq!(frame.camera_2d.clear_color, camera_2d.clear_color);
+    assert_eq!(frame.camera_2d.clear, camera_2d.clear);
     assert_eq!(
         frame.environment.sky_zenith,
         Environment::default().sky_zenith

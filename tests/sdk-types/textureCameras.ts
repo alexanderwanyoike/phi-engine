@@ -15,11 +15,12 @@ const layer = new ViewLayer('portal');
 layer.name = 'minimap';
 
 export const blueprint: EntityBlueprint = {
-  textureCamera2d: { target: 'map', layers: ['default'], halfHeight: 20 },
+  textureCamera2d: { target: 'map', layers: ['default'], halfHeight: 20, clear: 'sky' },
   viewLayer: { name: 'minimap' },
 };
 
 export const map = new TextureCamera2D({ target: 'map' });
+map.clear = Color.White;
 
 // @ts-expect-error A misspelt target is not in phi.toml.
 camera.target = 'portal-veiw';
@@ -32,7 +33,9 @@ camera.clipPlane = { point: Vector3.Zero };
 // @ts-expect-error Only a render texture can be a texture camera target.
 export const wrongTarget = new TextureCamera2D({ target: 'assets/images/hero.png' });
 
-// @ts-expect-error Assign a new clear colour to change the camera.
-map.clearColor.r = 0;
+// @ts-expect-error A 2D clear colour is a snapshot.
+map.clear.r = 0;
+// @ts-expect-error The 2D background is in clear.
+map.clearColor = Color.White;
 // @ts-expect-error A 3D clear colour is a snapshot.
 camera.clear.g = 0;
