@@ -28,7 +28,10 @@ declare module "phi-engine/game" {
       | "minimap";
     prefabs: never;
     models: never;
-    images: never;
+    images:
+      | "assets/effects/hit-circle.png"
+      | "assets/effects/hit-diamond.png"
+      | "assets/effects/hit-ring.png";
     sounds:
       | "assets/sounds/dash.wav"
       | "assets/sounds/explosion.wav"
