@@ -9,7 +9,7 @@ use phi_render::{FrameDesc, RenderLevel};
 use wesl::syntax::{ModulePath, PathOrigin};
 use wgpu::util::DeviceExt;
 
-use crate::{gpu, sky_view::SkyView, RenderCaps};
+use crate::{gpu, readback::Readback, sky_view::SkyView, RenderCaps};
 
 const SHADERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/shaders");
 const VIEW_WIDTH: u32 = 96;
@@ -229,15 +229,6 @@ impl Gpu {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        let pixel_bytes = format.block_copy_size(None).unwrap();
-        let row = (width * pixel_bytes).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: u64::from(row * height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
         let mut encoder = device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -259,27 +250,12 @@ impl Gpu {
             }
             pass.draw(0..3, 0..1);
         }
-        encoder.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: Some(height),
-                },
-            },
-            texture.size(),
-        );
+        let readback = Readback::copy_texels(device, &mut encoder, &texture);
         self.queue.submit([encoder.finish()]);
-        buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        let (sender, receiver) = std::sync::mpsc::channel();
+        readback.read_raw(move |pixels| sender.send(pixels).unwrap());
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-        let bytes = buffer.slice(..).get_mapped_range().unwrap().to_vec();
-        bytes
-            .chunks(row as usize)
-            .flat_map(|line| &line[..(width * pixel_bytes) as usize])
-            .copied()
-            .collect()
+        receiver.recv().unwrap().unwrap()
     }
 }
 
