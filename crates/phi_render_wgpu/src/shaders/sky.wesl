@@ -29,3 +29,15 @@ fn default_sky(input: SkyInput) -> vec3<f32> {
     color += input.horizon_glow * band;
     return color;
 }
+
+const PI: f32 = 3.141592653589793;
+
+// The panorama coordinates of the Godot 4 sky shader (MIT), as PanoramaSkyMaterial reads them.
+// See THIRD_PARTY.md.
+fn panorama_uv(ray: vec3<f32>) -> vec2<f32> {
+    var uv = vec2<f32>(atan2(ray.x, -ray.z), acos(ray.y));
+    if uv.x < 0.0 {
+        uv.x += PI * 2.0;
+    }
+    return uv / vec2<f32>(PI * 2.0, PI);
+}
