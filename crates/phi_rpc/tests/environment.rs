@@ -2,16 +2,75 @@
 
 use std::path::Path;
 
+use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::{App, Color};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
-use phi_scene::{Environment, ScenePlugin};
+use phi_scene::{Environment, ScenePlugin, Sky};
 use serde_json::json;
+
+const SKY: &str = "assets/materials/space-sky.mat";
+const STONE: &str = "assets/materials/stone.mat";
+const SHADER: &str = "assets/shaders/space.wesl";
 
 fn game() -> (App, RpcDispatcher) {
     let mut app = App::new();
     app.add_plugin(ScenePlugin);
     let folder = ProjectFolder::new(Path::new(env!("CARGO_TARGET_TMPDIR")));
     (app, RpcDispatcher::new(64, 64, folder))
+}
+
+/// A game with a sky material and a mesh material that it has not loaded yet.
+fn game_with_materials() -> (App, RpcDispatcher) {
+    let reader = MemoryReader::default();
+    for (path, kind) in [(SKY, "sky"), (STONE, "mesh")] {
+        let file = json!({ "kind": kind, "shader": SHADER });
+        reader.insert(path, file.to_string().into_bytes()).unwrap();
+    }
+    reader
+        .insert(
+            SHADER,
+            b"fn sky(input: SkyInput) -> vec3<f32> { return vec3<f32>(0.0); }".to_vec(),
+        )
+        .unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .add_plugin(ScenePlugin);
+    let folder = ProjectFolder::new(Path::new(env!("CARGO_TARGET_TMPDIR")));
+    (app, RpcDispatcher::new(64, 64, folder))
+}
+
+#[test]
+fn the_environment_method_sets_a_sky_material_and_clears_it_to_the_gradient() {
+    let (mut app, mut rpc) = game_with_materials();
+    let sky = json!({ "material": SKY, "params": { "starDensity": 1.4 } });
+
+    let result = rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({ "sky": sky, "fog_density": 0.05 }),
+    );
+
+    let result = result.unwrap();
+    assert_eq!(result["kind"], "environment_updated");
+    assert_eq!(result["sky"], sky);
+    assert_eq!(result["fog_density"], 0.05);
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(
+        server.state(&AssetPath::new(SKY).unwrap()),
+        Some(&LoadState::Ready)
+    );
+    let live = app.world.get_resource::<Sky>().unwrap();
+    assert_eq!(
+        server.path(live.material.unwrap()).unwrap().to_string(),
+        SKY
+    );
+
+    let result = rpc
+        .dispatch(&mut app, "render.environment", json!({ "sky": "gradient" }))
+        .unwrap();
+
+    assert!(result.get("sky").is_none(), "{result}");
+    assert_eq!(app.world.get_resource::<Sky>(), Some(&Sky::default()));
 }
 
 #[test]
