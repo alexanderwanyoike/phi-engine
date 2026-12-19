@@ -3,6 +3,8 @@ use phi_render::{Msaa, RenderLevel};
 
 #[path = "../tests/support/sky_light_scene.rs"]
 mod sky_light_scene;
+#[path = "../tests/support/sky_view_scene.rs"]
+mod sky_view_scene;
 
 #[test]
 fn rough_to_smooth_spheres_match_reference_images_at_each_level() {
@@ -38,6 +40,36 @@ fn rough_to_smooth_spheres_match_reference_images_at_each_level() {
                     compare(name, &reference, pixels, &mut failures);
                 }
             }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn a_gradient_texture_view_that_looks_to_the_side_matches_its_references() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = sky_view_scene::frame();
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer =
+            HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu).unwrap();
+        for msaa in [Msaa::X4, Msaa::Off] {
+            if msaa == Msaa::X4 && !renderer.caps().msaa4_available {
+                continue;
+            }
+            frame.graphics.msaa = msaa;
+            frame.graphics.fxaa = msaa == Msaa::Off;
+            let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+            let reference = match msaa {
+                Msaa::X4 => "sky-texture-view".to_owned(),
+                Msaa::Off => "sky-texture-view-fxaa".to_owned(),
+            };
+            compare(name, &reference, pixels, &mut failures);
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
