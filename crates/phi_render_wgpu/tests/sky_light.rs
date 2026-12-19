@@ -1,7 +1,6 @@
 //! Tests that the sky light cubes show the game sky.
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
-use phi_asset::MemoryReader;
 use phi_core::{Color, Transform3D, Vec3, World};
 use phi_render::RenderLevel;
 use phi_render_wgpu::HeadlessRenderer;
@@ -10,7 +9,7 @@ use serde_json::json;
 
 #[path = "support/sky_world.rs"]
 mod sky_world;
-use sky_world::{render, sky_world};
+use sky_world::{render, world};
 
 const HALVES_SKY: &str = include_str!("fixtures/skies/halves.wesl");
 const WIDTH: u32 = 64;
@@ -18,9 +17,9 @@ const HEIGHT: u32 = 48;
 const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
 
 /// A metal sphere of `roughness` in front of the camera, lit only by the sky light of the
-/// two-colour sky.
+/// two-colour sky. The cube of the sky world is far below the view.
 fn sphere_world(roughness: f32) -> World {
-    let mut world = sky_world(MemoryReader::default(), HALVES_SKY, json!({}), json!({}));
+    let mut world = world(HALVES_SKY, json!({}), json!({}));
     world.insert_resource(Camera3D {
         position: Vec3::new(0.0, 0.0, 4.0),
         target: Vec3::ZERO,
