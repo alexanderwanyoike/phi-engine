@@ -129,6 +129,12 @@ impl SkyPass {
         rpass.draw(0..3, 0..1);
     }
 
+    /// `base` with the state of the game sky material.
+    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+    pub(crate) fn states(&self, base: phi_render::MaterialStates) -> phi_render::MaterialStates {
+        self.game.states(base)
+    }
+
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
     fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
         self.game.ready()

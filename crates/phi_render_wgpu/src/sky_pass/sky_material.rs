@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use phi_asset::Handle;
-use phi_render::{FrameDesc, MaterialShaderLayout, RenderLevel, ShaderError};
+use phi_render::{
+    FrameDesc, MaterialShaderLayout, MaterialState, MaterialStates, RenderLevel, ShaderError,
+};
 use phi_scene::{GameMaterial, MaterialKind};
 
 mod sky_params;
@@ -179,6 +181,24 @@ impl SkyMaterialPipelines {
             schema,
             params_layout,
         })
+    }
+
+    /// `base` with the state of the game sky material.
+    pub(super) fn states(&self, base: MaterialStates) -> MaterialStates {
+        let Some(cached) = &self.cached else {
+            return base;
+        };
+        let error = match (&cached.pipeline, &cached.params) {
+            (Err(error), _) | (_, Some(Err(error))) => Some(error),
+            _ => None,
+        };
+        let state = error.map_or(MaterialState::Ready, |error| {
+            MaterialState::Failed(error.clone())
+        });
+        base.iter()
+            .map(|(path, state)| (path.clone(), state.clone()))
+            .chain([(cached.asset.path().clone(), state)])
+            .collect()
     }
 
     /// The pipelines of the game sky and its params group, when they are ready.

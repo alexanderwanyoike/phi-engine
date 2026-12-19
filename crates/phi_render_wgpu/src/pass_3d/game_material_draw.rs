@@ -45,7 +45,7 @@ impl Pass3D {
     pub(crate) fn material_states(&self) -> MaterialStates {
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         {
-            self.game_materials.states()
+            self.sky.states(self.game_materials.states())
         }
         #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         {
