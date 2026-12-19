@@ -97,6 +97,17 @@ fn a_cube_with_depth_is_not_a_cube() {
 }
 
 #[test]
+fn a_file_with_no_width_or_no_faces_is_not_a_cube() {
+    let mut no_width = Ktx2::cube(4, &[FACES]);
+    no_width.size = 0;
+    let mut no_faces = Ktx2::cube(4, &[FACES]);
+    no_faces.face_count = 0;
+    for file in [no_width, no_faces] {
+        assert_eq!(load_error(DIFFUSE, &file), NEEDS_CUBE);
+    }
+}
+
+#[test]
 fn a_supercompressed_cube_names_the_files_that_phi_reads() {
     let mut file = Ktx2::cube(4, &[FACES]);
     file.supercompression_scheme = Some(ktx2::SupercompressionScheme::Zstandard);
