@@ -111,15 +111,18 @@ impl MaterialPatch {
         .collect()
     }
 
-    /// Checks the values for the mesh of `entity`, then starts the image loads and finds the
-    /// render textures of the new links.
-    pub(crate) fn load(
-        &self,
-        world: &mut World,
-        entity: Entity,
-    ) -> Result<MaterialPatch<TextureLink>, SceneError> {
+    /// Checks that the entity is alive and has a mesh, and that the values are in range. A caller
+    /// that waits for the images checks first, so a refused patch loads no file.
+    ///
+    /// # Errors
+    /// Gives the first entity or value error.
+    pub fn check(&self, world: &World, id: u64) -> Result<(), SceneError> {
+        let entity = Entity::from_u64(id);
+        if !world.is_alive(entity) {
+            return Err(SceneError::EntityNotFound(id));
+        }
         if world.get_component::<Mesh3D>(entity).is_none() {
-            return Err(MaterialPatchError::NoMesh(entity.to_u64()).into());
+            return Err(MaterialPatchError::NoMesh(id).into());
         }
         self.normal_scale
             .map(check_normal_scale)
@@ -129,6 +132,17 @@ impl MaterialPatch {
             .map(check_occlusion_strength)
             .transpose()
             .map_err(MaterialPatchError::from)?;
+        Ok(())
+    }
+
+    /// Checks the patch, then starts the image loads and finds the render textures of the new
+    /// links.
+    pub(crate) fn load(
+        &self,
+        world: &mut World,
+        id: u64,
+    ) -> Result<MaterialPatch<TextureLink>, SceneError> {
+        self.check(world, id)?;
         self.clone()
             .try_map_textures(|link| link.load(world).map_err(SceneError::from))
     }
