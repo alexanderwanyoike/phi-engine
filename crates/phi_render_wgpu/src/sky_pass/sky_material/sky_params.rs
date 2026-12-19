@@ -8,7 +8,7 @@ use phi_scene::{GameMaterial, MaterialParams, TextureLink};
 use crate::{
     frame_textures::FrameTextures,
     material_bindings::{map_entries, sample_texture, TextureSample},
-    pass_3d::game_material_values::{GameMaterialGpuParams, PackedMaterialParams},
+    pass_3d::game_material_values::{check_names, GameMaterialGpuParams, PackedMaterialParams},
     ImageColorSpace, RenderError,
 };
 
@@ -26,7 +26,11 @@ impl SkyParams {
         schema: &Layout,
         frame: &FrameDesc,
     ) -> Result<Self, ShaderError> {
-        let packed = PackedMaterialParams::defaults(asset.params(), schema, &frame.render_textures)
+        let packed = check_names(std::iter::once(schema), asset.params())
+            .and_then(|()| check_names(std::iter::once(schema), &frame.sky.params))
+            .and_then(|()| {
+                PackedMaterialParams::defaults(asset.params(), schema, &frame.render_textures)
+            })
             .and_then(|packed| packed.with_overrides(schema, &frame.sky.params))
             .map_err(|error| ShaderError::at_file(asset.path(), error.to_string()))?;
         Ok(Self {
