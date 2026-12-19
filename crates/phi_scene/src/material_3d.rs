@@ -57,6 +57,9 @@ pub struct Material<C, T, F = (), P = NoMaterialParams> {
     pub emissive_texture: Option<T>,
     #[serde(default, skip_serializing_if = "TextureMapping::is_mesh")]
     pub texture_mapping: TextureMapping,
+    /// Shows only the base colour plus the emissive colour, with no light and no shadow.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unlit: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<F>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -174,6 +177,7 @@ impl<C, T, F, P> Material<C, T, F, P> {
             base_color_texture: texture(self.base_color_texture)?,
             emissive_texture: texture(self.emissive_texture)?,
             texture_mapping: self.texture_mapping,
+            unlit: self.unlit,
             file: file(self.file)?,
             params: params(self.params),
         })
@@ -194,6 +198,7 @@ impl<T, F, P> Default for Material<Color, T, F, P> {
             base_color_texture: None,
             emissive_texture: None,
             texture_mapping: TextureMapping::Mesh,
+            unlit: false,
             file: None,
             params: None,
         }
