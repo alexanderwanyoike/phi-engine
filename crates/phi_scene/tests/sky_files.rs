@@ -142,3 +142,35 @@ fn export_keeps_a_sky_material_and_leaves_out_the_gradient() {
         assert_eq!(file["version"], 21);
     }
 }
+
+#[test]
+fn a_mesh_material_as_the_sky_gives_an_error_with_its_path() {
+    const STONE: &str = "assets/materials/stone.mat";
+    let reader = reader(&sky_material());
+    reader
+        .insert(
+            STONE,
+            json!({"kind": "mesh", "shader": SHADER})
+                .to_string()
+                .into_bytes(),
+        )
+        .unwrap();
+    let mut app = ready_app(reader, &[SKY, STONE]);
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "environment": {"sky": {"material": STONE}}
+    }))
+    .unwrap();
+    let old = app.world.spawn();
+    let error = load_scene_into_world(&mut app.world, &scene)
+        .map(drop)
+        .map_err(|error| error.to_string());
+    let error = error.expect_err("a mesh material is not a sky");
+    assert!(
+        error.contains(&format!(
+            r#"environment.sky: {STONE} is not a sky material. The sky needs a material with "kind": "sky""#
+        )),
+        "{error}"
+    );
+    assert!(app.world.is_alive(old));
+}
