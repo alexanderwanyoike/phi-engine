@@ -66,15 +66,11 @@ fn neon_hit_spawns_hit_burst_effect() {
     assert_eq!(runtime.first_error(), None);
     assert!(!seen.is_empty(), "no hit spawned the hit burst effect");
 
-    // The first burst waits for the effect file to load.
-    let first = *seen.iter().next().unwrap();
-    for _ in 0..30 {
-        app.step_frames(1, FRAME);
-        if app.world.get_component::<ParticlesState>(first).is_some() {
-            break;
-        }
+    // The game preloads the effect, so the first burst plays in the next frame.
+    app.step_frames(1, FRAME);
+    for &entity in &seen {
+        assert_burst_matches_its_hit(&app, entity);
     }
-    assert_burst_matches_its_hit(&app, first);
 
     app.step_frames((1.0 / FRAME) as u32, FRAME);
     let left: Vec<_> = seen
@@ -105,7 +101,7 @@ fn assert_burst_matches_its_hit(app: &App, entity: Entity) {
     let state = app
         .world
         .get_component::<ParticlesState>(entity)
-        .expect("the effect file loads");
+        .expect("the effect file is loaded");
     let counts: Vec<(&str, u32)> = state
         .emitters
         .iter()
