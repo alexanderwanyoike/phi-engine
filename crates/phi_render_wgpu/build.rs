@@ -16,6 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "particle",
             "particle_2d",
             "postprocess",
+            "sky",
             "sky3d",
             "sky_cube_filter",
             "sprite2d",
@@ -45,6 +46,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let components = match shader {
                     "pbr3d" => vec!["material", "forward"],
                     "shadow_depth" | "ao_prepass" => vec!["material", "depth"],
+                    "sky" => vec!["material", "sky"],
                     "old_sky3d" | "old_sky_light" => vec!["test_fixtures", shader],
                     _ => vec![shader],
                 };
