@@ -63,13 +63,13 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
     let fields: MaterialFields =
         serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
     let kind = match fields.kind {
-        KindField::Mesh if fields.stage.is_some() => {
+        KindField::Mesh | KindField::Sky if fields.stage.is_some() => {
             return Err(error("only a screen material can set stage".into()))
         }
-        KindField::Mesh => MaterialKind::Mesh,
-        KindField::Screen if fields.passes.is_some() => {
+        KindField::Screen | KindField::Sky if fields.passes.is_some() => {
             return Err(error("only a mesh material can set passes".into()))
         }
+        KindField::Mesh => MaterialKind::Mesh,
         KindField::Screen => MaterialKind::Screen(fields.stage.unwrap_or_default()),
         KindField::Sky => MaterialKind::Sky,
     };
