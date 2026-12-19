@@ -1,0 +1,41 @@
+{
+  "emitters": [
+    {
+      "name": "ring",
+      "max": 1,
+      "bursts": [{ "time": 0, "count": 1 }],
+      "duration": 0.1,
+      "lifetime": 0.32,
+      "size": { "start": 0.9, "curve": [[0, 1], [1, 6]] },
+      "shape": "ring",
+      "color": [
+        [0, [1, 1, 1, 1]],
+        [1, [0.4, 0.4, 0.4, 1]]
+      ],
+      "emissive": 3.6,
+      "alpha": [[0, 0.9], [1, 0]],
+      "blend": "alpha"
+    },
+    {
+      "name": "shards",
+      "max": 16,
+      "bursts": [{ "time": 0, "count": 8 }],
+      "duration": 0.1,
+      "lifetime": 0.35,
+      "spread_degrees": 180,
+      "speed": [4.5, 9.7],
+      "drag": 5,
+      "size": { "start": 0.56, "curve": [[0, 1], [1, 0.14]] },
+      "rotation_degrees": [0, 360],
+      "spin_degrees": 229,
+      "shape": "diamond",
+      "color": [
+        [0, [1, 1, 1, 1]],
+        [1, [0.4, 0.4, 0.4, 1]]
+      ],
+      "emissive": 3.8,
+      "alpha": [[0, 1], [1, 0]],
+      "blend": "alpha"
+    }
+  ]
+}

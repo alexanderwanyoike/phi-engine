@@ -36,9 +36,12 @@ declare module "phi-engine/game" {
       | "assets/sounds/level_up.wav"
       | "assets/sounds/pickup.wav"
       | "assets/sounds/shoot.wav";
-    effects: never;
+    effects:
+      | "assets/effects/hit-burst.vfx";
     clips: Record<never, never>;
     bones: Record<never, never>;
-    emitters: Record<never, never>;
+    emitters: {
+      "assets/effects/hit-burst.vfx": "ring" | "shards";
+    };
   }
 }
