@@ -381,7 +381,6 @@ fn spot_light_schema() -> Value {
     })
 }
 
-/// The JSON schema of a linear RGBA `Color`.
 fn sky_schema() -> Value {
     json!({
         "description": "\"gradient\" draws the sky colours. A sky material file with \"kind\": \"sky\" and its params draws the sky of the game. The call waits until the file loads.",
@@ -400,6 +399,7 @@ fn sky_schema() -> Value {
     })
 }
 
+/// The JSON schema of a linear RGBA `Color`.
 fn color_schema(description: &str) -> Value {
     json!({
         "type": "object",
