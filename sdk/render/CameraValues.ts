@@ -1,5 +1,6 @@
 import { Color } from '../math/Color';
 import { Vector3 } from '../math/Vector3';
+import type { CameraClear } from './CameraClear';
 import type { ViewLayerSelection } from './ViewLayerSelection';
 import { checkViewLayerName } from '../runtime/ViewNames';
 
@@ -56,6 +57,10 @@ export function cameraColor(property: string, value: Color): Readonly<Color> {
   for (const channel of ['r', 'g', 'b', 'a'] as const)
     cameraNumber(`${property}.${channel}`, value[channel], 1);
   return Object.freeze(value.clone());
+}
+
+export function cameraClear(property: string, value: CameraClear): CameraClear {
+  return value === 'sky' ? value : cameraColor(property, value);
 }
 
 export function cameraVector(property: string, value: Vector3): Vector3 {
