@@ -300,6 +300,9 @@ impl RpcDispatcher {
                     .map_err(|e| format!("invalid update args: {e}"))?;
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Some(material) = &upd.material {
+                    material
+                        .check(&app.world, upd.id)
+                        .map_err(|error| error.to_string())?;
                     crate::scene_assets::wait_for_loaded_assets(
                         &mut app.world,
                         &material.image_paths(),

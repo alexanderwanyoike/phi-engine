@@ -220,3 +220,57 @@ fn a_null_link_removes_the_map_and_a_missing_link_keeps_it() {
     assert_eq!(material.normal_texture, None);
     assert!(material.occlusion_texture.is_some());
 }
+
+#[test]
+fn the_entity_checks_come_before_the_image_wait() {
+    let missing = "assets/images/missing.png";
+    let (mut app, mut rpc) = game(images());
+    let no_mesh = app.world.spawn().to_u64();
+    let patch = json!({ "normal_texture": missing });
+
+    let gone = update_material(&mut app, &mut rpc, 999, patch.clone()).unwrap_err();
+    let plain = update_material(&mut app, &mut rpc, no_mesh, patch).unwrap_err();
+
+    assert_eq!(gone, "entity 999 does not exist or was despawned");
+    assert_eq!(
+        plain,
+        format!("scene.update material: entity {no_mesh} has no Mesh3D")
+    );
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(server.state(&AssetPath::new(missing).unwrap()), None);
+}
+
+#[test]
+fn a_null_value_or_an_unknown_key_gives_its_material_path_and_keeps_the_mesh() {
+    let (mut app, mut rpc) = game(images());
+    let id = spawn_cube(&mut app, &mut rpc);
+    let before = mesh(&app, id).material;
+
+    for (patch, expected) in [
+        (
+            json!({ "unlit": null }),
+            "/material/unlit: null is not of type",
+        ),
+        (
+            json!({ "normal_scale": null }),
+            "/material/normal_scale: null is not of type",
+        ),
+        (
+            json!({ "occlusion_strength": null }),
+            "/material/occlusion_strength: null is not of type",
+        ),
+        (
+            json!({ "texture_mapping": null }),
+            "/material/texture_mapping: null is not of type",
+        ),
+        (
+            json!({ "tint": [1, 0, 0, 1] }),
+            "/material contains unlisted argument(s): tint",
+        ),
+    ] {
+        let error = update_material(&mut app, &mut rpc, id, patch).unwrap_err();
+
+        assert!(error.contains(expected), "{error}");
+        assert_eq!(mesh(&app, id).material, before);
+    }
+}

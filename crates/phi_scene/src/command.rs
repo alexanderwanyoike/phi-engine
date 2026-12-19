@@ -515,7 +515,7 @@ pub fn apply_scene_command(
             let material = args
                 .material
                 .as_ref()
-                .map(|patch| patch.load(world, entity))
+                .map(|patch| patch.load(world, args.id))
                 .transpose()?;
             let rotation3d = if let Some(rotation) = args.rotation3d {
                 Some(
