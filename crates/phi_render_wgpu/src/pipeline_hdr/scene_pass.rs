@@ -1,5 +1,7 @@
 use phi_render::FrameDesc;
 
+use crate::prepared_particles::PreparedParticles;
+
 use super::{HdrPipeline, MeshDrawRange, ParticleBatch, SpriteBatch};
 
 impl HdrPipeline {
@@ -35,7 +37,7 @@ impl HdrPipeline {
         encoder: &mut wgpu::CommandEncoder,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
-        particles: &ParticleBatch,
+        particles: &PreparedParticles,
         sprites: &SpriteBatch,
     ) {
         // Godot Compatibility uses an 8-bit forward scene target with tonemapping
@@ -45,7 +47,7 @@ impl HdrPipeline {
             self.draw_3d(
                 &mut rpass,
                 draw_ranges,
-                particles,
+                &particles.main,
                 Some(&self.tonemap_bindings.group),
             );
         } else {
@@ -61,7 +63,7 @@ impl HdrPipeline {
             }
             rpass.draw(0..3, 0..1);
         }
-        self.draw_2d(&mut rpass, sprites);
+        self.draw_2d(&mut rpass, sprites, &particles.main_2d);
     }
 
     pub(super) fn render_full_scene(
@@ -70,13 +72,13 @@ impl HdrPipeline {
         frame: &FrameDesc,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
-        particles: &ParticleBatch,
+        particles: &PreparedParticles,
         sprites: &SpriteBatch,
     ) {
         let has_3d = draw_ranges.is_some();
         if let Some(draw_ranges) = draw_ranges {
             let mut rpass = self.begin_3d_pass(encoder, scene_view, sprites.is_empty());
-            self.draw_3d(&mut rpass, draw_ranges, particles, None);
+            self.draw_3d(&mut rpass, draw_ranges, &particles.main, None);
         }
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
@@ -101,7 +103,7 @@ impl HdrPipeline {
                 multiview_mask: None,
             });
 
-            self.draw_2d(&mut rpass, sprites);
+            self.draw_2d(&mut rpass, sprites, &particles.main_2d);
         }
     }
 
@@ -124,15 +126,32 @@ impl HdrPipeline {
             });
     }
 
-    fn draw_2d(&self, rpass: &mut wgpu::RenderPass<'_>, sprites: &SpriteBatch) {
+    /// Draws the sprites and the 2D particles as one list in the sprite order.
+    fn draw_2d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        sprites: &SpriteBatch,
+        particles: &ParticleBatch,
+    ) {
         let forward = (self.target_config.level == phi_render::RenderLevel::Standard)
             .then_some(&self.tonemap_bindings.group);
+        let samples = self.attachments.samples;
         self.sprites.draw(
             rpass,
             &self.camera_2d.group,
             forward,
             sprites,
-            self.attachments.samples,
+            samples,
+            &mut |rpass, camera, index| {
+                self.particles.draw_2d(
+                    rpass,
+                    camera,
+                    particles,
+                    index..index + 1,
+                    forward,
+                    samples,
+                );
+            },
         );
     }
 }

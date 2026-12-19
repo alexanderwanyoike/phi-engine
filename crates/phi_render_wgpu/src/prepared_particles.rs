@@ -6,12 +6,18 @@ use phi_scene::ParticleInstance;
 
 use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
 
-/// The particle batches of the main view and of each 3D texture view. All batches share one
-/// uniform buffer, and each batch starts at its own slot in it.
+/// The particle batches of the main view, 3D and 2D, and of each texture view. All batches
+/// share one uniform buffer, and each batch starts at its own slot in it.
 #[derive(Debug, Default)]
 pub(crate) struct PreparedParticles {
     pub(crate) main: ParticleBatch,
+    /// The 2D draws of the main view, in the sprite order.
+    pub(crate) main_2d: ParticleBatch,
+    /// The batches of the 3D texture views.
     pub(crate) textures: HashMap<Entity, ParticleBatch>,
+    /// The batches of the 2D texture views. One entity can have a 3D and a 2D texture camera,
+    /// so the 2D batches have their own map.
+    pub(crate) textures_2d: HashMap<Entity, ParticleBatch>,
     /// The alpha particles of the texture views, sorted for each view. They go after the frame
     /// instances in the instance buffer.
     pub(crate) copies: Vec<ParticleInstance>,
@@ -21,28 +27,40 @@ impl PreparedParticles {
     pub(crate) fn new(frame: &FrameDesc) -> Self {
         let mut prepared = Self {
             main: ParticleBatch::new(&frame.particles, &frame.camera_3d),
+            main_2d: ParticleBatch::new_2d(&frame.particles, frame.camera_2d.layer_mask),
             textures: HashMap::new(),
+            textures_2d: HashMap::new(),
             copies: Vec::new(),
         };
-        let mut slot = prepared.main.uniforms.len();
+        prepared.main_2d.first_slot = prepared.main.uniforms.len();
+        let mut slot = prepared.main_2d.first_slot + prepared.main_2d.uniforms.len();
         for view in &frame.views {
-            let ViewCamera::ThreeD(camera) = view.camera else {
-                continue;
+            let (mut batch, map) = match view.camera {
+                ViewCamera::TwoD(camera) => (
+                    ParticleBatch::new_2d(&frame.particles, camera.layer_mask),
+                    &mut prepared.textures_2d,
+                ),
+                ViewCamera::ThreeD(camera) => (
+                    ParticleBatch::for_texture_view(
+                        &frame.particles,
+                        &camera.camera,
+                        &mut prepared.copies,
+                    ),
+                    &mut prepared.textures,
+                ),
             };
-            let mut batch = ParticleBatch::for_texture_view(
-                &frame.particles,
-                &camera.camera,
-                &mut prepared.copies,
-            );
             batch.first_slot = slot;
             slot += batch.uniforms.len();
-            prepared.textures.insert(view.entity, batch);
+            map.insert(view.entity, batch);
         }
         prepared
     }
 
     pub(crate) fn batches(&self) -> impl Iterator<Item = &ParticleBatch> {
-        std::iter::once(&self.main).chain(self.textures.values())
+        [&self.main, &self.main_2d]
+            .into_iter()
+            .chain(self.textures.values())
+            .chain(self.textures_2d.values())
     }
 
     pub(crate) fn is_empty(&self) -> bool {

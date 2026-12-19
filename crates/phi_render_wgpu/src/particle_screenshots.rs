@@ -134,6 +134,37 @@ fn particles_alpha_behind_glass() {
     );
 }
 
+/// Columns inside the square, away from its soft edge.
+const SQUARE_COLUMNS: std::ops::Range<u32> = 100..156;
+/// The pixels inside the two quads of `new_over_old` at the top right.
+const NEW_OVER_OLD: (std::ops::Range<u32>, std::ops::Range<u32>) = (206..222, 22..36);
+
+#[test]
+fn particles_2d_bursts_among_sprites() {
+    compare_cases(
+        &[("particles-2d-sprites", particle_scene::sprite_sparks())],
+        |_, image| {
+            let behind_on_square = orange_pixels(image, SQUARE_COLUMNS);
+            let behind_beside = orange_pixels(image, 0..SQUARE_COLUMNS.start);
+            let front_on_square = cyan_pixels(image, SQUARE_COLUMNS);
+            let new = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| g > r + 60);
+            let old = pixels_in(image, NEW_OVER_OLD, |[r, g, ..]| r > g);
+            (behind_on_square > 0
+                || behind_beside < 10
+                || front_on_square < 20
+                || new < 150
+                || old > 0)
+                .then(|| {
+                    format!(
+                        "orange: {behind_on_square} on the square and {behind_beside} beside \
+                         it; cyan on the square: {front_on_square}; new over old: {new} new \
+                         and {old} old pixels"
+                    )
+                })
+        },
+    );
+}
+
 /// The main view shows the texture of the texture camera on a screen. The texture has the
 /// portal sparks and not the sparks of the default layer.
 #[test]
@@ -142,6 +173,21 @@ fn particles_in_3d_texture_view() {
         &[(
             "particles-texture-view",
             particle_scene::texture_view_sparks(),
+        )],
+        |_, image| {
+            let (portal, default) = (cyan_pixels(image, 0..WIDTH), orange_pixels(image, 0..WIDTH));
+            (portal < 30 || default > 0)
+                .then(|| format!("the screen has {portal} cyan pixels and {default} orange pixels"))
+        },
+    );
+}
+
+#[test]
+fn particles_in_2d_texture_view() {
+    compare_cases(
+        &[(
+            "particles-2d-texture-view",
+            particle_scene::texture_view_2d_sparks(),
         )],
         |_, image| {
             let (portal, default) = (cyan_pixels(image, 0..WIDTH), orange_pixels(image, 0..WIDTH));

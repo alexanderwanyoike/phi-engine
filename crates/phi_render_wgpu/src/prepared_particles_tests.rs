@@ -90,3 +90,50 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         .collect();
     assert_eq!(emissive, [1.0, 2.0, 1.0, 2.0, 1.0]);
 }
+
+/// One entity with a 3D and a 2D texture camera has two views. Each view keeps its own batch
+/// and its own slots.
+#[test]
+fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
+    let draw = |place, emissive, instances| ParticleDraw {
+        entity: Entity::from_u64(1),
+        emitter: 0,
+        place,
+        blend: ParticleBlend::Add,
+        look: ParticleLook::Shape(Shape2D::Circle),
+        emissive,
+        instances,
+    };
+    let mut frame = FrameDesc::extract(&World::new());
+    frame.particles.draws = ParticleDraws {
+        draws: vec![
+            draw(ParticlePlace::ThreeD { centre: Vec3::ZERO }, 3.0, 0..2),
+            draw(ParticlePlace::TwoD { z: 0.0 }, 2.0, 2..3),
+        ],
+        instances: vec![ParticleInstance::default(); 3],
+    };
+    frame.particles.layer_bits = vec![1, 1];
+    let textures =
+        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(8, 8))].into()).unwrap();
+    let target = textures.get("view").unwrap().0;
+    let both = 10;
+    frame.views = vec![
+        view(both, frame.camera_3d, target),
+        ViewDesc {
+            camera: ViewCamera::TwoD(frame.camera_2d),
+            ..view(both, frame.camera_3d, target)
+        },
+    ];
+
+    let prepared = PreparedParticles::new(&frame);
+    let view_3d = &prepared.textures[&Entity::from_u64(both)];
+    assert_eq!(view_3d.draws.len(), 1);
+    assert_eq!(view_3d.draws[0].instances, 0..2);
+
+    let bytes = prepared.uniform_bytes();
+    let emissive: Vec<f32> = bytes
+        .chunks_exact(DRAW_STRIDE)
+        .map(|slot| f32::from_le_bytes(slot[..4].try_into().unwrap()))
+        .collect();
+    assert_eq!(emissive, [3.0, 2.0, 3.0, 2.0]);
+}

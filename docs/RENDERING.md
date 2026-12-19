@@ -309,7 +309,7 @@ The pass uses the 4 bind groups that WebGL2 allows:
 
 | Group | Bindings |
 | :--- | :--- |
-| 0 | The `Scene3DUniform` buffer of the view, for the camera and the fog. A texture view binds the buffer of that view in `Pass3D` |
+| 0 | In 3D, the `Scene3DUniform` buffer of the view, for the camera and the fog. A texture view binds the buffer of that view in `Pass3D`. In 2D, the `Camera2DResources` group of the view, the same group as for sprites |
 | 1 | On Standard, the tone map group, as for meshes and sprites. On Full, no group |
 | 2 | The image texture and its sampler from `Texture2DBindings`. A shape binds a white 1×1 texture, so shapes and images use one pipeline |
 | 3 | The draw uniform (`emissive` and the shape) at a dynamic offset. Each draw has a slot of 256 bytes, the WebGL2 `min_uniform_buffer_offset_alignment` |
@@ -318,7 +318,15 @@ A later particle feature that needs more data must add bindings to group 3, not 
 
 `particle.wesl` draws each particle as a billboard. The first two rows of the view projection give the right and up axes of the camera, because the projection is symmetric. A shape uses the signed distances of `shape_sdf.wesl`, the same as sprites. The output goes through `scene_color()`, so Full keeps colours above 1 for bloom, and Standard tone maps them, as for sprites. The `add` pipelines add the colour times its alpha. The `alpha` pipelines use `ALPHA_BLENDING`, and their fragment gives the colour before the blend, so Standard tone maps it as it does for transparent meshes. Each pipeline has a four-sample MSAA variant.
 
-The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. 2D draws and Basic come with the later cards of the Particles HLDD.
+The 3D draws go into `phi_forward_scene_pass` with `depth_compare: Less` and no depth write. So an opaque mesh hides the particles behind it. The camera `layer_mask` selects the draws, as for meshes. A frame with 3D particles and no mesh also draws the main 3D scene. Basic comes with a later card of the Particles HLDD.
+
+### 2D particles
+
+The 2D draws use their own `add` and `alpha` pipelines with `particle_2d.wesl`. A 2D particle is a flat quad in the screen plane, for `billboard` and `flat` alike. On Standard the main 2D pipelines have the depth state of sprites (`Always`, no write), because Standard draws 2D in the 3D pass. 2D particles have no fog, as sprites.
+
+`SpriteBatch::new` makes one list of sprite runs and particle draws for each 2D view. `ParticleBatch::new_2d` keeps the 2D draws on the view layers of the camera and sorts them by `draw_order_2d`, the order of sprites: by `z`, then by entity. A particle draw goes before the first sprite with a higher key, so the particles of an entity draw over its own sprite. Each emitter is one item in the list, so a sprite cannot go between two particles of one emitter. Full draws the list in `phi_hdr_2d_pass`, and Standard draws it in `phi_forward_scene_pass`, after the 3D draws. The particles prepare before the sprites, because the sprite lists need the particle batches. The screenshot case `particles_2d_bursts_among_sprites` checks the order on Full and Standard, and that new particles of one emitter draw over old ones.
+
+Each 2D texture view draws the 2D particles on its view layers in its own list, with the camera group of that view and the particle pipelines for the render texture format. The screenshot case `particles_in_2d_texture_view` checks this.
 
 ### Particles in fog
 
