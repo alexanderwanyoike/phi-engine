@@ -73,11 +73,11 @@ fn drawn_effects(app: &App, in_3d: bool) -> (BTreeSet<String>, usize) {
     (effects, wrong_place)
 }
 
-/// Presses Tab for one frame, then runs the new scene for half a second.
-fn press_tab(app: &mut App) {
+/// Presses Space for one frame, then runs the new scene for half a second.
+fn press_space(app: &mut App) {
     for held in [true, false] {
         let input = app.world.get_resource_mut::<InputState>().unwrap();
-        input.set_key(KeyCode::Tab, held);
+        input.set_key(KeyCode::Space, held);
         app.step_frames(1, 1.0 / 60.0);
     }
     app.step_frames(30, 1.0 / 60.0);
@@ -86,10 +86,10 @@ fn press_tab(app: &mut App) {
 }
 
 #[test]
-fn tab_switches_between_the_3d_and_the_2d_gallery() {
+fn space_switches_between_the_3d_and_the_2d_gallery() {
     let mut app = run("scenes/gallery-3d.scn");
     for in_3d in [false, true] {
-        press_tab(&mut app);
+        press_space(&mut app);
         let (effects, wrong_place) = drawn_effects(&app, in_3d);
         assert_eq!(effects.len(), EFFECTS.len(), "in 3D: {in_3d}");
         assert_eq!(
