@@ -1,4 +1,5 @@
 {
   "kind": "sky",
-  "shader": "assets/sky.wesl"
+  "shader": "assets/sky.wesl",
+  "params": { "skyMap": "assets/sky.png" }
 }
