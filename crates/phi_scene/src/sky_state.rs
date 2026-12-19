@@ -18,16 +18,20 @@ impl SkyState {
     /// state, and a ready material of a wrong kind fails. `None` for the gradient.
     pub fn of(sky: &SkyFile, world: &World) -> Option<Self> {
         let state = Self::of_files(sky, world.get_resource())?;
-        if state != Self::Ready {
+        if matches!(state, Self::Failed { .. }) {
             return Some(state);
         }
-        // A command sets a material that still loads, so the kind check waits until now.
+        // A command sets a material that still loads, so the kind check waits until now. It
+        // needs only the material file, not the images of the params.
         Some(
-            match world.get_resource::<Sky>().map(|sky| sky.check(world)) {
+            match world
+                .get_resource::<Sky>()
+                .map(|sky| sky.check_when_ready(world))
+            {
                 Some(Err(error)) => Self::Failed {
                     error: error.to_string(),
                 },
-                _ => Self::Ready,
+                _ => state,
             },
         )
     }
