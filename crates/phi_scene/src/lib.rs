@@ -20,6 +20,8 @@ mod clip_plane;
 mod collider_command;
 mod command;
 mod components;
+mod cube_map;
+mod cube_map_loader;
 mod debug_line_source;
 mod debug_lines;
 mod effect_emitter_names;
@@ -153,6 +155,8 @@ pub use components::{
     MeshShape3D, PointLight, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D,
     Sprite2D,
 };
+pub use cube_map::CubeMap;
+pub use cube_map_loader::CubeMapLoader;
 pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
 pub use effect_emitter_names::effect_emitter_names;
@@ -315,6 +319,9 @@ impl Plugin for ScenePlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(EffectLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(CubeMapLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());

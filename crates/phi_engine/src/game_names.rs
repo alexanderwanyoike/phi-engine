@@ -145,7 +145,7 @@ impl GameNames {
                         material_kind_of(&bytes, &asset).map_err(ProjectError::MaterialKinds)?;
                     names.materials.insert(path, kind.to_string()).is_none()
                 }
-                Ok(AssetKind::Shader) | Err(_) => continue,
+                Ok(AssetKind::Shader | AssetKind::CubeMap) | Err(_) => continue,
             };
         }
         Ok(names)
