@@ -1,9 +1,18 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { captureWithDesktop, expectDesktopPoints, type Point } from './desktopCapture';
+import {
+  captureWithDesktop,
+  expectDesktopPoints,
+  hasContext,
+  playFull,
+  type Point,
+} from './desktopCapture';
 import { expect, openTestPage, test } from './fixtures';
 import { decodePng } from './pngPixels';
+import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 import type { GameFiles, HookedGame } from './testPage';
+
+test.use({ launchOptions: swiftShaderLaunchOptions });
 
 const build = join(import.meta.dirname, 'page/meshy-build');
 const fixture = join(import.meta.dirname, 'fixtures/meshy');
@@ -102,10 +111,12 @@ const grooves: Point[] = [
   [0.284, 0.43],
 ];
 
-test.describe('Standard WebGL2', () => {
+test.describe('normal map', () => {
   test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
 
-  test('draws the normal map of the Meshy model as the desktop capture does', async ({ page }) => {
+  test('Standard WebGL2 draws the normal map of the Meshy model as the desktop capture does', async ({
+    page,
+  }) => {
     await page.goto('/meshy-build/index.html?play&level=standard');
     const { browser, desktop } = await captureWithDesktop(
       page,
@@ -113,5 +124,20 @@ test.describe('Standard WebGL2', () => {
       'Standard',
     );
     expectDesktopPoints(browser, desktop, grooves, 'the ring');
+    expect(await hasContext(page, 'webgl2')).toBe(true);
+  });
+
+  test('Full WebGPU draws the normal map of the Meshy model as the desktop capture does', async ({
+    page,
+  }) => {
+    test.skip(process.platform !== 'linux', 'This WebGPU test uses SwiftShader on Linux.');
+    await playFull(page, '/meshy-build/index.html');
+    const { browser, desktop } = await captureWithDesktop(
+      page,
+      join(fixture, 'reference-full-2.png'),
+      'Full',
+    );
+    expectDesktopPoints(browser, desktop, grooves, 'the ring');
+    expect(await hasContext(page, 'webgpu')).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { captureCanvas, decodePng, sample, type Pixels } from './pngPixels';
+import { permitFullProbe } from './swiftShaderWebGpu';
 
 /** Whether the game canvas has a context of the kind. */
 export const hasContext = (page: Page, kind: string): Promise<boolean> =>
@@ -55,4 +56,11 @@ export const expectDesktopPoints = (
       ).toBeLessThanOrEqual(12),
     );
   }
+};
+
+/** Opens a web build on Full, lets the loader take the SwiftShader adapter and starts the game. */
+export const playFull = async (page: Page, build: string): Promise<void> => {
+  await page.goto(`${build}?level=full`);
+  await permitFullProbe(page);
+  await page.getByRole('button', { name: 'Play' }).click();
 };
