@@ -223,3 +223,32 @@ fn a_sky_material_as_a_screen_effect_gives_expected_screen_with_its_path() {
         "{message}"
     );
 }
+
+#[test]
+fn export_keeps_a_sky_image_param_and_a_sky_with_no_params() {
+    const STARS: &str = "assets/images/stars.png";
+    let reader = reader(&sky_material());
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+        1,
+        1,
+        image::Rgba([9, 26, 54, 255]),
+    ))
+    .write_to(&mut bytes, image::ImageFormat::Png)
+    .unwrap();
+    reader.insert(STARS, bytes.into_inner()).unwrap();
+    for sky in [
+        json!({"material": SKY, "params": {"stars": STARS}}),
+        json!({"material": SKY}),
+    ] {
+        let scene: SceneDocument = serde_json::from_value(json!({
+            "version": 21,
+            "environment": {"sky": sky}
+        }))
+        .unwrap();
+        let mut app = ready_app(reader.clone(), &[SKY, STARS]);
+        load_scene_into_world(&mut app.world, &scene).unwrap();
+        let file = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
+        assert_eq!(file["environment"]["sky"], sky);
+    }
+}
