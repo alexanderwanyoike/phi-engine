@@ -115,7 +115,7 @@ fn a_mesh_that_names_a_sky_material_gives_expected_mesh_with_its_path() {
     );
     assert!(
         message.contains(&format!(
-            r#"{SKY} is a sky material. A mesh needs a material with "kind": "mesh"."#
+            r#"entities[0].mesh3d.material.file: {SKY} is a sky material. A mesh needs a material with "kind": "mesh"."#
         )),
         "{message}"
     );
@@ -268,4 +268,58 @@ fn a_bad_sky_value_gives_an_error_at_environment_sky() {
         .to_string();
         assert!(error.starts_with("environment.sky"), "{error}");
     }
+}
+
+#[test]
+fn a_sky_material_on_a_prefab_mesh_or_as_the_default_gives_the_field() {
+    const PREFAB: &str = "prefabs/sky.pfb";
+    let mut material = serde_json::to_value(MaterialFile::default()).unwrap();
+    material["file"] = json!(SKY);
+    let prefab: phi_scene::PrefabDocument = serde_json::from_value(json!({
+        "version": 21,
+        "root": {"mesh3d": {"shape": "cube", "material": material, "visible": true}}
+    }))
+    .unwrap();
+    let scene: SceneDocument =
+        serde_json::from_value(json!({"version": 21, "entities": [{"prefab": PREFAB}]})).unwrap();
+    let mut app = ready_app(reader(&sky_material()), &[SKY]);
+    app.insert_resource(
+        PrefabLibrary::new(std::collections::BTreeMap::from([(
+            PREFAB.to_owned(),
+            prefab,
+        )]))
+        .unwrap(),
+    );
+    let error = load_scene_into_world(&mut app.world, &scene)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(&format!(
+            r#"prefab {PREFAB} node[0].mesh3d.material.file: {SKY} is a sky material."#
+        )),
+        "{error}"
+    );
+
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "entities": [{"mesh3d": {"shape": "cube", "material": MaterialFile::default(), "visible": true}}]
+    }))
+    .unwrap();
+    let mut app = ready_app(reader(&sky_material()), &[SKY]);
+    let sky = app
+        .world
+        .get_resource_mut::<AssetServer>()
+        .unwrap()
+        .load::<GameMaterial>(SKY)
+        .unwrap();
+    app.insert_resource(phi_scene::DefaultMaterial(sky));
+    let error = load_scene_into_world(&mut app.world, &scene)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(&format!(
+            r#"render.default_material: {SKY} is a sky material."#
+        )),
+        "{error}"
+    );
 }
