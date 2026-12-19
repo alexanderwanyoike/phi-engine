@@ -50,3 +50,28 @@ fn the_environment_method_sets_a_sky_light_file_and_waits_for_its_cubes() {
         "{scene}"
     );
 }
+
+#[test]
+fn a_sky_light_file_of_null_removes_the_file() {
+    let (mut app, mut rpc) = game_with_cubes();
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({ "sky_light_file": light_file() }),
+    )
+    .unwrap();
+
+    let result = rpc
+        .dispatch(
+            &mut app,
+            "render.environment",
+            json!({ "sky_light_file": null }),
+        )
+        .unwrap();
+
+    assert_eq!(result.get("sky_light_file"), None, "{result}");
+    let sky = app.world.get_resource::<phi_scene::Sky>().unwrap();
+    assert_eq!(sky.light_file, None);
+    let scene = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
+    assert_eq!(scene["environment"].get("sky_light_file"), None, "{scene}");
+}
