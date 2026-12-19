@@ -111,8 +111,6 @@ pub(crate) struct SkyLight {
     file_key: Option<FileKey>,
     /// The cubes of the sky light file of the frame. They take the place of the drawn cubes.
     file: Option<FileCubes>,
-    /// Changes when the cubes that `sample_entries` gives change, so that the bind groups that
-    /// hold them are made again.
     binding_version: u32,
     #[cfg(test)]
     pub(super) generations: u32,
@@ -306,7 +304,8 @@ impl SkyLight {
         self.binding_version = self.binding_version.wrapping_add(1);
     }
 
-    /// Changes when `sample_entries` gives other cubes.
+    /// Changes when `sample_entries` gives other cubes, so that the bind groups that hold them
+    /// are made again.
     pub(crate) fn binding_version(&self) -> u32 {
         self.binding_version
     }
