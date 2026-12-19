@@ -2,6 +2,8 @@ use phi_asset::{AssetError, AssetKind, AssetLoader, DependencyBytes, LoadContext
 
 use crate::CubeMap;
 
+const TEXEL_BYTES: usize = 8;
+
 pub struct CubeMapLoader;
 
 impl AssetLoader for CubeMapLoader {
@@ -15,13 +17,54 @@ impl AssetLoader for CubeMapLoader {
         _: &DependencyBytes,
         context: &mut LoadContext,
     ) -> Result<(), AssetError> {
-        let reader = ktx2::Reader::new(bytes).map_err(|error| AssetError::Parse {
-            path: context.path().to_string(),
+        let path = context.path().to_string();
+        let parse = |cause: String| AssetError::Parse {
+            path: path.clone(),
             kind: AssetKind::CubeMap,
-            cause: error.to_string(),
-        })?;
-        let levels = reader.levels().map(|level| level.data.to_vec()).collect();
-        context.set_asset(CubeMap::new(reader.header().pixel_width, levels));
+            cause,
+        };
+        let unsupported = |cause: &str| AssetError::Unsupported {
+            path: path.clone(),
+            cause: cause.to_owned(),
+        };
+        let reader = ktx2::Reader::new(bytes).map_err(|error| parse(error.to_string()))?;
+        let header = reader.header();
+        if header.supercompression_scheme.is_some() {
+            return Err(unsupported(
+                "Phi reads KTX2 files with no supercompression. The glTF IBL Sampler writes such \
+                 files.",
+            ));
+        }
+        let is_cube = header.face_count == 6
+            && header.layer_count <= 1
+            && header.pixel_depth == 0
+            && header.pixel_height == header.pixel_width
+            && header.format == Some(ktx2::Format::R16G16B16A16_SFLOAT);
+        if !is_cube {
+            return Err(unsupported(
+                "needs a cube with R16G16B16A16_SFLOAT. Export it with -targetFormat \
+                 R16G16B16A16_SFLOAT.",
+            ));
+        }
+        let size = header.pixel_width;
+        let levels = reader
+            .levels()
+            .enumerate()
+            .map(|(mip, level)| {
+                let side = (size >> mip).max(1) as usize;
+                let needed = 6 * side * side * TEXEL_BYTES;
+                if level.data.len() == needed {
+                    Ok(level.data.to_vec())
+                } else {
+                    Err(parse(format!(
+                        "level {mip} has {} bytes, but six faces of {side} by {side} texels need \
+                         {needed}",
+                        level.data.len()
+                    )))
+                }
+            })
+            .collect::<Result<_, _>>()?;
+        context.set_asset(CubeMap::new(size, levels));
         Ok(())
     }
 }
