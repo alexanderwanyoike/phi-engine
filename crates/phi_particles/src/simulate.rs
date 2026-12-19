@@ -91,7 +91,7 @@ pub(crate) fn simulate_particles(world: &mut World) {
             particle_world.instances.remove(&entity);
             // The actions wait on the component until the effect loads.
             let Some((loaded, version)) = loaded(&effects, effect) else {
-                // An effect that never loaded has no emitters, so its state has only the error.
+                // With no state, the scripts, RPC and MCP could not tell why nothing draws.
                 if let Some(error) = effect_load_error(world, entity) {
                     let state = ParticlesState {
                         playing,
