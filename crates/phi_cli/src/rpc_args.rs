@@ -103,6 +103,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "bloom",
     "saturation",
     "fog",
+    "sky",
     "vsync",
     "window-mode",
     "render-stats",
@@ -137,8 +138,25 @@ pub(crate) fn rpc_command(
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
+        "sky" => sky_request(args),
         _ => rpc_request(command, args.first().copied()),
     }
+}
+
+/// `phi rpc sky gradient` or `phi rpc sky <path.mat> [--params '<json>']`.
+fn sky_request(args: &[&str]) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    use RpcRequestError::InvalidArguments;
+    let sky = match args {
+        ["gradient"] => json!("gradient"),
+        [material] => json!({ "material": material }),
+        [material, "--params", params] if *material != "gradient" => {
+            let params: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(params).map_err(|_| InvalidArguments)?;
+            json!({ "material": material, "params": params })
+        }
+        _ => return Err(InvalidArguments),
+    };
+    Ok(("render.environment", json!({ "sky": sky })))
 }
 
 #[cfg(test)]
