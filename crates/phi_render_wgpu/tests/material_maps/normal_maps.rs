@@ -174,3 +174,30 @@ fn green_leans_the_normal_to_the_top_of_the_image_on_the_built_in_plane() {
         );
     }
 }
+
+#[test]
+fn a_mirrored_plane_keeps_its_green_up_bumps_on_full_and_standard() {
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let mut world = plane_world(
+            &[(GREEN_UP, TILT_UP)],
+            material(0.0, 0.8, json!({"normal_texture": GREEN_UP})),
+        );
+        light(&mut world, 0.0, 0.05);
+        let entity = world
+            .query::<Mesh3D>()
+            .first()
+            .map(|(entity, _)| *entity)
+            .unwrap();
+        // A negative x scale shows the image mirrored, but its top stays at the top.
+        world
+            .get_component_mut::<Transform3D>(entity)
+            .unwrap()
+            .scale = Vec3::new(-2.0, 2.0, 2.0);
+        let difference = top_lit_minus_bottom_lit(&mut renderer, world);
+        assert!(
+            difference > 60,
+            "{level:?}: a sun from above does not light the mirrored green-up plane more: {difference}"
+        );
+    }
+}
