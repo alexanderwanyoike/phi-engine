@@ -12,7 +12,7 @@ use phi_core::{App, Entity};
 use phi_particles::{EmitterState, ParticleWorld, ParticlesPlugin};
 use phi_scene::{
     apply_scene_command, load_scene_into_world, Particles, ParticlesState, SceneCommand,
-    SceneDocument, ScenePlugin,
+    SceneDocument, ScenePlugin, SetParticlesArgs,
 };
 use serde_json::{json, Value};
 
@@ -155,6 +155,33 @@ fn a_particles_reset_drops_an_unknown_emitter_patch_and_clears_the_error() {
     assert_eq!(state.error, None);
     let particles = app.world.get_component::<Particles>(entities[0]).unwrap();
     assert!(particles.emitters.is_empty(), "{:?}", particles.emitters);
+}
+
+#[test]
+fn a_particles_reset_keeps_the_live_particles() {
+    let (mut app, entities) = scene_app(&[json!({
+        "effect": EFFECT,
+        "seed": 7,
+        "emitters": { "sparks": { "rate": 128 } }
+    })]);
+    app.step_frames(4, STEP);
+    let before = emitter(&app, entities[0]).store().clone();
+    assert_eq!(before.len(), 8);
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::SetParticles(SetParticlesArgs {
+            id: entities[0].to_u64(),
+            reset: true,
+            ..SetParticlesArgs::default()
+        }),
+    )
+    .unwrap();
+    app.step_frames(1, STEP);
+    let emitter = emitter(&app, entities[0]);
+    assert_eq!(emitter.desc().rate, 64.0);
+    // A restart would empty the store and spawn again from the first seed.
+    assert_eq!(emitter.store().len(), 9);
+    assert_eq!(&emitter.store().seeds()[..8], before.seeds());
 }
 
 #[test]
