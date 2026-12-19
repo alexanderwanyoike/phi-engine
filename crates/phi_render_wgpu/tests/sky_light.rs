@@ -69,3 +69,19 @@ fn a_smooth_sphere_reflects_the_two_colours_of_the_game_sky() {
         );
     }
 }
+
+#[test]
+fn a_rough_sphere_gets_the_mean_colour_of_the_game_sky() {
+    let world = sphere_world(1.0);
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let pixels = render(&mut renderer, &world);
+        let [red, green, blue] = pixel(&pixels, WIDTH / 2, HEIGHT / 2);
+
+        // The centre of the sphere faces the camera, so half of its light is red and half blue.
+        assert!(
+            red > 40 && red.abs_diff(blue) < red / 5 && green < red / 4,
+            "{level:?}: the rough sphere is {red}, {green}, {blue}"
+        );
+    }
+}
