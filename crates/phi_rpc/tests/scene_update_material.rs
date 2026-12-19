@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use phi_asset::{AssetServer, MemoryReader};
+use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::{App, Entity};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Mesh3D, ScenePlugin, TextureLink};
@@ -79,4 +79,37 @@ fn scene_update_sets_unlit_and_a_normal_map_on_a_live_mesh() {
         .expect("the mesh has no normal map");
     let server = app.world.get_resource::<AssetServer>().unwrap();
     assert_eq!(server.path(normal).unwrap().to_string(), BUMPS);
+}
+
+#[test]
+fn scene_update_waits_until_a_new_image_loads() {
+    let (mut app, mut rpc) = game(images());
+    let id = spawn_cube(&mut app, &mut rpc);
+
+    update_material(&mut app, &mut rpc, id, json!({ "normal_texture": BUMPS })).unwrap();
+
+    let server = app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(
+        server.state(&AssetPath::new(BUMPS).unwrap()),
+        Some(&LoadState::Ready)
+    );
+}
+
+#[test]
+fn an_image_that_cannot_load_gives_the_load_error_and_keeps_the_mesh() {
+    let missing = "assets/images/missing.png";
+    let (mut app, mut rpc) = game(images());
+    let id = spawn_cube(&mut app, &mut rpc);
+    let before = mesh(&app, id).material;
+
+    let error = update_material(
+        &mut app,
+        &mut rpc,
+        id,
+        json!({ "unlit": true, "normal_texture": missing }),
+    )
+    .unwrap_err();
+
+    assert!(error.contains(missing), "{error}");
+    assert_eq!(mesh(&app, id).material, before);
 }
