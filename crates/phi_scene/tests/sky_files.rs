@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::App;
-use phi_scene::{GameMaterial, MaterialKind, ScenePlugin};
+use phi_scene::{GameMaterial, GameMaterialLoader, MaterialKind, MaterialShaderUse, ScenePlugin};
 use serde_json::{json, Value};
 
 const SKY: &str = "assets/materials/space-sky.mat";
@@ -66,4 +66,15 @@ fn a_sky_material_refuses_stage_and_passes() {
         assert!(error.contains(SKY), "{error}");
         assert!(error.contains(expected), "{error}");
     }
+}
+
+#[test]
+fn a_sky_material_does_not_name_its_shader_as_a_mesh_shader() {
+    let path = AssetPath::new(SKY).unwrap();
+    let uses: Vec<_> = GameMaterialLoader::shaders(sky_material().to_string().as_bytes(), &path)
+        .unwrap()
+        .collect();
+    assert_eq!(uses.len(), 1);
+    assert_eq!(uses[0].0.to_string(), SHADER);
+    assert_ne!(uses[0].1, MaterialShaderUse::Mesh);
 }
