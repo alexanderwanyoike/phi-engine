@@ -201,3 +201,25 @@ fn the_scene_load_waits_for_the_sky_material_and_its_images() {
     ));
     assert!(app.world.is_alive(old));
 }
+
+#[test]
+fn a_sky_material_as_a_screen_effect_gives_expected_screen_with_its_path() {
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 21,
+        "environment": {"screen_effects": [SKY]}
+    }))
+    .unwrap();
+    let mut app = ready_app(reader(&sky_material()), &[SKY]);
+    let error = load_scene_into_world(&mut app.world, &scene).unwrap_err();
+    let message = error.to_string();
+    assert!(
+        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedScreen(path)) if path == SKY),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            r#"{SKY} is not a screen material. A screen effect needs a material with "kind": "screen""#
+        )),
+        "{message}"
+    );
+}
