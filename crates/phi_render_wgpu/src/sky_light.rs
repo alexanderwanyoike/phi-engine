@@ -10,7 +10,7 @@ use wgpu::util::DeviceExt;
 use crate::{fragment_uniform, sky_view::SkyView};
 
 mod cube;
-use cube::{last_mip, roughness_for_mip, CubeFace, CubeMap, FaceTarget};
+use cube::{last_mip, roughness_for_mip, CubeFace, FaceTarget, LightCube};
 
 const SAMPLES: u32 = 64;
 
@@ -79,9 +79,9 @@ struct FilterPipelines {
 }
 
 struct SkyMaps {
-    source: CubeMap,
-    diffuse: CubeMap,
-    specular: CubeMap,
+    source: LightCube,
+    diffuse: LightCube,
+    specular: LightCube,
     source_faces: Vec<FaceTarget>,
     diffuse_faces: Vec<FaceTarget>,
     specular_faces: Vec<FaceTarget>,
@@ -130,9 +130,9 @@ impl SkyLight {
                 },
             ],
         });
-        let source = CubeMap::new(device, size, 1, format);
-        let diffuse = CubeMap::new(device, size, 1, format);
-        let specular = CubeMap::new(device, size, last_mip + 1, format);
+        let source = LightCube::new(device, size, 1, format);
+        let diffuse = LightCube::new(device, size, 1, format);
+        let specular = LightCube::new(device, size, last_mip + 1, format);
         let (source_faces, source_views) = source_targets(device, &sky_view_layout, &source);
         let maps = SkyMaps {
             source_faces,
@@ -357,7 +357,7 @@ fn cube_texture_binding() -> wgpu::BindingType {
 fn targets(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
-    map: &CubeMap,
+    map: &LightCube,
     mip_count: u32,
     last: u32,
 ) -> Vec<FaceTarget> {
@@ -391,7 +391,7 @@ fn targets(
 fn source_targets(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
-    map: &CubeMap,
+    map: &LightCube,
 ) -> (Vec<FaceTarget>, Vec<wgpu::Buffer>) {
     (0..6)
         .map(|index| {

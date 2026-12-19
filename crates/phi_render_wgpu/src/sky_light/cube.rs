@@ -38,12 +38,12 @@ pub(super) fn roughness_for_mip(mip: u32, last: u32) -> f32 {
     }
 }
 
-pub(super) struct CubeMap {
+pub(super) struct LightCube {
     texture: wgpu::Texture,
     pub(super) view: wgpu::TextureView,
 }
 
-impl CubeMap {
+impl LightCube {
     pub(super) fn new(
         device: &wgpu::Device,
         size: u32,
