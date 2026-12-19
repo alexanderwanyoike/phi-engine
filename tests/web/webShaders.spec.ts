@@ -38,6 +38,7 @@ test('Standard loads only its compiled shaders and draws the mesh and screen eff
     'paint.wesl.shadow',
     'hull.wesl.pass',
     'edge.wesl.screen',
+    'sky.wesl.sky',
   ]) {
     expect(files).toContain(`/shader-build/game/composed/assets/${suffix}.standard.wgsl`);
   }

@@ -38,15 +38,7 @@ pub(super) fn compose(
             MaterialShaderUse::Screen => |_| ShaderUse::Screen,
             MaterialShaderUse::Pass => |skinned| ShaderUse::Pass { skinned },
             MaterialShaderUse::Mesh => |skinned| ShaderUse::Forward { skinned },
-            // Sky shaders have no web variant yet. An empty index lets the sky material load.
-            MaterialShaderUse::Sky => {
-                for level in [RenderLevel::Full, RenderLevel::Standard] {
-                    indices
-                        .entry(web_shader::index_path(path.file().as_str(), level))
-                        .or_insert_with(BTreeMap::new);
-                }
-                continue;
-            }
+            MaterialShaderUse::Sky => |_| ShaderUse::Sky,
         };
         let shader =
             GameShaderSource::from_bytes(&path, &project.read_asset(root, path.file().as_str())?)?;
@@ -67,8 +59,8 @@ pub(super) fn compose(
                 Ok(())
             };
             let code = compose_game_shader(&shader, usage(false), level)?;
-            if kind == MaterialShaderUse::Screen {
-                add(ShaderUse::Screen, code)?;
+            if matches!(kind, MaterialShaderUse::Screen | MaterialShaderUse::Sky) {
+                add(usage(false), code)?;
                 continue;
             }
             let depth = kind == MaterialShaderUse::Mesh && code.declares_vertex_hook();
@@ -109,7 +101,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_sky_shader_gets_an_empty_index_for_each_level() {
+    fn a_sky_shader_gets_the_sky_variant_for_each_level() {
         let root =
             std::env::temp_dir().join(format!("phi-sky-shader-index-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -129,7 +121,7 @@ mod tests {
         .unwrap();
         fs::write(
             root.join("assets/shaders/sky.wesl"),
-            "fn sky(input: SkyInput) -> vec3<f32> { return vec3<f32>(0.0); }",
+            "import phi::sky::SkyInput; fn sky(input: SkyInput) -> vec3<f32> { return input.ray; }",
         )
         .unwrap();
         let project = ProjectSources::read(&root).unwrap();
@@ -138,7 +130,20 @@ mod tests {
 
         for level in [RenderLevel::Full, RenderLevel::Standard] {
             let index = web_shader::index_path("assets/shaders/sky.wesl", level);
-            assert_eq!(files.get(&index).map(String::as_str), Some("{}"), "{index}");
+            let index: serde_json::Value = serde_json::from_str(
+                files
+                    .get(&index)
+                    .unwrap_or_else(|| panic!("the build has no {index}")),
+            )
+            .unwrap();
+            assert!(index.get("sky").is_some(), "{level:?}: {index}");
+            let source = web_shader::source_path("assets/shaders/sky.wesl", "sky", level);
+            assert!(
+                files
+                    .get(&source)
+                    .is_some_and(|wgsl| wgsl.contains("fs_sky")),
+                "{source}"
+            );
         }
         fs::remove_dir_all(&root).unwrap();
     }

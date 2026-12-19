@@ -1,6 +1,9 @@
 use super::{compare, screenshot_gpu, CpuRenderer, HeadlessRenderer, HEIGHT, WIDTH};
 use phi_render::{Msaa, RenderLevel};
 
+#[path = "../../phi_render_cpu/tests/support/game_sky.rs"]
+mod game_sky;
+
 #[path = "../tests/support/sky_light_scene.rs"]
 mod sky_light_scene;
 #[path = "../tests/support/sky_view_scene.rs"]
@@ -42,6 +45,19 @@ fn rough_to_smooth_spheres_match_reference_images_at_each_level() {
             }
         }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn basic_draws_the_gradient_for_a_game_sky() {
+    let mut frame = sky_light_scene::frame();
+    frame.graphics.msaa = Msaa::Off;
+    frame.environment.sky_light_intensity = 0.0;
+    game_sky::add_game_sky(&mut frame);
+    let mut basic = CpuRenderer::new(WIDTH, HEIGHT).unwrap();
+    basic.render(&frame, None).unwrap();
+    let mut failures = Vec::new();
+    compare("basic", "sky-off", basic.rgba().to_vec(), &mut failures);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

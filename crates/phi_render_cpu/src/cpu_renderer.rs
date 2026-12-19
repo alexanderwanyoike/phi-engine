@@ -74,10 +74,15 @@ impl CpuRenderer {
             .meshes
             .iter()
             .filter_map(|mesh| mesh.material.file)
-            .chain(frame.screen_effects.iter().copied());
+            .chain(frame.screen_effects.iter().copied())
+            .chain(frame.sky.material);
         for material in files.filter_map(|handle| frame.assets.materials.get(handle)) {
             if !self.reported_materials.contains(material.path()) {
-                tracing::info!("Basic draws {} with its built-in values", material.path());
+                if material.kind() == phi_scene::MaterialKind::Sky {
+                    tracing::info!("Basic draws the gradient for {}", material.path());
+                } else {
+                    tracing::info!("Basic draws {} with its built-in values", material.path());
+                }
                 self.reported_materials.insert(material.path().clone());
             }
         }
@@ -210,6 +215,10 @@ fn alloc_picture(width: u32, height: u32) -> Result<Pixmap, CpuRenderError> {
 }
 
 #[cfg(test)]
+#[path = "../tests/support/game_sky.rs"]
+mod game_sky;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use phi_asset::{AssetServer, MemoryReader};
@@ -249,6 +258,17 @@ mod tests {
         for _ in 0..2 {
             renderer.render(&frame, None).unwrap();
             assert_eq!(renderer.rgba(), plain);
+            assert_eq!(renderer.reported_materials.len(), 1);
+        }
+    }
+
+    #[test]
+    fn basic_reports_the_file_of_a_game_sky_once() {
+        let mut frame = FrameDesc::extract(&World::new());
+        game_sky::add_game_sky(&mut frame);
+        let mut renderer = CpuRenderer::new(32, 32).unwrap();
+        for _ in 0..2 {
+            renderer.render(&frame, None).unwrap();
             assert_eq!(renderer.reported_materials.len(), 1);
         }
     }
