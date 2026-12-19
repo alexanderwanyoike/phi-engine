@@ -14,9 +14,10 @@ use crate::{
     invertible_parent_transform_3d, particles_command, set_parent, set_world_position_2d,
     set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
     BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
-    EnvironmentPatch, KeepTransform, PhysicsFields, PlayAnimationArgs, ScenePhysicsError,
-    SetAnimationLayerArgs, SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs,
-    ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields, PlayAnimationArgs,
+    ScenePhysicsError, SetAnimationLayerArgs, SetParticleEmitterArgs, SetParticlesArgs,
+    SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs, Tonemap,
+    WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,6 +115,8 @@ pub struct UpdateEntityArgs {
     pub shape: Option<Shape2D>,
     #[serde(default)]
     pub visible: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<MaterialPatch>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -507,6 +510,11 @@ pub fn apply_scene_command(
             if !world.is_alive(entity) {
                 return Err(SceneError::EntityNotFound(args.id));
             }
+            let material = args
+                .material
+                .as_ref()
+                .map(|patch| patch.load(world))
+                .transpose()?;
             let rotation3d = if let Some(rotation) = args.rotation3d {
                 Some(
                     normalized_rotation(Quat::from_array(rotation))
@@ -599,6 +607,9 @@ pub fn apply_scene_command(
                 }
                 if let Some(visible) = args.visible {
                     mesh.visible = visible;
+                }
+                if let Some(material) = material {
+                    material.apply(&mut mesh.material);
                 }
             }
             Ok(SceneCommandResult::Updated { id: args.id })
