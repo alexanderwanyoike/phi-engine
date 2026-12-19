@@ -51,7 +51,7 @@ fn surface(input: SurfaceInput) -> Surface {
                 .filter(|binding| binding.group == 3)
                 .map(|binding| binding.binding)
                 .collect();
-            assert_eq!(bindings, [0, 1, 2, 3, 10, 11, 15].into());
+            assert_eq!(bindings, [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 15].into());
             let layout = composed.material_layout();
             assert_eq!(layout.uniform_size, 64);
             assert!(layout.sampler);
