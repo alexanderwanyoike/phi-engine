@@ -1,4 +1,5 @@
 import type { MaterialParamValue } from '../render/MaterialParams';
+import { paramNumbers } from '../render/paramNumbers';
 import type { SkyMaterial } from '../render/SkyMaterial';
 import { wireTextureLink, type TextureLinkWire } from '../render/TextureLink';
 
@@ -12,9 +13,8 @@ export type SkyWire =
 function wireParam(value: MaterialParamValue): MaterialParamWire {
   if (typeof value === 'number' || typeof value === 'string') return value;
   if ('renderTexture' in value) return wireTextureLink<'material'>(value);
-  if ('r' in value) return [value.r, value.g, value.b, value.a];
-  if ('z' in value) return [value.x, value.y, value.z];
-  return [value.x, value.y];
+  // checkSky refuses a value with no numbers before the patch gets here.
+  return paramNumbers(value) ?? [];
 }
 
 /** @internal */
