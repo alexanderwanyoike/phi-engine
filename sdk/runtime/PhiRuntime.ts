@@ -1,5 +1,6 @@
 import { syncViewNames } from './ViewNames';
 import type { AnimatorUpdateWire } from './AnimationWire';
+import type { ParticlesUpdateWire } from './ParticlesWire';
 import { Transform3D } from '../scene/Transform3D';
 import type { Component, ComponentConstructor } from '../scene/Component';
 import { withCleanupErrors } from './scriptErrors';
@@ -16,6 +17,7 @@ import {
   setEntityParent,
   setUseWorldSnapshot,
   syncAnimator,
+  syncParticles,
 } from './internal';
 import { assetBridge } from './AssetBridge';
 import { runtimeAudio } from './RuntimeAudio';
@@ -321,6 +323,12 @@ export class PhiRuntime {
     }
   }
 
+  private applyParticlesUpdates(updates: readonly ParticlesUpdateWire[]): void {
+    for (const update of updates) {
+      this.sync.entities.get(update.id)?.[syncParticles](update.particles, this.output);
+    }
+  }
+
   private runPhase(payloadJson: string): string {
     const payload = JSON.parse(payloadJson) as StepInputWire;
     this.world.phase += 1;
@@ -368,6 +376,7 @@ export class PhiRuntime {
       // The last query snapshot can include new colliders. Give them identities, not scripts.
       this.addNewEntities(payload.new_entities, false);
       this.applyAnimatorUpdates(payload.animator_updates);
+      this.applyParticlesUpdates(payload.particles_updates);
       this.endScene();
       this.world.destroyedDuringPhase.clear();
       return JSON.stringify(this.output.pendingCommands);
@@ -375,6 +384,7 @@ export class PhiRuntime {
     if (payload.prefabs) this.world.prefabs = new Map(Object.entries(payload.prefabs));
     this.world.staleTree = payload.stale_tree;
     this.applyAnimatorUpdates(payload.animator_updates);
+    this.applyParticlesUpdates(payload.particles_updates);
     this.removeRejectedSpawns(payload.rejected_spawns);
     this.addNewEntities(payload.new_entities);
     this.syncPhaseTransforms(payload);

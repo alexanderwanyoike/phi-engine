@@ -1,5 +1,5 @@
 import { describeOption } from './describeOption';
-import { nearestField } from './nearestField';
+import { unknownOption } from './unknownOption';
 
 export function checkOptions(
   name: string,
@@ -15,7 +15,5 @@ export function checkOptions(
   }
   const key = Object.keys(options).find((field) => !fields.includes(field));
   if (key === undefined) return;
-  const nearest = nearestField(key, fields);
-  const hint = nearest ? `Did you mean '${nearest}'?` : `Use an option such as ${example}.`;
-  throw new TypeError(`${name} does not know the option '${key}'. ${hint}`);
+  throw unknownOption(name, key, fields, example);
 }

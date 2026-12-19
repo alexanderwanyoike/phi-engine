@@ -25,6 +25,7 @@ import {
   setEntityParent,
   setUseWorldSnapshot,
   syncAnimator,
+  syncParticles,
   watchEntity,
 } from './internal';
 import { assetBridge } from './AssetBridge';
@@ -389,6 +390,7 @@ export class RuntimeWorld implements EntityWorld {
     }
     hydratePhysicsData(entity, we);
     if (we.animator) entity[syncAnimator](we.animator, this.output);
+    if (we.particles) entity[syncParticles](we.particles, this.output);
     // Store the values from Rust now, because component properties can change them.
     const values = new EntityValues();
     values.update(entity, this.collisionLayers);

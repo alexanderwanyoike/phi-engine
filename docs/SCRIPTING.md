@@ -529,6 +529,56 @@ if (tip && marker) {
 
 The existing local 3D transform of the marker becomes the offset in bone space. Its world transform follows the bone, with the same render interpolation. Scene and prefab files can also set `bone_attachment` on an entity node (see [Bone attachments](RENDERING.md#bone-attachments)). Do not give a file attachment a 2D transform, body or character body. When the model despawns, all its attached entities and their children also despawn.
 
+### Control particles
+
+An entity with a `particles` component plays an effect file (`.vfx`). Get its `Particles` with `get(Particles.of(effect))`. Use the exact typed effect path. An entity without particles gives `null`, and an entity with another effect gives an error.
+
+```ts
+import { Particles } from 'phi-engine/particles';
+import { Component } from 'phi-engine/scene';
+
+const RiftSparks = Particles.of('assets/effects/rift-sparks.vfx');
+
+export class RiftGate extends Component {
+  close(): void {
+    this.get(RiftSparks)?.stop();
+  }
+
+  open(): void {
+    this.get(RiftSparks)?.play();
+  }
+}
+```
+
+`Particles` has these members:
+
+| Member | Description |
+| :--- | :--- |
+| `effect`, `playing`, `finished` | The effect path and the play state. `effect` is null for an effect that the engine did not load from a file |
+| `tint` | A `Color` that multiplies each particle. Set it to change the colour of the effect |
+| `play()` | Lets the emitters spawn. A finished effect starts again from the start |
+| `stop()` | Stops the spawns. The live particles finish their life |
+| `clear()` | Removes the live particles at once |
+| `emitter(name)` | The `ParticleEmitter` with that name in the effect file |
+
+`ParticleEmitter` has `name`, `count` (the live particles) and `emitting`. Set `emitting` to start or stop one emitter. `burst(count)` spawns particles at the next step, also when the emitter does not emit. `set(patch)` changes the values of the emitter for this entity only. `reset()` gives the emitter the values of the effect file again, `emitting` too.
+
+```ts
+import { Vector3 } from 'phi-engine/math';
+
+const WraithInk = Particles.of('assets/effects/wraith-ink.vfx');
+
+const ink = this.get(WraithInk);
+ink?.emitter('plume').set({ spreadDegrees: 6, speed: [0.1, 0.2], gravity: new Vector3(0, 1, 0) });
+if (ink) ink.emitter('trail').emitting = true;
+```
+
+An `EmitterPatch` has each field of an effect file except `name` and `emitting`, in camelCase. A vector is a `Vector3` and a colour is a `Color`. The other values use the forms of the file, such as `[min, max]` for a range and `[[t, value], ...]` for a curve. A field that the patch does not give keeps its value.
+
+The getters read the state from the start of the current script phase. A call does not change them in the same phase. Each call sends one scene command, and an agent can do the same change with the `particles.*` RPC methods.
+
+Each call checks its values at once. An unknown option gives the nearest name, for example `ParticleEmitter.set does not know the option 'spred'. Did you mean 'spreadDegrees'?`. A value of the wrong form gives a TypeError, and a value out of range gives a RangeError. An unknown emitter name gives an error with the nearest name. Rust checks the patch again with the rules between fields, such as `image` with `shape`. A refused command gives a script error at the next step.
+
 ### Mesh Shadow Markers
 
 Use `Scene.setShadowMarkers` to add or remove a mesh shadow marker during play. `true` adds the marker and `false` removes it. An omitted key keeps its value.
@@ -590,8 +640,9 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
-| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `EffectPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
+| `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |

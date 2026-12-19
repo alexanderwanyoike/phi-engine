@@ -1,5 +1,8 @@
 import type { Animator } from '../animation/Animator';
 import type { AnimatorKey } from '../animation/AnimatorKey';
+import type { EffectPath } from '../assets/EffectPath';
+import type { Particles } from '../particles/Particles';
+import type { ParticlesKey } from '../particles/ParticlesKey';
 import type { ModelPath } from '../assets/ModelPath';
 import type { Vector2 } from '../math/Vector2';
 import type { Vector3 } from '../math/Vector3';
@@ -35,6 +38,7 @@ export interface Entity {
   get<M extends ModelPath, L extends string = never>(
     type: AnimatorKey<M, L>,
   ): Animator<M, L> | null;
+  get<E extends EffectPath>(type: ParticlesKey<E>): Particles<E> | null;
   get<T extends EngineData>(type: EngineDataClass<T>): T | null;
   addComponent<T extends Component>(
     ComponentType: ComponentConstructor<T>,

@@ -7,6 +7,7 @@
     "../sdk/game/index.ts",
     "../sdk/input/index.ts",
     "../sdk/math/index.ts",
+    "../sdk/particles/index.ts",
     "../sdk/physics/index.ts",
     "../sdk/render/index.ts",
     "../sdk/scene/index.ts",
