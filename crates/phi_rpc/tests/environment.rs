@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
+use phi_asset::{AssetPath, AssetServer, FileReader, LoadState, MemoryReader, ReadResult};
 use phi_core::{App, Color};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Environment, GameMaterial, ScenePlugin, Sky};
@@ -21,6 +21,10 @@ fn game() -> (App, RpcDispatcher) {
 
 /// A game with a sky material and a mesh material that it has not loaded yet.
 fn game_with_materials() -> (App, RpcDispatcher) {
+    game_with_reader(materials())
+}
+
+fn materials() -> MemoryReader {
     let reader = MemoryReader::default();
     for (path, kind) in [(SKY, "sky"), (STONE, "mesh")] {
         let file = json!({ "kind": kind, "shader": SHADER });
@@ -32,6 +36,10 @@ fn game_with_materials() -> (App, RpcDispatcher) {
             b"fn sky(input: SkyInput) -> vec3<f32> { return vec3<f32>(0.0); }".to_vec(),
         )
         .unwrap();
+    reader
+}
+
+fn game_with_reader(reader: impl FileReader) -> (App, RpcDispatcher) {
     let mut app = App::new();
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
@@ -263,6 +271,56 @@ fn the_state_of_the_engine_checks_the_kind_of_a_sky_material_when_it_loads() {
     .unwrap();
     let server = app.world.get_resource_mut::<AssetServer>().unwrap();
     server.complete_held().unwrap();
+
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    let sky_state = &state["environment"]["sky_state"];
+    assert_eq!(sky_state["state"], "failed", "{sky_state}");
+    assert!(
+        sky_state["error"]
+            .as_str()
+            .unwrap()
+            .starts_with(&format!("environment.sky: {STONE} is a mesh material.")),
+        "{sky_state}"
+    );
+}
+
+/// The files of `materials`, where an image never finishes its load.
+struct ImageThatLoads(MemoryReader);
+
+const STARS: &str = "assets/images/stars.png";
+
+impl FileReader for ImageThatLoads {
+    fn start(&mut self, path: &AssetPath) {
+        if path.to_string() != STARS {
+            self.0.start(path);
+        }
+    }
+
+    fn poll(&mut self) -> Vec<ReadResult> {
+        self.0.poll()
+    }
+}
+
+#[test]
+fn the_state_of_the_engine_checks_the_kind_of_a_sky_material_while_its_images_load() {
+    let (mut app, mut rpc) = game_with_reader(ImageThatLoads(materials()));
+    let patch = serde_json::from_value(json!({
+        "sky": { "material": STONE, "params": { "stars": STARS } }
+    }))
+    .unwrap();
+    phi_scene::apply_scene_command(
+        &mut app.world,
+        phi_scene::SceneCommand::SetEnvironment(patch),
+    )
+    .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server
+        .wait_ready(
+            &[AssetPath::new(STONE).unwrap()],
+            std::time::Duration::from_secs(5),
+        )
+        .unwrap();
 
     let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
 
