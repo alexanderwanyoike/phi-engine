@@ -133,6 +133,12 @@ fn a_particles_reset_drops_an_unknown_emitter_patch_and_clears_the_error() {
     })]);
     app.step_frames(1, STEP);
     let id = entities[0].to_u64();
+    let state = app
+        .world
+        .get_component::<ParticlesState>(entities[0])
+        .unwrap();
+    let error = state.error.as_deref().unwrap_or_default();
+    assert!(error.contains("has no emitter \"spark\""), "{error}");
     let reset = serde_json::from_value::<SceneCommand>(
         json!({ "type": "set_particles", "id": id, "reset": true }),
     )
