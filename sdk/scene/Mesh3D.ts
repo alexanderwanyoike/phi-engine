@@ -163,7 +163,10 @@ export class Mesh3D {
 
   private normalScaleValue = 1;
 
-  /** The scale of the X and Y of the normal map. A negative scale turns the bumps in. */
+  /**
+   * The scale of the X and Y of the normal map. The default is 1. A negative scale turns the
+   * bumps in.
+   */
   get normalScale(): number {
     return this.normalScaleValue;
   }
