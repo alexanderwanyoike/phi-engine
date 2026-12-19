@@ -1,13 +1,13 @@
 use phi_core::Vec3;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::effect_vector::read_vector;
 use super::field_checks::{at_least, between, field, Checked};
 use super::EffectFieldError;
 
 /// Where an emitter starts its particles. The scale of the entity scales the shape.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
-#[serde(from = "ShapeForm")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "ShapeForm", into = "ShapeForm")]
 pub enum EmissionShape {
     #[default]
     Point,
@@ -28,7 +28,7 @@ pub enum EmissionShape {
 }
 
 // serde ignores the other fields of a unit variant in a tagged enum, so `point` is a struct.
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum ShapeForm {
     Point {},
@@ -46,6 +46,18 @@ enum ShapeForm {
         radius: f32,
         thickness: f32,
     },
+}
+
+impl From<EmissionShape> for ShapeForm {
+    fn from(shape: EmissionShape) -> Self {
+        match shape {
+            EmissionShape::Point => Self::Point {},
+            EmissionShape::Sphere { radius } => Self::Sphere { radius },
+            EmissionShape::SphereSurface { radius } => Self::SphereSurface { radius },
+            EmissionShape::Box { extents } => Self::Box { extents },
+            EmissionShape::Ring { radius, thickness } => Self::Ring { radius, thickness },
+        }
+    }
 }
 
 impl From<ShapeForm> for EmissionShape {

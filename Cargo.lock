@@ -2819,6 +2819,7 @@ dependencies = [
  "phi_scene",
  "serde_json",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

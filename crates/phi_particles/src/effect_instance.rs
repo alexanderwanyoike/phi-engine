@@ -1,7 +1,11 @@
+use std::collections::BTreeMap;
+
 use glam::Affine3A;
+use phi_asset::Handle;
 use phi_core::{Color, Entity};
 use phi_scene::{
-    ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws, ParticleEffect, ParticlesState,
+    EmitterDesc, EmitterPatch, ParticleAction, ParticleDraw, ParticleDrawKind, ParticleDraws,
+    ParticleEffect, ParticlesState,
 };
 
 use crate::emitter_path::EmitterPath;
@@ -11,22 +15,72 @@ use crate::{EmitterState, ParticleRng};
 /// The live emitters of one entity with `Particles`.
 #[derive(Debug, Clone)]
 pub struct EffectInstance {
+    effect: Handle<ParticleEffect>,
+    seed: u32,
+    /// The values of the entity in `emitters`.
+    patches: BTreeMap<String, EmitterPatch>,
     emitters: Vec<EmitterState>,
     /// The pose at the last step, and `None` before the first step.
     pose: Option<EmitterPose>,
+    /// The first patch of the entity that the effect could not take.
+    error: Option<String>,
 }
 
 impl EffectInstance {
-    pub(crate) fn new(effect: &ParticleEffect, seed: u32) -> Self {
+    pub(crate) fn new(
+        effect: Handle<ParticleEffect>,
+        seed: u32,
+        patches: BTreeMap<String, EmitterPatch>,
+        (emitters, error): (Vec<EmitterDesc>, Option<String>),
+    ) -> Self {
         Self {
+            effect,
+            seed,
+            patches,
             emitters: (0_u32..)
-                .zip(effect.emitters())
+                .zip(emitters)
                 .map(|(index, desc)| {
-                    EmitterState::new(desc.clone(), ParticleRng::hash(seed.wrapping_add(index)))
+                    EmitterState::new(desc, ParticleRng::hash(seed.wrapping_add(index)))
                 })
                 .collect(),
             pose: None,
+            error,
         }
+    }
+
+    /// A new effect or a new seed starts the effect again. So does a reload that changes the
+    /// emitter names or their order, because the live emitters pair with the file by index.
+    pub(crate) fn plays(
+        &self,
+        effect: Handle<ParticleEffect>,
+        seed: u32,
+        loaded: Option<&ParticleEffect>,
+    ) -> bool {
+        let same_emitters = loaded.is_none_or(|loaded| {
+            self.emitters
+                .iter()
+                .map(|state| &state.desc().name)
+                .eq(loaded.emitters().iter().map(|desc| &desc.name))
+        });
+        self.effect == effect && self.seed == seed && same_emitters
+    }
+
+    pub(crate) fn patches(&self) -> &BTreeMap<String, EmitterPatch> {
+        &self.patches
+    }
+
+    /// Gives the emitters new values and keeps their live particles. `emitters` has the
+    /// emitters of the same effect, in the same order.
+    pub(crate) fn set_emitters(
+        &mut self,
+        patches: BTreeMap<String, EmitterPatch>,
+        (emitters, error): (Vec<EmitterDesc>, Option<String>),
+    ) {
+        for (state, desc) in self.emitters.iter_mut().zip(emitters) {
+            state.set_desc(desc);
+        }
+        self.patches = patches;
+        self.error = error;
     }
 
     pub fn emitters(&self) -> &[EmitterState] {
@@ -81,6 +135,7 @@ impl EffectInstance {
             playing,
             finished,
             emitters: self.emitters.iter().map(EmitterState::status).collect(),
+            error: self.error.clone(),
         }
     }
 

@@ -18,3 +18,9 @@ pub(crate) fn read_vector<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
         VectorForm::Two(x, y) => Vec3::new(x, y, 0.0),
     })
 }
+
+pub(crate) fn read_optional_vector<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec3>, D::Error> {
+    read_vector(deserializer).map(Some)
+}

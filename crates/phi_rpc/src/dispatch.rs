@@ -202,6 +202,12 @@ impl RpcDispatcher {
             "animation.state" => crate::animation::state(&app.world, params),
             "animation.set_layer" => crate::animation::set_layer(&mut app.world, params),
             "animation.stop" => crate::animation::stop(&mut app.world, params),
+            "particles.set" => crate::particles::set(&mut app.world, params),
+            "particles.clear" => crate::particles::clear(&mut app.world, params),
+            "particles.set_emitter" => crate::particles::set_emitter(&mut app.world, params),
+            "particles.burst" => crate::particles::burst(&mut app.world, params),
+            "particles.state" => crate::particles::state(&app.world, params),
+            "particles.effects" => crate::particle_effects::effects(&app.world),
             _ => self
                 .dispatch_validated(app, method, params)
                 .map_err(RpcErrorObject::server_error),

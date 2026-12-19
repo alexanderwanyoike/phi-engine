@@ -1,10 +1,10 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::field_checks::{at_least, between, field, Checked};
 use super::EffectFieldError;
 
 /// `count` particles at `time` seconds after the emitter starts.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParticleBurst {
     pub time: f32,

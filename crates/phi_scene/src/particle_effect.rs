@@ -4,6 +4,7 @@ mod effect_value;
 mod effect_vector;
 mod emission_shape;
 mod emitter_desc;
+mod emitter_patch;
 mod field_checks;
 mod key_sampler;
 mod life_value;
@@ -18,7 +19,10 @@ mod particle_range;
 mod particle_shape;
 mod particle_space;
 
+use std::collections::BTreeMap;
+
 use phi_asset::{AssetError, AssetPath, Handle};
+use phi_core::Color;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -27,6 +31,7 @@ use crate::Image;
 pub(crate) use effect_field_error::EffectFieldError;
 pub use emission_shape::EmissionShape;
 pub use emitter_desc::EmitterDesc;
+pub use emitter_patch::EmitterPatch;
 pub use life_value::LifeValue;
 pub use particle_blend::ParticleBlend;
 pub use particle_burst::ParticleBurst;
@@ -38,10 +43,15 @@ pub use particle_range::ParticleRange;
 pub use particle_shape::ParticleShape;
 pub use particle_space::ParticleSpace;
 
-use effect_value::EffectValue;
+pub(crate) use effect_value::read_effect;
 use field_checks::{field, item};
 
 const MAX_EMITTERS: usize = 16;
+
+/// Checks a colour as a gradient colour of an effect file.
+pub(crate) fn check_color(color: Color) -> Result<(), EffectFieldError> {
+    ParticleGradient::constant(color).check("")
+}
 
 /// A loaded `.vfx` file with the named emitters of one effect.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -53,8 +63,7 @@ pub struct ParticleEffect {
 impl ParticleEffect {
     /// Reads and validates an effect from its JSON value.
     pub(crate) fn from_json(value: &Value) -> Result<Self, EffectFieldError> {
-        let effect: Self = serde_path_to_error::deserialize(EffectValue(value))
-            .map_err(|error| error.inner().clone().at(error.path()))?;
+        let effect: Self = read_effect(value)?;
         effect.validate()?;
         Ok(effect)
     }
@@ -89,6 +98,33 @@ impl ParticleEffect {
 
     pub fn emitters(&self) -> &[EmitterDesc] {
         &self.emitters
+    }
+
+    /// The emitters with the patches of an entity, by emitter name. A patch that makes a bad
+    /// emitter is not used, and the first one gives the error.
+    pub(crate) fn patched_emitters(
+        &self,
+        patches: &BTreeMap<String, EmitterPatch>,
+    ) -> (Vec<EmitterDesc>, Option<EffectFieldError>) {
+        let mut error = None;
+        let emitters = self
+            .emitters
+            .iter()
+            .map(|emitter| {
+                let Some(patch) = patches.get(&emitter.name) else {
+                    return emitter.clone();
+                };
+                let patched = patch.apply(emitter);
+                match patched.check(&field("particles.emitters", &emitter.name)) {
+                    Ok(()) => patched,
+                    Err(bad) => {
+                        error.get_or_insert(bad);
+                        emitter.clone()
+                    }
+                }
+            })
+            .collect();
+        (emitters, error)
     }
 
     pub(crate) fn link_images(
