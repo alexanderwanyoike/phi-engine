@@ -434,3 +434,34 @@ fn saving_an_effect_with_a_new_emitter_updates_its_emitter_names() {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[test]
+fn saving_a_material_with_a_new_kind_updates_its_material_kind() {
+    let project = project("material_kinds");
+    fs::create_dir_all(project.join("assets/materials")).unwrap();
+    let file = project.join("assets/materials/storm-sky.mat");
+    let material = |kind: &str| {
+        serde_json::json!({ "kind": kind, "shader": "assets/shaders/storm-sky.wesl" }).to_string()
+    };
+    fs::write(&file, material("mesh")).unwrap();
+    let mut app = start(&project);
+    let text = names(&project);
+    assert!(
+        text.contains(r#""assets/materials/storm-sky.mat": "mesh";"#),
+        "{text}"
+    );
+    fs::write(&file, material("sky")).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.step_frames(1, FRAME);
+        let text = names(&project);
+        if text.contains(r#""assets/materials/storm-sky.mat": "sky";"#) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the new material kind is missing from {text}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
