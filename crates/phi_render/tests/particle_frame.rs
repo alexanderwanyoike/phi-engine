@@ -24,6 +24,7 @@ fn draws(entity: Entity) -> ParticleDraws {
             quad: ParticleQuadKind::Billboard,
             flipbook: None,
             emissive: 2.0,
+            soft_distance: 0.0,
             instances: 0..1,
         }],
         instances: vec![ParticleInstance {
@@ -119,6 +120,7 @@ fn the_extract_sorts_alpha_3d_draws_far_to_near_and_keeps_the_order_of_other_dra
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive: 1.0,
+        soft_distance: 0.0,
         instances: start..start + 4,
     };
     let in_3d = ParticlePlace::ThreeD { centre: Vec3::ZERO };
@@ -178,6 +180,7 @@ fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive: 1.0,
+        soft_distance: 0.0,
         instances: 0..64,
     }];
     app.world
@@ -220,6 +223,7 @@ fn the_extract_keeps_the_point_order_of_an_alpha_3d_ribbon() {
         quad: ParticleQuadKind::Ribbon,
         flipbook: None,
         emissive: 1.0,
+        soft_distance: 0.0,
         instances: 0..4,
     }];
     let instances = xs

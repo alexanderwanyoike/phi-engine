@@ -375,6 +375,12 @@ impl AoPass {
             .then_some((&targets.depth, &targets.normals))
     }
 
+    /// The depth of the opaque meshes from the prepass of this frame, when the prepass runs.
+    pub(crate) fn depth_view(&self) -> Option<&wgpu::TextureView> {
+        let targets = self.targets.as_ref()?;
+        (self.active || self.screen_reads).then_some(&targets.depth)
+    }
+
     pub(crate) fn prepass_pipeline(&self, cull: MeshCull, skinned: bool) -> &wgpu::RenderPipeline {
         &self.prepass[usize::from(skinned)][cull as usize]
     }

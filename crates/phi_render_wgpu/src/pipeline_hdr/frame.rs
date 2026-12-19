@@ -52,6 +52,11 @@ impl HdrPipeline {
         };
         #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
         let (has_effects, sample_depth, prepass) = (false, false, false);
+        // The key is a loaded soft effect, not a visible soft draw, so the depth targets stay
+        // when soft emitters go on or off the screen.
+        let soft_depth =
+            self.target_config.level == RenderLevel::Full && frame.particles.soft_effects;
+        let prepass = prepass || soft_depth;
         if let Some(ao) = &mut self.pass_3d.ao {
             ao.screen_reads = prepass;
         }
@@ -144,7 +149,7 @@ impl HdrPipeline {
         };
         let particles = self
             .particles
-            .prepare(device, queue, frame, &mut textures)?;
+            .prepare(device, queue, frame, &mut textures, soft_depth)?;
         let sprites = self
             .sprites
             .prepare(device, queue, frame, &mut textures, &particles)?;
@@ -175,6 +180,9 @@ impl HdrPipeline {
             .map(|views| views.main.as_slice());
         self.particles
             .bind_texture_views(device, &self.pass_3d, &particles);
+        let depth = self.pass_3d.ao.as_ref().and_then(|ao| ao.depth_view());
+        self.particles
+            .bind_soft_depth(device, depth.filter(|_| soft_depth));
         if let Some(views) = &prepared {
             self.pass_3d.draw_shadow(&mut encoder, &views.main);
             self.pass_3d.update_sky_light(&mut encoder);

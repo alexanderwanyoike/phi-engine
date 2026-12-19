@@ -20,6 +20,7 @@ fn particles(entity: Entity, z: f32) -> ParticleBatchDraw {
         depth: z,
         entity,
         ribbon: false,
+        soft_distance: 0.0,
     }
 }
 

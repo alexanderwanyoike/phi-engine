@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 
 use phi_core::Entity;
-use phi_render::{FrameDesc, Msaa};
+use phi_render::{FrameDesc, Msaa, RenderLevel};
 use phi_scene::{ParticleInstance, ParticleLook};
 use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
 use crate::particle_batch::{ParticleBatch, DRAW_STRIDE};
-use crate::particle_draw_group::{draw_group, draw_layout, uniform_entry};
+use crate::particle_draw_group::{draw_group, draw_layout, uniform_entry, DepthInputs};
 use crate::particle_pipelines::{BlendPipelines, PipelineShader};
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::prepared_particles::PreparedParticles;
@@ -35,8 +35,18 @@ pub(crate) struct ParticlePass {
     white: wgpu::BindGroup,
     draw_layout: wgpu::BindGroupLayout,
     draw_buffer: wgpu::Buffer,
+    /// The draw uniforms with the 1 by 1 depth texture, for the draws with no soft edges.
     draw_group: wgpu::BindGroup,
+    /// The draw uniforms with the depth of the opaque scene, for the main 3D draws.
+    soft: Option<SoftDepth>,
+    depth_inputs: DepthInputs,
     instances: wgpu::Buffer,
+}
+
+/// The depth view that the soft group binds, and the group.
+struct SoftDepth {
+    view: wgpu::TextureView,
+    group: wgpu::BindGroup,
 }
 
 /// The buffer and layouts that the particle pipelines bind.
@@ -70,7 +80,9 @@ impl ParticlePass {
             entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT, false)],
         });
         let view = view_group(device, &view_layout, scene);
-        let draw_layout = draw_layout(device);
+        let full = shaders.level == RenderLevel::Full;
+        let draw_layout = draw_layout(device, full);
+        let depth_inputs = DepthInputs::new(device, full);
         let images = Texture2DBindings::new(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_particle_layout"),
@@ -137,7 +149,14 @@ impl ParticlePass {
             texture_views: HashMap::new(),
             white: white_group(device, queue, &images.layout),
             images,
-            draw_group: draw_group(device, &draw_layout, &draw_buffer),
+            draw_group: draw_group(
+                device,
+                &draw_layout,
+                &draw_buffer,
+                depth_inputs.bindings(&depth_inputs.empty),
+            ),
+            soft: None,
+            depth_inputs,
             draw_layout,
             draw_buffer,
             instances: instance_buffer(device, 1),
@@ -150,8 +169,9 @@ impl ParticlePass {
         queue: &wgpu::Queue,
         frame: &FrameDesc,
         textures: &mut FrameTextures<'_>,
+        soft_depth: bool,
     ) -> Result<PreparedParticles, RenderError> {
-        let prepared = PreparedParticles::new(frame);
+        let prepared = PreparedParticles::new(frame, soft_depth);
         if prepared.is_empty() {
             return Ok(prepared);
         }
@@ -199,6 +219,32 @@ impl ParticlePass {
         }
     }
 
+    /// Binds the depth of the opaque scene for the soft edges of the main 3D draws, or no depth.
+    /// Call it after `prepare`, which can make a new uniform buffer.
+    pub(crate) fn bind_soft_depth(
+        &mut self,
+        device: &wgpu::Device,
+        depth: Option<&wgpu::TextureView>,
+    ) {
+        let Some(depth) = depth else {
+            self.soft = None;
+            return;
+        };
+        if self.soft.as_ref().is_some_and(|soft| soft.view == *depth) {
+            return;
+        }
+        let group = draw_group(
+            device,
+            &self.draw_layout,
+            &self.draw_buffer,
+            self.depth_inputs.bindings(depth),
+        );
+        self.soft = Some(SoftDepth {
+            view: depth.clone(),
+            group,
+        });
+    }
+
     /// Draws the given draws of the main batch, and tells if the range has a draw.
     pub(crate) fn draw(
         &self,
@@ -212,6 +258,10 @@ impl ParticlePass {
             group: &self.view,
             pipelines: &self.pipelines,
             samples,
+            draws: self
+                .soft
+                .as_ref()
+                .map_or(&self.draw_group, |soft| &soft.group),
         };
         self.draw_view(rpass, view, batch, draws, forward)
     }
@@ -233,6 +283,7 @@ impl ParticlePass {
             group,
             pipelines: self.texture_pipelines.as_ref().unwrap_or(&self.pipelines),
             samples: Msaa::Off,
+            draws: &self.draw_group,
         };
         self.draw_view(rpass, view, batch, draws, forward)
     }
@@ -252,6 +303,7 @@ impl ParticlePass {
             group: camera,
             pipelines: &self.pipelines_2d,
             samples,
+            draws: &self.draw_group,
         };
         self.draw_view(rpass, view, batch, draws, forward)
     }
@@ -273,6 +325,7 @@ impl ParticlePass {
                 .as_ref()
                 .unwrap_or(&self.pipelines_2d),
             samples: Msaa::Off,
+            draws: &self.draw_group,
         };
         self.draw_view(rpass, view, batch, draws, forward)
     }
@@ -321,7 +374,7 @@ impl ParticlePass {
             let pipeline = view.pipelines.get(draw.blend, draw.ribbon);
             rpass.set_pipeline(pipeline.for_samples(view.samples));
             rpass.set_bind_group(2, image, &[]);
-            rpass.set_bind_group(3, &self.draw_group, &[offset]);
+            rpass.set_bind_group(3, view.draws, &[offset]);
             rpass.draw(0..6, instances);
         }
         true
@@ -350,17 +403,22 @@ impl ParticlePass {
         let needed = bytes.len() / DRAW_STRIDE;
         if needed > slots {
             self.draw_buffer = draw_buffer(device, needed.next_power_of_two());
-            self.draw_group = draw_group(device, &self.draw_layout, &self.draw_buffer);
+            let empty = self.depth_inputs.bindings(&self.depth_inputs.empty);
+            self.draw_group = draw_group(device, &self.draw_layout, &self.draw_buffer, empty);
+            // The soft group binds the old buffer, so `bind_soft_depth` makes it again.
+            self.soft = None;
         }
         queue.write_buffer(&self.draw_buffer, 0, bytes);
     }
 }
 
-/// The view group, pipelines and sample count of the view that a draw goes into.
+/// The view group, pipelines and sample count of the view that a draw goes into, and its
+/// group 3 for the draw uniforms.
 struct ViewTarget<'a> {
     group: &'a wgpu::BindGroup,
     pipelines: &'a BlendPipelines,
     samples: Msaa,
+    draws: &'a wgpu::BindGroup,
 }
 
 fn view_group(

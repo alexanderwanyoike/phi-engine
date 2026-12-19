@@ -175,6 +175,7 @@ impl EffectInstance {
                     .filter(|_| desc.draw != ParticleDrawKind::Ribbon)
                     .map(|flipbook| [flipbook.columns, flipbook.rows]),
                 emissive: desc.emissive,
+                soft_distance: desc.soft_distance,
                 instances: start..instance_index(&draws.instances),
             });
         }

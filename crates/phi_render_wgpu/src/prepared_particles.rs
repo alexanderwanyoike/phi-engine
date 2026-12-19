@@ -24,9 +24,16 @@ pub(crate) struct PreparedParticles {
 }
 
 impl PreparedParticles {
-    pub(crate) fn new(frame: &FrameDesc) -> Self {
+    /// `soft_depth` is true when the main view has the depth of its opaque scene for soft
+    /// edges. Texture views have hard edges.
+    pub(crate) fn new(frame: &FrameDesc, soft_depth: bool) -> Self {
+        let main = ParticleBatch::new(&frame.particles, &frame.camera_3d);
         let mut prepared = Self {
-            main: ParticleBatch::new(&frame.particles, &frame.camera_3d),
+            main: if soft_depth {
+                main.with_soft_depth(&frame.camera_3d)
+            } else {
+                main
+            },
             main_2d: ParticleBatch::new_2d(&frame.particles, frame.camera_2d.layer_mask),
             textures: HashMap::new(),
             textures_2d: HashMap::new(),

@@ -27,6 +27,9 @@ pub(crate) struct ParticleDrawUniform {
     /// The X and Y axes of a flat draw, in world space.
     flat_x: [f32; 4],
     flat_y: [f32; 4],
+    /// The `soft_distance` of the draw and the near and far planes of the camera. A distance
+    /// of 0 gives hard edges.
+    soft: [f32; 4],
 }
 
 /// One instanced draw over the instances of one emitter.
@@ -41,6 +44,7 @@ pub(crate) struct ParticleBatchDraw {
     pub(crate) entity: Entity,
     /// A ribbon joins its instances in order, one segment for each pair of points.
     pub(crate) ribbon: bool,
+    pub(crate) soft_distance: f32,
 }
 
 /// The particle draws of one view, with their uniforms in the same order. 3D draws go far to
@@ -81,6 +85,7 @@ impl ParticleBatch {
                 depth,
                 entity: draw.entity,
                 ribbon: draw.quad == ParticleQuadKind::Ribbon,
+                soft_distance: draw.soft_distance,
             });
             batch.uniforms.push(ParticleDrawUniform {
                 emissive: draw.emissive,
@@ -95,9 +100,18 @@ impl ParticleBatch {
                 _pad: [0; 3],
                 flat_x: flat_x.extend(0.0).to_array(),
                 flat_y: flat_y.extend(0.0).to_array(),
+                soft: [0.0; 4],
             });
         }
         batch
+    }
+
+    /// Gives the soft draws their fade, for a view with the depth of its opaque scene.
+    pub(crate) fn with_soft_depth(mut self, camera: &Camera3DDesc) -> Self {
+        for (draw, uniform) in self.draws.iter().zip(&mut self.uniforms) {
+            uniform.soft = [draw.soft_distance, camera.near, camera.far, 0.0];
+        }
+        self
     }
 
     /// The draws of a texture view. The extract sorts alpha particles for the main camera, so

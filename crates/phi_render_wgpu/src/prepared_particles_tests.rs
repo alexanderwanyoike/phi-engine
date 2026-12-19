@@ -41,6 +41,7 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive,
+        soft_distance: 0.0,
         instances,
     };
     let mut frame = FrameDesc::extract(&World::new());
@@ -72,7 +73,7 @@ fn each_texture_view_has_its_own_slots_and_alpha_copies() {
         ),
     ];
 
-    let prepared = PreparedParticles::new(&frame);
+    let prepared = PreparedParticles::new(&frame, false);
     let (a, b) = (
         &prepared.textures[&Entity::from_u64(10)],
         &prepared.textures[&Entity::from_u64(11)],
@@ -107,6 +108,7 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         quad: ParticleQuadKind::Billboard,
         flipbook: None,
         emissive,
+        soft_distance: 0.0,
         instances,
     };
     let mut frame = FrameDesc::extract(&World::new());
@@ -130,7 +132,7 @@ fn an_entity_with_a_3d_and_a_2d_texture_camera_keeps_both_batches() {
         },
     ];
 
-    let prepared = PreparedParticles::new(&frame);
+    let prepared = PreparedParticles::new(&frame, false);
     let view_3d = &prepared.textures[&Entity::from_u64(both)];
     assert_eq!(view_3d.draws.len(), 1);
     assert_eq!(view_3d.draws[0].instances, 0..2);
