@@ -5,21 +5,19 @@ use phi_core::{Name, Quat, Transform3D, Vec3};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::Camera3D;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::{glb, material_maps, model_world, HEIGHT, WIDTH};
 
-fn textured_skin() -> Vec<u8> {
+/// The skinned strip with UV0 across its width and one material, whose maps use this image.
+fn skin_with_image(material: Value, pixels: [u8; 8]) -> Vec<u8> {
     let (mut root, mut bin) = skinned_mesh::skinned_mesh();
     let uv_bytes = (0..6).flat_map(|row| {
         let v = row as f32 / 5.0;
         [0.0_f32, v, 1.0, v]
     });
     let uv_view = material_maps::view(&mut bin, uv_bytes.flat_map(f32::to_le_bytes));
-    let image_view = material_maps::view(
-        &mut bin,
-        material_maps::png([255, 0, 0, 255, 0, 255, 0, 255]),
-    );
+    let image_view = material_maps::view(&mut bin, material_maps::png(pixels));
     let views = root["bufferViews"].as_array_mut().unwrap();
     let index = views.len();
     views.extend([uv_view, image_view]);
@@ -29,18 +27,25 @@ fn textured_skin() -> Vec<u8> {
     let primitive = &mut root["meshes"][0]["primitives"][0];
     primitive["attributes"]["TEXCOORD_0"] = json!(uv);
     primitive["material"] = json!(0);
-    root["materials"] = json!([{
-        "pbrMetallicRoughness": {
-            "baseColorTexture": {"index":0},
-            "metallicFactor": 0,
-            "roughnessFactor": 1
-        }
-    }]);
+    root["materials"] = json!([material]);
     root["images"] = json!([{"bufferView":index+1,"mimeType":"image/png"}]);
     root["samplers"] = json!([{"wrapS":33071,"wrapT":33071,"magFilter":9728,"minFilter":9728}]);
     root["textures"] = json!([{"source":0,"sampler":0}]);
     root["buffers"][0]["byteLength"] = json!(bin.len());
     glb::glb(root, bin)
+}
+
+fn textured_skin() -> Vec<u8> {
+    skin_with_image(
+        json!({
+            "pbrMetallicRoughness": {
+                "baseColorTexture": {"index":0},
+                "metallicFactor": 0,
+                "roughnessFactor": 1
+            }
+        }),
+        [255, 0, 0, 255, 0, 255, 0, 255],
+    )
 }
 
 fn assert_colours(pixels: &[u8], level: RenderLevel) {
