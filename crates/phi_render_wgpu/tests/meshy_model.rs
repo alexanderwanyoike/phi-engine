@@ -123,3 +123,32 @@ fn the_meshy_model_draws_on_full_standard_and_basic() {
         }
     }
 }
+
+/// The `grooves` points of `tests/web/meshyModel.spec.ts`, which compares them with the desktop
+/// captures of the web fixture at this size.
+const WEB_GROOVES: [(f32, f32); 3] = [(0.709, 0.565), (0.322, 0.32), (0.284, 0.43)];
+const WEB_WIDTH: u32 = 640;
+const WEB_HEIGHT: u32 = 400;
+
+#[test]
+fn the_normal_map_changes_each_web_groove_point_on_full_and_standard() {
+    let with_map = frame();
+    let mut without_map = with_map.clone();
+    without_map.meshes[0].material.normal_texture = None;
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer =
+            HeadlessRenderer::new_with_level(WEB_WIDTH, WEB_HEIGHT, Some(level)).unwrap();
+        let mapped = renderer.render_to_rgba8(&with_map, None).unwrap();
+        let smooth = renderer.render_to_rgba8(&without_map, None).unwrap();
+        for (u, v) in WEB_GROOVES {
+            let offset = (((v * WEB_HEIGHT as f32) as u32 * WEB_WIDTH
+                + (u * WEB_WIDTH as f32) as u32)
+                * 4) as usize;
+            let change = difference(&mapped[offset..], &smooth[offset..]);
+            assert!(
+                change > 90,
+                "{level:?}: the normal map changes ({u}, {v}) by only {change}"
+            );
+        }
+    }
+}

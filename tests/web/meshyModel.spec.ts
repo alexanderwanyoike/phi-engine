@@ -102,8 +102,9 @@ test('Chrome captures the Meshy-sized model from the packaged GLB', async ({ pag
 });
 
 /**
- * Points on the ring where the grooves of the normal map change the desktop capture by more than
- * 90: two on the dark side of a groove and one on its lit side.
+ * Points on the ring where the grooves of the normal map change the desktop Standard and Full
+ * captures by more than 90. Two are on the dark side of a groove and one is on its lit side. The
+ * `phi_render_wgpu` test `meshy_model.rs` checks these points against a capture with no map.
  */
 const grooves: Point[] = [
   [0.709, 0.565],
