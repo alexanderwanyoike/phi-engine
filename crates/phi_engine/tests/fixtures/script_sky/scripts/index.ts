@@ -2,6 +2,8 @@ import { Color, Vector2, Vector3 } from 'phi-engine/math';
 import { Environment } from 'phi-engine/render';
 import { Component, registerComponents } from 'phi-engine/scene';
 
+import { SkyErrors } from './sky-errors';
+
 /** Opens a rift: the storm sky comes in on the first step, and the gradient comes back on the next. */
 class RiftSky extends Component {
   private steps = 0;
@@ -29,4 +31,4 @@ class RiftSky extends Component {
   }
 }
 
-registerComponents({ RiftSky });
+registerComponents({ RiftSky, SkyErrors });

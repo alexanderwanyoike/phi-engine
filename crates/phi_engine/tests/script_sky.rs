@@ -85,3 +85,13 @@ fn a_script_changes_the_sky_and_engine_state_gives_the_new_sky() {
     assert_eq!(script_error(&app), None);
     assert_eq!(environment(&mut app)["sky"], json!("gradient"));
 }
+
+#[test]
+fn a_bad_sky_throws_at_the_call_and_changes_nothing() {
+    let mut app = start("SkyErrors");
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    let state = environment(&mut app);
+    assert_eq!(state["sky"], json!("gradient"));
+    assert_eq!(state["sky_light_intensity"], json!(0.0));
+}
