@@ -18,6 +18,7 @@ pub struct GameMaterialLoader;
 enum KindField {
     Mesh,
     Screen,
+    Sky,
 }
 
 #[derive(Deserialize)]
@@ -70,6 +71,7 @@ fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, Ass
             return Err(error("only a mesh material can set passes".into()))
         }
         KindField::Screen => MaterialKind::Screen(fields.stage.unwrap_or_default()),
+        KindField::Sky => MaterialKind::Sky,
     };
     let shader_path = |name: &str| {
         let shader = AssetPath::new(name).map_err(|cause| error(cause.to_string()))?;
