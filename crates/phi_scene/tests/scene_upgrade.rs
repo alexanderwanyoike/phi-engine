@@ -436,3 +436,21 @@ fn a_version_22_2d_texture_camera_with_a_clear_colour_is_an_unknown_field() {
         );
     }
 }
+
+#[test]
+fn export_writes_the_main_2d_background_of_a_version_21_scene_in_clear() {
+    let scene: SceneDocument = serde_json::from_str(&format!(
+        r#"{{ "version": 21, "camera2d": {{ "position": [0.0, 0.0], "half_height": 8.0, "clear_color": {CLEAR} }} }}"#
+    ))
+    .unwrap();
+    let mut world = phi_core::World::new();
+    phi_scene::load_scene_into_world(&mut world, &scene).unwrap();
+
+    let exported = serde_json::to_value(phi_scene::export_scene(&world).unwrap()).unwrap();
+
+    assert_eq!(
+        exported["camera2d"]["clear"],
+        serde_json::json!({ "color": serde_json::from_str::<serde_json::Value>(CLEAR).unwrap() })
+    );
+    assert!(exported["camera2d"].get("clear_color").is_none());
+}
