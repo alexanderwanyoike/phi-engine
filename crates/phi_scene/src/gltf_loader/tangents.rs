@@ -40,7 +40,12 @@ impl Geometry for Primitive<'_> {
     }
 
     fn set_tangent(&mut self, tangent: Option<TangentSpace>, face: usize, vert: usize) {
-        self.corners[face * 3 + vert] = tangent.map(|space| space.tangent_encoded());
+        // MikkTSpace gives a bitangent toward larger v. glTF puts the UV origin at the top left
+        // and its bitangent toward smaller v, as a Blender glTF export shows, so w changes sign.
+        self.corners[face * 3 + vert] = tangent.map(|space| {
+            let [x, y, z, w] = space.tangent_encoded();
+            [x, y, z, -w]
+        });
     }
 }
 
