@@ -489,7 +489,11 @@ impl RpcDispatcher {
                     .get("dt")
                     .and_then(|v| v.as_f64())
                     .unwrap_or(1.0 / 60.0) as f32;
-                app.step_frames(count, dt);
+                phi_asset::step_frames_after_held_loads(app, count, dt).map_err(|error| {
+                    format!(
+                        "playtest.step waits for the held asset loads before each frame: {error}"
+                    )
+                })?;
                 let time = app
                     .world
                     .get_resource::<Time>()
