@@ -7,7 +7,7 @@ use phi_scene::{
 
 fn set_environment(world: &mut World, patch: EnvironmentPatch) -> Environment {
     match apply_scene_command(world, SceneCommand::SetEnvironment(patch)).unwrap() {
-        SceneCommandResult::EnvironmentUpdated(environment) => environment,
+        SceneCommandResult::EnvironmentUpdated(environment) => environment.lighting,
         other => panic!("expected EnvironmentUpdated, got {other:?}"),
     }
 }
