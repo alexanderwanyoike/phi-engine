@@ -1,7 +1,8 @@
 use crate::mesh_store::MeshStore;
 use bytemuck::{Pod, Zeroable};
 use phi_render::{
-    FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc, MAX_FRAME_LIGHTS,
+    Camera2DDesc, FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc,
+    MAX_FRAME_LIGHTS,
 };
 
 use crate::ambient_occlusion::AoPass;
@@ -138,7 +139,53 @@ impl Pass3D {
                 .any(|view| view.entity == entity && matches!(view.camera, ViewCamera::ThreeD(_)))
         };
         self.views.retain(|entity, _| live(*entity));
-        self.sky.retain_views(live);
+        self.sky.retain_views(|entity| {
+            views.iter().any(|view| {
+                view.entity == entity
+                    && match &view.camera {
+                        ViewCamera::ThreeD(camera) => camera.clear == CameraClear::Sky,
+                        ViewCamera::TwoD(camera) => camera.clear == CameraClear::Sky,
+                    }
+            })
+        });
+    }
+
+    /// Writes the sky of the main views and prepares the game sky. Call it before `prepare`
+    /// and before a 2D view draws its sky.
+    pub(crate) fn prepare_sky(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        size: (u32, u32),
+        textures: &mut FrameTextures<'_>,
+    ) {
+        let aspect = size.0 as f32 / size.1 as f32;
+        self.sky.prepare(device, queue, frame, aspect, textures);
+    }
+
+    /// Writes the sky of a 2D texture view that clears to the sky.
+    pub(crate) fn prepare_sky_2d(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        entity: Entity,
+        camera: (&Camera2DDesc, f32),
+        frame: &FrameDesc,
+    ) {
+        self.sky
+            .prepare_view_2d(device, queue, entity, camera, frame);
+    }
+
+    /// Draws the sky of a 2D view. `depth` tells if the pass has a depth target.
+    pub(crate) fn draw_sky_2d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        samples: (Msaa, bool),
+        target: SkyViewTarget,
+        forward: Option<&wgpu::BindGroup>,
+    ) {
+        self.sky.draw(rpass, samples, target, forward);
     }
 
     pub(crate) fn prepare(
@@ -156,8 +203,6 @@ impl Pass3D {
         let cam = &frame.camera_3d;
         let sun = &frame.sun;
         let environment = &frame.environment;
-
-        self.sky.prepare(device, queue, frame, aspect, textures);
 
         let projection = cam.projection(aspect);
         let view = projection.view;
@@ -441,7 +486,8 @@ impl Pass3D {
         view: ViewDraw<'_>,
     ) {
         if let Some(target) = view.sky {
-            self.sky.draw(rpass, view.samples, target, view.forward);
+            self.sky
+                .draw(rpass, (view.samples, true), target, view.forward);
         }
         let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {
             if let Some(bg) = view.forward {

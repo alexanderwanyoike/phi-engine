@@ -1,11 +1,39 @@
 use super::{SkyTargets, SkyViewTarget};
 use crate::{pass_3d::DEPTH_FORMAT, sampled_pipeline::SampledPipeline};
 
-/// The pipelines of one sky shader: one for the scene target, and one for the texture views
-/// when their format is not the scene format.
+/// The pipelines of one sky shader for the scene target, and for the texture views when their
+/// format is not the scene format. Each target has one pipeline for a pass with a depth target
+/// and one for a 2D pass with none.
 pub(super) struct SkyPipelines {
-    scene: SampledPipeline,
-    texture: Option<SampledPipeline>,
+    scene: TargetPipelines,
+    texture: Option<TargetPipelines>,
+}
+
+struct TargetPipelines {
+    depth: SampledPipeline,
+    flat: SampledPipeline,
+}
+
+impl TargetPipelines {
+    fn new(
+        device: &wgpu::Device,
+        module: &wgpu::ShaderModule,
+        layout: &wgpu::PipelineLayout,
+        format: wgpu::TextureFormat,
+        msaa4_available: bool,
+    ) -> Self {
+        let depth = Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        });
+        Self {
+            depth: pipeline(device, module, layout, format, depth, msaa4_available),
+            flat: pipeline(device, module, layout, format, None, msaa4_available),
+        }
+    }
 }
 
 impl SkyPipelines {
@@ -16,7 +44,7 @@ impl SkyPipelines {
         targets: SkyTargets,
     ) -> Self {
         Self {
-            scene: pipeline(
+            scene: TargetPipelines::new(
                 device,
                 module,
                 layout,
@@ -25,24 +53,31 @@ impl SkyPipelines {
             ),
             texture: targets
                 .texture
-                .map(|format| pipeline(device, module, layout, format, false)),
+                .map(|format| TargetPipelines::new(device, module, layout, format, false)),
         }
     }
 
-    pub(super) fn for_target(&self, target: SkyViewTarget) -> &SampledPipeline {
-        match target {
-            SkyViewTarget::Scene => &self.scene,
+    /// The pipeline for the target of the view, for a pass with a depth target when `depth`.
+    pub(super) fn for_target(&self, target: SkyViewTarget, depth: bool) -> &SampledPipeline {
+        let pipelines = match target {
+            SkyViewTarget::Scene | SkyViewTarget::Scene2D => &self.scene,
             SkyViewTarget::Texture(_) => self.texture.as_ref().unwrap_or(&self.scene),
+        };
+        if depth {
+            &pipelines.depth
+        } else {
+            &pipelines.flat
         }
     }
 }
 
-/// A sky pipeline that draws behind the meshes of a view.
-pub(super) fn pipeline(
+/// A sky pipeline that draws behind the meshes or the sprites of a view.
+fn pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
+    depth_stencil: Option<wgpu::DepthStencilState>,
     msaa4_available: bool,
 ) -> SampledPipeline {
     SampledPipeline::new(
@@ -67,13 +102,7 @@ pub(super) fn pipeline(
                 compilation_options: Default::default(),
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
+            depth_stencil,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,

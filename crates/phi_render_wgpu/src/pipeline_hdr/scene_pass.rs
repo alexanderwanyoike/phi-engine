@@ -1,6 +1,7 @@
 use phi_render::FrameDesc;
+use phi_scene::CameraClear;
 
-use crate::prepared_particles::PreparedParticles;
+use crate::{prepared_particles::PreparedParticles, sky_pass::SkyViewTarget};
 
 use super::{HdrPipeline, MeshDrawRange, ParticleBatch, SpriteBatch};
 
@@ -35,6 +36,7 @@ impl HdrPipeline {
     pub(super) fn render_standard_scene(
         &self,
         encoder: &mut wgpu::CommandEncoder,
+        frame: &FrameDesc,
         scene_view: &wgpu::TextureView,
         draw_ranges: Option<&[MeshDrawRange]>,
         particles: &PreparedParticles,
@@ -49,6 +51,13 @@ impl HdrPipeline {
                 &mut rpass,
                 draw_ranges,
                 &particles.main,
+                Some(&self.tonemap_bindings.group),
+            );
+        } else if frame.camera_2d.clear == CameraClear::Sky {
+            self.pass_3d.draw_sky_2d(
+                &mut rpass,
+                (self.attachments.samples, true),
+                SkyViewTarget::Scene2D,
                 Some(&self.tonemap_bindings.group),
             );
         } else {
@@ -131,16 +140,15 @@ impl HdrPipeline {
 
         // Stage 1B: Instanced Analytical SDF/Sprite Pass (blends over 3D if both active)
         if !has_3d || !sprites.is_empty() {
-            let load_op = if has_3d {
-                wgpu::LoadOp::Load
-            } else {
-                let clear = frame.camera_2d.clear_color();
-                wgpu::LoadOp::Clear(wgpu::Color {
+            let load_op = match frame.camera_2d.clear {
+                _ if has_3d => wgpu::LoadOp::Load,
+                CameraClear::Sky => wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                CameraClear::Color(clear) => wgpu::LoadOp::Clear(wgpu::Color {
                     r: clear.r as f64,
                     g: clear.g as f64,
                     b: clear.b as f64,
                     a: 1.0,
-                })
+                }),
             };
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("phi_hdr_2d_pass"),
@@ -150,6 +158,14 @@ impl HdrPipeline {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+            if !has_3d && frame.camera_2d.clear == CameraClear::Sky {
+                self.pass_3d.draw_sky_2d(
+                    &mut rpass,
+                    (self.attachments.samples, false),
+                    SkyViewTarget::Scene2D,
+                    None,
+                );
+            }
 
             self.draw_2d(&mut rpass, sprites, &particles.main_2d);
         }

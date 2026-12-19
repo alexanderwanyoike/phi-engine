@@ -1,4 +1,5 @@
 use phi_render::{Camera2DDesc, FrameDesc, Msaa, RenderLevel, ViewCamera, BLOOM_FILTER_RADIUS};
+use phi_scene::CameraClear;
 use phi_ui::UiFonts;
 
 use crate::{
@@ -174,15 +175,34 @@ impl HdrPipeline {
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
         let main_3d =
             !frame.meshes.is_empty() || !particles.main.is_empty() || !particles.soft.is_empty();
+        let sky_2d = !main_3d && frame.camera_2d.clear == CameraClear::Sky;
+        let sky_2d_views = frame.views.iter().any(|view| {
+            matches!(view.camera, ViewCamera::TwoD(camera) if camera.clear == CameraClear::Sky)
+        });
+        let size = (self.targets.width, self.targets.height);
+        if main_3d || has_3d_view || prepass || sky_2d || sky_2d_views {
+            self.pass_3d
+                .prepare_sky(device, queue, frame, size, &mut textures);
+        }
+        for view in &frame.views {
+            if let ViewCamera::TwoD(camera) = &view.camera {
+                if camera.clear == CameraClear::Sky {
+                    let (width, height) = self.render_textures.get(view.target)?.size();
+                    let aspect = width as f32 / height as f32;
+                    self.pass_3d.prepare_sky_2d(
+                        device,
+                        queue,
+                        view.entity,
+                        (camera, aspect),
+                        frame,
+                    );
+                }
+            }
+        }
         let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
-                self.pass_3d.prepare(
-                    device,
-                    queue,
-                    frame,
-                    (self.targets.width, self.targets.height),
-                    &mut textures,
-                )
+                self.pass_3d
+                    .prepare(device, queue, frame, size, &mut textures)
             })
             .transpose()?;
         let draw_ranges = prepared
@@ -218,6 +238,7 @@ impl HdrPipeline {
         if standard {
             self.render_standard_scene(
                 &mut encoder,
+                frame,
                 scene_view,
                 draw_ranges,
                 &particles,
