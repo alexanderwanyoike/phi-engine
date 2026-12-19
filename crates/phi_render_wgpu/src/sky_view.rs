@@ -67,3 +67,14 @@ impl SkyView {
         }
     }
 }
+
+#[cfg(test)]
+impl SkyView {
+    /// The ray of `fs_sky_light` at a face position from 0 to 1.
+    pub(crate) fn face_ray(&self, screen: phi_core::Vec2) -> Vec3 {
+        let p = screen * 2.0 - 1.0;
+        let vector = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
+        (vector(self.face_direction) + vector(self.face_right) * p.x + vector(self.face_down) * p.y)
+            .normalize()
+    }
+}
