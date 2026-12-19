@@ -2,7 +2,10 @@ use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Color, Quat, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
-use phi_scene::{load_scene_into_world, Image, ImageLoader, MaterialFile, SceneDocument};
+use phi_scene::{
+    load_scene_into_world, DirectionalLight, Environment, Image, ImageLoader, MaterialFile,
+    SceneDocument,
+};
 use serde_json::{json, Value};
 
 use super::{configure_view, material_maps, sample, HEIGHT, WIDTH};
@@ -47,6 +50,20 @@ fn plane_world(images: &[(&str, [u8; 8])], material: Value) -> World {
     );
     load_scene_into_world(&mut world, &scene.unwrap()).unwrap();
     configure_view(&mut world);
+    // Dim light keeps the specular peak of the centre below white.
+    world.insert_resource(DirectionalLight {
+        direction: Vec3::NEG_Z,
+        intensity: 0.5,
+        ..Default::default()
+    });
+    world.insert_resource(Environment {
+        sky_zenith: Color::BLACK,
+        sky_horizon: Color::BLACK,
+        sky_horizon_glow: Color::BLACK,
+        sky_ambient: Color::rgb(0.3, 0.3, 0.3),
+        ground_ambient: Color::rgb(0.3, 0.3, 0.3),
+        ..Default::default()
+    });
     world
 }
 
