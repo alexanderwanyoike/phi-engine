@@ -14,6 +14,6 @@ bloom_intensity = 0.35
 
 [input.actions]
 switch_scene = [
-  { device = "key", code = "Tab" },
+  { device = "key", code = "Space" },
   { device = "gamepad", code = "North" },
 ]
