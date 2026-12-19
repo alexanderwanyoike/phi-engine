@@ -1,4 +1,4 @@
-use phi_render::{FrameDesc, MaterialShaderLayout, Msaa, RenderLevel};
+use phi_render::{FrameDesc, MaterialShaderLayout, MaterialStates, Msaa};
 
 use crate::{
     engine_shaders::EngineShaders, fragment_uniform, frame_textures::FrameTextures,
@@ -6,8 +6,14 @@ use crate::{
     sky_view::SkyView,
 };
 
+#[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+mod no_game_sky;
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
 mod sky_material;
+#[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
+use no_game_sky::NoGameSky as GameSky;
+#[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
+use sky_material::SkyMaterialPipelines as GameSky;
 
 /// Draws the sky of the 3D views with the sky template.
 pub(crate) struct SkyPass {
@@ -15,8 +21,7 @@ pub(crate) struct SkyPass {
     group: wgpu::BindGroup,
     pipelines: SampledPipeline,
     texture_pipelines: Option<SampledPipeline>,
-    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-    game: sky_material::SkyMaterialPipelines,
+    game: GameSky,
 }
 
 pub(crate) struct SkyTargets {
@@ -24,7 +29,6 @@ pub(crate) struct SkyTargets {
     /// The format of the texture views, when it is not the scene format.
     pub(crate) texture: Option<wgpu::TextureFormat>,
     pub(crate) msaa4_available: bool,
-    pub(crate) level: RenderLevel,
 }
 
 /// The target that a view draws its sky into.
@@ -54,8 +58,6 @@ impl SkyPass {
             bind_group_layouts: &scene_bind_groups(&layout, forward),
             immediate_size: 0,
         });
-        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
-        let _ = (queue, targets.level);
         let pipelines = |format, msaa4_available| {
             pipeline(device, &module, &pipeline_layout, format, msaa4_available)
         };
@@ -64,17 +66,12 @@ impl SkyPass {
             group,
             pipelines: pipelines(targets.scene, targets.msaa4_available),
             texture_pipelines: targets.texture.map(|format| pipelines(format, false)),
-            #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-            game: sky_material::SkyMaterialPipelines::new(
+            game: GameSky::new(
                 device,
                 queue,
-                sky_material::SkyMaterialTargets {
-                    view_layout: layout,
-                    forward_layout: forward.cloned(),
-                    format: targets.scene,
-                    msaa4_available: targets.msaa4_available,
-                    level: targets.level,
-                },
+                (layout, forward.cloned()),
+                &targets,
+                shaders.level,
             ),
         }
     }
@@ -89,10 +86,7 @@ impl SkyPass {
     ) {
         let view = SkyView::view(&frame.camera_3d, aspect, frame);
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
-        #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         self.game.prepare(device, queue, frame, textures);
-        #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
-        let _ = (device, textures);
     }
 
     /// Draws the sky behind the meshes. A texture view uses the main view and the gradient until
@@ -105,7 +99,7 @@ impl SkyPass {
         forward: Option<&wgpu::BindGroup>,
     ) {
         let game = match target {
-            SkyViewTarget::Scene => self.game_sky(),
+            SkyViewTarget::Scene => self.game.ready(),
             SkyViewTarget::Texture => None,
         };
         let (pipelines, params) = game.unwrap_or_else(|| {
@@ -129,19 +123,8 @@ impl SkyPass {
     }
 
     /// `base` with the state of the game sky material.
-    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-    pub(crate) fn states(&self, base: phi_render::MaterialStates) -> phi_render::MaterialStates {
+    pub(crate) fn states(&self, base: MaterialStates) -> MaterialStates {
         self.game.states(base)
-    }
-
-    #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
-    fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
-        self.game.ready()
-    }
-
-    #[cfg(not(any(target_arch = "wasm32", feature = "shader-composer")))]
-    fn game_sky(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
-        None
     }
 }
 

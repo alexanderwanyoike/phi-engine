@@ -9,7 +9,7 @@ use phi_scene::{GameMaterial, MaterialKind};
 mod sky_params;
 use sky_params::SkyParams;
 
-use super::pipeline;
+use super::{pipeline, SkyTargets};
 use crate::{
     frame_textures::FrameTextures,
     game_shader::{shader_for, ShaderUse},
@@ -49,27 +49,21 @@ pub(super) struct SkyMaterialPipelines {
     bind_error: Option<ShaderError>,
 }
 
-/// The layouts and targets of the sky pipelines.
-pub(super) struct SkyMaterialTargets {
-    pub(super) view_layout: wgpu::BindGroupLayout,
-    pub(super) forward_layout: Option<wgpu::BindGroupLayout>,
-    pub(super) format: wgpu::TextureFormat,
-    pub(super) msaa4_available: bool,
-    pub(super) level: RenderLevel,
-}
-
 impl SkyMaterialPipelines {
+    /// `layouts` are the layouts of the `SkyView` and of the tone map group of Standard.
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        targets: SkyMaterialTargets,
+        (view_layout, forward_layout): (wgpu::BindGroupLayout, Option<wgpu::BindGroupLayout>),
+        targets: &SkyTargets,
+        level: RenderLevel,
     ) -> Self {
         Self {
-            view_layout: targets.view_layout,
-            forward_layout: targets.forward_layout,
-            format: targets.format,
+            view_layout,
+            forward_layout,
+            format: targets.scene,
             msaa4_available: targets.msaa4_available,
-            level: targets.level,
+            level,
             black: solid_map(device, queue, "phi_zero_sky_parameter", [0; 4]),
             sampler: game_sampler(device),
             cached: None,

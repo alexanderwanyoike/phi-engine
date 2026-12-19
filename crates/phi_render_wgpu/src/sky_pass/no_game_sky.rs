@@ -1,0 +1,37 @@
+use phi_render::{FrameDesc, MaterialStates, RenderLevel};
+
+use super::SkyTargets;
+use crate::{frame_textures::FrameTextures, sampled_pipeline::SampledPipeline};
+
+/// The game sky of a build with no shader composer. It has no pipelines, so each view draws
+/// the gradient, and it gives no material state.
+pub(super) struct NoGameSky;
+
+impl NoGameSky {
+    pub(super) fn new(
+        _device: &wgpu::Device,
+        _queue: &wgpu::Queue,
+        _layouts: (wgpu::BindGroupLayout, Option<wgpu::BindGroupLayout>),
+        _targets: &SkyTargets,
+        _level: RenderLevel,
+    ) -> Self {
+        Self
+    }
+
+    pub(super) fn prepare(
+        &mut self,
+        _device: &wgpu::Device,
+        _queue: &wgpu::Queue,
+        _frame: &FrameDesc,
+        _textures: &mut FrameTextures<'_>,
+    ) {
+    }
+
+    pub(super) fn ready(&self) -> Option<(&SampledPipeline, Option<&wgpu::BindGroup>)> {
+        None
+    }
+
+    pub(super) fn states(&self, base: MaterialStates) -> MaterialStates {
+        base
+    }
+}
