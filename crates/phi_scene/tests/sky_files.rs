@@ -162,10 +162,12 @@ fn a_mesh_material_as_the_sky_gives_an_error_with_its_path() {
     }))
     .unwrap();
     let old = app.world.spawn();
-    let error = load_scene_into_world(&mut app.world, &scene)
-        .map(drop)
-        .map_err(|error| error.to_string());
-    let error = error.expect_err("a mesh material is not a sky");
+    let error = load_scene_into_world(&mut app.world, &scene).unwrap_err();
+    assert!(
+        matches!(&error, ScenePrepareError::Assets(SceneError::ExpectedSky(path)) if path == STONE),
+        "{error}"
+    );
+    let error = error.to_string();
     assert!(
         error.contains(&format!(
             r#"environment.sky: {STONE} is not a sky material. The sky needs a material with "kind": "sky""#
