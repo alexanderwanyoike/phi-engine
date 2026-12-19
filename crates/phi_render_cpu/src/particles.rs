@@ -8,6 +8,8 @@ use crate::{
     lighting::fog_amount,
     particle_axes::{streak_axes_2d, world_axes},
     particle_quad::{blend_quad, turned_square, ParticleQuad, QuadDraw, QuadLook},
+    ribbon_segment::{blend_segment, RibbonCorner},
+    ribbons::{segments, side_2d, side_3d},
     scene_2d::View2d,
     scene_3d::Scene3d,
     CpuRenderError,
@@ -46,6 +48,31 @@ pub(crate) fn draw_3d(
             blend: draw.blend,
             fog_color,
         };
+        if draw.quad == ParticleQuadKind::Ribbon {
+            let corners = instances(frame, draw).iter().map(|point| {
+                let [x, y, z, width] = point.position_size;
+                let position = Vec3::new(x, y, z);
+                let side = side_3d(point, camera.position, up) * width * 0.5;
+                let corner = |across: f32| {
+                    let (screen, depth) = screen(position + side * across)?;
+                    Some(RibbonCorner {
+                        screen,
+                        depth,
+                        color: color(point, draw),
+                        fog: fog_amount(frame, position),
+                        u: point.frame_u[1],
+                        across,
+                    })
+                };
+                Some([corner(-1.0)?, corner(1.0)?])
+            });
+            for segment in segments(corners) {
+                blend_segment(scene, segment, &quad_draw, |x, y, depth| {
+                    depth < scene_3d.depth_at(x, y)
+                });
+            }
+            continue;
+        }
         for particle in instances(frame, draw) {
             let [x, y, z, particle_size] = particle.position_size;
             let position = Vec3::new(x, y, z);
@@ -103,6 +130,25 @@ pub(crate) fn draw_2d(
         blend: draw.blend,
         fog_color: Vec3::ZERO,
     };
+    if draw.quad == ParticleQuadKind::Ribbon {
+        let corners = instances(frame, draw).iter().map(|point| {
+            let [x, y, _, width] = point.position_size;
+            let side = side_2d(point) * width * 0.5;
+            let corner = |across: f32| RibbonCorner {
+                screen: view.screen(Vec2::new(x, y) + side * across),
+                depth: 0.0,
+                color: color(point, draw),
+                fog: 0.0,
+                u: point.frame_u[1],
+                across,
+            };
+            Some([corner(-1.0), corner(1.0)])
+        });
+        for segment in segments(corners) {
+            blend_segment(scene, segment, &quad_draw, |_, _, _| true);
+        }
+        return Ok(());
+    }
     for particle in instances(frame, draw) {
         let [x, y, _, size] = particle.position_size;
         let centre = view.screen(Vec2::new(x, y));

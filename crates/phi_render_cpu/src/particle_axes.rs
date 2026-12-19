@@ -33,7 +33,7 @@ pub(crate) fn world_axes(
             };
             Some(streak_axes(axis, size, side))
         }
-        ParticleQuadKind::Billboard => None,
+        ParticleQuadKind::Billboard | ParticleQuadKind::Ribbon => None,
     }
 }
 

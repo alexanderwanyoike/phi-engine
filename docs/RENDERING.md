@@ -339,6 +339,18 @@ Each 2D texture view draws the 2D particles on its view layers in its own list, 
 
 The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` and `particles_2d_flipbook_and_streaks` check a flipbook, a `pixelated` image, streaks and a flat ring on Full, Standard and Basic, in 3D and 2D.
 
+### Ribbons
+
+A `ribbon` draw joins the instances of its emitter, oldest first, into one strip. `phi_particles` gives each point its width in `position_size.w`, its tangent in `axis_rotation.xyz` and its texture `u` in `frame_u.y`, from 0 at the oldest point to 1 at the newest. The tangent is the mean of the directions to the two neighbours of the point, as [THREE.MeshLine](https://github.com/spite/THREE.MeshLine/blob/master/src/THREE.MeshLine.js) (MIT). Two segments share the tangent and the width of their common point, so a corner has no gap. Phi does not scale the width at a corner, so a sharp corner is narrower. At an exact turn back, the point takes the direction to the next point, so the segment before it twists. A point where the entity stood still takes the tangent of the nearest point that has one. Rotation and flipbooks do not apply.
+
+- **Two bindings of one buffer.** The ribbon pipelines bind the instance buffer twice, slot 1 one point after slot 0, and draw `count - 1` instances. Each instance is one segment from point `i` to point `i + 1`. This needs no storage buffer, which WebGL2 does not have. A draw with one point draws nothing.
+- **The side.** `vs_ribbon` in `particle.wesl` makes the side of each point normal to its tangent and to the direction to the camera, so the strip faces each camera, also in a texture view. In 2D, the side is the tangent turned by 90 degrees. A side with a square length of `1e-12` or less uses the camera up axis, or the 2D Y axis.
+- **The look.** An image maps `u` along the whole ribbon and `v` across it. A shape gives the profile across the ribbon, on the centre line of the shape. So the default `circle` gives a strip with soft edges.
+- **Order.** The extract and the texture views do not sort the points of a ribbon, because the strip needs the spawn order.
+- **Basic.** `ribbon_segment.rs` blends each segment as two triangles with the top-left rule of `rasterizer.rs`, so a pixel on their shared edge blends once. The corner values blend linearly on the screen, not with the perspective blend of the GPU. A segment with a point behind the camera does not draw.
+
+The screenshot cases `particles_ribbon` and `particles_2d_ribbon` check, on Full, Standard and Basic, that a ribbon behind a moving entity draws as one band with no gap at its corners. On Full and Standard they also check a ribbon in a 3D and in a 2D texture view.
+
 ### Particles on Basic
 
 `crates/phi_render_cpu/src/particles.rs` draws `FrameDesc.particles` at the half size of Basic, with the same draws as Full and Standard (`ParticleFrame::draws_3d` and `draws_2d`).
@@ -348,7 +360,7 @@ The screenshot cases `particles_flipbook_smoke`, `particles_velocity_streaks` an
 - **Looks.** Shapes use the sprite distances of `shape_sdf.rs`, with an edge of one scene pixel. Images sample the full image region of `cpu_images.rs`. A flipbook samples the cell of the frame. Basic has no mip maps, so a small particle averages a grid of up to 4 × 4 samples over its pixel. A render texture image does not draw on Basic.
 - **2D.** `draw_sprites` in `scene_2d.rs` puts each 2D draw before the first sprite with a higher `draw_order_2d` key, as on Full and Standard. 2D particles have no fog.
 
-The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks and the 2D flipbook and streaks have Basic references. Basic does not draw texture views, so the texture view cases have none.
+The screenshot cases of the ring, the wall, the glass, the fog, the view layers, the 2D sprites, the flipbook smoke, the streaks, the 2D flipbook and streaks, and the ribbons have Basic references. Basic does not draw texture views, so the texture view cases have none.
 
 ### Particles in fog
 
@@ -374,7 +386,7 @@ The main 3D view draws in this order:
 
 The list uses view depth, the distance along the view axis of the camera. A transparent mesh uses the centre of its world box, and a particle draw uses the centre of its emitter, the world position of the entity. The draw that is farther goes first. When a mesh and a particle draw have the same depth, the mesh goes first. Each emitter is one item in the list, so a mesh cannot go between two particles of one emitter.
 
-In each `alpha` 3D draw, the extract sorts the particles far to near for the main camera, as Godot 4 `DRAW_ORDER_VIEW_DEPTH`. The `add` blend gives the same image in each order, so `add` draws keep the spawn order. 2D draws also keep the spawn order, so new particles draw over old ones.
+In each `alpha` 3D draw of quads, the extract sorts the particles far to near for the main camera, as Godot 4 `DRAW_ORDER_VIEW_DEPTH`. A ribbon keeps the spawn order of its points. The `add` blend gives the same image in each order, so `add` draws keep the spawn order. 2D draws also keep the spawn order, so new particles draw over old ones.
 
 So an `alpha` emitter behind a glass mesh shows through the glass, and an emitter in front of the glass draws over it. The screenshot case `particles_alpha_behind_glass` checks this on Full and Standard.
 

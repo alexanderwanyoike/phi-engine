@@ -63,6 +63,7 @@ fn each_emitter_is_one_draw_over_its_instances() {
             instances: 0..5,
             depth: -5.0,
             entity: Entity::from_u64(1),
+            ribbon: false,
         }
     );
 }
@@ -160,6 +161,29 @@ fn a_texture_view_sorts_a_copy_of_each_alpha_draw_for_its_camera() {
     assert_eq!(ranges, [5..8, 3..5]);
     let xs: Vec<_> = copies.iter().map(|copy| copy.position_size[0]).collect();
     assert_eq!(xs, [-3.0, 0.0, 2.0]);
+}
+
+/// A ribbon joins its points in spawn order, so a texture view uses the points of the frame.
+#[test]
+fn a_texture_view_keeps_the_point_order_of_an_alpha_ribbon() {
+    let mut ribbon = draw(1, 0, 0..3);
+    ribbon.blend = ParticleBlend::Alpha;
+    ribbon.quad = ParticleQuadKind::Ribbon;
+    let mut frame = frame(vec![ribbon]);
+    frame.draws.instances = [2.0, -3.0, 0.0]
+        .map(|x| ParticleInstance {
+            position_size: [x, 0.0, 0.0, 0.5],
+            ..ParticleInstance::default()
+        })
+        .to_vec();
+    let side = Camera3DDesc {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        ..camera()
+    };
+    let mut copies = Vec::new();
+    let batch = ParticleBatch::for_texture_view(&frame, &side, &mut copies);
+    assert_eq!(batch.draws[0].instances, 0..3);
+    assert!(copies.is_empty());
 }
 
 fn in_2d(mut draw: ParticleDraw, z: f32) -> ParticleDraw {

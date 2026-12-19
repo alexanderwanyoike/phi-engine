@@ -9,6 +9,7 @@ use crate::emitter_pose::EmitterPose;
 use crate::flipbook_frame::flipbook_frame;
 use crate::new_particle::NewParticle;
 use crate::particle_forces::ParticleForces;
+use crate::ribbon::join_ribbon;
 use crate::{ParticleRng, ParticleStore};
 
 /// One emitter of a live effect.
@@ -56,6 +57,7 @@ impl EmitterState {
         instances: &mut Vec<ParticleInstance>,
     ) {
         let store = &self.store;
+        let first = instances.len();
         // A world particle took the scale and the 2D rotation of the entity at its spawn.
         let (scale, turn) = match self.desc.space {
             ParticleSpace::Local => (pose.size_scale(), pose.turn()),
@@ -105,6 +107,9 @@ impl EmitterState {
                 ],
                 frame_u: [frame, 0.0, 0.0, 0.0],
             });
+        }
+        if self.desc.draw == ParticleDrawKind::Ribbon {
+            join_ribbon(&mut instances[first..]);
         }
     }
 

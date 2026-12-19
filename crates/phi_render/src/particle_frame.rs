@@ -2,7 +2,7 @@ use phi_asset::AssetServer;
 use phi_core::World;
 use phi_scene::{
     LayerMask, ParticleBlend, ParticleDraw, ParticleDraws, ParticleEffect, ParticleInstance,
-    ParticlePlace, Particles,
+    ParticlePlace, ParticleQuadKind, Particles,
 };
 
 use crate::extract::layer_bit;
@@ -91,12 +91,19 @@ impl ParticleFrame {
 /// in each order, and 2D draws keep the spawn order.
 fn sort_alpha_far_to_near(draws: &mut ParticleDraws, camera: &Camera3DDesc) {
     for draw in &draws.draws {
-        if draw.blend == ParticleBlend::Alpha && matches!(draw.place, ParticlePlace::ThreeD { .. })
-        {
+        if sorts_by_depth(draw) {
             let range = draw.instances.start as usize..draw.instances.end as usize;
             sort_far_to_near(&mut draws.instances[range], camera);
         }
     }
+}
+
+/// True for an `Alpha` 3D draw of quads. A ribbon joins its points in spawn order, so its
+/// points keep that order.
+fn sorts_by_depth(draw: &ParticleDraw) -> bool {
+    draw.blend == ParticleBlend::Alpha
+        && matches!(draw.place, ParticlePlace::ThreeD { .. })
+        && draw.quad != ParticleQuadKind::Ribbon
 }
 
 /// Sorts particles far to near along the view axis of the camera, as Godot 4

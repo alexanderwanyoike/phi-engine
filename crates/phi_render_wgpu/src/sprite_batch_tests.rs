@@ -19,6 +19,7 @@ fn particles(entity: Entity, z: f32) -> ParticleBatchDraw {
         instances: 0..1,
         depth: z,
         entity,
+        ribbon: false,
     }
 }
 

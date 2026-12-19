@@ -39,6 +39,8 @@ pub(crate) struct ParticleBatchDraw {
     /// is farther from the camera. In 2D, the `z` of the entity.
     pub(crate) depth: f32,
     pub(crate) entity: Entity,
+    /// A ribbon joins its instances in order, one segment for each pair of points.
+    pub(crate) ribbon: bool,
 }
 
 /// The particle draws of one view, with their uniforms in the same order. 3D draws go far to
@@ -66,7 +68,9 @@ impl ParticleBatch {
         let mut batch = Self::default();
         for (draw, depth) in draws {
             let (kind, flat_x, flat_y) = match draw.quad {
-                ParticleQuadKind::Billboard => (0, Vec3::ZERO, Vec3::ZERO),
+                ParticleQuadKind::Billboard | ParticleQuadKind::Ribbon => {
+                    (0, Vec3::ZERO, Vec3::ZERO)
+                }
                 ParticleQuadKind::Velocity => (1, Vec3::ZERO, Vec3::ZERO),
                 ParticleQuadKind::Flat { x, y } => (2, x, y),
             };
@@ -76,6 +80,7 @@ impl ParticleBatch {
                 instances: draw.instances.clone(),
                 depth,
                 entity: draw.entity,
+                ribbon: draw.quad == ParticleQuadKind::Ribbon,
             });
             batch.uniforms.push(ParticleDrawUniform {
                 emissive: draw.emissive,
@@ -96,8 +101,8 @@ impl ParticleBatch {
     }
 
     /// The draws of a texture view. The extract sorts alpha particles for the main camera, so
-    /// each alpha draw gets a copy of its particles, sorted for this camera, at the end of
-    /// `copies`. The copies go after the frame instances in the instance buffer.
+    /// each alpha draw of quads gets a copy of its particles, sorted for this camera, at the end
+    /// of `copies`. The copies go after the frame instances in the instance buffer.
     pub(crate) fn for_texture_view(
         particles: &ParticleFrame,
         camera: &Camera3DDesc,
@@ -106,7 +111,7 @@ impl ParticleBatch {
         let mut batch = Self::new(particles, camera);
         let frame_instances = &particles.draws.instances;
         for draw in &mut batch.draws {
-            if draw.blend != ParticleBlend::Alpha {
+            if draw.blend != ParticleBlend::Alpha || draw.ribbon {
                 continue;
             }
             let start = copies.len();

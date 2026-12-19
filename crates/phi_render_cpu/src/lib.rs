@@ -17,6 +17,8 @@ mod particles;
 mod paths;
 mod post_process;
 mod rasterizer;
+mod ribbon_segment;
+mod ribbons;
 mod scene_2d;
 mod scene_3d;
 mod shape_sdf;

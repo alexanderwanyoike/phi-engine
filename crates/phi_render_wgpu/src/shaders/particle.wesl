@@ -1,8 +1,9 @@
 import super::view::{scene, fog_amount};
 import super::scene_color::scene_color;
 import super::particle_look::{
-    ParticleIn, QUAD_FLAT, MIN_SQUARED_LENGTH, draw, quad_corner, particle_offset, is_streak,
-    streak_offset, particle_uv, particle_color,
+    ParticleIn, RibbonIn, QUAD_FLAT, MIN_SQUARED_LENGTH, draw, quad_corner, particle_offset,
+    is_streak, streak_offset, particle_uv, particle_color, ribbon_point, ribbon_uv,
+    ribbon_shape_corner,
 };
 
 struct ParticleOut {
@@ -13,15 +14,20 @@ struct ParticleOut {
     @location(3) uv: vec4<f32>,
 };
 
+// The camera right axis for `row` 0 and up axis for `row` 1, in world space. A symmetric
+// projection only scales these axes, so the rows of the view projection give them for each
+// view.
+fn camera_axis(row: u32) -> vec3<f32> {
+    let m = scene.view_proj;
+    return normalize(vec3<f32>(m[0][row], m[1][row], m[2][row]));
+}
+
 @vertex
 fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOut {
     let corner = quad_corner(vidx);
     let offset = particle_offset(corner, particle);
-    // A symmetric projection only scales the camera right and up axes, so the first two rows
-    // of the view projection give them for each view.
-    let m = scene.view_proj;
-    let right = normalize(vec3<f32>(m[0][0], m[1][0], m[2][0]));
-    let up = normalize(vec3<f32>(m[0][1], m[1][1], m[2][1]));
+    let right = camera_axis(0u);
+    let up = camera_axis(1u);
     let centre = particle.position_size.xyz;
     var world = centre + right * offset.x + up * offset.y;
     if (draw.kind == QUAD_FLAT) {
@@ -40,6 +46,27 @@ fn vs_main(@builtin(vertex_index) vidx: u32, particle: ParticleIn) -> ParticleOu
     out.corner = corner;
     out.color = particle.color;
     out.uv = particle_uv(corner, particle);
+    out.world_pos = world;
+    return out;
+}
+
+// A ribbon segment faces the camera: its side is normal to the tangent and to the direction
+// to the camera, so the strip shows in each view.
+@vertex
+fn vs_ribbon(@builtin(vertex_index) vidx: u32, segment: RibbonIn) -> ParticleOut {
+    let corner = quad_corner(vidx);
+    let point = ribbon_point(corner, segment);
+    var side = cross(point.tangent, scene.camera_pos.xyz - point.position);
+    if (dot(side, side) <= MIN_SQUARED_LENGTH) {
+        side = camera_axis(1u);
+    }
+    let world = point.position + normalize(side) * corner.y * point.half_width;
+
+    var out: ParticleOut;
+    out.clip_pos = scene.view_proj * vec4<f32>(world, 1.0);
+    out.corner = ribbon_shape_corner(corner);
+    out.color = point.color;
+    out.uv = ribbon_uv(corner, point);
     out.world_pos = world;
     return out;
 }

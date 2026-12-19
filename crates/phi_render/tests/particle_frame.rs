@@ -198,3 +198,47 @@ fn the_extract_sort_keeps_the_spawn_order_of_particles_at_one_depth() {
         .collect();
     assert_eq!(ys, far_then_near);
 }
+
+/// A ribbon joins its points in spawn order, so the extract does not sort an alpha 3D ribbon.
+#[test]
+fn the_extract_keeps_the_point_order_of_an_alpha_3d_ribbon() {
+    let xs = [0.0, -4.0, 2.0, -1.0];
+    let mut app = App::new();
+    app.add_plugin(RenderPlugin);
+    app.world.insert_resource(Camera3D {
+        position: Vec3::new(5.0, 0.0, 0.0),
+        target: Vec3::ZERO,
+        ..Default::default()
+    });
+    let entity = app.world.spawn();
+    let draws = vec![ParticleDraw {
+        entity,
+        emitter: 0,
+        place: ParticlePlace::ThreeD { centre: Vec3::ZERO },
+        blend: ParticleBlend::Alpha,
+        look: ParticleLook::Shape(Shape2D::Circle),
+        quad: ParticleQuadKind::Ribbon,
+        flipbook: None,
+        emissive: 1.0,
+        instances: 0..4,
+    }];
+    let instances = xs
+        .iter()
+        .map(|&x| ParticleInstance {
+            position_size: [x, 0.0, 0.0, 0.5],
+            ..ParticleInstance::default()
+        })
+        .collect();
+    app.world
+        .insert_resource(ParticleDraws { draws, instances });
+    app.step_frames(1, 1.0 / 60.0);
+    let frame = app.world.get_resource::<FrameDesc>().unwrap();
+    let order: Vec<f32> = frame
+        .particles
+        .draws
+        .instances
+        .iter()
+        .map(|instance| instance.position_size[0])
+        .collect();
+    assert_eq!(order, xs);
+}

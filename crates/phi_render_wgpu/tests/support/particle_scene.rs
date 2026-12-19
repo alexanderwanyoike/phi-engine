@@ -6,14 +6,14 @@ use std::time::Duration;
 
 use image::{ImageFormat, Rgba, RgbaImage};
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_core::{App, Color, Entity, Quat, Transform2D, Transform3D, Vec3};
+use phi_core::{App, Color, Entity, Quat, Transform2D, Transform3D, Vec2, Vec3};
 use phi_particles::ParticlesPlugin;
 use phi_render::{AmbientOcclusion, FrameDesc};
 use phi_scene::{
-    AlphaMode, Camera2D, Camera3D, CameraClear, DirectionalLight, Environment, Image, Material3D,
-    Mesh3D, MeshShape3D, ParticleEffect, Particles, RenderTextureSize, RenderTextures, ScenePlugin,
-    Shape2D, Sprite2D, TextureCamera2D, TextureCamera3D, TextureLink, ViewLayerNames,
-    ViewLayerSelection,
+    AlphaMode, Camera2D, Camera3D, CameraClear, DirectionalLight, Environment, Image, LayerMask,
+    Material3D, Mesh3D, MeshShape3D, ParticleEffect, Particles, RenderTextureId, RenderTextureSize,
+    RenderTextures, ScenePlugin, Shape2D, Sprite2D, TextureCamera2D, TextureCamera3D, TextureLink,
+    ViewLayer, ViewLayerNames, ViewLayerSelection,
 };
 use serde_json::{json, Value};
 
@@ -30,7 +30,7 @@ const IMAGES: [TestImage; 4] = [
     (CHECKER, checker_png),
     (CELLS, cells_png),
 ];
-const STEP: f32 = 1.0 / 64.0;
+pub const STEP: f32 = 1.0 / 64.0;
 
 /// An app that loads the given effect files and the test images.
 pub struct ParticleScene {
@@ -125,6 +125,92 @@ impl ParticleScene {
             .world
             .insert_component(entity, Mesh3D::new(shape, Material3D::pbr(color, 0.0, 0.8)));
         entity
+    }
+
+    /// Adds a texture camera at `camera` that draws only the portal layer, and a black screen
+    /// at `screen` that shows its texture with an emissive material. The main camera draws only
+    /// the default layer. Gives the portal layer.
+    pub fn portal_view_3d(&mut self, camera: Vec3, screen: Vec3) -> ViewLayer {
+        let (layer, portal_mask, default_mask, target) = self.portal_texture();
+        let world = &mut self.app.world;
+        world.get_resource_mut::<Camera3D>().unwrap().layers = default_mask;
+        let entity = world.spawn();
+        world.insert_component(entity, Transform3D::from_xyz(camera.x, camera.y, camera.z));
+        world.insert_component(
+            entity,
+            TextureCamera3D {
+                clear: CameraClear::Color(Color::BLACK),
+                layers: portal_mask,
+                ..TextureCamera3D::new(target)
+            },
+        );
+        let screen = self.mesh(
+            Transform3D::from_xyz(screen.x, screen.y, screen.z)
+                .with_scale(Vec3::new(3.2, 1.8, 0.05)),
+            MeshShape3D::Cube,
+            Color::BLACK,
+        );
+        let material = &mut self
+            .app
+            .world
+            .get_component_mut::<Mesh3D>(screen)
+            .unwrap()
+            .material;
+        material.emissive = Color::WHITE;
+        material.emissive_strength = 1.0;
+        material.emissive_texture = Some(TextureLink::Render(target));
+        layer
+    }
+
+    /// Adds a 2D texture camera at `camera` that draws only the portal layer, and a sprite at
+    /// `screen` that shows its texture. Gives the portal layer.
+    pub fn portal_view_2d(&mut self, camera: Vec2, screen: Vec2) -> ViewLayer {
+        let (layer, portal_mask, _, target) = self.portal_texture();
+        let world = &mut self.app.world;
+        let entity = world.spawn();
+        world.insert_component(entity, Transform2D::from_xy(camera.x, camera.y));
+        world.insert_component(
+            entity,
+            TextureCamera2D {
+                half_height: 1.5,
+                clear_color: Color::BLACK,
+                layers: portal_mask,
+                ..TextureCamera2D::new(target)
+            },
+        );
+        let sprite = world.spawn();
+        world.insert_component(
+            sprite,
+            Transform2D::from_xy(screen.x, screen.y).with_scale(3.2, 1.8),
+        );
+        world.insert_component(
+            sprite,
+            Sprite2D {
+                image: Some(TextureLink::Render(target)),
+                ..Default::default()
+            },
+        );
+        layer
+    }
+
+    /// Adds the portal view layer and a render texture of 128 by 72 pixels. Gives the layer,
+    /// the masks of the portal and default layers, and the texture.
+    fn portal_texture(&mut self) -> (ViewLayer, LayerMask, LayerMask, RenderTextureId) {
+        let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
+        let mask = |name: &str| {
+            names
+                .mask(&ViewLayerSelection::Names(vec![name.to_owned()]))
+                .unwrap()
+        };
+        let (portal_mask, default_mask) = (mask("portal"), mask("default"));
+        let layer = names.layer("portal").unwrap();
+        let textures =
+            RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(128, 72))].into())
+                .unwrap();
+        let target = textures.get("view").unwrap().0;
+        self.app.world.insert_resource(names);
+        self.app.world.insert_resource(textures);
+        (layer, portal_mask, default_mask, target)
     }
 
     /// The frame after `steps` simulation steps of 1/64 s.
@@ -253,49 +339,10 @@ pub fn texture_view_sparks() -> FrameDesc {
         (portal, ring(json!({ "shape": "circle" }), CYAN)),
         (default, ring(json!({ "shape": "circle" }), ORANGE)),
     ]);
-    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
-    let mask = |name: &str| {
-        names
-            .mask(&ViewLayerSelection::Names(vec![name.to_owned()]))
-            .unwrap()
-    };
-    let (portal_mask, default_mask) = (mask("portal"), mask("default"));
-    let layer = names.layer("portal").unwrap();
-    let textures =
-        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(128, 72))].into())
-            .unwrap();
-    let target = textures.get("view").unwrap().0;
-    let world = &mut scene.app.world;
-    world.insert_resource(names);
-    world.insert_resource(textures);
-    world.get_resource_mut::<Camera3D>().unwrap().layers = default_mask;
-    let camera = world.spawn();
-    world.insert_component(camera, Transform3D::from_xyz(20.0, 0.7, 4.0));
-    world.insert_component(
-        camera,
-        TextureCamera3D {
-            clear: CameraClear::Color(Color::BLACK),
-            layers: portal_mask,
-            ..TextureCamera3D::new(target)
-        },
-    );
+    let layer = scene.portal_view_3d(Vec3::new(20.0, 0.7, 4.0), Vec3::new(0.0, 0.7, 0.0));
     let sparks = scene.effect(portal, Transform3D::from_xyz(19.0, 0.7, 0.0));
     scene.app.world.insert_component(sparks, layer);
     scene.effect(default, Transform3D::from_xyz(21.0, 0.7, 0.0));
-    let screen = scene.mesh(
-        Transform3D::from_xyz(0.0, 0.7, 0.0).with_scale(Vec3::new(3.2, 1.8, 0.05)),
-        MeshShape3D::Cube,
-        Color::BLACK,
-    );
-    let material = &mut scene
-        .app
-        .world
-        .get_component_mut::<Mesh3D>(screen)
-        .unwrap()
-        .material;
-    material.emissive = Color::WHITE;
-    material.emissive_strength = 1.0;
-    material.emissive_texture = Some(TextureLink::Render(target));
     scene.frame(1)
 }
 
@@ -344,38 +391,7 @@ pub fn texture_view_2d_sparks() -> FrameDesc {
         (portal, ring(json!({ "shape": "circle" }), CYAN)),
         (default, ring(json!({ "shape": "circle" }), ORANGE)),
     ]);
-    let names = ViewLayerNames::new(vec!["portal".to_owned()]).unwrap();
-    let portal_mask = names
-        .mask(&ViewLayerSelection::Names(vec!["portal".to_owned()]))
-        .unwrap();
-    let layer = names.layer("portal").unwrap();
-    let textures =
-        RenderTextures::new([("view".to_owned(), RenderTextureSize::Pixels(128, 72))].into())
-            .unwrap();
-    let target = textures.get("view").unwrap().0;
-    let world = &mut scene.app.world;
-    world.insert_resource(names);
-    world.insert_resource(textures);
-    let camera = world.spawn();
-    world.insert_component(camera, Transform2D::from_xy(20.0, 0.0));
-    world.insert_component(
-        camera,
-        TextureCamera2D {
-            half_height: 1.5,
-            clear_color: Color::BLACK,
-            layers: portal_mask,
-            ..TextureCamera2D::new(target)
-        },
-    );
-    let screen = world.spawn();
-    world.insert_component(screen, Transform2D::from_xy(0.0, 0.0).with_scale(3.2, 1.8));
-    world.insert_component(
-        screen,
-        Sprite2D {
-            image: Some(TextureLink::Render(target)),
-            ..Default::default()
-        },
-    );
+    let layer = scene.portal_view_2d(Vec2::new(20.0, 0.0), Vec2::ZERO);
     let sparks = scene.effect(portal, Transform2D::from_xy(19.4, 0.0));
     scene.app.world.insert_component(sparks, layer);
     scene.effect(default, Transform2D::from_xy(20.6, 0.0));

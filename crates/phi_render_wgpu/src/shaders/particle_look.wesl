@@ -8,6 +8,27 @@ struct ParticleIn {
     @location(3) frame_u: vec4<f32>,
 };
 
+// A ribbon segment from point `a` to point `b`. The instance buffer binds twice, so `b` is the
+// point after `a`.
+struct RibbonIn {
+    @location(0) a_position_width: vec4<f32>,
+    @location(1) a_color: vec4<f32>,
+    @location(2) a_tangent: vec4<f32>,
+    @location(3) a_frame_u: vec4<f32>,
+    @location(4) b_position_width: vec4<f32>,
+    @location(5) b_color: vec4<f32>,
+    @location(6) b_tangent: vec4<f32>,
+    @location(7) b_frame_u: vec4<f32>,
+};
+
+struct RibbonPoint {
+    position: vec3<f32>,
+    half_width: f32,
+    color: vec4<f32>,
+    tangent: vec3<f32>,
+    u: f32,
+};
+
 // The kinds of `ParticleQuadKind`, as `ParticleDrawUniform` gives them.
 const QUAD_VELOCITY: u32 = 1u;
 const QUAD_FLAT: u32 = 2u;
@@ -107,4 +128,36 @@ fn particle_color(corner: vec2<f32>, uv: vec4<f32>, color: vec4<f32>) -> vec4<f3
         alpha *= 1.0 - smoothstep(-aa, aa, d);
     }
     return vec4<f32>(color.rgb * texel.rgb * draw.emissive, alpha);
+}
+
+// The point of a ribbon corner, `a` at the corner x of -1 and `b` at 1.
+fn ribbon_point(corner: vec2<f32>, segment: RibbonIn) -> RibbonPoint {
+    if (corner.x < 0.0) {
+        return RibbonPoint(
+            segment.a_position_width.xyz,
+            segment.a_position_width.w * 0.5,
+            segment.a_color,
+            segment.a_tangent.xyz,
+            segment.a_frame_u.y,
+        );
+    }
+    return RibbonPoint(
+        segment.b_position_width.xyz,
+        segment.b_position_width.w * 0.5,
+        segment.b_color,
+        segment.b_tangent.xyz,
+        segment.b_frame_u.y,
+    );
+}
+
+// The image position of a ribbon corner (xy), in the one cell of a ribbon draw (zw). The `u`
+// goes along the whole ribbon and the `v` across it.
+fn ribbon_uv(corner: vec2<f32>, point: RibbonPoint) -> vec4<f32> {
+    return vec4<f32>(point.u, (1.0 - corner.y) * 0.5, 0.0, 0.0);
+}
+
+// A shape gives the profile across a ribbon, so the fragment reads the shape on its centre
+// line.
+fn ribbon_shape_corner(corner: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(0.0, corner.y);
 }

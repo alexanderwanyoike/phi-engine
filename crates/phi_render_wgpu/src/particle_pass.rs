@@ -3,34 +3,17 @@ use std::num::NonZeroU64;
 
 use phi_core::Entity;
 use phi_render::{FrameDesc, Msaa};
-use phi_scene::{ParticleBlend, ParticleInstance, ParticleLook};
+use phi_scene::{ParticleInstance, ParticleLook};
 use wgpu::util::DeviceExt;
 
 use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
 use crate::particle_batch::{ParticleBatch, ParticleDrawUniform, DRAW_STRIDE};
+use crate::particle_pipelines::{BlendPipelines, PipelineShader};
 use crate::pass_3d::{Pass3D, DEPTH_FORMAT};
 use crate::prepared_particles::PreparedParticles;
-use crate::sampled_pipeline::SampledPipeline;
 use crate::texture_2d_bindings::Texture2DBindings;
 use crate::RenderError;
-
-const ADD_BLENDING: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::Zero,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
-
-const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
-    0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4
-];
 
 /// Draws the particles of the frame. All instances go in one vertex buffer, and each emitter is
 /// one instanced draw over its range, as in bevy_firework 0.10.0 `src/render.rs` (MIT or
@@ -128,25 +111,15 @@ impl ParticlePass {
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         });
-        let pipelines =
-            |shader, layout, format, depth: Option<wgpu::DepthStencilState>, msaa| BlendPipelines {
-                add: pipeline(
-                    device,
-                    PipelineShader { shader, layout },
-                    format,
-                    ParticleBlend::Add,
-                    depth.clone(),
-                    msaa,
-                ),
-                alpha: pipeline(
-                    device,
-                    PipelineShader { shader, layout },
-                    format,
-                    ParticleBlend::Alpha,
-                    depth,
-                    msaa,
-                ),
-            };
+        let pipelines = |shader, layout, format, depth: Option<wgpu::DepthStencilState>, msaa| {
+            BlendPipelines::new(
+                device,
+                PipelineShader { shader, layout },
+                format,
+                depth,
+                msaa,
+            )
+        };
         let texture_format = crate::render_texture_targets::format(shaders.level);
         let texture_2d = texture_format != format || depth_2d.is_some();
         Self {
@@ -323,6 +296,7 @@ impl ParticlePass {
             rpass.set_bind_group(1, forward, &[]);
         }
         rpass.set_vertex_buffer(0, self.instances.slice(..));
+        let mut next_points_bound = false;
         for (draw, slot) in batch.draws[draws.clone()].iter().zip(draws) {
             let image = match draw.look {
                 ParticleLook::Shape(_) => &self.white,
@@ -333,14 +307,25 @@ impl ParticlePass {
             };
             let offset = u32::try_from((batch.first_slot + slot) * DRAW_STRIDE)
                 .expect("the draw offset fits in a u32");
-            let pipeline = match draw.blend {
-                ParticleBlend::Add => &view.pipelines.add,
-                ParticleBlend::Alpha => &view.pipelines.alpha,
-            };
+            let mut instances = draw.instances.clone();
+            if draw.ribbon {
+                if instances.len() < 2 {
+                    continue;
+                }
+                // Slot 1 starts one point after slot 0, so instance `i` is the segment from
+                // point `i` to point `i + 1`.
+                if !next_points_bound {
+                    let next = size_of::<ParticleInstance>() as wgpu::BufferAddress;
+                    rpass.set_vertex_buffer(1, self.instances.slice(next..));
+                    next_points_bound = true;
+                }
+                instances.end -= 1;
+            }
+            let pipeline = view.pipelines.get(draw.blend, draw.ribbon);
             rpass.set_pipeline(pipeline.for_samples(view.samples));
             rpass.set_bind_group(2, image, &[]);
             rpass.set_bind_group(3, &self.draw_group, &[offset]);
-            rpass.draw(0..6, draw.instances.clone());
+            rpass.draw(0..6, instances);
         }
         true
     }
@@ -372,12 +357,6 @@ impl ParticlePass {
         }
         queue.write_buffer(&self.draw_buffer, 0, bytes);
     }
-}
-
-/// The `add` and `alpha` pipelines for one target format.
-struct BlendPipelines {
-    add: SampledPipeline,
-    alpha: SampledPipeline,
 }
 
 /// The view group, pipelines and sample count of the view that a draw goes into.
@@ -500,62 +479,4 @@ fn white_group(
             },
         ],
     })
-}
-
-/// The shader and pipeline layout of 2D or of 3D particles.
-#[derive(Clone, Copy)]
-struct PipelineShader<'a> {
-    shader: &'a wgpu::ShaderModule,
-    layout: &'a wgpu::PipelineLayout,
-}
-
-fn pipeline(
-    device: &wgpu::Device,
-    PipelineShader { shader, layout }: PipelineShader<'_>,
-    format: wgpu::TextureFormat,
-    blend: ParticleBlend,
-    depth: Option<wgpu::DepthStencilState>,
-    msaa4_available: bool,
-) -> SampledPipeline {
-    let (label, fragment, blend) = match blend {
-        ParticleBlend::Add => ("phi_particle_add_pipeline", "fs_main", ADD_BLENDING),
-        ParticleBlend::Alpha => (
-            "phi_particle_alpha_pipeline",
-            "fs_alpha",
-            wgpu::BlendState::ALPHA_BLENDING,
-        ),
-    };
-    SampledPipeline::new(
-        device,
-        wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<ParticleInstance>() as wgpu::BufferAddress,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &INSTANCE_ATTRIBUTES,
-                })],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some(fragment),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(blend),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: depth,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        },
-        msaa4_available,
-    )
 }
