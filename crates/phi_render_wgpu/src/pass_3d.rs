@@ -140,13 +140,9 @@ impl Pass3D {
         };
         self.views.retain(|entity, _| live(*entity));
         self.sky.retain_views(|entity| {
-            views.iter().any(|view| {
-                view.entity == entity
-                    && match &view.camera {
-                        ViewCamera::ThreeD(camera) => camera.clear == CameraClear::Sky,
-                        ViewCamera::TwoD(camera) => camera.clear == CameraClear::Sky,
-                    }
-            })
+            views
+                .iter()
+                .any(|view| view.entity == entity && view.camera.clear() == CameraClear::Sky)
         });
     }
 
