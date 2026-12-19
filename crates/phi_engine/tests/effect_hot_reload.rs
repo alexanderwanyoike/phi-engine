@@ -9,8 +9,10 @@ use std::time::{Duration, Instant};
 use phi_asset::{AssetServer, Handle, LoadState};
 use phi_core::{App, Entity};
 use phi_engine::{LoadedProject, MANIFEST_FILE};
+use phi_mcp::McpServer;
 use phi_particles::{EmitterState, ParticleWorld};
 use phi_render::FrameDesc;
+use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Image, ParticleEffect, ParticleLook, Particles, ParticlesState, TextureLink};
 use serde_json::{json, Value};
 
@@ -277,5 +279,70 @@ fn a_saved_image_of_an_effect_changes_the_draw_and_keeps_the_particles() {
     assert_eq!(
         &frame.assets.images.get(image).unwrap().mips().unwrap()[0][..4],
         &[30, 60, 230, 255]
+    );
+}
+
+#[test]
+fn rpc_and_mcp_show_the_reload_error_and_a_fixed_save_clears_it() {
+    let project = project(&sparks(json!(60)));
+    let file = project.path().join(EFFECT);
+    let mut app = start(project.path());
+    let (entity, effect) = sparks_entity(&app);
+    wait_for(&mut app, "the effect did not load", |app| {
+        version(app, effect).is_some()
+    });
+    let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(project.path()));
+    let mut mcp = McpServer::new(64, 64, ProjectFolder::new(project.path()));
+    let id = entity.to_u64();
+    let mut errors = |app: &mut App| {
+        let state = rpc
+            .dispatch(app, "particles.state", json!({ "id": id }))
+            .unwrap();
+        let effects = rpc.dispatch(app, "particles.effects", json!({})).unwrap();
+        let tool = mcp
+            .handle_message(
+                app,
+                json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": { "name": "particles_get_state", "arguments": { "id": id } } }),
+            )
+            .unwrap();
+        let text = tool["result"]["content"][0]["text"].as_str().unwrap();
+        let tool_state: Value = serde_json::from_str(text).unwrap();
+        (
+            state["error"].clone(),
+            effects["effects"][0]["state"].clone(),
+            effects["effects"][0]["error"].clone(),
+            tool_state["error"].clone(),
+        )
+    };
+
+    let good = version(&app, effect);
+    save(&file, &sparks(json!(-4)));
+    wait_for(&mut app, "the broken save did not fail", |app| {
+        failed(app, effect)
+    });
+    app.step_frames(1, FRAME);
+    let file_error = format!(
+        "{EFFECT}: the file is not a valid Effect: emitters[0].rate: needs a value of 0 or more. It got -4."
+    );
+    let entity_error = format!("Sparks (entity {id}): {file_error}");
+    assert_eq!(
+        errors(&mut app),
+        (
+            json!(entity_error),
+            json!("failed"),
+            json!(file_error),
+            json!(entity_error)
+        )
+    );
+
+    save(&file, &sparks(json!(90)));
+    wait_for(&mut app, "the fixed save did not reload", |app| {
+        version(app, effect) > good
+    });
+    app.step_frames(1, FRAME);
+    assert_eq!(
+        errors(&mut app),
+        (Value::Null, json!("ready"), Value::Null, Value::Null)
     );
 }
