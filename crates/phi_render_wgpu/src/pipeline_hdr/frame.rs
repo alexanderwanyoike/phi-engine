@@ -172,7 +172,8 @@ impl HdrPipeline {
             .views
             .iter()
             .any(|view| matches!(view.camera, ViewCamera::ThreeD(_)));
-        let main_3d = !frame.meshes.is_empty() || !particles.main.is_empty();
+        let main_3d =
+            !frame.meshes.is_empty() || !particles.main.is_empty() || !particles.soft.is_empty();
         let prepared = (main_3d || has_3d_view || prepass)
             .then(|| {
                 self.pass_3d.prepare(
