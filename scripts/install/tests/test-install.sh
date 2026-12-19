@@ -58,9 +58,11 @@ for folder in "${path_folders[@]}"; do
   if [ ! -x "$folder/phi" ]; then clean_path="$clean_path${clean_path:+:}$folder"; fi
 done
 path_start=''
+zdotdir=''
 run_install() {
   set +e
-  env -u ZDOTDIR -u XDG_CONFIG_HOME PATH="$path_start$clean_path" HOME="$home" SHELL="$install_shell" \
+  env -u ZDOTDIR -u XDG_CONFIG_HOME ${zdotdir:+"ZDOTDIR=$zdotdir"} \
+    PATH="$path_start$clean_path" HOME="$home" SHELL="$install_shell" \
     PHI_DOWNLOAD_URL="$download_url" PHI_INSTALL_DIR="$install_dir" \
     sh "$work/staged/install.sh" "$@" > "$work/out.txt" 2>&1
   status=$?
@@ -108,6 +110,15 @@ check test "$(lines_in "$path_line" "$home/.zshrc")" = 1
 
 # A macOS terminal starts a login shell, which does not read .bashrc. A new .bash_profile would
 # stop bash from reading an existing .profile.
+description='zsh with ZDOTDIR gets the PATH line in .zshrc of ZDOTDIR'
+use_shell /bin/zsh
+zdotdir="$home/zsh"
+run_install
+zdotdir=''
+check test "$status" = 0
+check test "$(lines_in "$path_line" "$home/zsh/.zshrc")" = 1
+check test ! -e "$home/.zshrc"
+
 description='bash with no startup file gets the PATH line in .bashrc, or in .profile on macOS'
 if [ "$(uname -s)" = Darwin ]; then bash_config=.profile; else bash_config=.bashrc; fi
 use_shell /bin/bash
