@@ -100,7 +100,7 @@ impl<'de> Visitor<'de> for SkyFileVisitor {
     }
 }
 
-/// The live sky of the scene. With no material, the renderers draw the built-in gradient.
+/// The live sky of the scene.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Sky {
     pub material: Option<Handle<GameMaterial>>,
@@ -140,9 +140,10 @@ impl Sky {
             return Ok(());
         };
         if let Some(material) = GameMaterial::ready(server, &server.assets(), handle)? {
-            if material.kind() != MaterialKind::Sky {
-                return Err(SceneError::ExpectedSky(material.path().to_string()));
-            }
+            material.require_kind(
+                |kind| kind == MaterialKind::Sky,
+                |path, kind| SceneError::ExpectedSky { path, kind },
+            )?;
         }
         Ok(())
     }

@@ -39,14 +39,13 @@ impl EnvironmentFile {
                 .as_object_mut()
                 .and_then(|object| object.remove(field))
         };
-        let screen_effects = match take("screen_effects") {
-            Some(list) => read_at(list, "environment.screen_effects")?,
-            None => None,
-        };
-        let sky = match take("sky") {
-            Some(sky) => Some(read_at(sky, "environment.sky")?),
-            None => None,
-        };
+        let screen_effects = take("screen_effects")
+            .map(|list| read_at::<Option<_>>(list, "environment.screen_effects"))
+            .transpose()?
+            .flatten();
+        let sky = take("sky")
+            .map(|sky| read_at(sky, "environment.sky"))
+            .transpose()?;
         Ok(Self {
             screen_effects,
             sky,
@@ -101,13 +100,20 @@ impl ScreenEffects {
         if let Some(server) = world.get_resource::<AssetServer>() {
             let assets = server.assets::<GameMaterial>();
             if let Some(default) = default {
-                crate::prepared_meshes::check_mesh_material(server, &assets, default.0, false)?;
+                crate::prepared_meshes::check_mesh_material(
+                    server,
+                    &assets,
+                    default.0,
+                    false,
+                    crate::prepared_meshes::DEFAULT_MATERIAL_FIELD,
+                )?;
             }
             for &handle in &files {
                 if let Some(material) = GameMaterial::ready(server, &assets, handle)? {
-                    if !matches!(material.kind(), crate::MaterialKind::Screen(_)) {
-                        return Err(SceneError::ExpectedScreen(material.path().to_string()));
-                    }
+                    material.require_kind(
+                        |kind| matches!(kind, crate::MaterialKind::Screen(_)),
+                        |path, kind| SceneError::ExpectedScreen { path, kind },
+                    )?;
                 }
             }
         }
@@ -115,14 +121,5 @@ impl ScreenEffects {
             scene: scene.clone(),
             files,
         })
-    }
-}
-
-impl GameMaterial {
-    pub(crate) fn require_mesh(&self) -> Result<(), SceneError> {
-        if self.kind() != crate::MaterialKind::Mesh {
-            return Err(SceneError::ExpectedMesh(self.path().to_string()));
-        }
-        Ok(())
     }
 }

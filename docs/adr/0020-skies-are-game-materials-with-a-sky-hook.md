@@ -19,7 +19,7 @@ The engine calls the hook for each view with the ray of that view, and for the s
 
 Skies reuse the material params, the shader layout reflection, the web shader check, `MaterialStates` and hot reload of mesh and screen materials. The engine holds no sky look. A loading or failed sky material draws the gradient, as a loading mesh material draws the built-in material.
 
-The cards of the feature add this in steps. The first card adds the file form, the scene field, the load wait, export and `FrameDesc.sky`, and the renderers still draw the gradient.
+The cards of the feature add this in steps. The first card adds the file form, the scene field, the load wait, export and `FrameDesc.sky`. A later card adds the web shader check for skies.
 
 ## Sources
 

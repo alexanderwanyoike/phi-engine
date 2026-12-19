@@ -25,7 +25,7 @@ pub struct FrameDesc {
     pub texture_entity_names: HashMap<Entity, String>,
     pub environment: Environment,
     pub screen_effects: Vec<phi_asset::Handle<phi_scene::GameMaterial>>,
-    /// The sky material and its params. The renderers draw the built-in gradient.
+    /// The sky material and its params.
     pub sky: phi_scene::Sky,
     pub sun: SunDesc,
     /// The point lights that have a position, in the order of the world.

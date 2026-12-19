@@ -120,3 +120,29 @@ fn shadow_draws_must_use_the_forward_bindings() {
         "parameter bindings must match in forward and depth passes",
     );
 }
+
+#[test]
+fn a_sky_material_gets_an_empty_shader_index_so_it_loads_in_the_browser() {
+    let (project, out) = game("sky_index");
+    fs::write(
+        project.join("assets/sub/sky.mat"),
+        r#"{"kind":"sky","shader":"assets/sub/sky.wesl"}"#,
+    )
+    .unwrap();
+    fs::write(
+        project.join("assets/sub/sky.wesl"),
+        "fn sky(input: SkyInput) -> vec3<f32> { return vec3<f32>(0.0); }",
+    )
+    .unwrap();
+    let output = build_web(&project, &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    for level in ["full", "standard"] {
+        let index = out.join(format!("game/composed/assets/sub/sky.wesl.{level}.json"));
+        let symbols: Value = serde_json::from_slice(&fs::read(&index).unwrap()).unwrap();
+        assert_eq!(symbols, serde_json::json!({}), "{}", index.display());
+    }
+}
