@@ -22,3 +22,20 @@ impl Camera2DDesc {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sky_clear_gives_the_default_2d_colour() {
+        let camera = Camera2DDesc {
+            position: Vec2::ZERO,
+            half_height: 12.0,
+            clear: CameraClear::Sky,
+            layer_mask: LayerMask::ALL,
+        };
+
+        assert_eq!(camera.clear_color(), Color::DEEP_VOID);
+    }
+}
