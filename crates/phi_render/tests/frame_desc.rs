@@ -570,3 +570,31 @@ fn the_frame_preserves_finite_sprite_scales_at_both_ends_of_the_range() {
         }
     }
 }
+
+#[test]
+fn the_frame_has_the_sky_material_and_its_params() {
+    let mut app = App::new();
+    app.insert_resource(phi_asset::AssetServer::new(
+        phi_asset::MemoryReader::default(),
+    ))
+    .add_plugin(phi_scene::ScenePlugin);
+    let material = app
+        .world
+        .get_resource_mut::<phi_asset::AssetServer>()
+        .unwrap()
+        .load::<phi_scene::GameMaterial>("assets/materials/space-sky.mat")
+        .unwrap();
+    let sky = phi_scene::Sky {
+        material: Some(material),
+        params: Arc::new(
+            [(
+                "starDensity".to_owned(),
+                phi_scene::MaterialParamValue::Number(2.into()),
+            )]
+            .into_iter()
+            .collect(),
+        ),
+    };
+    app.world.insert_resource(sky.clone());
+    assert_eq!(FrameDesc::extract(&app.world).sky, sky);
+}
