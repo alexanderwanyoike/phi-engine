@@ -55,6 +55,49 @@ const SOFT: std::ops::Range<u32> = 148..168;
 const TOP: std::ops::Range<u32> = 70..76;
 const NEAR_FLOOR: std::ops::Range<u32> = 88..95;
 
+/// A split Standard frame still draws its sprites, over the soft particles.
+#[test]
+fn sprites_draw_over_soft_particles() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = particle_scene::soft_floor_puffs_with_sprite();
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        frame.graphics.msaa = Msaa::Off;
+        frame.graphics.fxaa = true;
+        let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+        let cyan = (138..147)
+            .flat_map(|x| (78..86).map(move |y| (x, y)))
+            .filter(|&(x, y)| {
+                let [r, g, b, _] = image.get_pixel(x, y).0;
+                b > 150 && g > 120 && r < 120
+            })
+            .count();
+        if cyan < 40 {
+            failures.push(format!(
+                "{name}: {cyan} cyan sprite pixels over the soft puff"
+            ));
+        }
+        if let Some(failure) = check_edges(&image, true) {
+            failures.push(format!("{name}: {failure}"));
+        }
+        compare(
+            name,
+            "particles-soft-floor-sprite-fxaa",
+            pixels,
+            &mut failures,
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// Basic has no depth texture, so both puffs keep hard edges.
 #[test]
 fn particles_soft_edges_near_floor_on_basic() {
