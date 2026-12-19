@@ -61,6 +61,10 @@ impl HdrPipeline {
             samples,
             !frame.particles.soft_effects.is_empty(),
         );
+        if standard && samples != Msaa::Off {
+            self.particles
+                .warn_hard_edges(&frame.particles.soft_effects);
+        }
         let prepass = prepass || soft_edges == SoftEdges::InScenePass;
         let sample_depth = sample_depth || soft_edges == SoftEdges::SoftPass;
         if let Some(ao) = &mut self.pass_3d.ao {
