@@ -248,6 +248,8 @@ The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh
 
 With `"unlit": true`, the portal shows only the camera view, with no ambient light or sky light. See [Unlit surfaces](#unlit-surfaces).
 
+An agent makes the same disk on a live mesh with a `material` patch in `scene.update`, such as `{"unlit": true, "texture_mapping": "screen", "base_color_texture": {"render_texture": "portal-view"}}`. The patch also changes `normal_scale`, `occlusion_strength` and the five map links, and null removes a link. See `scene_update_entity` in [MCP_SPEC.md](MCP_SPEC.md).
+
 A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
 
 ## 2D texture cameras
