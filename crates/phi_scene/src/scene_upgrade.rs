@@ -112,13 +112,38 @@ fn version_21_to_22(scene: &mut Map<String, Value>) {
     if let Some(Value::Object(camera)) = scene.get_mut("camera2d") {
         clear_color_to_clear(camera);
     }
+    if let Some(Value::Array(entities)) = scene.get_mut("entities") {
+        for entity in entities {
+            node_version_21_to_22(entity);
+        }
+    }
     scene.insert("version".to_owned(), Value::from(22_u32));
 }
 
-fn clear_color_to_clear(camera: &mut Map<String, Value>) {
-    if let Some(color) = camera.remove("clear_color") {
-        camera.insert("clear".to_owned(), serde_json::json!({ "color": color }));
+/// Moves the `clear_color` of each 2D texture camera in the node tree into `clear`. Prefab
+/// files use this for their root. Returns whether a camera changed.
+pub(crate) fn node_version_21_to_22(node: &mut Value) -> bool {
+    let Some(node) = node.as_object_mut() else {
+        return false;
+    };
+    let mut changed = match node.get_mut("texture_camera2d") {
+        Some(Value::Object(camera)) => clear_color_to_clear(camera),
+        _ => false,
+    };
+    if let Some(Value::Array(children)) = node.get_mut("children") {
+        for child in children {
+            changed |= node_version_21_to_22(child);
+        }
     }
+    changed
+}
+
+fn clear_color_to_clear(camera: &mut Map<String, Value>) -> bool {
+    let Some(color) = camera.remove("clear_color") else {
+        return false;
+    };
+    camera.insert("clear".to_owned(), serde_json::json!({ "color": color }));
+    true
 }
 
 fn check_legacy_physics(scene: &Map<String, Value>) -> Result<(), String> {

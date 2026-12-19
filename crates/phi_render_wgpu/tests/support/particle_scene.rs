@@ -173,7 +173,7 @@ impl ParticleScene {
             entity,
             TextureCamera2D {
                 half_height: 1.5,
-                clear_color: Color::BLACK,
+                clear: phi_scene::CameraClear::Color(Color::BLACK),
                 layers: portal_mask,
                 ..TextureCamera2D::new(target)
             },

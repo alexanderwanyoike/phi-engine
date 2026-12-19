@@ -61,7 +61,7 @@ fn camera(
         camera,
         TextureCamera2D {
             half_height: 2.0,
-            clear_color: Color::rgb(0.0, 0.0, 0.4),
+            clear: phi_scene::CameraClear::Color(Color::rgb(0.0, 0.0, 0.4)),
             layers: layer_mask,
             order,
             ..TextureCamera2D::new(target)
