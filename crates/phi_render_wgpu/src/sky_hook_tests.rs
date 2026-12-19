@@ -6,10 +6,12 @@ use std::{fs, path::Path};
 use bytemuck::{Pod, Zeroable};
 use phi_core::Vec3;
 use phi_render::{FrameDesc, RenderLevel};
+use wesl::syntax::{ModulePath, PathOrigin};
 use wgpu::util::DeviceExt;
 
 use crate::{gpu, sky_view::SkyView, RenderCaps};
 
+const SHADERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/shaders");
 const VIEW_WIDTH: u32 = 96;
 const VIEW_HEIGHT: u32 = 64;
 const ZENITH: [f32; 4] = [0.2, 0.4, 1.6, 1.0];
@@ -62,6 +64,24 @@ fn frame() -> FrameDesc {
     frame.environment.sky_horizon = colour(HORIZON);
     frame.environment.sky_horizon_glow = colour(GLOW);
     frame
+}
+
+/// An old sky shader, kept as a test fixture. The test compiles it as `build.rs` compiles the
+/// engine shaders, so the fixtures do not go into the engine builds.
+fn fixture(name: &str, level: RenderLevel) -> String {
+    let mut compiler = wesl::Compiler::default();
+    compiler
+        .options
+        .features
+        .set("full_level", level == RenderLevel::Full);
+    let path = ModulePath::new(
+        PathOrigin::Absolute,
+        vec!["test_fixtures".to_owned(), name.to_owned()],
+    );
+    compiler
+        .compile_module(Path::new(SHADERS), &path)
+        .unwrap()
+        .to_string()
 }
 
 fn shader(name: &str, level: RenderLevel) -> String {
@@ -288,7 +308,7 @@ fn the_gradient_hook_draws_the_bytes_of_the_old_view_sky() {
             )
         };
         let old = draw(
-            &shader("old_sky3d", level),
+            &fixture("old_sky3d", level),
             "vs_main",
             "fs_main",
             bytemuck::bytes_of(&OldSky {
@@ -335,7 +355,7 @@ fn the_gradient_hook_draws_the_bytes_of_each_old_sky_light_face() {
                 scale: [LIGHT_SCALE, 0.0, 0.0, 0.0],
             }));
             let old = gpu.draw(
-                &shader("old_sky_light", level),
+                &fixture("old_sky_light", level),
                 "vs_main",
                 "fs_sky",
                 &[(&face_layout, &face_group), (&sky_layout, &sky_group)],
