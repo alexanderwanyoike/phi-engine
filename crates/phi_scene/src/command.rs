@@ -576,6 +576,7 @@ pub fn apply_scene_command(
             if !crate::physics::reset_interpolation(world, entity) {
                 return Err(SceneError::InterpolationBody(id));
             }
+            crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::ApplyImpulse { id, impulse } => {
@@ -630,6 +631,10 @@ pub fn apply_scene_command(
                 parent.map(Entity::from_u64),
                 keep,
             )?;
+            // The local transform under a new parent is a jump of the world pose.
+            if !keep_world {
+                crate::particles::reset_particle_paths(world, Entity::from_u64(id));
+            }
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetWorldPosition { id, position } => {
@@ -638,6 +643,7 @@ pub fn apply_scene_command(
                 WorldPosition::TwoD(position) => set_world_position_2d(world, entity, position)?,
                 WorldPosition::ThreeD(position) => set_world_position_3d(world, entity, position)?,
             }
+            crate::particles::reset_particle_paths(world, entity);
             Ok(SceneCommandResult::Updated { id })
         }
         SceneCommand::SetPostProcess(patch) => {

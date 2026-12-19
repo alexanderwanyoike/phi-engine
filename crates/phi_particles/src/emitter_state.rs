@@ -4,6 +4,7 @@ use phi_scene::{EmitterDesc, EmitterStatus, ParticleDrawKind, ParticleInstance, 
 use crate::direction_sampler::{sample_direction, sample_direction_2d};
 use crate::emission_sampler::{sample_shape, sample_shape_2d};
 use crate::emitter_clock::EmitterClock;
+use crate::emitter_path::EmitterPath;
 use crate::emitter_pose::EmitterPose;
 use crate::flipbook_frame::flipbook_frame;
 use crate::new_particle::NewParticle;
@@ -125,12 +126,12 @@ impl EmitterState {
     }
 
     /// `burst` particles spawn at the end of the step, also when the emitter does not emit.
-    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
+    pub(crate) fn step(&mut self, dt: f32, playing: bool, burst: u32, path: &EmitterPath) {
         // A paused step does not play, so the prewarm waits for the next step with time.
         if playing && dt > 0.0 && self.cold {
-            self.prewarm(pose);
+            self.prewarm(&path.current);
         }
-        self.advance(dt, playing, burst, pose);
+        self.advance(dt, playing, burst, path);
         if !playing && self.store.is_empty() {
             self.cold = true;
         }
@@ -141,23 +142,24 @@ impl EmitterState {
         self.cold = false;
         let prewarm = self.desc.prewarm;
         let steps = (prewarm * PREWARM_RATE).ceil();
+        let path = EmitterPath::still(*pose);
         for _ in 0..steps as u32 {
-            self.advance(prewarm / steps, true, 0, pose);
+            self.advance(prewarm / steps, true, 0, &path);
         }
     }
 
-    fn advance(&mut self, dt: f32, playing: bool, burst: u32, pose: &EmitterPose) {
+    fn advance(&mut self, dt: f32, playing: bool, burst: u32, path: &EmitterPath) {
         self.store.add_age(dt);
-        let forces = self.forces(pose);
+        let forces = self.forces(&path.current);
         self.store
             .move_each(|position, velocity| forces.step(position, velocity, dt));
         let spin = &self.desc.spin_degrees;
         self.store.turn_each(dt, |life| spin.scale_at(life));
         if playing && self.desc.emitting {
-            self.emit(dt, pose, &forces);
+            self.emit(dt, path, &forces);
         }
         for _ in 0..burst {
-            self.spawn(0.0, pose, &forces);
+            self.spawn(0.0, &path.current, path.velocity(), &forces);
         }
     }
 
@@ -186,29 +188,50 @@ impl EmitterState {
         }
     }
 
-    fn emit(&mut self, dt: f32, pose: &EmitterPose, forces: &ParticleForces) {
+    fn emit(&mut self, dt: f32, path: &EmitterPath, forces: &ParticleForces) {
         let clock =
             self.clock
                 .advance(dt, self.desc.duration, self.desc.looping, &self.desc.bursts);
-        let wanted = self.desc.rate * clock.active + self.remainder;
+        // Only the part of the path in the active time counts, as for the rate.
+        let moved = if dt > 0.0 {
+            path.distance() * clock.active / dt
+        } else {
+            0.0
+        };
+        let wanted =
+            self.desc.rate * clock.active + self.desc.rate_per_unit * moved + self.remainder;
+        // A jump of infinite distance would keep a NaN remainder, and the emitter would stop.
+        let wanted = if wanted.is_finite() { wanted } else { 0.0 };
         let count = wanted.floor();
         self.remainder = wanted - count;
         // Spawn k of n is born at (k + 1) / n of the active time, so the step keeps the rest of
-        // the frame as its age, as Godot `fract_delta`.
+        // the frame as its age, as Godot `fract_delta`. It starts from the pose of the emitter
+        // at that time, so a fast emitter leaves an even line.
         let n = count as u32;
         for k in 0..n {
-            self.spawn(dt - (k + 1) as f32 / n as f32 * clock.active, pose, forces);
+            // A far jump with no reset can ask for many more particles than the store holds.
+            if self.store.len() >= self.desc.max as usize {
+                break;
+            }
+            let age = dt - (k + 1) as f32 / n as f32 * clock.active;
+            self.spawn(age, &path.at_age(age), path.velocity(), forces);
         }
         for (count, age) in clock.bursts {
             for _ in 0..count {
-                self.spawn(age, pose, forces);
+                self.spawn(age, &path.at_age(age), path.velocity(), forces);
             }
         }
     }
 
     /// Each particle takes its random values in one fixed order from its own seed. So a change
     /// of the rate or of another particle does not change its values.
-    fn spawn(&mut self, age: f32, pose: &EmitterPose, forces: &ParticleForces) {
+    fn spawn(
+        &mut self,
+        age: f32,
+        pose: &EmitterPose,
+        emitter_velocity: Vec3,
+        forces: &ParticleForces,
+    ) {
         if self.store.len() >= self.desc.max as usize {
             return;
         }
@@ -245,7 +268,8 @@ impl EmitterState {
         });
         if self.desc.space == ParticleSpace::World {
             position = pose.transform.transform_point3(position);
-            velocity = pose.transform.transform_vector3(velocity);
+            velocity = pose.transform.transform_vector3(velocity)
+                + self.desc.inherit_velocity * emitter_velocity;
             size *= pose.size_scale();
             rotation += pose.turn().to_degrees();
         }

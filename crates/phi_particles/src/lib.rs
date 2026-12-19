@@ -4,6 +4,7 @@ mod direction_sampler;
 mod effect_instance;
 mod emission_sampler;
 mod emitter_clock;
+mod emitter_path;
 mod emitter_pose;
 mod emitter_state;
 mod flipbook_frame;

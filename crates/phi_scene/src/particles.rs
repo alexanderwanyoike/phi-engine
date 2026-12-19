@@ -1,7 +1,7 @@
 use phi_asset::Handle;
-use phi_core::Color;
+use phi_core::{Color, Entity, World};
 
-use crate::{ParticleAction, ParticleEffect};
+use crate::{descendants, ParticleAction, ParticleEffect};
 
 /// Plays an effect file on its entity. `phi_particles` simulates the particles.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,6 +17,8 @@ pub struct Particles {
     pub despawn_when_done: bool,
     // Only the methods below add actions, so `phi_particles` takes each action once.
     actions: Vec<ParticleAction>,
+    /// Set by a teleport, so that `phi_particles` spawns no particles along the jump.
+    path_reset: bool,
 }
 
 impl Particles {
@@ -28,6 +30,7 @@ impl Particles {
             tint: Color::WHITE,
             despawn_when_done: false,
             actions: Vec::new(),
+            path_reset: false,
         }
     }
 
@@ -45,5 +48,19 @@ impl Particles {
     /// Gives the actions since the last call, in their order.
     pub fn take_actions(&mut self) -> Vec<ParticleAction> {
         std::mem::take(&mut self.actions)
+    }
+
+    /// Gives `true` once after a teleport of the entity or of one of its ancestors.
+    pub fn take_path_reset(&mut self) -> bool {
+        std::mem::take(&mut self.path_reset)
+    }
+}
+
+/// Resets the path of the effects on `entity` and on its descendants.
+pub(crate) fn reset_particle_paths(world: &mut World, entity: Entity) {
+    for entity in std::iter::once(entity).chain(descendants(world, entity)) {
+        if let Some(particles) = world.get_component_mut::<Particles>(entity) {
+            particles.path_reset = true;
+        }
     }
 }
