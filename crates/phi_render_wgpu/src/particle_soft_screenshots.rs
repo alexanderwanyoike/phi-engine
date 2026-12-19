@@ -57,6 +57,34 @@ const SOFT: std::ops::Range<u32> = 148..168;
 const TOP: std::ops::Range<u32> = 70..76;
 const NEAR_FLOOR: std::ops::Range<u32> = 88..95;
 
+/// A frame with a soft puff and no mesh still prepares the 3D scene, so the puff and the sky
+/// draw with the camera of the frame.
+#[test]
+fn a_soft_puff_with_no_mesh_draws_in_the_sky() {
+    let Some(gpu) = screenshot_gpu() else {
+        return;
+    };
+    let mut frame = particle_scene::soft_puff_without_meshes();
+    frame.graphics.msaa = Msaa::Off;
+    frame.graphics.fxaa = true;
+    let mut failures = Vec::new();
+    for (name, level) in [
+        ("full", RenderLevel::Full),
+        ("standard", RenderLevel::Standard),
+    ] {
+        let mut renderer = HeadlessRenderer::new_with_adapter(WIDTH, HEIGHT, Some(level), &gpu)
+            .expect("headless GPU renderer");
+        let pixels = renderer.render_to_rgba8(&frame, None).expect("draw frame");
+        let image = RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone()).unwrap();
+        let puff = red(&image, 120..136, 50..60);
+        if puff < 150.0 {
+            failures.push(format!("{name}: the red of the puff is {puff:.1}"));
+        }
+        compare(name, "particles-soft-sky-fxaa", pixels, &mut failures);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// A split Standard frame still draws its sprites, over the soft particles.
 #[test]
 fn sprites_draw_over_soft_particles() {
