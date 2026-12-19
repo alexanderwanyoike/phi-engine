@@ -146,9 +146,6 @@ path_line() {
 }
 
 add_to_path() {
-  case ":$PATH:" in
-    *":$1:"*) return ;;
-  esac
   folder="$(config_folder "$1")"
   shell_configs | while IFS= read -r config; do
     line="$(path_line "$folder" "$config")"
