@@ -117,8 +117,10 @@ pub enum ProjectError {
     #[error("cannot wait for the entry scene assets: {0}")]
     AssetWait(String),
     #[cfg(not(target_arch = "wasm32"))]
-    #[error(transparent)]
-    FrameLoadWait(phi_asset::WaitError),
+    #[error(
+        "phi run --frames waits for the loads that Assets.preload holds before each frame: {0}"
+    )]
+    FrameLoadWait(#[source] phi_asset::WaitError),
     #[error("cannot place scene {scene}: {source}")]
     ScenePlacement {
         scene: String,
