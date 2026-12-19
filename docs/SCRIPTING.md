@@ -622,7 +622,7 @@ The mesh keeps its normal lighting when it stops casting shadows. To stop it fro
 
 ## Preload assets
 
-`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds and effect files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A failed file ends its hold but is not ready.
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files and material files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold but is not ready.
 
 Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
 
@@ -665,11 +665,11 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
-| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `EffectPath`, `ImagePath`, `MeshPath`, `ModelPath`, `SoundPath`, `TexturePath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
-| `phi-engine/render` | `Camera`, `Environment`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
+| `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
@@ -825,7 +825,7 @@ export class Turret extends Component {
 
 ### The Names of the Game
 
-Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names, the bone names of animated models and the emitter names of effects. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
+Phi writes `phi-names.d.ts` in the project folder. It lists actions, axes, collision layers, render textures and view layers from `phi.toml`. It also lists engine actions, prefab and asset paths, model clip names, the bone names of animated models, the emitter names of effects and the kind of each material (`mesh`, `screen` or `sky`). A material file that is not valid stops the names with the file and the JSON path of the error. Engine actions include `pause` and the `ui_` actions. Scene names come from the scene files in the folder of the entry scene. It adds these names to the `GameNames` interface of `phi-engine/game` by module augmentation. Include this file in the game's `tsconfig.json` and commit it to the game repository.
 
 * `phi new` writes the file of the new project.
 * `phi run` writes the file at the start. It uses desktop file events to update the names after a change to `phi.toml`, the scene folder, `prefabs/` or `assets/`. The running game uses its input map and scenes from startup. A desktop asset save reloads the file at its existing handle. A failed reload keeps the old data. An Animator can still play an available clip while its file reloads. If the file has no ready value, the call reports a load in progress or the load error. This also works in JavaScript games. If `phi.toml` does not parse, Phi logs one warning for the error and keeps the last names file.
@@ -1562,19 +1562,42 @@ if (light) {
 The same fields are optional in the point light of a scene spawn. Full and Standard draw the shadows. Basic ignores the shadow settings.
 
 
-### Procedural sky light
+### Sky and sky light
+
+`Environment.set(patch)` takes an `EnvironmentPatch`. A missing field keeps its value.
 
 ```ts
-import { Component, registerComponents } from 'phi-engine/scene';
 import { Environment } from 'phi-engine/render';
+import { Color, Vector3 } from 'phi-engine/math';
+import { Component, registerComponents } from 'phi-engine/scene';
 
-class Daylight extends Component {
+class Rift extends Component {
   override onStart(): void {
     Environment.set({ skyLightIntensity: 0.8, skyLightRotation: Math.PI / 6 });
   }
+
+  open(): void {
+    Environment.set({
+      sky: {
+        material: 'assets/materials/storm-sky.mat',
+        params: { starDensity: 0.7, planetDirection: new Vector3(0, 1, 0), tint: Color.White },
+      },
+    });
+  }
+
+  close(): void {
+    Environment.set({ sky: 'gradient' });
+  }
 }
 
-registerComponents({ Daylight });
+registerComponents({ Rift });
 ```
 
-A missing field keeps its value. Both values must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
+- `sky` is `'gradient'` or a `SkyMaterial`, `{ material, params }`. `'gradient'` draws the sky colours of the scene. A sky material replaces the whole sky, as `environment.sky` in a scene file does.
+- `material` is a `SkyMaterialPath`. `MaterialPath` in `phi-engine/assets` gives the `.mat` paths of `phi-names.d.ts`, and `SkyMaterialPath` gives only the materials with `"kind": "sky"`. A misspelt path or a mesh or screen material as the sky is a TypeScript error. With no names file, no material path is valid.
+- `params` sets the values of the shader params. A param that is not in the patch keeps the value of the material file. A value is a number, a `Vector2`, a `Vector3`, a `Color`, an image path or `{ renderTexture }`.
+- The call checks the sky before it sends the patch. A sky that is not `'gradient'` or an object, a param that is not finite or has no value form, or a material that is not a `.mat` path throws a `RangeError`, for example `Environment.set sky.params.starDensity needs finite numbers. It got NaN.` An unknown key throws a `TypeError` with the nearest key, for example `Environment.set sky does not know the option 'parms'. Did you mean 'params'?` A refused patch changes nothing.
+- The engine checks the material again. A mesh material as the sky gives `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".`
+- Preload a sky material with `Assets.preload(['assets/materials/storm-sky.mat'])` before the change, so that the new sky draws in its first frame.
+- `skyLightIntensity` and `skyLightRotation` must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
+- Phi 0.11 and older called `EnvironmentPatch` `SkyLightPatch`.
