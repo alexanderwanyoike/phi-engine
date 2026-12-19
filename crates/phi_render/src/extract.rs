@@ -96,6 +96,7 @@ impl FrameDesc {
                     .cloned()
                     .unwrap_or_default(),
                 &camera_3d,
+                resource_or_default::<GraphicsSettings>(world).msaa,
             ),
             ui: ui(world),
             debug_lines: world

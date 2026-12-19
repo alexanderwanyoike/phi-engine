@@ -6,7 +6,7 @@ use phi_scene::{
 };
 
 use crate::extract::layer_bit;
-use crate::{draw_order_2d, Camera3DDesc};
+use crate::{draw_order_2d, Camera3DDesc, Msaa};
 
 /// The particles of the last simulation step.
 #[derive(Debug, Clone, Default)]
@@ -14,16 +14,26 @@ pub struct ParticleFrame {
     pub draws: ParticleDraws,
     /// The view layer bit of the entity of each draw, in the order of `draws.draws`.
     pub layer_bits: Vec<u32>,
-    /// The sorted paths of the loaded effects with an emitter that has soft edges, when an
-    /// entity uses them. It does not change when emitters go on or off the screen, so the depth
-    /// targets that soft edges need are not made again.
-    pub soft_effects: Vec<AssetPath>,
+    /// True when an entity uses a loaded effect with an emitter that has soft edges. It does
+    /// not change when emitters go on or off the screen, so the depth targets that soft edges
+    /// need are not made again.
+    pub soft_effects: bool,
+    /// The sorted paths of those effects, only when the frame asks for MSAA, because only the
+    /// warning for Standard with MSAA reads them.
+    pub soft_effect_paths: Vec<AssetPath>,
 }
 
 impl ParticleFrame {
-    pub(crate) fn new(world: &World, draws: ParticleDraws, camera: &Camera3DDesc) -> Self {
+    pub(crate) fn new(
+        world: &World,
+        draws: ParticleDraws,
+        camera: &Camera3DDesc,
+        msaa: Msaa,
+    ) -> Self {
+        let (soft_effects, soft_effect_paths) = soft_effects(world, msaa != Msaa::Off);
         Self {
-            soft_effects: soft_effects(world),
+            soft_effects,
+            soft_effect_paths,
             ..Self::default()
         }
         .with_draws(world, draws, camera)
@@ -119,9 +129,11 @@ pub fn sort_far_to_near(instances: &mut [ParticleInstance], camera: &Camera3DDes
     instances.sort_by(|a, b| depth(a).total_cmp(&depth(b)));
 }
 
-fn soft_effects(world: &World) -> Vec<AssetPath> {
+/// Tells if an entity uses a loaded soft effect, and gives the paths of those effects when
+/// `with_paths` is true.
+fn soft_effects(world: &World, with_paths: bool) -> (bool, Vec<AssetPath>) {
     let Some(server) = world.get_resource::<AssetServer>() else {
-        return Vec::new();
+        return (false, Vec::new());
     };
     // Entities often share one effect, so each effect is read once.
     let mut effects: Vec<_> = world
@@ -131,18 +143,21 @@ fn soft_effects(world: &World) -> Vec<AssetPath> {
         .collect();
     effects.sort_unstable();
     effects.dedup();
-    let mut paths: Vec<_> = effects
-        .into_iter()
-        .filter(|&handle| {
-            server.get::<ParticleEffect>(handle).is_some_and(|effect| {
-                effect
-                    .emitters()
-                    .iter()
-                    .any(|emitter| emitter.soft_distance > 0.0)
-            })
+    effects.retain(|&handle| {
+        server.get::<ParticleEffect>(handle).is_some_and(|effect| {
+            effect
+                .emitters()
+                .iter()
+                .any(|emitter| emitter.soft_distance > 0.0)
         })
-        .filter_map(|handle| server.path(handle).cloned())
+    });
+    if !with_paths {
+        return (!effects.is_empty(), Vec::new());
+    }
+    let mut paths: Vec<_> = effects
+        .iter()
+        .filter_map(|&handle| server.path(handle).cloned())
         .collect();
     paths.sort_unstable();
-    paths
+    (!effects.is_empty(), paths)
 }
