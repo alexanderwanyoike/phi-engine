@@ -148,7 +148,8 @@ impl Sky {
         Ok(())
     }
 
-    pub(crate) fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
+    /// The file form of the sky. `None` for the gradient.
+    pub fn to_file(&self, world: &World) -> Result<Option<SkyFile>, SceneError> {
         let Some(handle) = self.material else {
             return Ok(None);
         };
