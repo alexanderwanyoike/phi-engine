@@ -5,6 +5,10 @@ import super::mesh::VertexOut;
 @group(3) @binding(1) var base_color_sampler: sampler;
 @group(3) @binding(2) var emissive_texture: texture_2d<f32>;
 @group(3) @binding(3) var emissive_sampler: sampler;
+@group(3) @binding(4) var metallic_roughness_texture: texture_2d<f32>;
+@group(3) @binding(5) var metallic_roughness_sampler: sampler;
+@group(3) @binding(6) var occlusion_texture: texture_2d<f32>;
+@group(3) @binding(7) var occlusion_sampler: sampler;
 
 // The bits of material_flags.x, as mesh_draw.rs packs them.
 const ALPHA_MODE_BITS: u32 = 3u;

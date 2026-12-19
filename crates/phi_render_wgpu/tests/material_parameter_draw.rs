@@ -226,3 +226,63 @@ fn screen(s: ScreenInput) -> vec4<f32> {
         );
     }
 }
+
+#[test]
+fn a_standard_game_material_with_four_textures_fits_the_webgl2_texture_limit() {
+    let reader = MemoryReader::default();
+    let images = [
+        ("assets/images/red.png", [255, 0, 0, 255]),
+        ("assets/images/green.png", [0, 255, 0, 255]),
+        ("assets/images/blue.png", [0, 0, 255, 255]),
+        ("assets/images/grey.png", [64, 64, 64, 255]),
+    ];
+    for (path, [r, g, b, a]) in images {
+        write_texture(&reader, path, [r, g, b, a, r, g, b, a]);
+    }
+    let frame = material_frame(
+        reader,
+        r#"
+import phi::material::hooks::{Surface, SurfaceInput};
+@group(3) @binding(11) var red_map: texture_2d<f32>;
+@group(3) @binding(12) var green_map: texture_2d<f32>;
+@group(3) @binding(13) var blue_map: texture_2d<f32>;
+@group(3) @binding(14) var grey_map: texture_2d<f32>;
+@group(3) @binding(15) var maps: sampler;
+fn surface(input: SurfaceInput) -> Surface {
+    let uv = vec2<f32>(0.5, 0.5);
+    var out = input.surface;
+    out.albedo = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    out.emissive = textureSample(red_map, maps, uv).rgb
+        + textureSample(green_map, maps, uv).rgb
+        + textureSample(blue_map, maps, uv).rgb
+        - textureSample(grey_map, maps, uv).rgb;
+    return out;
+}
+"#,
+        json!({
+            "redMap": images[0].0,
+            "greenMap": images[1].0,
+            "blueMap": images[2].0,
+            "greyMap": images[3].0
+        }),
+        json!({}),
+    );
+    // A Standard device has the WebGL2 limits (gpu::required_limits), so wgpu checks the 16
+    // sampled textures of the fragment stage when it makes the pipeline layout.
+    let mut renderer =
+        HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(RenderLevel::Standard)).unwrap();
+    let pixels = renderer.render_to_rgba8(&frame, None).unwrap();
+    let states = renderer.material_states();
+    assert!(
+        matches!(
+            states.get(&AssetPath::new(MATERIAL).unwrap()),
+            Some(MaterialState::Ready)
+        ),
+        "{states:?}"
+    );
+    let colour = sample(&pixels, WIDTH / 2 + 32);
+    assert!(
+        colour.iter().all(|&channel| channel > 150),
+        "the four textures give {colour:?}"
+    );
+}

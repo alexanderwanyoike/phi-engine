@@ -85,9 +85,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                             )
                         })
                         .count();
-                    if textures > 7 {
+                    if textures > 9 {
                         return Err(format!(
-                            "{name} has {textures} sampled textures; expected at most 7"
+                            "{name} has {textures} sampled textures; expected at most 9"
                         )
                         .into());
                     }

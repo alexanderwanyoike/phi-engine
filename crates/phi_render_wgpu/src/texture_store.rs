@@ -26,6 +26,11 @@ impl TextureStore {
         });
     }
 
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.textures.len()
+    }
+
     pub fn get(&self, handle: Handle<Image>, color: ImageColorSpace) -> Option<&ImageTexture> {
         self.textures.get(&(handle, color))
     }

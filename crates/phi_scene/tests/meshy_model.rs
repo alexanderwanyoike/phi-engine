@@ -110,6 +110,17 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
             .to_string(),
         format!("{FILE}#Texture3")
     );
+    assert_eq!(
+        material
+            .metallic_roughness_texture
+            .as_ref()
+            .unwrap()
+            .image_path()
+            .unwrap()
+            .to_string(),
+        format!("{FILE}#Texture1")
+    );
+    assert_eq!(material.occlusion_texture, None);
     let models = server.assets::<Model>();
     assert_eq!(models.get(model).unwrap().nodes().len(), 1);
 }

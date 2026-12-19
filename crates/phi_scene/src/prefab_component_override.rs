@@ -9,7 +9,8 @@ use crate::{
 
 pub(crate) enum PrefabComponentOverride {
     Sprite(SpriteFile),
-    Mesh(MeshFile),
+    // The mesh material makes this variant much larger than the others.
+    Mesh(Box<MeshFile>),
     PointLight(PointLight),
     SpotLight(SpotLight),
     Body(Body),
@@ -38,7 +39,9 @@ impl PrefabComponentOverride {
             "Mesh3D" => root
                 .mesh3d
                 .clone()
-                .map(|base| with_properties(base, props, false, true).map(Self::Mesh))
+                .map(|base| {
+                    with_properties(base, props, false, true).map(|mesh| Self::Mesh(Box::new(mesh)))
+                })
                 .transpose(),
             "PointLight" => root
                 .point_light
@@ -82,7 +85,7 @@ impl PrefabComponentOverride {
     pub(crate) fn apply(self, root: &mut EntityNode) {
         match self {
             Self::Sprite(value) => root.sprite2d = Some(value),
-            Self::Mesh(value) => root.mesh3d = Some(value),
+            Self::Mesh(value) => root.mesh3d = Some(*value),
             Self::PointLight(value) => root.point_light = Some(value),
             Self::SpotLight(value) => root.spot_light = Some(value),
             Self::Body(value) => root.body = Some(value),

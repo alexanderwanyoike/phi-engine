@@ -8,7 +8,7 @@ use phi_render::{
 use crate::ambient_occlusion::AoPass;
 use crate::frame_textures::FrameTextures;
 use crate::lighting_bindings::LightingBindings;
-use crate::material_bindings::MaterialBindings;
+use crate::material_bindings::{MaterialBindings, MAP_COUNT};
 use crate::shadow_pass::ShadowPass;
 use crate::sky_light::SkyLight;
 use crate::sky_pass::{SkyDepth, SkyPass, SkyViewTarget};
@@ -387,22 +387,18 @@ impl Pass3D {
         let materials = forward;
         for (material, pass) in materials.clone() {
             let maps = if pass.is_some() {
-                [None; 2]
+                [(None, ImageColorSpace::Srgb); MAP_COUNT]
             } else {
-                [material.maps.base, material.maps.emissive]
+                material.maps.links()
             };
-            for link in maps
-                .into_iter()
-                .chain(self.material_texture_links(material.game, pass))
-            {
+            let game_links = self
+                .material_texture_links(material.game, pass)
+                .map(|link| (link, ImageColorSpace::Srgb));
+            for (link, color) in maps.into_iter().chain(game_links) {
                 if let Some(TextureLink::Image(handle)) = link {
-                    textures.images.upload(
-                        device,
-                        queue,
-                        &frame.assets.images,
-                        handle,
-                        ImageColorSpace::Srgb,
-                    )?;
+                    textures
+                        .images
+                        .upload(device, queue, &frame.assets.images, handle, color)?;
                 }
             }
         }

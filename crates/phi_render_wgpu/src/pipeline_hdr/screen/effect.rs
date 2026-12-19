@@ -1,9 +1,9 @@
 use crate::game_shader::{shader_for, FrameInputs, ShaderUse};
-use crate::material_bindings::{map_entries, sample_texture};
+use crate::material_bindings::{map_entries, sample_texture, MAP_COUNT};
 use crate::pass_3d::game_material_values::{
     material_bind_group_layout, GameMaterialGpuParams, PackedMaterialParams,
 };
-use crate::RenderError;
+use crate::{ImageColorSpace, RenderError};
 use phi_render::{
     FrameDesc, MaterialParamSlot, MaterialShaderLayout as Layout, RenderLevel, ShaderError,
 };
@@ -120,7 +120,7 @@ impl Effect {
             return Ok(None);
         };
         let fallback = (&screen.black, &screen.sampler);
-        let mut entries = Vec::from(map_entries(fallback, fallback));
+        let mut entries = Vec::from(map_entries([fallback; MAP_COUNT]));
         if let Some(uniform) = &self.params.uniform {
             entries.push(wgpu::BindGroupEntry {
                 binding: Layout::UNIFORM_BINDING,
@@ -132,6 +132,7 @@ impl Effect {
                 let index = (binding - Layout::FIRST_TEXTURE_BINDING) as usize;
                 let view = sample_texture(
                     self.params.packed.textures[index],
+                    ImageColorSpace::Srgb,
                     context.images,
                     context.targets,
                     fallback,
