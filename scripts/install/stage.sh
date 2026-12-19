@@ -18,7 +18,11 @@ fi
 
 # The Linux builds give the oldest glibc that phi can use.
 shopt -s nullglob
-manifests=("$distrib"/*-dist-manifest.json)
+manifests=()
+for manifest in "$distrib"/*-dist-manifest.json; do
+  # The release also downloads the manifest of the plan job, which builds nothing.
+  [ "$(basename "$manifest")" = plan-dist-manifest.json ] || manifests+=("$manifest")
+done
 if [ "${#manifests[@]}" -eq 0 ]; then
   echo "stage.sh: $distrib has no dist manifests." >&2
   exit 1

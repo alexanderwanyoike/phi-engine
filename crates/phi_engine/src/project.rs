@@ -116,6 +116,11 @@ pub enum ProjectError {
     #[cfg(target_arch = "wasm32")]
     #[error("cannot wait for the entry scene assets: {0}")]
     AssetWait(String),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(
+        "phi run --frames waits for the loads that Assets.preload holds before each frame: {0}"
+    )]
+    FrameLoadWait(#[source] phi_asset::WaitError),
     #[error("cannot place scene {scene}: {source}")]
     ScenePlacement {
         scene: String,
@@ -669,6 +674,18 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
 mod tests {
     use super::*;
     use phi_render::RenderPreference;
+
+    #[test]
+    fn a_slow_load_in_frame_steps_says_that_frames_wait_for_preloads() {
+        let error = ProjectError::FrameLoadWait(phi_asset::WaitError::Timeout(
+            std::time::Duration::from_secs(30),
+        ));
+        assert_eq!(
+            error.to_string(),
+            "phi run --frames waits for the loads that Assets.preload holds before each frame: \
+             the asset loads did not end in 30s"
+        );
+    }
 
     #[test]
     fn the_old_web_size_limit_does_not_stop_desktop_loading() {
