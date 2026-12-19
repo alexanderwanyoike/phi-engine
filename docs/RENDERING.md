@@ -770,7 +770,7 @@ A sky is a material file with `"kind": "sky"`. A scene names it in `environment.
 - The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
 - A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
 - Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so the scene version stays 21.
-- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full, Standard and Basic still draw the gradient of the `Environment` colours. The web build makes no shader variant for a sky shader. It writes an empty shader index for each level, so the sky material loads in the browser.
+- The extract step copies the `Sky` resource into `FrameDesc.sky`. On the desktop, Full and Standard draw the sky shader in the main 3D view (see [Sky shaders](#sky-shaders)). Basic, texture views and the sky light cube still draw the gradient of the `Environment` colours. The web build makes no shader variant for a sky shader. It writes an empty shader index for each level, so the sky material loads in the browser.
 
 ```json
 "environment": {
@@ -817,6 +817,43 @@ The main 3D view and each cube face have their own `SkyView` uniform of 240 byte
 | 1 | Standard: the tone map group. Full: none | None |
 
 `SkyLight` writes its six face views only when the sky colours change and the sky light intensity is above 0. A test compiles the old sky shaders, kept as test fixtures in `shaders/test_fixtures` and not in the engine builds, and draws them and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
+
+### Sky shaders
+
+A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. On the desktop, Full and Standard draw it in the main 3D view. Texture views draw the gradient until they get their own `SkyView`.
+
+```wgsl
+import phi::sky::SkyInput;
+
+struct Params { tint: vec4<f32> }
+@group(3) @binding(10) var<uniform> params: Params;
+
+fn sky(input: SkyInput) -> vec3<f32> {
+    return params.tint.rgb * max(input.ray.y, 0.0);
+}
+```
+
+- The composer uses the template `shaders/material/sky.wesl` with `ShaderUse::Sky`. The shim `material/sky_hook` links `hook_sky` to the `sky` function of the game.
+- The composer refuses a sky shader with no `fn sky`: `assets/shaders/space.wesl: a sky shader needs fn sky(input: SkyInput) -> vec3<f32>`. It refuses a sky shader with `vertex`, `surface` or `light`: `assets/shaders/space.wesl: a sky shader has only fn sky`.
+- The params use group 3 at the bindings of mesh material params (`material_bind_group_layout`): the uniform at 10, the images at 11 to 14 and the sampler at 15. The scene params of `FrameDesc.sky.params` go over the params of the file. Param images upload as sRGB.
+
+| Group | A game sky in the main 3D view |
+| :--- | :--- |
+| 0 | The `SkyView` of the view |
+| 1 | Standard: the tone map group. Full: none |
+| 2 | None |
+| 3 | The params of the sky, when the shader has params |
+
+`SkyMaterialPipelines` in `sky_pass/sky_material.rs` keeps the pipeline of the sky material of the frame. It makes the pipeline again when the handle or the version of the material changes, and packs the params again when the scene params or the render textures change.
+
+**Errors.** A sky that loads or failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material:
+
+- A WGSL error gives the file, line and message of the composer diagnostics, for example `assets/shaders/space.wesl: in fn sky (line 4): ...`.
+- A param name that no shader of the material has gives the material file and the known names: `assets/materials/space-sky.mat: no shader of this material has a parameter "starDensty". Its parameters are planetDirection, starDensity`. The renderer checks the names of the file params and of the scene params.
+
+`engine.state` gives these errors in `sky_state` as `{ "state": "failed", "error": "..." }` when the files of the sky loaded.
+
+**Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
 
 ## Scene Environment
 
