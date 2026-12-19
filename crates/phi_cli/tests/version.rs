@@ -34,6 +34,6 @@ fn version_and_its_short_form_print_the_package_version() {
 #[test]
 fn the_help_lists_the_version_option() {
     let output = phi("--help");
-    let help = text(&output.stderr);
+    let help = text(&output.stdout);
     assert!(help.contains("phi --version | phi -V"), "{help}");
 }
