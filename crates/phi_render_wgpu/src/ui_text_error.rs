@@ -12,4 +12,6 @@ pub(crate) enum UiTextError {
     MissingText(ElementId),
     #[error("the interface has text, but the renderer has no UiFonts")]
     NoFonts,
+    #[error("the interface pass has no pipelines for the target format {0:?}")]
+    NoPipelines(wgpu::TextureFormat),
 }
