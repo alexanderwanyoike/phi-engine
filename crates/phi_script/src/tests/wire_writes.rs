@@ -1,10 +1,10 @@
 //! Script writes to entity data go through the command bus, so a refused write reaches the
 //! scripts as a command error.
 
-use phi_core::{Entity, World};
+use phi_core::{Entity, Transform2D, World};
 use phi_scene::{
-    RenderTextureSize, RenderTextures, SceneError, TextureCamera2D, TextureCamera3D, ViewLayer,
-    ViewLayerNames,
+    RenderTextureSize, RenderTextures, SceneError, Sprite2D, TextureCamera2D, TextureCamera3D,
+    ViewLayer, ViewLayerNames,
 };
 use serde_json::json;
 
@@ -51,25 +51,51 @@ fn a_render_write_to_a_dead_entity_gives_the_command_error() {
 }
 
 #[test]
-fn a_view_write_to_a_dead_entity_gives_the_command_error() {
+fn a_refused_view_writes_no_other_field_of_the_same_write() {
     let mut world = World::new();
     world.insert_resource(ViewLayerNames::new(vec!["portal".to_owned()]).unwrap());
     let size = RenderTextureSize::Pixels(4, 4);
     world.insert_resource(RenderTextures::new([("view".to_owned(), size)].into()).unwrap());
-    let entity = dead_entity(&mut world);
-    let render = || -> WireRenderData {
-        serde_json::from_value(json!({
-            "view_layer": "portal",
-            "texture_camera2d": { "target": "view" },
-            "texture_camera3d": { "target": "view" }
+    let entity = world.spawn();
+    for (field, value) in [
+        ("view_layer", json!("ghost")),
+        ("texture_camera2d", json!({ "target": "missing" })),
+        ("texture_camera3d", json!({ "target": "missing" })),
+    ] {
+        let mut render = json!({
+            "sprite2d": { "color": [1, 1, 1, 1], "emissive": 1, "shape": "quad", "visible": true }
+        });
+        render[field] = value;
+        let render: WireRenderData = serde_json::from_value(render).unwrap();
+        let transform: WireTransform2D = serde_json::from_value(json!({
+            "x": 1, "y": 2, "rotation": 0, "scale_x": 1, "scale_y": 1, "z": 0
         }))
-        .unwrap()
-    };
+        .unwrap();
 
-    assert_entity_not_found(render().apply(&mut world, entity, None), entity);
-    let alive = world.spawn();
-    render().apply(&mut world, alive, None).unwrap();
-    assert!(world.get_component::<ViewLayer>(alive).is_some());
-    assert!(world.get_component::<TextureCamera2D>(alive).is_some());
-    assert!(world.get_component::<TextureCamera3D>(alive).is_some());
+        let error = render
+            .apply(&mut world, entity, Some(transform))
+            .unwrap_err();
+
+        assert!(
+            matches!(error, CommandError::Mutation(_)),
+            "{field}: {error}"
+        );
+        assert!(world.get_component::<Sprite2D>(entity).is_none(), "{field}");
+        assert!(
+            world.get_component::<Transform2D>(entity).is_none(),
+            "{field}"
+        );
+        assert!(
+            world.get_component::<ViewLayer>(entity).is_none(),
+            "{field}"
+        );
+        assert!(
+            world.get_component::<TextureCamera2D>(entity).is_none(),
+            "{field}"
+        );
+        assert!(
+            world.get_component::<TextureCamera3D>(entity).is_none(),
+            "{field}"
+        );
+    }
 }
