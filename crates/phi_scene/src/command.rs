@@ -360,6 +360,8 @@ pub enum SceneError {
     #[error(transparent)]
     PrefabPlacement(#[from] crate::PrefabPlacementError),
     #[error(transparent)]
+    Markers(Box<crate::MarkerFileError>),
+    #[error(transparent)]
     SpriteAsset(#[from] crate::SpriteAssetError),
     #[error(transparent)]
     Physics(#[from] ScenePhysicsError),

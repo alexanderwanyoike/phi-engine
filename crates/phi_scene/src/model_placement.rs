@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use phi_core::{Entity, Name, Tag, World};
 
 use crate::imported_model_node::ImportedModelNode;
+use crate::marker_check::check_animator;
 use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
@@ -24,6 +25,7 @@ pub fn spawn_model(
     }
     instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
     let prepared = PreparedModels::new(world, [instance])?;
+    check_animator(world, instance, "model")?;
     let root =
         spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None)[0];
     propagate_transforms(world);

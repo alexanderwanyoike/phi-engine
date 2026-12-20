@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
 
+use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
@@ -45,6 +46,8 @@ pub enum ScenePrepareError {
     Prefab(#[from] PrefabPlacementError),
     #[error(transparent)]
     Sprite(#[from] crate::SpriteAssetError),
+    #[error(transparent)]
+    Markers(Box<crate::MarkerFileError>),
     #[error("cannot prepare scene assets: {0}")]
     Assets(#[source] SceneError),
 }
@@ -55,6 +58,8 @@ impl From<SceneError> for ScenePrepareError {
             SceneError::SpriteAsset(source) => Self::Sprite(source),
             SceneError::TextureLink(source) => Self::TextureLink(source),
             SceneError::ViewLayer(source) => Self::ViewLayer(source),
+            SceneError::Markers(source) => Self::Markers(source),
+            SceneError::PrefabPlacement(source) => Self::Prefab(source),
             source => Self::Assets(source),
         }
     }
@@ -286,7 +291,16 @@ impl SceneDocument {
                 .into_iter()
                 .chain(prefabs.iter().flat_map(PreparedPrefab::model_instances)),
         )?;
+        crate::scene_nodes::visit_scene_nodes(
+            &self.entities,
+            "entities",
+            |node, path| match node {
+                SceneNode::Model(instance) => check_animator(world, instance, path),
+                SceneNode::Entity(_) | SceneNode::Prefab(_) => Ok(()),
+            },
+        )?;
         for prefab in &mut prefabs {
+            prefab.check_animators(world)?;
             prefab.prepare_attachments(&models)?;
         }
         let attachments =

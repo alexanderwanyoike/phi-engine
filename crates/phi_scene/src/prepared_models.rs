@@ -171,7 +171,7 @@ impl PreparedModel {
     }
 }
 
-fn ready_handle<T: Asset>(
+pub(crate) fn ready_handle<T: Asset>(
     server: &mut AssetServer,
     path: &AssetPath,
 ) -> Result<Handle<T>, SceneError> {

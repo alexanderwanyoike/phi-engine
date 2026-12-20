@@ -615,6 +615,10 @@ impl LoadedProject {
                     scene: self.manifest.project.entry_scene.clone(),
                     source: source.into(),
                 },
+                ScenePrepareError::Markers(source) => ProjectError::ScenePlacement {
+                    scene: self.manifest.project.entry_scene.clone(),
+                    source: SceneError::Markers(source),
+                },
                 ScenePrepareError::Assets(source) => ProjectError::ScenePlacement {
                     scene: self.manifest.project.entry_scene.clone(),
                     source,

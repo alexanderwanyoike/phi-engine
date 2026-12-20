@@ -144,6 +144,9 @@ impl ScriptSession {
             phi_scene::ScenePrepareError::Sprite(source) => {
                 ScriptError::ScenePlacement(source.into())
             }
+            phi_scene::ScenePrepareError::Markers(source) => {
+                ScriptError::ScenePlacement(phi_scene::SceneError::Markers(source))
+            }
         })?;
         let ended = self.step(world, ScriptPhase::EndScene);
         // An onDestroy() cannot know that the scene ends, so its request for a scene, such as
