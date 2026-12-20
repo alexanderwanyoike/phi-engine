@@ -345,6 +345,52 @@ mod tests {
     }
 
     #[test]
+    fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
+        use phi_ui::{TextProps, TextSize, UiViewport};
+
+        // Hanken Grotesk SemiBold, which text of this size uses, has the widest W and @ of the
+        // committed faces.
+        let mut fonts = UiFonts::new();
+        let viewport = UiViewport {
+            text_scale: 2.0,
+            ..UiViewport::new(3840, 2160, 1.0)
+        };
+        let mut buffer = fonts.text_buffer(
+            &TextProps {
+                font: None,
+                content: "W@".to_owned(),
+                size: TextSize::Height(160.0),
+                color: UiColor::hex(0xffffff),
+            },
+            &viewport,
+        );
+        buffer.set_size(Some(3840.0), None);
+        buffer.shape_until_scroll(fonts.system_mut(), false);
+        let keys: Vec<_> = buffer
+            .layout_runs()
+            .flat_map(|run| {
+                run.glyphs
+                    .iter()
+                    .map(|glyph| glyph.physical((0.0, 0.0), 1.0).cache_key)
+            })
+            .collect();
+        assert_eq!(keys.len(), 2);
+        let limit = wgpu::Limits::downlevel_webgl2_defaults().max_texture_dimension_2d;
+        let mut swash = SwashCache::new();
+        for key in keys {
+            let image = swash
+                .get_image_uncached(fonts.system_mut(), key)
+                .expect("the glyph has an image");
+            let (width, height) = (image.placement.width, image.placement.height);
+            assert!(
+                width < 1000 && height < 1000,
+                "a glyph image of {width} by {height} pixels"
+            );
+            assert!(width < limit && height < limit);
+        }
+    }
+
+    #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
         use phi_ui::{SizeToken, TextProps, TextSize, UiRect, UiViewport};
 
