@@ -147,7 +147,6 @@ impl UiText {
         ui: &UiFrameDesc,
         fonts: &mut UiFonts,
     ) -> Result<Vec<Vec<Vec<CustomGlyph>>>, IdsUsed> {
-        self.outlines.start_frame();
         ui.layers()
             .map(|(layer, texts)| {
                 layer

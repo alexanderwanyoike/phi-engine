@@ -44,8 +44,6 @@ impl OutlineGlyphs {
         }
     }
 
-    pub(crate) fn start_frame(&mut self) {}
-
     /// The custom glyphs of the outline of a text area, placed in the area.
     pub(crate) fn area(
         &mut self,
@@ -152,8 +150,6 @@ mod tests {
         }
     }
 
-    /// Glyphon keeps the glyphs that it used since the last trim of its atlas, and it rasterizes
-    /// all of them again when the atlas grows.
     #[test]
     fn a_mask_stays_ready_for_the_rasterize_callback_until_the_trim() {
         let mut fonts = UiFonts::new();
@@ -170,11 +166,9 @@ mod tests {
         let first = buffer(&mut fonts, "H");
         let second = buffer(&mut fonts, "O");
 
-        glyphs.start_frame();
         let h = glyphs
             .area(fonts.system_mut(), &first, &area)
             .expect("an id for H");
-        glyphs.start_frame();
         glyphs
             .area(fonts.system_mut(), &second, &area)
             .expect("an id for O");
