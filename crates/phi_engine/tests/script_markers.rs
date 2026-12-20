@@ -154,6 +154,20 @@ fn a_contact_callback_runs_in_the_fixed_step_in_which_the_clock_passes_the_marke
 }
 
 #[test]
+fn a_frame_of_three_fixed_steps_gives_each_callback_in_its_own_step() {
+    // Steps 16, 17 and 18 pass 15/60 to 18/60, one contact in each.
+    let mut app = start(&["Striker"], json!({ "contact": [0.26, 0.275, 0.29] }));
+    app.step_frames(15, DT);
+    app.step_frames(1, 3.0 * DT);
+    assert_eq!(script_error(&app), None);
+    let steps: Vec<Value> = reports(&app)
+        .into_iter()
+        .map(|report| report["step"].clone())
+        .collect();
+    assert_eq!(steps, [16, 17, 18]);
+}
+
+#[test]
 fn a_play_in_a_callback_starts_in_the_next_step_and_a_callback_cannot_move_a_character() {
     let mut app = start_fighter(
         &["Combo"],
