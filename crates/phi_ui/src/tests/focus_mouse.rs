@@ -2,7 +2,8 @@ use phi_core::{App, Vec2};
 use phi_input::{InputDevice, InputPhase, KeyCode, MouseButton};
 
 use super::focus_support::{app_with, centre_of, events, focused, input, menu, tap_key, FRAME};
-use crate::{ElementId, UiEvent, UiEventKind, UiViewport};
+use super::support::{bar, button, child, layer};
+use crate::{ElementId, LayerProps, UiEvent, UiEventKind, UiViewport};
 
 fn move_mouse_to(app: &mut App, id: u32) {
     let point = centre_of(app, id);
@@ -118,4 +119,28 @@ fn a_click_on_a_disabled_button_presses_nothing() {
     set_left(&mut app, false);
     assert!(events(&app).is_empty());
     assert_eq!(focused(&app), None);
+}
+
+#[test]
+fn the_mouse_takes_the_top_drawn_button_where_a_bloom_layer_with_a_higher_order_is_under_it() {
+    let mut app = app_with(vec![
+        layer(LayerProps {
+            order: 1,
+            bloom: true,
+            ..LayerProps::default()
+        }),
+        child(1, button(false)),
+        child(2, bar(200.0, 20.0)),
+        layer(LayerProps::default()),
+        child(4, button(false)),
+        child(5, bar(200.0, 20.0)),
+    ]);
+    assert_eq!(
+        centre_of(&app, 2),
+        centre_of(&app, 5),
+        "the buttons overlap"
+    );
+
+    move_mouse_to(&mut app, 5);
+    assert_eq!(focused(&app), Some(5));
 }
