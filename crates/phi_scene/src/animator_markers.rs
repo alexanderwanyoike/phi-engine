@@ -77,6 +77,15 @@ impl AnimatorMarkers {
         self.source.as_ref()
     }
 
+    /// Replaces the markers of one clip. No markers removes the clip.
+    pub(crate) fn set_clip(&mut self, file: ModelPath, clip: String, markers: ClipMarkers) {
+        if markers.is_empty() {
+            self.clips.remove(&(file, clip));
+        } else {
+            self.clips.insert((file, clip), markers);
+        }
+    }
+
     /// Gives `true` the first time for each clip.
     pub fn warn_missing(&mut self, file: &ModelPath, clip: &str) -> bool {
         self.warned_missing.insert((file.clone(), clip.to_owned()))

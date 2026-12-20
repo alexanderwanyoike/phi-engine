@@ -181,6 +181,7 @@ pub enum SceneCommand {
     PlayAnimation(PlayAnimationArgs),
     SetAnimationLayer(SetAnimationLayerArgs),
     StopAnimation(StopAnimationArgs),
+    SetAnimationMarkers(crate::SetAnimationMarkersArgs),
     SetParticles(SetParticlesArgs),
     ClearParticles {
         id: u64,
@@ -251,6 +252,7 @@ pub enum SceneCommand {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SceneCommandResult {
     Animation(AnimatorState),
+    Markers(crate::AnimatorMarkersState),
     Spawned {
         id: u64,
     },
@@ -413,6 +415,9 @@ pub fn apply_scene_command(
         SceneCommand::PlayAnimation(args) => animation_command::play(world, args),
         SceneCommand::SetAnimationLayer(args) => animation_layer_command::set_layer(world, args),
         SceneCommand::StopAnimation(args) => animation_layer_command::stop(world, args),
+        SceneCommand::SetAnimationMarkers(args) => {
+            crate::animation_marker_command::set_markers(world, args)
+        }
         SceneCommand::SetParticles(args) => particles_command::set(world, args),
         SceneCommand::ClearParticles { id } => particles_command::clear(world, id),
         SceneCommand::SetParticleEmitter(args) => particles_command::set_emitter(world, *args),

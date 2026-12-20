@@ -1,8 +1,8 @@
 use phi_core::{Entity, World};
 use phi_scene::{
-    animator_state, apply_scene_command, propagate_transforms, AnimationError, ModelPath,
-    PlayAnimationArgs, SceneCommand, SceneCommandResult, SceneError, SetAnimationLayerArgs,
-    StopAnimationArgs,
+    animator_markers, animator_state, apply_scene_command, passed_markers, propagate_transforms,
+    AnimationError, ModelPath, PlayAnimationArgs, SceneCommand, SceneCommandResult, SceneError,
+    SetAnimationLayerArgs, SetAnimationMarkersArgs, StopAnimationArgs,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -83,25 +83,52 @@ fn animator_command(
 
 pub(crate) fn state(world: &World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: StateArgs = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
-    serde_json::to_value(animator_state(world, args.id).map_err(command_error)?)
+    let mut state = serde_json::to_value(animator_state(world, args.id).map_err(command_error)?)
+        .map_err(RpcErrorObject::server_error)?;
+    let passed = passed_markers(world, args.id).map_err(command_error)?;
+    // As with `layers`, an empty list stays out of the state.
+    if !passed.is_empty() {
+        state["passed_markers"] =
+            serde_json::to_value(passed).map_err(RpcErrorObject::server_error)?;
+    }
+    Ok(state)
+}
+
+pub(crate) fn markers(world: &World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: StateArgs = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    serde_json::to_value(animator_markers(world, args.id).map_err(command_error)?)
         .map_err(RpcErrorObject::server_error)
+}
+
+pub(crate) fn set_markers(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let args: SetAnimationMarkersArgs =
+        serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
+    wait_for_clip_file(world, args.id, args.from.as_ref())?;
+    let SceneCommandResult::Markers(markers) =
+        apply_scene_command(world, SceneCommand::SetAnimationMarkers(args))
+            .map_err(command_error)?
+    else {
+        unreachable!("a marker command returns the markers");
+    };
+    serde_json::to_value(markers).map_err(RpcErrorObject::server_error)
 }
 
 fn command_error(error: SceneError) -> RpcErrorObject {
     if matches!(
         &error,
-        SceneError::Animation(
-            AnimationError::InvalidSpeed(_)
-                | AnimationError::InvalidCrossfade(_)
-                | AnimationError::InvalidTime { .. }
-                | AnimationError::NoLayerName
-                | AnimationError::NoLayerBones(_)
-                | AnimationError::UnknownBone { .. }
-                | AnimationError::InvalidLayerWeight { .. }
-                | AnimationError::UnknownLayer { .. }
-                | AnimationError::NoLayerTrack { .. }
-                | AnimationError::InvalidStopCrossfade { .. }
-        )
+        SceneError::Markers(_)
+            | SceneError::Animation(
+                AnimationError::InvalidSpeed(_)
+                    | AnimationError::InvalidCrossfade(_)
+                    | AnimationError::InvalidTime { .. }
+                    | AnimationError::NoLayerName
+                    | AnimationError::NoLayerBones(_)
+                    | AnimationError::UnknownBone { .. }
+                    | AnimationError::InvalidLayerWeight { .. }
+                    | AnimationError::UnknownLayer { .. }
+                    | AnimationError::NoLayerTrack { .. }
+                    | AnimationError::InvalidStopCrossfade { .. }
+            )
     ) {
         RpcErrorObject::invalid_params(error)
     } else {

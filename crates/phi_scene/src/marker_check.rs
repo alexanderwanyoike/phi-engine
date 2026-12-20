@@ -94,7 +94,7 @@ fn check_clips(
     Ok(())
 }
 
-fn check_markers(
+pub(crate) fn check_markers(
     markers: &BTreeMap<String, MarkerTimes>,
     length: f32,
     path: &str,
