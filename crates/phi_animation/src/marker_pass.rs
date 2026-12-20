@@ -3,24 +3,36 @@ use phi_scene::{
     AnimationClip, Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, PlayingClip,
 };
 
-/// Writes the markers that the span of the base main clip of each entity passed. `clip` gives
-/// the length and the version of a loaded clip.
+/// Writes the markers that the span of each main clip passed. A span has its entity and its part,
+/// which is 0 for the base and 1 or more for the layers from the bottom up. `clip` gives the
+/// length and the version of a loaded clip.
 pub(crate) fn marker_pass(
     world: &mut World,
-    mut spans: Vec<(Entity, ClockSpan)>,
+    mut spans: Vec<(Entity, usize, ClockSpan)>,
     clip: impl Fn(&PlayingClip) -> Option<(f32, u32)>,
 ) {
     let length = |playing: &PlayingClip| clip(playing).map(|(length, _)| length);
-    spans.sort_by_key(|(entity, _)| entity.index);
+    spans.sort_by_key(|&(entity, part, _)| (entity.index, part));
     let mut events = Vec::new();
-    for (entity, span) in spans {
+    for (entity, part, span) in spans {
         let Some(animator) = world.get_component::<Animator>(entity) else {
             continue;
         };
-        let Some(main) = animator.base.main.clone() else {
+        let (layer, playback, layer_weight) = match part.checked_sub(1) {
+            None => (None, &animator.base, 1.0),
+            Some(index) => {
+                let layer = &animator.layers()[index];
+                (
+                    Some(layer.name().to_owned()),
+                    &layer.playback,
+                    layer.weight(),
+                )
+            }
+        };
+        let Some(main) = playback.main.clone() else {
             continue;
         };
-        let weight = animator.base.main_weight(length, None);
+        let weight = playback.main_weight(length, None) * layer_weight;
         let marked = world
             .get_component::<AnimatorMarkers>(entity)
             .is_some_and(|markers| markers.clip(&main.file, &main.name).is_some());
@@ -57,7 +69,7 @@ pub(crate) fn marker_pass(
                 .passed(span, clip_length)
                 .map(|marker| MarkerEvent {
                     entity,
-                    layer: None,
+                    layer: layer.clone(),
                     clip: main.name.clone(),
                     file: main.file.clone(),
                     name: marker.name.clone(),

@@ -40,8 +40,8 @@ fn advance_clips(world: &mut World) {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {
             for (index, playback) in animator.playbacks_mut().enumerate() {
                 let span = advance_playback(playback, dt, length);
-                if let Some(span) = span.filter(|_| index == 0) {
-                    spans.push((entity, span));
+                if let Some(span) = span {
+                    spans.push((entity, index, span));
                 }
             }
         }
