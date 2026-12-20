@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, openTestPage, test } from './fixtures';
+import { expect, openTestPage, test, type TestBackend } from './fixtures';
 import { serveModelFixture, type ModelFixture } from './modelFixture';
 import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 
@@ -25,9 +25,9 @@ test.use({
 });
 
 /** Steps the fixture game in the browser host, and gives its callback log in order. */
-const browserLog = async (page: Page, full: boolean, steps: number): Promise<string[]> => {
+const browserLog = async (page: Page, backend: TestBackend, steps: number): Promise<string[]> => {
   const files = await serveModelFixture(page, markers);
-  await openTestPage(page, { hooks: true, full });
+  await openTestPage(page, { hooks: true, backend });
   const played = await page.evaluate(
     async ({ gameFiles, fixedSteps, webgpu }) => {
       const { canvas } = window.phi;
@@ -53,27 +53,27 @@ const browserLog = async (page: Page, full: boolean, steps: number): Promise<str
         game.stop();
       }
     },
-    { gameFiles: files, fixedSteps: steps, webgpu: full },
+    { gameFiles: files, fixedSteps: steps, webgpu: backend === 'full' },
   );
   expect(played.backend).toBe(true);
   return played.log;
 };
 
-const expectQuickJsLog = async (page: Page, full: boolean): Promise<void> => {
+const expectQuickJsLog = async (page: Page, backend: TestBackend): Promise<void> => {
   const desktop = JSON.parse(
     await readFile(join(markers.folder, 'callback-log.json'), 'utf8'),
   ) as CallbackLog;
   expect(desktop.log.length).toBeGreaterThan(4);
-  expect(await browserLog(page, full, desktop.steps)).toEqual(desktop.log);
+  expect(await browserLog(page, backend, desktop.steps)).toEqual(desktop.log);
 };
 
 test('Standard WebGL2 gives the marker callbacks of QuickJS in the same order', async ({
   page,
 }) => {
-  await expectQuickJsLog(page, false);
+  await expectQuickJsLog(page, 'standard');
 });
 
 test('Full WebGPU gives the marker callbacks of QuickJS in the same order', async ({ page }) => {
   test.skip(process.platform !== 'linux', 'This WebGPU test uses SwiftShader on Linux.');
-  await expectQuickJsLog(page, true);
+  await expectQuickJsLog(page, 'full');
 });

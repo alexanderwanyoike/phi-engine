@@ -68,7 +68,7 @@ export const openModelFixture = async (
   expect(levels).toEqual({ standard: 'standard', basic: 'basic' });
   const reference = await readFile(join(fixture.folder, `reference-${level}.png`));
   const files = await serveModelFixture(page, fixture);
-  await openTestPage(page, { hooks: true, basic: level === 'basic' });
+  await openTestPage(page, { hooks: true, backend: level });
   return { files, reference };
 };
 

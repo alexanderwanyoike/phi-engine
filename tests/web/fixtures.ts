@@ -25,15 +25,26 @@ export const test = base.extend<{ pageErrors: string[] }>({
   ],
 });
 
+/** The engine of the test page: Standard on WebGL2, Basic, or Full on WebGPU. */
+export type TestBackend = 'standard' | 'basic' | 'full';
+
 /**
- * Opens the test page, and waits until its module has loaded the engine. The page loads the
- * Basic engine for `basic`, the WebGPU engine for `full`, and enables the test hooks for `hooks`.
+ * Opens the test page, and waits until its module has loaded the engine of `backend`. The page
+ * enables the test hooks for `hooks`.
  */
 export const openTestPage = async (
   page: Page,
-  { hooks = false, basic = false, full = false, jumpBuffer = false } = {},
+  {
+    hooks = false,
+    backend = 'standard',
+    jumpBuffer = false,
+  }: { hooks?: boolean; backend?: TestBackend; jumpBuffer?: boolean } = {},
 ): Promise<void> => {
-  const query = [basic && 'basic', full && 'full', hooks && 'hooks', jumpBuffer && 'jump-buffer']
+  const query = [
+    backend !== 'standard' && `backend=${backend}`,
+    hooks && 'hooks',
+    jumpBuffer && 'jump-buffer',
+  ]
     .filter(Boolean)
     .join('&');
   await page.goto(query ? `/?${query}` : '/');
