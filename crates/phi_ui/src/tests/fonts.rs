@@ -1,7 +1,7 @@
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 
 use crate::fonts::REGULAR;
-use crate::{FaceStyle, TextSize, UiFonts, UiViewport};
+use crate::{FaceStyle, FontPath, TextSize, UiFonts, UiViewport};
 
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
@@ -229,5 +229,44 @@ fn a_face_with_no_cap_height_and_no_h_is_an_error() {
     assert_eq!(
         font_error(&[("fonts/Glyphs.ttf", font)]),
         "fonts/Glyphs.ttf has no cap height and no glyph H, so Phi cannot size its text."
+    );
+}
+
+#[test]
+fn check_accepts_a_project_font_and_names_the_fonts_of_the_project_for_another_path() {
+    let fonts = UiFonts::with_fonts([
+        ("fonts/Exo2-Regular.ttf", EXO_2),
+        ("fonts/CapFromH-Regular.ttf", CAP_FROM_H),
+    ])
+    .expect("the project fonts load");
+    let restart = "Phi reads phi.toml at start, so restart the game after you add a font.";
+    assert!(fonts
+        .check(&FontPath::new("fonts/Exo2-Regular.ttf"))
+        .is_ok());
+    let error = |fonts: &UiFonts, path: &str| {
+        fonts
+            .check(&FontPath::new(path))
+            .expect_err(path)
+            .to_string()
+    };
+    assert_eq!(
+        error(&fonts, "fonts/Exo2-Regulr.ttf"),
+        format!(
+            "phi.toml has no font fonts/Exo2-Regulr.ttf. It has fonts/Exo2-Regular.ttf, \
+             fonts/CapFromH-Regular.ttf. Did you mean fonts/Exo2-Regular.ttf? {restart}"
+        )
+    );
+    assert_eq!(
+        error(&fonts, "fonts/Bangers-Regular.ttf"),
+        format!(
+            "phi.toml has no font fonts/Bangers-Regular.ttf. It has fonts/Exo2-Regular.ttf, \
+             fonts/CapFromH-Regular.ttf. {restart}"
+        )
+    );
+    assert_eq!(
+        error(&UiFonts::new(), "fonts/Exo2-Regular.ttf"),
+        format!(
+            "phi.toml has no font fonts/Exo2-Regular.ttf. Its [ui] fonts list is empty. {restart}"
+        )
     );
 }
