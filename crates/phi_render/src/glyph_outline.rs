@@ -62,6 +62,13 @@ impl GlyphOutlines {
             .or_insert_with(|| stroke(context, system, key).map(Arc::new))
             .clone()
     }
+
+    /// Forgets the masks that were not used since the last trim. The renderers trim once a
+    /// frame, so the cache holds only the glyphs on the screen.
+    pub fn trim(&mut self) {
+        let used = std::mem::take(&mut self.used);
+        self.masks.retain(|key, _| used.contains(key));
+    }
 }
 
 impl Default for GlyphOutlines {
