@@ -10,6 +10,7 @@ pub(crate) struct UiDrawSet<'a> {
 }
 
 /// A layer of a draw set: all its graphics, and the texts of it that the draw draws.
+#[derive(Clone)]
 pub(crate) struct UiSetLayer<'a> {
     pub(crate) graphics: &'a [UiGraphic],
     pub(crate) texts: Vec<UiTextArea>,

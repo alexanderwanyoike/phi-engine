@@ -206,6 +206,59 @@ mod tests {
     }
 
     #[test]
+    fn two_draws_of_the_same_format_in_one_encoder_each_draw_their_own_layers() {
+        let (device, queue) = device();
+        let format = wgpu::TextureFormat::Rgba16Float;
+        let mut pass = ui_pass(&device, &queue, format);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers = vec![
+            rect_layer(1, 0.0, UiColor::hex(0xff0000)),
+            rect_layer(2, 8.0, UiColor::hex(0x00ff00)),
+        ];
+        let all = UiDrawSet::all(&ui);
+        let (first, second) = all.layers.split_at(1);
+        let texture = target_texture(&device, format);
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        for layers in [first, second] {
+            let set = UiDrawSet {
+                layers: layers.to_vec(),
+            };
+            let target = UiTarget {
+                view: &view,
+                size: (WIDTH, HEIGHT),
+                format,
+            };
+            pass.render(&device, &queue, &mut encoder, &set, None, target)
+                .expect("the draw set draws");
+        }
+        let pixels = read_pixels(&device, &queue, encoder, &texture);
+
+        for (index, pixel) in pixels.iter().enumerate() {
+            let x = index as u32 % WIDTH;
+            // The pixels next to an edge of a rectangle can have a part of its colour.
+            // The half-float target can round a channel of 1 down by one step.
+            let near = |want: [f32; 4]| {
+                pixel
+                    .iter()
+                    .zip(want)
+                    .all(|(got, want)| (got - want).abs() < 0.001)
+            };
+            if (2..6).contains(&x) {
+                assert!(
+                    near([1.0, 0.0, 0.0, 1.0]),
+                    "pixel {x} of the first draw: {pixel:?}"
+                );
+            } else if (10..14).contains(&x) {
+                assert!(
+                    near([0.0, 1.0, 0.0, 1.0]),
+                    "pixel {x} of the second draw: {pixel:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_target_format_with_no_pipelines_is_an_error() {
         let (device, queue) = device();
         let mut pass = ui_pass(&device, &queue, wgpu::TextureFormat::Rgba16Float);
