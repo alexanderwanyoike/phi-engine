@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { checkFontPath } from './checkFontPath';
 import { Text } from './Text';
 import { Theme } from './Theme';
 import { finiteColor } from './finiteColor';
@@ -52,7 +53,12 @@ export abstract class Control extends Element {
       options.background ?? Theme.buttonBackground,
     );
     this.colorValue = finiteColor(`${typeName}.color`, options.color ?? Theme.text);
-    this.labelText = new Text(label, options.font === undefined ? {} : { font: options.font });
+    this.labelText = new Text(label, {
+      font: checkFontPath(
+        `${typeName}.font`,
+        options.font === undefined ? Theme.font : options.font,
+      ),
+    });
     this.labelText.setParent(this);
     this.items.push(this.labelText);
   }
@@ -71,7 +77,7 @@ export abstract class Control extends Element {
   }
 
   set font(value: TextFont) {
-    this.labelText.font = value;
+    this.labelText.font = checkFontPath(`${this.typeName}.font`, value);
     this.changed();
   }
 
