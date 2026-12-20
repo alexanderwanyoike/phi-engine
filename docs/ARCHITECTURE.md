@@ -189,6 +189,7 @@ The scene loader does not use `SceneCommand` for each change, and the scripts sp
 * Script protocol 36 adds `entity_updates`. Rust compares the world with a copy of the data that the scripts last had, and sends the transforms, render data and physics data that other tools changed ([ADR 0018](adr/0018-show-tool-changes-to-scripts.md)).
 * Script protocol 37 adds the particles data. Entity data has `particles`, with the effect path, the play state, the tint, the state of each emitter and the error of a refused emitter patch. `particles_updates` sends the particles of the entities that changed since the last step, and `null` when an entity lost its particles. The scripts send `set_particles`, `clear_particles`, `set_particle_emitter` and `burst_particles`, and these go through `SceneCommand`.
 * Script protocol 38 gives `clear` in place of `clear_color` in the main 2D camera data and in the 2D texture camera data. The value is `"sky"` or `{"color": ...}`, as for 3D cameras. Protocol 38 also adds `unlit` to the mesh data of spawn commands, sync commands and entity data.
+* Script protocol 40 adds `font` to the interface data of texts and choices, a path of `[ui] fonts` or `null` for the engine font. The `size` of a text is a token or a letter height from 18 to 160.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
