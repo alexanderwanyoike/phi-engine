@@ -6,7 +6,7 @@ use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, W
 
 use crate::font_fallback::PhiFallback;
 use crate::{
-    FontFace, FontPath, ListedFace, TextProps, TextSize, UiFontError, UiViewport, UnknownFont,
+    FontFace, FontPath, ListedFace, SizeToken, TextProps, UiFontError, UiViewport, UnknownFont,
 };
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
@@ -132,7 +132,7 @@ impl UiFonts {
 
     /// The font size and line height in physical pixels of a text size token in this viewport.
     /// The font size comes from the cap height of the interface font, so its capital letters have the letter height of the token.
-    pub fn metrics(&self, size: TextSize, viewport: &UiViewport) -> Metrics {
+    pub fn metrics(&self, size: SizeToken, viewport: &UiViewport) -> Metrics {
         scaled_metrics(size, viewport, self.cap_height, self.line_spacing)
     }
 
@@ -166,7 +166,7 @@ impl UiFonts {
 /// The font size and line height in physical pixels that give capitals of the letter height of
 /// `size` to a face with this cap height and line spacing.
 fn scaled_metrics(
-    size: TextSize,
+    size: SizeToken,
     viewport: &UiViewport,
     cap_height: f32,
     line_spacing: f32,
@@ -177,8 +177,8 @@ fn scaled_metrics(
 }
 
 /// The engine font: Regular below the letter height of `heading`, and SemiBold from it.
-fn engine_attrs(size: TextSize) -> Attrs<'static> {
-    let weight = if size.letter_height() < TextSize::Heading.letter_height() {
+fn engine_attrs(size: SizeToken) -> Attrs<'static> {
+    let weight = if size.letter_height() < SizeToken::Heading.letter_height() {
         Weight::NORMAL
     } else {
         Weight::SEMIBOLD

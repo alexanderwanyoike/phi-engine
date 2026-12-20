@@ -9,8 +9,8 @@ use crate::laid_out::LaidOut;
 use crate::taffy_style::{fixed_size, layer_style, style_of};
 use crate::text_measure::{measure_text, shape};
 use crate::{
-    ChoiceProps, ElementId, ElementProps, LayerProps, TextProps, TextSize, UiFonts, UiRect, UiTree,
-    UiViewport,
+    ChoiceProps, ElementId, ElementProps, LayerProps, SizeToken, TextProps, UiFonts, UiRect,
+    UiTree, UiViewport,
 };
 
 /// The space between the layers and the edges of the screen, in UI units.
@@ -114,7 +114,7 @@ impl LayerPass<'_> {
             let text = TextProps {
                 content: option.clone(),
                 font: choice.font.clone(),
-                size: TextSize::Body,
+                size: SizeToken::Body,
                 color: choice.color,
             };
             let mut buffer = self.fonts.text_buffer(&text, self.viewport);

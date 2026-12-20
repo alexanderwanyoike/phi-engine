@@ -79,7 +79,7 @@ mod tests {
     use phi_core::{Color, Name, Transform2D, Transform3D, World};
     use phi_scene::PointLight;
     use phi_ui::{
-        BarProps, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize,
+        BarProps, Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken, TextProps,
         UiColor, UiTree,
     };
     use serde_json::json;
@@ -98,7 +98,7 @@ mod tests {
         ElementProps::Text(TextProps {
             font: None,
             content: content.to_owned(),
-            size: TextSize::Body,
+            size: SizeToken::Body,
             color: UiColor::hex(0xFFFFFF),
         })
     }

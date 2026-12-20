@@ -3,7 +3,7 @@ use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size}
 use crate::fonts::REGULAR;
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping};
 
-use crate::{FaceStyle, FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
+use crate::{FaceStyle, FontPath, SizeToken, TextProps, UiColor, UiFonts, UiViewport};
 
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
@@ -22,7 +22,7 @@ fn h_height(font_size: f32) -> f32 {
     (bounds.y_max - bounds.y_min) * font_size / f32::from(units_per_em)
 }
 
-fn letter_height(size: TextSize, viewport: UiViewport) -> f32 {
+fn letter_height(size: SizeToken, viewport: UiViewport) -> f32 {
     h_height(UiFonts::default().metrics(size, &viewport).font_size)
 }
 
@@ -35,7 +35,7 @@ fn assert_height(got: f32, want: f32, what: &str) {
 
 #[test]
 fn body_letters_are_18_pixels_high_at_1080p_and_36_at_4k() {
-    let body = |width, height| letter_height(TextSize::Body, UiViewport::new(width, height, 1.0));
+    let body = |width, height| letter_height(SizeToken::Body, UiViewport::new(width, height, 1.0));
     assert_height(body(1920, 1080), 18.0, "1080p");
     assert_height(body(3840, 2160), 36.0, "4K");
 }
@@ -44,12 +44,12 @@ fn body_letters_are_18_pixels_high_at_1080p_and_36_at_4k() {
 fn heading_and_title_letters_are_larger_than_body_letters() {
     let viewport = UiViewport::default();
     assert_height(
-        letter_height(TextSize::Heading, viewport),
+        letter_height(SizeToken::Heading, viewport),
         18.0 * 1.35,
         "heading",
     );
     assert_height(
-        letter_height(TextSize::Title, viewport),
+        letter_height(SizeToken::Title, viewport),
         18.0 * 1.8,
         "title",
     );
@@ -62,7 +62,7 @@ fn the_text_scale_of_the_player_makes_letters_larger() {
         ..UiViewport::default()
     };
     assert_height(
-        letter_height(TextSize::Body, viewport),
+        letter_height(SizeToken::Body, viewport),
         36.0,
         "text scale 2",
     );
@@ -283,7 +283,7 @@ fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
     let text = TextProps {
         font: None,
         content: content.to_owned(),
-        size: TextSize::Body,
+        size: SizeToken::Body,
         color: UiColor::hex(0xffffff),
     };
     let mut buffer = fonts.text_buffer(&text, &UiViewport::default());

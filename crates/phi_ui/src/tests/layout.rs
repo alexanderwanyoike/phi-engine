@@ -4,8 +4,8 @@ use super::support::{
     bar, child, choice, icon, layer, layout_of, rect_of, slider_props, text, tree_of,
 };
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, FontPath, LayerProps, SliderProps,
-    SpacerProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiViewport,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, FontPath, LayerProps, SizeToken,
+    SliderProps, SpacerProps, UiColor, UiFonts, UiLayout, UiRect, UiViewport,
 };
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
@@ -251,7 +251,7 @@ fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_
     let mut tree = tree_of(vec![
         layer(LayerProps::default()),
         child(1, bar(200.0, 40.0)),
-        child(1, text("Night 1 of 3", TextSize::Heading)),
+        child(1, text("Night 1 of 3", SizeToken::Heading)),
         child(1, icon(20.0)),
     ]);
     let mut layout = UiLayout::default();
@@ -266,7 +266,7 @@ fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_
         props.fill = low_oil;
     }
     tree.update(ElementId(2), emptier).expect("the bar exists");
-    let mut dim_text = text("Night 1 of 3", TextSize::Heading);
+    let mut dim_text = text("Night 1 of 3", SizeToken::Heading);
     if let ElementProps::Text(props) = &mut dim_text {
         props.color = low_oil;
     }
@@ -291,7 +291,7 @@ fn layout_does_not_run_after_a_change_that_keeps_the_size_and_the_place_of_each_
         "a value, a colour and a draw order change only the draw list"
     );
 
-    tree.update(ElementId(3), text("Night 2 of 3", TextSize::Heading))
+    tree.update(ElementId(3), text("Night 2 of 3", SizeToken::Heading))
         .expect("the text exists");
     assert!(
         layout.update(&tree, &window, &mut fonts),
@@ -341,7 +341,7 @@ fn layout_runs_after_each_change_that_can_move_or_resize_an_element() {
     let mut tree = tree_of(vec![
         layer(LayerProps::default()),
         child(1, ElementProps::Column(column.clone())),
-        child(2, text("Oil", TextSize::Body)),
+        child(2, text("Oil", SizeToken::Body)),
         child(2, ElementProps::Slider(slider_props(0.0, 1.0, 0.1, 0.5))),
         child(2, choice(&["Low", "High"], 0)),
     ]);
@@ -373,7 +373,7 @@ fn layout_runs_after_each_change_that_can_move_or_resize_an_element() {
                 ..column
             }),
         ),
-        (3, text("Oil", TextSize::Heading)),
+        (3, text("Oil", SizeToken::Heading)),
         (
             4,
             ElementProps::Slider(SliderProps {
@@ -437,13 +437,13 @@ fn layout_runs_after_a_text_gets_another_font() {
         .expect("the test font loads");
     let mut tree = tree_of(vec![
         layer(LayerProps::default()),
-        child(1, text("HoHo", TextSize::Body)),
+        child(1, text("HoHo", SizeToken::Body)),
     ]);
     let mut layout = UiLayout::default();
     let window = UiViewport::default();
     assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
 
-    let mut display = text("HoHo", TextSize::Body);
+    let mut display = text("HoHo", SizeToken::Body);
     if let ElementProps::Text(props) = &mut display {
         props.font = Some(FontPath::new("fonts/Display-Regular.ttf"));
     }

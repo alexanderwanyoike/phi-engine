@@ -1,6 +1,6 @@
 use crate::{
     Align, BarProps, ButtonProps, ChoiceProps, ContainerProps, Element, ElementId, ElementProps,
-    IconProps, IconShape, LayerProps, OwnerId, SliderProps, TextProps, TextSize, ToggleProps,
+    IconProps, IconShape, LayerProps, OwnerId, SizeToken, SliderProps, TextProps, ToggleProps,
     UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
@@ -67,7 +67,7 @@ pub fn icon(size: f32) -> ElementProps {
     })
 }
 
-pub fn text(content: &str, size: TextSize) -> ElementProps {
+pub fn text(content: &str, size: SizeToken) -> ElementProps {
     ElementProps::Text(TextProps {
         font: None,
         content: content.to_owned(),

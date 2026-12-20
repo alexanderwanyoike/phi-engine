@@ -6,14 +6,14 @@ const BODY_LETTER_HEIGHT: f32 = 18.0;
 /// The text size tokens. There are no other sizes, so no text is smaller than `Body`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum TextSize {
+pub enum SizeToken {
     #[default]
     Body,
     Heading,
     Title,
 }
 
-impl TextSize {
+impl SizeToken {
     /// The height of a capital letter in UI units.
     pub fn letter_height(self) -> f32 {
         let times_body = match self {

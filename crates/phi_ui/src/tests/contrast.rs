@@ -1,6 +1,6 @@
 use super::support::{child, layer, tree_of};
 use crate::{
-    BarProps, ContainerProps, ElementId, ElementProps, LayerProps, TextProps, TextSize, UiColor,
+    BarProps, ContainerProps, ElementId, ElementProps, LayerProps, SizeToken, TextProps, UiColor,
 };
 
 const PANEL: UiColor = UiColor::hex(0x15191B);
@@ -9,7 +9,7 @@ const LIGHT: UiColor = UiColor::hex(0xF2EEE6);
 const DIM: UiColor = UiColor::hex(0x5A5F62);
 const GREY: UiColor = UiColor::hex(0x6E7377);
 
-fn text(size: TextSize, color: UiColor) -> ElementProps {
+fn text(size: SizeToken, color: UiColor) -> ElementProps {
     ElementProps::Text(TextProps {
         font: None,
         content: "Night 1 of 3".to_string(),
@@ -39,14 +39,14 @@ fn the_contrast_report_finds_text_and_bars_under_the_wcag_minimum() {
                 ..ContainerProps::default()
             }),
         ),
-        child(2, text(TextSize::Body, DIM)),
-        child(2, text(TextSize::Heading, GREY)),
-        child(2, text(TextSize::Body, LIGHT)),
-        child(2, text(TextSize::Title, DIM)),
+        child(2, text(SizeToken::Body, DIM)),
+        child(2, text(SizeToken::Heading, GREY)),
+        child(2, text(SizeToken::Body, LIGHT)),
+        child(2, text(SizeToken::Title, DIM)),
         child(2, bar(UiColor::hex(0x3A3F42), PANEL)),
         child(2, bar(UiColor::hex(0xD98A4E), PANEL)),
         child(2, ElementProps::Row(ContainerProps::default())),
-        child(9, text(TextSize::Body, DIM)),
+        child(9, text(SizeToken::Body, DIM)),
         layer(LayerProps {
             visible: false,
             ..LayerProps::default()
@@ -58,7 +58,7 @@ fn the_contrast_report_finds_text_and_bars_under_the_wcag_minimum() {
                 ..ContainerProps::default()
             }),
         ),
-        child(12, text(TextSize::Body, DIM)),
+        child(12, text(SizeToken::Body, DIM)),
     ]);
 
     let report = tree.contrast_report();
@@ -84,7 +84,7 @@ fn the_contrast_report_finds_text_and_bars_under_the_wcag_minimum() {
 fn the_contrast_report_skips_text_with_no_background_in_the_interface() {
     let tree = tree_of(vec![
         layer(LayerProps::default()),
-        child(1, text(TextSize::Body, DIM)),
+        child(1, text(SizeToken::Body, DIM)),
     ]);
 
     assert_eq!(tree.contrast_report(), vec![]);
