@@ -15,7 +15,7 @@ const FIRST_CAPACITY: usize = 64;
 
 /// The pipelines, buffers and glyph atlas of one draw site of the interface pass, for its target
 /// format. It draws a draw set layer by layer: the graphics of a layer, then its text.
-pub(crate) struct UiFormatPass {
+pub(crate) struct UiSitePass {
     pipeline: wgpu::RenderPipeline,
     screen_buf: wgpu::Buffer,
     screen_bg: wgpu::BindGroup,
@@ -24,7 +24,7 @@ pub(crate) struct UiFormatPass {
     images: UiImagePass,
 }
 
-impl UiFormatPass {
+impl UiSitePass {
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,

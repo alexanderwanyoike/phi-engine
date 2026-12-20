@@ -5,9 +5,9 @@ use crate::engine_shaders::EngineShaders;
 use crate::frame_textures::FrameTextures;
 use crate::tonemap_bindings::TonemapBindings;
 use crate::ui_draw_set::UiDrawSet;
-use crate::ui_format_pass::UiFormatPass;
 use crate::ui_images::UiImages;
 use crate::ui_site::UiSite;
+use crate::ui_site_pass::UiSitePass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
 use crate::RenderError;
@@ -18,7 +18,7 @@ pub(crate) struct UiPass {
     images: UiImages,
     /// The text pipelines of glyphon, which all sites share.
     cache: glyphon::Cache,
-    sites: Vec<UiFormatPass>,
+    sites: Vec<UiSitePass>,
     output: UiSite,
 }
 
@@ -50,7 +50,7 @@ impl UiPass {
         format: wgpu::TextureFormat,
     ) -> UiSite {
         let site = UiSite(self.sites.len());
-        self.sites.push(UiFormatPass::new(
+        self.sites.push(UiSitePass::new(
             device,
             queue,
             format,
