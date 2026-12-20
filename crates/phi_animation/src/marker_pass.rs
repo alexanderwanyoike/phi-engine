@@ -16,7 +16,9 @@ pub(crate) fn marker_pass(
 ) {
     let length = |playing: &PlayingClip| clip(playing).map(|(clip, _)| clip.length);
     spans.sort_by_key(|(entity, _)| entity.index);
-    let mut events = Vec::new();
+    // The list keeps its memory from step to step. Each step starts with no events.
+    let mut events = std::mem::take(&mut world.resource_or_default::<MarkerEvents>().0);
+    events.clear();
     for (entity, span) in spans {
         let Some(animator) = world.get_component::<Animator>(entity) else {
             continue;
@@ -73,7 +75,7 @@ pub(crate) fn marker_pass(
             }
         }
     }
-    world.insert_resource(MarkerEvents(events));
+    world.resource_or_default::<MarkerEvents>().0 = events;
 }
 
 /// The asset store keeps the last ready value of a clip that a reload took away. A reload can
