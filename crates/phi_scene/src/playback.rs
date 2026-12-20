@@ -1,3 +1,5 @@
+use std::convert::Infallible;
+
 use crate::{FadingClip, PlayingClip};
 
 /// The main clip and the outgoing clips of one part of an animator.
@@ -58,6 +60,49 @@ impl Playback {
         self.fading.retain(|fade| fade.weight() > 0.0);
         if self.main.is_none() && self.fading.is_empty() && !self.render_fading.is_empty() {
             self.ended = true;
+        }
+    }
+
+    /// Gives each outgoing clip its greedy share, newest first, and returns the share left for
+    /// the main clip. `lookup` finds the loaded clip of an outgoing clip, and a clip that is not
+    /// loaded takes no share. `fraction` is `None` for the pose of the fixed step, or the part
+    /// of the next step for a render pose.
+    pub fn try_fade_shares<'a, T, E>(
+        &'a self,
+        fraction: Option<f32>,
+        lookup: impl Fn(&'a PlayingClip) -> Option<T>,
+        mut each: impl FnMut(Option<(&'a PlayingClip, T)>, f32) -> Result<(), E>,
+    ) -> Result<f32, E> {
+        let fades = if fraction.is_some() {
+            &self.render_fading
+        } else {
+            &self.fading
+        };
+        let mut remaining = 1.0;
+        for fade in fades.iter().rev() {
+            let clip = match &fade.playing {
+                Some(playing) => match lookup(playing) {
+                    Some(clip) => Some((playing, clip)),
+                    None => continue,
+                },
+                None => None,
+            };
+            let share = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0));
+            each(clip, share)?;
+        }
+        Ok(remaining)
+    }
+
+    /// The weight of the main clip, with the inputs of `try_fade_shares`.
+    pub fn main_weight<'a, T>(
+        &'a self,
+        lookup: impl Fn(&'a PlayingClip) -> Option<T>,
+        fraction: Option<f32>,
+    ) -> f32 {
+        let weight = self.try_fade_shares(fraction, lookup, |_, _| Ok::<_, Infallible>(()));
+        match weight {
+            Ok(weight) => weight,
+            Err(never) => match never {},
         }
     }
 
