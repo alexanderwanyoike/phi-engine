@@ -7,8 +7,9 @@ use phi_core::App;
 use phi_render::with_current_frame;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::{
-    DrawLayer, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
-    UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree, UiViewport,
+    DrawLayer, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, TextProps,
+    TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree,
+    UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
@@ -311,4 +312,67 @@ fn text_keeps_the_same_pixels_with_fxaa_on_and_off() {
         let smooth = draw(&mut renderer, &mut app);
         assert_eq!(plain, smooth, "{level:?} text");
     }
+}
+
+const EXO_PATH: &str = "fonts/Exo2-Regular.ttf";
+
+/// The texts of `text_app` with this content in Exo 2 (SIL OFL 1.1), a project font.
+fn exo_app(width: u32, height: u32, content: &str) -> App {
+    let mut app = text_app(width, height, &TOKENS);
+    let exo = include_bytes!("../../phi_ui/tests/fonts/Exo2-Variable.ttf");
+    let fonts = UiFonts::with_fonts([(EXO_PATH, exo.as_slice())]).expect("Exo 2 loads");
+    app.world.insert_resource(fonts);
+    let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
+    for (index, &size) in TOKENS.iter().enumerate() {
+        let text = ElementProps::Text(TextProps {
+            content: content.to_owned(),
+            font: Some(FontPath::new(EXO_PATH)),
+            size,
+            color: UiColor::hex(CHALK),
+        });
+        tree.update(ElementId(index as u32 + 2), text)
+            .expect("the text exists");
+    }
+    app.tick(1.0 / 60.0);
+    app
+}
+
+/// The browser rule (CSS ink overflow), as in the Godot `Label`: the element is one line box from
+/// the ascent and descent of the face, and glyph ink past them draws in full outside the element.
+/// Exo 2 has descenders below its hhea descent, so a title in Exo 2 has ink under its element.
+#[test]
+fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_metrics() {
+    let (width, height) = (640, 360);
+    let mut scene_app = text_app(width, height, &[]);
+    let scene = render(&mut scene_app, width, height);
+    let content = "gypj";
+    let mut app = exo_app(width, height, content);
+    let picture = render(&mut app, width, height);
+
+    let title = TOKENS.len() - 1;
+    let rect = text_rect(&app, title);
+    let viewport = UiViewport::new(width, height, 1.0);
+    let props = TextProps {
+        content: content.to_owned(),
+        font: Some(FontPath::new(EXO_PATH)),
+        size: TOKENS[title],
+        color: UiColor::hex(CHALK),
+    };
+    let fonts = app.world.get_resource_mut::<UiFonts>().expect("the fonts");
+    let line_height = fonts.text_buffer(&props, &viewport).metrics().line_height;
+    assert!(
+        (rect.height - line_height.round()).abs() <= 1.0,
+        "the element is {} px high, and a line of Exo 2 is {line_height} px",
+        rect.height
+    );
+
+    let bottom = (rect.y + rect.height) as u32;
+    let (left, right) = (rect.x as u32, (rect.x + rect.width) as u32);
+    let ink_below = (bottom..height)
+        .filter(|&y| (left..right).any(|x| picture.rgb(x, y) != scene.rgb(x, y)))
+        .count();
+    assert!(
+        ink_below >= 1,
+        "the descenders have no ink below the element, so they are cut"
+    );
 }
