@@ -1,5 +1,6 @@
 import { Element } from './Element';
 import { checkFontPath } from './checkFontPath';
+import { checkTextSize } from './checkTextSize';
 import { finiteColor } from './finiteColor';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
@@ -11,8 +12,8 @@ import { checkOptions } from '../runtime/checkOptions';
 export interface TextOptions {
   /** A font file of `[ui] fonts`, or null for the engine font. The default is `Theme.font`. */
   font?: TextFont;
-  /** The default is `body`. */
-  size?: TextSize;
+  /** A token or a letter height in UI units from 18 to 160, such as 64. The default is `body`. */
+  size?: TextSize | number;
   /** The default is `Theme.text`. */
   color?: Color;
 }
@@ -29,7 +30,7 @@ export class Text extends Element {
 
   private fontValue: TextFont;
 
-  private sizeValue: TextSize;
+  private sizeValue: TextSize | number;
 
   private colorValue: Color;
 
@@ -41,7 +42,7 @@ export class Text extends Element {
       'Text.font',
       options.font === undefined ? Theme.font : options.font,
     );
-    this.sizeValue = options.size ?? 'body';
+    this.sizeValue = checkTextSize('Text.size', options.size ?? 'body');
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
   }
 
@@ -64,12 +65,12 @@ export class Text extends Element {
     this.changed();
   }
 
-  get size(): TextSize {
+  get size(): TextSize | number {
     return this.sizeValue;
   }
 
-  set size(value: TextSize) {
-    this.sizeValue = value;
+  set size(value: TextSize | number) {
+    this.sizeValue = checkTextSize('Text.size', value);
     this.changed();
   }
 
