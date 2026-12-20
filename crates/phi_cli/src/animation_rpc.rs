@@ -17,14 +17,7 @@ pub(crate) fn request(
             while let Some(option) = options.next() {
                 let (field, value) = match option {
                     "--loop" => ("loop", json!(true)),
-                    "--from" => {
-                        let path = options.next().ok_or(InvalidArguments)?;
-                        let model = ModelPath::new(path).map_err(|_| InvalidArguments)?;
-                        if model.asset_path().label().is_some() {
-                            return Err(InvalidArguments);
-                        }
-                        ("from", json!(path))
-                    }
+                    "--from" => ("from", model_file(options.next())?),
                     "--time" => ("time", number(options.next())?),
                     "--speed" => ("speed", number(options.next())?),
                     "--crossfade" => ("crossfade", number(options.next())?),
@@ -59,6 +52,16 @@ pub(crate) fn request(
         }
         _ => Err(InvalidArguments),
     }
+}
+
+/// A model file with no label, for the clips of another file.
+fn model_file(path: Option<&str>) -> Result<Value, RpcRequestError> {
+    let path = path.ok_or(RpcRequestError::InvalidArguments)?;
+    let model = ModelPath::new(path).map_err(|_| RpcRequestError::InvalidArguments)?;
+    if model.asset_path().label().is_some() {
+        return Err(RpcRequestError::InvalidArguments);
+    }
+    Ok(json!(path))
 }
 
 fn layer_params(id: &str, layer: &str) -> Result<Value, RpcRequestError> {
