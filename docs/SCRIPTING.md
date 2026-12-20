@@ -402,7 +402,26 @@ The alpha cutoff must be finite and at or above 0. A wrong value throws a RangeE
 
 Set `unlit` to `true` to show only the base colour plus the emissive colour, with fog but no light. The default is `false`. See [Unlit surfaces](RENDERING.md#unlit-surfaces).
 
-The `baseColorTexture` and `emissiveTexture` properties take a `MaterialTexture` or `null`. Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of mesh source removes the two links and sets mesh mapping. A return to the old source does not restore the links.
+The five map properties take a `MaterialTexture` or `null`:
+
+- `baseColorTexture` and `emissiveTexture`.
+- `metallicRoughnessTexture`, with roughness in green and metal in blue, as in glTF.
+- `occlusionTexture`, with the occlusion in red.
+- `normalTexture`, a tangent space normal map with green up, as in glTF.
+
+Set `textureMapping` to `'mesh'` (default) or `'screen'`. Set a link to `null` to remove it. A placed glTF mesh can give an image label such as `assets/models/crate.glb#Texture0`. A script can assign the link it reads. A change of `shape` or `mesh` removes all five links, the maps included, and sets mesh mapping. So set the links after the shape. A return to the old source does not restore the links.
+
+`normalScale` scales the X and Y of the normal map. The default is 1, 0 gives no bumps, and a negative scale turns the bumps in. A value that is not finite throws a `RangeError`, such as `Mesh3D.normalScale needs a finite number, such as 1. It got NaN.` `occlusionStrength` sets how much of the occlusion map applies, from 0 to 1. The default is 1. A value outside 0 to 1 throws a `RangeError`, such as `Mesh3D.occlusionStrength needs a number from 0 to 1, such as 1. It got 1.5.` [RENDERING.md](RENDERING.md) gives the formulas of the maps.
+
+```ts
+const mesh = this.get(Mesh3D);
+if (mesh) {
+  mesh.normalTexture = 'assets/images/stone-normal.png';
+  mesh.normalScale = 0.8;
+  mesh.occlusionTexture = 'assets/images/stone-occlusion.png';
+  mesh.occlusionStrength = 0.6;
+}
+```
 
 A scene file can set a game material and parameter overrides for a mesh. Script changes to the mesh factors, maps or source keep those values.
 

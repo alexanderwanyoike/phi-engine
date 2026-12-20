@@ -8,6 +8,7 @@ import { checkMeshPath } from '../assets/checkMeshPath';
 import { Color } from '../math/Color';
 import { MeshSource, type MeshSourceWire } from '../runtime/MeshSource';
 import { checkOptions } from '../runtime/checkOptions';
+import { isFiniteF32 } from '../runtime/isFiniteF32';
 
 export type MeshShape3D = 'cube' | 'sphere' | 'plane' | 'cylinder' | 'pyramid';
 
@@ -33,7 +34,18 @@ const OptionFields = Object.keys({
   emissiveTexture: true,
   textureMapping: true,
   unlit: true,
+  metallicRoughnessTexture: true,
+  occlusionTexture: true,
+  occlusionStrength: true,
+  normalTexture: true,
+  normalScale: true,
 } satisfies Record<keyof Mesh3DOptions, true>);
+
+function link(property: string, value: MaterialTexture | null): MaterialTexture | null {
+  return value === null
+    ? null
+    : copyTextureLink<'material'>(`Mesh3D.${property}`, value, checkMaterialTexturePath);
+}
 
 function checkShape(value: unknown): MeshShape3D {
   if (!Shapes.includes(value)) {
@@ -90,10 +102,7 @@ export class Mesh3D {
   }
 
   set baseColorTexture(value: MaterialTexture | null) {
-    this.baseColorLink =
-      value === null
-        ? null
-        : copyTextureLink<'material'>('Mesh3D.baseColorTexture', value, checkMaterialTexturePath);
+    this.baseColorLink = link('baseColorTexture', value);
   }
 
   get emissiveTexture(): MaterialTexture | null {
@@ -101,10 +110,73 @@ export class Mesh3D {
   }
 
   set emissiveTexture(value: MaterialTexture | null) {
-    this.emissiveLink =
-      value === null
-        ? null
-        : copyTextureLink<'material'>('Mesh3D.emissiveTexture', value, checkMaterialTexturePath);
+    this.emissiveLink = link('emissiveTexture', value);
+  }
+
+  private metallicRoughnessLink: MaterialTexture | null = null;
+
+  private occlusionLink: MaterialTexture | null = null;
+
+  private normalLink: MaterialTexture | null = null;
+
+  /** Metal in the blue channel and roughness in the green channel, as in glTF. */
+  get metallicRoughnessTexture(): MaterialTexture | null {
+    return this.metallicRoughnessLink;
+  }
+
+  set metallicRoughnessTexture(value: MaterialTexture | null) {
+    this.metallicRoughnessLink = link('metallicRoughnessTexture', value);
+  }
+
+  /** Ambient occlusion in the red channel. */
+  get occlusionTexture(): MaterialTexture | null {
+    return this.occlusionLink;
+  }
+
+  set occlusionTexture(value: MaterialTexture | null) {
+    this.occlusionLink = link('occlusionTexture', value);
+  }
+
+  /** A tangent space normal map. */
+  get normalTexture(): MaterialTexture | null {
+    return this.normalLink;
+  }
+
+  set normalTexture(value: MaterialTexture | null) {
+    this.normalLink = link('normalTexture', value);
+  }
+
+  private occlusionStrengthValue = 1;
+
+  /** How much of the occlusion map applies, from 0 to 1. The default is 1. */
+  get occlusionStrength(): number {
+    return this.occlusionStrengthValue;
+  }
+
+  set occlusionStrength(value: number) {
+    if (!(value >= 0 && value <= 1)) {
+      throw new RangeError(
+        `Mesh3D.occlusionStrength needs a number from 0 to 1, such as 1. It got ${value}.`,
+      );
+    }
+    this.occlusionStrengthValue = value;
+  }
+
+  private normalScaleValue = 1;
+
+  /**
+   * The scale of the X and Y of the normal map. The default is 1. A negative scale turns the
+   * bumps in.
+   */
+  get normalScale(): number {
+    return this.normalScaleValue;
+  }
+
+  set normalScale(value: number) {
+    if (!isFiniteF32(value)) {
+      throw new RangeError(`Mesh3D.normalScale needs a finite number, such as 1. It got ${value}.`);
+    }
+    this.normalScaleValue = value;
   }
 
   get textureMapping(): TextureMapping {
@@ -123,6 +195,9 @@ export class Mesh3D {
   private clearTextures(): void {
     this.baseColorLink = null;
     this.emissiveLink = null;
+    this.metallicRoughnessLink = null;
+    this.occlusionLink = null;
+    this.normalLink = null;
     this.mapping = 'mesh';
   }
 
@@ -159,7 +234,7 @@ export class Mesh3D {
   }
 
   set alphaCutoff(value: number) {
-    if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)) || value < 0) {
+    if (!isFiniteF32(value) || value < 0) {
       throw new RangeError(
         `Mesh3D.alphaCutoff needs a finite number at or above 0, such as 0.5. It got ${value}.`,
       );
@@ -199,5 +274,10 @@ export class Mesh3D {
     this.baseColorTexture = init?.baseColorTexture ?? null;
     this.emissiveTexture = init?.emissiveTexture ?? null;
     this.textureMapping = init?.textureMapping === undefined ? 'mesh' : init.textureMapping;
+    this.metallicRoughnessTexture = init?.metallicRoughnessTexture ?? null;
+    this.occlusionTexture = init?.occlusionTexture ?? null;
+    this.normalTexture = init?.normalTexture ?? null;
+    this.occlusionStrength = init?.occlusionStrength ?? 1;
+    this.normalScale = init?.normalScale ?? 1;
   }
 }
