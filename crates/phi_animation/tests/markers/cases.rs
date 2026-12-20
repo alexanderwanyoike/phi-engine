@@ -1,5 +1,5 @@
 use super::support::{Fixture, MODEL};
-use phi_core::{Entity, Stage, World};
+use phi_core::{Entity, PauseReason, Stage, Time, World};
 use phi_scene::{
     spawn_model, Animator, MarkerEvent, MarkerEvents, ModelInstanceNode, ModelPath,
     PlayAnimationArgs,
@@ -216,4 +216,74 @@ fn a_replay_of_a_clip_that_still_plays_fires_nothing_two_times() {
     fixture.play(fixture.args("Move")).unwrap();
     fixture.app.step_frames(50, DT);
     assert_eq!(fired_times(&fixture), [0.0, 0.5]);
+}
+
+/// Plays looped `Move` with markers at 0.25 and 0.75 seconds and holds the fixed steps for
+/// frames 10 to 39 with `hold`.
+fn held_steps(hold: impl Fn(&mut Time, bool)) -> Vec<(f32, Vec<MarkerEvent>)> {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "a": 0.25, "b": 0.75 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(10, DT);
+    hold(fixture.app.world.resource_or_default::<Time>(), true);
+    fixture.app.step_frames(30, DT);
+    hold(fixture.app.world.resource_or_default::<Time>(), false);
+    fixture.app.step_frames(60, DT);
+    steps(&fixture).to_vec()
+}
+
+#[test]
+fn a_pause_and_a_loading_hold_fire_no_late_markers() {
+    let steps = held_steps(|_, _| {});
+    let unheld = &steps[..steps.len() - 30];
+    let paused = held_steps(|time, on| time.paused = on.then_some(PauseReason::Game));
+    assert_eq!(paused, unheld);
+    let held = held_steps(|time, on| time.loading_held = on);
+    assert_eq!(held, unheld);
+}
+
+#[test]
+fn markers_at_the_same_time_come_in_name_order_and_after_an_earlier_marker() {
+    let mut fixture = marked(&json!({
+        "markers": { "Move": { "late": 0.26, "b": 0.255, "a": 0.255, "first": 0.252 } }
+    }));
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.step_frames(30, DT);
+    let step = steps(&fixture)
+        .iter()
+        .find(|(_, events)| !events.is_empty())
+        .unwrap();
+    let names: Vec<_> = step.1.iter().map(|event| &*event.name).collect();
+    assert_eq!(names, ["first", "a", "b", "late"]);
+}
+
+#[test]
+fn the_markers_of_many_entities_come_in_entity_order() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "contact": 0.25 } } }));
+    let mut roots = vec![fixture.root];
+    for _ in 0..8 {
+        let instance: ModelInstanceNode = serde_json::from_value(json!({
+            "model": MODEL,
+            "animator": { "markers": { "Move": { "contact": 0.25 } } }
+        }))
+        .unwrap();
+        roots.push(spawn_model(&mut fixture.app.world, &instance, None).unwrap());
+    }
+    for &root in &roots {
+        fixture
+            .play(super::support::play_args(root, "Move"))
+            .unwrap();
+    }
+    fixture.app.step_frames(30, DT);
+    let entities: Vec<u32> = steps(&fixture)
+        .iter()
+        .flat_map(|(_, events)| events.iter().map(|event| event.entity.index))
+        .collect();
+    let mut sorted: Vec<u32> = roots.iter().map(|root| root.index).collect();
+    sorted.sort_unstable();
+    assert_eq!(entities, sorted);
 }
