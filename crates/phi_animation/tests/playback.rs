@@ -4,7 +4,9 @@ mod support;
 use phi_animation::write_poses;
 use phi_core::{PauseReason, Stage, Time, Vec3};
 use phi_scene::{render_world_transform_3d, PhysicsInterpolationEnabled, PlayAnimationArgs};
-use support::{assert_position, external_args, Fixture, AMBIGUOUS, BAD, MODEL, MOVES, UNREADY};
+use support::{
+    assert_position, external_args, log_of, Fixture, AMBIGUOUS, BAD, MODEL, MOVES, UNREADY,
+};
 
 #[test]
 fn play_sets_speed_loop_and_time_and_zero_speed_holds_the_pose() {
@@ -211,26 +213,8 @@ fn pause_and_loading_hold_preserve_the_clock_and_shown_pose() {
 
 #[test]
 fn an_external_clip_binds_by_path_and_warns_only_on_first_play() {
-    use std::io::{self, Write};
-    use std::sync::{Arc, Mutex};
-    struct Log(Arc<Mutex<Vec<u8>>>);
-    impl Write for Log {
-        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().write(data)
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
     let mut fixture = Fixture::new();
-    let buffer = Arc::new(Mutex::new(Vec::new()));
-    let output = buffer.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    let log = log_of(|| {
         fixture
             .play(PlayAnimationArgs {
                 time: Some(0.5),
@@ -249,7 +233,6 @@ fn an_external_clip_binds_by_path_and_warns_only_on_first_play() {
     assert_eq!(fixture.state().from.as_deref(), Some(MOVES));
     write_poses(&mut fixture.app.world).unwrap();
     assert_position(fixture.pose().position, Vec3::new(0.0, 2.0, 0.0));
-    let log = String::from_utf8(buffer.lock().unwrap().clone()).unwrap();
     assert_eq!(log.matches("unmatched").count(), 1, "{log}");
     assert!(log.contains("Missing"), "{log}");
 }
