@@ -1,3 +1,5 @@
+use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
+
 use crate::{
     Align, BarProps, ButtonProps, ChoiceProps, ContainerProps, Element, ElementId, ElementProps,
     IconProps, IconShape, LayerProps, OwnerId, SizeToken, SliderProps, TextProps, TextSize,
@@ -147,4 +149,18 @@ pub fn choice_props(options: &[&str], selected: usize) -> ChoiceProps {
 
 pub fn choice(options: &[&str], selected: usize) -> ElementProps {
     ElementProps::Choice(choice_props(options, selected))
+}
+
+/// The height in pixels of the outline of the letter H of a font file at this font size.
+pub fn h_height(font: &[u8], font_size: f32) -> f32 {
+    let face = FontRef::new(font).expect("the font parses");
+    let glyph = face.charmap().map('H').expect("the font has an H");
+    let bounds = face
+        .glyph_metrics(Size::unscaled(), LocationRef::default())
+        .bounds(glyph)
+        .expect("the H has an outline");
+    let units_per_em = face
+        .metrics(Size::unscaled(), LocationRef::default())
+        .units_per_em;
+    (bounds.y_max - bounds.y_min) * font_size / f32::from(units_per_em)
 }

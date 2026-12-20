@@ -1,5 +1,4 @@
-use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
-
+use super::support::h_height;
 use crate::fonts::REGULAR;
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping};
 
@@ -8,22 +7,9 @@ use crate::{FaceStyle, FontPath, SizeToken, TextProps, TextSize, UiColor, UiFont
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
 
-/// The height in pixels of the outline of the letter H at this font size.
-fn h_height(font_size: f32) -> f32 {
-    let face = FontRef::new(REGULAR).expect("the bundled font parses");
-    let glyph = face.charmap().map('H').expect("the font has an H");
-    let bounds = face
-        .glyph_metrics(Size::unscaled(), LocationRef::default())
-        .bounds(glyph)
-        .expect("the H has an outline");
-    let units_per_em = face
-        .metrics(Size::unscaled(), LocationRef::default())
-        .units_per_em;
-    (bounds.y_max - bounds.y_min) * font_size / f32::from(units_per_em)
-}
-
 fn letter_height(size: SizeToken, viewport: UiViewport) -> f32 {
     h_height(
+        REGULAR,
         UiFonts::default()
             .metrics(TextSize::Token(size), &viewport)
             .font_size,
