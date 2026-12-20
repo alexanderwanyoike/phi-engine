@@ -50,6 +50,20 @@ pub(crate) fn request(
             }
             Ok(("animation.stop", params))
         }
+        ("markers", [id]) => Ok(("animation.markers", json!({ "id": entity_id(id)? }))),
+        ("set-markers", [id, clip, markers, options @ ..]) if !clip.is_empty() => {
+            let markers: Value = serde_json::from_str(markers).map_err(|_| InvalidArguments)?;
+            if !markers.is_object() {
+                return Err(InvalidArguments);
+            }
+            let mut params = json!({ "id": entity_id(id)?, "clip": clip, "markers": markers });
+            match options {
+                [] => {}
+                ["--from", path] => params["from"] = model_file(Some(path))?,
+                _ => return Err(InvalidArguments),
+            }
+            Ok(("animation.set_markers", params))
+        }
         _ => Err(InvalidArguments),
     }
 }
