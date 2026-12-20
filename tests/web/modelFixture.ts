@@ -31,18 +31,11 @@ export const differingPixels = (a: Pixels, b: Pixels, tolerance: number): number
   return count;
 };
 
-/**
- * Opens the test page on the render level and serves the built model and scripts. Gives the
- * game files of the build and the desktop reference picture of the level.
- */
-export const openModelFixture = async (
+/** Serves the built model and scripts of a fixture to the page, and gives its game files. */
+export const serveModelFixture = async (
   page: Page,
   { build, folder, asset, scene }: ModelFixture,
-  level: FixtureLevel,
-): Promise<{ files: GameFiles; reference: Buffer }> => {
-  const levels: unknown = JSON.parse(await readFile(join(folder, 'reference-levels.json'), 'utf8'));
-  expect(levels).toEqual({ standard: 'standard', basic: 'basic' });
-  const reference = await readFile(join(folder, `reference-${level}.png`));
+): Promise<GameFiles> => {
   const model = await readFile(join(build, 'game', asset));
   expect(model.equals(await readFile(join(folder, asset)))).toBe(true);
   const files: GameFiles = {
@@ -57,6 +50,24 @@ export const openModelFixture = async (
   await page.route('**/build/game/scripts.js', (route) =>
     route.fulfill({ path: join(build, 'game/scripts.js'), contentType: 'text/javascript' }),
   );
+  return files;
+};
+
+/**
+ * Opens the test page on the render level and serves the built model and scripts. Gives the
+ * game files of the build and the desktop reference picture of the level.
+ */
+export const openModelFixture = async (
+  page: Page,
+  fixture: ModelFixture,
+  level: FixtureLevel,
+): Promise<{ files: GameFiles; reference: Buffer }> => {
+  const levels: unknown = JSON.parse(
+    await readFile(join(fixture.folder, 'reference-levels.json'), 'utf8'),
+  );
+  expect(levels).toEqual({ standard: 'standard', basic: 'basic' });
+  const reference = await readFile(join(fixture.folder, `reference-${level}.png`));
+  const files = await serveModelFixture(page, fixture);
   await openTestPage(page, { hooks: true, basic: level === 'basic' });
   return { files, reference };
 };
