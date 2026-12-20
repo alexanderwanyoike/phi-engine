@@ -3,6 +3,7 @@
 
 mod align;
 mod anchor;
+mod area_outline;
 mod bar_props;
 mod button_props;
 mod choice_props;
@@ -70,6 +71,7 @@ mod viewport;
 
 pub use align::Align;
 pub use anchor::Anchor;
+pub use area_outline::AreaOutline;
 pub use bar_props::BarProps;
 pub use button_props::ButtonProps;
 pub use choice_props::ChoiceProps;

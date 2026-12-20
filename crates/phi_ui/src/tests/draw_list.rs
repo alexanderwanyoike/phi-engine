@@ -163,6 +163,7 @@ fn the_draw_list_has_the_text_area_of_each_text_element_with_its_shaped_text() {
             element: ElementId(2),
             rect,
             color: LIGHT,
+            outline: None,
         }]
     );
     let shaped = layout

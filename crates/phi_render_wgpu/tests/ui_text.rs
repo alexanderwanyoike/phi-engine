@@ -188,6 +188,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
                 element: ElementId(99),
                 rect: UiRect::new(10.0, 10.0, 50.0, 20.0),
                 color: UiColor::hex(CHALK),
+                outline: None,
             }],
         }],
     });
@@ -213,6 +214,7 @@ fn with_unknown_text(app: &App) -> UiDrawList {
         element: ElementId(99),
         rect: UiRect::new(300.0, 100.0, 50.0, 20.0),
         color: UiColor::hex(CHALK),
+        outline: None,
     });
     draw_list
 }

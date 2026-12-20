@@ -302,6 +302,7 @@ mod tests {
                 element: label,
                 rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
                 color,
+                outline: None,
             }],
         });
         let size = (160, 100);
