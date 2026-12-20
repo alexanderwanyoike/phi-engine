@@ -4,16 +4,11 @@ title: Add skies and materials
 
 # Add skies and materials
 
-A sky is a material file with a WESL shader. Its colours draw behind the 3D scene or the 2D sprites, and they light the 3D meshes. A mesh material can be unlit, show a camera view, and use metal, rough, occlusion and normal maps. These features work on all render levels and in the browser.
+A sky is a material file with a WESL shader. Its colours draw behind the 3D scene or the 2D sprites, and they light the 3D meshes. A mesh material can be unlit, show a camera view, and use metal, rough, occlusion and normal maps. Full and Standard draw these features on the desktop and in the browser. Basic draws a simpler picture (see [Render levels](#render-levels)).
 
-The files on this page are the files of `examples/material_gallery`. CI draws its two scenes on the desktop and in Chrome, so the files are always correct for this version of Phi. The Meshy model of the example is a generated file. Make it one time from the repository folder, then run the example:
+The files on this page are the files of `examples/material_gallery`. CI draws its two scenes on the desktop and in Chrome, so the files are always correct for this version of Phi. Run it with `phi run examples/material_gallery`.
 
-```bash
-cargo run -p phi_scene --example meshy_fixture -- examples/material_gallery/assets/models/meshy.glb
-phi run examples/material_gallery
-```
-
-Press Space or the North button of a gamepad to change between the 3D scene and the 2D scene. In the 2D scene, press A and D or the arrow keys to move the camera.
+Press Space or the North button of a gamepad to change between the 3D scene and the 2D scene. In the 3D scene, press C or the West button to change the colour of the aurora. In the 2D scene, press A and D or the arrow keys to move the camera.
 
 ## A sky material
 
@@ -130,11 +125,11 @@ The floor uses three small PNG files. Each map keeps its value in one channel, a
 ```
 
 - `metallic_roughness_texture` has the roughness in green and the metal in blue. They multiply `roughness` and `metallic`, so a factor of 1 uses the map as it is. The metal tiles of the floor reflect the sky.
-- `occlusion_texture` has the occlusion in red. It darkens only the indirect light, so the grout between the tiles is darker in the shade. `occlusion_strength` sets how much, from 0 to 1.
+- `occlusion_texture` has the occlusion in red. It darkens only the indirect light, so the rims of the metal tiles reflect less of the sky. `occlusion_strength` sets how much, from 0 to 1.
 - `normal_texture` turns the light on the bevels of the tiles. `normal_scale` makes the bevels stronger or weaker.
 - The three maps are linear data. Phi does not convert them from sRGB.
 
-A glTF model brings its maps with it. The Meshy model of the gallery has base colour, metal and rough, emissive and normal maps.
+A glTF model brings its maps with it. The gallery has a generated Meshy-style model with base colour, metal and rough, emissive and normal maps.
 
 ## A 2D sky that moves slower than the sprites
 
@@ -148,14 +143,11 @@ The camera of the 2D scene moves with the `pan_x` axis:
 
 ## Change the sky from a script
 
-`Environment.set` changes the sky, its params and the sky light file while the game runs. `null` for `skyLightFile` removes the file. See [`phi-engine/render`](/reference/render/) for the full API.
+`Environment.set` changes the sky, its params and the sky light file while the game runs. The gallery changes the glow of the aurora when the player presses `change_sky`:
 
-```ts
-Environment.set({
-  sky: { material: 'assets/materials/aurora-sky.mat', params: { starDensity: 0.01 } },
-});
-Environment.set({ sky: 'gradient', skyLightFile: null });
-```
+<<< ../../examples/material_gallery/scripts/SkyColour.ts
+
+`phi types` gives the sky material paths, so TypeScript refuses a misspelt path or a mesh material. `{ sky: 'gradient' }` goes back to the gradient, and `null` for `skyLightFile` removes the file. See [`phi-engine/render`](/reference/render/) for the full API.
 
 ## Render levels
 
