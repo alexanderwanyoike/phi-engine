@@ -5,7 +5,7 @@
 
 ## Context
 
-The owner asked for a bloom option on interface layers, so that a title or a callout glows with the bloom of the scene. The interface pass draws after the tone map, the post pass and FXAA, so no interface pixel gets to bloom. A game can only fake a glow with soft shapes. Unity has the same choice: a canvas in "Screen Space - Overlay" mode draws after the post effects, and a canvas in "Screen Space - Camera" mode is part of the camera picture, so its bloom applies.
+The owner asked for a bloom option on interface layers, so that a title or a callout glows with the bloom of the scene. The interface pass draws after the tone map, the post pass and FXAA, so no interface pixel gets to bloom. A game can only fake a glow with soft shapes. Unity has the same choice: a canvas in "Screen Space - Overlay" mode draws after the post effects, and a canvas in "Screen Space - Camera" mode is part of the camera picture, so its bloom applies. Godot 4 does the same for 2D: with the `Canvas` background mode of an `Environment`, the canvas layers up to `background_canvas_max_layer` get glow, and the higher layers draw over the picture after it. With HDR 2D on, their colours can be above 1.
 
 ## Decision
 
@@ -29,4 +29,5 @@ Rejected options:
 ## Sources
 
 - [Unity canvas render modes](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/UICanvas.html), "Screen Space - Camera"
+- [Godot 4 `Environment.background_canvas_max_layer`](https://docs.godotengine.org/en/stable/classes/class_environment.html#class-environment-property-background-canvas-max-layer), the canvas layers that get glow, and the `rendering/viewport/hdr_2d` project setting
 - Project fonts HLDD, section "Bloom layers and emissive (phi_render_wgpu)", in the Phi Project in Notion
