@@ -1,6 +1,6 @@
 import type { SceneAccessor } from '../scene/SceneAccessor';
 import type { RuntimeEntity } from './RuntimeEntity';
-import type { ComponentConstructor } from '../scene/Component';
+import type { Component, ComponentConstructor } from '../scene/Component';
 import {
   componentAttached,
   componentName,
@@ -14,6 +14,7 @@ export interface EntityWorld extends SceneAccessor {
   readonly phase: number;
   [componentName](type: ComponentConstructor): string;
   destroy(entity: RuntimeEntity): void;
+  callHook<T>(component: Component, run: () => T): T;
   [queueEntityParent](
     entity: RuntimeEntity,
     parent: RuntimeEntity | null,

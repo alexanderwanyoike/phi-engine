@@ -37,6 +37,7 @@ import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
 
 function dispatchTrigger(
+  world: RuntimeWorld,
   entity: RuntimeEntity,
   other: RuntimeEntity,
   kind: WirePhysicsEvent['kind'],
@@ -44,8 +45,10 @@ function dispatchTrigger(
 ): void {
   for (const component of components) {
     if (!entity.isAlive) break;
-    if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
-    else component.onTriggerExit?.(other);
+    world.callHook(component, () => {
+      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
+      else component.onTriggerExit?.(other);
+    });
   }
 }
 
@@ -295,8 +298,8 @@ export class PhiRuntime {
       const first = this.sync.entities.get(event.first);
       const second = this.sync.entities.get(event.second);
       if (first?.isAlive && second?.isAlive) {
-        dispatchTrigger(first, second, event.kind, active.get(first) ?? []);
-        dispatchTrigger(second, first, event.kind, active.get(second) ?? []);
+        dispatchTrigger(this.world, first, second, event.kind, active.get(first) ?? []);
+        dispatchTrigger(this.world, second, first, event.kind, active.get(second) ?? []);
       }
     }
   }
@@ -414,7 +417,7 @@ export class PhiRuntime {
         if (!entity.isAlive) break;
         if (!this.startedComponents.has(comp)) {
           this.startedComponents.add(comp);
-          comp.onStart?.();
+          this.world.callHook(comp, () => comp.onStart?.());
         }
       }
     }
@@ -431,12 +434,12 @@ export class PhiRuntime {
           if (payload.phase === 'fixed_update') {
             this.output.inFixedUpdate = true;
             try {
-              comp.onFixedUpdate?.(payload.fixed_dt);
+              this.world.callHook(comp, () => comp.onFixedUpdate?.(payload.fixed_dt));
             } finally {
               this.output.inFixedUpdate = false;
             }
           } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
-            comp.onUpdate?.(payload.dt);
+            this.world.callHook(comp, () => comp.onUpdate?.(payload.dt));
           }
         }
       }

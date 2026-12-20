@@ -454,7 +454,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
     const errors: string[] = [];
     for (const comp of this.components) {
       try {
-        comp.onDestroy?.();
+        this.world.callHook(comp, () => comp.onDestroy?.());
       } catch (error) {
         errors.push(
           `onDestroy() in ${this.componentNames.get(comp) ?? comp.constructor.name}: ${errorText(error)}`,
