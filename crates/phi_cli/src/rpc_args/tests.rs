@@ -226,3 +226,23 @@ fn the_mesh_material_command_sends_a_material_patch_to_scene_update() {
     }
     assert!(RPC_COMMANDS.contains(&"mesh-material"));
 }
+
+#[test]
+fn the_export_prefab_command_sends_the_path_and_the_instance_to_prefab_export() {
+    assert_eq!(
+        rpc_command("export-prefab", &["prefabs/harrow.pfb", "40"]).ok(),
+        Some((
+            "prefab.export",
+            json!({ "path": "prefabs/harrow.pfb", "id": 40 })
+        ))
+    );
+    for args in [
+        vec![],
+        vec!["prefabs/harrow.pfb"],
+        vec!["prefabs/harrow.pfb", "harrow"],
+        vec!["prefabs/harrow.pfb", "40", "extra"],
+    ] {
+        assert!(rpc_command("export-prefab", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"export-prefab"));
+}
