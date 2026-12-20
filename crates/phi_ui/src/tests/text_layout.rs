@@ -5,8 +5,8 @@ use cosmic_text::Buffer;
 
 use super::support::{child, layer, layout_of, rect_of, text, tree_of};
 use crate::{
-    ElementId, ElementProps, FontPath, LayerProps, SizeToken, TextProps, UiColor, UiFonts,
-    UiLayout, UiRect, UiViewport,
+    ElementId, ElementProps, FontPath, LayerProps, SizeToken, TextProps, TextSize, UiColor,
+    UiFonts, UiLayout, UiRect, UiViewport,
 };
 
 /// The rectangle of one text element in a layer at the top left of a window of this size.
@@ -257,4 +257,33 @@ fn a_project_font_kerns_its_letter_pairs() {
     let pair = width(&mut fonts, "AV");
     let apart = width(&mut fonts, "A") + width(&mut fonts, "V");
     assert!(pair < apart, "AV is {pair} px, and A and V are {apart} px");
+}
+
+#[test]
+fn a_text_with_size_64_has_64_pixel_capitals_at_1080p() {
+    let mut fonts = UiFonts::with_fonts([(DISPLAY, CAP_FROM_H)]).expect("the test font loads");
+    let faces = fonts.listed_faces();
+    let (engine, display) = (faces[0].cap_height, faces[2].cap_height);
+    for (font, cap_height) in [(None, engine), (Some(DISPLAY), display)] {
+        let tree = tree_of(vec![
+            layer(LayerProps::default()),
+            child(
+                1,
+                ElementProps::Text(TextProps {
+                    content: "HoHo".to_owned(),
+                    font: font.map(FontPath::new),
+                    size: TextSize::Height(64.0),
+                    color: UiColor::hex(0xF2EEE6),
+                }),
+            ),
+        ]);
+        let mut layout = UiLayout::default();
+        layout.update(&tree, &UiViewport::default(), &mut fonts);
+        let buffer = layout.text(ElementId(2)).expect("the text has a layout");
+        let capitals = buffer.metrics().font_size * cap_height;
+        assert!(
+            (capitals - 64.0).abs() < 0.05,
+            "the capitals in {font:?} are {capitals} px"
+        );
+    }
 }
