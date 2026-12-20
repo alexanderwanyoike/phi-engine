@@ -18,6 +18,10 @@ switch_scene = [
   { device = "key", code = "Space" },
   { device = "gamepad", code = "North" },
 ]
+change_sky = [
+  { device = "key", code = "C" },
+  { device = "gamepad", code = "West" },
+]
 
 [input.axes.pan_x]
 positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]

@@ -5,6 +5,7 @@ export {};
 declare module "phi-engine/game" {
   interface GameNames {
     actions:
+      | "change_sky"
       | "pause"
       | "switch_scene"
       | "ui_accept"

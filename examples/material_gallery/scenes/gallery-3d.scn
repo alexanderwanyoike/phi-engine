@@ -220,6 +220,15 @@
           }
         }
       ]
+    },
+    {
+      "name": "Sky colour",
+      "scripts": [
+        {
+          "component": "SkyColour",
+          "props": {}
+        }
+      ]
     }
   ]
 }

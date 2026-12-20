@@ -6,9 +6,24 @@ use serde_json::{json, Value};
 #[path = "../gltf_fixture/glb.rs"]
 mod glb;
 
-const RING_CELLS: u32 = 150;
-const TUBE_CELLS: u32 = 100;
 const TEXTURE_SIZE: u32 = 256;
+
+/// The cells of the torus around the ring and around the tube.
+#[derive(Clone, Copy)]
+pub struct Cells {
+    pub ring: u32,
+    pub tube: u32,
+}
+
+impl Default for Cells {
+    /// The density of a Meshy export.
+    fn default() -> Self {
+        Self {
+            ring: 150,
+            tube: 100,
+        }
+    }
+}
 
 struct Vertex {
     position: [f32; 3],
@@ -16,9 +31,9 @@ struct Vertex {
     uv: [f32; 2],
 }
 
-fn vertex(ring: u32, tube: u32) -> Vertex {
-    let u = ring as f32 / RING_CELLS as f32;
-    let v = tube as f32 / TUBE_CELLS as f32;
+fn vertex(cells: Cells, ring: u32, tube: u32) -> Vertex {
+    let u = ring as f32 / cells.ring as f32;
+    let v = tube as f32 / cells.tube as f32;
     let (sin_ring, cos_ring) = (u * TAU).sin_cos();
     let (sin_tube, cos_tube) = (v * TAU).sin_cos();
     let radius = 0.75 + 0.28 * cos_tube;
@@ -29,17 +44,17 @@ fn vertex(ring: u32, tube: u32) -> Vertex {
     }
 }
 
-fn geometry() -> Vec<Vertex> {
-    let mut vertices = Vec::with_capacity((RING_CELLS * TUBE_CELLS * 6) as usize);
-    for r in 0..RING_CELLS {
-        for t in 0..TUBE_CELLS {
+fn geometry(cells: Cells) -> Vec<Vertex> {
+    let mut vertices = Vec::with_capacity((cells.ring * cells.tube * 6) as usize);
+    for r in 0..cells.ring {
+        for t in 0..cells.tube {
             vertices.extend([
-                vertex(r, t),
-                vertex(r + 1, t),
-                vertex(r + 1, t + 1),
-                vertex(r, t),
-                vertex(r + 1, t + 1),
-                vertex(r, t + 1),
+                vertex(cells, r, t),
+                vertex(cells, r + 1, t),
+                vertex(cells, r + 1, t + 1),
+                vertex(cells, r, t),
+                vertex(cells, r + 1, t + 1),
+                vertex(cells, r, t + 1),
             ]);
         }
     }
@@ -64,8 +79,8 @@ fn view(binary: &mut Vec<u8>, bytes: impl IntoIterator<Item = u8>) -> Value {
     json!({"buffer": 0, "byteOffset": offset, "byteLength": binary.len() - offset})
 }
 
-pub fn glb() -> Vec<u8> {
-    let vertices = geometry();
+pub fn glb(cells: Cells) -> Vec<u8> {
+    let vertices = geometry(cells);
     let count = vertices.len() as u32;
     let mut binary = Vec::new();
     let views = vec![
