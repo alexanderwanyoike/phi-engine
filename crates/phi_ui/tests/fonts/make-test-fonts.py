@@ -25,7 +25,7 @@ def box(width, height):
     return pen.glyph()
 
 
-def write(path, family, glyphs, weight=400):
+def write(path, family, glyphs, weight=400, style="Regular"):
     """A font of `glyphs` (name, character, height) with an OS/2 table of version 1."""
     names = [".notdef"] + [name for name, _, _ in glyphs]
     builder = FontBuilder(1000, isTTF=True)
@@ -41,9 +41,9 @@ def write(path, family, glyphs, weight=400):
     builder.setupNameTable(
         {
             "familyName": family,
-            "styleName": "Regular",
-            "fullName": f"{family} Regular",
-            "psName": family.replace(" ", "") + "-Regular",
+            "styleName": style,
+            "fullName": f"{family} {style}",
+            "psName": family.replace(" ", "") + "-" + style,
         }
     )
     builder.setupOS2(version=1, usWeightClass=weight, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
@@ -57,4 +57,4 @@ write("CapFromH-Regular.ttf", "Cap From H", [("H", "H", 640), ("o", "o", 450)])
 zhe = [("H", "H", 640), ("Zhe", "\u0416", 640)]
 write("FallbackOne-Regular.ttf", "Fallback One", zhe)
 write("FallbackTwo-Regular.ttf", "Fallback Two", zhe)
-write("FallbackBold-Bold.ttf", "Fallback Bold", zhe, weight=700)
+write("FallbackBold-Bold.ttf", "Fallback Bold", zhe, weight=700, style="Bold")
