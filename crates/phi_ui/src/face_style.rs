@@ -8,6 +8,16 @@ pub enum FaceStyle {
     Oblique,
 }
 
+impl std::fmt::Display for FaceStyle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Normal => "normal",
+            Self::Italic => "italic",
+            Self::Oblique => "oblique",
+        })
+    }
+}
+
 impl From<fontdb::Style> for FaceStyle {
     fn from(style: fontdb::Style) -> Self {
         match style {

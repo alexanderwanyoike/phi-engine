@@ -61,7 +61,7 @@ impl UiFonts {
                 .ok_or_else(not_a_font)?;
             let (cap_height, line_spacing) =
                 face_metrics(data, face.index).ok_or_else(not_a_font)?;
-            faces.push(FontFace {
+            let face = FontFace {
                 path: FontPath::new(path),
                 family: face
                     .families
@@ -73,7 +73,15 @@ impl UiFonts {
                 stretch: face.stretch.to_number(),
                 cap_height,
                 line_spacing,
-            });
+            };
+            if let Some(other) = faces.iter().find(|other| face.is_same_face(other)) {
+                return Err(UiFontError::SameFace {
+                    path: path.to_owned(),
+                    other: other.path.to_string(),
+                    face: face.describe(),
+                });
+            }
+            faces.push(face);
         }
         Ok(Self::from_db(db, faces))
     }

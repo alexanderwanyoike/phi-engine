@@ -14,3 +14,40 @@ pub struct FontFace {
     /// The distance from one line to the next, as a part of the em size.
     pub line_spacing: f32,
 }
+
+impl FontFace {
+    /// Tells if both faces have the family, weight, style and stretch that select a face.
+    pub fn is_same_face(&self, other: &Self) -> bool {
+        self.family == other.family
+            && self.weight == other.weight
+            && self.style == other.style
+            && self.stretch == other.stretch
+    }
+
+    /// The family, weight, style and stretch in words, such as
+    /// `Exo 2, weight 400, normal style, normal stretch`.
+    pub fn describe(&self) -> String {
+        format!(
+            "{}, weight {}, {} style, {} stretch",
+            self.family,
+            self.weight,
+            self.style,
+            stretch_name(self.stretch)
+        )
+    }
+}
+
+/// The CSS name of an OS/2 width class.
+fn stretch_name(stretch: u16) -> &'static str {
+    match stretch {
+        1 => "ultra-condensed",
+        2 => "extra-condensed",
+        3 => "condensed",
+        4 => "semi-condensed",
+        6 => "semi-expanded",
+        7 => "expanded",
+        8 => "extra-expanded",
+        9 => "ultra-expanded",
+        _ => "normal",
+    }
+}

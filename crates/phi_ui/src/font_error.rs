@@ -10,4 +10,10 @@ pub enum UiFontError {
          for each face."
     )]
     ManyFaces { path: String, faces: usize },
+    #[error("{path} has the same face as {other}: {face}.")]
+    SameFace {
+        path: String,
+        other: String,
+        face: String,
+    },
 }
