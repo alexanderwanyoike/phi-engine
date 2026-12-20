@@ -37,6 +37,7 @@ fn the_stats_overlay_is_hidden_until_toggled_and_keeps_game_layers() {
             parent: Some(ElementId(1)),
             owner: OwnerId(1),
             props: ElementProps::Text(TextProps {
+                font: None,
                 content: "Game text".to_owned(),
                 size: Default::default(),
                 color: UiColor::hex(0xffffff),

@@ -10,8 +10,8 @@ use super::support::{
     tree_of, MARK,
 };
 use crate::{
-    ChoiceProps, Element, ElementId, ElementProps, LayerProps, ShapeKind, TextSize, UiColor,
-    UiDrawList, UiEvent, UiEventKind, UiLayout, UiTree, UiValue,
+    ChoiceProps, Element, ElementId, ElementProps, FontPath, LayerProps, ShapeKind, SizeToken,
+    UiColor, UiDrawList, UiEvent, UiEventKind, UiFonts, UiLayout, UiTree, UiValue, UiViewport,
 };
 
 const SIZES: [&str; 3] = ["100%", "150%", "200%"];
@@ -25,7 +25,7 @@ fn text_size_menu(selected: usize) -> Vec<Element> {
         }),
         child(1, stretched_column()),
         child(2, choice(&SIZES, selected)),
-        child(3, text("Text size", TextSize::Body)),
+        child(3, text("Text size", SizeToken::Body)),
         child(2, button(false)),
         child(5, bar(200.0, 20.0)),
     ]
@@ -242,4 +242,34 @@ fn the_contrast_report_checks_the_option_and_the_arrows_of_a_choice_as_body_text
     assert_eq!(report.len(), 1, "{report:?}");
     assert_eq!(report[0].element.0, 3);
     assert_eq!(report[0].minimum, 4.5);
+}
+
+#[test]
+fn a_choice_in_a_project_font_shapes_its_options_in_that_face() {
+    let exo = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
+    let path = "fonts/Exo2-Regular.ttf";
+    let mut fonts = UiFonts::with_fonts([(path, exo.as_slice())]).expect("Exo 2 loads");
+    let mut props = choice_props(&["Low", "High"], 1);
+    props.font = Some(FontPath::new(path));
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, ElementProps::Choice(props)),
+    ]);
+    let mut layout = UiLayout::default();
+    layout.update(&tree, &UiViewport::default(), &mut fonts);
+    let option = layout
+        .text(ElementId(2))
+        .expect("the selected option is shaped");
+    let exo_id = fonts
+        .system_mut()
+        .db()
+        .faces()
+        .find(|face| face.families.iter().any(|(family, _)| family == "Exo 2"))
+        .map(|face| face.id)
+        .expect("the Exo 2 face");
+    let faces: Vec<_> = option
+        .layout_runs()
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
+        .collect();
+    assert_eq!(faces, [exo_id; 4], "the option is not in Exo 2");
 }

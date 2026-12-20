@@ -18,5 +18,6 @@ mod slider;
 mod support;
 mod text_layout;
 mod text_scale;
+mod text_size;
 mod toggle;
 mod tree;

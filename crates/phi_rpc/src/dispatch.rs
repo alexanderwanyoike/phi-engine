@@ -210,6 +210,7 @@ impl RpcDispatcher {
             "particles.burst" => crate::particles::burst(&mut app.world, params),
             "particles.state" => crate::particles::state(&app.world, params),
             "particles.effects" => crate::particle_effects::effects(&app.world),
+            "ui.fonts" => crate::ui::fonts(&app.world),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self
                 .dispatch_validated(app, method, params)

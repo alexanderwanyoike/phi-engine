@@ -7,7 +7,7 @@ use super::support::{
     BUTTON_BACKGROUND, MARK,
 };
 use crate::{
-    Element, ElementId, ElementProps, LayerProps, ShapeKind, TextSize, ToggleProps, UiColor,
+    Element, ElementId, ElementProps, LayerProps, ShapeKind, SizeToken, ToggleProps, UiColor,
     UiDrawList, UiEvent, UiEventKind, UiLayout, UiRect, UiValue,
 };
 
@@ -20,9 +20,9 @@ fn settings(first: bool, second: bool) -> Vec<Element> {
         }),
         child(1, stretched_column()),
         child(2, toggle(first)),
-        child(3, text("Sound", TextSize::Body)),
+        child(3, text("Sound", SizeToken::Body)),
         child(2, toggle(second)),
-        child(5, text("Subtitles", TextSize::Body)),
+        child(5, text("Subtitles", SizeToken::Body)),
     ]
 }
 
