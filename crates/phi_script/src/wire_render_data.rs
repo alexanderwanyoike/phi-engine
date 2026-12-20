@@ -1,7 +1,7 @@
 use phi_core::{Color, Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    apply_scene_command, EntityNode, Mesh3D, PointLight, SceneError, SpotLight, Sprite2D,
-    SpriteAssetError,
+    apply_scene_command, EntityNode, Mesh3D, PointLight, SceneCommand, SceneError, SetMesh3DArgs,
+    SpotLight, Sprite2D, SpriteAssetError,
 };
 use serde::{Deserialize, Serialize};
 
@@ -102,7 +102,11 @@ impl WireRenderData {
         // The command resolves the whole mesh before it changes the entity, so a bad mesh
         // leaves the other render fields unchanged too.
         if let Some(mesh) = self.mesh3d {
-            apply_scene_command(world, mesh.command(entity)?)?;
+            let command = SceneCommand::SetMesh3D(SetMesh3DArgs {
+                id: entity.to_u64(),
+                mesh: mesh.into_links()?,
+            });
+            apply_scene_command(world, command)?;
         }
         if let Some(t) = transform2d {
             world.insert_component(

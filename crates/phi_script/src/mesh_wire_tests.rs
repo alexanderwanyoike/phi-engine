@@ -1,5 +1,4 @@
 use phi_asset::AssetServer;
-use phi_core::Entity;
 use phi_scene::{Material3D, MeshShape3D, MeshSource3D};
 use serde_json::json;
 
@@ -7,7 +6,7 @@ use super::*;
 use crate::wire_render_data::WireRenderData;
 
 #[test]
-fn a_script_mesh_becomes_a_set_mesh3d_command_of_the_bus() {
+fn a_script_mesh_becomes_mesh_links_with_file_paths() {
     let mesh: WireMesh3D = serde_json::from_value(json!({
         "shape": "sphere",
         "visible": true,
@@ -20,15 +19,12 @@ fn a_script_mesh_becomes_a_set_mesh3d_command_of_the_bus() {
     }))
     .unwrap();
 
-    let command = mesh.command(Entity::from_u64(7)).unwrap();
+    let links = serde_json::to_value(mesh.into_links().unwrap()).unwrap();
 
-    let command = serde_json::to_value(command).unwrap();
-    assert_eq!(command["type"], "set_mesh3d");
-    assert_eq!(command["id"], 7);
-    assert_eq!(command["mesh"]["shape"], "sphere");
-    assert_eq!(command["mesh"]["material"]["metallic"], 0.75);
+    assert_eq!(links["shape"], "sphere");
+    assert_eq!(links["material"]["metallic"], 0.75);
     assert_eq!(
-        command["mesh"]["material"]["normal_texture"],
+        links["material"]["normal_texture"],
         "assets/images/bumps.png"
     );
 }
