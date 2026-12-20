@@ -141,6 +141,7 @@ pub fn choice_props(options: &[&str], selected: usize) -> ChoiceProps {
         color: MARK,
         corner_radius: 8.0,
         padding: 10.0,
+        font: None,
     }
 }
 
