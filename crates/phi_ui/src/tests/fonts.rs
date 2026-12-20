@@ -222,3 +222,12 @@ fn a_font_file_with_a_face_of_the_engine_font_is_an_error() {
         );
     }
 }
+
+#[test]
+fn a_face_with_no_cap_height_and_no_h_is_an_error() {
+    let font = include_bytes!("../../tests/fonts/NoCapHeight-Regular.ttf");
+    assert_eq!(
+        font_error(&[("fonts/Glyphs.ttf", font)]),
+        "fonts/Glyphs.ttf has no cap height and no glyph H, so Phi cannot size its text."
+    );
+}
