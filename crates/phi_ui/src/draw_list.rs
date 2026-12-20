@@ -12,7 +12,8 @@ const FOCUS_RING: UiColor = UiColor::hex(0xF2C46B);
 const RING_WIDTH: f32 = 3.0;
 const RING_GAP: f32 = 3.0;
 
-/// The resource that tells the renderer what to draw: the visible layers, from the lowest draw order to the highest.
+/// The resource that tells the renderer what to draw: the visible layers, from the bottom of the
+/// picture to the top (see `LayerProps::draw_key`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct UiDrawList {
     pub layers: Vec<DrawLayer>,
@@ -23,9 +24,11 @@ impl UiDrawList {
     /// over the other shapes of its layer.
     pub fn build(tree: &UiTree, layout: &UiLayout, focus: Option<ElementId>) -> Self {
         let scale = layout.scale();
-        let mut layers: Vec<DrawLayer> = tree
-            .layers()
-            .filter(|(_, props)| props.visible)
+        let mut visible: Vec<_> = tree.layers().filter(|(_, props)| props.visible).collect();
+        // A stable sort keeps the order in which layers were added when their keys are equal.
+        visible.sort_by_key(|(_, props)| props.draw_key());
+        let layers = visible
+            .into_iter()
             .map(|(id, props)| {
                 let mut layer = DrawLayer {
                     layer: id,
@@ -42,8 +45,6 @@ impl UiDrawList {
                 layer
             })
             .collect();
-        // A stable sort keeps the order in which layers were added when their draw orders are equal.
-        layers.sort_by_key(|layer| layer.order);
         Self { layers }
     }
 }

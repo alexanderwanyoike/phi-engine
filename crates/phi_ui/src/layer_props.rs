@@ -33,3 +33,11 @@ impl Default for LayerProps {
         }
     }
 }
+
+impl LayerProps {
+    /// The key that sorts the layers from the bottom of the picture to the top: the bloom
+    /// layers first, then each group by order.
+    pub fn draw_key(&self) -> (bool, i32) {
+        (!self.bloom, self.order)
+    }
+}
