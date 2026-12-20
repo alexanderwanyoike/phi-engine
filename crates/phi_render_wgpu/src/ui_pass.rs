@@ -92,6 +92,11 @@ impl UiPass {
         target: UiTarget<'_>,
     ) -> Result<(), UiTextError> {
         let pass = &mut self.sites[target.site.index()];
+        debug_assert_eq!(
+            pass.format, target.format,
+            "the site draws into {:?}, not {:?}",
+            pass.format, target.format
+        );
         let prepared = pass.prepare_text(device, queue, set, fonts, target.size);
         let drawn = pass.draw(device, queue, encoder, set, target, &self.images);
         prepared.and(drawn)

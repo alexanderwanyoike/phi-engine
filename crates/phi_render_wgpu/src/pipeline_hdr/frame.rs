@@ -334,6 +334,7 @@ impl HdrPipeline {
             view: output_view,
             size: (self.targets.width, self.targets.height),
             site: self.ui_pass.output_site(),
+            format: self.output_format,
         };
         self.debug_lines
             .render(device, &mut encoder, frame, &target);
