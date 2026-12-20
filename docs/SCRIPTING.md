@@ -11,6 +11,7 @@ Each new or changed name of the public script API follows the [script API style 
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
+| `FixedLast` | After the animation of a fixed step that passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
@@ -535,6 +536,37 @@ The script that plays `Run` on the base does not change. It does not know about 
 - A bone that the clip of a layer has no track for keeps the pose below.
 
 These calls give an error at the call: a declaration with no bones or with an empty name, a bone that the model does not have, a weight that is not from 0 to 1, a stop crossfade below 0, and the same wrong values as `play`. Two declarations of one layer with different bones give an error in `get()`. After a script reload with other bones, the first `layer()` call gives the layer the new bones. Rust also refuses a clip with no track for the bones of the layer. That error goes to the log.
+
+### React to animation markers
+
+A marker is a name at a clip time, in the `animator` field of a model placement in a scene or prefab file. `onMarker(name, callback)` calls the callback in each fixed step in which the clock of a playing main clip passes the marker, on the base or on a layer.
+
+```ts
+// scripts/enemies/harrow-hooks.ts
+import { Component } from 'phi-engine/scene';
+
+import { Harrow } from '@/enemies/harrow-model';
+
+export class HarrowHooks extends Component {
+  override onStart(): void {
+    const body = this.entity.findChild('Body')?.get(Harrow);
+    body?.onMarker('lunge', () => this.startLunge());
+    body?.onMarker('contact', (marker) => this.strike(marker.clip));
+  }
+
+  private startLunge(): void { /* set the lunge state. onFixedUpdate moves the body */ }
+
+  private strike(clip: string): void { /* reach check and damage */ }
+}
+```
+
+- The callback gets a frozen `MarkerEvent` with `name`, `clip`, `clipFile`, `layer` (the layer name, or `null` for the base), `time` in seconds and `weight`. `weight` is the clip weight times the layer weight, from 0 to 1, so a script can skip a weak step of a fading clip.
+- The calling component owns the callback. A second call of the same component and name replaces the callback, so a call in `onFixedUpdate()` adds no new callback in each step. The callback goes when its component is destroyed, or when the model entity leaves the scene.
+- The callbacks of one step run in the order of the events, and the callbacks of one marker in the order that they were added. A callback whose component a callback destroyed does not run. When a callback destroys the model entity, the other events of that animator do not run. A callback that a callback adds waits for the next step.
+- A callback acts as a trigger hook. `moveAndSlide()` gives its error in a callback, so set a state and move in `onFixedUpdate()`. A `play()` in a callback starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive.
+- Markers that an agent sets with `animation_set_markers` fire from the next fixed step, and the scripts can listen for their names from the next step.
+
+These calls give an error at the call: an empty name, a name that the animator has no marker for (with the nearest name or the names of the animator), a call outside a component hook, and a model entity that is not alive.
 
 ### Attach an entity to a bone
 
@@ -1297,6 +1329,8 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 Protocol 30 sends the animator state and model path for each new animated model root. Rust sends the current animator state each phase. It sends the live target path IDs when they change. When the asset server revision changes, Rust refreshes the catalog of clip names, lengths and track IDs. This includes changes to assets outside the catalog. The catalog includes the last good clips during a reload and after a failed reload.
 
 Protocol 33 adds animation layers. The animator state lists `layers` from bottom to top. Each layer has a name, bones, weight and clip state. The catalog gives the node names of each model in `bones`. Scripts send `set_animation_layer` and `stop_animation`. The `layer` field of `play_animation` is `null` for the base.
+
+Protocol 39 adds the `markers` phase after the animation of a fixed step. It runs only when the step passed markers. `marker_events` gives each event with the script `id` of the animator, `name`, `clip`, `clip_file`, `layer`, `time` and `weight`, in the order of the marker pass. Events of a dead animator are left out. The animator data gives `markers`, the sorted marker names of all clips, in new entity data and when they change.
 
 Scripts check `play()` against the catalog and instance targets from the start of the phase before they queue `play_animation`. The command runs before deferred tree changes in that phase. Rust checks it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 
