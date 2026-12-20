@@ -11,8 +11,10 @@ use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
 use crate::RenderError;
 
+mod render_texture_colour;
 mod ui_site;
 
+pub(crate) use render_texture_colour::RenderTextureColour;
 pub(crate) use ui_site::UiSite;
 
 /// Draws a set of interface layers over a picture. It keeps the pipelines, buffers and glyph
@@ -40,7 +42,13 @@ impl UiPass {
             sites: Vec::new(),
             output: UiSite::new(0),
         };
-        pass.output = pass.add_site(device, queue, shaders, output_format);
+        pass.output = pass.add_site(
+            device,
+            queue,
+            shaders,
+            output_format,
+            RenderTextureColour::ToneMapped,
+        );
         pass
     }
 
@@ -51,12 +59,14 @@ impl UiPass {
         queue: &wgpu::Queue,
         shaders: &EngineShaders,
         format: wgpu::TextureFormat,
+        render_textures: RenderTextureColour,
     ) -> UiSite {
         let site = UiSite::new(self.sites.len());
         self.sites.push(UiSitePass::new(
             device,
             queue,
             format,
+            render_textures,
             shaders,
             &self.images,
             &self.cache,
@@ -254,7 +264,13 @@ mod tests {
         let texture = target_texture(&device, format);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let shaders = EngineShaders::for_level(RenderLevel::Full).expect("the Full shaders");
-        let second_site = pass.add_site(&device, &queue, &shaders, format);
+        let second_site = pass.add_site(
+            &device,
+            &queue,
+            &shaders,
+            format,
+            RenderTextureColour::ToneMapped,
+        );
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         for (layers, site) in [(first, pass.output_site()), (second, second_site)] {
             let set = UiDrawSet {

@@ -317,7 +317,17 @@ impl HdrPipeline {
             (fxaa.format() != output_format).then(|| make_post_pipeline(fxaa.format()));
 
         let mut ui_pass = UiPass::new(device, queue, output_format, &shaders, &tonemap_bindings);
-        let ui_scene_site = ui_pass.add_site(device, queue, &shaders, target_config.format);
+        let scene_render_textures = match target_config.level {
+            RenderLevel::Full => RenderTextureColour::Linear,
+            _ => RenderTextureColour::ToneMapped,
+        };
+        let ui_scene_site = ui_pass.add_site(
+            device,
+            queue,
+            &shaders,
+            target_config.format,
+            scene_render_textures,
+        );
         let debug_lines = DebugLinePass::new(device, output_format, shaders.debug_lines);
 
         let targets = Self::create_targets(
