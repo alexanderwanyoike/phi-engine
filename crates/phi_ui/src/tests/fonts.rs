@@ -1,7 +1,7 @@
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 
 use crate::fonts::REGULAR;
-use crate::{TextSize, UiFonts, UiViewport};
+use crate::{FaceStyle, TextSize, UiFonts, UiViewport};
 
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
@@ -99,6 +99,53 @@ fn the_interface_has_only_the_bundled_fonts_and_the_fonts_of_the_project() {
             "HankenGrotesk-Regular",
             "HankenGrotesk-SemiBold",
             "Exo2-Regular"
+        ]
+    );
+}
+
+/// A small test font with no cap height field and an H that is 640 units high, in 1000 units.
+const CAP_FROM_H: &[u8] = include_bytes!("../../tests/fonts/CapFromH-Regular.ttf");
+
+#[test]
+fn the_faces_of_the_project_have_their_path_family_weight_and_cap_height() {
+    let fonts = UiFonts::with_fonts([
+        ("fonts/Exo2-Variable.ttf", EXO_2),
+        ("fonts/CapFromH-Regular.ttf", CAP_FROM_H),
+    ])
+    .expect("the project fonts load");
+    let faces: Vec<_> = fonts
+        .faces()
+        .iter()
+        .map(|face| {
+            (
+                face.path.as_str(),
+                face.family.as_str(),
+                face.weight,
+                face.style,
+                face.stretch,
+                face.cap_height,
+            )
+        })
+        .collect();
+    assert_eq!(
+        faces,
+        [
+            (
+                "fonts/Exo2-Variable.ttf",
+                "Exo 2",
+                400,
+                FaceStyle::Normal,
+                5,
+                0.69
+            ),
+            (
+                "fonts/CapFromH-Regular.ttf",
+                "Cap From H",
+                400,
+                FaceStyle::Normal,
+                5,
+                0.64
+            ),
         ]
     );
 }
