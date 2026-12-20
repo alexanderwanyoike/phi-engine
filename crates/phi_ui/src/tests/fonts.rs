@@ -1,7 +1,7 @@
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 
 use crate::fonts::REGULAR;
-use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping};
+use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping};
 
 use crate::{FaceStyle, FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
@@ -286,13 +286,15 @@ fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
         color: UiColor::hex(0xffffff),
     };
     let mut buffer = fonts.text_buffer(&text, &UiViewport::default());
-    let system = fonts.system_mut();
+    shaped_families(fonts.system_mut(), &mut buffer)
+}
+
+/// Shapes the buffer, and gives the family of the face of each glyph.
+fn shaped_families(system: &mut FontSystem, buffer: &mut Buffer) -> Vec<String> {
     buffer.shape_until_scroll(system, false);
-    let ids: Vec<_> = buffer
+    buffer
         .layout_runs()
         .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
-        .collect();
-    ids.into_iter()
         .map(|id| system.db().face(id).unwrap().families[0].0.clone())
         .collect()
 }
@@ -329,14 +331,8 @@ fn a_letter_that_a_project_face_does_not_have_comes_from_the_engine_font_first()
     let exo = Attrs::new().family(Family::Name("Exo 2"));
     // Exo 2 has no Greek, and Hanken Grotesk has it.
     buffer.set_text("A\u{3b1}", &exo, Shaping::Advanced, None);
-    buffer.shape_until_scroll(system, false);
-    let ids: Vec<_> = buffer
-        .layout_runs()
-        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
-        .collect();
-    let families: Vec<_> = ids
-        .into_iter()
-        .map(|id| system.db().face(id).unwrap().families[0].0.clone())
-        .collect();
-    assert_eq!(families, ["Exo 2", "Hanken Grotesk"]);
+    assert_eq!(
+        shaped_families(system, &mut buffer),
+        ["Exo 2", "Hanken Grotesk"]
+    );
 }
