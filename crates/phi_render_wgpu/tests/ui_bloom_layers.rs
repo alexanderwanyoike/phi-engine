@@ -1,9 +1,9 @@
 //! Headless pictures of interface layers with and without bloom, on Full, Standard and Basic.
 
 use phi_core::{App, Vec2};
-use phi_render::RenderLevel;
+use phi_render::{GraphicsSettings, Msaa, RenderLevel};
 use phi_scene::PostProcessSettings;
-use phi_ui::{ElementProps, LayerProps};
+use phi_ui::{ElementProps, LayerProps, UiRect};
 
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
@@ -27,6 +27,15 @@ fn text_app(bloom: bool) -> App {
     app(vec![(None, layer(bloom, 0)), (Some(1), text(WHITE))])
 }
 
+/// Whether the pixel at this index is at most 12 pixels from `rect`.
+fn near(rect: UiRect, index: usize) -> bool {
+    let (x, y) = ((index as u32 % WIDTH) as f32, (index as u32 / WIDTH) as f32);
+    x >= rect.x - 12.0
+        && x < rect.x + rect.width + 12.0
+        && y >= rect.y - 12.0
+        && y < rect.y + rect.height + 12.0
+}
+
 /// The brightest green value of the picture with the bloom layer, at the pixels near the text
 /// where the same text in a layer without bloom draws nothing, so outside its glyphs.
 fn halo(level: RenderLevel) -> u8 {
@@ -34,20 +43,13 @@ fn halo(level: RenderLevel) -> u8 {
         let mut app = text_app(bloom);
         (render(&mut app, level), rect(&app, 2))
     });
-    let near = |index: usize| {
-        let (x, y) = ((index as u32 % WIDTH) as f32, (index as u32 / WIDTH) as f32);
-        x >= rect.x - 12.0
-            && x < rect.x + rect.width + 12.0
-            && y >= rect.y - 12.0
-            && y < rect.y + rect.height + 12.0
-    };
     normal
         .as_chunks::<4>()
         .0
         .iter()
         .zip(bloom.as_chunks::<4>().0)
         .enumerate()
-        .filter(|&(index, (normal, _))| near(index) && normal[..3] == [0, 0, 0])
+        .filter(|&(index, (normal, _))| near(rect, index) && normal[..3] == [0, 0, 0])
         .map(|(_, (_, bloom))| bloom[1])
         .max()
         .unwrap_or_default()
@@ -130,4 +132,29 @@ fn a_text_edge_on_the_direct_standard_path_is_the_same_in_a_bloom_layer_and_a_no
         .filter(|(normal, bloom)| normal.abs_diff(**bloom) > 1)
         .count();
     assert_eq!(changed, 0, "{changed} channels differ");
+}
+
+#[test]
+fn a_bloom_layer_keeps_the_same_pixels_at_both_sample_counts() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let [(plain, text), (smooth, _)] = [Msaa::Off, Msaa::X4].map(|msaa| {
+            let mut app = text_app(true);
+            app.world.resource_or_default::<GraphicsSettings>().msaa = msaa;
+            (render(&mut app, level), rect(&app, 2))
+        });
+        // Multisampling changes the edges of the sprite and so its bloom, far from the text.
+        let near_text = |picture: &[u8]| -> Vec<[u8; 4]> {
+            let pixels = picture.as_chunks::<4>().0.iter().enumerate();
+            pixels
+                .filter(|&(index, _)| near(text, index))
+                .map(|(_, pixel)| *pixel)
+                .collect()
+        };
+        let plain = near_text(&plain);
+        assert!(
+            plain.iter().any(|pixel| pixel[1] > 200),
+            "{level:?} draws no text"
+        );
+        assert!(plain == near_text(&smooth), "{level:?} bloom layer");
+    }
 }
