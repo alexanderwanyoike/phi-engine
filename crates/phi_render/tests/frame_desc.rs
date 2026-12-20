@@ -594,6 +594,7 @@ fn the_frame_has_the_sky_material_and_its_params() {
             .into_iter()
             .collect(),
         ),
+        light_file: None,
     };
     app.world.insert_resource(sky.clone());
     assert_eq!(FrameDesc::extract(&app.world).sky, sky);

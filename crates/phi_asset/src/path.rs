@@ -13,6 +13,7 @@ pub enum AssetKind {
     Shader,
     Material,
     Effect,
+    CubeMap,
 }
 
 /// A project file with an optional labelled part.
@@ -66,6 +67,7 @@ impl AssetPath {
             "wesl" => Ok(AssetKind::Shader),
             "mat" => Ok(AssetKind::Material),
             "vfx" => Ok(AssetKind::Effect),
+            "ktx2" => Ok(AssetKind::CubeMap),
             _ => Err(AssetPathError::UnknownExtension(self.to_string())),
         }
     }

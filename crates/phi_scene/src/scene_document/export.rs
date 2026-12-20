@@ -40,6 +40,7 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
                 crate::SkyFile::Gradient => None,
                 file => Some(file),
             },
+            sky_light_file: crate::Sky::light_file_of(world)?,
         },
         post_process: world
             .get_resource::<PostProcessSettings>()

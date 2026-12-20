@@ -24,6 +24,7 @@ use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
     ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
     PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision, SkyFile,
+    SkyLightFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -134,6 +135,12 @@ impl SceneDocument {
                 .map(|path| path.asset_path().clone()),
         );
         paths.extend(self.environment.sky.iter().flat_map(SkyFile::asset_paths));
+        paths.extend(
+            self.environment
+                .sky_light_file
+                .iter()
+                .flat_map(SkyLightFile::asset_paths),
+        );
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
@@ -278,7 +285,11 @@ impl SceneDocument {
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;
         crate::ScreenEffects::resolve(world, &self.environment.screen_effects)?;
-        let sky = crate::Sky::resolve(self.environment.sky.as_ref(), world)?;
+        let sky = crate::Sky::resolve(
+            self.environment.sky.as_ref(),
+            self.environment.sky_light_file.as_ref(),
+            world,
+        )?;
         let models = PreparedModels::new(
             world,
             SceneNode::model_instances(&self.entities)
