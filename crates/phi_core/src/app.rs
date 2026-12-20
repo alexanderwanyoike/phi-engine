@@ -159,7 +159,9 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Stage::{FixedPostUpdate, FixedUpdate, PostUpdate, PreUpdate, Render, Startup, Update};
+    use Stage::{
+        FixedLast, FixedPostUpdate, FixedUpdate, PostUpdate, PreUpdate, Render, Startup, Update,
+    };
 
     #[test]
     fn stage_slots_keep_system_order_across_fixed_steps_and_frames() {
@@ -169,6 +171,7 @@ mod tests {
             PreUpdate,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             Update,
             PostUpdate,
             Render,
@@ -198,8 +201,10 @@ mod tests {
             PreUpdate,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             Update,
             PostUpdate,
             Render,
@@ -215,5 +220,27 @@ mod tests {
             app.world.get_resource::<Vec<(Stage, u8)>>().unwrap(),
             &expected
         );
+    }
+
+    #[test]
+    fn a_fixed_last_system_reads_what_fixed_post_update_wrote_in_the_same_step() {
+        #[derive(Default)]
+        struct Written(u32);
+        let mut app = App::new();
+        app.insert_resource(Time {
+            fixed_dt: 0.0625,
+            ..Time::default()
+        });
+        app.add_system(FixedLast, |world| {
+            let written = world.resource_or_default::<Written>().0;
+            world.resource_or_default::<Vec<u32>>().push(written);
+        });
+        app.add_system(FixedPostUpdate, |world| {
+            world.resource_or_default::<Written>().0 += 1;
+        });
+
+        app.tick(0.125);
+
+        assert_eq!(app.world.get_resource::<Vec<u32>>().unwrap(), &[1, 2]);
     }
 }
