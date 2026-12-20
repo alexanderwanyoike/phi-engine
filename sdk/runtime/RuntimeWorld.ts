@@ -70,21 +70,21 @@ export class RuntimeWorld implements EntityWorld {
 
   staleTree = false;
 
-  private running: Component | null = null;
+  #caller: Component | null = null;
 
   /** The component whose hook runs now, or null outside a hook. */
   get caller(): Component | null {
-    return this.running;
+    return this.#caller;
   }
 
   /** Runs a hook of `component`. A nested hook, such as an onDestroy, gives the caller back. */
   callHook<T>(component: Component, run: () => T): T {
-    const previous = this.running;
-    this.running = component;
+    const previous = this.#caller;
+    this.#caller = component;
     try {
       return run();
     } finally {
-      this.running = previous;
+      this.#caller = previous;
     }
   }
 
