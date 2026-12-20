@@ -9,11 +9,11 @@ use phi_scene::{
 };
 
 /// Writes the markers that the span of each main clip passed. A span has its entity and its part,
-/// which is 0 for the base and 1 or more for the layers from the bottom up. `clip` gives a loaded
-/// clip and its version.
+/// which is `None` for the base and the layer index for a layer. `clip` gives a loaded clip and
+/// its version.
 pub(crate) fn marker_pass(
     world: &mut World,
-    mut spans: Vec<(Entity, usize, ClockSpan)>,
+    mut spans: Vec<(Entity, Option<usize>, ClockSpan)>,
     clip: impl Fn(&PlayingClip) -> Option<(Arc<AnimationClip>, u32)>,
 ) {
     let length = |playing: &PlayingClip| clip(playing).map(|(clip, _)| clip.length);
@@ -25,7 +25,7 @@ pub(crate) fn marker_pass(
         let Some(animator) = world.get_component::<Animator>(entity) else {
             continue;
         };
-        let (layer, playback) = match part.checked_sub(1) {
+        let (layer, playback) = match part {
             None => (None, &animator.base),
             Some(index) => {
                 let layer = &animator.layers()[index];

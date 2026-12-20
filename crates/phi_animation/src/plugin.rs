@@ -38,10 +38,10 @@ fn advance_clips(world: &mut World) {
     let mut spans = Vec::new();
     for &entity in &active {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {
-            for (index, playback) in animator.playbacks_mut().enumerate() {
-                let span = advance_playback(playback, dt, length);
-                if let Some(span) = span {
-                    spans.push((entity, index, span));
+            let parts = std::iter::once(None).chain((0..).map(Some));
+            for (part, playback) in parts.zip(animator.playbacks_mut()) {
+                if let Some(span) = advance_playback(playback, dt, length) {
+                    spans.push((entity, part, span));
                 }
             }
         }
