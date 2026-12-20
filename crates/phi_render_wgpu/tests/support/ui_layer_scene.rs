@@ -6,8 +6,8 @@ use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{Camera2D, CameraClear, Shape2D, Sprite2D};
 use phi_ui::{
-    Element, ElementId, ElementProps, OwnerId, TextProps, TextSize, UiColor, UiLayout, UiPlugin,
-    UiRect, UiTree, UiViewport,
+    ContainerProps, Element, ElementId, ElementProps, OwnerId, TextProps, TextSize, UiColor,
+    UiLayout, UiPlugin, UiRect, UiTree, UiViewport,
 };
 
 pub const WIDTH: u32 = 320;
@@ -20,6 +20,15 @@ pub fn text(color: u32) -> ElementProps {
         content: "HH".to_owned(),
         size: TextSize::Title,
         color: UiColor::hex(color),
+    })
+}
+
+/// A column with this background and a padding of 16 UI units.
+pub fn panel(color: u32) -> ElementProps {
+    ElementProps::Column(ContainerProps {
+        padding: 16.0,
+        background: Some(UiColor::hex(color)),
+        ..ContainerProps::default()
     })
 }
 

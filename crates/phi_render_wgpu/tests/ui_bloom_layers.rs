@@ -7,19 +7,23 @@ use phi_ui::{ElementProps, LayerProps};
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
 
-use ui_layer_scene::{app, rect, render, text, WHITE, WIDTH};
+use ui_layer_scene::{app, panel, rect, render, text, WHITE, WIDTH};
 
-/// A layer 40 UI units from the top left corner, with a white "HH" at title size.
-fn text_app(bloom: bool) -> App {
-    let layer = LayerProps {
+const LEVELS: [RenderLevel; 3] = [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic];
+
+/// A layer 40 UI units from the top left corner.
+fn layer(bloom: bool, order: i32) -> ElementProps {
+    ElementProps::Layer(LayerProps {
         offset: Vec2::new(40.0, 40.0),
+        order,
         bloom,
         ..LayerProps::default()
-    };
-    app(vec![
-        (None, ElementProps::Layer(layer)),
-        (Some(1), text(WHITE)),
-    ])
+    })
+}
+
+/// A layer with a white "HH" at title size.
+fn text_app(bloom: bool) -> App {
+    app(vec![(None, layer(bloom, 0)), (Some(1), text(WHITE))])
 }
 
 /// The brightest green value of the picture with the bloom layer, at the pixels near the text
@@ -52,4 +56,24 @@ fn halo(level: RenderLevel) -> u8 {
 fn white_text_in_a_bloom_layer_has_bloom_pixels_outside_its_glyphs_on_full() {
     let halo = halo(RenderLevel::Full);
     assert!(halo >= 16, "the halo of the bloom layer is {halo}");
+}
+
+#[test]
+fn a_bloom_layer_draws_under_a_layer_without_bloom_with_a_lower_order_on_each_level() {
+    for level in LEVELS {
+        let mut app = app(vec![
+            (None, layer(true, 1)),
+            (Some(1), panel(0xFF0000)),
+            (None, layer(false, 0)),
+            (Some(3), panel(0x00FF00)),
+        ]);
+        let picture = render(&mut app, level);
+        let panel = rect(&app, 4);
+        let centre = (panel.y as u32 + 16) * WIDTH + panel.x as u32 + 16;
+        let pixel = &picture[centre as usize * 4..][..3];
+        assert!(
+            pixel[0] < 32 && pixel[1] > 200,
+            "{level:?} draws {pixel:?} where the panels are"
+        );
+    }
 }
