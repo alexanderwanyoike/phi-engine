@@ -100,6 +100,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",
     "export",
+    "export-prefab",
     "bloom",
     "saturation",
     "fog",
@@ -143,6 +144,7 @@ pub(crate) fn rpc_command(
         "capture" => capture_rpc::request(args),
         "sky" => sky_request(args),
         "mesh-material" => mesh_material_request(args),
+        "export-prefab" => export_prefab_request(args),
         _ => rpc_request(command, args.first().copied()),
     }
 }
@@ -175,6 +177,18 @@ fn mesh_material_request(
     let patch: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(patch).map_err(|_| InvalidArguments)?;
     Ok(("scene.update", json!({ "id": id, "material": patch })))
+}
+
+/// `phi rpc export-prefab <path> <id>`.
+fn export_prefab_request(
+    args: &[&str],
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    use RpcRequestError::InvalidArguments;
+    let [path, id] = args else {
+        return Err(InvalidArguments);
+    };
+    let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
+    Ok(("prefab.export", json!({ "path": path, "id": id })))
 }
 
 #[cfg(test)]
