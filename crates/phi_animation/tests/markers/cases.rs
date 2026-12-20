@@ -1,4 +1,4 @@
-use super::support::{log_of, model_glb, model_glb_named, Fixture, MODEL};
+use super::support::{glb, log_of, model_glb, model_glb_named, skin, Fixture, MODEL};
 use phi_asset::{AssetPath, AssetServer};
 use phi_core::{Entity, PauseReason, Stage, Time, World};
 use phi_scene::{
@@ -373,6 +373,27 @@ fn a_reload_with_no_clip_of_that_name_warns_one_time_and_fires_nothing() {
         .unwrap();
     let log = log_of(|| {
         reload(&mut fixture, model_glb_named(1.0, "Walk"));
+        fixture.app.step_frames(120, DT);
+    });
+    let warning = format!(
+        "{MODEL}: the clip Move is not in the file after the reload. Its markers do not fire."
+    );
+    assert_eq!(log.matches(&warning).count(), 1, "{log}");
+    assert_eq!(fired_times(&fixture), [] as [f32; 0]);
+}
+
+#[test]
+fn a_reload_with_no_clips_warns_one_time_and_fires_nothing() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "early": 0.2 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    let (root, bin) = skin::skinned_mesh();
+    let log = log_of(|| {
+        reload(&mut fixture, glb::glb(root, bin));
         fixture.app.step_frames(120, DT);
     });
     let warning = format!(
