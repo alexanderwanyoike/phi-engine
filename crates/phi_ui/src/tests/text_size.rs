@@ -50,6 +50,7 @@ fn a_letter_height_outside_18_to_160_or_not_finite_is_refused() {
         .unwrap_or_else(|error| panic!("height {height}: {error}"));
     }
 }
+
 #[test]
 fn the_wire_value_of_a_size_is_a_token_or_a_number() {
     let token: TextSize = serde_json::from_str("\"heading\"").unwrap();
