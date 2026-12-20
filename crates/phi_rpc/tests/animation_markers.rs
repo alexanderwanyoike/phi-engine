@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 
 const HARROW: &str = "assets/models/harrow.glb";
 const MOVES: &str = "assets/models/moves.glb";
+const STILL: &str = "assets/models/still.glb";
 const PREFAB: &str = "prefabs/harrow.pfb";
 const DT: f64 = 1.0 / 60.0;
 
@@ -56,6 +57,7 @@ impl Agent {
             .insert(HARROW, clips(&["Walk", "Right_Hook"]))
             .unwrap();
         reader.insert(MOVES, clips(&["Crusher"])).unwrap();
+        reader.insert(STILL, clips(&[])).unwrap();
         let mut server = AssetServer::new(reader);
         server.add_loader(GltfLoader);
         server.load::<Model>(HARROW).unwrap();
@@ -251,10 +253,19 @@ fn a_bad_marker_value_is_an_error_and_changes_nothing() {
         "animation.set_markers",
         json!({ "id": id, "clip": "Run", "markers": { "step": 0.2 } }),
     );
-    assert_eq!(code, -32000, "{error}");
-    assert!(
-        error.contains("Run") && error.contains("Walk, Right_Hook"),
-        "{error}"
+    assert_eq!(code, -32602, "{error}");
+    assert_eq!(
+        error,
+        format!("clip: {HARROW} has no clip Run. It has Walk, Right_Hook.")
+    );
+    let (code, error) = agent.error(
+        "animation.set_markers",
+        json!({ "id": id, "clip": "Run", "from": STILL, "markers": { "step": 0.2 } }),
+    );
+    assert_eq!(code, -32602, "{error}");
+    assert_eq!(
+        error,
+        format!("clip: {STILL} has no clip Run. It has no clips.")
     );
     let (code, error) = agent.error(
         "animation.set_markers",
