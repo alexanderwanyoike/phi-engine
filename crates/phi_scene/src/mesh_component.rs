@@ -75,21 +75,15 @@ impl<'de> Deserialize<'de> for MeshFileSource {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Fields {
-            #[serde(default, deserialize_with = "present")]
+            #[serde(default, deserialize_with = "crate::present::present")]
             shape: Option<MeshShape3D>,
-            #[serde(default, deserialize_with = "present")]
+            #[serde(default, deserialize_with = "crate::present::present")]
             mesh: Option<MeshPath>,
         }
 
         let Fields { shape, mesh } = Fields::deserialize(deserializer)?;
         Self::from_fields(shape, mesh).map_err(serde::de::Error::custom)
     }
-}
-
-fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(deserializer).map(Some)
 }
 
 impl MeshFileSource {
@@ -155,16 +149,16 @@ pub type Mesh3D = MeshComponent<MeshSource3D, Material3D>;
 pub type MeshFile = MeshComponent<MeshFileSource, MaterialFile>;
 
 // A derive cannot refuse unknown fields, because the source is flattened into the component.
-impl<'de> Deserialize<'de> for MeshFile {
+impl<'de, M: Deserialize<'de>> Deserialize<'de> for MeshComponent<MeshFileSource, M> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
-        struct Fields {
-            #[serde(default, deserialize_with = "present")]
+        struct Fields<M> {
+            #[serde(default, deserialize_with = "crate::present::present")]
             shape: Option<MeshShape3D>,
-            #[serde(default, deserialize_with = "present")]
+            #[serde(default, deserialize_with = "crate::present::present")]
             mesh: Option<MeshPath>,
-            material: MaterialFile,
+            material: M,
             visible: bool,
         }
 

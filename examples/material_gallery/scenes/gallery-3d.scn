@@ -1,0 +1,234 @@
+{
+  "version": 22,
+  "camera3d": {
+    "position": [0, 1.7, 7.5],
+    "target": [0, 1.0, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 50,
+    "near": 0.1,
+    "far": 200,
+    "layers": ["default"]
+  },
+  "directional_light": {
+    "direction": [-0.45, -0.8, -0.4],
+    "color": {
+      "r": 0.85,
+      "g": 0.9,
+      "b": 1.0,
+      "a": 1
+    },
+    "intensity": 1.6
+  },
+  "environment": {
+    "sky": {
+      "material": "assets/materials/aurora-sky.mat"
+    },
+    "sky_zenith": {
+      "r": 0.01,
+      "g": 0.015,
+      "b": 0.05,
+      "a": 1
+    },
+    "sky_horizon": {
+      "r": 0.05,
+      "g": 0.09,
+      "b": 0.16,
+      "a": 1
+    },
+    "sky_horizon_glow": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "sky_ambient": {
+      "r": 0.05,
+      "g": 0.06,
+      "b": 0.09,
+      "a": 1
+    },
+    "ground_ambient": {
+      "r": 0.02,
+      "g": 0.02,
+      "b": 0.03,
+      "a": 1
+    },
+    "sky_light_intensity": 1.0
+  },
+  "post_process": {
+    "bloom_enabled": true,
+    "bloom_threshold": 0.9,
+    "bloom_intensity": 0.3
+  },
+  "entities": [
+    {
+      "name": "Mapped floor",
+      "transform3d": {
+        "position": [0, 0, 2],
+        "rotation": [0, 0, 0, 1],
+        "scale": [12, 1, 10]
+      },
+      "mesh3d": {
+        "shape": "plane",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0.55,
+            "g": 0.6,
+            "b": 0.7,
+            "a": 1
+          },
+          "metallic": 1,
+          "roughness": 1,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0,
+          "metallic_roughness_texture": "assets/images/tiles-metal-rough.png",
+          "occlusion_texture": "assets/images/tiles-occlusion.png",
+          "normal_texture": "assets/images/tiles-normal.png"
+        }
+      }
+    },
+    {
+      "name": "Rift frame",
+      "transform3d": {
+        "position": [-2.6, 1.4, -0.6],
+        "rotation": [0.7071068, 0, 0, 0.7071068],
+        "scale": [2.3, 0.16, 2.3]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0.08,
+            "g": 0.09,
+            "b": 0.12,
+            "a": 1
+          },
+          "metallic": 1,
+          "roughness": 0.35,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        }
+      }
+    },
+    {
+      "name": "Rift disk",
+      "transform3d": {
+        "position": [-2.6, 1.4, -0.5],
+        "rotation": [0.7071068, 0, 0, 0.7071068],
+        "scale": [2.0, 0.04, 2.0]
+      },
+      "mesh3d": {
+        "shape": "cylinder",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 1,
+          "emissive": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "emissive_strength": 1,
+          "emissive_texture": {
+            "render_texture": "rift-view"
+          },
+          "texture_mapping": "screen",
+          "unlit": true
+        }
+      }
+    },
+    {
+      "name": "Rift camera",
+      "transform3d": {
+        "position": [40, 1.7, 7.5],
+        "rotation": [-0.0465, 0, 0, 0.99892],
+        "scale": [1, 1, 1]
+      },
+      "texture_camera3d": {
+        "target": "rift-view",
+        "clear": "sky",
+        "active": true,
+        "layers": ["rift"]
+      }
+    },
+    {
+      "name": "Rift crystal",
+      "transform3d": {
+        "position": [37.4, 1.3, -1.5],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1.0, 1.6, 1.0]
+      },
+      "mesh3d": {
+        "shape": "pyramid",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 1,
+          "emissive": {
+            "r": 0.9,
+            "g": 0.2,
+            "b": 0.75,
+            "a": 1
+          },
+          "emissive_strength": 1,
+          "unlit": true
+        }
+      },
+      "view_layer": "rift"
+    },
+    {
+      "name": "Meshy model",
+      "model": "assets/models/meshy.glb",
+      "transform3d": {
+        "position": [2.4, 1.3, 0],
+        "rotation": [0, -0.258819, 0, 0.9659258],
+        "scale": [1.1, 1.1, 1.1]
+      }
+    },
+    {
+      "name": "Scene switch",
+      "scripts": [
+        {
+          "component": "SceneSwitch",
+          "props": {
+            "next": "scenes/gallery-2d.scn"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sky colour",
+      "scripts": [
+        {
+          "component": "SkyColour",
+          "props": {}
+        }
+      ]
+    }
+  ]
+}

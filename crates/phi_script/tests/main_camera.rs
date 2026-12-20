@@ -2,8 +2,8 @@ use std::path::Path;
 
 use phi_core::{App, Color, Vec2, Vec3};
 use phi_scene::{
-    Camera2D, Camera3D, LayerMask, ScenePlugin, ScriptAttachment, ScriptComponents, ViewLayerNames,
-    ViewLayerSelection,
+    Camera2D, Camera3D, CameraClear, LayerMask, ScenePlugin, ScriptAttachment, ScriptComponents,
+    ViewLayerNames, ViewLayerSelection,
 };
 use phi_script::{ScriptPlugin, ScriptRuntime, ScriptSource};
 
@@ -22,7 +22,7 @@ fn scripts_read_main_cameras_and_set_layers_and_keep_unspecified_fields() {
     app.insert_resource(names.clone());
     app.insert_resource(Camera2D {
         position: Vec2::new(2.0, 3.0),
-        clear_color: Color::rgb(0.5, 0.25, 0.125),
+        clear: CameraClear::Color(Color::rgb(0.5, 0.25, 0.125)),
         layers: mask("portal"),
         ..Default::default()
     });
@@ -58,11 +58,8 @@ fn scripts_read_main_cameras_and_set_layers_and_keep_unspecified_fields() {
     assert_eq!(three.fov_y_degrees, 80.0);
     assert_eq!(three.layers, mask("portal"));
 
-    app.world
-        .get_resource_mut::<Camera2D>()
-        .unwrap()
-        .clear_color
-        .g = 0.5;
+    app.world.get_resource_mut::<Camera2D>().unwrap().clear =
+        CameraClear::Color(Color::rgb(0.5, 0.5, 0.125));
     app.world.get_resource_mut::<Camera3D>().unwrap().up = Vec3::Z;
     app.step_frames(1, 1.0 / 60.0);
     assert_eq!(

@@ -4,7 +4,7 @@ use phi_core::{Vec2, Vec3};
 use phi_render::{
     draw_order_2d, FrameDesc, SpriteDesc, SPRITE_HOT_CORE_EMISSIVE_BOOST, SPRITE_HOT_CORE_SCALE,
 };
-use phi_scene::Shape2D;
+use phi_scene::{CameraClear, Shape2D};
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Point, Rect};
 
 use crate::{
@@ -13,6 +13,7 @@ use crate::{
     image_sprite, particles,
     paths::{polygon, rounded_rect},
     shape_sdf::{shape_distance, smoothstep},
+    sky,
     sprite_placement::SpritePlacement,
     CpuRenderError,
 };
@@ -22,9 +23,10 @@ pub(crate) fn draw(
     frame: &FrameDesc,
     images: &mut CpuImages,
 ) -> Result<(), CpuRenderError> {
-    scene
-        .pixels
-        .fill(Vec3::from(frame.camera_2d.clear_color.to_rgb_array()));
+    match frame.camera_2d.clear {
+        CameraClear::Sky => sky::draw(scene, frame),
+        CameraClear::Color(color) => scene.pixels.fill(Vec3::from(color.to_rgb_array())),
+    }
     draw_sprites(scene, frame, images)
 }
 

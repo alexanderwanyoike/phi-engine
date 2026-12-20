@@ -71,7 +71,7 @@ fn a_scene_resolves_and_exports_a_game_material_file() {
     );
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
     assert_eq!(exported["entities"][0]["mesh3d"], mesh());
-    assert_eq!(exported["version"], 21);
+    assert_eq!(exported["version"], 22);
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn version_nineteen_materials_keep_the_builtin_shader() {
         "version":19, "entities":[{"mesh3d":{"shape":"cube","material":MaterialFile::default(),"visible":true}}]
     })).unwrap();
     let encoded = serde_json::to_value(document).unwrap();
-    assert_eq!(encoded["version"], 21);
+    assert_eq!(encoded["version"], 22);
     assert!(encoded["entities"][0]["mesh3d"]["material"]
         .get("file")
         .is_none());
@@ -272,6 +272,6 @@ fn an_opaque_mesh_waits_for_the_material_kind_before_replacing_the_scene() {
         .wait_ready(&[AssetPath::new(MATERIAL).unwrap()], Duration::from_secs(2))
         .unwrap();
     assert!(matches!(load_scene_into_world(&mut app.world,&scene),
-        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::ExpectedMesh(path))) if path==MATERIAL));
+        Err(phi_scene::ScenePrepareError::Assets(phi_scene::SceneError::ExpectedMesh { path, .. })) if path==MATERIAL));
     assert!(app.world.is_alive(old));
 }

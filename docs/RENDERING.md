@@ -37,7 +37,7 @@ A scene file gives either a built-in `shape` or a glTF `mesh` path on a `mesh3d`
 
 Full and Standard use the same vertex layout for both sources. Each vertex has a position, normal, UV0, smooth normal, tangent and colour. The GPU keeps built-in index buffers as 16-bit values. It uploads 32-bit index buffers for loaded meshes and replaces them when their asset data or version changes.
 
-Mesh preparation for the GPU calculates smooth normals when it makes the vertex buffer. The built-in shapes use the same calculation. Sphere poles and closed rings use exact shared positions. It adds face normals for each exact position with weights equal to the corner angles, then makes each sum a unit normal. Positive and negative zero give the same position. If a group has no direction, it uses the first vertex normal or the positive Y axis. The original vertex normals do not change. The two octahedral coordinates of the smooth normal share location 11 with UV0. Location 10 holds the linear RGBA vertex colour. The [glTF colour attribute](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes) supplies the colour. A mesh with no colour attribute gets white. The instance flags at location 13 hold the alpha mode, mirror flag, screen mapping flag and light count. This layout fits the 16 attributes of WebGL2, including the two skin attributes.
+Mesh preparation for the GPU calculates smooth normals when it makes the vertex buffer. The built-in shapes use the same calculation. Sphere poles and closed rings use exact shared positions. It adds face normals for each exact position with weights equal to the corner angles, then makes each sum a unit normal. Positive and negative zero give the same position. If a group has no direction, it uses the first vertex normal or the positive Y axis. The original vertex normals do not change. The two octahedral coordinates of the smooth normal share location 11 with UV0. Location 10 holds the linear RGBA vertex colour. The [glTF colour attribute](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes) supplies the colour. A mesh with no colour attribute gets white. The instance flags at location 13 are four words. The first word holds the alpha mode in bits 0 and 1, the mirror flag in bit 2, the screen mapping flag in bit 3, the unlit flag in bit 4 and the normal map flag in bit 5. The second word holds the normal scale as f32 bits. The third word holds the occlusion strength as f32 bits. The fourth word holds the light count. This layout fits the 16 attributes of WebGL2, including the two skin attributes, so a new material flag goes into a free bit of the first word.
 
 Basic reads the shared mesh data and draws the triangles with the material's base colour. It does not sample textures. Light selection and shadow depth bounds use the box of a rigid mesh. A mesh that is not ready does not draw.
 
@@ -49,9 +49,13 @@ The maximum joint count for a skin on every level is 256. Full requires a dynami
 
 The rigid and skinned shader variants use one vertex step, `mesh_world` in `shaders/mesh_vertex.wesl`. It transforms positions and normals in the forward, shadow and AO passes. The renderers use the sign of the model root world matrix to choose the front face of a skinned mesh, since its own instance transform is identity. The pipelines are created at warm-up.
 
-The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has two optional texture links: `base_color_texture` and `emissive_texture`. A scene or prefab stores image paths such as `assets/surface.png` or labelled glTF textures such as `assets/crate.glb#Texture0`. A render texture name uses an object such as `{"render_texture": "portal-view"}`. The live mesh stores a typed image handle or render texture ID. The loader keeps the base and emissive maps from glTF with UV set 0. Other UV sets give a warning and the loader skips their maps. Full and Standard sample both maps and multiply the linear material factors by the sampled colours. Image file maps use sRGB. A render texture gives linear colour on both GPU levels. Basic ignores the maps and draws the factors.
+The metallic and roughness values of glTF materials are linear, as are their base and emissive colours. The glTF loader keeps the alpha mode, cutoff and double-sided flag. It registers each texture image with its wrap and filter modes. The PBR material has five optional texture links: `base_color_texture`, `emissive_texture`, `metallic_roughness_texture`, `occlusion_texture` and `normal_texture`. A scene or prefab stores image paths such as `assets/surface.png` or labelled glTF textures such as `assets/crate.glb#Texture0`. A render texture name uses an object such as `{"render_texture": "portal-view"}`. The live mesh stores a typed image handle or render texture ID. The loader keeps the base, emissive, metal and rough, occlusion and normal maps from glTF with UV set 0, the occlusion strength and the normal scale. Other UV sets give a warning and the loader skips their maps. Full and Standard multiply the linear base and emissive factors by the sampled colours. The metal comes from the blue channel and the roughness from the green channel, multiplied by their factors. The occlusion is `1 + occlusion_strength * (red - 1)`. `occlusion_strength` goes from 0 to 1, and the default is 1. The occlusion multiplies only the indirect light: the hemisphere ambient, the ambient specular and the sky light. Full uses the smaller of this occlusion and the screen space AO, as [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_fragment.wgsl) `pbr_fragment.wgsl` does. Standard uses this occlusion only. The formulas come from the [glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials). Base and emissive image files use sRGB. The metal and rough map, the occlusion map and the normal map are linear data, so one packed image in two of these slots uploads one time. A render texture gives linear colour on both GPU levels. Basic ignores the maps and draws the factors. The `tests/web/fixtures/material-maps` project has a plane with both new maps, a plane with only the occlusion map and a plain plane. Its web tests compare Chrome WebGL2 and WebGPU with the desktop Standard and Full captures.
 
-The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the two material maps and their samplers at group 3. A missing map uses a white 1 x 1 texture. Both GPU levels use six sampled textures in the forward fragment shader. Opaque mesh batches share geometry, culling and both texture links. A new image version or a change in render texture size replaces the cached material bind group. The Pro look texture cards add the other material texture maps.
+Normal maps hold linear tangent space normals with green up, as glTF says. Each map normal is `2 * texel - 1`, and `normal_scale` multiplies its x and y. The default scale is 1, a scale of 0 gives the normal of the mesh, and a negative scale turns the bumps inside out. A scale that is not finite is an error. Full and Standard build the tangent frame and apply the map as [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/pbr_functions.wgsl) `calculate_tbn_mikktspace` and `apply_normal_mapping` do. The bitangent is `w * cross(normal, tangent)`, and the interpolated normal and tangent are not normalized. A back face negates the mapped normal. The surface hook gets the mapped normal in `Surface.normal`, and `SurfaceInput.normal` stays the face normal. A mesh with no normal map skips this step by bit 5 of the instance flags, so its normal does not change. The shadow and AO passes use the face normal.
+
+The tangent is at location 12 of the vertex buffer. `mesh_world` turns it with the model or skin basis, as [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/render/mesh_functions.wgsl) `mesh_tangent_local_to_world` does. It multiplies `w` by the sign of the basis determinant, so a mirrored mesh keeps its bumps. A vertex hook that bends the normal does not turn the tangent, as in Bevy. The glTF loader keeps a `TANGENT` attribute. Each other primitive with UV0 gets MikkTSpace tangents at load, so a scene can add a normal map to any model. The glTF import of Godot 4.4 does the same with `ensure_tangents`. glTF puts the UV origin at the top left, so its bitangent points to smaller v. MikkTSpace gives the other sign, so the loader negates `w`. A Blender glTF export with tangents has the same sign. The built-in shapes use this sign too. A primitive with no UV0 and no `TANGENT` keeps the fallback tangent of `Vertex3D::from_mesh`. If such a mesh gets a normal map, the render plugin gives one warning for each mesh path: `assets/models/crate.glb#Mesh0/Primitive0 has a normal map but no UV0, so it has no tangents. Add UV coordinates to the model.` The `tests/web/fixtures/meshy` project has the Meshy-sized model with a grooved normal map. Its web tests compare Chrome WebGL2 and WebGPU with the desktop Standard and Full captures.
+
+The forward mesh pass binds scene data and skin joints at group 0, the Standard tone map at group 1, shadow data and the Full AO visibility texture at group 2, and the five material maps and their samplers at group 3, bindings 0 to 9. A missing map uses a white 1 x 1 texture, so a material with no map keeps its factors. Both GPU levels use nine sampled textures in the forward fragment shader: the shadow atlas, the two sky light cubes, the Full AO visibility or the Standard tone map table, and the five maps. A game material adds at most four textures at bindings 11 to 14. WebGL2 allows 16 sampled textures in one stage, so the `build.rs` guard allows at most 9 engine textures, and a test makes a Standard pipeline layout for a game material with four textures. Opaque mesh batches share geometry, culling and the five texture links. A new image version or a change in render texture size replaces the cached material bind group.
 
 Full and Standard draw opaque and mask meshes first. Mask fragments below the cutoff do not write colour or depth. Blend meshes draw back to front without writing depth. The shadow and AO passes exclude blend meshes. Basic draws blend meshes as opaque. Each level culls back faces unless the material is double-sided. A mirrored transform reverses the front face. Double-sided back faces use their reversed normals.
 
@@ -189,6 +193,7 @@ flowchart TD
 - Texture views draw in ascending camera order, then entity ID order. If two cameras draw into one texture, the last one wins.
 - An inactive camera does not draw. Its target keeps its last contents. A new or resized target is black until a camera draws into it.
 - Texture views draw the 3D particles on their view layers (see [Particles in 3D texture views](#particles-in-3d-texture-views)).
+- A 3D texture view with `clear: "sky"` draws the sky in the direction of its own camera. It has its own `SkyView` uniform, which stays while the view lives. A game sky draws with pipelines for the texture format. A view with a colour clear draws no sky.
 - Texture views use one sample and no AO, bloom, tone map, FXAA, debug lines or interface. They sample the shadow atlas fitted once to the main view. A remote view can have no sun shadow outside the main view cascades.
 - Full stores linear HDR colour in `Rgba16Float`. Standard stores colour in `Rgba8UnormSrgb`, which clips values above 1. Both skip exposure and grading in texture views.
 - Fixed pixel sizes stay the same. Scaled textures use the current output size, rounded to the nearest pixel with a minimum of one pixel.
@@ -212,6 +217,8 @@ The point and normal are in world space. The normal points into the part of the 
 
 A texture camera at Z = 4 with the above plane draws the part of the world with Z at or below 1. The extract step moves the plane into camera space. The GPU projection moves the near plane to this plane. The far plane can tilt. It still meets the opposite far corner of the original view. The camera must be on the clipped side of the plane.
 
+The sky of the view uses the projection without the clip plane, because the oblique near plane changes the depth row of the projection and would bend the sky rays. So a portal view shows the same sky as the same camera with no clip plane.
+
 Without a clip plane, the camera keeps its usual perspective. If the moving camera is on the wrong side or the plane is outside the view depth, Phi skips that texture view. The target keeps its last picture. The main view continues to draw. Basic does not draw texture views.
 
 Use `get(TextureCamera3D)` or `get(TextureCamera2D)` in a script to change a texture camera. The same names select the target and view layers. Main camera changes can also set layers. See [Texture cameras and view layers](SCRIPTING.md#texture-cameras-and-view-layers).
@@ -231,15 +238,17 @@ Use a named texture in either material map. For example, these fields on a cube 
     "emissive": {"r": 1, "g": 1, "b": 1, "a": 1},
     "emissive_strength": 1,
     "emissive_texture": {"render_texture": "portal-view"},
-    "texture_mapping": "screen"
+    "texture_mapping": "screen",
+    "unlit": true
   }
 }
 ```
 
 The default `texture_mapping` is `mesh`, which uses the first UV set of the mesh. Use `screen` to sample both maps at the fragment pixel position divided by the size of the view that draws the mesh. The texture and the view can have different sizes. Render textures use a linear filter and clamp at the edges.
 
-**Tech Debt.** A portal with a black base and an emissive render texture still reflects ambient light and sky light.
-Use an unlit game shader when a portal must show only the camera view.
+With `"unlit": true`, the portal shows only the camera view, with no ambient light or sky light. See [Unlit surfaces](#unlit-surfaces).
+
+An agent makes the same disk on a live mesh with a `material` patch in `scene.update`, such as `{"unlit": true, "texture_mapping": "screen", "base_color_texture": {"render_texture": "portal-view"}}`. The patch also changes `normal_scale`, `occlusion_strength` and the five map links, and null removes a link. See `scene_update_entity` in [MCP_SPEC.md](MCP_SPEC.md).
 
 A texture camera cannot draw a mesh that samples its own target. The renderer skips that mesh in that view, before it binds the material. It logs the camera, texture and mesh names one time for each camera, target and mesh combination. Other views can still draw the mesh. A texture camera samples the current picture from an earlier view in the draw order, or the last picture from a later view.
 
@@ -261,12 +270,12 @@ Set `texture_camera2d` on an entity in a scene or prefab.
     "half_height": 8,
     "order": 1,
     "layers": ["default"],
-    "clear_color": {"r": 0.02, "g": 0.03, "b": 0.05, "a": 1}
+    "clear": {"color": {"r": 0.02, "g": 0.03, "b": 0.05, "a": 1}}
   }
 }
 ```
 
-The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. The default clear colour is the same as for the main 2D camera. The 2D and 3D texture cameras share one order. They draw before the main view.
+The camera draws sprites at its world position. Its half-height must be finite and above 0, and defaults to 12. The width follows the aspect ratio of its target. `clear` takes `"sky"` or `{"color": ...}`, as on a 3D camera. The default is the clear colour of the main 2D camera. A 2D camera with `"sky"` draws the sky behind its sprites (see [The 2D sky](#the-2d-sky)). The 2D and 3D texture cameras share one order. They draw before the main view.
 
 A sprite can show the full render texture instead of an image file. These sprite fields go on an entity with a 2D transform:
 
@@ -297,7 +306,7 @@ The default file name is `<texture name>.png` for a texture and `viewport.png` f
 
 ### Browser portal test
 
-The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
+The portal fixture in `tests/web/fixtures/portal` uses a script to move the texture camera with the main camera. Both portals turn a quarter turn around Y. The main camera looks along +X and the texture camera looks along -X. The script adds a clip plane and changes an entity's view layer. The script also makes the portal disk unlit. The five feed and frame meshes are unlit too. The scene has bright ambient light, so a lit disk misses each expected colour by more than 40. The web test builds this project and compares three Chrome WebGL2 frames with their desktop Standard captures. It checks the centre pixel and the two objects in the view.
 
 ## Particles on Full and Standard
 
@@ -440,7 +449,7 @@ flowchart LR
 - Add `RenderPlugin` after `UiPlugin` and `ScenePlugin`. The extract step then gets the draw list and world transforms of the same tick. Register any `PostUpdate` system that changes local transforms before `ScenePlugin`.
 - Meshes use the full 3D world matrix. For invertible transforms, all three render levels use the inverse transpose for surface normals. This keeps the normals perpendicular to a sheared surface. Point lights use the world position. A spot light takes its aim from its rotation and parent transform, and its range from its light settings.
 - Sprites use the world position, angle and scale. Sprite transforms cannot store shear. A zero scale in the 2D transform chain keeps the sprite area at zero. Sprites draw in world `z` order, then in entity ID order.
-- **Contents**: the 2D camera with its clear colour, the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky, the ambient light and the fog), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
+- **Contents**: the 2D camera with its clear (the sky or a colour), the 3D camera, active texture camera views and their texture size rules, the `Environment` of the scene (the sky colours, the ambient light and the fog), the `Sky` of the scene (its sky material and params), the sun, the point and spot lights, the visible meshes and their joint matrix ranges, the visible sprites, the particle draws of the last simulation step, the interface draw list with the shaped text of its text areas, the post-process settings and the game time. A world with no camera, no sun, no environment or no post-process settings gets the defaults of `phi_scene`, so the cameras and the sun are not optional. Meshes, sprites and lights with no transform are not in the frame. A frame with no mesh and no 3D particles does not draw the main 3D scene. Active texture cameras can still draw the sky.
 - **Differences from the HLDD sketch**: all 2D shapes are `Sprite2D` shapes today, so one `sprites` list holds them. The frame has no viewport yet. The size comes from the render targets, as before, until the display settings and the render scale need it.
 - **Order**: the sprites are in draw order, from the lowest `z` to the highest. Sprites with the same `z` draw in ascending entity ID order. The meshes and the lights of each type are in the order of the world. The 3D pass uses the first 256 local lights, with point lights before spot lights (see "Light Lists" below).
 - **Physics interpolation**: The hierarchy pass uses `InterpolatedPose3D` and `InterpolatedPose2D` instead of the body local pose. Its children, meshes, sprites and lights follow that render pose. Position uses a linear blend. Rotation uses a spherical blend in 3D and the shortest angle in 2D. Scale, depth and the authoritative ECS transforms do not change. The render pose can be up to one fixed step behind physics. The 2D physics plugin will supply the 2D pose history. Animated model nodes use `RenderPose3D` when present and interpolation is on. The same `PhysicsInterpolationEnabled` switch selects the render or simulation pose for both bones and bodies.
@@ -483,7 +492,7 @@ Force Basic with `phi run <project> --render-level basic` or the `level = "basic
 
 The Basic browser build contains the same CPU renderer and no `wgpu`. It presents RGBA pixels with `putImageData` on the canvas 2D context. The browser uses the same game lifecycle, input and interface as the GPU builds.
 
-The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point and spot lights, and ambient light from the environment. Emissive materials light up independently of those lights. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
+The 3D pass uses the same built-in meshes and per-mesh light lists as Full and Standard. It clips triangles to the camera frustum and uses a depth buffer for opaque surfaces. Lambert lighting uses the sun, point and spot lights, and ambient light from the environment. Emissive materials light up independently of those lights. An unlit material gives its base colour plus its emissive colour, then fog. The environment supplies the sky gradient and distance fog. Basic does not use the metallic or roughness values for specular reflections. The 3D scene uses the same bloom, tonemap and interface passes as 2D.
 
 The rasterizer starts from the Phi CPU renderer spike. Interpolation of world position and normals for each pixel lets a small point light reach the middle of a large triangle without subdividing the mesh.
 
@@ -564,6 +573,15 @@ Cargo composes `material/forward.wesl` and `material/depth.wesl` for Full and St
 
 The built-in material uses these templates on both GPU levels. Basic keeps its existing CPU material.
 
+### Unlit surfaces
+
+A mesh material with `"unlit": true` shows only its own colours. The default is `false`, and export leaves the field out when it is `false`. The design and the flag come from [Bevy 0.18.1](https://github.com/bevyengine/bevy/blob/v0.18.1/crates/bevy_pbr/src/pbr_material.rs) `StandardMaterial::unlit`.
+
+- **Full and Standard.** The vertex and surface hooks run. After the alpha step, the forward pass gives the albedo of the surface plus its emissive colour, then applies fog. It samples no shadow, uses no sun, local, ambient or sky light, and calls no light hook. The flag is bit 4 of the instance flags, so an unlit mesh needs no new pipeline.
+- **Shadows.** An unlit mesh still casts a shadow, unless it has `not_shadow_caster`.
+- **Basic.** The CPU material gives the base colour plus the emissive colour, then applies fog.
+- **glTF.** A material with the `KHR_materials_unlit` extension loads as unlit, and the loader gives no warning for the extension.
+
 ### Game surface shaders on the desktop
 
 A game can put a material in `assets/materials/green.mat`:
@@ -615,6 +633,7 @@ A shader error stops the build. The message names the original file.
 The build writes `game/composed/<shader path>.<use>.<level>.wgsl` for Full and Standard and lists these files in `files.json`.
 For example, `assets/paint.wesl` can supply a forward shader, a pass and their skinned variants.
 A mesh with a vertex hook also gets shadow variants and, on Full, ambient occlusion variants.
+A sky shader gets one `sky` variant for each level.
 
 The browser requests WGSL and a name index for its active level when it loads a material.
 The index maps compiled names to game names and records vertex hooks, including hooks that run only in depth passes.
@@ -753,6 +772,175 @@ Full supplies both on request, even with ambient occlusion off.
 Standard supplies depth only with MSAA off. Use FXAA when you need depth on Standard.
 Screen parameters use group 3.
 
+### Sky materials
+
+A sky is a material file with `"kind": "sky"`. A scene names it in `environment.sky`. See [ADR 0020](adr/0020-skies-are-game-materials-with-a-sky-hook.md). `examples/material_gallery` shows a game sky with its sky light, an unlit portal disk, the material maps, a generated Meshy-style model and a 2D sky that moves slower than the sprites. Its Chrome test compares the 3D scene with the desktop captures on WebGL2 and WebGPU. The website guide [Add skies and materials](https://alexanderwanyoike.github.io/phi-engine/guide/skies-and-materials) teaches its files.
+
+```json
+{
+  "kind": "sky",
+  "shader": "assets/shaders/space.wesl",
+  "params": { "starDensity": 1.0, "planetDirection": [0.55, 0.3, -1.0] }
+}
+```
+
+- A sky material cannot set `stage` (only a screen material can) or `passes` (only a mesh material can). The loader gives the error with the file, for example `assets/materials/space-sky.mat: the file is not a valid Material: only a screen material can set stage`.
+- `environment.sky` is `"gradient"` or `{ "material": "<path>", "params": { ... } }`. The scene params use the value forms of mesh material params: numbers, vectors, colours and texture links. With no `sky` field, the scene has the gradient.
+- The scene load waits for the sky material and the images of its params, as it waits for mesh materials.
+- A mesh material as the sky gives `ExpectedSky` with the path and the kind of the file: `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".` A sky material on a mesh gives `ExpectedMesh` with the field: `entities[4].mesh3d.material.file: assets/materials/space-sky.mat is a sky material. A mesh needs a material with "kind": "mesh".` A material that failed to load gives no kind error, and the frame draws the gradient.
+- Export writes `environment.sky` from the `Sky` resource, and leaves it out for the gradient. The field has a default, so it needs no new scene version.
+- The extract step copies the `Sky` resource into `FrameDesc.sky`. Full and Standard draw the sky shader on the desktop and in the browser (see [Sky shaders](#sky-shaders)). The sky light cubes show the game sky too (see [Sky light from the game sky](#sky-light-from-the-game-sky)). Basic draws the gradient of the `Environment` colours.
+
+```json
+"environment": {
+  "sky": { "material": "assets/materials/space-sky.mat", "params": { "starDensity": 1.2 } },
+  "fog_density": 0.01
+}
+```
+
+### The sky hook
+
+`shaders/sky.wesl` is the module `phi::sky`. It gives `SkyInput`, the gradient hook `default_sky` and `panorama_uv`. The fields of `SkyInput` follow the sky shaders of Godot 4.
+
+| Field | What it holds |
+| :--- | :--- |
+| `ray` | The unit world direction from the camera. `(0, 0, -1)` in 2D |
+| `screen` | 0 to 1 from the top left of the view, or the position on a face of the sky light cube |
+| `camera_position` | The world position of the camera. In 2D, the camera x and y with z = 0 |
+| `world_xy` | 2D only: the world x and y of the pixel. 0 in 3D and in the light pass |
+| `time` | The game time in seconds. 0 in the light pass |
+| `sun_direction` | The unit direction to the sun |
+| `sun_color` | The linear sun colour times the sun intensity |
+| `zenith`, `horizon`, `horizon_glow` | The sky colours of the `Environment` |
+| `light_pass` | True when the sky draws into the sky light cube |
+
+`default_sky` mixes by `ray.y` in the light pass and by `screen.y` in a view. Each branch does the same float operations on the same inputs as the sky shaders before the hook, so the pixels do not change. `panorama_uv(ray)` gives the panorama coordinates of the `PanoramaSkyMaterial` of Godot: `u` turns from -Z to +X and goes from 0 to 1, and `v` goes from 0 straight up to 1 straight down.
+
+The template `shaders/material/sky.wesl` calls `hook_sky` of the built-in shim `material/sky_hook.wesl`, which calls `default_sky`. `build.rs` compiles it into `sky-full.wgsl` and `sky-standard.wgsl`.
+
+- `vs_sky` draws one full-screen triangle at depth 0.9999.
+- `fs_sky` makes the `SkyInput` of a view and returns `scene_color(color, 1.0, position)`, so Full keeps HDR for the bloom and Standard tone maps.
+- `fs_sky_light` makes the `SkyInput` of a cube face and returns `max(color, 0) / scale`.
+
+The main 3D view, the main 2D view, each texture view with `clear: "sky"` and each cube face have their own `SkyView` uniform of 240 bytes at `@group(0) @binding(0)`: the inverse of the projection times the view rotation, the camera position, the face direction, right and down vectors, the three sky colours, the direction to the sun, the sun colour times its intensity, the 2D plane, and the time, the light scale and the 2D flag. The ray of a 3D view is `normalize(p.xyz / p.w)` with `p = inverse_view_projection * vec4(ndc, 0.5, 1)`. The view matrix has only the rotation, so a move of the camera does not change the ray, and the centre ray is the camera forward. The ray of a cube face is `normalize(face_direction + face_right * x + face_down * y)`, as the filters of the sky light cube use. In 2D, the ray is `(0, 0, -1)`, the camera position is `(x, y, 0)` and `world_xy = plane.xy + ndc * plane.zw`. The plane holds the camera x and y, and half the width and half the height of the view in world units.
+
+| View | Uniform | Pass and depth |
+| :--- | :--- | :--- |
+| Main 3D | one `SkyView` in `SkyPass` | the 3D scene pass, `LessEqual`, no depth write |
+| 3D texture view with `clear: "sky"` | one `SkyView` in `SkyPass` for each view entity, kept while the view lives. The ray uses the projection without the clip plane | the texture pipelines, one sample |
+| Main 2D with `clear: "sky"` and no 3D scene | one `SkyView` in `SkyPass` | Full: the 2D pass, before the sprites, no depth. Standard: the 3D scene pass in place of the 2D background |
+| 2D texture view with `clear: "sky"` | one `SkyView` in `SkyPass` for each view entity, kept while the view lives | the texture pipelines, one sample, no depth, before the sprites |
+| Each face of the sky light cube | six `SkyView` buffers in `SkyLight` | `fs_sky_light`, no depth |
+
+| Group | A view | A cube face |
+| :--- | :--- | :--- |
+| 0 | The `SkyView` of the view | The `SkyView` of the face |
+| 1 | Standard: the tone map group. Full: none | None |
+
+`SkyLight` writes its six face views only when its key changes and the sky light intensity is above 0 (see [Sky light from the game sky](#sky-light-from-the-game-sky)). A test compiles the old sky shaders, kept as test fixtures in `shaders/test_fixtures` and not in the engine builds, and draws them and the gradient hook into two targets on Full and Standard, and compares the bytes for the view and for each cube face.
+
+### Sky shaders
+
+A sky shader is a WESL file with one function, `fn sky(input: SkyInput) -> vec3<f32>`. It gives the linear colour of the sky in the direction `input.ray`. Full and Standard draw it in the main 3D view, in a main 2D view with `clear: "sky"` and in each texture view with `clear: "sky"`, on the desktop and in the browser. A desktop build with no shader composer draws the gradient and gives no error.
+
+```wgsl
+import phi::sky::SkyInput;
+
+struct Params { tint: vec4<f32> }
+@group(3) @binding(10) var<uniform> params: Params;
+
+fn sky(input: SkyInput) -> vec3<f32> {
+    return params.tint.rgb * max(input.ray.y, 0.0);
+}
+```
+
+- The composer uses the template `shaders/material/sky.wesl` with `ShaderUse::Sky`. The shim `material/sky_hook` links `hook_sky` to the `sky` function of the game.
+- The composer refuses a sky shader with no `fn sky`: `assets/shaders/space.wesl: a sky shader needs fn sky(input: SkyInput) -> vec3<f32>`. It refuses a sky shader with `vertex`, `surface` or `light`: `assets/shaders/space.wesl: a sky shader has only fn sky`.
+- The params use group 3 at the bindings of mesh material params (`material_bind_group_layout`): the uniform at 10, the images at 11 to 14 and the sampler at 15. The scene params of `FrameDesc.sky.params` go over the params of the file. Param images upload as sRGB.
+
+| Group | A game sky in the main 3D view |
+| :--- | :--- |
+| 0 | The `SkyView` of the view |
+| 1 | Standard: the tone map group. Full: none |
+| 2 | None |
+| 3 | The params of the sky, when the shader has params |
+
+`SkyMaterialPipelines` in `sky_pass/sky_material.rs` keeps the pipeline of the sky material of the frame. It makes the pipeline again when the handle or the version of the material changes, and packs the params again when the scene params or the render textures change.
+
+**Errors.** A sky that is loading or that failed draws the gradient. The renderer logs the error once, and `MaterialStates` holds it under the path of the material:
+
+- A WGSL error gives the file, line and message of the composer diagnostics, for example `assets/shaders/space.wesl: in fn sky (line 4): ...`.
+- A param name that no shader of the material has gives the material file and the known names: `assets/materials/space-sky.mat: no shader of this material has a parameter "starDensty". Its parameters are planetDirection, starDensity`. The renderer checks the names of the file params and of the scene params.
+- A param image that the renderer cannot upload, or a render texture that the frame does not have, gives the material file and the error. The frame goes on.
+
+`engine.state` gives these errors in `sky_state` as `{ "state": "failed", "error": "..." }` when the files of the sky loaded.
+
+**Web.** The web build composes each sky shader with the other game shaders and writes `game/composed/<shader path>.sky.<level>.wgsl` for Full and Standard (see [Web game shaders](#web-game-shaders)). A bad sky shader stops the build with the file and line. The browser reads the `sky` variant of its level, as the desktop composes it. The browser makes the sky pipeline with no validation error scope, as for mesh and screen materials, because the browser reports GPU errors asynchronously. The web build has validated the WGSL before, and the Chrome test draws a sky with an image param on WebGL2. The shaders fixture of the web tests (`tests/web/fixtures/shaders`) has a green test sky. Its screen effect keeps the right half, so a Chrome test compares the sky there with the desktop captures of Full on WebGPU and of Standard on WebGL2. The 2D sky fixture (`tests/web/fixtures/sky-2d`) has a 2D camera that clears to a blue and green sky with an edge that moves by a quarter of the camera move, and a red sprite over it. A Chrome test compares Standard on WebGL2 with the desktop capture.
+
+**Basic.** Basic draws the gradient for a game sky, so a frame with a game sky matches `basic-sky-off`. It logs one line for the material file, for example `Basic draws the gradient for assets/materials/space-sky.mat`.
+
+**Hot reload.** On the desktop, `ProjectWatch::check` calls `AssetServer::reload_changed` for a saved sky material, sky shader or param image. A new material version makes a new pipeline. A failed shader keeps no pipeline, so the frame draws the gradient and `sky_state` gives the error. A save that fixes the shader shows the sky again. A new image version uploads the image again.
+
+### Sky light from the game sky
+
+`SkyLight` draws the six source faces of the sky light cube with the `fs_sky_light` pipeline of the game sky and its params at group 3. The diffuse and specular filters then run as for the gradient. A sky that is loading or that failed, and a desktop build with no shader composer, draw the gradient faces.
+
+- In this pass `light_pass` is true and `time` is 0, so a shader can leave out small details such as stars. The sun is the sun of the frame of the redraw.
+- `SkyKey` holds the three sky colours and, when the sky pipelines are ready, the material handle, its asset version, the scene params and the versions of the param images. The cubes draw again only when the key changes and `sky_light_intensity` is above 0. A change of time, sun or camera does not draw them again. A day cycle that shows the sun in its sky light must change a param when the sun moves far enough.
+- The scale stays the largest colour of the zenith and horizon plus the largest colour of the glow, at least 1. Full stores `Rgba16Float` and Standard stores `Rgba8Unorm`, so a game sky brighter than the scale clips in the sky light on Standard.
+- `sky_light_rotation` tilts the reflections of a game sky away from the visible sky. A game sky leaves it at 0.
+
+`tests/sky_light_game.rs` checks that a smooth sphere reflects a two-colour test sky and that a rough sphere gets its mean colour, on Full and Standard. A unit test counts the redraws for time, sun, params, reload, a failed shader and colour changes. `tests/sky_light.rs` checks the gradient sky light.
+
+### The sky light file
+
+A game with a photo sky gives a prefiltered sky light that matches it. The Khronos glTF IBL Sampler writes one KTX2 file for each distribution, a Lambertian (diffuse) cube and a GGX (specular) cube with mip levels:
+
+```bash
+cli -inputPath storm.hdr -distribution Lambertian -targetFormat R16G16B16A16_SFLOAT -outCubeMap storm-diffuse.ktx2
+cli -inputPath storm.hdr -distribution GGX -targetFormat R16G16B16A16_SFLOAT -outCubeMap storm-specular.ktx2
+```
+
+The scene names both files, as Bevy `EnvironmentMapLight` does:
+
+```json
+"environment": {
+  "sky_light_file": {
+    "diffuse": "assets/sky/storm-diffuse.ktx2",
+    "specular": "assets/sky/storm-specular.ktx2"
+  },
+  "sky_light_intensity": 0.6
+}
+```
+
+- **Files.** A `.ktx2` file is a `CubeMap` asset. `CubeMapLoader` reads it with the `ktx2` crate and accepts one cube (6 faces, 1 layer) with `R16G16B16A16_SFLOAT` texels and no supercompression. The IBL Sampler writes such files, so Phi needs no Zstandard decoder. Another format, a file that is not one cube, a cube array, a cube with no width or more mip levels than its size has gives `assets/sky/storm-diffuse.ktx2: needs a cube with R16G16B16A16_SFLOAT. Export it with -targetFormat R16G16B16A16_SFLOAT.` A supercompressed file gives `assets/sky/storm-specular.ktx2: Phi reads KTX2 files with no supercompression. The glTF IBL Sampler writes such files.` A level with the wrong byte count gives its level and size. A cube that is wider than the largest texture of the GPU does not upload. The renderer logs its file and the limit one time, and the drawn cubes light the scene.
+- **Scene.** The scene load waits for both cubes, as it waits for images and materials. The `Sky` resource keeps the two cube handles in `light_file`. Export writes `sky_light_file` when the scene has one. A change of `sky` through `render.environment` or a script keeps the file.
+- **GPU.** `SkyLight` uploads each file as an `Rgba16Float` cube with all its mips on Full and Standard, binds the two file cubes in place of the drawn cubes and draws nothing. The light scale is 1, and the last mip of the specular file sets the roughness mapping (`mip = roughness * last`), which is the mapping of the IBL Sampler. A new file, or a new version of a cube, uploads again, and each view makes its scene bind group again. A cube that loads or failed to load leaves the drawn cubes. WebGL2 filters half-float textures, so the browser uses the same loader and upload. Basic ignores the file.
+- **Direction.** Cube maps are left-handed, so the sampler turns world Z, as Bevy `environment_map.wgsl` does. Thus the `-Z` face of a file shows the sky behind a camera that looks along world -Z, and the `+Z` face shows the sky ahead of it. The drawn cubes follow the same rule, so a file cube and a drawn cube point the same way.
+- **Rotation.** `sky_light_rotation` tilts the file cubes about X as it tilts the drawn cubes.
+
+`crates/phi_scene/tests/cube_map_files.rs` loads small generated cubes and checks each error. The `sky_light::file_cubes_tests` unit test checks the device limit. `crates/phi_scene/tests/sky_light_files.rs` checks the scene wait, export and a sky change. `crates/phi_render_wgpu/tests/sky_light_file.rs` lights a sphere with a two-colour file and checks the face directions on Full and Standard. The `tests/web/fixtures/sky-light-file` project lights a rough sphere and a metal sphere with a file of six face colours, and its web test compares Chrome WebGL2 with the desktop Standard capture.
+
+### The 2D sky
+
+Set `"clear": "sky"` on `camera2d` or `texture_camera2d` to draw the sky of the scene behind the sprites. The main 2D sky draws only in a frame with no 3D scene, because a 3D scene draws the sky itself. With no game sky, the 2D view draws the gradient as a 3D view shows it on the screen: `default_sky` mixes by `screen.y`, so the pixels are the same.
+
+A game sky in 2D reads `input.world_xy`, the world position of the pixel on the 2D plane, and `input.camera_position.xy`. A sky that moves slower than the sprites takes away part of the camera move. This sky moves by a quarter of the camera move:
+
+```wgsl
+import phi::sky::SkyInput;
+
+fn sky(input: SkyInput) -> vec3<f32> {
+    let camera = input.camera_position.xy;
+    let far = input.world_xy - camera + camera * 0.25;
+    return mix(input.horizon, input.zenith, 0.5 + 0.5 * sin(far.x));
+}
+```
+
+`world_xy * 0.25` alone does not move slower. It only makes the pattern four times larger. A sky with no `world_xy` and no `camera_position` stays at the same place on the screen.
+
+**Basic.** Basic draws the gradient behind the 2D sprites for a 2D camera with `clear: "sky"`, the same gradient as for a 3D view.
+
 ## Scene Environment
 
 The `Environment` resource of `phi_scene` holds the sky, the ambient light and the fog of a 3D scene, as the `Environment` resource of Godot does. Each scene file has its own environment, so the 3D shaders have no colours of a game.
@@ -768,6 +956,7 @@ The `Environment` resource of `phi_scene` holds the sky, the ambient light and t
 | `ground_ambient` | `(0.04, 0.035, 0.03)` | The ambient light from below |
 | `sky_light_intensity` | `0` | Procedural image-based light intensity; zero keeps the legacy ambient light |
 | `sky_light_rotation` | `0` | Tilt of the sky light about world X, in radians |
+| `sky_light_file` | none | The diffuse and specular KTX2 cubes of the sky light, in place of the drawn cubes. See [The sky light file](#the-sky-light-file). |
 | `fog_color` | the horizon colour | The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance. |
 | `fog_density` | `0` | How fast the fog increases with the distance from the camera, for each world unit. `0` gives no fog. |
 
@@ -783,11 +972,11 @@ The colours are linear RGBA values. The defaults give a plain day sky with no gl
 }
 ```
 
-- **Sky**: `sky3d.wesl` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height.
+- **Sky**: the gradient hook `default_sky` of `phi::sky` mixes the horizon colour and the zenith colour from the bottom of the picture to the top, and adds the horizon glow in a band at 52% of the height. See [The sky hook](#the-sky-hook).
 - **Ambient light**: `material/forward.wesl` mixes the ground ambient and the sky ambient by the direction of the surface normal (a hemisphere light).
-- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours alone invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. This path uses no file assets.
+- **Procedural sky light**: Full and Standard draw a cube of the sky colours (128 and 64 pixels per face). The sky gradient is evaluated by world direction, from the horizon to the zenith; the glow is centred at the horizon. Fragment passes create the diffuse irradiance cube and the GGX specular cube with one mip per roughness step. The shader uses Bevy's split-sum light and Karis's analytic environment BRDF; no BRDF lookup texture. Standard stores linear scaled values in an 8-bit cube, so WebGL2 needs no floating-point colour attachment. The three sky colours and the game sky invalidate the cubes. Intensity and rotation change the sample values and directions without a rebuild. Rotation tilts about world X because the procedural sky has no azimuthal variation about Y. The contribution is added to the existing ambient light. Basic keeps its ambient light. A scene with a `sky_light_file` uses its cubes in place of the drawn cubes (see [The sky light file](#the-sky-light-file)).
 - **Fog**: `material/forward.wesl` uses the exponential distance fog of the `DistanceFog` of Bevy. The fog part is `1 - exp(-distance * fog_density)`, and the pixel moves to `fog_color` by that part times the alpha of `fog_color`. The fog does not change the sky.
-- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, and `phi rpc fog <density>` for the fog density). An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment.
+- **Changes while the game runs**: `SceneCommand::SetEnvironment` with an `EnvironmentPatch` changes the values that the patch has. RPC gives it as `render.environment` (`render_set_environment` in MCP, `phi rpc fog <density>` for the fog density and `phi rpc sky` for the sky). A `sky` in the patch sets the sky material and its params, or `"gradient"` clears it. A `sky_light_file` sets the two light cubes, and `null` removes them (`phi rpc sky-light`). The command does not wait for files. It checks the kind of a loaded material, and it sets a material that still loads. `render.environment` waits for the files first. An unknown name is an error. A negative fog density gives no fog. A negative sky light intensity gives no sky light. `engine.state` gives the environment with `sky`, `sky_light_file` and `sky_state`.
 
 ```mermaid
 flowchart LR
@@ -795,7 +984,7 @@ flowchart LR
     R[render.environment and SetEnvironment] --> E
     E --> X[Extract step]
     X --> D[Environment in FrameDesc]
-    D --> SKY[sky3d.wesl: sky and glow]
+    D --> SKY[SkyPass: sky hook, sky and glow]
     D --> IBL[Procedural sky cubes]
     IBL --> PBR[material/forward.wesl: indirect light and fog]
     D --> PBR
@@ -852,7 +1041,7 @@ A placement can set `name`, `tag` and fields of either root transform. Use `prop
 
 Version 9 adds two optional entity fields, `not_shadow_caster` and `not_shadow_receiver`. Each is false if it is absent. Version 10 adds the point light shadow settings. Version 11 adds spot light bias settings. Version 12 adds the procedural sky light intensity and rotation. Both default to zero in older scenes.
 
-Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. `scene.export` writes version 21. A scene with a later version gives an error.
+Version 13 adds sprite image paths and regions. Version 14 adds a labelled glTF primitive path to mesh components; built-in shapes keep their shape field. Version 15 adds material alpha mode, cutoff and double-sided fields. They default to opaque, 0.5 and false. The cutoff must be finite and at or above 0. Version 16 adds model placements in scene and prefab trees. Version 17 adds `bone_attachment` on entity nodes. Version 18 adds the two optional material texture paths. Old materials have no map. Version 19 adds 2D and 3D texture cameras, view layers, material and sprite render texture links, screen mapping and optional world clip planes. Old scenes and prefabs have no texture cameras and use mesh mapping. Version 20 adds optional mesh material file paths and `material.params` overrides. Older scenes keep the built-in material. Version 21 adds the `particles` field of an entity: the `.vfx` effect path, `playing`, `seed`, `tint`, `despawn_when_done` and a patch for each emitter by name. Older scenes and prefabs load with no change. Version 22 moves `clear_color` of `camera2d` and of each `texture_camera2d` into `clear`, as on 3D cameras. The upgrade writes `{"color": ...}` with the old colour, in scenes and in prefabs. A version 22 file with `clear_color` gives an unknown field error. `scene.export` writes version 22. A scene with a later version gives an error.
 
 #### Model nodes
 

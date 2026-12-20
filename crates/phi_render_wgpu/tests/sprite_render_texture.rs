@@ -14,7 +14,7 @@ fn scene() -> (World, phi_core::Entity) {
     world.insert_resource(textures);
     world.insert_resource(Camera2D {
         half_height: 2.0,
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     world.insert_resource(PostProcessSettings {

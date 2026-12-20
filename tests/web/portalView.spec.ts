@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, openTestPage, test } from './fixtures';
-import { decodePng, type Pixels } from './pngPixels';
+import { decodePng, sample } from './pngPixels';
 import type { GameFiles } from './testPage';
 
 const build = join(import.meta.dirname, 'page/portal-build');
@@ -16,11 +16,6 @@ const orange = [221, 162, 54];
 const background = [30, 55, 77];
 const red = [225, 85, 49];
 const green = [59, 215, 123];
-
-const sample = ({ width, height, data }: Pixels, u: number, v: number): number[] => {
-  const offset = (Math.floor(v * height) * width + Math.floor(u * width)) * 4;
-  return Array.from(data.subarray(offset, offset + 3));
-};
 
 const close = (actual: number[], expected: number[], tolerance: number): void => {
   actual.forEach((value, i) =>

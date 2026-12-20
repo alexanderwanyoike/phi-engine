@@ -1,7 +1,7 @@
 use phi_core::{Color, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::{LayerMask, ViewLayerError, ViewLayerNames, ViewLayerSelection};
+use crate::{CameraClear, LayerMask, ViewLayerError, ViewLayerNames, ViewLayerSelection};
 
 /// Analytical SDF shapes rendered cleanly at any resolution with HDR emissive bloom support.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -52,7 +52,8 @@ pub struct Camera2DData<L> {
     pub position: Vec2,
     /// Half-height of the visible world in world units.
     pub half_height: f32,
-    pub clear_color: Color,
+    /// The background of a frame with no 3D scene.
+    pub clear: CameraClear,
     #[serde(
         default,
         skip_serializing_if = "crate::view_layer_selection::is_default"
@@ -70,7 +71,7 @@ impl<L: Default> Default for Camera2DData<L> {
         Self {
             position: Vec2::ZERO,
             half_height: 12.0,
-            clear_color: Color::DEEP_VOID,
+            clear: CameraClear::Color(Color::DEEP_VOID),
             layers: L::default(),
         }
     }
@@ -81,7 +82,7 @@ impl<L> Camera2DData<L> {
         Camera2DData {
             position: self.position,
             half_height: self.half_height,
-            clear_color: self.clear_color,
+            clear: self.clear,
             layers,
         }
     }

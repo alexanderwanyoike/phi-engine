@@ -22,11 +22,18 @@ declare module "phi-engine/game" {
       | "default";
     prefabs: never;
     models: never;
-    images: never;
+    images:
+      | "assets/sky.png";
     sounds: never;
     effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
     emitters: Record<never, never>;
+    materials: {
+      "assets/edge.mat": "screen";
+      "assets/paint.mat": "mesh";
+      "assets/sky.mat": "sky";
+    };
+    cubeMaps: never;
   }
 }

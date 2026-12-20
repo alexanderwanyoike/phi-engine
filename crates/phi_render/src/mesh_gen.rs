@@ -181,7 +181,7 @@ fn gen_cube() -> MeshData {
         let base = vertices.len() as u16;
         let tangent = (Vec3::from_array(corners[1]) - Vec3::from_array(corners[0]))
             .normalize()
-            .extend(-1.0)
+            .extend(1.0)
             .to_array();
         // The UV origin is at the top left, as in the glTF texture coordinates.
         // The cuboid and sphere UV layout follows Bevy 0.20 (MIT or Apache-2.0).
@@ -202,25 +202,25 @@ fn gen_plane() -> MeshData {
             [-0.5, 0.0, 0.5],
             [0.0, 1.0, 0.0],
             [0.0, 1.0],
-            [1.0, 0.0, 0.0, -1.0],
+            [1.0, 0.0, 0.0, 1.0],
         ),
         Vertex3D::for_primitive(
             [0.5, 0.0, 0.5],
             [0.0, 1.0, 0.0],
             [1.0, 1.0],
-            [1.0, 0.0, 0.0, -1.0],
+            [1.0, 0.0, 0.0, 1.0],
         ),
         Vertex3D::for_primitive(
             [0.5, 0.0, -0.5],
             [0.0, 1.0, 0.0],
             [1.0, 0.0],
-            [1.0, 0.0, 0.0, -1.0],
+            [1.0, 0.0, 0.0, 1.0],
         ),
         Vertex3D::for_primitive(
             [-0.5, 0.0, -0.5],
             [0.0, 1.0, 0.0],
             [0.0, 0.0],
-            [1.0, 0.0, 0.0, -1.0],
+            [1.0, 0.0, 0.0, 1.0],
         ),
     ];
     let indices = vec![0, 1, 2, 0, 2, 3];
@@ -252,7 +252,7 @@ fn gen_sphere(sectors: u16, stacks: u16) -> MeshData {
                 position,
                 [x, y, z],
                 [u, v],
-                [-theta.sin(), 0.0, theta.cos(), 1.0],
+                [-theta.sin(), 0.0, theta.cos(), -1.0],
             ));
         }
     }
@@ -288,13 +288,13 @@ fn gen_cylinder(segments: u16) -> MeshData {
             [x, -0.5, z],
             [c, 0.0, s],
             [i as f32 / segments as f32, 1.0],
-            [-s, 0.0, c, 1.0],
+            [-s, 0.0, c, -1.0],
         ));
         vertices.push(Vertex3D::for_primitive(
             [x, 0.5, z],
             [c, 0.0, s],
             [i as f32 / segments as f32, 0.0],
-            [-s, 0.0, c, 1.0],
+            [-s, 0.0, c, -1.0],
         ));
     }
     for i in 0..segments {
@@ -309,7 +309,7 @@ fn gen_cylinder(segments: u16) -> MeshData {
             [0.0, y, 0.0],
             [0.0, ny, 0.0],
             [0.5, 0.5],
-            [1.0, 0.0, 0.0, -ny],
+            [1.0, 0.0, 0.0, ny],
         ));
         let ring_start = vertices.len() as u16;
         for i in 0..=segments {
@@ -319,7 +319,7 @@ fn gen_cylinder(segments: u16) -> MeshData {
                 [x, y, z],
                 [0.0, ny, 0.0],
                 [a.cos() * 0.5 + 0.5, a.sin() * 0.5 + 0.5],
-                [1.0, 0.0, 0.0, -ny],
+                [1.0, 0.0, 0.0, ny],
             ));
         }
         for i in 0..segments {
@@ -351,12 +351,12 @@ fn gen_pyramid() -> MeshData {
         let (uvs, tangent) = if n.y < -0.99 {
             (
                 corners.map(|p| [p.x + 0.5, p.z + 0.5]),
-                [1.0, 0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0, -1.0],
             )
         } else {
             (
                 [[0.0, 1.0], [1.0, 1.0], [0.5, 0.0]],
-                (b - a).normalize().extend(-1.0).to_array(),
+                (b - a).normalize().extend(1.0).to_array(),
             )
         };
         for (p, uv0) in corners.into_iter().zip(uvs) {

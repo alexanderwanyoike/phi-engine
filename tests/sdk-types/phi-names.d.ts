@@ -53,5 +53,14 @@ declare module "phi-engine/game" {
       "assets/effects/hit-burst.vfx": "ring" | "shards";
       "assets/effects/wraith-ink.vfx": "plume" | "trail";
     };
+    materials: {
+      "assets/materials/crt.mat": "screen";
+      "assets/materials/space-sky.mat": "sky";
+      "assets/materials/stone.mat": "mesh";
+      "assets/materials/storm-sky.mat": "sky";
+    };
+    cubeMaps:
+      | "assets/sky/storm-diffuse.ktx2"
+      | "assets/sky/storm-specular.ktx2";
   }
 }

@@ -1,11 +1,18 @@
+use std::sync::Arc;
+
 use bytemuck::{Pod, Zeroable};
+use phi_asset::{Assets, Handle};
 use phi_core::{Color, Vec3};
-use phi_render::RenderLevel;
-use phi_scene::Environment;
+use phi_render::{MaterialShaderLayout, RenderLevel, SunDesc};
+use phi_scene::{CubeMap, Environment, GameMaterial, MaterialParams, SkyLightFile, TextureLink};
 use wgpu::util::DeviceExt;
 
+use crate::{fragment_uniform, sky_view::SkyView};
+
 mod cube;
-use cube::{last_mip, roughness_for_mip, CubeFace, CubeMap, FaceTarget};
+mod file_cubes;
+use cube::{last_mip, roughness_for_mip, CubeFace, FaceTarget, LightCube};
+use file_cubes::{FileCubes, FileKey};
 
 const SAMPLES: u32 = 64;
 
@@ -20,34 +27,54 @@ struct FaceUniform {
     padding: [u32; 2],
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct SkyUniform {
-    zenith: [f32; 4],
-    horizon: [f32; 4],
-    glow: [f32; 4],
-    scale: [f32; 4],
+/// What the light cubes of a game sky show: its material, the asset version, the params and the
+/// versions of the param images.
+#[derive(Clone, PartialEq)]
+pub(crate) struct GameSkyKey {
+    pub(crate) material: Handle<GameMaterial>,
+    pub(crate) version: Option<u32>,
+    pub(crate) params: Arc<MaterialParams<TextureLink>>,
+    pub(crate) images: Vec<Option<u32>>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+/// The game sky of the frame, when its pipelines are ready.
+pub(crate) struct GameSkyLight<'a> {
+    pub(crate) pipeline: &'a wgpu::RenderPipeline,
+    pub(crate) params: Option<&'a wgpu::BindGroup>,
+    pub(crate) key: &'a GameSkyKey,
+}
+
+/// The sky light file of the frame and the loaded cubes.
+pub(crate) struct FileSkyLight<'a> {
+    pub(crate) file: &'a SkyLightFile<Handle<CubeMap>>,
+    pub(crate) cubes: &'a Assets<CubeMap>,
+}
+
+/// The sky that the next `update` draws into the source faces.
+enum SourceSky {
+    Gradient,
+    Game(wgpu::RenderPipeline, Option<wgpu::BindGroup>),
+}
+
+#[derive(Clone, PartialEq)]
 struct SkyKey {
     zenith: Color,
     horizon: Color,
     glow: Color,
+    game: Option<GameSkyKey>,
 }
 
-impl From<&Environment> for SkyKey {
-    fn from(env: &Environment) -> Self {
+impl SkyKey {
+    fn new(env: &Environment, game: Option<&GameSkyKey>) -> Self {
         Self {
             zenith: env.sky_zenith,
             horizon: env.sky_horizon,
             glow: env.sky_horizon_glow,
+            game: game.cloned(),
         }
     }
-}
 
-impl SkyKey {
-    fn scale(self) -> f32 {
+    fn scale(&self) -> f32 {
         let max = |color: Color| color.r.max(color.g).max(color.b).max(0.0);
         (max(self.zenith).max(max(self.horizon)) + max(self.glow)).max(1.0)
     }
@@ -60,9 +87,9 @@ struct FilterPipelines {
 }
 
 struct SkyMaps {
-    source: CubeMap,
-    diffuse: CubeMap,
-    specular: CubeMap,
+    source: LightCube,
+    diffuse: LightCube,
+    specular: LightCube,
     source_faces: Vec<FaceTarget>,
     diffuse_faces: Vec<FaceTarget>,
     specular_faces: Vec<FaceTarget>,
@@ -72,25 +99,34 @@ pub(crate) struct SkyLight {
     maps: SkyMaps,
     filters: FilterPipelines,
     sampler: wgpu::Sampler,
-    sky_uniform: wgpu::Buffer,
-    sky_group: wgpu::BindGroup,
+    /// The `SkyView` of each source face, in the order of `maps.source_faces`.
+    source_views: Vec<wgpu::Buffer>,
     source_group: wgpu::BindGroup,
     key: Option<SkyKey>,
     last_mip: u32,
-    dirty: bool,
+    /// Set by `prepare` when the key changes, so `update` draws the sky that `prepare` saw.
+    pending: Option<SourceSky>,
+    /// The sky light file of the last frame, also when its cubes did not upload, so that a
+    /// cube that is too wide logs its error one time.
+    file_key: Option<FileKey>,
+    /// The cubes of the sky light file of the frame. They take the place of the drawn cubes.
+    file: Option<FileCubes>,
+    binding_version: u32,
     #[cfg(test)]
-    generations: u32,
+    pub(super) generations: u32,
 }
 
 impl SkyLight {
-    pub(crate) fn new(device: &wgpu::Device, level: RenderLevel, shader_source: &str) -> Self {
-        let (size, format) = match level {
-            RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
-            _ => (64, wgpu::TextureFormat::Rgba8Unorm),
-        };
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        level: RenderLevel,
+        filter_source: &str,
+        sky_source: &str,
+    ) -> Self {
+        let (size, format) = cube_size_and_format(level);
         let last_mip = last_mip(size);
-        let face_layout = uniform_layout(device, "phi_sky_face_layout");
-        let sky_layout = uniform_layout(device, "phi_sky_colors_layout");
+        let face_layout = fragment_uniform::layout(device, "phi_sky_face_layout");
+        let sky_view_layout = fragment_uniform::layout(device, "phi_sky_light_view_layout");
         let source_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_sky_source_layout"),
             entries: &[
@@ -108,11 +144,12 @@ impl SkyLight {
                 },
             ],
         });
-        let source = CubeMap::new(device, size, 1, format);
-        let diffuse = CubeMap::new(device, size, 1, format);
-        let specular = CubeMap::new(device, size, last_mip + 1, format);
+        let source = LightCube::new(device, size, 1, format);
+        let diffuse = LightCube::new(device, size, 1, format);
+        let specular = LightCube::new(device, size, last_mip + 1, format);
+        let (source_faces, source_views) = source_targets(device, &sky_view_layout, &source);
         let maps = SkyMaps {
-            source_faces: targets(device, &face_layout, &source, 1, 0),
+            source_faces,
             diffuse_faces: targets(device, &face_layout, &diffuse, 1, 0),
             specular_faces: targets(device, &face_layout, &specular, last_mip + 1, last_mip),
             source,
@@ -143,20 +180,17 @@ impl SkyLight {
                 },
             ],
         });
-        let sky_uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("phi_sky_colors"),
-            size: size_of::<SkyUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let sky_group = uniform_group(device, &sky_layout, &sky_uniform);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_sky_cube_filter"),
-            source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+            source: wgpu::ShaderSource::Wgsl(filter_source.into()),
+        });
+        let sky_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("phi_sky_light_shader"),
+            source: wgpu::ShaderSource::Wgsl(sky_source.into()),
         });
         let sky_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_sky_cube_layout"),
-            bind_group_layouts: &[Some(&face_layout), Some(&sky_layout)],
+            bind_group_layouts: &[Some(&sky_view_layout)],
             immediate_size: 0,
         });
         let filter_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -165,65 +199,130 @@ impl SkyLight {
             immediate_size: 0,
         });
         let filters = FilterPipelines {
-            sky: pipeline(device, &shader, &sky_pipeline_layout, format, "fs_sky"),
-            diffuse: pipeline(device, &shader, &filter_layout, format, "fs_diffuse"),
-            specular: pipeline(device, &shader, &filter_layout, format, "fs_specular"),
+            sky: face_pipeline(
+                device,
+                (&sky_shader, "vs_sky", "fs_sky_light"),
+                &sky_pipeline_layout,
+                format,
+            ),
+            diffuse: face_pipeline(
+                device,
+                (&shader, "vs_main", "fs_diffuse"),
+                &filter_layout,
+                format,
+            ),
+            specular: face_pipeline(
+                device,
+                (&shader, "vs_main", "fs_specular"),
+                &filter_layout,
+                format,
+            ),
         };
         Self {
             maps,
             filters,
             sampler,
-            sky_uniform,
-            sky_group,
+            source_views,
             source_group,
             key: None,
             last_mip,
-            dirty: false,
+            pending: None,
+            file_key: None,
+            file: None,
+            binding_version: 0,
             #[cfg(test)]
             generations: 0,
         }
     }
 
-    pub(crate) fn prepare(&mut self, queue: &wgpu::Queue, environment: &Environment) -> [f32; 4] {
-        let key = SkyKey::from(environment);
-        let scale = key.scale();
+    pub(crate) fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        environment: &Environment,
+        sun: &SunDesc,
+        game: Option<GameSkyLight<'_>>,
+        file: Option<FileSkyLight<'_>>,
+    ) -> [f32; 4] {
         let intensity = if environment.sky_light_intensity.is_finite() {
             environment.sky_light_intensity.max(0.0)
         } else {
             0.0
         };
-        if intensity > 0.0 && self.key != Some(key) {
-            self.key = Some(key);
-            self.dirty = true;
-            queue.write_buffer(
-                &self.sky_uniform,
-                0,
-                bytemuck::bytes_of(&SkyUniform {
-                    zenith: key.zenith.to_array(),
-                    horizon: key.horizon.to_array(),
-                    glow: key.glow.to_array(),
-                    scale: [scale, 0.0, 0.0, 0.0],
-                }),
-            );
-        }
         let rotation = environment.sky_light_rotation;
         let (sin, cos) = if rotation.is_finite() {
             rotation.sin_cos()
         } else {
             (0.0, 1.0)
         };
+        self.prepare_file(device, queue, file);
+        if let Some(file) = &self.file {
+            return [intensity, sin, cos, file.last_mip as f32];
+        }
+        let key = SkyKey::new(environment, game.as_ref().map(|game| game.key));
+        let scale = key.scale();
+        if intensity > 0.0 && self.key.as_ref() != Some(&key) {
+            self.key = Some(key);
+            self.pending = Some(game.map_or(SourceSky::Gradient, |game| {
+                SourceSky::Game(game.pipeline.clone(), game.params.cloned())
+            }));
+            // A texel of a left-handed cube shows the sky of its direction with Z turned, as
+            // `cube_direction` in ibl_sampling.wesl samples it.
+            let world = |cube: Vec3| Vec3::new(cube.x, cube.y, -cube.z);
+            for (index, buffer) in self.source_views.iter().enumerate() {
+                let face = CubeFace::at(index);
+                let view = SkyView::face(
+                    [world(face.direction), world(face.right), world(face.down)],
+                    environment,
+                    sun,
+                    scale,
+                );
+                queue.write_buffer(buffer, 0, bytemuck::bytes_of(&view));
+            }
+        }
         [intensity * scale, sin, cos, self.last_mip as f32]
     }
 
+    /// Uploads the cubes of a new sky light file. A file whose cubes have not loaded, or failed
+    /// to load, leaves the drawn cubes.
+    fn prepare_file(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        file: Option<FileSkyLight<'_>>,
+    ) {
+        let key = file
+            .as_ref()
+            .and_then(|file| FileCubes::key(file.file, file.cubes));
+        if key == self.file_key {
+            return;
+        }
+        self.file_key = key;
+        self.file = file
+            .zip(key)
+            .and_then(|(file, key)| FileCubes::upload(device, queue, key, file.cubes));
+        self.binding_version = self.binding_version.wrapping_add(1);
+    }
+
+    /// Changes when `sample_entries` gives other cubes, so that the bind groups that hold them
+    /// are made again.
+    pub(crate) fn binding_version(&self) -> u32 {
+        self.binding_version
+    }
+
     pub(crate) fn sample_entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+        let (diffuse, specular) = match &self.file {
+            Some(file) => (&file.diffuse, &file.specular),
+            None => (&self.maps.diffuse.view, &self.maps.specular.view),
+        };
         [
             wgpu::BindGroupEntry {
                 binding: 2,
-                resource: wgpu::BindingResource::TextureView(&self.maps.diffuse.view),
+                resource: wgpu::BindingResource::TextureView(diffuse),
             },
             wgpu::BindGroupEntry {
                 binding: 3,
-                resource: wgpu::BindingResource::TextureView(&self.maps.specular.view),
+                resource: wgpu::BindingResource::TextureView(specular),
             },
             wgpu::BindGroupEntry {
                 binding: 4,
@@ -256,25 +355,33 @@ impl SkyLight {
         ]
     }
 
+    /// Draws the cubes again when `prepare` found a new key.
     pub(crate) fn update(&mut self, encoder: &mut wgpu::CommandEncoder) {
-        if !self.dirty {
+        let Some(source) = self.pending.take() else {
             return;
-        }
-        self.dirty = false;
+        };
         #[cfg(test)]
         {
             self.generations += 1;
         }
+        let (sky, params) = match &source {
+            SourceSky::Gradient => (&self.filters.sky, None),
+            SourceSky::Game(pipeline, params) => (pipeline, params.as_ref()),
+        };
         for target in &self.maps.source_faces {
-            draw_face(encoder, target, &self.filters.sky, 1, &self.sky_group);
+            draw_face(
+                encoder,
+                target,
+                sky,
+                params.map(|params| (MaterialShaderLayout::GROUP, params)),
+            );
         }
         for target in &self.maps.diffuse_faces {
             draw_face(
                 encoder,
                 target,
                 &self.filters.diffuse,
-                2,
-                &self.source_group,
+                Some((2, &self.source_group)),
             );
         }
         for target in &self.maps.specular_faces {
@@ -282,10 +389,17 @@ impl SkyLight {
                 encoder,
                 target,
                 &self.filters.specular,
-                2,
-                &self.source_group,
+                Some((2, &self.source_group)),
             );
         }
+    }
+}
+
+/// The size and format of the light cubes of a level.
+pub(crate) fn cube_size_and_format(level: RenderLevel) -> (u32, wgpu::TextureFormat) {
+    match level {
+        RenderLevel::Full => (128, wgpu::TextureFormat::Rgba16Float),
+        _ => (64, wgpu::TextureFormat::Rgba8Unorm),
     }
 }
 
@@ -297,41 +411,10 @@ fn cube_texture_binding() -> wgpu::BindingType {
     }
 }
 
-fn uniform_layout(device: &wgpu::Device, label: &str) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
-    })
-}
-
-fn uniform_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None,
-        layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: buffer.as_entire_binding(),
-        }],
-    })
-}
-
 fn targets(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
-    map: &CubeMap,
+    map: &LightCube,
     mip_count: u32,
     last: u32,
 ) -> Vec<FaceTarget> {
@@ -354,26 +437,44 @@ fn targets(
             });
             targets.push(FaceTarget {
                 view: map.face_view(index as u32, mip),
-                group: uniform_group(device, layout, &buffer),
+                group: fragment_uniform::group(device, layout, &buffer),
             });
         }
     }
     targets
 }
 
-fn pipeline(
+/// The source faces of the sky, each with its own `SkyView` buffer.
+fn source_targets(
     device: &wgpu::Device,
-    module: &wgpu::ShaderModule,
+    layout: &wgpu::BindGroupLayout,
+    map: &LightCube,
+) -> (Vec<FaceTarget>, Vec<wgpu::Buffer>) {
+    (0..6)
+        .map(|index| {
+            let buffer = SkyView::buffer(device, "phi_sky_light_view");
+            let target = FaceTarget {
+                view: map.face_view(index, 0),
+                group: fragment_uniform::group(device, layout, &buffer),
+            };
+            (target, buffer)
+        })
+        .unzip()
+}
+
+/// A pipeline that draws one cube face with no depth.
+pub(crate) fn face_pipeline(
+    device: &wgpu::Device,
+    (module, vertex, entry): (&wgpu::ShaderModule, &str, &str),
     layout: &wgpu::PipelineLayout,
     format: wgpu::TextureFormat,
-    entry: &str,
 ) -> wgpu::RenderPipeline {
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(entry),
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vs_main"),
+            entry_point: Some(vertex),
             buffers: &[],
             compilation_options: Default::default(),
         },
@@ -399,8 +500,7 @@ fn draw_face(
     encoder: &mut wgpu::CommandEncoder,
     target: &FaceTarget,
     pipeline: &wgpu::RenderPipeline,
-    group_index: u32,
-    group: &wgpu::BindGroup,
+    extra: Option<(u32, &wgpu::BindGroup)>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("phi_sky_cube_face"),
@@ -417,9 +517,13 @@ fn draw_face(
     });
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, &target.group, &[]);
-    pass.set_bind_group(group_index, group, &[]);
+    if let Some((index, group)) = extra {
+        pass.set_bind_group(index, group, &[]);
+    }
     pass.draw(0..3, 0..1);
 }
 
 #[cfg(test)]
 mod cube_tests;
+#[cfg(test)]
+mod file_cubes_tests;

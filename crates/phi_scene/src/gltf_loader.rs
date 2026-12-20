@@ -148,7 +148,10 @@ fn parse(bytes: &[u8], path: &AssetPath) -> Result<gltf::Gltf, AssetError> {
 }
 
 fn supported(extension: &str) -> bool {
-    extension == "KHR_materials_emissive_strength"
+    matches!(
+        extension,
+        "KHR_materials_emissive_strength" | "KHR_materials_unlit"
+    )
 }
 
 fn unsupported_warnings(file: &gltf::Gltf) -> Vec<String> {

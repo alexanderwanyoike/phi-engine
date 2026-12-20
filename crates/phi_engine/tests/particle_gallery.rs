@@ -5,13 +5,14 @@ use std::path::Path;
 
 use phi_engine::asset::AssetServer;
 use phi_engine::core::App;
-use phi_engine::render::{with_frame, FrameDesc, HeadlessRenderer, RenderLevel};
-use phi_engine::render_cpu::CpuRenderer;
+use phi_engine::render::{FrameDesc, RenderLevel};
 use phi_engine::scene::{ParticlePlace, Particles};
 use phi_engine::LoadedProject;
 use phi_input::{InputState, KeyCode};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
+
+mod level_render;
 
 const SCENES: [(&str, bool); 2] = [
     ("scenes/gallery-3d.scn", true),
@@ -140,26 +141,13 @@ fn look_pixels(rgba: &[u8]) -> [usize; 4] {
     counts
 }
 
-fn render(app: &mut App, level: RenderLevel) -> Vec<u8> {
-    with_frame(&mut app.world, |frame, fonts| {
-        if level == RenderLevel::Basic {
-            let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
-            renderer.render(frame, fonts).expect("Basic picture");
-            return renderer.rgba().to_vec();
-        }
-        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
-            .expect("headless renderer");
-        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
-    })
-}
-
 #[test]
 fn each_gallery_scene_shows_its_effects_on_each_level() {
     let mut failures = Vec::new();
     for (scene, _) in SCENES {
         let mut app = run(scene);
         for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
-            let rgba = render(&mut app, level);
+            let rgba = level_render::render(&mut app, level, WIDTH, HEIGHT);
             let name = format!(
                 "{}-{level:?}",
                 scene.trim_start_matches("scenes/").trim_end_matches(".scn")

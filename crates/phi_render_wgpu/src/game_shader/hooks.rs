@@ -94,3 +94,14 @@ fn hook_light(l: LightInput) -> LightOutput {{ return {light}(l); }}
         ))
     }
 }
+
+/// Links `hook_sky` of the sky template to the `sky` function of the game.
+pub(super) const SKY_SHIM: (&[&str], &str) = (
+    &["material", "sky_hook"],
+    r#"
+import game::material;
+import super::super::sky::SkyInput;
+
+fn hook_sky(input: SkyInput) -> vec3<f32> { return material::sky(input); }
+"#,
+);

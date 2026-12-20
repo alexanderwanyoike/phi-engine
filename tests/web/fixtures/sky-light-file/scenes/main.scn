@@ -1,0 +1,103 @@
+{
+  "version": 22,
+  "camera3d": {
+    "position": [0, 0, 4],
+    "target": [0, 0, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 50,
+    "near": 0.1,
+    "far": 100
+  },
+  "directional_light": {
+    "direction": [0.3, -0.2, -1],
+    "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "a": 1
+    },
+    "intensity": 0
+  },
+  "environment": {
+    "sky_ambient": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "ground_ambient": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "sky_light_intensity": 1,
+    "sky_light_file": {
+      "diffuse": "assets/sky/light-diffuse.ktx2",
+      "specular": "assets/sky/light-specular.ktx2"
+    }
+  },
+  "post_process": {
+    "bloom_enabled": false
+  },
+  "entities": [
+    {
+      "name": "Rough sphere",
+      "transform3d": {
+        "position": [-0.8, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1.4, 1.4, 1.4]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 1,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        }
+      }
+    },
+    {
+      "name": "Smooth sphere",
+      "transform3d": {
+        "position": [0.8, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1.4, 1.4, 1.4]
+      },
+      "mesh3d": {
+        "shape": "sphere",
+        "visible": true,
+        "material": {
+          "albedo": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "metallic": 1,
+          "roughness": 0,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        }
+      }
+    }
+  ]
+}

@@ -36,6 +36,11 @@ pub fn export_scene(world: &World) -> Result<SceneDocument, SceneError> {
             screen_effects: world
                 .get_resource::<crate::ScreenEffects>()
                 .and_then(|effects| effects.scene.clone()),
+            sky: match crate::Sky::file_of(world)? {
+                crate::SkyFile::Gradient => None,
+                file => Some(file),
+            },
+            sky_light_file: crate::Sky::light_file_of(world)?,
         },
         post_process: world
             .get_resource::<PostProcessSettings>()

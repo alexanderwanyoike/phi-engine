@@ -30,6 +30,9 @@ pub enum AssetError {
     },
     #[error("{path}: the file needs the glTF extension {extension}, which Phi does not support")]
     UnsupportedExtension { path: String, extension: String },
+    /// A valid file of a form that Phi does not read. `cause` tells the user how to export it.
+    #[error("{path}: {cause}")]
+    Unsupported { path: String, cause: String },
     #[error("{path}: no loader is registered for the file")]
     NoLoader { path: String },
     #[error("{path}: the asset has a different type")]

@@ -18,13 +18,17 @@
 /tests/web/page/portal-build/
 /tests/web/page/shader-build/
 /tests/web/page/layers-build/
+/tests/web/page/material-maps-build/
 /tests/web/fixtures/animation/phi-names.d.ts
 /tests/web/fixtures/portal/phi-names.d.ts
 /tests/web/fixtures/shaders/phi-names.d.ts
+/tests/web/fixtures/sky-2d/phi-names.d.ts
 /tests/web/fixtures/animation/reference-levels.json
 /tests/web/fixtures/layers/phi-names.d.ts
 /tests/web/fixtures/layers/reference-levels.json
+/tests/web/fixtures/material-maps/phi-names.d.ts
 /tests/web/fixtures/meshy/phi-names.d.ts
+/tests/web/fixtures/sky-light-file/phi-names.d.ts
 /tests/web/page/hooks/
 !/crates/
 /crates/*

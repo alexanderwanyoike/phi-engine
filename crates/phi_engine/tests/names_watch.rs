@@ -50,12 +50,17 @@ fn names(project: &Path) -> String {
 }
 
 fn wait_for_names(app: &mut App, project: &Path, name: &str) -> String {
-    let line = format!("| \"{name}\"");
+    wait_for_text(app, project, &format!("| \"{name}\""))
+}
+
+/// Steps the game until the names file has `line`. The file watch sends its events from another
+/// thread, so the test waits for 5 seconds at most.
+fn wait_for_text(app: &mut App, project: &Path, line: &str) -> String {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         app.step_frames(1, FRAME);
         let text = names(project);
-        if text.contains(&line) {
+        if text.contains(line) {
             return text;
         }
         assert!(Instant::now() < deadline, "{line} is missing from {text}");
@@ -359,19 +364,11 @@ fn changing_an_existing_model_updates_its_bone_names() {
     let (mut root, bytes) = clip_name_model::model_with_clip_names(&[Some("Idle")]);
     root["nodes"][2]["name"] = serde_json::json!("Hips");
     fs::write(&file, glb::glb(root, bytes)).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        app.step_frames(1, FRAME);
-        let text = names(&project);
-        if text.contains(r#""assets/models/actor.glb": "Armature" | "Hips" | "Tip";"#) {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "changed bone name missing from {text}"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait_for_text(
+        &mut app,
+        &project,
+        r#""assets/models/actor.glb": "Armature" | "Hips" | "Tip";"#,
+    );
 }
 
 #[test]
@@ -420,17 +417,44 @@ fn saving_an_effect_with_a_new_emitter_updates_its_emitter_names() {
         "{text}"
     );
     fs::write(&file, effect(&["plume", "trail"])).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        app.step_frames(1, FRAME);
-        let text = names(&project);
-        if text.contains(r#""assets/effects/wraith-ink.vfx": "plume" | "trail";"#) {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the new emitter name is missing from {text}"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait_for_text(
+        &mut app,
+        &project,
+        r#""assets/effects/wraith-ink.vfx": "plume" | "trail";"#,
+    );
+}
+
+#[test]
+fn saving_a_material_with_a_new_kind_updates_its_material_kind() {
+    let project = project("material_kinds");
+    fs::create_dir_all(project.join("assets/materials")).unwrap();
+    let file = project.join("assets/materials/storm-sky.mat");
+    let material = |kind: &str| {
+        serde_json::json!({ "kind": kind, "shader": "assets/shaders/storm-sky.wesl" }).to_string()
+    };
+    fs::write(&file, material("mesh")).unwrap();
+    let mut app = start(&project);
+    let text = names(&project);
+    assert!(
+        text.contains(r#""assets/materials/storm-sky.mat": "mesh";"#),
+        "{text}"
+    );
+    fs::write(&file, material("sky")).unwrap();
+    wait_for_text(
+        &mut app,
+        &project,
+        r#""assets/materials/storm-sky.mat": "sky";"#,
+    );
+}
+
+#[test]
+fn a_new_cube_map_file_updates_the_cube_map_names() {
+    let project = project("cube_maps");
+    let mut app = start(&project);
+    assert!(names(&project).contains("    cubeMaps: never;"));
+
+    fs::create_dir_all(project.join("assets/sky")).unwrap();
+    fs::write(project.join("assets/sky/storm-diffuse.ktx2"), []).unwrap();
+
+    wait_for_names(&mut app, &project, "assets/sky/storm-diffuse.ktx2");
 }

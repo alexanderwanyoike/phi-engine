@@ -68,4 +68,10 @@ class EffectPreload extends Component {
   }
 }
 
-registerComponents({ AssetProbe, FailedPreload, InvalidAssetPaths, EffectPreload });
+class SkyPreload extends Component {
+  override onStart(): void {
+    Assets.preload(['assets/materials/storm-sky.mat']);
+  }
+}
+
+registerComponents({ AssetProbe, FailedPreload, InvalidAssetPaths, EffectPreload, SkyPreload });

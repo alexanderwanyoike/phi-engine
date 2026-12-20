@@ -55,7 +55,7 @@ fn frame_with_file_color(file_color: [u8; 4]) -> FrameDesc {
     let target = textures.get("view").unwrap().0;
     app.world.insert_resource(textures);
     app.world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     app.world.insert_resource(PostProcessSettings {

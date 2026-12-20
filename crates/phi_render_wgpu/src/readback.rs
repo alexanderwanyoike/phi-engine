@@ -36,6 +36,20 @@ impl Readback {
         Ok(Self::copy_pixels(device, encoder, texture, bytes_per_pixel))
     }
 
+    /// Copies a texture in its own format, with the bytes of each pixel as they are.
+    #[cfg(test)]
+    pub(crate) fn copy_texels(
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+    ) -> Self {
+        let bytes_per_pixel = texture
+            .format()
+            .block_copy_size(None)
+            .expect("a format with one copy size");
+        Self::copy_pixels(device, encoder, texture, bytes_per_pixel)
+    }
+
     fn copy_pixels(
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,

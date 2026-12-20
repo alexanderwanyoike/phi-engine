@@ -317,3 +317,46 @@ fn a_screen_shader_needs_a_screen_function() {
         compose_game_shader(&shader(SURFACE), ShaderUse::Screen, RenderLevel::Full).unwrap_err();
     assert!(error.message.contains("fn screen"), "{error}");
 }
+
+const SKY_FUNCTION: &str = r#"
+fn sky(input: phi::sky::SkyInput) -> vec3<f32> {
+    return input.ray * 0.5 + vec3<f32>(0.5);
+}
+"#;
+
+#[test]
+fn a_sky_shader_composes_on_both_levels() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let composed = compose_game_shader(&shader(SKY_FUNCTION), ShaderUse::Sky, level).unwrap();
+        assert!(composed.wgsl().contains("fn fs_sky"), "{level:?}");
+    }
+}
+
+#[test]
+fn a_sky_shader_needs_a_sky_function() {
+    let error =
+        compose_game_shader(&shader(SURFACE), ShaderUse::Sky, RenderLevel::Full).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("{SHADER}: a sky shader needs fn sky(input: SkyInput) -> vec3<f32>")
+    );
+}
+
+#[test]
+fn a_sky_shader_has_no_mesh_hooks() {
+    let hooks = [
+        "import phi::material::hooks::Vertex;\nfn vertex(v: Vertex) -> Vertex { return v; }",
+        SURFACE,
+        LIGHT,
+    ];
+    for hook in hooks {
+        // WESL needs the imports of the hook before the functions.
+        let source = shader(&format!("{hook}\n{SKY_FUNCTION}"));
+        let error = compose_game_shader(&source, ShaderUse::Sky, RenderLevel::Full).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("{SHADER}: a sky shader has only fn sky"),
+            "{hook}"
+        );
+    }
+}

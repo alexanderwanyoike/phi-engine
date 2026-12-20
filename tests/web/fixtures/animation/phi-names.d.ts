@@ -34,5 +34,7 @@ declare module "phi-engine/game" {
       "assets/models/strip.glb": "Armature" | "Root" | "Tip" | "Strip";
     };
     emitters: Record<never, never>;
+    materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

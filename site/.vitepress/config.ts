@@ -14,6 +14,7 @@ const guideSidebar = [
   { text: 'Make a menu scene', link: '/guide/menu-scene' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
   { text: 'Add particle effects', link: '/guide/particles' },
+  { text: 'Add skies and materials', link: '/guide/skies-and-materials' },
 ];
 
 export default defineConfig({

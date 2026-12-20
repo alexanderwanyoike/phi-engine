@@ -21,15 +21,15 @@
   },
   "environment": {
     "sky_ambient": {
-      "r": 0,
-      "g": 0,
-      "b": 0,
+      "r": 5,
+      "g": 5,
+      "b": 5,
       "a": 1
     },
     "ground_ambient": {
-      "r": 0,
-      "g": 0,
-      "b": 0,
+      "r": 5,
+      "g": 5,
+      "b": 5,
       "a": 1
     },
     "sky_zenith": {
@@ -104,7 +104,8 @@
             "b": 0.04,
             "a": 1
           },
-          "emissive_strength": 1
+          "emissive_strength": 1,
+          "unlit": true
         }
       },
       "view_layer": "remote"
@@ -134,7 +135,8 @@
             "b": 0.14,
             "a": 1
           },
-          "emissive_strength": 1
+          "emissive_strength": 1,
+          "unlit": true
         }
       },
       "view_layer": "remote"
@@ -164,7 +166,8 @@
             "b": 0.1,
             "a": 1
           },
-          "emissive_strength": 1
+          "emissive_strength": 1,
+          "unlit": true
         }
       },
       "view_layer": "remote"
@@ -194,7 +197,8 @@
             "b": 0.085,
             "a": 1
           },
-          "emissive_strength": 1
+          "emissive_strength": 1,
+          "unlit": true
         }
       },
       "view_layer": "display"
@@ -270,7 +274,8 @@
             "b": 0.045,
             "a": 1
           },
-          "emissive_strength": 1
+          "emissive_strength": 1,
+          "unlit": true
         }
       },
       "view_layer": "remote"

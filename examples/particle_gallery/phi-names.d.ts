@@ -40,5 +40,7 @@ declare module "phi-engine/game" {
       "assets/effects/smoke-column.vfx": "smoke";
       "assets/effects/trail.vfx": "head" | "trail";
     };
+    materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

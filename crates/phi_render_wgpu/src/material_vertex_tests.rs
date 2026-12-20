@@ -8,9 +8,9 @@ const SKINNED: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/material_vertex_probe-full-skinned.wgsl"
 ));
-const OUTPUT_SIZE: u64 = 5 * 16;
+const OUTPUT_SIZE: u64 = 7 * 16;
 
-fn probe(renderer: &HeadlessRenderer, source: &str, joint: Option<&[f32; 16]>) -> [[f32; 4]; 5] {
+fn probe(renderer: &HeadlessRenderer, source: &str, joint: Option<&[f32; 16]>) -> [[f32; 4]; 7] {
     let (device, queue) = (&renderer.device, &renderer.queue);
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Material vertex probe"),
@@ -95,6 +95,9 @@ fn the_material_vertex_hook_gets_the_packed_attributes_after_skinning() {
     assert!(Vec3::from_slice(&rigid[2][..3]).abs_diff_eq(expected_rigid, 1e-6));
     assert_eq!(rigid[3], [0.25, 0.5, 0.75, 0.5]);
     assert_eq!(rigid[4], [0.25, 0.75, 0.0, 1.0]);
+    // The tangent turns with the basis, and a mirrored basis changes the sign of w.
+    assert_eq!(rigid[5], [1.0, 0.0, 0.0, -1.0]);
+    assert_eq!(rigid[6], [-1.0, 0.0, 0.0, 1.0]);
 
     // The bone applies a different translation and a quarter-turn about Z.
     let joint = [
@@ -105,5 +108,9 @@ fn the_material_vertex_hook_gets_the_packed_attributes_after_skinning() {
     assert_eq!(skinned[1], [-1.0, 0.0, 0.0, 1.0]);
     let expected_skinned = Vec3::new(-1.0 / 3.0, 0.5, -0.25).normalize();
     assert!(Vec3::from_slice(&skinned[2][..3]).abs_diff_eq(expected_skinned, 1e-6));
-    assert_eq!(skinned[3..], rigid[3..]);
+    assert_eq!(skinned[3..5], rigid[3..5]);
+    // The skin basis turns the tangent a quarter turn about Z, and the model has no effect.
+    assert!(Vec3::from_slice(&skinned[5][..3]).abs_diff_eq(Vec3::Y, 1e-6));
+    assert_eq!(skinned[5][3], -1.0);
+    assert_eq!(skinned[6], skinned[5]);
 }

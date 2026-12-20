@@ -1,17 +1,17 @@
 //! Desktop WESL composition for game materials.
 
-use std::error::Error as _;
+use std::{borrow::Cow, error::Error as _};
 
 use super::{ComposedShader, DepthPass, ShaderSymbols, ShaderUse};
 use phi_render::ShaderError;
 use phi_render::{MaterialShaderLayout, RenderLevel};
 use phi_scene::GameShaderSource;
 use wesl::sourcemap::{BasicSourceMap, SourceMap};
-use wesl::syntax::{Attribute, GlobalDeclaration, TranslationUnit};
+use wesl::syntax::{Attribute, Function, GlobalDeclaration, TranslationUnit};
 
 use super::diagnostics::{syntax_error, ShaderDiagnostics};
 use super::engine_modules::{module_path, ShaderResolver};
-use super::hooks::{GameHook, GameHooks};
+use super::hooks::{GameHook, GameHooks, SKY_SHIM};
 
 fn active_syntax(
     shader: &GameShaderSource,
@@ -65,6 +65,46 @@ fn game_hooks(
     Ok(hooks)
 }
 
+fn functions(syntax: &TranslationUnit) -> impl Iterator<Item = &Function> {
+    syntax
+        .global_declarations
+        .iter()
+        .filter_map(|declaration| match declaration.node() {
+            GlobalDeclaration::Function(function) => Some(function),
+            _ => None,
+        })
+}
+
+/// The game declares `name` with one parameter and a return value, as `fn screen` and
+/// `fn sky` need.
+fn has_entry_function(syntax: &TranslationUnit, name: &str) -> bool {
+    functions(syntax).any(|function| {
+        function.ident.name().as_str() == name
+            && function.parameters.len() == 1
+            && function.return_type.is_some()
+    })
+}
+
+/// A sky shader has `fn sky` and none of the mesh hooks.
+fn check_sky_functions(
+    shader: &GameShaderSource,
+    syntax: &TranslationUnit,
+) -> Result<(), ShaderError> {
+    if !has_entry_function(syntax, "sky") {
+        return Err(ShaderError::at_file(
+            shader.path(),
+            "a sky shader needs fn sky(input: SkyInput) -> vec3<f32>",
+        ));
+    }
+    if functions(syntax).any(|function| GameHook::named(function.ident.name().as_str()).is_some()) {
+        return Err(ShaderError::at_file(
+            shader.path(),
+            "a sky shader has only fn sky",
+        ));
+    }
+    Ok(())
+}
+
 fn declares_bindings(syntax: &TranslationUnit) -> bool {
     syntax.global_declarations.iter().any(|declaration| {
         let GlobalDeclaration::Declaration(variable) = declaration.node() else {
@@ -93,6 +133,7 @@ pub fn compose_game_shader(
     }
     let (skinned, template, shadow_depth) = match use_ {
         ShaderUse::Screen => (false, "screen", false),
+        ShaderUse::Sky => (false, "sky", false),
         ShaderUse::Forward { skinned } | ShaderUse::Pass { skinned } => (skinned, "forward", false),
         ShaderUse::Depth { skinned, pass } => (skinned, "depth", pass == DepthPass::Shadow),
     };
@@ -105,24 +146,34 @@ pub fn compose_game_shader(
     let diagnostics = ShaderDiagnostics::new(shader, &syntax);
     wesl::pass::validate_wesl(&syntax).map_err(|error| diagnostics.source_error(error))?;
     let screen = use_ == ShaderUse::Screen;
-    if screen && !syntax.global_declarations.iter().any(|declaration| matches!(
-        declaration.node(), GlobalDeclaration::Function(f) if f.ident.name().as_str() == "screen" && f.parameters.len() == 1 && f.return_type.is_some()
-    )) {
-        return Err(ShaderError::at_file(shader.path(), "a screen shader needs fn screen(in: ScreenInput) -> vec4<f32>"));
+    let sky = use_ == ShaderUse::Sky;
+    if screen && !has_entry_function(&syntax, "screen") {
+        return Err(ShaderError::at_file(
+            shader.path(),
+            "a screen shader needs fn screen(in: ScreenInput) -> vec4<f32>",
+        ));
     }
-    let mut hooks = if screen {
+    if sky {
+        check_sky_functions(shader, &syntax)?;
+    }
+    let mut hooks = if screen || sky {
         GameHooks::default()
     } else {
         game_hooks(&syntax, &diagnostics, use_)?
     };
     let bindings = declares_bindings(&syntax);
     let mut game = shader.source().to_owned();
-    if bindings && !screen && hooks.is_empty() {
+    if bindings && !screen && !sky && hooks.is_empty() {
         // WESL only links modules reached by a declaration. Keep the parameter schema
         // in the WGSL even when the game uses every default hook.
         hooks.link_default_vertex(&mut game);
     }
-    let resolver = ShaderResolver::new(shader, game, hooks.shim());
+    let shim = if sky {
+        (SKY_SHIM.0, Cow::Borrowed(SKY_SHIM.1))
+    } else {
+        (&["material", "builtin_hooks"][..], hooks.shim())
+    };
+    let resolver = ShaderResolver::new(shader, game, shim);
     let mut compiler = wesl::Compiler::default().with_resolver(resolver);
     compiler.options.features = features;
     // Game and engine files form one shader. Hooks do not need a WESL package export.

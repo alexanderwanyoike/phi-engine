@@ -80,18 +80,20 @@ class Lens2D extends Component {
     if (!lens || lens.target !== 'map' || lens.halfHeight !== 12 || lens.layers !== 'all') {
       throw new Error('The 2D texture camera fields did not reach the script.');
     }
-    for (const field of ['halfHeight', 'clearColor', 'order', 'active', 'layers']) {
+    for (const field of ['halfHeight', 'clear', 'order', 'active', 'layers']) {
       refuses(() => new TextureCamera2D({ target: 'map', [field]: null } as unknown as TextureCamera2DOptions), `TextureCamera2D.${field}`);
     }
     refuses(() => { lens.halfHeight = 0; }, 'TextureCamera2D.halfHeight');
-    refuses(() => { lens.clearColor = new Color(0, Number.NaN, 0); }, 'TextureCamera2D.clearColor');
+    refuses(() => { lens.clear = new Color(0, Number.NaN, 0); }, 'TextureCamera2D.clear');
     lens.target = 'portal-view';
     lens.order = 4;
     lens.active = false;
     lens.halfHeight = 20;
-    lens.clearColor = new Color(0.5, 0.25, 0.125, 1);
-    const clear = lens.clearColor;
-    if (clear !== lens.clearColor || !Object.isFrozen(clear)) {
+    lens.clear = 'sky';
+    if (lens.clear !== 'sky') throw new Error('The 2D camera must keep a sky clear.');
+    lens.clear = new Color(0.5, 0.25, 0.125, 1);
+    const clear = lens.clear;
+    if (clear !== lens.clear || !Object.isFrozen(clear)) {
       throw new Error('The 2D camera must store a frozen colour snapshot.');
     }
     lens.layers = ['minimap'];

@@ -7,7 +7,7 @@ use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     let entity = world.spawn();
@@ -44,7 +44,7 @@ fn the_half_size_scene_draws_a_sprite_and_bloom_at_output_size() {
 fn an_empty_scene_draws_only_the_black_background() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     let mut frame = FrameDesc::extract(&world);
@@ -66,7 +66,7 @@ fn an_empty_scene_draws_only_the_black_background() {
 fn the_bloom_halo_falls_off_at_the_full_output_scale() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         half_height: 8.0,
         ..Default::default()
     });
@@ -90,5 +90,37 @@ fn the_bloom_halo_falls_off_at_the_full_output_scale() {
     assert!(
         u32::from(far) * 10 <= u32::from(near) * 3,
         "the halo is too wide: near {near}, far {far}"
+    );
+}
+
+#[test]
+fn a_2d_camera_that_clears_to_the_sky_draws_the_basic_gradient_behind_the_sprites() {
+    use phi_core::Transform3D;
+    use phi_scene::{CameraClear, Material3D, Mesh3D, MeshShape3D};
+
+    let mut world = World::new();
+    world.insert_resource(Camera2D {
+        clear: CameraClear::Sky,
+        ..Default::default()
+    });
+    let mut renderer = CpuRenderer::new(64, 48).expect("CPU renderer");
+    renderer
+        .render(&FrameDesc::extract(&world), None)
+        .expect("2D frame");
+    let two_d = renderer.rgba().to_vec();
+    // A cube far below the camera, so the frame draws the 3D sky and no mesh shows.
+    let cube = world.spawn();
+    world.insert_component(cube, Transform3D::from_xyz(0.0, -500.0, 0.0));
+    world.insert_component(
+        cube,
+        Mesh3D::new(MeshShape3D::Cube, Material3D::pbr(Color::BLACK, 0.0, 1.0)),
+    );
+    renderer
+        .render(&FrameDesc::extract(&world), None)
+        .expect("3D frame");
+
+    assert!(
+        two_d == renderer.rgba(),
+        "the 2D sky is not the gradient of the 3D sky"
     );
 }

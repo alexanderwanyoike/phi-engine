@@ -46,5 +46,7 @@ declare module "phi-engine/game" {
     emitters: {
       "assets/effects/hit-burst.vfx": "circles" | "diamonds" | "ring";
     };
+    materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

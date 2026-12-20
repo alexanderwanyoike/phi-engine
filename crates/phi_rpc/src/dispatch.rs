@@ -7,9 +7,9 @@ use phi_render::{
 use phi_render_wgpu::RenderError;
 use phi_scene::{
     apply_scene_command, export_scene, load_scene_into_world, snapshot_entities, snapshot_tree,
-    Camera2D, Camera3D, Environment, EnvironmentPatch, PostProcessPatch, PostProcessSettings,
-    ProjectPath, SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs,
-    SpawnMesh3DArgs, SpawnSpotLightArgs, UpdateEntityArgs,
+    Camera2D, Camera3D, EnvironmentPatch, PostProcessPatch, PostProcessSettings, ProjectPath,
+    SceneCommand, SetSpotLightArgs, ShadowMarkerPatch, SpawnEntityArgs, SpawnMesh3DArgs,
+    SpawnSpotLightArgs, UpdateEntityArgs,
 };
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -247,11 +247,7 @@ impl RpcDispatcher {
                     .get_resource::<PostProcessSettings>()
                     .copied()
                     .unwrap_or_default();
-                let environment = app
-                    .world
-                    .get_resource::<Environment>()
-                    .copied()
-                    .unwrap_or_default();
+                let environment = crate::environment_state::EnvironmentState::read(&app.world);
                 Ok(json!({
                     "frame": time.frame,
                     "elapsed_seconds": time.elapsed,
@@ -302,6 +298,16 @@ impl RpcDispatcher {
             "scene.update" => {
                 let upd: UpdateEntityArgs = serde_json::from_value(params)
                     .map_err(|e| format!("invalid update args: {e}"))?;
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(material) = &upd.material {
+                    material
+                        .check(&app.world, upd.id)
+                        .map_err(|error| error.to_string())?;
+                    crate::scene_assets::wait_for_loaded_assets(
+                        &mut app.world,
+                        &material.image_paths(),
+                    )?;
+                }
                 let res = apply_scene_command(&mut app.world, SceneCommand::UpdateEntity(upd))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
@@ -395,6 +401,22 @@ impl RpcDispatcher {
             "render.environment" => {
                 let patch: EnvironmentPatch = serde_json::from_value(object_params(params))
                     .map_err(|e| format!("invalid environment: {e}"))?;
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let paths: Vec<_> = patch
+                        .sky
+                        .iter()
+                        .flat_map(|sky| sky.asset_paths())
+                        .chain(
+                            patch
+                                .sky_light_file
+                                .iter()
+                                .flatten()
+                                .flat_map(|file| file.asset_paths()),
+                        )
+                        .collect();
+                    crate::scene_assets::wait_for_loaded_assets(&mut app.world, &paths)?;
+                }
                 let res = apply_scene_command(&mut app.world, SceneCommand::SetEnvironment(patch))
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())

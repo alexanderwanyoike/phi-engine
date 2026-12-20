@@ -21,7 +21,7 @@ fn camera(target: &str) -> Value {
     json!({
         "name": "Map camera",
         "transform2d": {"position":[2,3], "rotation":0,"scale":[1,1],"z":0},
-        "texture_camera2d": {"target":target,"order":-2,"half_height":4.0,"clear_color":{"r":0.1,"g":0.2,"b":0.3,"a":1.0},"layers":["icons"]}
+        "texture_camera2d": {"target":target,"order":-2,"half_height":4.0,"clear_color":{"r":0.5,"g":0.25,"b":0.125,"a":1.0},"layers":["icons"]}
     })
 }
 
@@ -50,12 +50,15 @@ fn scene_and_prefab_2d_texture_cameras_keep_their_named_fields() {
         assert_eq!(camera["active"], true);
         assert_eq!(camera["half_height"], 4.0);
         assert_eq!(camera["layers"], json!(["icons"]));
-        assert!((camera["clear_color"]["g"].as_f64().unwrap() - 0.2).abs() < 0.0001);
+        assert_eq!(
+            camera["clear"],
+            json!({"color": {"r": 0.5, "g": 0.25, "b": 0.125, "a": 1.0}})
+        );
     }
     assert_eq!(cameras[2]["half_height"], 12.0);
     assert_eq!(
-        cameras[2]["clear_color"],
-        serde_json::to_value(phi_scene::Camera2D::default().clear_color).unwrap()
+        cameras[2]["clear"],
+        serde_json::to_value(phi_scene::Camera2D::default().clear).unwrap()
     );
     assert!(cameras[2].get("layers").is_none());
 }

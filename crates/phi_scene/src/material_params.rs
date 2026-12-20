@@ -1,7 +1,11 @@
 use std::collections::BTreeMap;
 
+use phi_asset::AssetServer;
+use phi_core::World;
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
+
+use crate::{RenderTextures, SceneError, TextureFileLink, TextureLink};
 
 /// Named values supplied by a material file or one mesh.
 pub type MaterialParams<T> = BTreeMap<String, MaterialParamValue<T>>;
@@ -36,4 +40,23 @@ impl<T> MaterialParamValue<T> {
             Self::Texture(value) => MaterialParamValue::Texture(convert(value)?),
         })
     }
+}
+
+/// Gives the file form of live values in the same world.
+pub(crate) fn params_to_file(
+    world: &World,
+    params: &MaterialParams<TextureLink>,
+) -> Result<MaterialParams<TextureFileLink>, SceneError> {
+    let server = world.get_resource::<AssetServer>();
+    let empty = RenderTextures::default();
+    let textures = world.get_resource::<RenderTextures>().unwrap_or(&empty);
+    params
+        .iter()
+        .map(|(name, value)| {
+            let value = value
+                .clone()
+                .try_map_texture(|link| TextureFileLink::from_runtime(link, server, textures))?;
+            Ok((name.clone(), value))
+        })
+        .collect()
 }

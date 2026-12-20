@@ -19,6 +19,7 @@ class PortalView extends Component {
     surface.emissiveStrength = 1;
     surface.emissiveTexture = { renderTexture: 'feed' };
     surface.textureMapping = 'screen';
+    surface.unlit = true;
   }
 
   override onUpdate(): void {

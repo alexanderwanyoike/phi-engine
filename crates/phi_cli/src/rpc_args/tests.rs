@@ -105,6 +105,67 @@ fn the_fog_command_changes_the_fog_density() {
 }
 
 #[test]
+fn the_sky_command_sets_the_gradient_or_a_sky_material() {
+    let sky = "assets/materials/space-sky.mat";
+    for (args, params) in [
+        (vec!["gradient"], json!({ "sky": "gradient" })),
+        (vec![sky], json!({ "sky": { "material": sky } })),
+        (
+            vec![sky, "--params", r#"{"starDensity": 1.4}"#],
+            json!({ "sky": { "material": sky, "params": { "starDensity": 1.4 } } }),
+        ),
+    ] {
+        assert_eq!(
+            rpc_command("sky", &args).ok(),
+            Some(("render.environment", params)),
+            "{args:?}"
+        );
+    }
+    for args in [
+        vec![],
+        vec!["gradient", "--params", "{}"],
+        vec![sky, "--params"],
+        vec![sky, "--params", "[1]"],
+        vec![sky, "--params", "{", "extra"],
+        vec![sky, "--tint", "{}"],
+    ] {
+        assert!(rpc_command("sky", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"sky"));
+}
+
+#[test]
+fn the_sky_light_command_sets_or_removes_the_sky_light_file() {
+    let diffuse = "assets/sky/storm-diffuse.ktx2";
+    let specular = "assets/sky/storm-specular.ktx2";
+    for (args, params) in [
+        (
+            vec![diffuse, specular],
+            json!({ "sky_light_file": { "diffuse": diffuse, "specular": specular } }),
+        ),
+        (vec!["none"], json!({ "sky_light_file": null })),
+    ] {
+        assert_eq!(
+            rpc_command("sky-light", &args).ok(),
+            Some(("render.environment", params)),
+            "{args:?}"
+        );
+    }
+    for args in [
+        vec![],
+        vec![diffuse],
+        vec![diffuse, specular, "extra"],
+        vec!["none", "extra"],
+        vec![diffuse, "none"],
+        vec!["--diffuse", specular],
+        vec![diffuse, "--specular"],
+    ] {
+        assert!(rpc_command("sky-light", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"sky-light"));
+}
+
+#[test]
 fn the_window_mode_command_changes_the_window_mode() {
     for mode in ["windowed", "borderless", "fullscreen"] {
         assert_eq!(
@@ -172,4 +233,27 @@ fn a_mistyped_particles_command_gets_a_hint() {
             "{typed}: {error}"
         );
     }
+}
+
+#[test]
+fn the_mesh_material_command_sends_a_material_patch_to_scene_update() {
+    let patch = r#"{"unlit": true, "normal_texture": null}"#;
+    assert_eq!(
+        rpc_command("mesh-material", &["42", patch]).ok(),
+        Some((
+            "scene.update",
+            json!({ "id": 42, "material": { "unlit": true, "normal_texture": null } })
+        ))
+    );
+    for args in [
+        vec![],
+        vec!["42"],
+        vec!["box", "{}"],
+        vec!["42", "[1]"],
+        vec!["42", "{"],
+        vec!["42", "{}", "extra"],
+    ] {
+        assert!(rpc_command("mesh-material", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"mesh-material"));
 }

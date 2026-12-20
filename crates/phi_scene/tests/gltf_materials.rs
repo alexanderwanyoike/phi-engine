@@ -3,7 +3,7 @@ mod gltf_fixture;
 mod vertex_colors;
 
 use phi_asset::{AssetServer, LoadState, MemoryReader};
-use phi_scene::{AlphaMode, GltfLoader, MaterialFile};
+use phi_scene::{inspect_gltf, AlphaMode, GltfLoader, MaterialFile};
 use serde_json::json;
 
 const FILE: &str = "assets/models/material.glb";
@@ -139,7 +139,7 @@ fn a_normal_map_quad_gets_tangents_and_texture_samplers() {
     let tangents = mesh.tangents.as_ref().unwrap();
     assert_eq!(tangents.len(), mesh.positions.len());
     for tangent in tangents {
-        assert_eq!(*tangent, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(*tangent, [1.0, 0.0, 0.0, -1.0]);
     }
 
     let images = server.assets::<Image>();
@@ -217,7 +217,7 @@ fn version_fourteen_materials_get_opaque_defaults() {
         "entities": [{"mesh3d": {"shape": "cube", "material": value, "visible": true}}]
     }))
     .unwrap();
-    assert_eq!(scene.version, 21);
+    assert_eq!(scene.version, 22);
     let material = &scene.entities[0]
         .as_entity()
         .unwrap()
@@ -278,4 +278,187 @@ fn scene_and_wire_materials_refuse_negative_cutoffs_but_accept_values_above_one(
             .alpha_cutoff,
         2.0
     );
+}
+
+#[test]
+fn a_khr_materials_unlit_material_loads_as_unlit_with_no_warning() {
+    let (mut root, bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
+    root["extensionsUsed"] = json!(["KHR_materials_unlit"]);
+    root["materials"] = json!([
+        {"extensions": {"KHR_materials_unlit": {}}},
+        {}
+    ]);
+    root["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let unlit = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let lit = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    assert!(materials.get(unlit).unwrap().unlit);
+    assert!(!materials.get(lit).unwrap().unlit);
+}
+
+#[test]
+fn metal_rough_and_occlusion_maps_load_from_uv_set_0_with_the_strength() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([
+        {
+            "pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}},
+            "occlusionTexture": {"index": 1, "strength": 0.4}
+        },
+        {
+            "pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0, "texCoord": 1}},
+            "occlusionTexture": {"index": 1, "texCoord": 1}
+        }
+    ]);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert_eq!(
+        report.warnings,
+        [
+            "Material1 metallic and roughness texture uses texture coordinates 1; only set 0 is supported.",
+            "Material1 occlusion texture uses texture coordinates 1; only set 0 is supported.",
+        ]
+    );
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let mapped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let skipped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    let path = |link: Option<&phi_scene::TextureFileLink>| {
+        link.and_then(phi_scene::TextureFileLink::image_path)
+            .map(ToString::to_string)
+    };
+    let mapped = materials.get(mapped).unwrap();
+    assert_eq!(
+        path(mapped.metallic_roughness_texture.as_ref()),
+        Some(format!("{FILE}#Texture0"))
+    );
+    assert_eq!(
+        path(mapped.occlusion_texture.as_ref()),
+        Some(format!("{FILE}#Texture1"))
+    );
+    assert_eq!(mapped.occlusion_strength, 0.4);
+    let skipped = materials.get(skipped).unwrap();
+    assert_eq!(skipped.metallic_roughness_texture, None);
+    assert_eq!(skipped.occlusion_texture, None);
+    assert_eq!(skipped.occlusion_strength, 1.0);
+}
+
+#[test]
+fn a_gltf_occlusion_strength_above_1_reports_the_material_path() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([{"occlusionTexture": {"index": 1, "strength": 1.5}}]);
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let path = format!("{FILE}#Material0");
+    let handle = server.load::<MaterialFile>(&path).unwrap();
+    server.poll();
+    let state = server.handle_state(handle);
+    assert!(
+        matches!(
+            &state,
+            Some(LoadState::Failed(phi_asset::AssetError::Parse { path: failed, cause, .. }))
+                if *failed == path && cause.contains(
+                    "occlusionTexture.strength: needs a number from 0 to 1, such as 1. It is 1.5"
+                )
+        ),
+        "{state:?}"
+    );
+}
+
+fn load_primitive(root: serde_json::Value, bin: Vec<u8>) -> phi_scene::Mesh {
+    use phi_scene::Mesh;
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let handle = server
+        .load::<Mesh>(&format!("{FILE}#Mesh0/Primitive0"))
+        .unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    Mesh::clone(server.assets::<Mesh>().get(handle).unwrap())
+}
+
+#[test]
+fn a_primitive_with_uv0_and_no_normal_map_gets_tangents_at_load() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([{}]);
+    let mesh = load_primitive(root, bin);
+    assert_eq!(
+        mesh.tangents,
+        Some(vec![[1.0, 0.0, 0.0, -1.0]; mesh.positions.len()])
+    );
+}
+
+#[test]
+fn a_normal_map_on_a_primitive_with_no_uv0_loads_with_no_tangents() {
+    let (mut root, bin) = normal_map_quad();
+    root["meshes"][0]["primitives"][0]["attributes"]
+        .as_object_mut()
+        .unwrap()
+        .remove("TEXCOORD_0");
+    let mesh = load_primitive(root, bin);
+    assert_eq!(mesh.uv0, None);
+    assert_eq!(mesh.tangents, None);
+}
+
+#[test]
+fn a_normal_map_loads_from_uv_set_0_with_its_scale() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([
+        {"normalTexture": {"index": 0, "scale": -0.5}},
+        {"normalTexture": {"index": 0, "texCoord": 1, "scale": 2.0}}
+    ]);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert_eq!(
+        report.warnings,
+        ["Material1 normal texture uses texture coordinates 1; only set 0 is supported."]
+    );
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let mapped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let skipped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    let mapped = materials.get(mapped).unwrap();
+    assert_eq!(
+        mapped
+            .normal_texture
+            .as_ref()
+            .and_then(phi_scene::TextureFileLink::image_path)
+            .map(ToString::to_string),
+        Some(format!("{FILE}#Texture0"))
+    );
+    assert_eq!(mapped.normal_scale, -0.5);
+    let skipped = materials.get(skipped).unwrap();
+    assert_eq!(skipped.normal_texture, None);
+    assert_eq!(skipped.normal_scale, 1.0);
 }

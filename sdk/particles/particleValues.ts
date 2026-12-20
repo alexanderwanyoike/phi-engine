@@ -1,6 +1,7 @@
 import { Color } from '../math/Color';
 import { Vector3 } from '../math/Vector3';
 import { describeOption } from '../runtime/describeOption';
+import { isFiniteF32 } from '../runtime/isFiniteF32';
 
 /** Reads one value of a call and gives it in the form of an effect file. */
 export type ValueReader = (value: unknown, field: string, call: string) => unknown;
@@ -18,7 +19,7 @@ export function article(word: string): string {
 }
 
 export function isF32(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && Number.isFinite(Math.fround(value));
+  return typeof value === 'number' && isFiniteF32(value);
 }
 
 function limitText({ min, above, max }: NumberLimits): string {

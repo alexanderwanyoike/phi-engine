@@ -23,7 +23,8 @@ use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
     ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
-    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision,
+    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision, SkyFile,
+    SkyLightFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -132,6 +133,13 @@ impl SceneDocument {
                 .iter()
                 .flatten()
                 .map(|path| path.asset_path().clone()),
+        );
+        paths.extend(self.environment.sky.iter().flat_map(SkyFile::asset_paths));
+        paths.extend(
+            self.environment
+                .sky_light_file
+                .iter()
+                .flat_map(SkyLightFile::asset_paths),
         );
         for (_, node) in self.nodes() {
             match node {
@@ -277,6 +285,11 @@ impl SceneDocument {
         let meshes = PreparedMeshes::new(world, paths)?;
         meshes.check_materials(world, self.mesh_files(&prefabs))?;
         crate::ScreenEffects::resolve(world, &self.environment.screen_effects)?;
+        let sky = crate::Sky::resolve(
+            self.environment.sky.as_ref(),
+            self.environment.sky_light_file.as_ref(),
+            world,
+        )?;
         let models = PreparedModels::new(
             world,
             SceneNode::model_instances(&self.entities)
@@ -290,6 +303,7 @@ impl SceneDocument {
             PreparedAttachments::for_scene(&self.entities, &models).map_err(SceneError::from)?;
         Ok(PreparedScene {
             doc: self,
+            sky,
             textures,
             view_layers,
             prefabs,
@@ -305,9 +319,9 @@ impl SceneDocument {
     fn mesh_files<'a>(
         &'a self,
         prefabs: &'a [PreparedPrefab],
-    ) -> impl Iterator<Item = &'a crate::MeshFile> {
+    ) -> impl Iterator<Item = (String, &'a crate::MeshFile)> {
         self.nodes()
-            .filter_map(|(_, node)| node.as_entity()?.mesh3d.as_ref())
+            .filter_map(|(path, node)| Some((path, node.as_entity()?.mesh3d.as_ref()?)))
             .chain(prefabs.iter().flat_map(PreparedPrefab::mesh_files))
     }
 }
@@ -315,6 +329,7 @@ impl SceneDocument {
 /// A scene and the prefab library that passed its placement checks.
 pub struct PreparedScene<'a> {
     doc: &'a SceneDocument,
+    sky: crate::Sky,
     textures: crate::RenderTextures,
     view_layers: crate::ViewLayerNames,
     prefabs: Vec<PreparedPrefab>,
@@ -342,8 +357,10 @@ impl PreparedScene<'_> {
         self.meshes
             .check_materials(world, self.doc.mesh_files(&self.prefabs))?;
         self.models.check_target(world)?;
+        self.sky.check(world)?;
         let effects = crate::ScreenEffects::resolve(world, &self.doc.environment.screen_effects)?;
         world.insert_resource(effects);
+        world.insert_resource(self.sky);
         Ok(load_prepared_scene(
             world,
             self.doc,

@@ -114,7 +114,7 @@ fn scripts_read_and_change_texture_cameras_and_layers_and_spawn_new_ones() {
             order: 4,
             active: false,
             half_height: 20.0,
-            clear_color: Color::rgba(0.5, 0.25, 0.125, 1.0),
+            clear: CameraClear::Color(Color::rgba(0.5, 0.25, 0.125, 1.0)),
             layers: mask(&["minimap"]),
         }
     );

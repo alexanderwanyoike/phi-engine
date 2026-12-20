@@ -47,7 +47,7 @@ fn frame_from_sheet(width: u32, pixels: &[u8]) -> FrameDesc {
     load_scene_into_world(&mut app.world, &scene).unwrap();
     app.world.insert_resource(Camera2D {
         half_height: 2.0,
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     app.world.insert_resource(PostProcessSettings {

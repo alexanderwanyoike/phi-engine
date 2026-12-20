@@ -10,9 +10,10 @@ use phi_scene::{
 use phi_ui::{UiDrawList, UiFonts, UiLayout, UiViewport};
 
 use crate::{
-    draw_order_2d, skin_extract::append_skin, Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats,
-    FrameStatsOverlay, GraphicsSettings, MeshInstanceDesc, ParticleFrame, PointLightDesc,
-    RenderAssets, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
+    draw_order_2d, normal_map_warnings::warn_normal_maps_without_uv0, skin_extract::append_skin,
+    Camera2DDesc, Camera3DDesc, FrameDesc, FrameStats, FrameStatsOverlay, GraphicsSettings,
+    MeshInstanceDesc, ParticleFrame, PointLightDesc, RenderAssets, SpotCone, SpotLightDesc,
+    SpriteDesc, SunDesc, UiFrameDesc,
 };
 
 type TransformLookup<T> = fn(&World, Entity) -> Option<T>;
@@ -63,10 +64,14 @@ impl FrameDesc {
                 .get_resource::<phi_scene::ScreenEffects>()
                 .map(|effects| effects.files.clone())
                 .unwrap_or_default(),
+            sky: world
+                .get_resource::<phi_scene::Sky>()
+                .cloned()
+                .unwrap_or_default(),
             camera_2d: Camera2DDesc {
                 position: camera_2d.position,
                 half_height: camera_2d.half_height,
-                clear_color: camera_2d.clear_color,
+                clear: camera_2d.clear,
                 layer_mask: camera_2d.layers,
             },
             camera_3d,
@@ -398,6 +403,7 @@ pub(crate) fn extract_frame(world: &mut World, extract: fn(&World) -> FrameDesc)
     // The frame takes the draws, so that the instances are not copied each frame.
     let draws = world.remove_resource::<ParticleDraws>();
     let mut frame = extract(world);
+    warn_normal_maps_without_uv0(world, &frame);
     if let Some(draws) = draws {
         frame.particles =
             std::mem::take(&mut frame.particles).with_draws(world, draws, &frame.camera_3d);

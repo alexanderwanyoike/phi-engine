@@ -119,3 +119,50 @@ fn an_rpc_method_without_a_schema_cannot_pass_validation() {
         error.message
     );
 }
+
+#[test]
+fn the_update_tool_takes_a_material_patch_and_refuses_a_bad_one() {
+    let mut app = App::new();
+    let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let list = mcp
+        .handle_message(
+            &mut app,
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+        )
+        .unwrap();
+    let tool = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "scene_update_entity")
+        .unwrap();
+    let material = &tool["inputSchema"]["properties"]["material"]["properties"];
+    for field in [
+        "unlit",
+        "normal_scale",
+        "occlusion_strength",
+        "texture_mapping",
+        "base_color_texture",
+        "emissive_texture",
+        "metallic_roughness_texture",
+        "occlusion_texture",
+        "normal_texture",
+    ] {
+        assert!(material.get(field).is_some(), "{field}: {material}");
+    }
+
+    for patch in [
+        json!({"texture_mapping": "sphere"}),
+        json!({"normal_texture": 3}),
+        json!({"base_color_texture": {"render_texture": "view", "size": 2}}),
+        json!({"tint": [1, 0, 0, 1]}),
+    ] {
+        let response = call(
+            &mut mcp,
+            &mut app,
+            "scene_update_entity",
+            json!({"id": 1, "material": patch}),
+        );
+        assert_eq!(response["error"]["code"], -32602, "{patch}: {response}");
+    }
+}

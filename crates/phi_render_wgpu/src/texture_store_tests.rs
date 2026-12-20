@@ -199,3 +199,36 @@ fn the_texture_store_uploads_only_mips_that_fit_the_requested_device_limits() {
     device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     assert_eq!(rx.recv().unwrap().unwrap(), [37; 16]);
 }
+
+#[test]
+fn one_packed_image_in_the_metal_rough_and_occlusion_slots_uploads_one_time() {
+    use phi_core::Mat4;
+    use phi_render::MeshInstanceDesc;
+    use phi_scene::{Material3D, MeshShape3D, MeshSource3D, TextureLink};
+
+    let (mut frame, handle) = image_frame(&[200; 16]);
+    frame.meshes.push(MeshInstanceDesc {
+        entity: None,
+        mesh: MeshSource3D::Shape(MeshShape3D::Cube),
+        transform: Mat4::IDENTITY,
+        material: Material3D {
+            metallic_roughness_texture: Some(TextureLink::Image(handle)),
+            occlusion_texture: Some(TextureLink::Image(handle)),
+            ..Material3D::default()
+        },
+        not_shadow_caster: false,
+        not_shadow_receiver: false,
+        skin: None,
+        layer_bit: 1,
+    });
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut renderer = HeadlessRenderer::new_with_level(16, 16, Some(level)).unwrap();
+        renderer.render_to_rgba8(&frame, None).unwrap();
+        let textures = renderer.pipeline.textures();
+        assert_eq!(textures.len(), 1, "{level:?}");
+        assert!(
+            textures.get(handle, ImageColorSpace::Linear).is_some(),
+            "{level:?}"
+        );
+    }
+}

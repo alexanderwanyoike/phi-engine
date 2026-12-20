@@ -1,0 +1,8 @@
+{
+  "kind": "sky",
+  "shader": "assets/shaders/dusk-sky.wesl",
+  "params": {
+    "farHills": [0.16, 0.05, 0.2, 1.0],
+    "nearHills": [0.05, 0.015, 0.08, 1.0]
+  }
+}

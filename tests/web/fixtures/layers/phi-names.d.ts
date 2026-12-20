@@ -34,5 +34,7 @@ declare module "phi-engine/game" {
       "assets/models/block.glb": "Block" | "Hips" | "HipsBlock" | "LegLeft" | "LegLeftBlock" | "LegRight" | "LegRightBlock" | "Spine" | "Torso" | "Head" | "HeadBlock" | "ArmLeft" | "ArmLeftBlock" | "ArmRight" | "ArmRightBlock";
     };
     emitters: Record<never, never>;
+    materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

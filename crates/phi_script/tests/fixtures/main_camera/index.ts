@@ -1,5 +1,7 @@
 import { Vector3 } from 'phi-engine/math';
-import { Camera, type Camera2DOptions, type Camera3DOptions, type ViewLayerName } from 'phi-engine/render';
+import { Camera, type Camera2DOptions, type Camera3DOptions, type CameraClear, type ViewLayerName } from 'phi-engine/render';
+
+const colour = (clear: CameraClear) => (clear === 'sky' ? null : clear);
 import { Component, registerComponents } from 'phi-engine/scene';
 
 class MainCameraProbe extends Component {
@@ -9,7 +11,7 @@ class MainCameraProbe extends Component {
     const old2d = Camera.main2D;
     const old3d = Camera.main3D;
     if (!old2d || !old3d || old2d.position.x !== 2 || old2d.position.y !== 3 ||
-        old2d.halfHeight !== 12 || old2d.clearColor.r !== 0.5 ||
+        old2d.halfHeight !== 12 || colour(old2d.clear)?.r !== 0.5 ||
         old2d.layers === 'all' || old2d.layers.join(',') !== 'portal' ||
         old3d.position.x !== 1 || old3d.target.z !== -2 || old3d.up.y !== 1 ||
         old3d.fovDegrees !== 50 || old3d.far !== 200 || old3d.near < 0.09 ||
@@ -60,7 +62,7 @@ class MainCameraProbe extends Component {
   override onUpdate(): void {
     this.updates += 1;
     if (this.updates === 2) {
-      if (Camera.main3D.up.z !== 1 || Camera.main2D.clearColor.g !== 0.5) {
+      if (Camera.main3D.up.z !== 1 || colour(Camera.main2D.clear)?.g !== 0.5) {
         throw new Error('The camera getters must read the current world state.');
       }
       Camera.set2D(6, 7, { halfHeight: 9 });

@@ -19,6 +19,16 @@ pub enum ViewCamera {
     ThreeD(TextureView3D),
 }
 
+impl ViewCamera {
+    /// The clear of the view, the sky or a colour.
+    pub fn clear(&self) -> CameraClear {
+        match self {
+            Self::TwoD(camera) => camera.clear,
+            Self::ThreeD(camera) => camera.clear,
+        }
+    }
+}
+
 /// The perspective and clear settings of a 3D texture view.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextureView3D {

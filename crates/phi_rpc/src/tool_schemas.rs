@@ -121,7 +121,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_update_entity",
             "rpcMethod": "scene.update",
-            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
+            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, HDR emissive glow, or the material of its 3D mesh.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -137,7 +137,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
-                    "visible": { "type": "boolean" }
+                    "visible": { "type": "boolean" },
+                    "material": material_patch_schema()
                 }
             }
         },
@@ -218,7 +219,9 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "sky_ambient": color_schema("The ambient light from above."),
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
-                    "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." }
+                    "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." },
+                    "sky": sky_schema(),
+                    "sky_light_file": sky_light_file_schema()
                 },
                 "additionalProperties": false
             }
@@ -375,6 +378,70 @@ fn spot_light_schema() -> Value {
             "shadows": {"type": "boolean", "description": "Cast shadows on Full and Standard; defaults to false."},
             "shadow_depth_bias": {"type": "number", "description": "Offset toward the spot light; defaults to 0.02."},
             "shadow_normal_bias": {"type": "number", "description": "Offset in texel diagonals along the normal; defaults to 1.8."}
+        },
+        "additionalProperties": false
+    })
+}
+
+fn sky_schema() -> Value {
+    json!({
+        "description": "\"gradient\" draws the sky colours. A sky material file with \"kind\": \"sky\" and its params draws the sky of the game. The call waits until the file loads.",
+        "oneOf": [
+            { "const": "gradient" },
+            {
+                "type": "object",
+                "properties": {
+                    "material": { "type": "string", "description": "The path of the .mat file, for example assets/materials/space-sky.mat." },
+                    "params": { "type": "object", "description": "Values for the params of the material. A missing param keeps the value of the file." }
+                },
+                "required": ["material"],
+                "additionalProperties": false
+            }
+        ]
+    })
+}
+
+fn sky_light_file_schema() -> Value {
+    let cube = |what: &str| json!({ "type": "string", "description": format!("The path of the {what} cube, a .ktx2 file of the glTF IBL Sampler with R16G16B16A16_SFLOAT texels.") });
+    json!({
+        "description": "The prefiltered cubes of the sky light, in place of the cubes of the sky. The call waits until both files load. null removes the file.",
+        "type": ["object", "null"],
+        "properties": {
+            "diffuse": cube("Lambertian (diffuse)"),
+            "specular": cube("GGX (specular)")
+        },
+        "required": ["diffuse", "specular"],
+        "additionalProperties": false
+    })
+}
+
+fn material_patch_schema() -> Value {
+    let link = json!({
+        "description": "An image path, such as assets/images/bumps.png, or { \"render_texture\": \"<name>\" }. null removes the link. The call waits until a new image loads.",
+        "oneOf": [
+            { "type": "null" },
+            { "type": "string" },
+            {
+                "type": "object",
+                "required": ["render_texture"],
+                "properties": { "render_texture": { "type": "string" } },
+                "additionalProperties": false
+            }
+        ]
+    });
+    json!({
+        "type": "object",
+        "description": "Changes the material of the 3D mesh of the entity. A missing value keeps its setting.",
+        "properties": {
+            "unlit": { "type": "boolean", "description": "True shows the base colour plus the emissive colour, with no light or shadow." },
+            "normal_scale": { "type": "number", "description": "Multiplies x and y of each normal map normal. A finite number, such as 1." },
+            "occlusion_strength": { "type": "number", "description": "How much the occlusion map darkens, from 0 to 1." },
+            "texture_mapping": { "type": "string", "enum": ["mesh", "screen"], "description": "screen samples the maps at the screen position of each pixel, as a portal disk does." },
+            "base_color_texture": link,
+            "emissive_texture": link,
+            "metallic_roughness_texture": link,
+            "occlusion_texture": link,
+            "normal_texture": link
         },
         "additionalProperties": false
     })

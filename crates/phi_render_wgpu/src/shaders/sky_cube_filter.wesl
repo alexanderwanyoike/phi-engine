@@ -11,14 +11,7 @@ struct Face {
     samples: u32,
     padding: vec2<u32>,
 };
-struct Sky {
-    zenith: vec4<f32>,
-    horizon: vec4<f32>,
-    glow: vec4<f32>,
-    scale: vec4<f32>,
-};
 @group(0) @binding(0) var<uniform> face: Face;
-@group(1) @binding(0) var<uniform> sky: Sky;
 @group(2) @binding(0) var source_cube: texture_cube<f32>;
 @group(2) @binding(1) var source_sampler: sampler;
 
@@ -39,15 +32,6 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOut {
 fn direction(uv: vec2<f32>) -> vec3<f32> {
     let p = uv * 2.0 - 1.0;
     return normalize(face.direction.xyz + face.right.xyz * p.x + face.down.xyz * p.y);
-}
-
-@fragment
-fn fs_sky(in: VertexOut) -> @location(0) vec4<f32> {
-    let d = direction(in.uv);
-    let height = clamp(d.y, 0.0, 1.0);
-    let glow = exp(-abs(d.y) * 7.5);
-    let color = mix(sky.horizon.rgb, sky.zenith.rgb, pow(height, 0.65)) + sky.glow.rgb * glow;
-    return vec4<f32>(max(color, vec3<f32>(0.0)) / sky.scale.x, 1.0);
 }
 
 fn hammersley(i: u32, n: u32) -> vec2<f32> {

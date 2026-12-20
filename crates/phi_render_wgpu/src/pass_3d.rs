@@ -1,16 +1,17 @@
 use crate::mesh_store::MeshStore;
 use bytemuck::{Pod, Zeroable};
 use phi_render::{
-    FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc, MAX_FRAME_LIGHTS,
+    Camera2DDesc, FrameDesc, LightList, RenderLevel, SkinningWarnings, ViewCamera, ViewDesc,
+    MAX_FRAME_LIGHTS,
 };
 
 use crate::ambient_occlusion::AoPass;
 use crate::frame_textures::FrameTextures;
 use crate::lighting_bindings::LightingBindings;
-use crate::material_bindings::MaterialBindings;
-use crate::sampled_pipeline::SampledPipeline;
+use crate::material_bindings::{MaterialBindings, MAP_COUNT};
 use crate::shadow_pass::ShadowPass;
-use crate::sky_light::SkyLight;
+use crate::sky_light::{FileSkyLight, SkyLight};
+use crate::sky_pass::{SkyDepth, SkyPass, SkyViewTarget};
 use crate::{ImageColorSpace, RenderError};
 use phi_core::Entity;
 use phi_render::Msaa;
@@ -36,14 +37,6 @@ use crate::mesh_draw::{MeshBatches, MeshViewFilter};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct SkyUniform {
-    zenith: [f32; 4],
-    horizon: [f32; 4],
-    horizon_glow: [f32; 4],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
 struct Scene3DUniform {
     view_proj: [[f32; 4]; 4],
     camera_pos: [f32; 4],
@@ -60,8 +53,7 @@ struct Scene3DUniform {
 
 /// Forward PBR pass for both GPU levels.
 pub struct Pass3D {
-    sky_buf: wgpu::Buffer,
-    sky_bg: wgpu::BindGroup,
+    sky: SkyPass,
     pipelines: ForwardPipelines,
     texture_pipelines: Option<ForwardPipelines>,
     #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -100,7 +92,6 @@ mod vertex_texture_copies;
 mod view_resources;
 
 struct ForwardPipelines {
-    sky: SampledPipeline,
     pbr: forward_mesh::MeshForwardPipelines,
 }
 
@@ -121,7 +112,7 @@ struct ViewDraw<'a> {
     lighting: &'a wgpu::BindGroup,
     forward: Option<&'a wgpu::BindGroup>,
     samples: Msaa,
-    sky: bool,
+    sky: Option<SkyViewTarget>,
     texture: bool,
 }
 
@@ -142,11 +133,55 @@ impl Pass3D {
     }
 
     pub(crate) fn retain_texture_views(&mut self, views: &[ViewDesc]) {
-        self.views.retain(|entity, _| {
+        let live = |entity: Entity| {
             views
                 .iter()
-                .any(|view| view.entity == *entity && matches!(view.camera, ViewCamera::ThreeD(_)))
+                .any(|view| view.entity == entity && matches!(view.camera, ViewCamera::ThreeD(_)))
+        };
+        self.views.retain(|entity, _| live(*entity));
+        self.sky.retain_views(|entity| {
+            views
+                .iter()
+                .any(|view| view.entity == entity && view.camera.clear() == CameraClear::Sky)
         });
+    }
+
+    /// Writes the sky of the main views and prepares the game sky. Call it before `prepare`
+    /// and before a 2D view draws its sky.
+    pub(crate) fn prepare_sky(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &FrameDesc,
+        size: (u32, u32),
+        textures: &mut FrameTextures<'_>,
+    ) {
+        let aspect = size.0 as f32 / size.1 as f32;
+        self.sky.prepare(device, queue, frame, aspect, textures);
+    }
+
+    /// Writes the sky of a 2D texture view that clears to the sky.
+    pub(crate) fn prepare_sky_2d(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        entity: Entity,
+        camera: (&Camera2DDesc, f32),
+        frame: &FrameDesc,
+    ) {
+        self.sky
+            .prepare_view_2d(device, queue, entity, camera, frame);
+    }
+
+    /// Draws the sky of a 2D view.
+    pub(crate) fn draw_sky_2d(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pass: (Msaa, SkyDepth),
+        target: SkyViewTarget,
+        forward: Option<&wgpu::BindGroup>,
+    ) {
+        self.sky.draw(rpass, pass, target, forward);
     }
 
     pub(crate) fn prepare(
@@ -164,16 +199,6 @@ impl Pass3D {
         let cam = &frame.camera_3d;
         let sun = &frame.sun;
         let environment = &frame.environment;
-
-        queue.write_buffer(
-            &self.sky_buf,
-            0,
-            bytemuck::bytes_of(&SkyUniform {
-                zenith: environment.sky_zenith.to_array(),
-                horizon: environment.sky_horizon.to_array(),
-                horizon_glow: environment.sky_horizon_glow.to_array(),
-            }),
-        );
 
         let projection = cam.projection(aspect);
         let view = projection.view;
@@ -201,7 +226,17 @@ impl Pass3D {
             ground_ambient: environment.ground_ambient.to_array(),
             fog_color: environment.fog_color.to_array(),
             fog_params: [environment.fog_density, 0.0, 0.0, 0.0],
-            sky_light: self.sky_light.prepare(queue, environment),
+            sky_light: self.sky_light.prepare(
+                device,
+                queue,
+                environment,
+                sun,
+                self.sky.light(),
+                frame.sky.light_file.as_ref().map(|file| FileSkyLight {
+                    file,
+                    cubes: &frame.assets.cube_maps,
+                }),
+            ),
             view_size_time: [size.0 as f32, size.1 as f32, frame.time, 0.0],
         };
         let bounds = crate::frustum::Bounds::for_frame(frame, |mesh| {
@@ -252,7 +287,8 @@ impl Pass3D {
                 continue;
             };
             let (width, height) = textures.targets.get(view.target)?.size();
-            let projection = match camera.projection(width as f32 / height as f32) {
+            let aspect = width as f32 / height as f32;
+            let projection = match camera.projection(aspect) {
                 Ok(projection) => projection,
                 Err(error) => {
                     textures.feedback.report_skip(
@@ -264,6 +300,10 @@ impl Pass3D {
                     continue;
                 }
             };
+            if camera.clear == CameraClear::Sky {
+                self.sky
+                    .prepare_view(device, queue, view.entity, (&camera.camera, aspect), frame);
+            }
             let batches = MeshBatches::prepare(
                 frame,
                 &self.meshes,
@@ -355,22 +395,18 @@ impl Pass3D {
         let materials = forward;
         for (material, pass) in materials.clone() {
             let maps = if pass.is_some() {
-                [None; 2]
+                [(None, ImageColorSpace::Srgb); MAP_COUNT]
             } else {
-                [material.maps.base, material.maps.emissive]
+                material.maps.links()
             };
-            for link in maps
-                .into_iter()
-                .chain(self.material_texture_links(material.game, pass))
-            {
+            let game_links = self
+                .material_texture_links(material.game, pass)
+                .map(|link| (link, ImageColorSpace::Srgb));
+            for (link, color) in maps.into_iter().chain(game_links) {
                 if let Some(TextureLink::Image(handle)) = link {
-                    textures.images.upload(
-                        device,
-                        queue,
-                        &frame.assets.images,
-                        handle,
-                        ImageColorSpace::Srgb,
-                    )?;
+                    textures
+                        .images
+                        .upload(device, queue, &frame.assets.images, handle, color)?;
                 }
             }
         }
@@ -413,7 +449,7 @@ impl Pass3D {
                 lighting: &self.lighting.group,
                 forward: forward_bg,
                 samples,
-                sky: true,
+                sky: Some(SkyViewTarget::Scene),
                 texture: false,
             },
         );
@@ -437,7 +473,8 @@ impl Pass3D {
                 lighting: &self.lighting.texture_group,
                 forward,
                 samples: Msaa::Off,
-                sky: view.clear == CameraClear::Sky,
+                sky: (view.clear == CameraClear::Sky)
+                    .then_some(SkyViewTarget::Texture(view.entity)),
                 texture: true,
             },
         );
@@ -450,13 +487,13 @@ impl Pass3D {
         mut farther: impl FnMut(&mut wgpu::RenderPass<'_>, f32) -> bool,
         view: ViewDraw<'_>,
     ) {
-        if view.sky {
-            rpass.set_pipeline(view.pipelines.sky.for_samples(view.samples));
-            rpass.set_bind_group(0, &self.sky_bg, &[]);
-            if let Some(bg) = view.forward {
-                rpass.set_bind_group(1, bg, &[]);
-            }
-            rpass.draw(0..3, 0..1);
+        if let Some(target) = view.sky {
+            self.sky.draw(
+                rpass,
+                (view.samples, SkyDepth::Tested),
+                target,
+                view.forward,
+            );
         }
         let bind_view = |rpass: &mut wgpu::RenderPass<'_>| {
             if let Some(bg) = view.forward {
@@ -483,6 +520,11 @@ impl Pass3D {
             self.draw_mesh(rpass, draw, std::iter::once(draw.instances.clone()));
         }
         farther(rpass, f32::INFINITY);
+    }
+
+    #[cfg(all(test, feature = "shader-composer"))]
+    pub(crate) fn sky_light_generations(&self) -> u32 {
+        self.sky_light.generations
     }
 
     pub(crate) fn update_sky_light(&mut self, encoder: &mut wgpu::CommandEncoder) {

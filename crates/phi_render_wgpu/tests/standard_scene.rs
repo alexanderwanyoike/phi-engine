@@ -9,7 +9,7 @@ use phi_scene::{Camera2D, PostProcessSettings, Shape2D, Sprite2D};
 fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     world.insert_resource(PostProcessSettings {
@@ -71,7 +71,7 @@ fn standard_draws_a_sprite_and_restores_the_picture_when_bloom_is_disabled() {
 fn grading_the_black_background_does_not_create_bloom() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     world.insert_resource(PostProcessSettings {
@@ -106,7 +106,7 @@ fn grading_the_black_background_does_not_create_bloom() {
 fn zero_bloom_intensity_keeps_a_translucent_sprite_unchanged() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::BLACK,
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
         ..Default::default()
     });
     world.insert_resource(PostProcessSettings {
@@ -146,7 +146,7 @@ fn zero_bloom_intensity_keeps_a_translucent_sprite_unchanged() {
 fn strong_bloom_keeps_a_saturated_red_background_red() {
     let mut world = World::new();
     world.insert_resource(Camera2D {
-        clear_color: Color::rgb(1.0, 0.0, 0.0),
+        clear: phi_scene::CameraClear::Color(Color::rgb(1.0, 0.0, 0.0)),
         ..Default::default()
     });
     world.insert_resource(PostProcessSettings {

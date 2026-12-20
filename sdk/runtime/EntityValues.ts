@@ -256,7 +256,13 @@ export class EntityValues {
     this.read(m.visible);
     this.readTextureLink(m.baseColorTexture);
     this.readTextureLink(m.emissiveTexture);
+    this.readTextureLink(m.metallicRoughnessTexture);
+    this.readTextureLink(m.occlusionTexture);
+    this.read(m.occlusionStrength);
+    this.readTextureLink(m.normalTexture);
+    this.read(m.normalScale);
     this.read(m.textureMapping);
+    this.read(m.unlit);
   }
 
   private readPointLight(p: PointLight | null): void {
@@ -372,16 +378,16 @@ export class EntityValues {
       this.read(camera.layers.length);
       camera.layers.forEach((name) => this.read(name));
     }
+    const { clear } = camera;
+    this.read(clear === 'sky');
+    if (clear !== 'sky') this.readColor(clear);
     if (camera instanceof TextureCamera2D) {
       this.read(camera.halfHeight);
-      this.readColor(camera.clearColor);
     } else {
       this.read(camera.fovDegrees);
       this.read(camera.near);
       this.read(camera.far);
-      const { clear, clipPlane } = camera;
-      this.read(clear === 'sky');
-      if (clear !== 'sky') this.readColor(clear);
+      const { clipPlane } = camera;
       this.read(clipPlane !== null);
       if (clipPlane) {
         this.read(clipPlane.point.x);

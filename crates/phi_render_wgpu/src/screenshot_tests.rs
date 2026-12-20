@@ -5,8 +5,8 @@ use phi_core::{Color, Transform2D, Transform3D, Vec3, World};
 use phi_render::{FrameDesc, Msaa, RenderLevel};
 use phi_render_cpu::CpuRenderer;
 use phi_scene::{
-    Camera2D, Camera3D, DirectionalLight, Environment, Material3D, Mesh3D, MeshShape3D, PointLight,
-    PostProcessSettings, SceneDocument, Shape2D, Sprite2D,
+    Camera2D, Camera3D, CameraClear, DirectionalLight, Environment, Material3D, Mesh3D,
+    MeshShape3D, PointLight, PostProcessSettings, SceneDocument, Shape2D, Sprite2D,
 };
 
 use super::HeadlessRenderer;
@@ -303,6 +303,7 @@ fn scenes() -> Vec<(&'static str, FrameDesc)> {
     let mut previous = [
         ("tonemap-3d-tony", mesh_tonemap),
         ("2d", sprite_scene()),
+        ("2d-sky", sky_sprite_scene()),
         ("3d", mesh_scene()),
         ("spot", spot_scene::frame(6.0)),
         ("sun-shadow", FrameDesc::extract(&world)),
@@ -345,10 +346,20 @@ fn scenes() -> Vec<(&'static str, FrameDesc)> {
 }
 
 fn sprite_scene() -> FrameDesc {
-    let mut world = World::new();
-    world.insert_resource(Camera2D {
+    sprite_frame(Camera2D::default())
+}
+
+/// The sprites of the 2D scene over the default gradient sky.
+fn sky_sprite_scene() -> FrameDesc {
+    sprite_frame(Camera2D {
+        clear: CameraClear::Sky,
         ..Camera2D::default()
-    });
+    })
+}
+
+fn sprite_frame(camera: Camera2D) -> FrameDesc {
+    let mut world = World::new();
+    world.insert_resource(camera);
     for (x, y, color, shape) in [
         (-2.4, 0.0, Color::NEON_CYAN, Shape2D::Circle),
         (0.0, 0.8, Color::NEON_MAGENTA, Shape2D::Quad),

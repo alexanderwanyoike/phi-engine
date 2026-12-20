@@ -14,6 +14,9 @@ use crate::{
 pub(crate) struct MaterialMaps {
     pub(crate) base: Option<TextureLink>,
     pub(crate) emissive: Option<TextureLink>,
+    pub(crate) metallic_roughness: Option<TextureLink>,
+    pub(crate) occlusion: Option<TextureLink>,
+    pub(crate) normal: Option<TextureLink>,
 }
 
 impl From<Material3D> for MaterialMaps {
@@ -21,14 +24,31 @@ impl From<Material3D> for MaterialMaps {
         Self {
             base: material.base_color_texture,
             emissive: material.emissive_texture,
+            metallic_roughness: material.metallic_roughness_texture,
+            occlusion: material.occlusion_texture,
+            normal: material.normal_texture,
         }
     }
 }
 
+/// The number of maps in group 3. Each map has a texture binding and then a sampler binding.
+pub(crate) const MAP_COUNT: usize = 5;
+
 impl MaterialMaps {
-    pub(crate) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 4] {
-        [0, 1, 2, 3].map(|binding| wgpu::BindGroupLayoutEntry {
-            binding,
+    /// Each map in binding order, with the colour space of its image.
+    pub(crate) fn links(self) -> [(Option<TextureLink>, ImageColorSpace); MAP_COUNT] {
+        [
+            (self.base, ImageColorSpace::Srgb),
+            (self.emissive, ImageColorSpace::Srgb),
+            (self.metallic_roughness, ImageColorSpace::Linear),
+            (self.occlusion, ImageColorSpace::Linear),
+            (self.normal, ImageColorSpace::Linear),
+        ]
+    }
+
+    pub(crate) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 2 * MAP_COUNT] {
+        std::array::from_fn(|binding| wgpu::BindGroupLayoutEntry {
+            binding: binding as u32,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: if binding % 2 == 0 {
                 wgpu::BindingType::Texture {
@@ -48,41 +68,48 @@ pub(crate) type TextureSample<'a> = (&'a wgpu::TextureView, &'a wgpu::Sampler);
 
 pub(crate) fn sample_texture<'a>(
     link: Option<TextureLink>,
+    color: ImageColorSpace,
     textures: &'a TextureStore,
     targets: &'a RenderTextureTargets,
     fallback: TextureSample<'a>,
 ) -> Result<TextureSample<'a>, RenderError> {
     match link {
         Some(TextureLink::Image(handle)) => Ok(textures
-            .get(handle, ImageColorSpace::Srgb)
+            .get(handle, color)
             .map_or(fallback, |texture| (&texture.view, &texture.sampler))),
         Some(TextureLink::Render(id)) => targets.sample(id),
         None => Ok(fallback),
     }
 }
 
-pub(crate) fn map_entries<'a>(
-    (base, base_sampler): TextureSample<'a>,
-    (emissive, emissive_sampler): TextureSample<'a>,
-) -> [wgpu::BindGroupEntry<'a>; 4] {
-    [
+/// The view and sampler of each map, or the fallback for a missing or loading map.
+pub(crate) fn sample_maps<'a>(
+    maps: MaterialMaps,
+    textures: &'a TextureStore,
+    targets: &'a RenderTextureTargets,
+    fallback: TextureSample<'a>,
+) -> Result<[TextureSample<'a>; MAP_COUNT], RenderError> {
+    let mut samples = [fallback; MAP_COUNT];
+    for (sample, (link, color)) in samples.iter_mut().zip(maps.links()) {
+        *sample = sample_texture(link, color, textures, targets, fallback)?;
+    }
+    Ok(samples)
+}
+
+pub(crate) fn map_entries(
+    maps: [TextureSample<'_>; MAP_COUNT],
+) -> [wgpu::BindGroupEntry<'_>; 2 * MAP_COUNT] {
+    std::array::from_fn(|binding| {
+        let (view, sampler) = maps[binding / 2];
         wgpu::BindGroupEntry {
-            binding: 0,
-            resource: wgpu::BindingResource::TextureView(base),
-        },
-        wgpu::BindGroupEntry {
-            binding: 1,
-            resource: wgpu::BindingResource::Sampler(base_sampler),
-        },
-        wgpu::BindGroupEntry {
-            binding: 2,
-            resource: wgpu::BindingResource::TextureView(emissive),
-        },
-        wgpu::BindGroupEntry {
-            binding: 3,
-            resource: wgpu::BindingResource::Sampler(emissive_sampler),
-        },
-    ]
+            binding: binding as u32,
+            resource: if binding % 2 == 0 {
+                wgpu::BindingResource::TextureView(view)
+            } else {
+                wgpu::BindingResource::Sampler(sampler)
+            },
+        }
+    })
 }
 
 #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
@@ -200,8 +227,7 @@ impl DrawMaterial {
 
 struct MaterialGroup {
     group: wgpu::BindGroup,
-    base: wgpu::TextureView,
-    emissive: wgpu::TextureView,
+    views: [wgpu::TextureView; MAP_COUNT],
 }
 
 pub(crate) struct MaterialBindings {
@@ -234,26 +260,28 @@ impl MaterialBindings {
         targets: &RenderTextureTargets,
         maps: impl IntoIterator<Item = MaterialMaps>,
     ) -> Result<(), RenderError> {
-        let sample = |link| sample_texture(link, textures, targets, (&self.white, &self.sampler));
+        let sample = |maps| sample_maps(maps, textures, targets, (&self.white, &self.sampler));
         self.groups.retain(|maps, group| {
-            sample(maps.base).is_ok_and(|(view, _)| &group.base == view)
-                && sample(maps.emissive).is_ok_and(|(view, _)| &group.emissive == view)
+            sample(*maps).is_ok_and(|samples| {
+                samples
+                    .iter()
+                    .zip(&group.views)
+                    .all(|((view, _), cached)| *view == cached)
+            })
         });
         for maps in maps {
             let std::collections::hash_map::Entry::Vacant(entry) = self.groups.entry(maps) else {
                 continue;
             };
-            let (base, base_sampler) = sample(maps.base)?;
-            let (emissive, emissive_sampler) = sample(maps.emissive)?;
+            let samples = sample(maps)?;
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("phi_material_group"),
                 layout: &self.layout,
-                entries: &map_entries((base, base_sampler), (emissive, emissive_sampler)),
+                entries: &map_entries(samples),
             });
             entry.insert(MaterialGroup {
                 group,
-                base: base.clone(),
-                emissive: emissive.clone(),
+                views: samples.map(|(view, _)| view.clone()),
             });
         }
         Ok(())

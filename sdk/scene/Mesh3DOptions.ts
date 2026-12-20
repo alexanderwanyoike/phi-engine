@@ -16,6 +16,12 @@ export type Mesh3DOptions = Partial<
     | 'baseColorTexture'
     | 'emissiveTexture'
     | 'textureMapping'
+    | 'unlit'
+    | 'metallicRoughnessTexture'
+    | 'occlusionTexture'
+    | 'occlusionStrength'
+    | 'normalTexture'
+    | 'normalScale'
   >
 > &
   ({ shape?: MeshShape3D; mesh?: never } | { mesh: MeshPath; shape?: never });

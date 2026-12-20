@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use phi_asset::{AssetError, AssetKind, AssetPath, AssetServer, Assets};
 use phi_core::World;
-use phi_scene::{GameMaterial, Image, Mesh, Skin};
+use phi_scene::{CubeMap, GameMaterial, Image, Mesh, Skin};
 
 use crate::FrameDesc;
 
@@ -13,6 +13,7 @@ pub struct RenderAssets {
     pub meshes: Assets<Mesh>,
     pub skins: Assets<Skin>,
     pub materials: Assets<GameMaterial>,
+    pub cube_maps: Assets<CubeMap>,
     pub material_load_errors: BTreeMap<AssetPath, AssetError>,
 }
 
@@ -32,10 +33,12 @@ impl RenderAssets {
                 let meshes = server.assets_if_changed(&previous.meshes);
                 let skins = server.assets_if_changed(&previous.skins);
                 let materials = server.assets_if_changed(&previous.materials);
+                let cube_maps = server.assets_if_changed(&previous.cube_maps);
                 if images.is_none()
                     && meshes.is_none()
                     && skins.is_none()
                     && materials.is_none()
+                    && cube_maps.is_none()
                     && material_load_errors == previous.material_load_errors
                 {
                     previous.clone()
@@ -45,6 +48,7 @@ impl RenderAssets {
                         meshes: meshes.unwrap_or_else(|| previous.meshes.clone()),
                         skins: skins.unwrap_or_else(|| previous.skins.clone()),
                         materials: materials.unwrap_or_else(|| previous.materials.clone()),
+                        cube_maps: cube_maps.unwrap_or_else(|| previous.cube_maps.clone()),
                         material_load_errors,
                     })
                 }
@@ -54,6 +58,7 @@ impl RenderAssets {
                 meshes: server.assets(),
                 skins: server.assets(),
                 materials: server.assets(),
+                cube_maps: server.assets(),
                 material_load_errors,
             }),
             (Some(previous), None)
@@ -61,6 +66,7 @@ impl RenderAssets {
                     && previous.meshes.iter().next().is_none()
                     && previous.skins.iter().next().is_none()
                     && previous.materials.iter().next().is_none()
+                    && previous.cube_maps.iter().next().is_none()
                     && previous.material_load_errors.is_empty() =>
             {
                 previous.clone()

@@ -1,9 +1,10 @@
 use phi_core::Color;
-use phi_render::{FrameDesc, ViewCamera};
+use phi_render::{FrameDesc, Msaa, ViewCamera};
 use phi_scene::CameraClear;
 
 use crate::pass_3d::PreparedViews;
 use crate::prepared_particles::PreparedParticles;
+use crate::sky_pass::{SkyDepth, SkyViewTarget};
 use crate::sprite_pass::PreparedSprites;
 use crate::RenderError;
 
@@ -22,8 +23,22 @@ impl HdrPipeline {
             let target = self.render_textures.get(view.target)?;
             match view.camera {
                 ViewCamera::TwoD(camera) => {
-                    let mut pass = target.begin(encoder, clear_color(camera.clear_color), false);
                     let forward = self.texture_forward.as_ref();
+                    let mut pass = match camera.clear {
+                        CameraClear::Sky => {
+                            let mut pass = target.begin(encoder, wgpu::Color::BLACK, false);
+                            self.pass_3d.draw_sky_2d(
+                                &mut pass,
+                                (Msaa::Off, SkyDepth::NoTarget),
+                                SkyViewTarget::Texture(view.entity),
+                                forward,
+                            );
+                            pass
+                        }
+                        CameraClear::Color(color) => {
+                            target.begin(encoder, clear_color(color), false)
+                        }
+                    };
                     let batch = &particles.textures_2d[&view.entity];
                     self.sprites.draw_texture(
                         &mut pass,

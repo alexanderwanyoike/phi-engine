@@ -1,9 +1,7 @@
-use crate::{
-    GameMaterial, MaterialParams, RenderTextures, SceneError, TextureFileLink, TextureLink,
-};
+use crate::{GameMaterial, MaterialParams, SceneError, TextureFileLink, TextureLink};
 use std::sync::Arc;
 
-use phi_asset::{AssetServer, Handle};
+use phi_asset::Handle;
 use phi_core::World;
 
 /// Parameter overrides on one mesh. The values belong to its selected material file.
@@ -36,17 +34,6 @@ impl MeshMaterialParams {
         let Some(params) = self.for_file(file) else {
             return Ok(MaterialParams::new());
         };
-        let server = world.get_resource::<AssetServer>();
-        let empty = RenderTextures::default();
-        let textures = world.get_resource::<RenderTextures>().unwrap_or(&empty);
-        params
-            .iter()
-            .map(|(name, value)| {
-                let value = value.clone().try_map_texture(|link| {
-                    TextureFileLink::from_runtime(link, server, textures)
-                })?;
-                Ok((name.clone(), value))
-            })
-            .collect()
+        crate::material_params::params_to_file(world, params)
     }
 }

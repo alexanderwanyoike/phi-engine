@@ -7,7 +7,7 @@ use phi_asset::Handle;
 use phi_scene::Image;
 use wgpu::util::DeviceExt;
 
-use crate::material_bindings::MaterialMaps;
+use crate::material_bindings::{MaterialMaps, MAP_COUNT};
 
 pub(crate) struct GameMaterialGpuParams {
     pub(crate) packed: PackedMaterialParams,
@@ -67,7 +67,7 @@ pub(crate) fn material_bind_group_layout(
             wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
         ));
     }
-    (entries.len() > 4).then(|| {
+    (entries.len() > 2 * MAP_COUNT).then(|| {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_game_material_layout"),
             entries: &entries,
@@ -154,6 +154,28 @@ impl PackedMaterialParams {
         }
         Ok(())
     }
+}
+
+/// Checks that a shader of `layouts` has each name of `values`.
+pub(crate) fn check_names<'a, T>(
+    layouts: impl Iterator<Item = &'a MaterialShaderLayout> + Clone,
+    values: &MaterialParams<T>,
+) -> Result<(), MaterialParamError> {
+    for name in values.keys() {
+        if !layouts
+            .clone()
+            .any(|layout| layout.params.contains_key(name))
+        {
+            let names: std::collections::BTreeSet<_> = layouts
+                .flat_map(|layout| layout.params.keys().map(String::as_str))
+                .collect();
+            return Err(MaterialParamError::Unknown {
+                name: name.clone(),
+                known: names.into_iter().collect::<Vec<_>>().join(", "),
+            });
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -16,7 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "particle",
             "particle_2d",
             "postprocess",
-            "sky3d",
+            "sky",
             "sky_cube_filter",
             "sprite2d",
             "sprite_image",
@@ -42,6 +42,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let components = match shader {
                     "pbr3d" => vec!["material", "forward"],
                     "shadow_depth" | "ao_prepass" => vec!["material", "depth"],
+                    "sky" => vec!["material", "sky"],
                     _ => vec![shader],
                 };
                 let source = ModulePath::new(
@@ -84,9 +85,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                             )
                         })
                         .count();
-                    if textures > 7 {
+                    if textures > 9 {
                         return Err(format!(
-                            "{name} has {textures} sampled textures; expected at most 7"
+                            "{name} has {textures} sampled textures; expected at most 9"
                         )
                         .into());
                     }
