@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use phi_asset::{AssetKind, AssetPath};
-use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names};
+use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of};
 use phi_ui::UiAction;
 
 use crate::project::{ProjectError, ProjectManifest};
@@ -36,6 +36,8 @@ pub struct GameNames {
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
     emitters: BTreeMap<String, BTreeSet<String>>,
+    /// The kind of each material: `mesh`, `screen` or `sky`.
+    materials: BTreeMap<String, String>,
 }
 
 impl GameNames {
@@ -96,6 +98,7 @@ impl GameNames {
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
             emitters: BTreeMap::new(),
+            materials: BTreeMap::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -136,7 +139,13 @@ impl GameNames {
                         .insert(path.clone(), emitters.into_iter().collect());
                     names.effects.insert(path)
                 }
-                Ok(AssetKind::Shader | AssetKind::Material) | Err(_) => continue,
+                Ok(AssetKind::Material) => {
+                    let bytes = read_asset(&path)?;
+                    let kind =
+                        material_kind_of(&bytes, &asset).map_err(ProjectError::MaterialKinds)?;
+                    names.materials.insert(path, kind.to_string()).is_none()
+                }
+                Ok(AssetKind::Shader) | Err(_) => continue,
             };
         }
         Ok(names)
@@ -186,12 +195,17 @@ impl GameNames {
             .iter()
             .map(|(effect, names)| (effect, names.iter()));
         push_name_map(&mut text, "emitters", emitters);
+        let materials = self
+            .materials
+            .iter()
+            .map(|(material, kind)| (material, std::iter::once(kind)));
+        push_name_map(&mut text, "materials", materials);
         text.push_str(FOOTER);
         text
     }
 }
 
-/// Writes a map from each model or effect path to a union of its names.
+/// Writes a map from each model, effect or material path to a union of its names.
 ///
 /// The paths and names come as concrete iterators. Do not use a generic `&N: IntoIterator` bound here:
 /// on macOS, `objc2` has a recursive `IntoIterator` impl, and rustc stops with E0275.
@@ -260,9 +274,9 @@ mod tests {
         .to_typescript()
     }
 
-    /// The names of a game with only these effect files, each a path and its JSON text.
-    fn effect_names(effects: &[(&str, &str)]) -> Result<String, ProjectError> {
-        let files: BTreeMap<String, String> = effects
+    /// The names of a game with only these asset files, each a path and its JSON text.
+    fn file_names(files: &[(&str, &str)]) -> Result<String, ProjectError> {
+        let files: BTreeMap<String, String> = files
             .iter()
             .map(|&(path, text)| (path.to_owned(), text.to_owned()))
             .collect();
@@ -278,7 +292,7 @@ mod tests {
 
     #[test]
     fn game_names_list_effects_and_emitters() {
-        let text = effect_names(&[
+        let text = file_names(&[
             (
                 "assets/effects/wraith-ink.vfx",
                 r#"{ "emitters": [{ "name": "trail", "lifetime": 1 }, { "name": "plume", "lifetime": 1 }] }"#,
@@ -305,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_bad_effect_file_stops_the_names_with_its_path_and_field() {
-        let result = effect_names(&[(
+        let result = file_names(&[(
             "assets/effects/hit-burst.vfx",
             r#"{ "emitters": [{ "name": "shards", "lifetime": 1, "spred_degrees": 30 }] }"#,
         )]);
@@ -313,6 +327,57 @@ mod tests {
         assert_eq!(
             result.unwrap_err().to_string(),
             r#"cannot read the emitter names: assets/effects/hit-burst.vfx: the file is not a valid Effect: emitters[0]: unknown field "spred_degrees". Did you mean "spread_degrees"?"#
+        );
+    }
+
+    #[test]
+    fn game_names_map_each_material_to_its_kind() {
+        let text = file_names(&[
+            (
+                "assets/materials/stone.mat",
+                r#"{ "kind": "mesh", "shader": "assets/shaders/stone.wesl" }"#,
+            ),
+            (
+                "assets/materials/space-sky.mat",
+                r#"{ "kind": "sky", "shader": "assets/shaders/space-sky.wesl" }"#,
+            ),
+            (
+                "assets/materials/crt.mat",
+                r#"{ "kind": "screen", "stage": "after-tonemap", "shader": "assets/shaders/crt.wesl" }"#,
+            ),
+        ])
+        .unwrap();
+        assert!(
+            text.contains(concat!(
+                "    materials: {\n",
+                "      \"assets/materials/crt.mat\": \"screen\";\n",
+                "      \"assets/materials/space-sky.mat\": \"sky\";\n",
+                "      \"assets/materials/stone.mat\": \"mesh\";\n",
+                "    };\n",
+            )),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_project_with_no_materials_has_an_empty_material_map() {
+        let text = file_names(&[]).unwrap();
+        assert!(
+            text.contains("    materials: Record<never, never>;\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_bad_material_file_stops_the_names_with_its_path_and_field() {
+        let result = file_names(&[(
+            "assets/materials/stone.mat",
+            r#"{ "kind": "mesh", "shader": "assets/shaders/stone.wesl", "passes": [{ "shader": "assets/shaders/ink.wesl", "cull": "frnt" }] }"#,
+        )]);
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "cannot read the material kinds: assets/materials/stone.mat: the file is not a valid Material: passes[0].cull: unknown variant `frnt`, expected one of `back`, `front`, `none` at line 1 column 121"
         );
     }
 
@@ -421,6 +486,7 @@ declare module "phi-engine/game" {
     clips: Record<never, never>;
     bones: Record<never, never>;
     emitters: Record<never, never>;
+    materials: Record<never, never>;
   }
 }
 "#

@@ -47,21 +47,31 @@ struct ShaderFields {
     params: BTreeMap<String, Value>,
 }
 
-struct MaterialSource {
-    kind: MaterialKind,
+pub(crate) struct MaterialSource {
+    pub(crate) kind: MaterialKind,
     shader: AssetPath,
     passes: Vec<(AssetPath, PassCull)>,
     params: MaterialParams<TextureFileLink>,
 }
 
-fn material_source(bytes: &[u8], path: &AssetPath) -> Result<MaterialSource, AssetError> {
+pub(crate) fn material_source(
+    bytes: &[u8],
+    path: &AssetPath,
+) -> Result<MaterialSource, AssetError> {
     let error = |cause: String| AssetError::Parse {
         path: path.to_string(),
         kind: AssetKind::Material,
         cause,
     };
+    let mut parser = serde_json::Deserializer::from_slice(bytes);
     let fields: MaterialFields =
-        serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
+        serde_path_to_error::deserialize(&mut parser).map_err(|cause| {
+            if cause.path().iter().next().is_none() {
+                return error(cause.into_inner().to_string());
+            }
+            let path = cause.path().to_string();
+            error(format!("{path}: {}", cause.into_inner()))
+        })?;
     let kind = match fields.kind {
         KindField::Mesh | KindField::Sky if fields.stage.is_some() => {
             return Err(error("only a screen material can set stage".into()))

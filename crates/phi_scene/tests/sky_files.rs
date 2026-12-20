@@ -85,6 +85,25 @@ fn a_sky_material_refuses_stage_and_passes() {
 }
 
 #[test]
+fn a_material_parse_error_gives_the_json_path_of_the_field() {
+    let mut sky = sky_material();
+    sky["kind"] = json!("skye");
+    let mut app = app(reader(&sky));
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.load::<GameMaterial>(SKY).unwrap();
+    let error = server
+        .wait_ready(&[AssetPath::new(SKY).unwrap()], Duration::from_secs(2))
+        .map_err(|error| error.to_string())
+        .expect_err("an unknown kind");
+    assert!(
+        error.contains(&format!(
+            "{SKY}: the file is not a valid Material: kind: unknown variant `skye`"
+        )),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_sky_material_names_its_shader_as_a_sky_shader() {
     let path = AssetPath::new(SKY).unwrap();
     let uses: Vec<_> = GameMaterialLoader::shaders(sky_material().to_string().as_bytes(), &path)

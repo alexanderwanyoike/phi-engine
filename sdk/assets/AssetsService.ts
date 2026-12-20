@@ -5,7 +5,10 @@ import type { AssetState } from './AssetState';
 export type PreloadPath = [AssetPath, PrefabPath][number];
 
 export interface AssetsService {
-  /** Hold the game until these files and the assets of these prefabs finish loading. */
+  /**
+   * Hold the game until these files and the assets of these prefabs finish loading. A material
+   * also waits for its shaders and images.
+   */
   preload(paths: readonly PreloadPath[]): void;
 
   /** Give the readiness of the file or prefab at the start of this script step. */

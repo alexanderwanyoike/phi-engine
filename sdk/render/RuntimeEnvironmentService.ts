@@ -1,6 +1,14 @@
 import type { EngineOutputBus } from '../runtime/EngineOutputBus';
+import { checkRequiredOptions } from '../runtime/checkOptions';
+import { checkSky } from './checkSky';
 import type { EnvironmentService } from './EnvironmentService';
-import type { SkyLightPatch } from './SkyLightPatch';
+import type { EnvironmentPatch } from './EnvironmentPatch';
+
+const FIELDS: readonly (keyof EnvironmentPatch)[] = [
+  'sky',
+  'skyLightIntensity',
+  'skyLightRotation',
+];
 
 export class RuntimeEnvironmentService implements EnvironmentService {
   private bus: EngineOutputBus | null = null;
@@ -9,8 +17,9 @@ export class RuntimeEnvironmentService implements EnvironmentService {
     this.bus = bus;
   }
 
-  set(patch: SkyLightPatch): void {
-    for (const name of Object.keys(patch) as (keyof SkyLightPatch)[]) {
+  set(patch: EnvironmentPatch): void {
+    checkRequiredOptions('Environment.set', patch, FIELDS, "{ sky: 'gradient' }");
+    for (const name of ['skyLightIntensity', 'skyLightRotation'] as const) {
       const value = patch[name];
       if (
         value !== undefined &&
@@ -21,6 +30,7 @@ export class RuntimeEnvironmentService implements EnvironmentService {
         );
       }
     }
+    if (patch.sky !== undefined) checkSky(patch.sky);
     this.bus?.setEnvironment(patch);
   }
 }
