@@ -35,11 +35,15 @@ fn ui_fonts_gives_the_engine_faces_and_each_project_face() {
 }
 
 #[test]
-fn ui_fonts_gives_no_faces_before_the_fonts_load() {
+fn ui_fonts_gives_the_engine_faces_in_an_app_without_the_fonts_resource() {
     let mut app = App::new();
     let mut rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    app.world.insert_resource(UiFonts::new());
+    let with_fonts = rpc.dispatch(&mut app, "ui.fonts", json!({})).unwrap();
 
-    let listed = rpc.dispatch(&mut app, "ui.fonts", json!({})).unwrap();
+    let mut app = App::new();
+    let without = rpc.dispatch(&mut app, "ui.fonts", json!({})).unwrap();
 
-    assert_eq!(listed, json!({"faces": []}));
+    assert_eq!(without["faces"].as_array().map(Vec::len), Some(2));
+    assert_eq!(without, with_fonts);
 }
