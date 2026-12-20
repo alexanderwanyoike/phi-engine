@@ -14,7 +14,9 @@ const SCENE: &str = include_str!("../../../tests/web/fixtures/meshy/scenes/main.
 
 fn frame() -> FrameDesc {
     let reader = MemoryReader::default();
-    reader.insert(FILE, meshy_fixture::glb()).unwrap();
+    reader
+        .insert(FILE, meshy_fixture::glb(meshy_fixture::Cells::default()))
+        .unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     server.load::<Model>(FILE).unwrap();

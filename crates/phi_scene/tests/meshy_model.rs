@@ -8,7 +8,7 @@ const FILE: &str = "assets/models/meshy.glb";
 
 #[test]
 fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
-    let source = meshy_fixture::glb();
+    let source = meshy_fixture::glb(meshy_fixture::Cells::default());
     let parsed = gltf::Gltf::from_slice(&source).unwrap();
     let primitive = parsed.meshes().next().unwrap().primitives().next().unwrap();
     assert!(primitive.get(&gltf::Semantic::Tangents).is_none());
@@ -123,4 +123,12 @@ fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
     assert_eq!(material.occlusion_texture, None);
     let models = server.assets::<Model>();
     assert_eq!(models.get(model).unwrap().nodes().len(), 1);
+}
+
+#[test]
+fn a_meshy_fixture_with_fewer_cells_keeps_the_four_maps_in_under_500_kb() {
+    let source = meshy_fixture::glb(meshy_fixture::Cells { ring: 48, tube: 24 });
+    assert!(source.len() < 500 * 1024, "{} bytes", source.len());
+    let parsed = gltf::Gltf::from_slice(&source).unwrap();
+    assert_eq!(parsed.textures().count(), 4);
 }
