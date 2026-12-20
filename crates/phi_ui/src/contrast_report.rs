@@ -1,4 +1,4 @@
-use crate::{ContrastIssue, ElementId, ElementProps, SizeToken, UiColor, UiTree};
+use crate::{ContrastIssue, ElementId, ElementProps, SizeToken, TextSize, UiColor, UiTree};
 
 /// WCAG 1.4.3 for body text, such as the option of a choice.
 const TEXT_MINIMUM: f32 = 4.5;
@@ -77,10 +77,11 @@ impl UiTree {
     }
 }
 
-/// Heading and title are large text in WCAG terms. Body text is not, so it needs the higher minimum.
-fn text_minimum(size: SizeToken) -> f32 {
+/// Heading and title are large text in WCAG terms. Body text is not, so it needs the higher
+/// minimum. A letter height is not large text yet.
+fn text_minimum(size: TextSize) -> f32 {
     match size {
-        SizeToken::Body => TEXT_MINIMUM,
-        SizeToken::Heading | SizeToken::Title => LARGE_MINIMUM,
+        TextSize::Token(SizeToken::Heading | SizeToken::Title) => LARGE_MINIMUM,
+        TextSize::Token(SizeToken::Body) | TextSize::Height(_) => TEXT_MINIMUM,
     }
 }

@@ -1,6 +1,7 @@
 use super::support::{child, layer, tree_of};
 use crate::{
-    BarProps, ContainerProps, ElementId, ElementProps, LayerProps, SizeToken, TextProps, UiColor,
+    BarProps, ContainerProps, ElementId, ElementProps, LayerProps, SizeToken, TextProps, TextSize,
+    UiColor,
 };
 
 const PANEL: UiColor = UiColor::hex(0x15191B);
@@ -13,7 +14,7 @@ fn text(size: SizeToken, color: UiColor) -> ElementProps {
     ElementProps::Text(TextProps {
         font: None,
         content: "Night 1 of 3".to_string(),
-        size,
+        size: TextSize::Token(size),
         color,
     })
 }

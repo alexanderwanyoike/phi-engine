@@ -11,7 +11,7 @@ use phi_scene::{
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use phi_ui::{
-    Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, UiColor,
+    Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiColor,
     UiDrawList, UiLayout, UiPlugin, UiTree, UiViewport,
 };
 
@@ -307,7 +307,7 @@ fn the_frame_has_the_draw_list_and_shares_the_shaped_text_of_the_layout() {
     let text = ElementProps::Text(TextProps {
         font: None,
         content: "HH".to_owned(),
-        size: SizeToken::Body,
+        size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xF2EEE6),
     });
     tree.insert(ElementId(2), element(Some(1), text))

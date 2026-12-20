@@ -19,7 +19,9 @@ fn text_rect(content: &str, size: SizeToken, width: u32, height: u32) -> UiRect 
 }
 
 fn line_height(size: SizeToken, viewport: UiViewport) -> f32 {
-    UiFonts::new().metrics(size, &viewport).line_height
+    UiFonts::new()
+        .metrics(TextSize::Token(size), &viewport)
+        .line_height
 }
 
 #[test]
@@ -81,7 +83,7 @@ fn shaped_text(
             ElementProps::Text(TextProps {
                 content: content.to_owned(),
                 font: font.map(FontPath::new),
-                size: SizeToken::Body,
+                size: TextSize::Token(SizeToken::Body),
                 color: UiColor::hex(0xF2EEE6),
             }),
         ),
@@ -218,7 +220,7 @@ fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scal
                 ElementProps::Text(TextProps {
                     content: long.to_owned(),
                     font: Some(FontPath::new(EXO_PATH)),
-                    size: SizeToken::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xF2EEE6),
                 }),
             ),

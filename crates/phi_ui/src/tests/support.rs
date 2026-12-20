@@ -1,7 +1,7 @@
 use crate::{
     Align, BarProps, ButtonProps, ChoiceProps, ContainerProps, Element, ElementId, ElementProps,
-    IconProps, IconShape, LayerProps, OwnerId, SizeToken, SliderProps, TextProps, ToggleProps,
-    UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
+    IconProps, IconShape, LayerProps, OwnerId, SizeToken, SliderProps, TextProps, TextSize,
+    ToggleProps, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -71,7 +71,7 @@ pub fn text(content: &str, size: SizeToken) -> ElementProps {
     ElementProps::Text(TextProps {
         font: None,
         content: content.to_owned(),
-        size,
+        size: TextSize::Token(size),
         color: UiColor::hex(0xF2EEE6),
     })
 }

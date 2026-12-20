@@ -1,6 +1,7 @@
 use super::support::{bar, button, child, layer, layout_of, rect_of, tree_of, BUTTON_BACKGROUND};
 use crate::{
-    ElementProps, LayerProps, ShapeKind, SizeToken, TextProps, UiColor, UiDrawList, UiRect,
+    ElementProps, LayerProps, ShapeKind, SizeToken, TextProps, TextSize, UiColor, UiDrawList,
+    UiRect,
 };
 
 #[test]
@@ -45,7 +46,7 @@ fn the_contrast_report_checks_a_label_against_its_button() {
         ElementProps::Text(TextProps {
             font: None,
             content: "Resume".to_owned(),
-            size: SizeToken::Body,
+            size: TextSize::Token(SizeToken::Body),
             color,
         })
     };

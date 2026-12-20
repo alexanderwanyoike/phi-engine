@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
-        use phi_ui::{SizeToken, TextProps, UiRect, UiViewport};
+        use phi_ui::{SizeToken, TextProps, TextSize, UiRect, UiViewport};
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
@@ -310,7 +310,7 @@ mod tests {
                 &TextProps {
                     font: None,
                     content: content.to_owned(),
-                    size: SizeToken::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color,
                 },
                 &UiViewport::default(),
@@ -349,8 +349,8 @@ mod tests {
     #[test]
     fn a_hidden_layer_does_not_prepare_the_same_visible_glyphs_again() {
         use phi_ui::{
-            Element, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, UiDrawList, UiLayout,
-            UiTree, UiViewport,
+            Element, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiDrawList,
+            UiLayout, UiTree, UiViewport,
         };
 
         let (device, queue) = device();
@@ -377,7 +377,7 @@ mod tests {
                 props: ElementProps::Text(TextProps {
                     font: None,
                     content: "Ready".to_owned(),
-                    size: SizeToken::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xffffff),
                 }),
             },

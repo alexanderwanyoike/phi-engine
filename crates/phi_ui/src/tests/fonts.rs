@@ -3,7 +3,7 @@ use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size}
 use crate::fonts::REGULAR;
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping};
 
-use crate::{FaceStyle, FontPath, SizeToken, TextProps, UiColor, UiFonts, UiViewport};
+use crate::{FaceStyle, FontPath, SizeToken, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
@@ -23,7 +23,11 @@ fn h_height(font_size: f32) -> f32 {
 }
 
 fn letter_height(size: SizeToken, viewport: UiViewport) -> f32 {
-    h_height(UiFonts::default().metrics(size, &viewport).font_size)
+    h_height(
+        UiFonts::default()
+            .metrics(TextSize::Token(size), &viewport)
+            .font_size,
+    )
 }
 
 fn assert_height(got: f32, want: f32, what: &str) {
@@ -283,7 +287,7 @@ fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
     let text = TextProps {
         font: None,
         content: content.to_owned(),
-        size: SizeToken::Body,
+        size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xffffff),
     };
     let mut buffer = fonts.text_buffer(&text, &UiViewport::default());

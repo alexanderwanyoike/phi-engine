@@ -5,8 +5,8 @@ use phi_render::FrameDesc;
 use phi_render_cpu::CpuRenderer;
 use phi_scene::Camera2D;
 use phi_ui::{
-    DrawLayer, ElementId, ShapeKind, SizeToken, TextProps, UiColor, UiFonts, UiRect, UiShape,
-    UiTextArea, UiViewport,
+    DrawLayer, ElementId, ShapeKind, SizeToken, TextProps, TextSize, UiColor, UiFonts, UiRect,
+    UiShape, UiTextArea, UiViewport,
 };
 
 #[test]
@@ -57,7 +57,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         &TextProps {
             font: None,
             content: "Ready".to_owned(),
-            size: SizeToken::Body,
+            size: TextSize::Token(SizeToken::Body),
             color: white,
         },
         &UiViewport::default(),

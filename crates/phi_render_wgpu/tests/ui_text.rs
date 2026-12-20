@@ -8,8 +8,8 @@ use phi_render::with_current_frame;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::{
     DrawLayer, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, SizeToken,
-    TextProps, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree,
-    UiViewport,
+    TextProps, TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea,
+    UiTree, UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
@@ -39,7 +39,7 @@ fn text_app(width: u32, height: u32, tokens: &[SizeToken]) -> App {
         let text = ElementProps::Text(TextProps {
             font: None,
             content: "HH".to_owned(),
-            size,
+            size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
         });
         tree.insert(ElementId(index as u32 + 2), element(Some(1), text))
@@ -327,7 +327,7 @@ fn exo_app(width: u32, height: u32, content: &str) -> App {
         let text = ElementProps::Text(TextProps {
             content: content.to_owned(),
             font: Some(FontPath::new(EXO_PATH)),
-            size,
+            size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
         });
         tree.update(ElementId(index as u32 + 2), text)
@@ -355,7 +355,7 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
     let props = TextProps {
         content: content.to_owned(),
         font: Some(FontPath::new(EXO_PATH)),
-        size: TOKENS[title],
+        size: TextSize::Token(TOKENS[title]),
         color: UiColor::hex(CHALK),
     };
     let fonts = app.world.get_resource_mut::<UiFonts>().expect("the fonts");
