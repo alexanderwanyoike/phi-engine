@@ -2,6 +2,7 @@
 
 use phi_core::{App, Vec2};
 use phi_render::RenderLevel;
+use phi_scene::PostProcessSettings;
 use phi_ui::{ElementProps, LayerProps};
 
 #[path = "support/ui_layer_scene.rs"]
@@ -85,4 +86,48 @@ fn white_text_in_a_bloom_layer_has_a_weaker_halo_on_standard_than_on_full() {
         (16..full).contains(&standard),
         "the halo is {full} on Full and {standard} on Standard"
     );
+}
+
+/// With bloom intensity 0, Standard has no bloom pass, so it draws the scene straight into the
+/// output.
+#[test]
+fn a_text_edge_on_the_direct_standard_path_is_the_same_in_a_bloom_layer_and_a_normal_layer() {
+    let [(normal, text), (bloom, _)] = [false, true].map(|bloom| {
+        let mut app = text_app(bloom);
+        app.world.insert_resource(PostProcessSettings {
+            bloom_intensity: 0.0,
+            ..PostProcessSettings::default()
+        });
+        (render(&mut app, RenderLevel::Standard), rect(&app, 2))
+    });
+    // White over black with half of the pixel covered, in sRGB.
+    const HALF_COVER: i32 = 188;
+    let edge = normal
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|&(index, _)| {
+            let (x, y) = ((index as u32 % WIDTH) as f32, (index as u32 / WIDTH) as f32);
+            x >= text.x && x < text.x + text.width && y >= text.y && y < text.y + text.height
+        })
+        .min_by_key(|(_, pixel)| (i32::from(pixel[1]) - HALF_COVER).abs())
+        .map(|(index, _)| index * 4 + 1)
+        .expect("a picture");
+    assert!(
+        normal[edge].abs_diff(HALF_COVER as u8) <= 8,
+        "the text has no pixel at half cover"
+    );
+    assert!(
+        normal[edge].abs_diff(bloom[edge]) <= 1,
+        "the edge pixel is {} in a normal layer and {} in a bloom layer",
+        normal[edge],
+        bloom[edge]
+    );
+    let changed = normal
+        .iter()
+        .zip(&bloom)
+        .filter(|(normal, bloom)| normal.abs_diff(**bloom) > 1)
+        .count();
+    assert_eq!(changed, 0, "{changed} channels differ");
 }
