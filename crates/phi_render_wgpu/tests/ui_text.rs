@@ -517,9 +517,18 @@ fn the_outline_of_the_next_line_is_under_the_letters_of_the_line_above() {
     }
 }
 
-/// The pixels of an outlined title on one level that are far from the colour of the scene, so
-/// the soft edges inside the outline, which each level blends in its own way, do not count.
-fn drawn_pixels(level: Option<RenderLevel>, size: (u32, u32), outline: TextOutline) -> Vec<bool> {
+/// The colour that a pixel of an outlined title is near to. A soft edge is near to none, because
+/// each level blends the edges in its own way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Scene,
+    Outline,
+    Letter,
+    Edge,
+}
+
+/// The class of each pixel of an outlined title on one level.
+fn classes(level: Option<RenderLevel>, size: (u32, u32), outline: TextOutline) -> Vec<Class> {
     let mut app = outlined_app(size.0, size.1, Some(outline));
     let pixels = match level {
         Some(level) => render_at(&mut app, size, level).pixels,
@@ -535,9 +544,27 @@ fn drawn_pixels(level: Option<RenderLevel>, size: (u32, u32), outline: TextOutli
         }
     };
     let scene = [pixels[0], pixels[1], pixels[2]];
+    let outline = [255, 0, 0];
+    let letter = [CHALK >> 16, (CHALK >> 8) & 0xFF, CHALK & 0xFF].map(|c| c as u8);
+    // 48 of 255 in each channel.
+    const NEAR: u32 = 3 * 48 * 48;
+    let distance = |pixel: &[u8], colour: [u8; 3]| -> u32 {
+        (0..3)
+            .map(|c| u32::from(pixel[c].abs_diff(colour[c])).pow(2))
+            .sum()
+    };
     pixels
         .chunks(4)
-        .map(|p| (0..3).any(|c| p[c].abs_diff(scene[c]) > 128))
+        .map(|pixel| {
+            [
+                (Class::Scene, scene),
+                (Class::Outline, outline),
+                (Class::Letter, letter),
+            ]
+            .into_iter()
+            .find(|&(_, colour)| distance(pixel, colour) < NEAR)
+            .map_or(Class::Edge, |(class, _)| class)
+        })
         .collect()
 }
 
@@ -548,15 +575,23 @@ fn full_standard_and_basic_draw_the_same_outline() {
         width: 8.0,
         color: RED,
     };
-    let basic = drawn_pixels(None, size, outline);
-    let drawn = basic.iter().filter(|&&drawn| drawn).count();
-    assert!(drawn > 1000, "Basic draws the outlined title");
+    let basic = classes(None, size, outline);
+    let count = |classes: &[Class], class| classes.iter().filter(|&&c| c == class).count();
+    let drawn = basic.len() - count(&basic, Class::Scene);
+    assert!(
+        count(&basic, Class::Outline) > 300 && count(&basic, Class::Letter) > 300,
+        "Basic draws the outline and the letters of the title"
+    );
     for level in [RenderLevel::Full, RenderLevel::Standard] {
-        let gpu = drawn_pixels(Some(level), size, outline);
-        let different = gpu.iter().zip(&basic).filter(|(a, b)| a != b).count();
+        let gpu = classes(Some(level), size, outline);
+        let different = gpu
+            .iter()
+            .zip(&basic)
+            .filter(|&(&a, &b)| a != b && a != Class::Edge && b != Class::Edge)
+            .count();
         assert!(
             different * 20 <= drawn,
-            "{level:?} and Basic differ at {different} of {drawn} pixels"
+            "{level:?} and Basic give another colour to {different} of {drawn} pixels"
         );
     }
 }
