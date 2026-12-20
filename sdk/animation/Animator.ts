@@ -226,7 +226,7 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
       throw new Error('Animator.onMarker needs a component. Call it in onStart() of a component.');
     }
     // The layer of an event is a declared layer, so the event has the type of the declarations.
-    this.markerHost.markers.add(this.owner.id, name, owner, (marker) =>
+    this.markerHost.markers.add(this.owner, name, owner, (marker) =>
       callback(marker as MarkerEvent<L>),
     );
   }

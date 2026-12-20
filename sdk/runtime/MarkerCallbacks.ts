@@ -1,11 +1,24 @@
 import type { MarkerEvent } from '../animation/MarkerEvent';
 import type { ModelPath } from '../assets/ModelPath';
 import type { Component } from '../scene/Component';
+import type { Entity } from '../scene/Entity';
 import type { MarkerEventWire } from './AnimationWire';
 
 export type MarkerCallback = (marker: MarkerEvent<string>) => void;
 
 type CallHook = (owner: Component, run: () => void) => void;
+
+interface AnimatorCallbacks {
+  readonly animator: Entity;
+  /** The callbacks of each name by owner, in the order of registration. */
+  readonly names: Map<string, Map<Component, MarkerCallback>>;
+}
+
+/** The callbacks of one animator at the start of a phase. */
+interface CallbackList {
+  readonly animator: Entity;
+  readonly names: Map<string, [Component, MarkerCallback][]>;
+}
 
 function markerEvent(event: MarkerEventWire): MarkerEvent<string> {
   return Object.freeze({
@@ -18,33 +31,66 @@ function markerEvent(event: MarkerEventWire): MarkerEvent<string> {
   });
 }
 
-/** The onMarker callbacks by animator entity id, marker name and owner component. */
+/** The onMarker callbacks by animator entity, marker name and owner component. */
 export class MarkerCallbacks {
-  readonly #callbacks = new Map<number, Map<string, Map<Component, MarkerCallback>>>();
+  readonly #animators = new Map<number, AnimatorCallbacks>();
 
-  /** A new callback of the same owner and name replaces the old one. */
-  add(animator: number, name: string, owner: Component, callback: MarkerCallback): void {
-    let names = this.#callbacks.get(animator);
-    if (!names) {
-      names = new Map();
-      this.#callbacks.set(animator, names);
+  /** A new callback of the same owner and name replaces the old one in its place. */
+  add(animator: Entity, name: string, owner: Component, callback: MarkerCallback): void {
+    let entry = this.#animators.get(animator.id);
+    if (!entry) {
+      entry = { animator, names: new Map() };
+      this.#animators.set(animator.id, entry);
     }
-    let owners = names.get(name);
+    let owners = entry.names.get(name);
     if (!owners) {
       owners = new Map();
-      names.set(name, owners);
+      entry.names.set(name, owners);
     }
     owners.set(owner, callback);
   }
 
-  /** Calls the callbacks of each event in the order of the events, each through its owner. */
+  /** Runs after the onDestroy() of the owner. */
+  removeOwner(owner: Component): void {
+    for (const { names } of this.#animators.values()) {
+      for (const owners of names.values()) owners.delete(owner);
+    }
+  }
+
+  /** Runs when the animator entity leaves the script world. */
+  removeAnimator(id: number): void {
+    this.#animators.delete(id);
+  }
+
+  /**
+   * Calls the callbacks of each event in the order of the events, each through its owner. The
+   * callbacks are those at the start of the phase, as a component added in a hook waits for the
+   * next phase.
+   */
   dispatch(events: readonly MarkerEventWire[], callHook: CallHook): void {
+    const snapshot = this.#snapshot();
     for (const event of events) {
-      const owners = this.#callbacks.get(event.id)?.get(event.name);
-      if (owners) {
+      const entry = snapshot.get(event.id);
+      const callbacks = entry?.names.get(event.name);
+      if (entry && callbacks) {
         const marker = markerEvent(event);
-        for (const [owner, callback] of owners) callHook(owner, () => callback(marker));
+        for (const [owner, callback] of callbacks) {
+          if (!entry.animator.isAlive) break;
+          if (owner.entity.isAlive) callHook(owner, () => callback(marker));
+        }
       }
     }
+  }
+
+  #snapshot(): Map<number, CallbackList> {
+    return new Map(
+      [...this.#animators].map(([id, { animator, names }]) => [
+        id,
+        {
+          animator,
+          names: new Map([...names].map(([name, owners]) => [name, [...owners]])),
+        },
+      ]),
+    );
   }
 }

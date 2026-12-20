@@ -461,7 +461,9 @@ export class RuntimeEntity implements Entity, TransformOwner {
         );
       }
       comp[internal.removeUi]();
+      this.world.markers.removeOwner(comp);
     }
+    this.world.markers.removeAnimator(this.id);
     this[internal.setEntityParent](null);
     for (const child of this.childEntities) {
       child[internal.setEntityParent](null);
