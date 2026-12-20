@@ -6,6 +6,8 @@ title: Time events to animation frames
 
 A marker is a name at a time in a clip, such as `contact` at 0.15 seconds of `Punch`. When the clip clock passes the marker, your script gets a callback. Use markers for hit frames, footsteps, sounds and particles, so a change of the clip timing needs no script change. Markers work the same in 3D and in a 2D side view, on all three rendering levels and without a window.
 
+The files on this page are the files of `examples/animation_gallery`. Run it with `phi run examples/animation_gallery`, and press Space or the North button of a gamepad to change between the 3D scene and the side view.
+
 ## Put markers in a scene or prefab file
 
 Give the model placement an `animator` field. Its `markers` key holds the clips of the placed model. Each clip holds marker names, and each name has one time or a list of times in seconds. The animation gallery keeps its fighter in a prefab:
