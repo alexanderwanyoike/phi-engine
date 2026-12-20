@@ -2,7 +2,8 @@
 
 use phi_core::{App, Vec2};
 use phi_render::RenderLevel;
-use phi_ui::{ElementProps, LayerProps, TextProps, UiRect};
+use phi_scene::PostProcessSettings;
+use phi_ui::{ContainerProps, ElementProps, LayerProps, TextProps, UiRect};
 
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
@@ -18,16 +19,47 @@ fn layer(bloom: bool) -> ElementProps {
     })
 }
 
-/// A white "HH" at title size with this emissive value.
-fn text(emissive: f32) -> ElementProps {
-    let ElementProps::Text(props) = ui_layer_scene::text(WHITE) else {
+/// An "HH" at title size with this colour and emissive value.
+fn text(color: u32, emissive: f32) -> ElementProps {
+    let ElementProps::Text(props) = ui_layer_scene::text(color) else {
         unreachable!("the shared text helper makes a text")
     };
     ElementProps::Text(TextProps { emissive, ..props })
 }
 
+/// A layer with a white "HH" at title size.
 fn text_app(bloom: bool, emissive: f32) -> App {
-    app(vec![(None, layer(bloom)), (Some(1), text(emissive))])
+    app(vec![(None, layer(bloom)), (Some(1), text(WHITE, emissive))])
+}
+
+/// A grey that shows a change of brightness on Standard, where the 8-bit scene stops at 1.
+const GREY: u32 = 0x404040;
+
+/// The picture of the app with no bloom, so only the emissive pass changes the text.
+fn render_without_bloom(app: &mut App, level: RenderLevel) -> Vec<u8> {
+    app.world.insert_resource(PostProcessSettings {
+        bloom_intensity: 0.0,
+        ..PostProcessSettings::default()
+    });
+    render(app, level)
+}
+
+/// The brightest green value of the picture in this rectangle.
+fn brightest(picture: &[u8], rect: UiRect) -> u8 {
+    picture
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|&(index, _)| inside(rect, index))
+        .map(|(_, pixel)| pixel[1])
+        .max()
+        .unwrap_or_default()
+}
+
+fn inside(rect: UiRect, index: usize) -> bool {
+    let (x, y) = ((index as u32 % WIDTH) as f32, (index as u32 / WIDTH) as f32);
+    x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
 }
 
 /// Whether the pixel at this index is at most 12 pixels from `rect`.
@@ -64,4 +96,36 @@ fn text_with_emissive_4_in_a_bloom_layer_has_a_larger_halo_than_with_emissive_1_
         four > one * 2,
         "the halo with emissive 4 is {four} and with emissive 1 is {one}"
     );
+}
+
+#[test]
+fn two_emissive_values_in_one_bloom_layer_each_change_their_own_text_on_full_and_standard() {
+    let row = ElementProps::Row(ContainerProps {
+        gap: 16.0,
+        ..ContainerProps::default()
+    });
+    let two_texts = |first: f32, second: f32| {
+        app(vec![
+            (None, layer(true)),
+            (Some(1), row.clone()),
+            (Some(2), text(GREY, first)),
+            (Some(2), text(GREY, second)),
+        ])
+    };
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut plain = two_texts(1.0, 1.0);
+        let plain_picture = render_without_bloom(&mut plain, level);
+        let rects = [rect(&plain, 3), rect(&plain, 4)];
+        let picture = render_without_bloom(&mut two_texts(4.0, 0.5), level);
+        let [plain_bright, plain_dark] = rects.map(|rect| brightest(&plain_picture, rect));
+        let [bright, dark] = rects.map(|rect| brightest(&picture, rect));
+        assert!(
+            bright > plain_bright + 32,
+            "{level:?}: the text with emissive 4 is {bright}, and {plain_bright} with 1"
+        );
+        assert!(
+            dark + 16 < plain_dark,
+            "{level:?}: the text with emissive 0.5 is {dark}, and {plain_dark} with 1"
+        );
+    }
 }
