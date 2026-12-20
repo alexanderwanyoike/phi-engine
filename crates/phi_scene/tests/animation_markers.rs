@@ -12,8 +12,9 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, World};
 use phi_scene::{
-    descendants, export_scene, load_scene_into_world, spawn_prefab, AnimatorMarkers, GltfLoader,
-    MarkerFile, Model, ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab, AnimatorMarkers,
+    GltfLoader, MarkerFile, Model, ModelInstanceNode, ModelPath, PrefabDocument,
+    PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -448,4 +449,21 @@ fn a_model_with_no_clips_in_a_prefab_gives_the_prefab_file() {
              animator."
         )
     );
+}
+
+#[test]
+fn spawn_model_checks_the_markers_of_the_model() {
+    let mut world = world();
+    let instance: ModelInstanceNode = serde_json::from_value(json!({
+        "model": HARROW,
+        "animator": { "markers": { "Walk": { "step": -1.0 } } }
+    }))
+    .unwrap();
+    let error = spawn_model(&mut world, &instance, None).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "model.animator.markers.Walk.step: needs a time from 0 to 1 seconds, such as 0.5. It is \
+         -1."
+    );
+    assert!(world.entities().is_empty());
 }
