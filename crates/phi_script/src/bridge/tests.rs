@@ -195,6 +195,8 @@ fn a_3d_transform_write_to_a_dead_entity_gives_the_command_error() {
 
     let error = apply_transform3d(&mut world, entity, 1, transform).unwrap_err();
 
-    let expected = format!("entity {} does not exist", entity.to_u64());
-    assert!(error.to_string().contains(&expected), "{error}");
+    assert!(
+        matches!(error, CommandError::Mutation(SceneError::EntityNotFound(id)) if id == entity.to_u64()),
+        "{error}"
+    );
 }
