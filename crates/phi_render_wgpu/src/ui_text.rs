@@ -316,7 +316,12 @@ mod tests {
 
         let (device, queue) = webgl2_device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let size = (3840, 2160);
         let viewport = UiViewport {
             text_scale: 2.0,
@@ -352,7 +357,7 @@ mod tests {
             }],
         });
 
-        text.prepare(&device, &queue, &ui, &mut fonts, size)
+        text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
             .expect("the glyphs fit the atlas");
     }
 
