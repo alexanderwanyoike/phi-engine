@@ -8,6 +8,7 @@ mod file_list;
 mod gzip_report;
 mod loader_page;
 mod output_folder;
+mod project_files;
 mod sdk_package;
 mod shaders;
 mod tool;
@@ -19,7 +20,6 @@ mod web_build_error;
 use std::path::Path;
 
 use phi_engine::script::{bundle_script, check_bundle, require_bun, BundleStyle, COMMONJS_SHIM};
-use phi_engine::ui::BUNDLED_FONT_LICENSE;
 use phi_engine::{ProjectError, ProjectSources, MANIFEST_FILE};
 
 use crate::names_file_error::NamesFileError;
@@ -30,6 +30,7 @@ use file_list::FileList;
 use gzip_report::GzipReport;
 use loader_page::write_loader_page;
 use output_folder::OutputFolder;
+use project_files::write_project_files;
 use sdk_package::require_sdk_package;
 pub use web_build_args::WebBuildArgs;
 pub use web_build_error::WebBuildError;
@@ -58,27 +59,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     for (path, shader) in shaders {
         out.write(&format!("{GAME_FOLDER}/{path}"), shader)?;
     }
-    out.write(
-        &format!("{GAME_FOLDER}/{MANIFEST_FILE}"),
-        &project.manifest_text,
-    )?;
-    for (path, text) in &project.scenes {
-        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
-    }
-    for (path, text) in &project.prefabs {
-        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
-    }
-    for (path, bytes) in &project.fonts {
-        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
-    }
-    for path in &project.assets {
-        let bytes = project.read_asset(&args.project, path)?;
-        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
-    }
-    out.write(
-        &format!("{GAME_FOLDER}/fonts/OFL.txt"),
-        BUNDLED_FONT_LICENSE,
-    )?;
+    write_project_files(&out, &project, &args.project)?;
     out.write(&format!("{GAME_FOLDER}/scripts.js"), scripts)?;
     out.write(&format!("{GAME_FOLDER}/shim.js"), COMMONJS_SHIM)?;
     out.write(SCREENSHOT, screenshot)?;
