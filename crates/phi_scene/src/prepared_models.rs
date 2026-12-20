@@ -155,7 +155,7 @@ impl PreparedModel {
     }
 
     pub(crate) fn animated(&self) -> bool {
-        !self.model.skins.is_empty() || !self.model.clips.is_empty()
+        self.model.has_animator()
     }
 
     pub(crate) fn skin(&self, index: usize) -> (Handle<Skin>, &Arc<Skin>) {

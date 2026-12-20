@@ -2,16 +2,19 @@
 mod clip_only;
 #[path = "gltf_fixture/glb.rs"]
 mod glb;
+#[path = "gltf_fixture/skinned_mesh.rs"]
+mod skinned_mesh;
 #[path = "gltf_fixture/animation.rs"]
 mod tracks;
 
 use std::collections::BTreeMap;
 
-use phi_asset::{AssetServer, LoadState, MemoryReader};
+use phi_asset::{AssetServer, LoadState, MemoryReader, ProjectPath};
 use phi_core::{Entity, World};
 use phi_scene::{
-    descendants, export_scene, load_scene_into_world, spawn_prefab, AnimatorMarkers, GltfLoader,
-    MarkerFile, Model, ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab, AnimatorMarkers,
+    GltfLoader, MarkerFile, Model, ModelInstanceNode, ModelPath, PrefabDocument,
+    PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -19,6 +22,7 @@ const HARROW: &str = "assets/models/characters/harrow.glb";
 const MOVES: &str = "assets/models/characters/harrow-moves.glb";
 const PREFAB: &str = "prefabs/harrow.pfb";
 const CRATE: &str = "assets/models/crate.glb";
+const SKINNED: &str = "assets/models/characters/skinned.glb";
 
 /// A clip-only file with one clip for each name and length.
 fn clips(clips: &[(&str, f32)]) -> Vec<u8> {
@@ -42,7 +46,7 @@ fn clips(clips: &[(&str, f32)]) -> Vec<u8> {
 }
 
 fn world() -> World {
-    world_with(&[HARROW, MOVES, CRATE])
+    world_with(&[HARROW, MOVES, CRATE, SKINNED])
 }
 
 /// A world with all the files in its reader, and `ready` loaded.
@@ -53,6 +57,8 @@ fn world_with(ready: &[&str]) -> World {
         .unwrap();
     reader.insert(MOVES, clips(&[("Crusher", 1.2)])).unwrap();
     reader.insert(CRATE, clips(&[])).unwrap();
+    let (root, bytes) = skinned_mesh::skinned_mesh();
+    reader.insert(SKINNED, glb::glb(root, bytes)).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     for &file in ready {
@@ -161,7 +167,10 @@ fn a_prefab_with_markers_gives_the_model_root_its_markers_and_their_source() {
         named(&[(0.5033, "contact")])
     );
     let source = markers.source().unwrap();
-    assert_eq!(source.file, MarkerFile::Prefab(PREFAB.to_owned()));
+    assert_eq!(
+        source.file,
+        MarkerFile::Prefab(ProjectPath::new(PREFAB).unwrap())
+    );
     assert_eq!(source.node, "root.children[0]");
 }
 
@@ -349,4 +358,115 @@ fn scene_export_keeps_the_markers_of_each_model_placement() {
     let again: SceneDocument = serde_json::from_value(first.clone()).unwrap();
     load_scene_into_world(&mut world, &again).unwrap();
     assert_eq!(exported(&world), first);
+}
+
+#[test]
+fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path() {
+    let error = |animator: &str| {
+        let error = serde_json::from_str::<PrefabDocument>(&format!(
+            r#"{{ "version": 23, "root": {{ "model": "{HARROW}", "animator": {animator} }} }}"#
+        ))
+        .unwrap_err()
+        .to_string();
+        // A file error also gives its line and column.
+        error.split(" at line ").next().unwrap().to_owned()
+    };
+    assert_eq!(
+        error(r#"{ "markers": { "Walk": { "step": 0.1, "step": 0.5 } } }"#),
+        "root.animator.markers.Walk: has the name step two times."
+    );
+    assert_eq!(
+        error(r#"{ "markers": { "Walk": {}, "Walk": {} } }"#),
+        "root.animator.markers: has the name Walk two times."
+    );
+    assert_eq!(
+        error(&format!(
+            r#"{{ "clip_files": {{ "{MOVES}": {{}}, "{MOVES}": {{}} }} }}"#
+        )),
+        format!("root.animator.clip_files: has the name {MOVES} two times.")
+    );
+    assert_eq!(
+        error(&format!(
+            r#"{{ "clip_files": {{ "{MOVES}": {{ "Crusher": {{ "hit": 0.1, "hit": 0.2 }} }} }} }}"#
+        )),
+        format!("root.animator.clip_files.{MOVES}.Crusher: has the name hit two times.")
+    );
+}
+
+#[test]
+fn a_bad_marker_in_a_prefab_of_a_scene_gives_the_prefab_file_and_keeps_the_old_scene() {
+    let mut world = world();
+    let prefab: PrefabDocument = serde_json::from_value(harrow_prefab(
+        &json!({ "markers": { "Walk": { "step": 2.0 } } }),
+    ))
+    .unwrap();
+    world.insert_resource(
+        PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap(),
+    );
+    let before = world.spawn();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [{ "prefab": PREFAB }]
+    }))
+    .unwrap();
+    let error = load_scene_into_world(&mut world, &scene).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "prefab {PREFAB}: root.children[0].animator.markers.Walk.step: needs a time from 0 \
+             to 1 seconds, such as 0.5. It is 2."
+        )
+    );
+    assert_eq!(world.entities(), [before]);
+}
+
+#[test]
+fn a_skinned_model_with_no_clips_gives_markers_to_the_clips_of_other_files() {
+    let mut world = world();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [{
+            "model": SKINNED,
+            "animator": { "clip_files": { MOVES: { "Crusher": { "contact": 0.5 } } } }
+        }]
+    }))
+    .unwrap();
+    let roots = load_scene_into_world(&mut world, &scene).unwrap();
+    let markers = world.get_component::<AnimatorMarkers>(roots[0]).unwrap();
+    assert_eq!(
+        times(markers, MOVES, "Crusher"),
+        [(0.5, "contact".to_owned())]
+    );
+}
+
+#[test]
+fn a_model_with_no_clips_in_a_prefab_gives_the_prefab_file() {
+    let mut world = world();
+    let mut prefab = harrow_prefab(&json!({ "markers": { "Walk": { "step": 0.1 } } }));
+    prefab["root"]["children"][0]["model"] = json!(CRATE);
+    let error = try_spawn(&mut world, prefab).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "prefab {PREFAB}: root.children[0].animator: {CRATE} has no clips, so it has no \
+             animator."
+        )
+    );
+}
+
+#[test]
+fn spawn_model_checks_the_markers_of_the_model() {
+    let mut world = world();
+    let instance: ModelInstanceNode = serde_json::from_value(json!({
+        "model": HARROW,
+        "animator": { "markers": { "Walk": { "step": -1.0 } } }
+    }))
+    .unwrap();
+    let error = spawn_model(&mut world, &instance, None).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "model.animator.markers.Walk.step: needs a time from 0 to 1 seconds, such as 0.5. It is \
+         -1."
+    );
+    assert!(world.entities().is_empty());
 }

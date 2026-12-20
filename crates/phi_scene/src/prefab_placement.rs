@@ -373,7 +373,7 @@ pub(crate) fn spawn_prepared_prefab(
             }
             SceneNode::Model(instance) => {
                 let source = MarkerSource {
-                    file: MarkerFile::Prefab(prepared.path.as_str().to_owned()),
+                    file: MarkerFile::Prefab(prepared.path.clone()),
                     node: node.path,
                 };
                 let tree = spawn_prepared_model(

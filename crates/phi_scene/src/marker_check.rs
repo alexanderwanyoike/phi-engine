@@ -25,7 +25,7 @@ pub(crate) fn check_animator(
         .get_resource_mut::<AssetServer>()
         .ok_or_else(|| SceneError::AssetNotReady(instance.model.to_string()))?;
     let model = ready_model(server, &instance.model)?;
-    if model.clips.is_empty() && model.skins.is_empty() {
+    if !model.has_animator() {
         return Err(at(
             &path,
             MarkerProblem::NoAnimator(instance.model.to_string()),
@@ -99,7 +99,7 @@ fn check_markers(
     length: f32,
     path: &str,
 ) -> Result<(), SceneError> {
-    let example = (length * 50.0).round() / 100.0;
+    let example = example_time(length);
     for (name, times) in markers {
         if name.is_empty() {
             return Err(at(path, MarkerProblem::EmptyName));
@@ -129,6 +129,11 @@ fn check_markers(
         }
     }
     Ok(())
+}
+
+/// Half the clip length to two decimals, as a time that the error gives as an example.
+fn example_time(length: f32) -> f32 {
+    (length * 50.0).round() / 100.0
 }
 
 fn at(path: &str, problem: MarkerProblem) -> SceneError {
