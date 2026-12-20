@@ -1,0 +1,79 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, openTestPage, test } from './fixtures';
+import { serveModelFixture, type ModelFixture } from './modelFixture';
+import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
+
+const markers: ModelFixture = {
+  build: join(import.meta.dirname, 'page/markers-build'),
+  folder: join(import.meta.dirname, 'fixtures/markers'),
+  asset: 'assets/models/block.glb',
+  scene: 'scenes/main.scn',
+};
+
+/** The callback log of QuickJS on the desktop, which `marker_fixture.rs` checks and writes. */
+interface CallbackLog {
+  steps: number;
+  log: string[];
+}
+
+test.use({
+  viewport: { width: 640, height: 400 },
+  deviceScaleFactor: 1,
+  launchOptions: swiftShaderLaunchOptions,
+});
+
+/** Steps the fixture game in the browser host, and gives its callback log in order. */
+const browserLog = async (page: Page, full: boolean, steps: number): Promise<string[]> => {
+  const files = await serveModelFixture(page, markers);
+  await openTestPage(page, { hooks: true, full });
+  const played = await page.evaluate(
+    async ({ gameFiles, fixedSteps, webgpu }) => {
+      const { canvas } = window.phi;
+      const game = await window.phi.startStepped(canvas, gameFiles, {
+        onError: (error) => {
+          throw error;
+        },
+      });
+      try {
+        // Each update must wait for the one before it.
+        await Array.from({ length: fixedSteps }).reduce<Promise<void>>(async (previous) => {
+          await previous;
+          await game.stepFixed({});
+        }, Promise.resolve());
+        const { positions } = await game.state();
+        return {
+          backend: canvas.getContext(webgpu ? 'webgpu' : 'webgl2') !== null,
+          log: Object.keys(positions)
+            .filter((name) => name.startsWith('log '))
+            .sort(),
+        };
+      } finally {
+        game.stop();
+      }
+    },
+    { gameFiles: files, fixedSteps: steps, webgpu: full },
+  );
+  expect(played.backend).toBe(true);
+  return played.log;
+};
+
+const expectQuickJsLog = async (page: Page, full: boolean): Promise<void> => {
+  const desktop = JSON.parse(
+    await readFile(join(markers.folder, 'callback-log.json'), 'utf8'),
+  ) as CallbackLog;
+  expect(desktop.log.length).toBeGreaterThan(4);
+  expect(await browserLog(page, full, desktop.steps)).toEqual(desktop.log);
+};
+
+test('Standard WebGL2 gives the marker callbacks of QuickJS in the same order', async ({
+  page,
+}) => {
+  await expectQuickJsLog(page, false);
+});
+
+test('Full WebGPU gives the marker callbacks of QuickJS in the same order', async ({ page }) => {
+  test.skip(process.platform !== 'linux', 'This WebGPU test uses SwiftShader on Linux.');
+  await expectQuickJsLog(page, true);
+});
