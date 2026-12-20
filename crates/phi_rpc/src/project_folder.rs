@@ -63,13 +63,19 @@ impl ProjectFolder {
     }
 }
 
-/// A larger scene file could use too much memory.
+/// A larger scene or prefab file could use too much memory.
 const MAX_SCENE_BYTES: u64 = 16 * 1024 * 1024;
 
 impl ProjectFolder {
     /// Reads a scene from a normal `.scn` file in the project.
     pub fn read_scene(&self, path: &ProjectPath) -> io::Result<SceneDocument> {
         check_scene_file(path.as_str()).map_err(|error| invalid_input(error.to_string()))?;
+        let json = self.read_file(path)?;
+        parse_scene_json(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+    }
+
+    /// Reads a normal file in the project that is not larger than a scene file can be.
+    fn read_file(&self, path: &ProjectPath) -> io::Result<Vec<u8>> {
         let path = path.as_path();
         let root = fs::canonicalize(&self.project_dir)?;
         // Give the same error for each failure here, so that a link does not show what is outside.
@@ -101,7 +107,7 @@ impl ProjectFolder {
         }
         let mut json = Vec::new();
         open.take(MAX_SCENE_BYTES).read_to_end(&mut json)?;
-        parse_scene_json(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+        Ok(json)
     }
 }
 
