@@ -20,19 +20,25 @@ pub(crate) fn marker_pass(
         let Some(main) = animator.base.main.as_ref() else {
             continue;
         };
-        let Some(clip_markers) = markers.clip(&main.file, &main.name) else {
+        let (Some(clip_length), Some(clip_markers)) =
+            (length(main), markers.clip(&main.file, &main.name))
+        else {
             continue;
         };
         let weight = animator.base.main_weight(&length, None);
-        events.extend(clip_markers.passed(span).map(|marker| MarkerEvent {
-            entity,
-            layer: None,
-            clip: main.name.clone(),
-            file: main.file.clone(),
-            name: marker.name.clone(),
-            time: marker.time,
-            weight,
-        }));
+        events.extend(
+            clip_markers
+                .passed(span, clip_length)
+                .map(|marker| MarkerEvent {
+                    entity,
+                    layer: None,
+                    clip: main.name.clone(),
+                    file: main.file.clone(),
+                    name: marker.name.clone(),
+                    time: marker.time,
+                    weight,
+                }),
+        );
     }
     world.insert_resource(MarkerEvents(events));
 }

@@ -51,11 +51,29 @@ impl ClipMarkers {
             .collect()
     }
 
-    /// The markers that a span passed, in clock order. A span ends before its end time.
-    pub fn passed(&self, span: ClockSpan) -> impl Iterator<Item = &ClipMarker> {
-        self.0
-            .iter()
-            .filter(move |marker| span.start <= marker.time && marker.time < span.end)
+    /// The markers that a span passed, in clock order. A span includes its start. It includes
+    /// its end only where the clip ends, so the next span gives the marker at its start one
+    /// time. A marker after `length`, as after a reload of a shorter clip, never fires.
+    pub fn passed(&self, span: ClockSpan, length: f32) -> impl Iterator<Item = &ClipMarker> {
+        let within = move |from: f32, to: f32, to_included: bool| {
+            self.0.iter().filter(move |marker| {
+                from <= marker.time && (marker.time < to || to_included && marker.time == to)
+            })
+        };
+        let (first_end, ends) = if span.wraps == 0 {
+            (span.end, span.reached_end)
+        } else {
+            (length, true)
+        };
+        let full_cycles = span.wraps.saturating_sub(1) as usize;
+        let last = (span.wraps > 0).then(|| within(0.0, span.end, false));
+        within(span.start, first_end, ends)
+            .chain(
+                std::iter::repeat_with(move || within(0.0, length, true))
+                    .take(full_cycles)
+                    .flatten(),
+            )
+            .chain(last.into_iter().flatten())
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &ClipMarker> {
