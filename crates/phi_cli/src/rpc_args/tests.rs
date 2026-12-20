@@ -135,6 +135,29 @@ fn the_sky_command_sets_the_gradient_or_a_sky_material() {
 }
 
 #[test]
+fn the_sky_light_command_sets_or_removes_the_sky_light_file() {
+    let diffuse = "assets/sky/storm-diffuse.ktx2";
+    let specular = "assets/sky/storm-specular.ktx2";
+    for (args, params) in [
+        (
+            vec![diffuse, specular],
+            json!({ "sky_light_file": { "diffuse": diffuse, "specular": specular } }),
+        ),
+        (vec!["none"], json!({ "sky_light_file": null })),
+    ] {
+        assert_eq!(
+            rpc_command("sky-light", &args).ok(),
+            Some(("render.environment", params)),
+            "{args:?}"
+        );
+    }
+    for args in [vec![], vec![diffuse], vec![diffuse, specular, "extra"]] {
+        assert!(rpc_command("sky-light", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"sky-light"));
+}
+
+#[test]
 fn the_window_mode_command_changes_the_window_mode() {
     for mode in ["windowed", "borderless", "fullscreen"] {
         assert_eq!(
