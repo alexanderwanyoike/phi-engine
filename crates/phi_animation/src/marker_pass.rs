@@ -1,6 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
-    AnimationClip, Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, PlayingClip,
+    AnimationClip, Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, ModelPath,
+    PlayingClip,
 };
 
 /// Writes the markers that the span of the base main clip of each entity passed. `clip` gives
@@ -17,36 +18,24 @@ pub(crate) fn marker_pass(
         let Some(animator) = world.get_component::<Animator>(entity) else {
             continue;
         };
-        let Some(main) = animator.base.main.clone() else {
+        let Some(main) = animator.base.main.as_ref() else {
+            continue;
+        };
+        let Some(clip_markers) = world
+            .get_component::<AnimatorMarkers>(entity)
+            .and_then(|markers| markers.clip(&main.file, &main.name))
+        else {
+            continue;
+        };
+        let (handle, name, file) = (main.clip, main.name.clone(), main.file.clone());
+        if AnimationClip::left_its_file(world, &file, &name) {
+            warn_missing(world, entity, &file, &name);
+            continue;
+        }
+        let Some((clip_length, version)) = clip(main) else {
             continue;
         };
         let weight = animator.base.main_weight(length, None);
-        let marked = world
-            .get_component::<AnimatorMarkers>(entity)
-            .is_some_and(|markers| markers.clip(&main.file, &main.name).is_some());
-        if !marked {
-            continue;
-        }
-        let left = AnimationClip::left_its_file(world, &main.file, &main.name);
-        let Some(markers) = world.get_component_mut::<AnimatorMarkers>(entity) else {
-            continue;
-        };
-        let Some(clip_markers) = markers.clip(&main.file, &main.name) else {
-            continue;
-        };
-        if left {
-            if markers.warn_missing(&main.file, &main.name) {
-                tracing::warn!(
-                    "{}: the clip {} is not in the file after the reload. Its markers do not fire.",
-                    main.file,
-                    main.name
-                );
-            }
-            continue;
-        }
-        let Some((clip_length, version)) = clip(&main) else {
-            continue;
-        };
         let after_end: Vec<_> = clip_markers
             .iter()
             .filter(|marker| marker.time > clip_length)
@@ -58,20 +47,22 @@ pub(crate) fn marker_pass(
                 .map(|marker| MarkerEvent {
                     entity,
                     layer: None,
-                    clip: main.name.clone(),
-                    file: main.file.clone(),
+                    clip: name.clone(),
+                    file: file.clone(),
                     name: marker.name.clone(),
                     time: marker.time,
                     weight,
                 }),
         );
-        if !after_end.is_empty() && markers.warn_after_end(main.clip, version) {
+        let warn = !after_end.is_empty()
+            && world
+                .get_component_mut::<AnimatorMarkers>(entity)
+                .is_some_and(|markers| markers.warn_after_end(handle, version));
+        if warn {
             for marker in after_end {
                 tracing::warn!(
-                    "{}: the clip {} is now {clip_length} seconds long. Its marker {} at {} \
-                     seconds is after the end and does not fire.",
-                    main.file,
-                    main.name,
+                    "{file}: the clip {name} is now {clip_length} seconds long. Its marker {} at \
+                     {} seconds is after the end and does not fire.",
                     marker.name,
                     marker.time
                 );
@@ -79,4 +70,15 @@ pub(crate) fn marker_pass(
         }
     }
     world.insert_resource(MarkerEvents(events));
+}
+
+fn warn_missing(world: &mut World, entity: Entity, file: &ModelPath, name: &str) {
+    let first = world
+        .get_component_mut::<AnimatorMarkers>(entity)
+        .is_some_and(|markers| markers.warn_missing(file, name));
+    if first {
+        tracing::warn!(
+            "{file}: the clip {name} is not in the file after the reload. Its markers do not fire."
+        );
+    }
 }
