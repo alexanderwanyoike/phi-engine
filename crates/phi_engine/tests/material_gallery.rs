@@ -1,7 +1,6 @@
 //! The material gallery example draws its 3D and 2D scenes on each render level.
 
 use std::path::{Path, PathBuf};
-use std::sync::Once;
 
 use phi_engine::core::App;
 use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
@@ -12,27 +11,12 @@ use phi_input::{InputState, KeyCode};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
-#[path = "../../phi_scene/tests/meshy_fixture/mod.rs"]
-mod meshy_fixture;
-
 const WIDTH: u32 = 640;
 const HEIGHT: u32 = 360;
 const LEVELS: [RenderLevel; 3] = [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic];
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/material_gallery")
-}
-
-/// The Meshy model is 3 MB and generated, so the example does not keep it in git.
-fn write_meshy_model() {
-    static MODEL: Once = Once::new();
-    MODEL.call_once(|| {
-        let path = folder().join("assets/models/meshy.glb");
-        if !path.exists() {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, meshy_fixture::glb(meshy_fixture::Cells::default())).unwrap();
-        }
-    });
 }
 
 fn assert_no_script_error(app: &App) {
@@ -42,7 +26,6 @@ fn assert_no_script_error(app: &App) {
 
 /// Starts the 3D scene and runs it for a quarter of a second.
 fn start() -> App {
-    write_meshy_model();
     let project = LoadedProject::load(folder());
     assert!(
         project.is_ok(),
