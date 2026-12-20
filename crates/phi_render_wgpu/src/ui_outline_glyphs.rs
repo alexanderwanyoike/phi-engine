@@ -59,13 +59,10 @@ impl OutlineGlyphs {
         for run in buffer.layout_runs() {
             for glyph in run.glyphs {
                 let physical = glyph.physical((area.rect.x, area.rect.y + run.line_y), 1.0);
-                let Some(mask) = self
-                    .outlines
-                    .mask(system, physical.cache_key, outline.width)
-                else {
+                let key = OutlineKey::new(physical.cache_key, outline.width);
+                let Some(mask) = self.outlines.mask(system, key) else {
                     continue;
                 };
-                let key = OutlineKey::new(physical.cache_key, outline.width);
                 let id = match self.ids.get(&key) {
                     Some(&id) => id,
                     None if self.ids.len() >= self.limit => return Err(IdsUsed),
