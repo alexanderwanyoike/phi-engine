@@ -56,6 +56,9 @@ cargo run -p phi_cli -- run examples/lampwarden
 # See the particle effects in 3D and 2D (Space changes the scene)
 cargo run -p phi_cli -- run examples/particle_gallery
 
+# See animation markers in 3D and in a side view (Space changes the scene)
+cargo run -p phi_cli -- run examples/animation_gallery
+
 # Install the phi command from the repository
 cargo install --locked --path crates/phi_cli
 phi --version
@@ -128,7 +131,8 @@ phi-engine/
 │   ├── neon_survivors/   # Playable 2D arcade game (pure phi.toml + JSON scene + TypeScript)
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
 │   ├── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
-│   └── particle_gallery/ # Particle effects in a 3D scene and a 2D scene
+│   ├── particle_gallery/ # Particle effects in a 3D scene and a 2D scene
+│   └── animation_gallery/# Animation markers in a 3D scene and a side view
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```
