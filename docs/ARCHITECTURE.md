@@ -406,7 +406,7 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 
 ### Test Hooks (`test_hooks`)
 
-The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks` and Basic with hooks at `?basic&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
+The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks`, Basic with hooks at `?basic&hooks` and Full with hooks at `?full&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. An uncaught script error rejects the promise. A recoverable destroy hook error does not. `ReplayInput` can carry `mouse_delta`, two pixel values that count once in both phases. A zero movement is absent from the recording.

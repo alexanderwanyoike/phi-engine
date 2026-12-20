@@ -567,6 +567,7 @@ export class HarrowHooks extends Component {
 - A callback acts as a trigger hook. `moveAndSlide()` gives its error in a callback, so set a state and move in `onFixedUpdate()`. A `play()` in a callback starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive.
 - Markers that an agent sets with `animation_set_markers` fire from the next fixed step, and the scripts can listen for their names from the next step.
 - A prefab that a script spawns gets its marker names in the next phase. An `onMarker` call in the hook that spawns it gives the "has no marker" error. Call it in `onStart()` of a component of the spawned entity.
+- The browser script host gives the same callbacks in the same order as QuickJS on the desktop. In the `tests/web/fixtures/markers` project, a block character walks with step markers on the base and punches with a contact marker on its upper body layer. `marker_fixture.rs` checks the QuickJS callback log, and a Chrome test compares the browser log on WebGL2 and WebGPU with it.
 
 These calls give an error at the call: an empty name, a name that the animator has no marker for (with the nearest name or the names of the animator), a call outside a component hook, and a model entity that is not alive.
 
