@@ -19,6 +19,7 @@ import type { LayerBones } from './LayerBones';
 import type { LayerHost } from './LayerHost';
 import type { LayerOptions } from './LayerOptions';
 import type { MarkerEvent } from './MarkerEvent';
+import type { MarkerName } from './MarkerName';
 import type { PlayOptions } from './PlayOptions';
 import { nearestField } from '../runtime/nearestField';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
@@ -231,7 +232,10 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
    * Calls the callback each time the clock of a playing main clip passes the marker. The calling
    * component owns the callback, and a new call of the same component and name replaces it.
    */
-  onMarker(name: string, callback: (marker: MarkerEvent<L>) => void): void {
+  onMarker<N extends MarkerName<M>>(
+    name: N,
+    callback: (marker: MarkerEvent<M, N, L>) => void,
+  ): void {
     if (name === '') throw new Error("Animator.onMarker needs a marker name, such as 'contact'.");
     if (!this.owner.isAlive) throw new Error('Animator.onMarker needs a live model entity.');
     if (!this.#markers.includes(name)) {
@@ -243,9 +247,9 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
     if (!owner) {
       throw new Error('Animator.onMarker needs a component. Call it in onStart() of a component.');
     }
-    // The layer of an event is a declared layer, so the event has the type of the declarations.
+    // The name check above and the declared layers give the event the names of the game.
     this.markerHost.markers.add(this.owner, name, owner, (marker) =>
-      callback(marker as MarkerEvent<L>),
+      callback(marker as MarkerEvent<M, N, L>),
     );
   }
 

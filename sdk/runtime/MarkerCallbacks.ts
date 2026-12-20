@@ -1,10 +1,19 @@
-import type { MarkerEvent } from '../animation/MarkerEvent';
 import type { ModelPath } from '../assets/ModelPath';
 import type { Component } from '../scene/Component';
 import type { Entity } from '../scene/Entity';
 import type { MarkerEventWire } from './AnimationWire';
 
-export type MarkerCallback = (marker: MarkerEvent<string>) => void;
+/** A marker event with the names of the step data. `Animator.onMarker` gives it the game types. */
+export interface RuntimeMarkerEvent {
+  readonly name: string;
+  readonly clip: string;
+  readonly clipFile: ModelPath;
+  readonly layer: string | null;
+  readonly time: number;
+  readonly weight: number;
+}
+
+export type MarkerCallback = (marker: RuntimeMarkerEvent) => void;
 
 type CallHook = (owner: Component, run: () => void) => void;
 
@@ -20,7 +29,7 @@ interface CallbackList {
   readonly names: Map<string, [Component, MarkerCallback][]>;
 }
 
-function markerEvent(event: MarkerEventWire): MarkerEvent<string> {
+function markerEvent(event: MarkerEventWire): RuntimeMarkerEvent {
   return Object.freeze({
     name: event.name,
     clip: event.clip,

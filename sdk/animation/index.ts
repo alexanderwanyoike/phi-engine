@@ -6,3 +6,4 @@ export type { AnimatorKey } from './AnimatorKey';
 export type { PlayOptions } from './PlayOptions';
 export type { ClipName } from './ClipName';
 export type { MarkerEvent } from './MarkerEvent';
+export type { MarkerClip, MarkerName } from './MarkerName';

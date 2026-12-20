@@ -1,9 +1,14 @@
 import type { ModelPath } from '../assets/ModelPath';
+import type { MarkerClip, MarkerName } from './MarkerName';
 
 /** A marker that the clock of a playing main clip passed. The object is frozen. */
-export interface MarkerEvent<L extends string = never> {
-  readonly name: string;
-  readonly clip: string;
+export interface MarkerEvent<
+  M extends ModelPath,
+  N extends MarkerName<M>,
+  L extends string = never,
+> {
+  readonly name: N;
+  readonly clip: MarkerClip<M, N>;
   readonly clipFile: ModelPath;
   /** The layer name, or null for the base. */
   readonly layer: L | null;
