@@ -294,7 +294,7 @@ pub use world_transform::{
 };
 
 pub use components_command::{ComponentFile, SetComponentsArgs};
-pub use mesh_command::{MeshLinks, SetMesh3DArgs};
+pub use mesh_command::MeshLinks;
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};

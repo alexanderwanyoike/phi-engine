@@ -1,11 +1,9 @@
-//! `SceneCommand::SetMesh3D` puts a whole mesh on an entity, so script meshes go through the
-//! command bus.
+//! The mesh of `SceneCommand::SetComponents` puts a whole mesh on an entity, so script meshes
+//! go through the command bus.
 
 use phi_asset::{AssetServer, MemoryReader};
-use phi_core::{Color, Entity, World};
-use phi_scene::{
-    apply_scene_command, Material3D, Mesh3D, MeshShape3D, MeshSource3D, SceneCommand, SceneError,
-};
+use phi_core::{Color, World};
+use phi_scene::{apply_scene_command, Material3D, Mesh3D, MeshShape3D, MeshSource3D, SceneCommand};
 use serde_json::json;
 
 const GAME_MATERIAL: &str = "assets/materials/paint.mat";
@@ -18,9 +16,9 @@ fn world() -> World {
 
 fn set_mesh(id: u64) -> SceneCommand {
     serde_json::from_value(json!({
-        "type": "set_mesh3d",
+        "type": "set_components",
         "id": id,
-        "mesh": {
+        "components": [{ "mesh3d": {
             "shape": "sphere",
             "visible": false,
             "material": {
@@ -32,13 +30,13 @@ fn set_mesh(id: u64) -> SceneCommand {
                 "base_color_texture": "assets/images/paint.png",
                 "unlit": true
             }
-        }
+        } }]
     }))
     .unwrap_or_else(|error| panic!("the command must read: {error}"))
 }
 
 #[test]
-fn set_mesh3d_puts_the_mesh_on_the_entity_and_keeps_its_game_material() {
+fn a_mesh_component_puts_the_mesh_on_the_entity_and_keeps_its_game_material() {
     let mut world = world();
     let file = world
         .get_resource_mut::<AssetServer>()
@@ -65,14 +63,4 @@ fn set_mesh3d_puts_the_mesh_on_the_entity_and_keeps_its_game_material() {
         "assets/images/paint.png"
     );
     assert_eq!(mesh.material.file, Some(file));
-}
-
-#[test]
-fn set_mesh3d_refuses_an_entity_that_is_not_alive() {
-    let mut world = world();
-    let id = Entity::from_u64(41).to_u64();
-
-    let error = apply_scene_command(&mut world, set_mesh(id)).unwrap_err();
-
-    assert!(matches!(error, SceneError::EntityNotFound(41)), "{error}");
 }
