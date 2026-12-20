@@ -9,7 +9,7 @@ mod tracks;
 
 use std::collections::BTreeMap;
 
-use phi_asset::{AssetServer, LoadState, MemoryReader};
+use phi_asset::{AssetServer, LoadState, MemoryReader, ProjectPath};
 use phi_core::{Entity, World};
 use phi_scene::{
     descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab, AnimatorMarkers,
@@ -167,7 +167,10 @@ fn a_prefab_with_markers_gives_the_model_root_its_markers_and_their_source() {
         named(&[(0.5033, "contact")])
     );
     let source = markers.source().unwrap();
-    assert_eq!(source.file, MarkerFile::Prefab(PREFAB.to_owned()));
+    assert_eq!(
+        source.file,
+        MarkerFile::Prefab(ProjectPath::new(PREFAB).unwrap())
+    );
     assert_eq!(source.node, "root.children[0]");
 }
 

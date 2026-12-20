@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::{AnimatorFile, ClipMarkers, ModelPath};
+use crate::{AnimatorFile, ClipMarkers, ModelPath, ProjectPath};
 
 /// The markers of one animator, on the model root next to its `Animator`. They stay out of
 /// `Animator` because each play clones the whole `Animator`.
@@ -24,7 +24,7 @@ pub enum MarkerFile {
     /// The current scene, which `SceneSourcePath` names. The scene loader does not know it.
     Scene,
     /// A prefab, by its project path.
-    Prefab(String),
+    Prefab(ProjectPath),
 }
 
 impl AnimatorMarkers {
