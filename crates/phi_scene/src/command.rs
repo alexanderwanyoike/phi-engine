@@ -251,18 +251,11 @@ pub enum SceneCommand {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SceneCommandResult {
     Animation(AnimatorState),
-    Spawned {
-        id: u64,
-    },
-    Updated {
-        id: u64,
-    },
-    Despawned {
-        id: u64,
-    },
+    Spawned { id: u64 },
+    Updated { id: u64 },
+    Despawned { id: u64 },
     PostProcessUpdated(PostProcessSettings),
-    /// The flat environment values, so readers of the older result still work.
-    EnvironmentUpdated(Box<crate::EnvironmentFile>),
+    EnvironmentUpdated(Box<crate::EnvironmentUpdate>),
     Camera2DUpdated(Camera2DFile),
     Camera3DUpdated(Camera3DFile),
 }
@@ -719,23 +712,38 @@ pub fn apply_scene_command(
             Ok(SceneCommandResult::PostProcessUpdated(pp))
         }
         SceneCommand::SetEnvironment(patch) => {
-            if let Some(sky) = &patch.sky {
-                let mut sky = crate::Sky::load(Some(sky), world)?;
-                sky.check_when_ready(world)?;
-                sky.light_file = world
+            // Both parts resolve before either changes the world, so an error changes nothing.
+            let light_file = patch
+                .sky_light_file
+                .as_ref()
+                .map(|file| file.as_ref().map(|file| file.resolve(world)).transpose())
+                .transpose()?;
+            let new_sky = patch
+                .sky
+                .as_ref()
+                .map(|sky| {
+                    let sky = crate::Sky::load(Some(sky), world)?;
+                    sky.check_when_ready(world)?;
+                    Ok::<_, SceneError>(sky)
+                })
+                .transpose()?;
+            if new_sky.is_some() || light_file.is_some() {
+                let old_file = world
                     .get_resource::<crate::Sky>()
                     .and_then(|old| old.light_file);
+                let mut sky =
+                    new_sky.unwrap_or_else(|| world.resource_or_default::<crate::Sky>().clone());
+                sky.light_file = light_file.unwrap_or(old_file);
                 world.insert_resource(sky);
             }
             let environment = world.resource_or_default::<Environment>();
             patch.apply(environment);
             let lighting = *environment;
-            let sky = Some(crate::Sky::file_of(world)?);
             Ok(SceneCommandResult::EnvironmentUpdated(Box::new(
-                crate::EnvironmentFile {
+                crate::EnvironmentUpdate {
                     lighting,
-                    sky,
-                    ..Default::default()
+                    sky: crate::Sky::file_of(world)?,
+                    sky_light_file: crate::Sky::light_file_of(world)?,
                 },
             )))
         }

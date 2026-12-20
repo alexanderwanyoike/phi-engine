@@ -220,7 +220,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "ground_ambient": color_schema("The ambient light from below."),
                     "fog_color": color_schema("The colour of the fog. The alpha is the part of the colour that the fog gives to a surface at a very large distance."),
                     "fog_density": { "type": "number", "minimum": 0, "description": "How fast the fog increases with the distance from the camera, for each world unit. 0 gives no fog." },
-                    "sky": sky_schema()
+                    "sky": sky_schema(),
+                    "sky_light_file": sky_light_file_schema()
                 },
                 "additionalProperties": false
             }
@@ -397,6 +398,20 @@ fn sky_schema() -> Value {
                 "additionalProperties": false
             }
         ]
+    })
+}
+
+fn sky_light_file_schema() -> Value {
+    let cube = |what: &str| json!({ "type": "string", "description": format!("The path of the {what} cube, a .ktx2 file of the glTF IBL Sampler with R16G16B16A16_SFLOAT texels.") });
+    json!({
+        "description": "The prefiltered cubes of the sky light, in place of the cubes of the sky. The call waits until both files load. null removes the file.",
+        "type": ["object", "null"],
+        "properties": {
+            "diffuse": cube("Lambertian (diffuse)"),
+            "specular": cube("GGX (specular)")
+        },
+        "required": ["diffuse", "specular"],
+        "additionalProperties": false
     })
 }
 

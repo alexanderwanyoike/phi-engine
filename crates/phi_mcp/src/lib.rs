@@ -466,6 +466,7 @@ mod tests {
                 "sky_ambient",
                 "sky_horizon",
                 "sky_horizon_glow",
+                "sky_light_file",
                 "sky_light_intensity",
                 "sky_light_rotation",
                 "sky_zenith"

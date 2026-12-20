@@ -29,5 +29,8 @@ declare module "phi-engine/game" {
     bones: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
+    cubeMaps:
+      | "assets/sky/light-diffuse.ktx2"
+      | "assets/sky/light-specular.ktx2";
   }
 }

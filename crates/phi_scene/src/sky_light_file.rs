@@ -21,6 +21,17 @@ impl SkyLightFile {
         ]
     }
 
+    /// The handles of the two cubes, also of a cube that still loads.
+    pub(crate) fn resolve(
+        &self,
+        world: &mut World,
+    ) -> Result<SkyLightFile<Handle<CubeMap>>, SceneError> {
+        Ok(SkyLightFile {
+            diffuse: self.diffuse.resolve(world)?,
+            specular: self.specular.resolve(world)?,
+        })
+    }
+
     pub(crate) fn load(
         &self,
         world: &mut World,

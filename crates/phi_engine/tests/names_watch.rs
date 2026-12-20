@@ -446,3 +446,15 @@ fn saving_a_material_with_a_new_kind_updates_its_material_kind() {
         r#""assets/materials/storm-sky.mat": "sky";"#,
     );
 }
+
+#[test]
+fn a_new_cube_map_file_updates_the_cube_map_names() {
+    let project = project("cube_maps");
+    let mut app = start(&project);
+    assert!(names(&project).contains("    cubeMaps: never;"));
+
+    fs::create_dir_all(project.join("assets/sky")).unwrap();
+    fs::write(project.join("assets/sky/storm-diffuse.ktx2"), []).unwrap();
+
+    wait_for_names(&mut app, &project, "assets/sky/storm-diffuse.ktx2");
+}

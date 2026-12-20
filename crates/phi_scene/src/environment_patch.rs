@@ -1,7 +1,7 @@
 use phi_core::Color;
 use serde::{Deserialize, Serialize};
 
-use crate::{Environment, SkyFile};
+use crate::{Environment, SkyFile, SkyLightFile};
 
 /// A change of some values of the `Environment`. A missing value keeps its setting.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -20,6 +20,13 @@ pub struct EnvironmentPatch {
     /// `"gradient"` or `{ material, params }`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sky: Option<SkyFile>,
+    /// The diffuse and specular cubes of the sky light. `Some(None)` removes the file.
+    #[serde(
+        default,
+        deserialize_with = "crate::present::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sky_light_file: Option<Option<SkyLightFile>>,
 }
 
 impl EnvironmentPatch {

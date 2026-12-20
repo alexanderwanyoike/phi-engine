@@ -1,4 +1,5 @@
 export type { AssetPath } from './AssetPath';
+export type { CubeMapPath } from './CubeMapPath';
 export type { EffectPath } from './EffectPath';
 export type { ImagePath } from './ImagePath';
 export type { MaterialPath, SkyMaterialPath } from './MaterialPath';

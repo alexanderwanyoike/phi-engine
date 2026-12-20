@@ -59,6 +59,7 @@ fn each_value_of_the_environment_can_change() {
             sky_light_intensity: Some(1.5),
             sky_light_rotation: Some(0.6),
             sky: None,
+            sky_light_file: None,
         },
     );
 

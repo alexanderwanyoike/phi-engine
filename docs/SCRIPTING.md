@@ -641,7 +641,7 @@ The mesh keeps its normal lighting when it stops casting shadows. To stop it fro
 
 ## Preload assets
 
-`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files and material files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold but is not ready.
+`Assets.preload(paths)` holds the game until the requested files finish loading. The list can contain typed asset paths (models, images, sounds, effect files, material files and `.ktx2` cube files) and prefab paths. A prefab holds all the files that it references. An effect file (`.vfx`) holds the images that its emitters use, so the first spawn of the effect plays and draws at once. A material file (`.mat`) holds its shaders and the images of its params, so a sky material draws at once when a script sets it. A failed file ends its hold but is not ready.
 
 Use `Assets.isReady(path)` to read the state at the start of the current script step. A preload does not change this state during the call. A game that reads `isReady` in `onFixedUpdate` for a free load can differ between targets. Use a held preload when the next fixed step needs the asset.
 
@@ -684,11 +684,11 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
-| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
+| `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
-| `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
+| `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
@@ -898,6 +898,12 @@ declare module "phi-engine/game" {
     emitters: {
       "assets/effects/wraith-ink.vfx": "plume" | "trail";
     };
+    materials: {
+      "assets/materials/storm-sky.mat": "sky";
+    };
+    cubeMaps:
+      | "assets/sky/storm-diffuse.ktx2"
+      | "assets/sky/storm-specular.ktx2";
   }
 }
 ```
@@ -908,7 +914,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -943,8 +949,11 @@ The `phi-engine/assets` module has a type for each asset kind. Phi lists files i
 | `ModelPath` | `.glb`, `.gltf` |
 | `ImagePath` | `.png`, `.jpg`, `.jpeg` |
 | `SoundPath` | `.wav`, `.ogg` |
+| `EffectPath` | `.vfx` |
+| `MaterialPath` | `.mat` |
+| `CubeMapPath` | `.ktx2` |
 
-`AssetPath` is the union of these three types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. The material image type `TexturePath` accepts an `ImagePath` or a model image label such as `assets/models/crate.glb#Texture0`. TypeScript checks the model path and the form of the label, not the numbers in the file.
+`AssetPath` is the union of these types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. The material image type `TexturePath` accepts an `ImagePath` or a model image label such as `assets/models/crate.glb#Texture0`. TypeScript checks the model path and the form of the label, not the numbers in the file.
 
 ```ts
 import type { ImagePath, MeshPath, SoundPath } from "phi-engine/assets";
@@ -1607,6 +1616,15 @@ class Rift extends Component {
   close(): void {
     Environment.set({ sky: 'gradient' });
   }
+
+  lightFromPhoto(): void {
+    Environment.set({
+      skyLightFile: {
+        diffuse: 'assets/sky/storm-diffuse.ktx2',
+        specular: 'assets/sky/storm-specular.ktx2',
+      },
+    });
+  }
 }
 
 registerComponents({ Rift });
@@ -1618,5 +1636,8 @@ registerComponents({ Rift });
 - The call checks the sky before it sends the patch. A sky that is not `'gradient'` or an object, a param that is not finite or has no value form, or a material that is not a `.mat` path throws a `RangeError`, for example `Environment.set sky.params.starDensity needs finite numbers. It got NaN.` An unknown key of the patch or of the sky throws a `TypeError` with the nearest key, for example `Environment.set sky does not know the option 'parms'. Did you mean 'params'?` A refused patch changes nothing.
 - The engine checks the material again. A mesh material as the sky gives `environment.sky: assets/materials/stone.mat is a mesh material. The sky needs a material with "kind": "sky".`
 - Preload a sky material with `Assets.preload(['assets/materials/storm-sky.mat'])` before the change, so that the new sky draws in its first frame.
+- `skyLightFile` is a `SkyLightFile`, `{ diffuse, specular }`, or `null`. The two cubes light the meshes in place of the cubes that Phi draws from the sky, as `environment.sky_light_file` in a scene file does (see "The sky light file" in [RENDERING.md](RENDERING.md#the-sky-light-file)). `null` removes the file. Each path is a `CubeMapPath`, a `.ktx2` file from the `cubeMaps` list of `phi-names.d.ts`. A misspelt cube path is a TypeScript error. With no names file, no cube path is valid.
+- The call checks the file before it sends the patch. A value that is not an object or `null`, or a path that is not a named `.ktx2` file in the assets folder, throws a `RangeError`, for example `Environment.set skyLightFile.diffuse needs a cube path, such as assets/sky/storm-diffuse.ktx2. It got "assets/images/sky.png".` An unknown key throws a `TypeError` with the nearest key.
+- Preload the cubes with `Assets.preload(['assets/sky/storm-diffuse.ktx2', 'assets/sky/storm-specular.ktx2'])` before the change. A cube that has not loaded, or that cannot load, leaves the drawn cubes.
 - `skyLightIntensity` and `skyLightRotation` must be finite numbers that fit a Rust `f32`. The intensity controls the sky light contribution on Full and Standard; zero disables it. Rotation tilts the procedural gradient about world X in radians. Basic keeps the ambient light.
 - Phi 0.11 and older called `EnvironmentPatch` `SkyLightPatch`.
