@@ -90,6 +90,7 @@ mod playback;
 mod playing_clip;
 mod prefab_component_override;
 mod prefab_document;
+mod prefab_export;
 mod prefab_instance;
 mod prefab_instance_node;
 mod prefab_library;

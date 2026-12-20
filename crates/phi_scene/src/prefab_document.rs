@@ -135,6 +135,10 @@ impl PrefabDocument {
         &self.root
     }
 
+    pub(crate) fn root_mut(&mut self) -> &mut SceneNode {
+        &mut self.root
+    }
+
     pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         SceneNode::model_instances(std::slice::from_ref(&self.root))
     }

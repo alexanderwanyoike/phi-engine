@@ -2,7 +2,10 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use phi_scene::{check_scene_file, parse_scene_json, ProjectPath, SceneDocument};
+use phi_scene::{
+    check_scene_file, parse_prefab_json, parse_scene_json, PrefabDocument, ProjectPath,
+    SceneDocument,
+};
 
 use crate::data_folder::{create_data_folder, create_real_folder, write_new_file};
 
@@ -72,6 +75,12 @@ impl ProjectFolder {
         check_scene_file(path.as_str()).map_err(|error| invalid_input(error.to_string()))?;
         let json = self.read_file(path)?;
         parse_scene_json(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+    }
+
+    /// Reads a prefab from a normal file in the project.
+    pub fn read_prefab(&self, path: &ProjectPath) -> io::Result<PrefabDocument> {
+        let json = self.read_file(path)?;
+        parse_prefab_json(&json).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
     }
 
     /// Reads a normal file in the project that is not larger than a scene file can be.
