@@ -478,7 +478,7 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
     let project = work.join("game");
     copy_project_with_sdk("web_two_scenes", &project);
     let font = fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/HankenGrotesk-SemiBold.ttf"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/tests/fonts/CapFromH-Regular.ttf"),
     )
     .expect("a font file");
     fs::create_dir_all(project.join("fonts")).expect("the fonts folder");

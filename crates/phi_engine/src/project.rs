@@ -139,6 +139,11 @@ pub enum ProjectError {
     },
     #[error("the project has no font file {0}, which phi.toml lists")]
     MissingFont(String),
+    #[error(
+        "phi.toml [ui] fonts: {0} needs a path in the project that ends in .ttf or .otf, such as \
+         fonts/Bangers-Regular.ttf."
+    )]
+    FontPath(String),
     #[cfg(feature = "live_tools")]
     #[error("failed to start the RPC server: {0}")]
     Rpc(#[source] std::io::Error),
@@ -682,7 +687,27 @@ pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError
         source,
     })?;
     check_scene_file(&manifest.project.entry_scene).map_err(ProjectError::EntryScene)?;
+    for font in &manifest.ui.fonts {
+        check_font_path(font)?;
+    }
     Ok(manifest)
+}
+
+/// The web build writes each font to its path under `game/`, so a path in the project also keeps
+/// the font in the output folder.
+fn check_font_path(font: &str) -> Result<(), ProjectError> {
+    let is_font = |path: &phi_asset::ProjectPath| {
+        path.as_path()
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("ttf") || extension.eq_ignore_ascii_case("otf")
+            })
+    };
+    match phi_asset::ProjectPath::new(font) {
+        Ok(path) if is_font(&path) => Ok(()),
+        _ => Err(ProjectError::FontPath(font.to_owned())),
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -700,6 +725,47 @@ mod tests {
             "phi run --frames waits for the loads that Assets.preload holds before each frame: \
              the asset loads did not end in 30s"
         );
+    }
+
+    fn manifest_with_font(font: &str) -> Result<ProjectManifest, ProjectError> {
+        parse_manifest(&format!(
+            "[project]\nname = 'Test'\n[ui]\nfonts = ['{font}']\n"
+        ))
+    }
+
+    #[test]
+    fn a_font_path_outside_the_project_or_with_no_font_extension_is_an_error() {
+        for font in [
+            "../shared/Bangers.ttf",
+            "/fonts/Bangers.ttf",
+            "./fonts/Bangers.ttf",
+            "fonts/../Bangers.ttf",
+            "fonts/readme.txt",
+            "fonts/Bangers",
+            "",
+        ] {
+            let error = manifest_with_font(font).expect_err(font);
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "phi.toml [ui] fonts: {font} needs a path in the project that ends in .ttf \
+                     or .otf, such as fonts/Bangers-Regular.ttf."
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_ttf_or_otf_path_in_the_project_is_a_font_path_in_any_case() {
+        for font in [
+            "fonts/Bangers-Regular.ttf",
+            "Exo2.otf",
+            "fonts/UPPER.TTF",
+            "a/b/c.Otf",
+        ] {
+            let manifest = manifest_with_font(font).expect(font);
+            assert_eq!(manifest.ui.fonts, [font]);
+        }
     }
 
     #[test]

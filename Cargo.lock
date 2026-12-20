@@ -3011,6 +3011,7 @@ dependencies = [
  "serde",
  "taffy",
  "thiserror 2.0.21",
+ "unicode-script",
 ]
 
 [[package]]
