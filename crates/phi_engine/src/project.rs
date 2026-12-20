@@ -691,6 +691,40 @@ mod tests {
         );
     }
 
+    fn manifest_with_font(font: &str) -> Result<ProjectManifest, ProjectError> {
+        parse_manifest(&format!("[project]\nname = 'Test'\n[ui]\nfonts = ['{font}']\n"))
+    }
+
+    #[test]
+    fn a_font_path_outside_the_project_or_with_no_font_extension_is_an_error() {
+        for font in [
+            "../shared/Bangers.ttf",
+            "/fonts/Bangers.ttf",
+            "./fonts/Bangers.ttf",
+            "fonts/../Bangers.ttf",
+            "fonts/readme.txt",
+            "fonts/Bangers",
+            "",
+        ] {
+            let error = manifest_with_font(font).expect_err(font);
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "phi.toml [ui] fonts: {font} needs a path in the project that ends in .ttf \
+                     or .otf, such as fonts/Bangers-Regular.ttf."
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_ttf_or_otf_path_in_the_project_is_a_font_path_in_any_case() {
+        for font in ["fonts/Bangers-Regular.ttf", "Exo2.otf", "fonts/UPPER.TTF", "a/b/c.Otf"] {
+            let manifest = manifest_with_font(font).expect(font);
+            assert_eq!(manifest.ui.fonts, [font]);
+        }
+    }
+
     #[test]
     fn the_old_web_size_limit_does_not_stop_desktop_loading() {
         let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
