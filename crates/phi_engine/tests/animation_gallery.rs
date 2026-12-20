@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_engine::asset::{AssetPath, AssetServer, LoadState};
 use phi_engine::core::App;
 use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
 use phi_engine::render_cpu::CpuRenderer;
@@ -106,21 +105,20 @@ fn the_side_view_fires_the_same_markers_in_the_same_steps_as_the_3d_scene() {
 }
 
 #[test]
-fn the_step_sound_is_ready_at_the_first_step() {
+fn the_first_strong_step_plays_the_step_sound_in_its_step() {
     for scene in SCENES {
         let mut app = start(scene);
         let first_step = (0..STEPS).find(|_| {
             ReplayInput::default().step_fixed(&mut app).unwrap();
             let events = app.world.get_resource::<MarkerEvents>().unwrap();
-            events.0.iter().any(|event| event.name.as_ref() == "step")
+            events
+                .0
+                .iter()
+                .any(|event| event.name.as_ref() == "step" && event.weight >= 0.5)
         });
-        assert!(first_step.is_some(), "{scene}: no step");
-        let server = app.world.get_resource::<AssetServer>().unwrap();
-        let state = server.state(&AssetPath::new("assets/sounds/step.wav").unwrap());
-        assert!(
-            matches!(state, Some(LoadState::Ready)),
-            "{scene}: {state:?}"
-        );
+        assert!(first_step.is_some(), "{scene}: no strong step");
+        let played = app.world.get_resource::<AudioStats>().unwrap().total_played;
+        assert_eq!(played, 1, "{scene}");
     }
 }
 
