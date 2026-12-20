@@ -8,6 +8,7 @@ use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
 use phi_engine::render_cpu::CpuRenderer;
 use phi_engine::scene::MarkerEvents;
 use phi_engine::{LoadedProject, ReplayInput};
+use phi_input::{InputState, KeyCode};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
@@ -207,4 +208,41 @@ fn each_gallery_scene_shows_the_sparks_of_a_contact_on_each_level() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Presses Space for one frame, then runs the new scene for half a second.
+fn press_space(app: &mut App) {
+    for held in [true, false] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_key(KeyCode::Space, held);
+        app.step_frames(1, 1.0 / 60.0);
+    }
+    app.step_frames(30, 1.0 / 60.0);
+    assert_no_script_error(app, "after Space");
+}
+
+/// The camera position of the scene on screen. The two gallery scenes have different cameras.
+fn camera_position(app: &App) -> glam::Vec3 {
+    app.world
+        .get_resource::<phi_engine::render::FrameDesc>()
+        .unwrap()
+        .camera_3d
+        .position
+}
+
+#[test]
+fn space_switches_between_the_3d_and_the_side_view() {
+    let mut app = start(SCENES[0]);
+    // One second, so the preload of the step sound no longer holds the game.
+    app.step_frames(60, 1.0 / 60.0);
+    let three_d = camera_position(&app);
+    press_space(&mut app);
+    let side = camera_position(&app);
+    assert_ne!(side, three_d, "Space does not change to the side view");
+    press_space(&mut app);
+    assert_eq!(
+        camera_position(&app),
+        three_d,
+        "Space does not change back to 3D"
+    );
 }
