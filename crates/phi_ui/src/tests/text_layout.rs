@@ -211,15 +211,38 @@ fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scal
         UiViewport::default(),
         larger_text,
     ] {
-        let buffer = shaped_text(&mut fonts, long, Some(EXO_PATH), viewport);
+        let tree = tree_of(vec![
+            layer(LayerProps::default()),
+            child(
+                1,
+                ElementProps::Text(TextProps {
+                    content: long.to_owned(),
+                    font: Some(FontPath::new(EXO_PATH)),
+                    size: TextSize::Body,
+                    color: UiColor::hex(0xF2EEE6),
+                }),
+            ),
+        ]);
+        let mut layout = UiLayout::default();
+        layout.update(&tree, &viewport, &mut fonts);
+        let rect = layout.rect(ElementId(2)).expect("the text has a layout");
         // A layer keeps 32 UI units from each edge.
         let room = viewport.width as f32 - 64.0 * viewport.scale();
+        assert!(
+            rect.width <= room,
+            "{rect:?} is wider than {room} px at {viewport:?}"
+        );
+        let buffer = layout.text(ElementId(2)).expect("the text is shaped");
         for run in buffer.layout_runs() {
-            assert!(
-                run.line_w <= room,
-                "a line of {} px is wider than {room} px at {viewport:?}",
-                run.line_w
-            );
+            for glyph in run.glyphs {
+                assert!(
+                    glyph.x >= 0.0 && glyph.x + glyph.w <= rect.width,
+                    "a glyph box from {} to {} px is outside the {} px of the text at {viewport:?}",
+                    glyph.x,
+                    glyph.x + glyph.w,
+                    rect.width
+                );
+            }
         }
     }
 }
