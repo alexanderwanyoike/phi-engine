@@ -1,5 +1,6 @@
 import { checkMaterialTexturePath } from '../assets/checkMaterialTexturePath';
 import { isProjectFilePath } from '../assets/checkImagePath';
+import { isRecord } from '../runtime/isRecord';
 import { unknownOption } from '../runtime/unknownOption';
 import type { MaterialTexture } from './MaterialTexture';
 import { paramNumbers } from './paramNumbers';
@@ -7,10 +8,6 @@ import type { SkyMaterial } from './SkyMaterial';
 import { copyTextureLink } from './TextureLink';
 
 const NAME = 'Environment.set sky';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
 
 /** The shader gets each number as a 32-bit float. */
 function isFiniteFloat(value: number): boolean {
