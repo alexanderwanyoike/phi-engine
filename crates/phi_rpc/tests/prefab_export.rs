@@ -161,3 +161,22 @@ fn an_id_that_is_not_an_instance_of_the_prefab_is_an_error() {
         );
     }
 }
+
+#[test]
+fn the_export_changes_only_the_markers_of_the_prefab_file() {
+    let mut agent = Agent::new(&harrow_prefab());
+    let (harrow, body) = agent.spawn(&harrow_prefab());
+    agent.call(
+        "animation.set_markers",
+        json!({ "id": body, "clip": "Walk", "markers": {} }),
+    );
+    let mut exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
+    let mut file = harrow_prefab();
+    assert_eq!(
+        exported["root"]["children"][0]["animator"],
+        json!({ "markers": { "Right_Hook": { "contact": 0.375 } } })
+    );
+    exported["root"]["children"][0]["animator"].take();
+    file["root"]["children"][0]["animator"].take();
+    assert_eq!(exported, file);
+}
