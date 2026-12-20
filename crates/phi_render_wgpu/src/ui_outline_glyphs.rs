@@ -118,3 +118,71 @@ impl OutlineGlyphs {
         self.outlines.trim();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use glyphon::SubpixelBin;
+    use phi_ui::{AreaOutline, TextProps, TextSize, UiColor, UiFonts, UiRect, UiViewport};
+
+    use super::*;
+
+    fn buffer(fonts: &mut UiFonts, content: &str) -> Buffer {
+        let mut buffer = fonts.text_buffer(
+            &TextProps {
+                font: None,
+                content: content.to_owned(),
+                size: TextSize::Title,
+                color: UiColor::hex(0xffffff),
+                outline: None,
+            },
+            &UiViewport::default(),
+        );
+        buffer.shape_until_scroll(fonts.system_mut(), false);
+        buffer
+    }
+
+    fn request(glyph: &CustomGlyph) -> RasterizeCustomGlyphRequest {
+        RasterizeCustomGlyphRequest {
+            id: glyph.id,
+            width: glyph.width as u16,
+            height: glyph.height as u16,
+            x_bin: SubpixelBin::Zero,
+            y_bin: SubpixelBin::Zero,
+            scale: 1.0,
+        }
+    }
+
+    /// Glyphon keeps the glyphs that it used since the last trim of its atlas, and it rasterizes
+    /// all of them again when the atlas grows.
+    #[test]
+    fn a_mask_stays_ready_for_the_rasterize_callback_until_the_trim() {
+        let mut fonts = UiFonts::new();
+        let mut glyphs = OutlineGlyphs::new();
+        let area = UiTextArea {
+            element: phi_ui::ElementId(1),
+            rect: UiRect::new(0.0, 0.0, 200.0, 100.0),
+            color: UiColor::hex(0xffffff),
+            outline: Some(AreaOutline {
+                width: 2.0,
+                color: UiColor::hex(0xff0000),
+            }),
+        };
+        let first = buffer(&mut fonts, "H");
+        let second = buffer(&mut fonts, "O");
+
+        glyphs.start_frame();
+        let h = glyphs
+            .area(fonts.system_mut(), &first, &area)
+            .expect("an id for H");
+        glyphs.start_frame();
+        glyphs
+            .area(fonts.system_mut(), &second, &area)
+            .expect("an id for O");
+        assert!(
+            glyphs.rasterize(request(&h[0])).is_some(),
+            "the H of the first prepare since the trim has its mask"
+        );
+        glyphs.trim();
+        assert!(glyphs.rasterize(request(&h[0])).is_none());
+    }
+}
