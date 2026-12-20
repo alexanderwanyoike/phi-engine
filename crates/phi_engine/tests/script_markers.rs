@@ -268,6 +268,18 @@ fn an_animator_that_waits_for_a_deferred_destroy_fires_no_more_callbacks_in_the_
 }
 
 #[test]
+fn the_child_animator_of_a_root_that_waits_for_a_deferred_destroy_fires_no_more_callbacks() {
+    let mut app = start_with_watcher(
+        &["RootBreaker"],
+        json!({ "contact": 0.255, "hit": 0.26 }),
+        &["HitWatcher"],
+    );
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);
+}
+
+#[test]
 fn a_wrong_on_marker_call_gives_an_error_that_names_the_problem() {
     let mut app = start(&["Mistakes"], json!({ "contact": 0.26, "hit": 0.5 }));
     app.step_frames(1, DT);
