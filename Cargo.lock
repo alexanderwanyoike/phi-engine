@@ -3008,6 +3008,7 @@ dependencies = [
  "phi_input",
  "phi_scene",
  "serde",
+ "serde_json",
  "taffy",
  "thiserror 2.0.21",
  "tracing",
