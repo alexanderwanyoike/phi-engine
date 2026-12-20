@@ -1,5 +1,5 @@
 import { Component, registerComponents } from 'phi-engine/scene';
-import { Button, Choice, Column, Layer, Text, Theme, Toggle } from 'phi-engine/ui';
+import { Button, Choice, Column, Layer, Slider, Text, Theme, Toggle } from 'phi-engine/ui';
 
 /** The night number of a HUD in the display font of the project. */
 class NightNumber extends Component {
@@ -64,4 +64,28 @@ class SizedText extends Component {
   }
 }
 
-registerComponents({ NightNumber, SizedText, ThemedMenu, WrongText });
+const EXO = 'fonts/Exo2-Regular.ttf';
+
+/** Controls in Exo 2 that go back to the engine font on the fifth update. */
+class ControlFonts extends Component {
+  private readonly controls = [
+    new Button('Resume', () => {}, { font: EXO }),
+    new Toggle('Subtitles', () => {}, { font: EXO }),
+    new Slider('Volume', () => {}, { font: EXO }),
+    new Choice('Text size', ['100%'], () => {}, { font: EXO }),
+  ];
+
+  private updates = 0;
+
+  override onStart(): void {
+    this.ui.add(new Layer({}, [new Column({}, this.controls)]));
+  }
+
+  override onUpdate(): void {
+    this.updates += 1;
+    if (this.updates !== 5) return;
+    for (const control of this.controls) control.font = null;
+  }
+}
+
+registerComponents({ ControlFonts, NightNumber, SizedText, ThemedMenu, WrongText });

@@ -145,6 +145,37 @@ fn theme_font_gives_the_font_of_texts_button_labels_and_choice_options() {
     assert_eq!(choice_fonts, [exo]);
 }
 
+/// The fonts of the text elements and of the choices, in tree order.
+fn fonts(app: &App) -> (Vec<Option<FontPath>>, Vec<Option<FontPath>>) {
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    let choices = tree
+        .layers()
+        .flat_map(|(layer, _)| tree.children(layer).to_vec())
+        .flat_map(|column| tree.children(column).to_vec())
+        .filter_map(|id| match &tree.get(id)?.props {
+            ElementProps::Choice(choice) => Some(choice.font.clone()),
+            _ => None,
+        })
+        .collect();
+    let labels = texts(app).into_iter().map(|(_, _, font)| font).collect();
+    (labels, choices)
+}
+
+#[test]
+fn the_font_option_and_property_of_controls_set_the_font_of_their_label() {
+    let mut app = start("ControlFonts");
+    assert_eq!(script_error(&app), None);
+    let exo = Some(FontPath::new(EXO));
+    assert_eq!(fonts(&app), (vec![exo.clone(); 4], vec![exo]));
+
+    // start() runs three updates, and the fifth one sets the fonts to null.
+    for _ in 0..2 {
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+    assert_eq!(fonts(&app), (vec![None; 4], vec![None]));
+}
+
 #[test]
 fn a_wrong_size_or_font_is_a_range_error_where_the_script_sets_it() {
     for (value, expected) in [
