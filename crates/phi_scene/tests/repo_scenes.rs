@@ -5,7 +5,8 @@ use std::path::Path;
 
 use phi_scene::SceneDocument;
 
-const SCENES: [&str; 3] = [
+const SCENES: [&str; 4] = [
+    "examples/material_gallery/scenes/gallery-2d.scn",
     "examples/neon_survivors/scenes/main.scn",
     "examples/particle_gallery/scenes/gallery-2d.scn",
     "templates/2d/scenes/main.scn",

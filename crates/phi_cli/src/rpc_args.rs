@@ -105,6 +105,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "saturation",
     "fog",
     "sky",
+    "sky-light",
     "mesh-material",
     "vsync",
     "window-mode",
@@ -143,6 +144,7 @@ pub(crate) fn rpc_command(
         | "particles-state" | "effects" => particle_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
         "sky" => sky_request(args),
+        "sky-light" => sky_light_request(args),
         "mesh-material" => mesh_material_request(args),
         "export-prefab" => export_prefab_request(args),
         _ => rpc_request(command, args.first().copied()),
@@ -163,6 +165,22 @@ fn sky_request(args: &[&str]) -> Result<(&'static str, serde_json::Value), RpcRe
         _ => return Err(InvalidArguments),
     };
     Ok(("render.environment", json!({ "sky": sky })))
+}
+
+/// `phi rpc sky-light <diffuse.ktx2> <specular.ktx2>` or `phi rpc sky-light none`.
+fn sky_light_request(args: &[&str]) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    let file = match args {
+        ["none"] => json!(null),
+        [diffuse, specular]
+            if [diffuse, specular]
+                .iter()
+                .all(|path| **path != "none" && !path.starts_with("--")) =>
+        {
+            json!({ "diffuse": diffuse, "specular": specular })
+        }
+        _ => return Err(RpcRequestError::InvalidArguments),
+    };
+    Ok(("render.environment", json!({ "sky_light_file": file })))
 }
 
 /// `phi rpc mesh-material <id> '<json>'`.

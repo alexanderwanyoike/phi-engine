@@ -47,5 +47,6 @@ declare module "phi-engine/game" {
       "assets/effects/hit-sparks.vfx": "sparks";
     };
     materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

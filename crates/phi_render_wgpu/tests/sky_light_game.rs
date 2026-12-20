@@ -12,14 +12,15 @@ mod sky_world;
 use sky_world::{render, world};
 
 const HALVES_SKY: &str = include_str!("fixtures/skies/halves.wesl");
+const FRONT_BACK_SKY: &str = include_str!("fixtures/skies/front-back.wesl");
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 48;
 const LEVELS: [RenderLevel; 2] = [RenderLevel::Full, RenderLevel::Standard];
 
 /// A metal sphere of `roughness` in front of the camera, lit only by the sky light of the
-/// two-colour sky. The cube of the sky world is far below the view.
-fn sphere_world(roughness: f32) -> World {
-    let mut world = world(HALVES_SKY, json!({}), json!({}));
+/// two-colour `sky`. The cube of the sky world is far below the view.
+fn sphere_world(sky: &str, roughness: f32) -> World {
+    let mut world = world(sky, json!({}), json!({}));
     world.insert_resource(Camera3D {
         position: Vec3::new(0.0, 0.0, 4.0),
         target: Vec3::ZERO,
@@ -55,7 +56,7 @@ fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 3] {
 
 #[test]
 fn a_smooth_sphere_reflects_the_two_colours_of_the_game_sky() {
-    let world = sphere_world(0.0);
+    let world = sphere_world(HALVES_SKY, 0.0);
     for level in LEVELS {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
         let pixels = render(&mut renderer, &world);
@@ -72,7 +73,7 @@ fn a_smooth_sphere_reflects_the_two_colours_of_the_game_sky() {
 
 #[test]
 fn a_rough_sphere_gets_the_mean_colour_of_the_game_sky() {
-    let world = sphere_world(1.0);
+    let world = sphere_world(HALVES_SKY, 1.0);
     for level in LEVELS {
         let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
         let pixels = render(&mut renderer, &world);
@@ -82,6 +83,23 @@ fn a_rough_sphere_gets_the_mean_colour_of_the_game_sky() {
         assert!(
             red > 40 && red.abs_diff(blue) < red / 5 && green < red / 4,
             "{level:?}: the rough sphere is {red}, {green}, {blue}"
+        );
+    }
+}
+
+#[test]
+fn a_rough_sphere_gets_the_sky_behind_the_camera_and_not_the_sky_behind_itself() {
+    let world = sphere_world(FRONT_BACK_SKY, 1.0);
+    for level in LEVELS {
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level)).unwrap();
+        let pixels = render(&mut renderer, &world);
+        let [_, green, blue] = pixel(&pixels, WIDTH / 2, HEIGHT / 2);
+
+        // The centre of the sphere faces the camera at +Z, so most of its light comes from the
+        // green +Z half of the sky.
+        assert!(
+            green > blue.saturating_add(40),
+            "{level:?}: the rough sphere is {green} green and {blue} blue"
         );
     }
 }

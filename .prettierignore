@@ -31,6 +31,7 @@
 /tests/web/fixtures/markers/callback-log.json
 /tests/web/fixtures/material-maps/phi-names.d.ts
 /tests/web/fixtures/meshy/phi-names.d.ts
+/tests/web/fixtures/sky-light-file/phi-names.d.ts
 /tests/web/page/hooks/
 !/crates/
 /crates/*

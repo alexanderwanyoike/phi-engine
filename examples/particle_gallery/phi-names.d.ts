@@ -42,5 +42,6 @@ declare module "phi-engine/game" {
       "assets/effects/trail.vfx": "head" | "trail";
     };
     materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

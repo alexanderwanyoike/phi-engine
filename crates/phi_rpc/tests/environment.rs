@@ -9,6 +9,11 @@ use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{Environment, GameMaterial, ScenePlugin, Sky};
 use serde_json::json;
 
+#[path = "../../phi_scene/tests/cube_map_fixture/mod.rs"]
+mod cube_map_fixture;
+#[path = "environment/sky_light_file.rs"]
+mod sky_light_file;
+
 const SKY: &str = "assets/materials/space-sky.mat";
 const STONE: &str = "assets/materials/stone.mat";
 const SHADER: &str = "assets/shaders/space.wesl";
@@ -192,6 +197,7 @@ fn the_state_of_the_engine_has_the_environment() {
 
     let mut expected = serde_json::to_value(Environment::default()).unwrap();
     expected["sky"] = json!("gradient");
+    expected["sky_light_file"] = json!(null);
     expected["sky_state"] = json!(null);
     assert_eq!(state["environment"], expected);
 }

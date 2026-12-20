@@ -43,5 +43,6 @@ declare module "phi-engine/game" {
       "assets/effects/lamp-sparks.vfx": "embers";
     };
     materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

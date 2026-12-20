@@ -26,6 +26,10 @@ mod clock_span;
 mod collider_command;
 mod command;
 mod components;
+mod components_command;
+mod cube_map;
+mod cube_map_loader;
+mod cube_map_path;
 mod debug_line_source;
 mod debug_lines;
 mod effect_emitter_names;
@@ -35,9 +39,11 @@ mod emitter_status;
 mod entity_node;
 mod environment;
 mod environment_patch;
+mod environment_update;
 mod expanded_prefab_node;
 mod export_siblings;
 mod fading_clip;
+mod file_path;
 mod game_material;
 mod game_material_loader;
 mod game_shader_loader;
@@ -65,6 +71,7 @@ mod material_params;
 mod material_patch;
 mod material_path;
 mod mesh;
+mod mesh_command;
 mod mesh_component;
 mod mesh_material;
 mod model;
@@ -99,6 +106,7 @@ mod prepared_attachments;
 mod prepared_images;
 mod prepared_meshes;
 mod prepared_models;
+mod present;
 mod render_pose_3d;
 mod render_texture_size;
 mod render_textures;
@@ -122,6 +130,7 @@ mod shadow_markers;
 mod skin;
 mod skinned_mesh;
 mod sky;
+mod sky_light_file;
 mod sky_state;
 mod snapshot;
 mod spot_light;
@@ -170,6 +179,9 @@ pub use components::{
     MeshShape3D, PointLight, PostProcessSettings, ScriptAttachment, ScriptComponents, Shape2D,
     Sprite2D,
 };
+pub use cube_map::CubeMap;
+pub use cube_map_loader::CubeMapLoader;
+pub use cube_map_path::CubeMapPath;
 pub use debug_line_source::DebugLineSource;
 pub use debug_lines::{DebugLine3D, DebugLines};
 pub use effect_emitter_names::effect_emitter_names;
@@ -179,8 +191,10 @@ pub use emitter_status::EmitterStatus;
 pub use entity_node::EntityNode;
 pub use environment::Environment;
 pub use environment_patch::EnvironmentPatch;
+pub use environment_update::EnvironmentUpdate;
 pub use expanded_prefab_node::ExpandedPrefabNode;
 pub use fading_clip::FadingClip;
+pub use file_path::{FileAsset, FilePath};
 pub use game_material::{GameMaterial, MaterialPass, PassCull};
 pub use game_material_loader::{GameMaterialLoader, MaterialShaderUse};
 pub use game_shader_loader::GameShaderLoader;
@@ -280,6 +294,7 @@ pub use shadow_markers::{NotShadowCaster, NotShadowReceiver, ShadowMarkerPatch};
 pub use skin::{Skin, MAX_JOINTS};
 pub use skinned_mesh::SkinnedMesh3D;
 pub use sky::{Sky, SkyFile};
+pub use sky_light_file::SkyLightFile;
 pub use sky_state::SkyState;
 pub use snapshot::{
     snapshot_entities, snapshot_tree, EntitySnapshot, TreeEntitySnapshot, TreeSnapshot,
@@ -301,6 +316,8 @@ pub use world_transform::{
     GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
 };
 
+pub use components_command::{ComponentFile, SetComponentsArgs};
+pub use mesh_command::MeshLinks;
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};
@@ -338,6 +355,9 @@ impl Plugin for ScenePlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(EffectLoader);
+        app.world
+            .resource_or_default::<phi_asset::AssetServer>()
+            .add_loader(CubeMapLoader);
         app.insert_resource(Camera2D::default());
         app.insert_resource(Camera3D::default());
         app.insert_resource(DirectionalLight::default());

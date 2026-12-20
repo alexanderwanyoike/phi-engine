@@ -30,6 +30,8 @@ getrandom = { workspace = true, features = ["wasm_js"] }
 libc.workspace = true
 
 [dev-dependencies]
+half.workspace = true
 image = { workspace = true, features = ["png"] }
+ktx2 = "0.5.0"
 gltf-json = { version = "1.4.1", features = ["names"] }
 tempfile.workspace = true

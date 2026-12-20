@@ -36,7 +36,7 @@ There are no plugin bundles. The project loader (`LoadedProject::build_app`) add
 * **`AssetPlugin`**: The shared store for project assets. The project loader adds it before input. It applies completed loads and updates the loading pause in `PreUpdate`.
 * **`InputPlugin`**: The keyboard, mouse and gamepad state, and the actions and axes of the `[input]` map in `phi.toml`.
 * **`UiPlugin`**: The game interface: layout, text, focus and the HUD.
-* **`ScenePlugin`**: Text-first scene schema, camera, environment (sky, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
+* **`ScenePlugin`**: Text-first scene schema, camera, environment (the sky material, the sky light file, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
 * **`AudioPlugin`**: Registers WAV and Ogg Vorbis asset loaders and handles `PlaySound` and `StopSound` in PostUpdate. Headless output keeps the play stats and loop IDs without starting a device.
 * **`Physics3DPlugin`**: Simulates 3D bodies and collects trigger events in `FixedPostUpdate`. The project loader adds it before the script plugin and sets its gravity, interpolation flag and collision layers from `[physics]` in `phi.toml`. The script plugin uses its typed 3D ray query API during each script phase. It records the two most recent fixed poses for moving root 3D bodies. When the debug view is on, it gives the renderer collider lines in `PostUpdate`.
 * **`ScriptPlugin`**: Runs the TypeScript components of the game in each script phase. See [SCRIPTING.md](SCRIPTING.md).

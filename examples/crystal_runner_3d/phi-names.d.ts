@@ -39,5 +39,6 @@ declare module "phi-engine/game" {
     markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
+    cubeMaps: never;
   }
 }

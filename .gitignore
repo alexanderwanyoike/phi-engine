@@ -24,6 +24,8 @@ dist/
 /tests/web/page/layers-build/
 /tests/web/page/markers-build/
 /tests/web/page/material-maps-build/
+/tests/web/page/material-gallery-build/
+/tests/web/page/sky-light-file-build/
 /tests/web/page/hooks/
 /tests/web/test-results/
 

@@ -24,9 +24,11 @@ thiserror.workspace = true
 image = { workspace = true, features = ["png", "jpeg"] }
 bevy_mikktspace = "=1.0.0"
 blake3 = { version = "1.8.9", features = ["pure"] }
+ktx2 = "0.5.0"
 
 tracing.workspace = true
 
 [dev-dependencies]
+half = "2.7.1"
 tracing-subscriber.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }

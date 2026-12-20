@@ -6,8 +6,8 @@ use serde::de::{self, value::MapAccessDeserializer, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
-    GameMaterial, MaterialKind, MaterialParams, MaterialPath, SceneError, TextureFileLink,
-    TextureLink,
+    CubeMap, GameMaterial, MaterialKind, MaterialParams, MaterialPath, SceneError, SkyLightFile,
+    TextureFileLink, TextureLink,
 };
 
 /// The sky in a scene file: `"gradient"` or `{ material, params }`.
@@ -105,12 +105,18 @@ impl<'de> Visitor<'de> for SkyFileVisitor {
 pub struct Sky {
     pub material: Option<Handle<GameMaterial>>,
     pub params: Arc<MaterialParams<TextureLink>>,
+    pub light_file: Option<SkyLightFile<Handle<CubeMap>>>,
 }
 
 impl Sky {
-    pub(crate) fn resolve(file: Option<&SkyFile>, world: &mut World) -> Result<Self, SceneError> {
-        let sky = Self::load(file, world)?;
+    pub(crate) fn resolve(
+        file: Option<&SkyFile>,
+        light_file: Option<&SkyLightFile>,
+        world: &mut World,
+    ) -> Result<Self, SceneError> {
+        let mut sky = Self::load(file, world)?;
         sky.check(world)?;
+        sky.light_file = light_file.map(|file| file.load(world)).transpose()?;
         Ok(sky)
     }
 
@@ -130,6 +136,7 @@ impl Sky {
         Ok(Self {
             material: Some(material),
             params: Arc::new(params),
+            light_file: None,
         })
     }
 
@@ -170,6 +177,15 @@ impl Sky {
             Some(sky) => sky.to_file(world)?.unwrap_or(SkyFile::Gradient),
             None => SkyFile::Gradient,
         })
+    }
+
+    /// The file form of the sky light file of the `Sky` resource.
+    pub fn light_file_of(world: &World) -> Result<Option<SkyLightFile>, SceneError> {
+        world
+            .get_resource::<Self>()
+            .and_then(|sky| sky.light_file)
+            .map(|file| file.to_file(world))
+            .transpose()
     }
 
     /// The file form of the sky. `None` for the gradient.

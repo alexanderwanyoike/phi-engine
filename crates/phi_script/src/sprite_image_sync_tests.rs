@@ -41,11 +41,14 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
-    WireRenderData {
-        sprite2d: Some(wire),
+    EntityWrite {
+        render: WireRenderData {
+            sprite2d: Some(wire),
+            ..Default::default()
+        },
         ..Default::default()
     }
-    .apply(&mut world, entity, None, None)
+    .apply(&mut world, entity, 1)
     .unwrap();
     let before = *world.get_component::<Sprite2D>(entity).unwrap();
     assert_eq!(before.image, Some(phi_scene::TextureLink::Image(handle)));
@@ -64,11 +67,14 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         region: Some(WireImageRegion::Valid(region)),
         filter: ImageFilter::Pixelated,
     };
-    let error = WireRenderData {
-        sprite2d: Some(invalid),
+    let error = EntityWrite {
+        render: WireRenderData {
+            sprite2d: Some(invalid),
+            ..Default::default()
+        },
         ..Default::default()
     }
-    .apply(&mut world, entity, None, None)
+    .apply(&mut world, entity, 1)
     .unwrap_err()
     .to_string();
     assert!(

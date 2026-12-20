@@ -63,6 +63,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      RPC Subcommands:\n\
      \tstate | list | export | bloom <v> | saturation <v> | fog <density> | vsync <on|off>\n\
      \tsky gradient | sky <path.mat> [--params '<json>']\n\
+     \tsky-light <diffuse.ktx2> <specular.ktx2> | sky-light none\n\
      \tmesh-material <id> '<json>'\n\
      \texport-prefab <path.pfb> <instance id>\n\
      \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\

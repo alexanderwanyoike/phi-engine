@@ -65,5 +65,8 @@ declare module "phi-engine/game" {
       "assets/materials/stone.mat": "mesh";
       "assets/materials/storm-sky.mat": "sky";
     };
+    cubeMaps:
+      | "assets/sky/storm-diffuse.ktx2"
+      | "assets/sky/storm-specular.ktx2";
   }
 }
