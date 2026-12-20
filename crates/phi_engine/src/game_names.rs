@@ -38,6 +38,7 @@ pub struct GameNames {
     emitters: BTreeMap<String, BTreeSet<String>>,
     /// The kind of each material: `mesh`, `screen` or `sky`.
     materials: BTreeMap<String, String>,
+    cube_maps: BTreeSet<String>,
 }
 
 impl GameNames {
@@ -99,6 +100,7 @@ impl GameNames {
             bones: BTreeMap::new(),
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
+            cube_maps: BTreeSet::new(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -145,7 +147,8 @@ impl GameNames {
                         material_kind_of(&bytes, &asset).map_err(ProjectError::MaterialKinds)?;
                     names.materials.insert(path, kind.to_string()).is_none()
                 }
-                Ok(AssetKind::Shader | AssetKind::CubeMap) | Err(_) => continue,
+                Ok(AssetKind::CubeMap) => names.cube_maps.insert(path),
+                Ok(AssetKind::Shader) | Err(_) => continue,
             };
         }
         Ok(names)
@@ -189,6 +192,7 @@ impl GameNames {
             .iter()
             .map(|(material, kind)| (material, std::iter::once(kind)));
         push_name_map(&mut text, "materials", materials);
+        push_name_union(&mut text, "cubeMaps", &self.cube_maps);
         text.push_str(FOOTER);
         text
     }
