@@ -1,5 +1,10 @@
 import type { MainViewsWire } from './MainViewsWire';
-import type { AnimationModelWire, AnimatorUpdateWire, AnimatorWire } from './AnimationWire';
+import type {
+  AnimationModelWire,
+  AnimatorUpdateWire,
+  AnimatorWire,
+  MarkerEventWire,
+} from './AnimationWire';
 import type { ParticlesUpdateWire, ParticlesWire } from './ParticlesWire';
 import { type WirePhysicsData } from './PhysicsWire';
 import { type WireInterpolatedPose3D } from './InterpolationHistory';
@@ -41,7 +46,7 @@ export interface WirePhysicsEvent {
 }
 
 export interface StepInputWire {
-  phase: 'fixed_update' | 'physics' | 'update' | 'end_scene';
+  phase: 'fixed_update' | 'physics' | 'markers' | 'update' | 'end_scene';
   dt: number;
   fixed_dt: number;
   fixed_fraction: number;
@@ -76,6 +81,8 @@ export interface StepInputWire {
   parent_updates: { id: number; parent: number | null; parent_index: number | null }[];
   body_poses: WireBodyPose3D[];
   physics_events?: WirePhysicsEvent[];
+  /** The markers of the fixed step, in the markers phase only. */
+  marker_events?: MarkerEventWire[];
   interpolated_poses: WireInterpolatedPose3D[];
   rejected_spawns: number[];
   /** Entities that left the world without a script despawn and refused spawns, sorted by id. */

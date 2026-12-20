@@ -1,0 +1,99 @@
+{
+  "version": 23,
+  "camera3d": {
+    "position": [4.6, 2.0, 2.2],
+    "target": [0, 1.0, 0.5],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 45,
+    "near": 0.1,
+    "far": 100
+  },
+  "directional_light": {
+    "direction": [-0.4, -1, -0.6],
+    "color": {
+      "r": 1,
+      "g": 0.95,
+      "b": 0.9,
+      "a": 1
+    },
+    "intensity": 1.6
+  },
+  "environment": {
+    "sky_zenith": {
+      "r": 0.02,
+      "g": 0.025,
+      "b": 0.05,
+      "a": 1
+    },
+    "sky_horizon": {
+      "r": 0.06,
+      "g": 0.06,
+      "b": 0.1,
+      "a": 1
+    },
+    "sky_horizon_glow": {
+      "r": 0.08,
+      "g": 0.05,
+      "b": 0.08,
+      "a": 1
+    },
+    "sky_ambient": {
+      "r": 0.25,
+      "g": 0.27,
+      "b": 0.35,
+      "a": 1
+    },
+    "ground_ambient": {
+      "r": 0.08,
+      "g": 0.08,
+      "b": 0.1,
+      "a": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "Gallery",
+      "scripts": [
+        {
+          "component": "SceneSwitch",
+          "props": {
+            "next": "scenes/gallery-side.scn"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Floor",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [12, 12, 12]
+      },
+      "mesh3d": {
+        "shape": "plane",
+        "material": {
+          "albedo": {
+            "r": 0.12,
+            "g": 0.13,
+            "b": 0.17,
+            "a": 1
+          },
+          "metallic": 0,
+          "roughness": 0.85,
+          "emissive": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "emissive_strength": 0
+        },
+        "visible": true
+      }
+    },
+    {
+      "prefab": "prefabs/fighter.pfb",
+      "name": "Fighter"
+    }
+  ]
+}

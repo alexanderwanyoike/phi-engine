@@ -1,3 +1,4 @@
+import type { Animator } from 'phi-engine/animation';
 import { Input, Press } from 'phi-engine/input';
 import { Scene } from 'phi-engine/scene';
 
@@ -14,3 +15,7 @@ Input.vector('move_x', 'move_z');
 
 // @ts-expect-error Without phi-names.d.ts, 'scenes/main.scn' is not a scene.
 Scene.change('scenes/main.scn');
+
+declare const animator: Animator;
+// @ts-expect-error Without phi-names.d.ts, 'contact' is not a marker.
+animator.onMarker('contact', () => {});

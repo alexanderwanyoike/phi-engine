@@ -42,6 +42,12 @@ declare module "phi-engine/game" {
       "assets/models/hero.glb": "Hips" | "Spine02" | "Spine01" | "Neck";
       "assets/models/npc.glb": "Root" | "Hand";
     };
+    markers: {
+      "assets/models/hero.glb": {
+        "contact": "Run";
+        "step": "Run" | "Walk";
+      };
+    };
     images:
       | "assets/images/hero.png";
     sounds:

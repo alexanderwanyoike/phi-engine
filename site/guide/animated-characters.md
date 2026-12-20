@@ -62,6 +62,8 @@ The script that plays the base clip does not need to know about the layer. Get a
 
 Start the layer at the bone nearest to the hips that must follow the layer clip. For a character that holds a weapon in both hands, start the layer at the spine bone above the hips, such as `Spine01`. Then the hips and legs keep the walk and the arms keep a steady aim.
 
+To run code at a frame of a clip, such as a hit or a footstep, see [Time events to animation frames](/guide/animation-markers).
+
 ## Attach an object to a bone
 
 Add an entity next to the model in the scene or prefab. Give it `bone_attachment` with the sibling model name and bone name:

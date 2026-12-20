@@ -36,10 +36,14 @@ mod key_map;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
+mod marker_names;
+#[cfg(not(target_arch = "wasm32"))]
 mod model_reload_notices;
 mod mouse_motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file;
+#[cfg(not(target_arch = "wasm32"))]
+mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
@@ -136,6 +140,8 @@ pub use host_error::HostError;
 pub use host_listener::HostListener;
 #[cfg(not(target_arch = "wasm32"))]
 pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
+#[cfg(not(target_arch = "wasm32"))]
+pub use names_file_report::NamesFileReport;
 #[cfg(not(target_arch = "wasm32"))]
 pub use names_file_state::NamesFileState;
 pub use project::{

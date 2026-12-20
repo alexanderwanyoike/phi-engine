@@ -1,13 +1,14 @@
 use phi_core::Color;
 use serde_json::{Map, Value};
 
-use crate::scene_nodes::visit_nodes;
+use crate::scene_nodes::{visit_nodes, visit_nodes_at};
 use crate::Environment;
 
 pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
+pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 22;
+pub const SCENE_VERSION: u32 = 23;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.
@@ -40,6 +41,10 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     }
     if version < u64::from(PHYSICS_SCENE_VERSION) {
         check_legacy_physics(scene)?;
+    }
+    if version < u64::from(ANIMATOR_SCENE_VERSION) {
+        let entities = scene.get("entities").and_then(Value::as_array);
+        check_no_animators(entities.map_or(&[][..], Vec::as_slice), "entities", "scene")?;
     }
     if version < 2 {
         version_1_to_2(scene);
@@ -104,6 +109,9 @@ pub(crate) fn upgrade_scene(scene: &mut Value) -> Result<(), String> {
     if version < 22 {
         version_21_to_22(scene);
     }
+    if version < 23 {
+        scene.insert("version".to_owned(), Value::from(23_u32));
+    }
     Ok(())
 }
 
@@ -144,6 +152,35 @@ fn clear_color_to_clear(camera: &mut Map<String, Value>) -> bool {
     };
     camera.insert("clear".to_owned(), serde_json::json!({ "color": color }));
     true
+}
+
+/// Refuses an `animator` field in a prefab below version 23.
+pub(crate) fn check_prefab_animators(root: &Value) -> Result<(), String> {
+    check_no_animator(root, "root", "prefab")?;
+    check_no_animators(children(root), "root.children", "prefab")
+}
+
+/// Refuses an `animator` field in a file below version 23, so that an older file does not get
+/// a field that its version does not have. `file` is "scene" or "prefab".
+fn check_no_animators(roots: &[Value], prefix: &str, file: &str) -> Result<(), String> {
+    visit_nodes_at(roots, prefix, children, |node, path| {
+        check_no_animator(node, path, file)
+    })
+}
+
+fn check_no_animator(node: &Value, path: &str, file: &str) -> Result<(), String> {
+    if node.get("animator").is_some_and(|value| !value.is_null()) {
+        return Err(format!(
+            "{path}.animator: animator needs {file} version {ANIMATOR_SCENE_VERSION}"
+        ));
+    }
+    Ok(())
+}
+
+fn children(node: &Value) -> &[Value] {
+    node.get("children")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice)
 }
 
 fn check_legacy_physics(scene: &Map<String, Value>) -> Result<(), String> {

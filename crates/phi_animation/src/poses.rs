@@ -69,11 +69,7 @@ fn sample_playback<'a>(
         },
         None => None,
     };
-    let fades = if fraction.is_some() {
-        playback.render_fading()
-    } else {
-        playback.fading()
-    };
+    let fades = playback.fades(fraction);
     if main.is_none() && fades.is_empty() {
         return Ok(playback.has_ended().then_some(below));
     }
@@ -92,19 +88,11 @@ fn sample_playback<'a>(
     else {
         return Ok(Some(below));
     };
-    let mut remaining = 1.0;
     let mut blend = PoseBlend::default();
-    for fade in fades.iter().rev() {
-        let clip = match &fade.playing {
-            Some(playing) => match lookup(playing) {
-                Some(clip) => Some((playing, clip)),
-                None => continue,
-            },
-            None => None,
-        };
-        let fade_weight = fade.take_weight(&mut remaining, fraction.unwrap_or(1.0)) * weight;
+    let remaining = playback.try_fade_shares(&lookup, fraction, |clip, share| {
+        let fade_weight = share * weight;
         if fade_weight <= 0.0 {
-            continue;
+            return Ok(());
         }
         let pose = match clip {
             Some((playing, clip)) => sample_playing(playing, clip, target, below, fraction)
@@ -112,7 +100,8 @@ fn sample_playback<'a>(
             None => below,
         };
         blend.add(pose, fade_weight);
-    }
+        Ok(())
+    })?;
     let main_pose = |main: &'a PlayingClip, clip| {
         sample_playing(main, clip, target, below, fraction).map_err(|source| (main, source))
     };

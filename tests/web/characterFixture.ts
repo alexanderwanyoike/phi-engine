@@ -22,7 +22,7 @@ export async function runCharacter(
     ['build', join(fixture, 'scripts/index.ts'), '--format=iife', '--target=browser'],
     { encoding: 'utf8' },
   );
-  await openTestPage(page, { hooks: true, basic });
+  await openTestPage(page, { hooks: true, backend: basic ? 'basic' : 'standard' });
   await page.addScriptTag({ content: scripts });
   return page.evaluate(
     async ({ manifest, scene, second }) => {
