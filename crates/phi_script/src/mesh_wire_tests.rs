@@ -3,6 +3,7 @@ use phi_scene::{Material3D, MeshShape3D, MeshSource3D};
 use serde_json::json;
 
 use super::*;
+use crate::entity_write::EntityWrite;
 use crate::wire_render_data::WireRenderData;
 
 #[test]
@@ -50,11 +51,14 @@ fn a_script_mesh_through_apply_keeps_the_game_material_of_the_entity() {
     }))
     .unwrap();
 
-    WireRenderData {
-        mesh3d: Some(mesh),
+    EntityWrite {
+        render: WireRenderData {
+            mesh3d: Some(mesh),
+            ..Default::default()
+        },
         ..Default::default()
     }
-    .apply(&mut world, entity, None)
+    .apply(&mut world, entity, 1)
     .unwrap();
 
     let mesh = world.get_component::<Mesh3D>(entity).unwrap();

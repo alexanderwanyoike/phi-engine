@@ -1,17 +1,16 @@
 use crate::command_error::CommandError;
+use crate::entity_write::EntityWrite;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
-use crate::script_rotation::script_rotation;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
-use crate::wire_transforms::WireTransform3D;
-use phi_core::{Entity, EntityHashMap, PauseReason, Quat, Time, Transform3D, Vec3, World};
+use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec3, World};
 use phi_input::Cursor;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
-    SceneCommand, SceneError, SceneLibrary, SetComponentsArgs, WorldPosition,
+    SceneCommand, SceneError, SceneLibrary, WorldPosition,
 };
 use phi_ui::{UiTree, UiViewport};
 use std::collections::{HashMap, HashSet};
@@ -109,24 +108,22 @@ pub fn apply_runtime_commands(
                     }
                 };
                 let entity = world.spawn();
-                let identity = SceneCommand::SetComponents(SetComponentsArgs {
-                    id: entity.to_u64(),
-                    components: [name.map(ComponentFile::Name), tag.map(ComponentFile::Tag)]
+                let write = EntityWrite {
+                    name_and_tag: [name.map(ComponentFile::Name), tag.map(ComponentFile::Tag)]
                         .into_iter()
                         .flatten()
                         .collect(),
-                });
-                if let Err(error) = apply_scene_command(world, identity)
-                    .map_err(CommandError::from)
-                    .and_then(|_| render.apply(world, entity, transform2d))
-                {
-                    world.despawn(entity);
-                    errors.push(error);
-                    continue;
-                }
-                if let Some(t) = transform3d {
-                    let error = apply_transform3d(world, entity, local_id, t).err();
-                    errors.extend(error);
+                    transform2d,
+                    transform3d,
+                    render,
+                };
+                match write.apply(world, entity, local_id) {
+                    Ok(rotation) => errors.extend(rotation.map(CommandError::from)),
+                    Err(error) => {
+                        world.despawn(entity);
+                        errors.push(error);
+                        continue;
+                    }
                 }
                 if let Err(error) = apply_physics_fields(world, entity, physics) {
                     errors.push(CommandError::SpawnPhysics {
@@ -179,12 +176,15 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        match render.apply(world, entity, transform2d) {
-                            Ok(()) => {
-                                if let Some(t) = transform3d {
-                                    let error = apply_transform3d(world, entity, id, t).err();
-                                    errors.extend(error);
-                                }
+                        let write = EntityWrite {
+                            transform2d,
+                            transform3d,
+                            render,
+                            ..Default::default()
+                        };
+                        match write.apply(world, entity, id) {
+                            Ok(rotation) => {
+                                errors.extend(rotation.map(CommandError::from));
                                 errors.extend(
                                     apply_physics_fields(world, entity, physics)
                                         .err()
@@ -461,37 +461,6 @@ fn apply_physics_fields(
             fields: Box::new(fields),
         },
     )?;
-    Ok(())
-}
-
-/// Applies the position and the scale also when Rust refuses the rotation. The entity then keeps
-/// its old rotation.
-fn apply_transform3d(
-    world: &mut World,
-    entity: Entity,
-    script_id: i64,
-    t: WireTransform3D,
-) -> Result<(), CommandError> {
-    let old_rotation = world
-        .get_component::<Transform3D>(entity)
-        .map_or(Quat::IDENTITY, |old| old.rotation);
-    // Keep the exact simulated quaternion when another component changed.
-    let rotation = if Quat::from_array(t.rotation) == old_rotation {
-        Ok(old_rotation)
-    } else {
-        script_rotation(script_id, t.rotation)
-    };
-    let transform = Transform3D {
-        position: Vec3::new(t.x, t.y, t.z),
-        rotation: rotation.as_ref().copied().unwrap_or(old_rotation),
-        scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
-    };
-    let command = SceneCommand::SetComponents(SetComponentsArgs {
-        id: entity.to_u64(),
-        components: vec![ComponentFile::Transform3D(transform)],
-    });
-    apply_scene_command(world, command)?;
-    rotation?;
     Ok(())
 }
 

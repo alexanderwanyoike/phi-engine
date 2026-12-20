@@ -1,7 +1,7 @@
 use phi_core::{Color, Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    apply_scene_command, ComponentFile, EntityNode, Mesh3D, PointLight, SceneCommand, SceneError,
-    SetComponentsArgs, SpotLight, Sprite2D, SpriteAssetError,
+    ComponentFile, EntityNode, Mesh3D, PointLight, SceneError, SpotLight, Sprite2D,
+    SpriteAssetError,
 };
 use serde::{Deserialize, Serialize};
 
@@ -84,12 +84,11 @@ impl WireRenderData {
         }
     }
 
-    pub(crate) fn apply(
+    pub(crate) fn into_components(
         self,
-        world: &mut World,
         entity: Entity,
         transform2d: Option<WireTransform2D>,
-    ) -> Result<(), CommandError> {
+    ) -> Result<Vec<ComponentFile>, CommandError> {
         let mut components: Vec<_> = self.views.into_components().collect();
         if let Some(t) = transform2d {
             components.push(ComponentFile::Transform2D(Transform2D {
@@ -126,11 +125,6 @@ impl WireRenderData {
                 light.map_color(|[r, g, b, a]| Color::rgba(r, g, b, a)),
             ));
         }
-        let command = SceneCommand::SetComponents(SetComponentsArgs {
-            id: entity.to_u64(),
-            components,
-        });
-        apply_scene_command(world, command)?;
-        Ok(())
+        Ok(components)
     }
 }

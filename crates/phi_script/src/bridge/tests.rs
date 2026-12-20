@@ -1,4 +1,7 @@
 use super::*;
+use crate::entity_write::EntityWrite;
+use crate::wire_transforms::WireTransform3D;
+use phi_core::{Quat, Transform3D};
 use phi_scene::{set_parent, KeepTransform};
 
 #[test]
@@ -193,7 +196,12 @@ fn a_3d_transform_write_to_a_dead_entity_gives_the_command_error() {
     }))
     .unwrap();
 
-    let error = apply_transform3d(&mut world, entity, 1, transform).unwrap_err();
+    let write = EntityWrite {
+        transform3d: Some(transform),
+        ..Default::default()
+    };
+
+    let error = write.apply(&mut world, entity, 1).unwrap_err();
 
     assert!(
         matches!(error, CommandError::Mutation(SceneError::EntityNotFound(id)) if id == entity.to_u64()),

@@ -9,6 +9,7 @@ use phi_scene::{
 use serde_json::json;
 
 use crate::command_error::CommandError;
+use crate::entity_write::EntityWrite;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::WireTransform2D;
 
@@ -47,7 +48,13 @@ fn a_render_write_to_a_dead_entity_gives_the_command_error() {
     }))
     .unwrap();
 
-    assert_entity_not_found(render.apply(&mut world, entity, Some(transform)), entity);
+    let write = EntityWrite {
+        transform2d: Some(transform),
+        render,
+        ..Default::default()
+    };
+
+    assert_entity_not_found(write.apply(&mut world, entity, 1).map(|_| ()), entity);
 }
 
 #[test]
@@ -72,9 +79,13 @@ fn a_refused_view_writes_no_other_field_of_the_same_write() {
         }))
         .unwrap();
 
-        let error = render
-            .apply(&mut world, entity, Some(transform))
-            .unwrap_err();
+        let write = EntityWrite {
+            transform2d: Some(transform),
+            render,
+            ..Default::default()
+        };
+
+        let error = write.apply(&mut world, entity, 1).unwrap_err();
 
         assert!(
             matches!(error, CommandError::Mutation(_)),
