@@ -9,7 +9,13 @@ const outer = new Plain();
 const inner = new Plain();
 const seen: (string | null)[] = [];
 const name = (component: Component | null): string | null =>
-  component === outer ? 'outer' : component === inner ? 'inner' : component && 'other';
+  component === outer
+    ? 'outer'
+    : component === inner
+      ? 'inner'
+      : component === null
+        ? null
+        : 'other';
 
 seen.push(name(world.caller));
 world.callHook(outer, () => {
