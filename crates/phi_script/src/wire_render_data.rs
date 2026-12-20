@@ -90,8 +90,7 @@ impl WireRenderData {
         entity: Entity,
         transform2d: Option<WireTransform2D>,
     ) -> Result<(), CommandError> {
-        let views = self.views.resolve(world)?;
-        let mut components = Vec::new();
+        let mut components: Vec<_> = self.views.into_components().collect();
         if let Some(t) = transform2d {
             components.push(ComponentFile::Transform2D(Transform2D {
                 position: Vec2::new(t.x, t.y),
@@ -132,7 +131,6 @@ impl WireRenderData {
             components,
         });
         apply_scene_command(world, command)?;
-        views.apply(world, entity);
         Ok(())
     }
 }
