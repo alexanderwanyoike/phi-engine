@@ -3,13 +3,14 @@
 use std::path::{Path, PathBuf};
 
 use phi_engine::core::App;
-use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
-use phi_engine::render_cpu::CpuRenderer;
+use phi_engine::render::RenderLevel;
 use phi_engine::scene::Camera2D;
 use phi_engine::LoadedProject;
 use phi_input::{InputState, KeyCode};
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
+
+mod level_render;
 
 const WIDTH: u32 = 640;
 const HEIGHT: u32 = 360;
@@ -50,19 +51,6 @@ fn hold(app: &mut App, key: KeyCode, frames: u32) {
         app.step_frames(frames, 1.0 / 60.0);
     }
     assert_no_script_error(app);
-}
-
-fn render(app: &mut App, level: RenderLevel) -> Vec<u8> {
-    with_frame(&mut app.world, |frame, fonts| {
-        if level == RenderLevel::Basic {
-            let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
-            renderer.render(frame, fonts).expect("Basic picture");
-            return renderer.rgba().to_vec();
-        }
-        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
-            .expect("headless renderer");
-        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
-    })
 }
 
 fn pixel(rgba: &[u8], u: f32, v: f32) -> [u8; 3] {
@@ -153,7 +141,7 @@ const CHECKS_2D: [Check; 4] = [
 
 fn check_levels(app: &mut App, scene: &str, checks: &[Check], failures: &mut Vec<String>) {
     for level in LEVELS {
-        let rgba = render(app, level);
+        let rgba = level_render::render(app, level, WIDTH, HEIGHT);
         let name = format!("{scene}-{level:?}");
         if let Ok(folder) = std::env::var("PHI_SCREENSHOT_DIR") {
             image::RgbaImage::from_raw(WIDTH, HEIGHT, rgba.clone())
