@@ -97,7 +97,7 @@ fn prefab_with_other_fields() -> Value {
 struct Agent {
     app: App,
     rpc: RpcDispatcher,
-    _project: TempDir,
+    project: TempDir,
 }
 
 impl Agent {
@@ -121,11 +121,7 @@ impl Agent {
             CollisionLayerNames::new(vec!["default".to_owned(), "enemies".to_owned()]).unwrap(),
         );
         let rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(project.path()));
-        Self {
-            app,
-            rpc,
-            _project: project,
-        }
+        Self { app, rpc, project }
     }
 
     /// Spawns one instance of `prefab` and gives the ids of its root and of its model member.
@@ -144,6 +140,11 @@ impl Agent {
             .find(|&entity| phi_scene::descendants(&self.app.world, root).contains(&entity))
             .unwrap();
         (root.to_u64(), body.to_u64())
+    }
+
+    /// Writes the prefab file again, as an editor does while the game runs.
+    fn write_prefab(&self, prefab: &Value) {
+        std::fs::write(self.project.path().join(PREFAB), prefab.to_string()).unwrap();
     }
 
     fn call(&mut self, method: &str, params: Value) -> Value {
@@ -237,4 +238,28 @@ fn a_version_22_prefab_exports_as_version_23_and_loads_again_with_the_markers() 
         loaded.call("animation.markers", json!({ "id": body }))["markers"],
         json!({ "Walk": { "step": 0.25 } })
     );
+}
+
+#[test]
+fn a_prefab_file_that_changed_after_the_load_is_an_error() {
+    let mut entity_there = harrow_prefab();
+    entity_there["root"]["children"][0] = json!({ "name": "Body" });
+    let mut other_model_there = harrow_prefab();
+    other_model_there["root"]["children"][0] =
+        json!({ "name": "Body", "model": "assets/models/still.glb" });
+    for changed in [entity_there, other_model_there] {
+        let mut agent = Agent::new(&harrow_prefab());
+        let (harrow, _) = agent.spawn(&harrow_prefab());
+        agent.write_prefab(&changed);
+        assert_eq!(
+            agent.error("prefab.export", json!({ "path": PREFAB, "id": harrow })),
+            (
+                -32000,
+                format!(
+                    "{PREFAB} changed after load: root.children[0] is not model {HARROW}. Load the scene again."
+                )
+            ),
+            "{changed}"
+        );
+    }
 }
