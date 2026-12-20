@@ -94,4 +94,56 @@ mod tests {
         );
         fs::remove_dir_all(&work).unwrap();
     }
+
+    #[test]
+    fn each_font_family_brings_its_licence_files_and_the_engine_licence_has_its_own_folder() {
+        let work = folder("licences");
+        let dir = work.join("project");
+        let fonts = [
+            "fonts/Exo2-Regular.ttf",
+            "fonts/Exo2-SemiBold.ttf",
+            "fonts/Bangers-Regular.ttf",
+        ];
+        let sources = project(
+            &dir,
+            &fonts,
+            &[
+                (fonts[0], "regular"),
+                (fonts[1], "semi-bold"),
+                (fonts[2], "bangers"),
+                ("fonts/Exo2-OFL.txt", "Exo 2 licence"),
+                ("fonts/Bangers-OFL.txt", "Bangers licence"),
+                ("fonts/Bangers-LICENSE.txt", "Bangers terms"),
+                ("fonts/OFL.txt", "a licence of no family"),
+            ],
+        );
+        let out = OutputFolder::prepare(&work.join("web")).unwrap();
+
+        write_project_files(&out, &sources, &dir).unwrap();
+
+        let files = out.files().unwrap();
+        let licences: Vec<&str> = files
+            .iter()
+            .map(String::as_str)
+            .filter(|path| path.ends_with(".txt"))
+            .collect();
+        assert_eq!(
+            licences,
+            [
+                "engine/fonts/HankenGrotesk-OFL.txt",
+                "game/fonts/Bangers-LICENSE.txt",
+                "game/fonts/Bangers-OFL.txt",
+                "game/fonts/Exo2-OFL.txt",
+            ]
+        );
+        assert_eq!(
+            fs::read_to_string(out.root().join("engine/fonts/HankenGrotesk-OFL.txt")).unwrap(),
+            BUNDLED_FONT_LICENSE
+        );
+        assert_eq!(
+            fs::read_to_string(out.root().join("game/fonts/Exo2-OFL.txt")).unwrap(),
+            "Exo 2 licence"
+        );
+        fs::remove_dir_all(&work).unwrap();
+    }
 }
