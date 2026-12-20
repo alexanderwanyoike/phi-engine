@@ -27,13 +27,13 @@ export const test = base.extend<{ pageErrors: string[] }>({
 
 /**
  * Opens the test page, and waits until its module has loaded the engine. The page loads the
- * Basic engine for `basic` and enables the test hooks for `hooks`.
+ * Basic engine for `basic`, the WebGPU engine for `full`, and enables the test hooks for `hooks`.
  */
 export const openTestPage = async (
   page: Page,
-  { hooks = false, basic = false, jumpBuffer = false } = {},
+  { hooks = false, basic = false, full = false, jumpBuffer = false } = {},
 ): Promise<void> => {
-  const query = [basic && 'basic', hooks && 'hooks', jumpBuffer && 'jump-buffer']
+  const query = [basic && 'basic', full && 'full', hooks && 'hooks', jumpBuffer && 'jump-buffer']
     .filter(Boolean)
     .join('&');
   await page.goto(query ? `/?${query}` : '/');

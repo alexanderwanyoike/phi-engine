@@ -33,7 +33,8 @@
       });
 
       const folder = params.has('hooks') ? 'hooks' : 'build';
-      const backend = params.has('basic') ? '/basic' : '';
+      const backends = [params.has('basic') && '/basic', params.has('full') && '/full'];
+      const backend = backends.find(Boolean) || '';
       const engine = await import(`./${folder}${backend}/phi_web.js`);
 
       const text = async (path) => {
