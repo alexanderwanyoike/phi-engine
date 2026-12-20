@@ -4,11 +4,16 @@ Run it with fontTools 4.46.0: python3 crates/phi_ui/tests/fonts/make-test-fonts.
 It writes the fonts next to itself.
 """
 
+import struct
+import zlib
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.timeTools import timestampFromString
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import newTable
+from fontTools.ttLib.tables.sbixGlyph import Glyph as SbixGlyph
+from fontTools.ttLib.tables.sbixStrike import Strike
 
 FOLDER = Path(__file__).resolve().parent
 # A fixed time in the head table, so that each run writes the same bytes.
@@ -25,9 +30,27 @@ def box(width, height):
     return pen.glyph()
 
 
-def write(path, family, glyphs, weight=400, style="Regular", colors=None):
+def red_png(size=8):
+    """A small opaque red PNG, for a colour bitmap glyph."""
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\0" + b"\xff\x00\x00\xff" * size for _ in range(size))
+    header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(rows, 9))
+        + chunk(b"IEND", b"")
+    )
+
+
+def write(path, family, glyphs, weight=400, style="Regular", colors=None, bitmaps=()):
     """A font of `glyphs` (name, character, height) with an OS/2 table of version 1. `colors`
-    gives COLR layers, a glyph name and its colour, for each glyph that has them."""
+    gives COLR layers, a glyph name and its colour, for each glyph that has them. `bitmaps`
+    names the glyphs that also have a colour bitmap in an sbix table."""
     names = [".notdef"] + [name for name, _, _ in glyphs]
     builder = FontBuilder(1000, isTTF=True)
     builder.font.recalcTimestamp = False
@@ -58,6 +81,13 @@ def write(path, family, glyphs, weight=400, style="Regular", colors=None):
         builder.setupCOLR(
             {name: [(layer, index)] for index, (name, (layer, _)) in enumerate(colors.items())}
         )
+    if bitmaps:
+        sbix = newTable("sbix")
+        strike = Strike(ppem=64, resolution=72)
+        for name in bitmaps:
+            strike.glyphs[name] = SbixGlyph(glyphName=name, graphicType="png ", imageData=red_png())
+        sbix.strikes[64] = strike
+        builder.font["sbix"] = sbix
     builder.save(FOLDER / path)
 
 
@@ -77,4 +107,11 @@ write(
     "Color Glyph",
     [("H", "H", 640), ("dot", "\u25cf", 640)],
     colors={"dot": ("H", (1.0, 0.2, 0.2, 1.0))},
+)
+# A colour bitmap glyph that also has curves gets no outline under its bitmap.
+write(
+    "ColorBitmap-Regular.ttf",
+    "Color Bitmap",
+    [("H", "H", 640), ("dot", "\u25cf", 640)],
+    bitmaps=["dot"],
 )

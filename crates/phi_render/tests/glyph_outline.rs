@@ -180,3 +180,23 @@ fn the_outline_is_round_at_a_convex_corner() {
         "the outline does not cover 5 pixels out from the corner"
     );
 }
+
+#[test]
+fn a_colour_bitmap_glyph_has_no_outline_under_its_bitmap() {
+    const BITMAP_FONT: &str = "fonts/ColorBitmap-Regular.ttf";
+    let mut fonts = UiFonts::with_fonts([(
+        BITMAP_FONT,
+        include_bytes!("../../phi_ui/tests/fonts/ColorBitmap-Regular.ttf").as_slice(),
+    )])
+    .expect("the colour bitmap test font");
+    let mut outlines = GlyphOutlines::new();
+
+    let dot = first_glyph(&mut fonts, Some(BITMAP_FONT), "\u{25cf}");
+    assert!(
+        outlines.mask(fonts.system_mut(), dot, 4.0).is_none(),
+        "the colour bitmap glyph got an outline"
+    );
+    // The H of the same font has curves and no bitmap.
+    let letter = first_glyph(&mut fonts, Some(BITMAP_FONT), "H");
+    assert!(outlines.mask(fonts.system_mut(), letter, 4.0).is_some());
+}
