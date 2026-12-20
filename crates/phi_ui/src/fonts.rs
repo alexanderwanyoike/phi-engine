@@ -122,14 +122,7 @@ impl UiFonts {
     ///
     /// Gives an error with the font paths of phi.toml for another path.
     pub fn check(&self, path: &FontPath) -> Result<(), UnknownFont> {
-        if self.faces.iter().any(|face| face.path == *path) {
-            Ok(())
-        } else {
-            Err(UnknownFont {
-                path: path.clone(),
-                known: self.faces.iter().map(|face| face.path.clone()).collect(),
-            })
-        }
+        face_of(&self.faces, path).map(|_| ())
     }
 
     /// The font size and line height in physical pixels of a text size token in this viewport.
@@ -141,34 +134,22 @@ impl UiFonts {
     /// The text of a text element in its face and the metrics of its size token. It wraps at
     /// words. The layout shapes it in the width that it gives the element.
     pub fn text_buffer(&mut self, text: &TextProps, viewport: &UiViewport) -> Buffer {
-        if let Some(path) = &text.font {
-            self.log_unknown(path);
-        }
-        let face = text
-            .font
-            .as_ref()
-            .and_then(|path| self.faces.iter().find(|face| face.path == *path));
-        let (metrics, attrs) = match face {
-            Some(face) => (
+        let engine = |fonts: &Self| (fonts.metrics(text.size, viewport), engine_attrs(text.size));
+        let (metrics, attrs) = match text.font.as_ref().map(|path| face_of(&self.faces, path)) {
+            Some(Ok(face)) => (
                 scaled_metrics(text.size, viewport, face.cap_height, face.line_spacing),
                 face_attrs(face),
             ),
-            None => (self.metrics(text.size, viewport), engine_attrs(text.size)),
+            Some(Err(unknown)) => {
+                log_unknown(&mut self.logged, unknown);
+                engine(self)
+            }
+            None => engine(self),
         };
         let mut buffer = Buffer::new(&mut self.system, metrics);
         buffer.set_wrap(Wrap::Word);
         buffer.set_text(&text.content, &attrs, Shaping::Advanced, None);
         buffer
-    }
-
-    // Each writer of the tree checks its font paths and UiFonts does not change while the game
-    // runs, so an unknown path here is a bug. The text then uses the engine font.
-    fn log_unknown(&mut self, path: &FontPath) {
-        if let Err(error) = self.check(path) {
-            if self.logged.insert(path.clone()) {
-                tracing::error!(%error, "A text uses the engine font");
-            }
-        }
     }
 
     /// The font system that shapes and draws all interface text.
@@ -256,6 +237,26 @@ fn project_face(
         cap_height,
         line_spacing,
     })
+}
+
+/// The face of a path of phi.toml. A function of the faces, not of `UiFonts`, so that the
+/// shaping attributes can borrow the face while the font system is borrowed mutably.
+fn face_of<'a>(faces: &'a [FontFace], path: &FontPath) -> Result<&'a FontFace, UnknownFont> {
+    faces
+        .iter()
+        .find(|face| face.path == *path)
+        .ok_or_else(|| UnknownFont {
+            path: path.clone(),
+            known: faces.iter().map(|face| face.path.clone()).collect(),
+        })
+}
+
+// Each writer of the tree checks its font paths and UiFonts does not change while the game
+// runs, so an unknown path here is a bug. The text then uses the engine font.
+fn log_unknown(logged: &mut HashSet<FontPath>, unknown: UnknownFont) {
+    if logged.insert(unknown.path.clone()) {
+        tracing::error!(error = %unknown, "A text uses the engine font");
+    }
 }
 
 /// The first family name of a face, which is the English name.
