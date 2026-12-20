@@ -55,7 +55,10 @@ export class MarkerCallbacks {
   /** Runs after the onDestroy() of the owner. */
   removeOwner(owner: Component): void {
     for (const { names } of this.#animators.values()) {
-      for (const owners of names.values()) owners.delete(owner);
+      for (const [name, owners] of names) {
+        owners.delete(owner);
+        if (owners.size === 0) names.delete(name);
+      }
     }
   }
 
