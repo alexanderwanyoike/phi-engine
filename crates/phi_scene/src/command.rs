@@ -191,6 +191,8 @@ pub enum SceneCommand {
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
+    #[serde(rename = "set_mesh3d")]
+    SetMesh3D(crate::SetMesh3DArgs),
     #[serde(rename = "set_collider2d")]
     SetCollider2D {
         id: u64,
@@ -496,6 +498,7 @@ pub fn apply_scene_command(
         }
         SceneCommand::SpawnSpotLight(args) => spot_light_command::spawn(world, args),
         SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
+        SceneCommand::SetMesh3D(args) => crate::mesh_command::set(world, args),
         SceneCommand::SetShadowMarkers { id, patch } => {
             let entity = Entity::from_u64(id);
             if !world.is_alive(entity) {
