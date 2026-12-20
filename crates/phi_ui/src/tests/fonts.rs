@@ -1,29 +1,19 @@
-use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
-
+use super::support::h_height;
 use crate::fonts::REGULAR;
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping};
 
-use crate::{FaceStyle, FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
+use crate::{FaceStyle, FontPath, SizeToken, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
 
-/// The height in pixels of the outline of the letter H at this font size.
-fn h_height(font_size: f32) -> f32 {
-    let face = FontRef::new(REGULAR).expect("the bundled font parses");
-    let glyph = face.charmap().map('H').expect("the font has an H");
-    let bounds = face
-        .glyph_metrics(Size::unscaled(), LocationRef::default())
-        .bounds(glyph)
-        .expect("the H has an outline");
-    let units_per_em = face
-        .metrics(Size::unscaled(), LocationRef::default())
-        .units_per_em;
-    (bounds.y_max - bounds.y_min) * font_size / f32::from(units_per_em)
-}
-
-fn letter_height(size: TextSize, viewport: UiViewport) -> f32 {
-    h_height(UiFonts::default().metrics(size, &viewport).font_size)
+fn letter_height(size: SizeToken, viewport: UiViewport) -> f32 {
+    h_height(
+        REGULAR,
+        UiFonts::default()
+            .metrics(TextSize::Token(size), &viewport)
+            .font_size,
+    )
 }
 
 fn assert_height(got: f32, want: f32, what: &str) {
@@ -35,7 +25,7 @@ fn assert_height(got: f32, want: f32, what: &str) {
 
 #[test]
 fn body_letters_are_18_pixels_high_at_1080p_and_36_at_4k() {
-    let body = |width, height| letter_height(TextSize::Body, UiViewport::new(width, height, 1.0));
+    let body = |width, height| letter_height(SizeToken::Body, UiViewport::new(width, height, 1.0));
     assert_height(body(1920, 1080), 18.0, "1080p");
     assert_height(body(3840, 2160), 36.0, "4K");
 }
@@ -44,12 +34,12 @@ fn body_letters_are_18_pixels_high_at_1080p_and_36_at_4k() {
 fn heading_and_title_letters_are_larger_than_body_letters() {
     let viewport = UiViewport::default();
     assert_height(
-        letter_height(TextSize::Heading, viewport),
+        letter_height(SizeToken::Heading, viewport),
         18.0 * 1.35,
         "heading",
     );
     assert_height(
-        letter_height(TextSize::Title, viewport),
+        letter_height(SizeToken::Title, viewport),
         18.0 * 1.8,
         "title",
     );
@@ -62,7 +52,7 @@ fn the_text_scale_of_the_player_makes_letters_larger() {
         ..UiViewport::default()
     };
     assert_height(
-        letter_height(TextSize::Body, viewport),
+        letter_height(SizeToken::Body, viewport),
         36.0,
         "text scale 2",
     );
@@ -124,7 +114,7 @@ fn the_faces_of_the_project_have_their_path_family_weight_and_cap_height() {
                 face.family.as_str(),
                 face.weight,
                 face.style,
-                face.stretch,
+                face.stretch.to_number(),
                 face.cap_height,
             )
         })
@@ -281,8 +271,9 @@ const FALLBACK_BOLD: &[u8] = include_bytes!("../../tests/fonts/FallbackBold-Bold
 fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
     let mut fonts = UiFonts::with_fonts(fonts.iter().copied()).expect("the fonts load");
     let text = TextProps {
+        font: None,
         content: content.to_owned(),
-        size: TextSize::Body,
+        size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xffffff),
         emissive: 1.0,
     };

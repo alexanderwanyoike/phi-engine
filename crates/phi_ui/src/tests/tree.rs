@@ -1,7 +1,7 @@
 use super::support::{child, layer, text, tree_of};
 use crate::{
-    ContainerProps, Element, ElementId, ElementKind, ElementProps, LayerProps, OwnerId,
-    SpacerProps, TextSize, UiTree, UiTreeError,
+    ContainerProps, Element, ElementId, ElementKind, ElementProps, LayerProps, OwnerId, SizeToken,
+    SpacerProps, UiTree, UiTreeError,
 };
 
 #[test]
@@ -284,7 +284,7 @@ fn the_tree_refuses_a_child_of_an_element_that_another_owner_made() {
 #[test]
 fn the_tree_refuses_a_text_whose_emissive_value_is_below_0_or_not_finite() {
     let emissive_text = |emissive: f32| {
-        let ElementProps::Text(props) = text("Path Found", TextSize::Title) else {
+        let ElementProps::Text(props) = text("Path Found", SizeToken::Title) else {
             unreachable!("the support helper makes a text")
         };
         ElementProps::Text(crate::TextProps { emissive, ..props })

@@ -11,7 +11,7 @@ use phi_scene::{
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use phi_ui::{
-    Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiColor,
+    Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiColor,
     UiDrawList, UiLayout, UiPlugin, UiTree, UiViewport,
 };
 
@@ -305,8 +305,9 @@ fn the_frame_has_the_draw_list_and_shares_the_shaped_text_of_the_layout() {
     )
     .expect("a layer is valid");
     let text = ElementProps::Text(TextProps {
+        font: None,
         content: "HH".to_owned(),
-        size: TextSize::Body,
+        size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xF2EEE6),
         emissive: 1.0,
     });

@@ -1,3 +1,5 @@
+use cosmic_text::Stretch;
+
 use crate::{FaceStyle, FontPath};
 
 /// One face of a project font file.
@@ -7,8 +9,8 @@ pub struct FontFace {
     pub family: String,
     pub weight: u16,
     pub style: FaceStyle,
-    /// The width class of the face, from 1 (ultra-condensed) to 9 (ultra-expanded). 5 is normal.
-    pub stretch: u16,
+    /// The stretch of the face, from the OS/2 width class.
+    pub stretch: Stretch,
     /// The height of a capital letter, as a part of the em size.
     pub cap_height: f32,
     /// The distance from one line to the next, as a part of the em size.
@@ -27,7 +29,7 @@ impl FontFace {
         family: &str,
         weight: u16,
         style: FaceStyle,
-        stretch: u16,
+        stretch: Stretch,
     ) -> bool {
         self.family == family
             && self.weight == weight
@@ -48,17 +50,17 @@ impl FontFace {
     }
 }
 
-/// The CSS name of an OS/2 width class.
-fn stretch_name(stretch: u16) -> &'static str {
+/// The CSS name of a stretch.
+fn stretch_name(stretch: Stretch) -> &'static str {
     match stretch {
-        1 => "ultra-condensed",
-        2 => "extra-condensed",
-        3 => "condensed",
-        4 => "semi-condensed",
-        6 => "semi-expanded",
-        7 => "expanded",
-        8 => "extra-expanded",
-        9 => "ultra-expanded",
-        _ => "normal",
+        Stretch::UltraCondensed => "ultra-condensed",
+        Stretch::ExtraCondensed => "extra-condensed",
+        Stretch::Condensed => "condensed",
+        Stretch::SemiCondensed => "semi-condensed",
+        Stretch::Normal => "normal",
+        Stretch::SemiExpanded => "semi-expanded",
+        Stretch::Expanded => "expanded",
+        Stretch::ExtraExpanded => "extra-expanded",
+        Stretch::UltraExpanded => "ultra-expanded",
     }
 }

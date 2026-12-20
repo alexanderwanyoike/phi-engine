@@ -1,7 +1,9 @@
 use cosmic_text::fontdb;
+use serde::Serialize;
 
 /// The slant of a font face.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum FaceStyle {
     Normal,
     Italic,
@@ -15,6 +17,16 @@ impl std::fmt::Display for FaceStyle {
             Self::Italic => "italic",
             Self::Oblique => "oblique",
         })
+    }
+}
+
+impl From<FaceStyle> for fontdb::Style {
+    fn from(style: FaceStyle) -> Self {
+        match style {
+            FaceStyle::Normal => Self::Normal,
+            FaceStyle::Italic => Self::Italic,
+            FaceStyle::Oblique => Self::Oblique,
+        }
     }
 }
 

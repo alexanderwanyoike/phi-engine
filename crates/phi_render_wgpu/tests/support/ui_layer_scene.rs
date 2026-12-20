@@ -6,8 +6,8 @@ use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_scene::{Camera2D, CameraClear, Shape2D, Sprite2D};
 use phi_ui::{
-    ContainerProps, Element, ElementId, ElementProps, OwnerId, TextProps, TextSize, UiColor,
-    UiLayout, UiPlugin, UiRect, UiTree, UiViewport,
+    ContainerProps, Element, ElementId, ElementProps, OwnerId, SizeToken, TextProps, TextSize,
+    UiColor, UiLayout, UiPlugin, UiRect, UiTree, UiViewport,
 };
 
 pub const WIDTH: u32 = 320;
@@ -18,7 +18,8 @@ pub const WHITE: u32 = 0xFFFFFF;
 pub fn text(color: u32) -> ElementProps {
     ElementProps::Text(TextProps {
         content: "HH".to_owned(),
-        size: TextSize::Title,
+        font: None,
+        size: TextSize::Token(SizeToken::Title),
         color: UiColor::hex(color),
         emissive: 1.0,
     })

@@ -1,7 +1,7 @@
 use super::support::{child, layer, layout_of, text, tree_of};
 use crate::{
     Anchor, BarProps, ContainerProps, DrawLayer, ElementId, ElementProps, IconProps, IconShape,
-    LayerProps, ShapeKind, TextSize, UiColor, UiDrawList, UiRect, UiShape, UiTextArea,
+    LayerProps, ShapeKind, SizeToken, UiColor, UiDrawList, UiRect, UiShape, UiTextArea,
 };
 
 const PANEL: UiColor = UiColor::hex(0x15191B);
@@ -152,7 +152,7 @@ fn a_bar_fills_whole_pixels_and_shows_no_fill_for_a_value_that_is_not_a_number()
 fn the_draw_list_has_the_text_area_of_each_text_element_with_its_shaped_text() {
     let tree = tree_of(vec![
         layer(LayerProps::default()),
-        child(1, text("Night 1 of 3", TextSize::Body)),
+        child(1, text("Night 1 of 3", SizeToken::Body)),
     ]);
     let layout = layout_of(&tree, 1920, 1080);
 

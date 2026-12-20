@@ -1,6 +1,6 @@
 use super::support::{button, child, choice, layer, slider, text, toggle, tree_of};
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, TextScaleError, TextSize,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SizeToken, TextScaleError,
     UiColor, UiFonts, UiLayout, UiViewport,
 };
 
@@ -38,15 +38,15 @@ fn a_settings_menu_at_text_scale_2_fits_a_1280_by_720_window_with_enough_contras
             ..LayerProps::default()
         }),
         child(1, panel),
-        child(2, text("Settings", TextSize::Title)),
+        child(2, text("Settings", SizeToken::Title)),
         child(2, toggle(true)),
-        child(4, text("Subtitles", TextSize::Body)),
+        child(4, text("Subtitles", SizeToken::Body)),
         child(2, slider(0.0, 100.0, 10.0, 80.0)),
-        child(6, text("Music volume", TextSize::Body)),
+        child(6, text("Music volume", SizeToken::Body)),
         child(2, choice(&["100%", "150%", "200%"], 2)),
-        child(8, text("Text size", TextSize::Body)),
+        child(8, text("Text size", SizeToken::Body)),
         child(2, button(false)),
-        child(10, text("Back", TextSize::Body)),
+        child(10, text("Back", SizeToken::Body)),
     ]);
     let mut viewport = UiViewport::new(1280, 720, 1.0);
     viewport.set_text_scale(2.0).unwrap();
