@@ -2,7 +2,9 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use phi_scene::{check_scene_file, parse_scene_json, ProjectPath, SceneDocument};
+use phi_scene::{
+    check_prefab_file, check_scene_file, parse_scene_json, ProjectPath, SceneDocument,
+};
 
 use crate::data_folder::{create_data_folder, create_real_folder, write_new_file};
 
@@ -76,6 +78,7 @@ impl ProjectFolder {
 
     /// Reads the JSON text of a normal prefab file in the project.
     pub fn read_prefab(&self, path: &ProjectPath) -> io::Result<Vec<u8>> {
+        check_prefab_file(path).map_err(|error| invalid_input(error.to_string()))?;
         self.read_file(path)
     }
 
