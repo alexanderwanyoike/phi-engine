@@ -3,7 +3,9 @@ use std::sync::Arc;
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
-use crate::{FaceStyle, FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport};
+use crate::{
+    FaceStyle, FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport, UnknownFont,
+};
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -79,6 +81,22 @@ impl UiFonts {
     /// The project faces, in the order of phi.toml.
     pub fn faces(&self) -> &[FontFace] {
         &self.faces
+    }
+
+    /// Accepts the path of a font file of phi.toml.
+    ///
+    /// # Errors
+    ///
+    /// Gives an error with the font paths of phi.toml for another path.
+    pub fn check(&self, path: &FontPath) -> Result<(), UnknownFont> {
+        if self.faces.iter().any(|face| face.path == *path) {
+            Ok(())
+        } else {
+            Err(UnknownFont {
+                path: path.clone(),
+                known: self.faces.iter().map(|face| face.path.clone()).collect(),
+            })
+        }
     }
 
     /// The font size and line height in physical pixels of a text size token in this viewport.

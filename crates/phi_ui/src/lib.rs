@@ -62,6 +62,7 @@ mod ui_event_kind;
 mod ui_events;
 mod ui_focus;
 mod ui_value;
+mod unknown_font;
 mod viewport;
 
 pub use align::Align;
@@ -112,6 +113,7 @@ pub use ui_event_kind::UiEventKind;
 pub use ui_events::UiEvents;
 pub use ui_focus::UiFocus;
 pub use ui_value::UiValue;
+pub use unknown_font::UnknownFont;
 pub use viewport::UiViewport;
 
 use control::Control;
