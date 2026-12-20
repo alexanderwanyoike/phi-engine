@@ -229,11 +229,7 @@ mod tests {
     fn a_fixed_last_system_reads_what_fixed_post_update_wrote_in_the_same_step() {
         #[derive(Default)]
         struct Written(u32);
-        let mut app = App::new();
-        app.insert_resource(Time {
-            fixed_dt: 0.0625,
-            ..Time::default()
-        });
+        let mut app = fixed_app();
         app.add_system(FixedLast, |world| {
             let written = world.resource_or_default::<Written>().0;
             world.resource_or_default::<Vec<u32>>().push(written);
@@ -247,12 +243,17 @@ mod tests {
         assert_eq!(app.world.get_resource::<Vec<u32>>().unwrap(), &[1, 2]);
     }
 
-    fn counting_app() -> App {
+    fn fixed_app() -> App {
         let mut app = App::new();
         app.insert_resource(Time {
             fixed_dt: 0.0625,
             ..Time::default()
         });
+        app
+    }
+
+    fn counting_app() -> App {
+        let mut app = fixed_app();
         app.add_system(FixedLast, |world| {
             *world.resource_or_default::<u32>() += 1;
         });
