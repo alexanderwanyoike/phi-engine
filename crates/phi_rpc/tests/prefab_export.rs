@@ -213,3 +213,28 @@ fn the_export_changes_only_the_markers_of_the_prefab_file() {
     file["root"]["children"][0]["animator"].take();
     assert_eq!(exported, file);
 }
+
+#[test]
+fn a_version_22_prefab_exports_as_version_23_and_loads_again_with_the_markers() {
+    let mut old = harrow_prefab();
+    old["version"] = json!(22);
+    old["root"]["children"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("animator");
+    let mut agent = Agent::new(&old);
+    let (harrow, body) = agent.spawn(&old);
+    agent.call(
+        "animation.set_markers",
+        json!({ "id": body, "clip": "Walk", "markers": { "step": 0.25 } }),
+    );
+    let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
+    assert_eq!(exported["version"], 23);
+
+    let mut loaded = Agent::new(&exported);
+    let (_, body) = loaded.spawn(&exported);
+    assert_eq!(
+        loaded.call("animation.markers", json!({ "id": body }))["markers"],
+        json!({ "Walk": { "step": 0.25 } })
+    );
+}
