@@ -5,8 +5,8 @@ use thiserror::Error;
 use crate::prefab_document::upgrade_prefab_root;
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{
-    descendants, parse_prefab_json, Animator, AnimatorMarkers, MarkerFile, PrefabInstance,
-    ProjectPath, SceneError, SceneJsonError, SceneNode,
+    ancestors, descendants, parse_prefab_json, Animator, AnimatorMarkers, MarkerFile,
+    PrefabInstance, ProjectPath, SceneError, SceneJsonError, SceneNode,
 };
 
 /// Gives the root entity of instance `id` of the prefab at `path`.
@@ -70,8 +70,7 @@ pub fn export_instance_markers(
     file["version"] = Value::from(SCENE_VERSION);
     let nodes = document.nodes();
     let prefab = MarkerFile::Prefab(path.clone());
-    let members = std::iter::once(instance).chain(descendants(world, instance));
-    for entity in members {
+    for entity in members(world, instance) {
         let Some(markers) = world.get_component::<AnimatorMarkers>(entity) else {
             continue;
         };
@@ -107,6 +106,20 @@ pub fn export_instance_markers(
         }
     }
     Ok(file)
+}
+
+/// The instance root and its descendants, without the trees of other prefab instances under it.
+fn members(world: &World, instance: Entity) -> impl Iterator<Item = Entity> + '_ {
+    let in_other_instance = move |entity: Entity| {
+        std::iter::once(entity)
+            .chain(ancestors(world, entity).take_while(|&ancestor| ancestor != instance))
+            .any(|entity| world.get_component::<PrefabInstance>(entity).is_some())
+    };
+    std::iter::once(instance).chain(
+        descendants(world, instance)
+            .into_iter()
+            .filter(move |&entity| !in_other_instance(entity)),
+    )
 }
 
 /// The node object at the JSON path `path` of a prefab file, such as `root.children[0]`.
