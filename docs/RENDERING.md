@@ -124,6 +124,7 @@ Full solves this with a 4-stage **HDR (High Dynamic Range)** pipeline in `phi_re
 │ Stage 5: Interface Pass (sRGB, after scene tone map)           │
 │   Draws the graphics and text of each `UiDrawList` layer       │
 │   over the picture                                             │
+│   Bloom layers draw into the scene before stage 2              │
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -145,7 +146,7 @@ With bloom on, the scene pass writes to a sampleable 8-bit texture before color 
 
 The forward tonemap design comes from [Godot 4.4 Compatibility](https://github.com/godotengine/godot/blob/4.4-stable/drivers/gles3/shaders/scene.glsl) (MIT). Godot applies a separate tone map when glow is enabled. Phi keeps the tone map in the scene fragments with or without bloom. An 8-bit scene cannot keep HDR light energy or blend translucent sprites before the tone map. Thus Standard has weaker halos on very bright objects. With the composite pass, grading runs after sprites blend, not inside each fragment. This can change translucent colors when bloom is switched on, even if the scene has no bright area. Full keeps the wider HDR range and stronger bloom.
 
-Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom. An interface image applies the tone map only to its render texture source.
+Both levels draw the interface after the scene and bloom. UI colors do not go through the scene tone map or bloom. An interface image applies the tone map only to its render texture source. A bloom layer is the exception: it draws into the scene before bloom (see [Bloom layers](#bloom-layers)).
 
 ## 3D texture cameras
 
@@ -1080,11 +1081,12 @@ Give the model node the name `body`. The first node named `Tip` in the model tre
 
 `ui_pass.rs` draws the interface draw list of the `FrameDesc` after the composite pass. The windowed and the headless renderers use the same pass, so `phi run --screenshot` and `render.capture` show the interface.
 
-- **Draw sets**: `UiPass::render` draws a `UiDrawSet` into a target of a format. A draw set has layers in draw order, and each layer has all its graphics and a subset of its texts. `HdrPipeline` gives it all layers and the overlay, and the output format.
+- **Draw sets**: `UiPass::render` draws a `UiDrawSet` into a target of a format. A draw set has layers in draw order, and each layer has all its graphics and a subset of its texts. `HdrPipeline` gives the bloom layers to the scene site, and the other layers and the overlay to the output site.
 - **Draw sites**: each place in the frame where the pass draws is a draw site with its own pipelines, instance and screen buffers, and `glyphon` atlas and renderers, in the format of its target. `UiPass::new` makes the site of the output picture. A feature that draws the interface at another place adds its own site with `UiPass::add_site` at start, so its first frame has no pipeline hitch. `glyphon` takes any target format. The sites share the image bind groups of the frame and one `glyphon` cache.
 - **One site, one draw**: a site draws once in each frame. Queue writes wait for the submit, so two draws of one site in one encoder would both draw the buffers of the last draw. Two draws of the same format use two sites. Only `UiPass::add_site` makes a site, and a debug build stops when a target has another format than its site. A site keeps its text preparation while its draw set does not change, so each draw of a frame keeps its own cache.
 - **Load, not clear**: the pass loads the target picture and draws over it. If the draw set has no graphics and no text, the pass does not start.
 - **Layers**: the pass draws the layers in the order of the draw set. Each layer draws its shapes and images in graphic order, then its text. Adjacent graphics with the same pipeline and texture use one instanced draw. A later layer covers the graphics and text of an earlier layer.
+- **Bloom layers**: see [Bloom layers](#bloom-layers) below.
 - **Shapes**: `shaders/ui_shapes.wesl` draws rounded rectangles, outlines, circles, diamonds, triangles, check marks and the left and right arrows of a choice with signed distance functions. The distances are in physical pixels, so each edge is soft for one pixel at each window size.
 - **Images**: `ui_image.wesl` draws an image file or a named render texture in its box. Both GPU levels sample image files as sRGB and render textures as linear colour. The image shader applies the scene exposure and selected tone map to a render texture. It then multiplies the result by the linear tint. The file image skips the tone map. Neither source uses scene grading, bloom or FXAA.
 - **Bindings**: `Texture2DBindings` shares the texture binding code with sprites. The interface uses a smooth filter with edge clamping. A new image version or resized render texture replaces the binding. The image pipeline uses the screen group 0, the shared tone map group 1 and the texture group 2.
@@ -1094,6 +1096,17 @@ Give the model node the name `body`. The first node named `Tip` in the model tre
 - **Text**: `ui_text.rs` draws text with `glyphon` 0.12 (MIT, Apache 2.0 or Zlib). Each layer has its own `glyphon` `TextRenderer`, because one renderer keeps the glyphs of only one `prepare` call. The pass does not shape text. It takes the shaped `cosmic_text::Buffer` of each text element from the frame, which shares the buffers of `UiLayout::text`, and the `FontSystem` from the `UiFonts` that the renderer gets with the frame (see "Interface Text" below).
 - **Text colors**: the text color is an sRGB value, as for the shapes. `glyphon` changes it to a linear value for the sRGB output.
 - **WebGL2**: the pass uses uniform buffers, sampled textures and instance vertex buffers. It uses no storage buffers. On GLES and WebGL2, `wgpu` gives the first instance of each draw through the vertex buffer offset.
+
+### Bloom layers
+
+A layer with `bloom: true` glows with the bloom of the scene. [ADR 0022](adr/0022-interface-bloom-layers-draw-into-the-scene-before-bloom.md) gives the reasons.
+
+- **Where**: on Full and Standard, the interface pass draws the bloom layers into the scene picture after the scene passes and the screen effects before the tone map, and before bloom. `HdrPipeline` adds a draw site in the scene format at start (`Rgba16Float` on Full, the 8-bit scene format on Standard), so the first bloom layer gives no pipeline hitch. The shapes, images and text blend with alpha blending, as in a normal layer.
+- **Order**: bloom layers draw under all layers without bloom, whatever their `order`. `LayerProps::draw_key` gives `(!bloom, order)`, and `UiDrawList::build` and the focus scope both sort the layers by it with a stable sort. Thus the top modal layer for the focus is the top modal layer in the picture. A glowing heading cannot be inside a menu panel of a layer without bloom.
+- **Colours**: on Full, the layer is linear colour in the HDR scene, so the exposure, the tone map, the grade and the vignette apply to it, as to a sprite. White text is a little darker than in a normal layer. On Standard, the scene fragments already apply the tone map, so the layer draws with its own colours, as a normal layer does, and its halo is weaker than on Full. The effects after the tone map and FXAA also apply to bloom layers. With bloom off, a bloom layer still draws into the scene, so it has no halo.
+- **MSAA and the direct path**: the pass draws into the resolved single-sample scene, so a bloom layer has the same pixels with and without MSAA. On the direct Standard path (no bloom and no screen effects), the scene is the output, so a text edge in a bloom layer is the same as in a normal layer.
+- **Basic**: Basic has no bloom. It draws bloom layers as normal layers in the sorted order, so they are under the layers without bloom, as on the GPU levels.
+- **Render textures**: texture views do not get interface layers, as before.
 
 ### Interface Text
 
