@@ -202,3 +202,42 @@ fn image_file_alpha_and_tint_alpha_both_affect_the_interface_blend() {
         ],
     );
 }
+
+/// The Full scene is linear colour, and its post pass applies the exposure and the tone map.
+#[test]
+fn a_render_texture_in_a_bloom_layer_on_full_gets_the_tone_map_once() {
+    let mut frame = frame();
+    frame.post = PostProcessSettings {
+        bloom_enabled: false,
+        saturation: 1.0,
+        contrast: 1.0,
+        vibrance: 0.0,
+        vignette: 0.0,
+        ..frame.post
+    };
+    let UiGraphic::Image(ref mut view) = frame.ui.draw_list.layers[0].graphics[2] else {
+        panic!("expected the render texture image");
+    };
+    view.tint = UiColor::hex(0xFFFFFF);
+    let mut renderer =
+        HeadlessRenderer::new_with_level(SIZE, SIZE, Some(RenderLevel::Full)).unwrap();
+    let normal = pixel(
+        &renderer.render_to_rgba8(&frame, None).unwrap(),
+        SIZE,
+        48,
+        16,
+    );
+    frame.ui.draw_list.layers[0].bloom = true;
+    let bloom = pixel(
+        &renderer.render_to_rgba8(&frame, None).unwrap(),
+        SIZE,
+        48,
+        16,
+    );
+    for (got, want) in bloom.into_iter().zip(normal) {
+        assert!(
+            got.abs_diff(want) <= 2,
+            "the render texture is {bloom:?} in a bloom layer and {normal:?} in a normal layer"
+        );
+    }
+}
