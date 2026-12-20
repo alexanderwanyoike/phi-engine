@@ -22,6 +22,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         element: ElementId(4),
         rect: UiRect::new(4.0, 26.0, 40.0, 32.0),
         color: white,
+        emissive: 1.0,
     };
     frame.ui.draw_list.layers = vec![
         DrawLayer {
@@ -60,6 +61,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
             content: "Ready".to_owned(),
             size: TextSize::Body,
             color: white,
+            emissive: 1.0,
         },
         &UiViewport::default(),
     );

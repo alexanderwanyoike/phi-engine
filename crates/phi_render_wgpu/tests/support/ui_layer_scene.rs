@@ -20,6 +20,7 @@ pub fn text(color: u32) -> ElementProps {
         content: "HH".to_owned(),
         size: TextSize::Title,
         color: UiColor::hex(color),
+        emissive: 1.0,
     })
 }
 

@@ -20,6 +20,7 @@ pub(crate) struct EngineShaders {
     pub(crate) sprite_image: &'static str,
     pub(crate) ui_shapes: &'static str,
     pub(crate) ui_image: &'static str,
+    pub(crate) ui_scene: &'static str,
 }
 
 impl EngineShaders {
@@ -50,6 +51,7 @@ impl EngineShaders {
         sprite_image: include_str!(concat!(env!("OUT_DIR"), "/sprite_image-full.wgsl")),
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-full.wgsl")),
         ui_image: include_str!(concat!(env!("OUT_DIR"), "/ui_image-full.wgsl")),
+        ui_scene: include_str!(concat!(env!("OUT_DIR"), "/ui_scene-full.wgsl")),
     };
     pub(crate) const STANDARD: Self = Self {
         level: RenderLevel::Standard,
@@ -81,6 +83,7 @@ impl EngineShaders {
         sprite_image: include_str!(concat!(env!("OUT_DIR"), "/sprite_image-standard.wgsl")),
         ui_shapes: include_str!(concat!(env!("OUT_DIR"), "/ui_shapes-standard.wgsl")),
         ui_image: include_str!(concat!(env!("OUT_DIR"), "/ui_image-standard.wgsl")),
+        ui_scene: include_str!(concat!(env!("OUT_DIR"), "/ui_scene-standard.wgsl")),
     };
     pub(crate) fn for_level(level: RenderLevel) -> Result<Self, RenderError> {
         match level {

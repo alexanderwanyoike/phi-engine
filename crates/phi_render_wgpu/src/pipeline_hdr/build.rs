@@ -328,6 +328,8 @@ impl HdrPipeline {
             target_config.format,
             scene_render_textures,
         );
+        let ui_emissive =
+            UiEmissivePass::new(device, queue, &shaders, target_config.format, &mut ui_pass);
         let debug_lines = DebugLinePass::new(device, output_format, shaders.debug_lines);
 
         let targets = Self::create_targets(
@@ -378,6 +380,7 @@ impl HdrPipeline {
             fxaa,
             ui_pass,
             ui_scene_site,
+            ui_emissive,
             debug_lines,
             ui_status: UiStatus::default(),
             targets,

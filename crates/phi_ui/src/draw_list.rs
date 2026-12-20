@@ -1,8 +1,8 @@
 use crate::control_parts::{check_mark, choice_arrows, choice_option, slider_shapes, BOX_EDGE};
 use crate::text_measure::shaped_size;
 use crate::{
-    DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
-    UiTextArea, UiTree,
+    DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, TextProps, UiColor, UiLayout, UiRect,
+    UiShape, UiTextArea, UiTree,
 };
 
 /// The colour of the focus ring. It has a contrast of 10.9:1 on the default panel.
@@ -121,6 +121,7 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                     element: id,
                     rect: choice_option(part, width, height),
                     color: choice.color,
+                    emissive: TextProps::DEFAULT_EMISSIVE,
                 });
             }
         }
@@ -152,6 +153,7 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
             element: id,
             rect,
             color: text.color,
+            emissive: text.emissive,
         }),
         ElementProps::Layer(_) | ElementProps::Spacer(_) => {}
     }

@@ -39,6 +39,7 @@ fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
             content: "HH".to_owned(),
             size,
             color: UiColor::hex(CHALK),
+            emissive: 1.0,
         });
         tree.insert(ElementId(index as u32 + 2), element(Some(1), text))
             .expect("a text is valid");
@@ -186,6 +187,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
                 element: ElementId(99),
                 rect: UiRect::new(10.0, 10.0, 50.0, 20.0),
                 color: UiColor::hex(CHALK),
+                emissive: 1.0,
             }],
         }],
     });
@@ -211,6 +213,7 @@ fn with_unknown_text(app: &App) -> UiDrawList {
         element: ElementId(99),
         rect: UiRect::new(300.0, 100.0, 50.0, 20.0),
         color: UiColor::hex(CHALK),
+        emissive: 1.0,
     });
     draw_list
 }

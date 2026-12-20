@@ -291,6 +291,16 @@ impl HdrPipeline {
             fonts.as_deref_mut(),
             scene_target,
         );
+        let emissive_drawn = self.ui_emissive.render(
+            device,
+            queue,
+            &mut encoder,
+            &mut self.ui_pass,
+            &frame.ui,
+            fonts.as_deref_mut(),
+            scene_picture,
+            (self.targets.width, self.targets.height),
+        );
         if bloom_enabled {
             self.render_bloom(&mut encoder);
         }
@@ -362,7 +372,7 @@ impl HdrPipeline {
             fonts,
             target,
         );
-        self.keep_text_error(bloom_layers_drawn.and(drawn));
+        self.keep_text_error(bloom_layers_drawn.and(emissive_drawn).and(drawn));
 
         queue.submit(Some(encoder.finish()));
         Ok(())

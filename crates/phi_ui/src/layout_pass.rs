@@ -115,6 +115,7 @@ impl LayerPass<'_> {
                 content: option.clone(),
                 size: TextSize::Body,
                 color: choice.color,
+                emissive: TextProps::DEFAULT_EMISSIVE,
             };
             let mut buffer = self.fonts.text_buffer(&text, self.viewport);
             let (width, height) = shape(&mut buffer, self.fonts.system_mut(), None);

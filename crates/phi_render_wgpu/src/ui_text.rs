@@ -321,6 +321,7 @@ mod tests {
                 element: label,
                 rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
                 color,
+                emissive: 1.0,
             }],
         });
         let size = (160, 100);
@@ -330,6 +331,7 @@ mod tests {
                     content: content.to_owned(),
                     size: TextSize::Body,
                     color,
+                    emissive: 1.0,
                 },
                 &UiViewport::default(),
             );
@@ -407,6 +409,7 @@ mod tests {
                     content: "Ready".to_owned(),
                     size: TextSize::Body,
                     color: UiColor::hex(0xffffff),
+                    emissive: 1.0,
                 }),
             },
         )

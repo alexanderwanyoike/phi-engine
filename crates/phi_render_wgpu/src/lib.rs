@@ -64,6 +64,7 @@ mod texture_store;
 mod tonemap_bindings;
 mod ui_batch;
 mod ui_draw_set;
+mod ui_emissive_pass;
 mod ui_image_pass;
 mod ui_images;
 mod ui_pass;
