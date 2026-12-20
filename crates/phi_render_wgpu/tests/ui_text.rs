@@ -366,13 +366,23 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
         rect.height
     );
 
-    let bottom = (rect.y + rect.height) as u32;
-    let (left, right) = (rect.x as u32, (rect.x + rect.width) as u32);
+    // Rounded out, so that a clip to the element rect could leave no ink on these rows.
+    let (top, bottom) = (rect.y.floor() as u32, (rect.y + rect.height).ceil() as u32);
+    let (left, right) = (rect.x.floor() as u32, (rect.x + rect.width).ceil() as u32);
+    let inked = |x: u32, y: u32| picture.rgb(x, y) != scene.rgb(x, y);
     let ink_below = (bottom..height)
-        .filter(|&y| (left..right).any(|x| picture.rgb(x, y) != scene.rgb(x, y)))
+        .filter(|&y| (left..right).any(|x| inked(x, y)))
         .count();
     assert!(
         ink_below >= 1,
         "the descenders have no ink below the element, so they are cut"
     );
+    for y in top..height {
+        for x in (0..left).chain(right..width) {
+            assert!(
+                !inked(x, y),
+                "the pixel at ({x}, {y}) left or right of the title has ink"
+            );
+        }
+    }
 }
