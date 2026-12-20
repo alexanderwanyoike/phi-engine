@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_scene::{prefab_instance, ProjectPath};
+use phi_scene::{export_instance_markers, prefab_instance, ProjectPath};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -24,9 +24,8 @@ pub(crate) fn export(
     // Only the path of a live instance is read, so the method reads no other project file.
     let instance =
         prefab_instance(world, &path, args.id).map_err(RpcErrorObject::invalid_params)?;
-    let prefab = project
+    let json = project
         .read_prefab(&path)
-        .map_err(RpcErrorObject::server_error)?
-        .with_instance_markers(world, &path, instance);
-    serde_json::to_value(prefab).map_err(RpcErrorObject::server_error)
+        .map_err(RpcErrorObject::server_error)?;
+    export_instance_markers(world, &path, instance, &json).map_err(RpcErrorObject::server_error)
 }
