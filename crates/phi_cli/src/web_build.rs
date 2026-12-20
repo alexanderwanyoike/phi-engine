@@ -47,7 +47,7 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     let project = ProjectSources::read(&args.project)?;
     check_removed_size_limit(&project.manifest_text)?;
     require_sdk_package(&args.project)?;
-    NamesFileError::check(project.check_names_file(&args.project)?)?;
+    NamesFileError::check(project.check_names_file(&args.project)?.state)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
     let scripts = bundle_script(&scripts_entry, BundleStyle::Minified)?;
     check_bundle(&scripts)?;

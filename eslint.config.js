@@ -13,6 +13,7 @@ const typescriptFiles = [
   'tests/web/fixtures/portal/scripts/**/*.ts',
   'tests/web/fixtures/shaders/scripts/**/*.ts',
   'tests/web/fixtures/layers/scripts/**/*.ts',
+  'tests/web/fixtures/markers/scripts/**/*.ts',
   'tests/sdk-types/**/*.ts',
   // The loader page has JSDoc types, and its tsconfig.json checks them.
   'crates/phi_cli/web/*.{js,d.ts}',
@@ -46,6 +47,8 @@ export default [
       'tests/web/fixtures/shaders/phi-names.d.ts',
       'tests/web/page/layers-build/',
       'tests/web/fixtures/layers/phi-names.d.ts',
+      'tests/web/page/markers-build/',
+      'tests/web/fixtures/markers/phi-names.d.ts',
       'tests/web/fixtures/meshy/phi-names.d.ts',
       'tests/web/page/hooks/',
     ],

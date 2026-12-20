@@ -31,6 +31,16 @@ fn animation_commands_accept_the_documented_arguments() {
             "0.5",
         ],
         vec!["stop-layer", "7", "upperBody", "--crossfade", "0.15"],
+        vec!["markers", "7"],
+        vec!["set-markers", "7", "Right_Hook", r#"{"contact":0.4}"#],
+        vec![
+            "set-markers",
+            "7",
+            "Crusher",
+            "{}",
+            "--from",
+            "assets/models/moves.glb",
+        ],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .args(["rpc", "--project"])
@@ -63,6 +73,8 @@ fn invalid_animation_arguments_are_refused_before_connecting() {
         vec!["set-layer", "7"],
         vec!["set-layer", "7", "upperBody", "--bones", "Spine01,"],
         vec!["stop-layer", "7", "upperBody", "--crossfade", "-1"],
+        vec!["markers"],
+        vec!["set-markers", "7", "Right_Hook", "not json"],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .arg("rpc")

@@ -3,12 +3,13 @@ use std::collections::HashSet;
 use phi_core::{Entity, Name, Tag, World};
 
 use crate::imported_model_node::ImportedModelNode;
+use crate::marker_check::check_animator;
 use crate::model_placement_node::model_placement_nodes;
 
 use crate::prepared_models::{PreparedModel, PreparedModels};
 use crate::{
-    propagate_transforms, set_parent, AnimationTarget, Animator, HierarchyError, KeepTransform,
-    ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D,
+    propagate_transforms, set_parent, AnimationTarget, Animator, AnimatorMarkers, HierarchyError,
+    KeepTransform, MarkerSource, ModelInstance, ModelInstanceNode, SceneError, SkinnedMesh3D,
 };
 
 /// Places a ready model from the world asset store under an optional live parent. Gives its root.
@@ -24,7 +25,9 @@ pub fn spawn_model(
     }
     instance.resolve_view_layer(crate::view_layer_names(world), "model")?;
     let prepared = PreparedModels::new(world, [instance])?;
-    let root = spawn_prepared_model(world, prepared.get(&instance.model), instance, parent)[0];
+    check_animator(world, instance, "model")?;
+    let root =
+        spawn_prepared_model(world, prepared.get(&instance.model), instance, parent, None)[0];
     propagate_transforms(world);
     Ok(root)
 }
@@ -34,6 +37,7 @@ pub(crate) fn spawn_prepared_model(
     prepared: &PreparedModel,
     instance: &ModelInstanceNode,
     parent: Option<Entity>,
+    source: Option<MarkerSource>,
 ) -> Vec<Entity> {
     let layer = instance
         .resolve_view_layer(crate::view_layer_names(world), "model")
@@ -108,6 +112,10 @@ pub(crate) fn spawn_prepared_model(
     }
     if prepared.animated() {
         world.insert_component(spawned[0], Animator::new(instance.model.clone()));
+        world.insert_component(
+            spawned[0],
+            AnimatorMarkers::from_file(instance.animator.as_ref(), &instance.model, source),
+        );
     }
     world.insert_component(
         spawned[0],

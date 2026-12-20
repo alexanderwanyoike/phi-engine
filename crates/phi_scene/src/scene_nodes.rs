@@ -11,7 +11,7 @@ pub(crate) fn visit_nodes<Node, Error>(
     visit_nodes_at(roots, "entities", children, visit)
 }
 
-fn visit_nodes_at<Node, Error>(
+pub(crate) fn visit_nodes_at<Node, Error>(
     roots: &[Node],
     prefix: &str,
     children: impl Fn(&Node) -> &[Node],

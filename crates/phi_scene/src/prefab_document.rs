@@ -12,7 +12,10 @@ use serde_json::{
 use crate::physics::{validate_entity_layers, validate_physics_entity};
 use crate::scene_node::{check_particles, read_at};
 use crate::scene_nodes::visit_scene_entities;
-use crate::scene_upgrade::{node_version_21_to_22, PHYSICS_SCENE_VERSION, SCENE_VERSION};
+use crate::scene_upgrade::{
+    check_prefab_animators, node_version_21_to_22, ANIMATOR_SCENE_VERSION, PHYSICS_SCENE_VERSION,
+    SCENE_VERSION,
+};
 use crate::script_props::check_entity_props;
 use crate::{CollisionLayerNames, EntityNode, ModelInstanceNode, SceneNode, ScenePhysicsError};
 
@@ -62,8 +65,11 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         // The first parse checks the nesting limit and selects node types. The typed
         // parse of each raw node still reports duplicate fields.
         let mut value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
+        if version < ANIMATOR_SCENE_VERSION {
+            check_prefab_animators(&value).map_err(D::Error::custom)?;
+        }
         // The raw root stays when nothing changes, so the typed parse still finds duplicates.
-        let root = if version < 22 && node_version_21_to_22(&mut value) {
+        let root = if upgrade_prefab_root(version, &mut value) {
             to_raw_value(&value).map_err(D::Error::custom)?
         } else {
             root
@@ -73,6 +79,12 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         prefab.validate_fields().map_err(D::Error::custom)?;
         Ok(prefab)
     }
+}
+
+/// Brings the root of a prefab file of `version` to the current version. Gives `true` if it
+/// changed the root.
+pub(crate) fn upgrade_prefab_root(version: u32, root: &mut Value) -> bool {
+    version < 22 && node_version_21_to_22(root)
 }
 
 fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, String> {
@@ -104,10 +116,12 @@ fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, Str
 }
 
 /// A node in depth-first order and the index of its parent in the same list.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PrefabNode<'a> {
     pub parent_index: Option<usize>,
     pub node: &'a SceneNode,
+    /// The JSON path of the node in the prefab file.
+    pub path: String,
 }
 
 impl PrefabDocument {
@@ -116,9 +130,7 @@ impl PrefabDocument {
         for node in self.nodes() {
             match node.node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
-                SceneNode::Model(model) => {
-                    paths.insert(model.model.asset_path().clone());
-                }
+                SceneNode::Model(model) => paths.extend(model.asset_paths()),
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }
@@ -129,7 +141,8 @@ impl PrefabDocument {
         &self.root
     }
 
-    pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
+    /// The model placements of the prefab tree.
+    pub fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         SceneNode::model_instances(std::slice::from_ref(&self.root))
     }
 
@@ -213,19 +226,24 @@ impl PrefabDocument {
     #[must_use]
     pub fn nodes(&self) -> Vec<PrefabNode<'_>> {
         let mut nodes = Vec::new();
-        let mut pending = vec![(&self.root, None)];
-        while let Some((node, parent_index)) = pending.pop() {
+        let mut pending = vec![(&self.root, None, "root".to_owned())];
+        while let Some((node, parent_index, path)) = pending.pop() {
             let index = nodes.len();
-            nodes.push(PrefabNode { parent_index, node });
             if let SceneNode::Entity(entity) = node {
                 pending.extend(
                     entity
                         .children
                         .iter()
+                        .enumerate()
                         .rev()
-                        .map(|child| (child, Some(index))),
+                        .map(|(i, child)| (child, Some(index), format!("{path}.children[{i}]"))),
                 );
             }
+            nodes.push(PrefabNode {
+                parent_index,
+                node,
+                path,
+            });
         }
         nodes
     }

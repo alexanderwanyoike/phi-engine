@@ -15,6 +15,7 @@ const guideSidebar = [
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
   { text: 'Add particle effects', link: '/guide/particles' },
   { text: 'Add skies and materials', link: '/guide/skies-and-materials' },
+  { text: 'Time events to animation frames', link: '/guide/animation-markers' },
 ];
 
 export default defineConfig({

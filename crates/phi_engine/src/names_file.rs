@@ -1,12 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phi_script::is_typescript;
 use tempfile::Builder;
 
 use crate::asset_files::read_asset_bytes;
 use crate::game_names::GameNames;
+use crate::names_file_report::NamesFileReport;
 use crate::names_file_state::NamesFileState;
 use crate::prefab_files::prefab_paths;
 use crate::project::{ProjectError, ProjectManifest};
@@ -19,18 +20,18 @@ pub const NAMES_FILE: &str = "phi-names.d.ts";
 /// Writes `phi-names.d.ts` when its text is different from the names of the project. Gives
 /// the state of the file before the write.
 /// # Errors
-/// Gives an error if project sources, model clip or bone names, or effect emitter names cannot be
-/// read, or if the names file cannot be read or written.
-pub fn write_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    ProjectSources::read_without_prefabs(project_dir)?.write_names_file(project_dir)
+/// Gives an error if project sources, scene or prefab files, model clip or bone names, or effect
+/// emitter names cannot be read, or if the names file cannot be read or written.
+pub fn write_names_file(project_dir: &Path) -> Result<NamesFileReport, ProjectError> {
+    ProjectSources::read(project_dir)?.write_names_file(project_dir)
 }
 
 /// Compares the names file with the project on disk.
 /// # Errors
-/// Gives an error if project sources, model clip or bone names, effect emitter names or the names
-/// file cannot be read.
-pub fn check_names_file(project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-    ProjectSources::read_without_prefabs(project_dir)?.check_names_file(project_dir)
+/// Gives an error if project sources, scene or prefab files, model clip or bone names, effect
+/// emitter names or the names file cannot be read.
+pub fn check_names_file(project_dir: &Path) -> Result<NamesFileReport, ProjectError> {
+    ProjectSources::read(project_dir)?.check_names_file(project_dir)
 }
 
 impl ProjectSources {
@@ -38,37 +39,51 @@ impl ProjectSources {
     ///
     /// # Errors
     ///
-    /// Gives an error if prefab paths, model clip or bone names, effect emitter names or the names
-    /// file cannot be read.
-    pub fn check_names_file(&self, project_dir: &Path) -> Result<NamesFileState, ProjectError> {
-        match self.names_text(project_dir)? {
-            Some(text) => file_state(&project_dir.join(NAMES_FILE), &text),
-            None => Ok(NamesFileState::NotTypeScript),
-        }
+    /// Gives an error if a scene or prefab file does not parse, or if model clip or bone names,
+    /// effect emitter names or the names file cannot be read.
+    pub fn check_names_file(&self, project_dir: &Path) -> Result<NamesFileReport, ProjectError> {
+        self.names_report(project_dir, |text| {
+            file_state(&project_dir.join(NAMES_FILE), text)
+        })
     }
 
     pub(crate) fn write_names_file(
         &self,
         project_dir: &Path,
-    ) -> Result<NamesFileState, ProjectError> {
-        let Some(text) = self.names_text(project_dir)? else {
-            return Ok(NamesFileState::NotTypeScript);
-        };
-        write_names_text(project_dir, &text)
+    ) -> Result<NamesFileReport, ProjectError> {
+        self.names_report(project_dir, |text| write_names_text(project_dir, text))
     }
 
-    /// Gives the declaration text for a TypeScript project, including model clip and bone names
-    /// and effect emitter names.
+    fn names_report(
+        &self,
+        project_dir: &Path,
+        file: impl FnOnce(&str) -> Result<NamesFileState, ProjectError>,
+    ) -> Result<NamesFileReport, ProjectError> {
+        let Some(names) = self.game_names(project_dir)? else {
+            return Ok(NamesFileReport::not_typescript());
+        };
+        Ok(NamesFileReport {
+            state: file(&names.to_typescript())?,
+            warnings: names.warnings().to_vec(),
+        })
+    }
+
+    /// Gives the declaration text for a TypeScript project, including model clip and bone names,
+    /// marker names and effect emitter names.
     /// # Errors
-    /// Gives an error if prefab paths, model clip or bone names, or effect emitter names cannot be
-    /// read.
+    /// Gives an error if a scene or prefab file does not parse, or if model clip or bone names, or
+    /// effect emitter names cannot be read.
     pub fn names_text(&self, project_dir: &Path) -> Result<Option<String>, ProjectError> {
+        Ok(self
+            .game_names(project_dir)?
+            .map(|names| names.to_typescript()))
+    }
+
+    fn game_names(&self, project_dir: &Path) -> Result<Option<GameNames>, ProjectError> {
         if !is_typescript(Path::new(&self.manifest.project.scripts_entry)) {
             return Ok(None);
         }
-        Ok(Some(
-            GameNames::from_sources(self, prefab_paths(project_dir)?, project_dir)?.to_typescript(),
-        ))
+        GameNames::from_sources(self, project_dir).map(Some)
     }
 }
 
@@ -82,25 +97,40 @@ pub(crate) fn write_watched_names(
         return Ok(NamesFileState::NotTypeScript);
     }
 
-    let paths = scene_paths(project_dir, &manifest.project.entry_scene)?;
-    let mut scenes = Vec::with_capacity(paths.len());
-    for (name, path) in paths {
+    let scenes = read_listed_files(scene_paths(project_dir, &manifest.project.entry_scene)?)?;
+    let prefabs = read_listed_files(prefab_paths(project_dir)?.into_iter().map(|name| {
+        let path = project_dir.join(&name);
+        (name, path)
+    }))?;
+    let text = GameNames::from_paths(manifest, &scenes, &prefabs, assets, |path| {
+        read_asset_bytes(project_dir, path)
+    })?
+    .to_typescript();
+    write_names_text(project_dir, &text)
+}
+
+/// Reads the listed files by name. A file that a save or a rename removed after the listing is
+/// left out, and the watch writes the names again after that change.
+fn read_listed_files(
+    files: impl IntoIterator<Item = (String, PathBuf)>,
+) -> Result<BTreeMap<String, String>, ProjectError> {
+    let mut texts = BTreeMap::new();
+    for (name, path) in files {
         match path.metadata() {
-            Ok(metadata) if metadata.is_file() => scenes.push(name),
-            Ok(_) => {}
+            Ok(metadata) if metadata.is_file() => {}
+            Ok(_) => continue,
+            Err(source) if source.kind() == ErrorKind::NotFound => continue,
+            Err(source) => return Err(ProjectError::Io { path, source }),
+        }
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                texts.insert(name, text);
+            }
             Err(source) if source.kind() == ErrorKind::NotFound => {}
             Err(source) => return Err(ProjectError::Io { path, source }),
         }
     }
-    let text = GameNames::from_paths(
-        manifest,
-        scenes,
-        prefab_paths(project_dir)?,
-        assets,
-        |path| read_asset_bytes(project_dir, path),
-    )?
-    .to_typescript();
-    write_names_text(project_dir, &text)
+    Ok(texts)
 }
 
 fn write_names_text(project_dir: &Path, text: &str) -> Result<NamesFileState, ProjectError> {
@@ -242,7 +272,10 @@ mod tests {
         let dir = typescript_project("write");
         let file = dir.join(NAMES_FILE);
 
-        assert_eq!(write_names_file(&dir).unwrap(), NamesFileState::Missing);
+        assert_eq!(
+            write_names_file(&dir).unwrap().state,
+            NamesFileState::Missing
+        );
         let text = fs::read_to_string(&file).expect("the names file");
 
         let old_time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
@@ -251,11 +284,14 @@ mod tests {
             .open(&file)
             .and_then(|handle| handle.set_modified(old_time))
             .expect("an old modified time");
-        assert_eq!(write_names_file(&dir).unwrap(), NamesFileState::Current);
+        assert_eq!(
+            write_names_file(&dir).unwrap().state,
+            NamesFileState::Current
+        );
         assert_eq!(modified(&file), old_time, "phi wrote the same text again");
 
         fs::write(&file, "// old names\n").expect("a changed file");
-        assert_eq!(write_names_file(&dir).unwrap(), NamesFileState::Stale);
+        assert_eq!(write_names_file(&dir).unwrap().state, NamesFileState::Stale);
         assert_eq!(fs::read_to_string(&file).expect("the names file"), text);
     }
 
@@ -264,14 +300,20 @@ mod tests {
         let dir = typescript_project("check");
         let file = dir.join(NAMES_FILE);
 
-        assert_eq!(check_names_file(&dir).unwrap(), NamesFileState::Missing);
+        assert_eq!(
+            check_names_file(&dir).unwrap().state,
+            NamesFileState::Missing
+        );
         assert!(!file.exists(), "the check wrote the file");
 
         write_names_file(&dir).expect("the names file");
-        assert_eq!(check_names_file(&dir).unwrap(), NamesFileState::Current);
+        assert_eq!(
+            check_names_file(&dir).unwrap().state,
+            NamesFileState::Current
+        );
 
         fs::write(&file, "// old names\n").expect("a changed file");
-        assert_eq!(check_names_file(&dir).unwrap(), NamesFileState::Stale);
+        assert_eq!(check_names_file(&dir).unwrap().state, NamesFileState::Stale);
         assert_eq!(
             fs::read_to_string(&file).expect("the names file"),
             "// old names\n"
@@ -287,11 +329,11 @@ mod tests {
         let dir = project("javascript", &manifest, &[&main]);
 
         assert_eq!(
-            write_names_file(&dir).unwrap(),
+            write_names_file(&dir).unwrap().state,
             NamesFileState::NotTypeScript
         );
         assert_eq!(
-            check_names_file(&dir).unwrap(),
+            check_names_file(&dir).unwrap().state,
             NamesFileState::NotTypeScript
         );
         assert!(!dir.join(NAMES_FILE).exists());
