@@ -62,7 +62,12 @@ fn the_wire_value_of_a_size_is_a_token_or_a_number() {
 }
 
 #[test]
-fn a_misspelt_size_token_gives_the_refusal_of_the_range() {
+fn a_misspelt_size_token_gives_the_tokens_and_the_range() {
     let error = serde_json::from_str::<TextSize>("\"heding\"").expect_err("the token is refused");
-    assert!(error.to_string().starts_with(SIZE_RANGE), "{error}");
+    assert!(
+        error.to_string().starts_with(
+            "size needs body, heading, title or a letter height from 18 to 160 UI units, such as 24"
+        ),
+        "{error}"
+    );
 }
