@@ -118,6 +118,14 @@ impl Agent {
             .dispatch(&mut self.app, method, params)
             .unwrap_or_else(|error| panic!("{method}: {error}"))
     }
+
+    fn error(&mut self, method: &str, params: Value) -> (i32, String) {
+        let error = self
+            .rpc
+            .dispatch_with_code(&mut self.app, method, params)
+            .unwrap_err();
+        (error.code, error.message)
+    }
 }
 
 #[test]
@@ -136,4 +144,20 @@ fn an_agent_moves_a_prefab_marker_by_one_frame_exports_the_prefab_and_loads_the_
         loaded.call("animation.markers", json!({ "id": body }))["markers"],
         json!({ "Walk": { "step": 0.5 }, "Right_Hook": { "contact": 0.390625 } })
     );
+}
+
+#[test]
+fn an_id_that_is_not_an_instance_of_the_prefab_is_an_error() {
+    let mut agent = Agent::new(&harrow_prefab());
+    let (_, body) = agent.spawn(&harrow_prefab());
+    let other = agent.app.world.spawn().to_u64();
+    for id in [body, other, u64::from(u32::MAX)] {
+        assert_eq!(
+            agent.error("prefab.export", json!({ "path": PREFAB, "id": id })),
+            (
+                -32602,
+                format!("entity {id} is not an instance of prefab {PREFAB}")
+            ),
+        );
+    }
 }
