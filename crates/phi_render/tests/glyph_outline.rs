@@ -153,6 +153,7 @@ fn trim_forgets_the_masks_that_the_last_frame_did_not_use() {
 
 /// A round join keeps the width at a convex corner: along the diagonal from the outer top left
 /// corner of `H`, a bevel stops near 0.71 times the width and a miter reaches 1.41 times it.
+/// With width 8, they stop near 5.7 and 11.3 pixels.
 #[test]
 fn the_outline_is_round_at_a_convex_corner() {
     let mut fonts = UiFonts::new();
@@ -160,7 +161,7 @@ fn the_outline_is_round_at_a_convex_corner() {
     let fill = fill_of(&mut fonts, glyph);
     let mut outlines = GlyphOutlines::new();
     let outline = outlines
-        .mask(fonts.system_mut(), glyph, 4.0)
+        .mask(fonts.system_mut(), glyph, 8.0)
         .expect("the outline of H");
 
     let left = columns(&fill)
@@ -170,14 +171,14 @@ fn the_outline_is_round_at_a_convex_corner() {
         .find(|&y| covers(&fill, left, y))
         .expect("the stem has a top");
     // The pixel k steps out along the diagonal has its centre (k - 0.5) * 1.41 pixels from
-    // the corner: 3.5 pixels for k = 3 and 5.0 pixels for k = 4.
+    // the corner: 6.4 pixels for k = 5 and 9.2 pixels for k = 7, each more than 1 pixel from 8.
     assert!(
-        covers(&outline, left - 3, top - 3),
-        "the outline covers 3.5 pixels out from the corner"
+        covers(&outline, left - 5, top - 5),
+        "the outline covers 6.4 pixels out from the corner"
     );
     assert!(
-        !covers(&outline, left - 4, top - 4),
-        "the outline does not cover 5 pixels out from the corner"
+        !covers(&outline, left - 7, top - 7),
+        "the outline does not cover 9.2 pixels out from the corner"
     );
 }
 
