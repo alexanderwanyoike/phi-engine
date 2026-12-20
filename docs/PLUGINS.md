@@ -23,6 +23,8 @@ impl Plugin for MyAwesomePlugin {
 }
 ```
 
+A plugin adds each system to a `Stage`. The systems of one stage run in the order that the plugins add them. Each fixed step runs `FixedUpdate`, `FixedPostUpdate` and then `FixedLast`. Put a system in `FixedLast` when it must see all the results of the fixed step, such as the physics and the animation of `FixedPostUpdate`. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Why the Core Kernel Is *Not* a Plugin
 
 `phi_core` (`App`, `World`, `Entity`, `Time`, `Stage`, and the `Plugin` trait itself) is the **non-plugin kernel**. It is the small host that everything else plugs into. Making the kernel itself a plugin would add indirection without benefit; keeping it small means every optional capability cleanly extends it via `app.add_plugin(...)`.
