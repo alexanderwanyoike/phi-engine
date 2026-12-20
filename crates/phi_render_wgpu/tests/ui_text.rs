@@ -396,10 +396,15 @@ const RED: UiColor = UiColor::hex(0xff_0000);
 
 /// The app of `text_app` with one title "HO", with this outline.
 fn outlined_app(width: u32, height: u32, outline: Option<TextOutline>) -> App {
+    outlined_text_app(width, height, "HO", outline)
+}
+
+/// The app of `text_app` with one title of this content and outline.
+fn outlined_text_app(width: u32, height: u32, content: &str, outline: Option<TextOutline>) -> App {
     let mut app = text_app(width, height, &[TextSize::Title]);
     let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
     let text = ElementProps::Text(TextProps {
-        content: "HO".to_owned(),
+        content: content.to_owned(),
         font: None,
         size: TextSize::Title,
         color: UiColor::hex(CHALK),
@@ -457,6 +462,43 @@ fn an_outlined_letter_has_outline_coloured_pixels_around_it_on_full_and_standard
         assert_eq!(
             kept, letters,
             "{level:?}: the letters draw over their outline"
+        );
+    }
+}
+
+/// Glyphon draws all custom glyphs of a text area before its letters, so the outline of the
+/// second line, which reaches up into the first line, is under the letters of the first line.
+#[test]
+fn the_outline_of_the_next_line_is_under_the_letters_of_the_line_above() {
+    let size = (320, 240);
+    let outline = TextOutline {
+        width: TextOutline::MAX_WIDTH,
+        color: RED,
+    };
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let plain = render_at(
+            &mut outlined_text_app(size.0, size.1, "HO\nHO", None),
+            size,
+            level,
+        );
+        let outlined = render_at(
+            &mut outlined_text_app(size.0, size.1, "HO\nHO", Some(outline)),
+            size,
+            level,
+        );
+
+        let chalk = [CHALK >> 16, (CHALK >> 8) & 0xFF, CHALK & 0xFF].map(|c| c as u8);
+        let letters = plain.pixels.chunks(4).filter(|p| p[..3] == chalk).count();
+        let kept = plain
+            .pixels
+            .chunks(4)
+            .zip(outlined.pixels.chunks(4))
+            .filter(|(p, o)| p[..3] == chalk && o[..3] == chalk)
+            .count();
+        assert!(letters > 100, "{level:?}");
+        assert_eq!(
+            kept, letters,
+            "{level:?}: each letter draws over every outline of its text"
         );
     }
 }
