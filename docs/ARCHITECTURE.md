@@ -51,7 +51,7 @@ Startup (runs once at boot)
 │      and advances the animation clips.           │
 │      FixedLast runs last in each fixed step.     │
 │  3. Update:      Scripts, UI events and sampled  │
-│                  render animation poses         │
+│                  render animation poses          │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, the world │
 │                  transforms, audio, the          │
