@@ -2,7 +2,7 @@
 
 use phi_core::{App, Vec2};
 use phi_render::RenderLevel;
-use phi_ui::{ElementProps, LayerProps, TextProps, TextSize, UiColor, UiRect};
+use phi_ui::{ElementProps, LayerProps, TextProps, UiRect};
 
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
@@ -20,12 +20,10 @@ fn layer(bloom: bool) -> ElementProps {
 
 /// A white "HH" at title size with this emissive value.
 fn text(emissive: f32) -> ElementProps {
-    ElementProps::Text(TextProps {
-        content: "HH".to_owned(),
-        size: TextSize::Title,
-        color: UiColor::hex(WHITE),
-        emissive,
-    })
+    let ElementProps::Text(props) = ui_layer_scene::text(WHITE) else {
+        unreachable!("the shared text helper makes a text")
+    };
+    ElementProps::Text(TextProps { emissive, ..props })
 }
 
 fn text_app(bloom: bool, emissive: f32) -> App {
