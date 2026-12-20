@@ -428,8 +428,10 @@ export class PhiRuntime {
     if (payload.phase === 'physics') {
       this.dispatchPhysicsEvents(payload.physics_events ?? [], active);
     } else if (payload.phase === 'markers') {
-      this.world.markers.dispatch(payload.marker_events ?? [], (owner, run) =>
-        this.world.callHook(owner, run),
+      this.world.markers.dispatch(
+        payload.marker_events ?? [],
+        (owner, run) => this.world.callHook(owner, run),
+        (entity) => this.world.isLeaving(entity),
       );
     } else {
       for (const [entity, components] of active) {

@@ -17,6 +17,8 @@ export type MarkerCallback = (marker: RuntimeMarkerEvent) => void;
 
 type CallHook = (owner: Component, run: () => void) => void;
 
+type IsLeaving = (entity: Entity) => boolean;
+
 interface AnimatorCallbacks {
   readonly animator: Entity;
   /** The callbacks of each name by owner, in the order of registration. */
@@ -62,7 +64,10 @@ export class MarkerCallbacks {
   /** Runs after the onDestroy() of the owner. */
   removeOwner(owner: Component): void {
     for (const { names } of this.#animators.values()) {
-      for (const owners of names.values()) owners.delete(owner);
+      for (const [name, owners] of names) {
+        owners.delete(owner);
+        if (owners.size === 0) names.delete(name);
+      }
     }
   }
 
@@ -74,9 +79,9 @@ export class MarkerCallbacks {
   /**
    * Calls the callbacks of each event in the order of the events, each through its owner. The
    * callbacks are those at the start of the phase, as a component added in a hook waits for the
-   * next phase.
+   * next phase. An owner or animator that is leaving the script world gets no more calls.
    */
-  dispatch(events: readonly MarkerEventWire[], callHook: CallHook): void {
+  dispatch(events: readonly MarkerEventWire[], callHook: CallHook, isLeaving: IsLeaving): void {
     const snapshot = this.#snapshot();
     for (const event of events) {
       const entry = snapshot.get(event.id);
@@ -84,8 +89,8 @@ export class MarkerCallbacks {
       if (entry && callbacks) {
         const marker = markerEvent(event);
         for (const [owner, callback] of callbacks) {
-          if (!entry.animator.isAlive) break;
-          if (owner.entity.isAlive) callHook(owner, () => callback(marker));
+          if (isLeaving(entry.animator)) break;
+          if (!isLeaving(owner.entity)) callHook(owner, () => callback(marker));
         }
       }
     }

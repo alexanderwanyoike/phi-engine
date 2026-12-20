@@ -154,6 +154,20 @@ fn a_contact_callback_runs_in_the_fixed_step_in_which_the_clock_passes_the_marke
 }
 
 #[test]
+fn a_frame_of_three_fixed_steps_gives_each_callback_in_its_own_step() {
+    // Steps 16, 17 and 18 pass 15/60 to 18/60, one contact in each.
+    let mut app = start(&["Striker"], json!({ "contact": [0.26, 0.275, 0.29] }));
+    app.step_frames(15, DT);
+    app.step_frames(1, 3.0 * DT);
+    assert_eq!(script_error(&app), None);
+    let steps: Vec<Value> = reports(&app)
+        .into_iter()
+        .map(|report| report["step"].clone())
+        .collect();
+    assert_eq!(steps, [16, 17, 18]);
+}
+
+#[test]
 fn a_play_in_a_callback_starts_in_the_next_step_and_a_callback_cannot_move_a_character() {
     let mut app = start_fighter(
         &["Combo"],
@@ -205,6 +219,18 @@ fn a_callback_whose_owner_a_callback_destroyed_does_not_run() {
 }
 
 #[test]
+fn a_callback_whose_owner_waits_for_a_deferred_destroy_does_not_run() {
+    let mut app = start_with_watcher(
+        &["DeferredKiller"],
+        json!({ "contact": 0.26 }),
+        &["Watcher"],
+    );
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "killer": "contact" })]);
+}
+
+#[test]
 fn a_callback_that_a_callback_adds_waits_for_the_next_step() {
     let mut app = start(&["Chainer"], json!({ "contact": 0.26, "hit": 0.26 }));
     app.step_frames(16, DT);
@@ -225,6 +251,17 @@ fn a_callback_that_a_callback_adds_waits_for_the_next_step() {
 #[test]
 fn a_destroyed_animator_fires_no_more_callbacks_in_the_step() {
     let mut app = start(&["Breaker"], json!({ "contact": 0.26, "hit": 0.26 }));
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);
+}
+
+#[test]
+fn an_animator_that_waits_for_a_deferred_destroy_fires_no_more_callbacks_in_the_step() {
+    let mut app = start(
+        &["DeferredBreaker"],
+        json!({ "contact": 0.26, "hit": 0.26 }),
+    );
     app.step_frames(16, DT);
     assert_eq!(script_error(&app), None);
     assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);

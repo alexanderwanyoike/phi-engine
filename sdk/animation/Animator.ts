@@ -247,7 +247,9 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
     if (!owner) {
       throw new Error('Animator.onMarker needs a component. Call it in onStart() of a component.');
     }
-    // The name check above and the declared layers give the event the names of the game.
+    // The name check above gives the event the marker names of the game. The type gives only
+    // the layers of this key. A layer from animation.set_layer or another Animator.of key also
+    // arrives, with a name that is not in L.
     this.markerHost.markers.add(this.owner, name, owner, (marker) =>
       callback(marker as MarkerEvent<M, N, L>),
     );

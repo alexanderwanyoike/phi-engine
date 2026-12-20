@@ -93,6 +93,15 @@ export class RuntimeWorld implements EntityWorld {
 
   readonly deferredDestructions = new Set<RuntimeEntity>();
 
+  /** A destroy that waits for the tree commands keeps `isAlive` true until the step ends. */
+  isLeaving(entity: Entity): boolean {
+    return (
+      !entity.isAlive ||
+      (entity instanceof RuntimeEntity &&
+        (this.destroying.has(entity) || this.deferredDestructions.has(entity)))
+    );
+  }
+
   readonly acceptedLocalIds = new Set<number>();
 
   private nextLocalId = -1;
