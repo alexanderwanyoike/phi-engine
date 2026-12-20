@@ -27,7 +27,7 @@ declare module "phi-engine/game" {
     sounds: never;
     effects: never;
     clips: {
-      "assets/models/block.glb": "Aim" | "AimWalk" | "Walk";
+      "assets/models/block.glb": "Aim" | "AimWalk" | "Punch" | "Walk";
     };
     bones: {
       "assets/models/block.glb": "Block" | "Hips" | "HipsBlock" | "LegLeft" | "LegLeftBlock" | "LegRight" | "LegRightBlock" | "Spine" | "Torso" | "Head" | "HeadBlock" | "ArmLeft" | "ArmLeftBlock" | "ArmRight" | "ArmRightBlock";
