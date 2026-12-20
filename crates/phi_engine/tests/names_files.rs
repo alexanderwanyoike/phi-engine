@@ -40,7 +40,7 @@ fn each_example_template_and_fixture_has_a_current_names_file() {
     assert!(projects.len() >= 10, "found only {projects:?}");
     for project in projects {
         assert_eq!(
-            check_names_file(&project).expect("the project files"),
+            check_names_file(&project).expect("the project files").state,
             NamesFileState::Current,
             "{} needs a new phi-names.d.ts. Run phi types {0} and commit the file.",
             project.display()

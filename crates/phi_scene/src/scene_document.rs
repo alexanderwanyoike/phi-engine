@@ -126,6 +126,11 @@ impl<'de> Deserialize<'de> for SceneDocument {
 }
 
 impl SceneDocument {
+    /// The model placements of the scene tree, without those inside prefab instances.
+    pub fn model_instances(&self) -> Vec<&crate::ModelInstanceNode> {
+        SceneNode::model_instances(&self.entities)
+    }
+
     /// Includes paths in the scene tree and in each prefab that the scene places.
     pub fn asset_paths(
         &self,

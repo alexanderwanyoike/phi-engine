@@ -262,7 +262,9 @@ impl LoadedProject {
         let mut last_names_error = None;
         report_names_file_update(
             project_dir,
-            sources.write_names_file(project_dir),
+            sources
+                .write_names_file(project_dir)
+                .map(|report| report.state),
             &mut last_names_error,
         );
         let scripts =

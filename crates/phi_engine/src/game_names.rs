@@ -5,6 +5,7 @@ use phi_asset::{AssetKind, AssetPath};
 use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of};
 use phi_ui::UiAction;
 
+use crate::marker_names::MarkerNames;
 use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
 
@@ -35,35 +36,37 @@ pub struct GameNames {
     clips: BTreeMap<String, BTreeSet<String>>,
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
+    markers: MarkerNames,
     emitters: BTreeMap<String, BTreeSet<String>>,
     /// The kind of each material: `mesh`, `screen` or `sky`.
     materials: BTreeMap<String, String>,
 }
 
 impl GameNames {
-    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets, model clips and
-    /// effect emitters.
+    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets, model clips,
+    /// the markers of the model placements and effect emitters.
     /// # Errors
-    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid, or if
-    /// an effect file cannot be read or is not a valid effect.
+    /// Gives an error if a scene or prefab file does not parse, if a model file cannot be read or
+    /// its GLB framing or JSON is invalid, or if an effect file cannot be read or is not a valid
+    /// effect.
     pub fn from_sources(
         sources: &ProjectSources,
-        prefabs: BTreeSet<String>,
         project_dir: &Path,
     ) -> Result<Self, ProjectError> {
         Self::from_paths(
             &sources.manifest,
-            sources.scenes.keys().cloned(),
-            prefabs,
+            &sources.scenes,
+            &sources.prefabs,
             sources.assets.iter().cloned(),
             |path| sources.read_asset(project_dir, path),
         )
     }
 
+    /// The scenes and prefabs are each a path and its text.
     pub(crate) fn from_paths(
         manifest: &ProjectManifest,
-        scenes: impl IntoIterator<Item = String>,
-        prefabs: BTreeSet<String>,
+        scenes: &BTreeMap<String, String>,
+        prefabs: &BTreeMap<String, String>,
         assets: impl IntoIterator<Item = String>,
         read_asset: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
     ) -> Result<Self, ProjectError> {
@@ -76,7 +79,7 @@ impl GameNames {
                 .chain(UiAction::names().map(str::to_owned))
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
-            scenes: scenes.into_iter().collect(),
+            scenes: scenes.keys().cloned().collect(),
             layers: manifest.physics.layers.names().iter().cloned().collect(),
             render_textures: manifest
                 .render_textures
@@ -90,13 +93,14 @@ impl GameNames {
                 .iter()
                 .cloned()
                 .collect(),
-            prefabs,
+            prefabs: prefabs.keys().cloned().collect(),
             models: BTreeSet::new(),
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
             effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
+            markers: MarkerNames::read(scenes, prefabs)?,
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
         };
@@ -151,6 +155,11 @@ impl GameNames {
         Ok(names)
     }
 
+    /// The markers that two placements give other times, as warnings for `phi types`.
+    pub fn warnings(&self) -> &[String] {
+        self.markers.warnings()
+    }
+
     /// The text of `phi-names.d.ts`. The same names always give the same text.
     pub fn to_typescript(&self) -> String {
         let mut text = String::from(HEADER);
@@ -190,6 +199,7 @@ impl GameNames {
             .iter()
             .map(|(model, names)| (model, names.iter()));
         push_name_map(&mut text, "bones", bones);
+        self.markers.push_typescript(&mut text);
         let emitters = self
             .emitters
             .iter()
@@ -265,13 +275,9 @@ mod tests {
     }
 
     fn names(manifest_text: &str, scenes: &[&str]) -> String {
-        GameNames::from_sources(
-            &sources(manifest_text, scenes),
-            BTreeSet::new(),
-            Path::new("."),
-        )
-        .unwrap()
-        .to_typescript()
+        GameNames::from_sources(&sources(manifest_text, scenes), Path::new("."))
+            .unwrap()
+            .to_typescript()
     }
 
     const EMPTY_SCENE: &str = r#"{ "version": 23, "entities": [] }"#;
@@ -303,9 +309,7 @@ mod tests {
         let mut sources = sources("[project]\nname = 'Game'\n", &[]);
         sources.scenes = texts(scenes);
         sources.prefabs = texts(prefabs);
-        let prefab_paths = sources.prefabs.keys().cloned().collect();
-        GameNames::from_sources(&sources, prefab_paths, Path::new("."))
-            .map(|names| names.to_typescript())
+        GameNames::from_sources(&sources, Path::new(".")).map(|names| names.to_typescript())
     }
 
     #[test]
@@ -384,8 +388,8 @@ mod tests {
             .collect();
         GameNames::from_paths(
             &parse_manifest("[project]\nname = 'Game'\n").expect("a valid phi.toml"),
-            [],
-            BTreeSet::new(),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
             files.keys().cloned(),
             |path| Ok(files[path].clone().into_bytes()),
         )
@@ -587,6 +591,7 @@ declare module "phi-engine/game" {
     effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
   }
