@@ -42,6 +42,11 @@ fn clips(clips: &[(&str, f32)]) -> Vec<u8> {
 }
 
 fn world() -> World {
+    world_with(&[HARROW, MOVES, CRATE])
+}
+
+/// A world with all the files in its reader, and `ready` loaded.
+fn world_with(ready: &[&str]) -> World {
     let reader = MemoryReader::default();
     reader
         .insert(HARROW, clips(&[("Right_Hook", 0.87), ("Walk", 1.0)]))
@@ -50,7 +55,7 @@ fn world() -> World {
     reader.insert(CRATE, clips(&[])).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
-    for file in [HARROW, MOVES, CRATE] {
+    for &file in ready {
         let handle = server.load::<Model>(file).unwrap();
         server.poll();
         assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
@@ -270,5 +275,26 @@ fn a_model_with_no_clips_has_no_animator_field() {
     assert_eq!(
         scene_error(CRATE, &json!({})),
         format!("entities[0].animator: {CRATE} has no clips, so it has no animator.")
+    );
+}
+
+#[test]
+fn scenes_and_prefabs_wait_for_each_clip_file() {
+    let animator = json!({ "clip_files": { MOVES: { "Crusher": { "contact": 0.5 } } } });
+    let moves = ModelPath::new(MOVES).unwrap().asset_path().clone();
+    let prefab: PrefabDocument = serde_json::from_value(harrow_prefab(&animator)).unwrap();
+    assert!(prefab.asset_paths().contains(&moves));
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [{ "model": HARROW, "animator": animator }]
+    }))
+    .unwrap();
+    let paths = scene.asset_paths(&PrefabLibrary::default()).unwrap();
+    assert!(paths.contains(&moves));
+    let mut world = world_with(&[HARROW]);
+    let error = load_scene_into_world(&mut world, &scene).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("cannot prepare scene assets: asset {MOVES} is not ready")
     );
 }
