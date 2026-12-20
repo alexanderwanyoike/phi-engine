@@ -150,3 +150,33 @@ fn trim_forgets_the_masks_that_the_last_frame_did_not_use() {
         "the H that the last frame did not use is made again"
     );
 }
+
+/// A round join keeps the width at a convex corner: along the diagonal from the outer top left
+/// corner of `H`, a bevel stops near 0.71 times the width and a miter reaches 1.41 times it.
+#[test]
+fn the_outline_is_round_at_a_convex_corner() {
+    let mut fonts = UiFonts::new();
+    let glyph = first_glyph(&mut fonts, None, "H");
+    let fill = fill_of(&mut fonts, glyph);
+    let mut outlines = GlyphOutlines::new();
+    let outline = outlines
+        .mask(fonts.system_mut(), glyph, 4.0)
+        .expect("the outline of H");
+
+    let left = columns(&fill)
+        .find(|&x| rows(&fill).any(|y| covers(&fill, x, y)))
+        .expect("the H has ink");
+    let top = rows(&fill)
+        .find(|&y| covers(&fill, left, y))
+        .expect("the stem has a top");
+    // The pixel k steps out along the diagonal has its centre (k - 0.5) * 1.41 pixels from
+    // the corner: 3.5 pixels for k = 3 and 5.0 pixels for k = 4.
+    assert!(
+        covers(&outline, left - 3, top - 3),
+        "the outline covers 3.5 pixels out from the corner"
+    );
+    assert!(
+        !covers(&outline, left - 4, top - 4),
+        "the outline does not cover 5 pixels out from the corner"
+    );
+}
