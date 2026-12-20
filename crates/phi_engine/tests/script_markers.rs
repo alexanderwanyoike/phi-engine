@@ -13,6 +13,7 @@ use std::path::Path;
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Name};
 use phi_engine::LoadedProject;
+use phi_scene::{animator_state, AnimatorState};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -43,21 +44,31 @@ fn fighter_glb() -> Vec<u8> {
 /// The game with one fighter, its script components and the markers of the Punch clip of its
 /// body.
 fn start(components: &[&str], markers: Value) -> App {
+    start_fighter(components, markers, json!({}))
+}
+
+/// As `start`, with the `fields` added to the fighter entity.
+fn start_fighter(components: &[&str], markers: Value, fields: Value) -> App {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/script_markers/scripts/index.ts");
     let scripts_json: Vec<Value> = components
         .iter()
         .map(|component| json!({ "component": component, "props": {} }))
         .collect();
-    let scene = json!({ "version": 23, "entities": [{
+    let mut fighter = json!({
         "name": "Fighter",
+        "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
         "scripts": scripts_json,
         "children": [{
             "name": "Body",
             "model": MODEL,
             "animator": { "markers": { "Punch": markers } },
         }],
-    }] });
+    });
+    for (key, value) in fields.as_object().unwrap() {
+        fighter[key] = value.clone();
+    }
+    let scene = json!({ "version": 23, "entities": [fighter] });
     let reader = MemoryReader::default();
     reader.insert(MODEL, fighter_glb()).unwrap();
     LoadedProject::from_sources(
@@ -84,6 +95,16 @@ fn reports(app: &App) -> Vec<Value> {
     found.into_iter().map(|(_, report)| report).collect()
 }
 
+fn body_state(app: &App) -> AnimatorState {
+    let (body, _) = app
+        .world
+        .query::<Name>()
+        .into_iter()
+        .find(|(_, name)| name.0 == "Body")
+        .unwrap();
+    animator_state(&app.world, body.to_u64()).unwrap()
+}
+
 fn script_error(app: &App) -> Option<String> {
     let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
     runtime.first_error().map(str::to_owned)
@@ -108,4 +129,34 @@ fn a_contact_callback_runs_in_the_fixed_step_in_which_the_clock_passes_the_marke
     app.step_frames(20, DT);
     assert_eq!(script_error(&app), None);
     assert_eq!(reports(&app).len(), 1, "the clip does not loop");
+}
+
+#[test]
+fn a_play_in_a_callback_starts_in_the_next_step_and_a_callback_cannot_move_a_character() {
+    let mut app = start_fighter(
+        &["Combo"],
+        json!({ "contact": 0.26 }),
+        json!({ "character_body": {}, "collider3d": {} }),
+    );
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        reports(&app),
+        vec![json!({ "error": "CharacterBody3D.moveAndSlide works only in onFixedUpdate." })]
+    );
+    let state = body_state(&app);
+    assert_eq!((state.clip.as_deref(), state.time), (Some("Idle"), 0.0));
+    app.step_frames(1, DT);
+    assert_eq!(body_state(&app).time, DT);
+}
+
+#[test]
+fn a_second_on_marker_call_of_a_component_replaces_its_callback() {
+    let mut app = start(&["Replacer"], json!({ "contact": 0.26 }));
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        reports(&app),
+        vec![json!({ "callback": "step", "step": 16 })]
+    );
 }
