@@ -11,11 +11,10 @@ pub(crate) type AnimatorTargets = EntityHashMap<Vec<BonePathId>>;
 /// The marker names of each animator, sorted.
 pub(crate) type AnimatorMarkerNames = EntityHashMap<Vec<String>>;
 
-fn marker_names(world: &World, entity: Entity) -> Vec<String> {
+fn marker_names(world: &World, entity: Entity) -> &[String] {
     world
         .get_component::<AnimatorMarkers>(entity)
-        .map(AnimatorMarkers::names)
-        .unwrap_or_default()
+        .map_or(&[], AnimatorMarkers::names)
 }
 
 fn target_ids(paths: &[BonePathId]) -> Vec<String> {
@@ -87,7 +86,7 @@ impl WireAnimatorData {
             world,
             entity,
             Some(&paths),
-            Some(marker_names(world, entity)),
+            Some(marker_names(world, entity).to_vec()),
         )
     }
 
@@ -129,7 +128,18 @@ pub struct WireAnimatorUpdate {
 pub(crate) struct AnimatorUpdates {
     pub updates: Vec<WireAnimatorUpdate>,
     pub targets: AnimatorTargets,
-    pub markers: AnimatorMarkerNames,
+    /// The marker names that changed since the accepted names.
+    pub markers: Vec<(Entity, Vec<String>)>,
+}
+
+/// Keeps the marker names of an accepted step. An entity with no Animator leaves the map.
+pub(crate) fn accept_marker_names(
+    accepted: &mut AnimatorMarkerNames,
+    world: &World,
+    changed: Vec<(Entity, Vec<String>)>,
+) {
+    accepted.retain(|&entity, _| world.get_component::<Animator>(entity).is_some());
+    accepted.extend(changed);
 }
 
 pub(crate) fn read_animator_updates(
@@ -148,7 +158,7 @@ pub(crate) fn read_animator_updates(
     }
     let mut updates = Vec::new();
     let mut targets = AnimatorTargets::default();
-    let mut markers = AnimatorMarkerNames::default();
+    let mut markers = Vec::new();
     for (entity, _) in world.query::<Animator>() {
         let Some(&id) = ids.get(&entity) else {
             continue;
@@ -157,17 +167,20 @@ pub(crate) fn read_animator_updates(
         paths.sort_unstable();
         let changed = retry || accepted.get(&entity) != Some(&paths);
         let names = marker_names(world, entity);
-        let names_changed = retry || accepted_markers.get(&entity) != Some(&names);
+        let names_changed =
+            retry || accepted_markers.get(&entity).map(Vec::as_slice) != Some(names);
         if let Some(animator) = WireAnimatorData::read(
             world,
             entity,
             changed.then_some(&paths[..]),
-            names_changed.then(|| names.clone()),
+            names_changed.then(|| names.to_vec()),
         )? {
             updates.push(WireAnimatorUpdate { id, animator });
         }
         targets.insert(entity, paths);
-        markers.insert(entity, names);
+        if names_changed {
+            markers.push((entity, names.to_vec()));
+        }
     }
     Ok(AnimatorUpdates {
         updates,

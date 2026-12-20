@@ -381,7 +381,11 @@ impl ScriptSession {
         self.asset_states.accept(asset_snapshot);
         self.animation_catalog.accept(animation_snapshot);
         self.accepted_animation_targets = animator_snapshot.targets;
-        self.accepted_animator_markers = animator_snapshot.markers;
+        crate::wire_animation::accept_marker_names(
+            &mut self.accepted_animator_markers,
+            world,
+            animator_snapshot.markers,
+        );
         self.accepted_particles = particles_snapshot.current;
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);

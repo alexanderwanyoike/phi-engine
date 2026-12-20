@@ -8,6 +8,9 @@ use crate::{AnimatorFile, ClipMarkers, ModelPath, ProjectPath};
 pub struct AnimatorMarkers {
     /// The key is the clip file and the clip name. The placed model is a clip file too.
     clips: BTreeMap<(ModelPath, String), ClipMarkers>,
+    /// The names of `clips`, kept with each change, because the script wire compares them in
+    /// each phase.
+    names: Vec<String>,
     source: Option<MarkerSource>,
     /// The clips that the marker pass gave the "not in the file" warning for.
     warned_missing: BTreeSet<(ModelPath, String)>,
@@ -49,6 +52,7 @@ impl AnimatorMarkers {
             }
         }
         Self {
+            names: marker_names(&clips),
             clips,
             source,
             ..Self::default()
@@ -74,13 +78,8 @@ impl AnimatorMarkers {
     }
 
     /// The names of all markers of all clips, sorted, each one time.
-    pub fn names(&self) -> Vec<String> {
-        let names: BTreeSet<&str> = self
-            .clips
-            .values()
-            .flat_map(|markers| markers.iter().map(|marker| &*marker.name))
-            .collect();
-        names.into_iter().map(str::to_owned).collect()
+    pub fn names(&self) -> &[String] {
+        &self.names
     }
 
     pub fn source(&self) -> Option<&MarkerSource> {
@@ -94,10 +93,19 @@ impl AnimatorMarkers {
         } else {
             self.clips.insert((file, clip), markers);
         }
+        self.names = marker_names(&self.clips);
     }
 
     /// Gives `true` the first time for each clip.
     pub fn warn_missing(&mut self, file: &ModelPath, clip: &str) -> bool {
         self.warned_missing.insert((file.clone(), clip.to_owned()))
     }
+}
+
+fn marker_names(clips: &BTreeMap<(ModelPath, String), ClipMarkers>) -> Vec<String> {
+    let names: BTreeSet<&str> = clips
+        .values()
+        .flat_map(|markers| markers.iter().map(|marker| &*marker.name))
+        .collect();
+    names.into_iter().map(str::to_owned).collect()
 }
