@@ -24,7 +24,8 @@ pub(crate) struct OutlineGlyphs {
     /// Glyphon caches the image of a custom glyph by its id, so an id names one mask for the
     /// life of the atlas.
     ids: HashMap<OutlineKey, CustomGlyphId>,
-    /// The masks of this frame, for the rasterize callback.
+    /// The masks used since the last trim, for the rasterize callback. Glyphon rasterizes all
+    /// glyphs used since the trim of its atlas again when the atlas grows.
     frame: HashMap<CustomGlyphId, Arc<OutlineMask>>,
     limit: usize,
 }
@@ -43,9 +44,7 @@ impl OutlineGlyphs {
         }
     }
 
-    pub(crate) fn start_frame(&mut self) {
-        self.frame.clear();
-    }
+    pub(crate) fn start_frame(&mut self) {}
 
     /// The custom glyphs of the outline of a text area, placed in the area.
     pub(crate) fn area(
@@ -115,6 +114,7 @@ impl OutlineGlyphs {
     }
 
     pub(crate) fn trim(&mut self) {
+        self.frame.clear();
         self.outlines.trim();
     }
 }
