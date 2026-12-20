@@ -6,11 +6,14 @@ use crate::frame_textures::FrameTextures;
 use crate::tonemap_bindings::TonemapBindings;
 use crate::ui_draw_set::UiDrawSet;
 use crate::ui_images::UiImages;
-use crate::ui_site::UiSite;
 use crate::ui_site_pass::UiSitePass;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
 use crate::RenderError;
+
+mod ui_site;
+
+pub(crate) use ui_site::UiSite;
 
 /// Draws a set of interface layers over a picture. It keeps the pipelines, buffers and glyph
 /// atlas of each draw site.
@@ -35,7 +38,7 @@ impl UiPass {
             images: UiImages::new(device, tonemap),
             cache: glyphon::Cache::new(device),
             sites: Vec::new(),
-            output: UiSite(0),
+            output: UiSite::new(0),
         };
         pass.output = pass.add_site(device, queue, shaders, output_format);
         pass
@@ -49,7 +52,7 @@ impl UiPass {
         shaders: &EngineShaders,
         format: wgpu::TextureFormat,
     ) -> UiSite {
-        let site = UiSite(self.sites.len());
+        let site = UiSite::new(self.sites.len());
         self.sites.push(UiSitePass::new(
             device,
             queue,
@@ -88,7 +91,7 @@ impl UiPass {
         fonts: Option<&mut UiFonts>,
         target: UiTarget<'_>,
     ) -> Result<(), UiTextError> {
-        let pass = &mut self.sites[target.site.0];
+        let pass = &mut self.sites[target.site.index()];
         let prepared = pass.prepare_text(device, queue, set, fonts, target.size);
         let drawn = pass.draw(device, queue, encoder, set, target, &self.images);
         prepared.and(drawn)

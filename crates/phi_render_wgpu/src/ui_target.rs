@@ -1,4 +1,4 @@
-use crate::ui_site::UiSite;
+use crate::ui_pass::UiSite;
 
 /// The picture that the interface pass draws over, its size in physical pixels and the draw
 /// site that has the pipelines of its format.
