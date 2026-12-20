@@ -168,3 +168,27 @@ fn the_state_of_the_engine_gives_the_sky_light_file() {
         "{state}"
     );
 }
+
+#[test]
+fn a_patch_with_no_sky_light_file_keeps_the_file() {
+    let (mut app, mut rpc) = game_with_cubes();
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({ "sky_light_file": light_file() }),
+    )
+    .unwrap();
+
+    for patch in [json!({ "fog_density": 0.25 }), json!({ "sky": "gradient" })] {
+        let result = rpc
+            .dispatch(&mut app, "render.environment", patch.clone())
+            .unwrap();
+        assert_eq!(result["sky_light_file"], light_file(), "{patch}");
+        let scene = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
+        assert_eq!(
+            scene["environment"]["sky_light_file"],
+            light_file(),
+            "{patch}"
+        );
+    }
+}
