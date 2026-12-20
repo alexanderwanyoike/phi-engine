@@ -1,5 +1,5 @@
-//! `SceneCommand::SetMesh3D` puts a whole mesh on an entity, so scripts and agents set meshes on
-//! one bus.
+//! `SceneCommand::SetMesh3D` puts a whole mesh on an entity, so script meshes go through the
+//! command bus.
 
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{Color, Entity, World};
