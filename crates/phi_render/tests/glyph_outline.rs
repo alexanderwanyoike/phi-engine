@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use cosmic_text::{CacheKey, SwashCache};
 use phi_render::{GlyphOutlines, OutlineMask};
 use phi_ui::{FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
@@ -139,4 +141,30 @@ fn a_colour_glyph_has_no_outline() {
     // The H of the same font has curves and no colour layers.
     let letter = first_glyph(&mut fonts, Some(COLOR_FONT), "H");
     assert!(outlines.mask(fonts.system_mut(), letter, 4.0).is_some());
+}
+
+#[test]
+fn trim_forgets_the_masks_that_the_last_frame_did_not_use() {
+    let mut fonts = UiFonts::new();
+    let (o, h) = (
+        first_glyph(&mut fonts, None, "O"),
+        first_glyph(&mut fonts, None, "H"),
+    );
+    let mut outlines = GlyphOutlines::new();
+    let mut mask = |outlines: &mut GlyphOutlines, glyph| {
+        outlines
+            .mask(fonts.system_mut(), glyph, 4.0)
+            .expect("a letter has an outline")
+    };
+    let first_o = mask(&mut outlines, o);
+    let first_h = mask(&mut outlines, h);
+    outlines.trim();
+
+    assert!(Arc::ptr_eq(&first_o, &mask(&mut outlines, o)));
+    outlines.trim();
+
+    assert!(
+        !Arc::ptr_eq(&first_h, &mask(&mut outlines, h)),
+        "the H that the last frame did not use is made again"
+    );
 }
