@@ -434,11 +434,16 @@ export class PhiRuntime {
           if (payload.phase === 'fixed_update') {
             this.output.inFixedUpdate = true;
             try {
-              this.world.callHook(comp, () => comp.onFixedUpdate?.(payload.fixed_dt));
+              if (comp.onFixedUpdate) {
+                this.world.callHook(comp, () => comp.onFixedUpdate?.(payload.fixed_dt));
+              }
             } finally {
               this.output.inFixedUpdate = false;
             }
-          } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
+          } else if (
+            comp.onUpdate &&
+            (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused)
+          ) {
             this.world.callHook(comp, () => comp.onUpdate?.(payload.dt));
           }
         }
