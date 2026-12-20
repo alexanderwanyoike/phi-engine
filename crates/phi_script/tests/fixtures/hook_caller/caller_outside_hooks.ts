@@ -31,4 +31,11 @@ world.callHook(outer, () => {
   }
 });
 seen.push(name(world.caller));
+try {
+  world.callHook(outer, () => {
+    throw new Error('outer hook failed');
+  });
+} catch {
+  seen.push(name(world.caller));
+}
 console.log(JSON.stringify(seen));

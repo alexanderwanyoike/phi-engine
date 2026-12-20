@@ -101,6 +101,7 @@ fn the_caller_is_null_outside_a_hook_and_returns_after_a_nested_or_failed_hook()
         Some("outer"),
         Some("outer"),
         None,
+        None,
     ];
     assert_eq!(seen, expected.map(|name| name.map(str::to_owned)).to_vec());
 }
