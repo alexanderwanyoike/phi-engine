@@ -169,3 +169,51 @@ fn a_step_that_passes_a_marker_many_times_fires_it_for_each_pass() {
     fixture.app.step_frames(1, DT);
     assert_eq!(fired_times(&fixture), [0.5, 0.5]);
 }
+
+#[test]
+fn a_play_with_a_time_fires_nothing_for_the_skipped_range_and_fires_a_marker_at_that_time() {
+    let mut fixture = marked(&json!({
+        "markers": { "Move": { "skipped": 0.25, "seek": 0.5, "after": 0.75 } }
+    }));
+    fixture
+        .play(PlayAnimationArgs {
+            time: Some(0.5),
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(30, DT);
+    assert_eq!(fired_times(&fixture), [0.5, 0.75]);
+}
+
+#[test]
+fn a_seek_to_the_end_of_a_clip_that_does_not_loop_fires_nothing() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "end": 1.0 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            time: Some(1.0),
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(30, DT);
+    assert_eq!(fired_times(&fixture), [] as [f32; 0]);
+}
+
+#[test]
+fn a_restart_of_a_finished_clip_fires_the_marker_at_0_again() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "start": 0.0 } } }));
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.step_frames(90, DT);
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.step_frames(10, DT);
+    assert_eq!(fired_times(&fixture), [0.0, 0.0]);
+}
+
+#[test]
+fn a_replay_of_a_clip_that_still_plays_fires_nothing_two_times() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "start": 0.0, "middle": 0.5 } } }));
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.step_frames(10, DT);
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.step_frames(50, DT);
+    assert_eq!(fired_times(&fixture), [0.0, 0.5]);
+}
