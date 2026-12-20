@@ -16,6 +16,10 @@ const EXO: &str = "fonts/Exo2-Regular.ttf";
 /// The game with one entity that has the script `component`, and Exo 2 (SIL OFL 1.1) in
 /// `[ui] fonts`.
 fn start(component: &str) -> App {
+    start_with(component, &json!({}))
+}
+
+fn start_with(component: &str, props: &serde_json::Value) -> App {
     let scripts =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/script_fonts/scripts/index.ts");
     let exo = fs::read(
@@ -27,7 +31,7 @@ fn start(component: &str) -> App {
         "entities": [{
             "name": "Hud",
             "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
-            "scripts": [{ "component": component, "props": {} }],
+            "scripts": [{ "component": component, "props": props }],
         }],
     });
     let mut app = LoadedProject::from_sources(
@@ -136,4 +140,25 @@ fn theme_font_gives_the_font_of_texts_button_labels_and_choice_options() {
         })
         .collect();
     assert_eq!(choice_fonts, [exo]);
+}
+
+#[test]
+fn a_wrong_size_or_font_is_a_range_error_where_the_script_sets_it() {
+    for (value, expected) in [
+        (
+            "size",
+            "RangeError: Text.size needs a letter height from 18 to 160 UI units, such as 24. It \
+             got 12.",
+        ),
+        (
+            "font",
+            "RangeError: Text.font needs a .ttf or .otf path from [ui] fonts, such as \
+             fonts/Bangers-Regular.ttf. It got \"Bangers\".",
+        ),
+    ] {
+        let app = start_with("WrongText", &json!({ "value": value }));
+        let error = script_error(&app).expect("the value gives a script error");
+        assert!(error.contains(expected), "{value}: {error}");
+        assert!(error.contains("at onStart"), "{value}: {error}");
+    }
 }

@@ -25,4 +25,16 @@ class ThemedMenu extends Component {
   }
 }
 
-registerComponents({ NightNumber, ThemedMenu });
+/** A text with a wrong size or font. */
+class WrongText extends Component {
+  value = '';
+
+  override onStart(): void {
+    const text = new Text('Night 1');
+    this.ui.add(new Layer({}, [text]));
+    if (this.value === 'size') text.size = 12;
+    if (this.value === 'font') text.font = 'Bangers';
+  }
+}
+
+registerComponents({ NightNumber, ThemedMenu, WrongText });
