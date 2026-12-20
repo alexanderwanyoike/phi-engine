@@ -17,6 +17,7 @@ mod bone_track;
 mod burst_particles_args;
 mod camera_limits;
 mod clip_plane;
+mod clock_span;
 mod collider_command;
 mod command;
 mod components;
@@ -144,6 +145,7 @@ pub use bone_track::BoneTrack;
 pub use burst_particles_args::BurstParticlesArgs;
 pub use camera_limits::{CameraLimitError, CameraLimits, CAMERA_LIMITS};
 pub use clip_plane::{ClipPlane, ClipPlaneError};
+pub use clock_span::ClockSpan;
 pub use command::{
     apply_scene_command, CommandQueue, PostProcessPatch, SceneCommand, SceneCommandResult,
     SceneError, SpawnEntityArgs, SpawnMesh3DArgs, UpdateEntityArgs,

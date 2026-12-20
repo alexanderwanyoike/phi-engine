@@ -1,15 +1,34 @@
-use phi_scene::{Playback, PlayingClip};
+use phi_scene::{ClockSpan, Playback, PlayingClip};
 
-fn advance(main: &mut PlayingClip, length: f32, dt: f32) {
+fn advance(main: &mut PlayingClip, length: f32, dt: f32) -> Option<ClockSpan> {
     let old = main.time.min(length);
     let delta = f64::from(dt) * f64::from(main.speed);
-    if main.looped && length > 0.0 && delta > 0.0 {
-        main.time = (f64::from(old) + delta).rem_euclid(f64::from(length)) as f32;
-        main.last_step = delta as f32;
+    let (time, span) = step(old, delta, length, main.looped);
+    main.time = time;
+    main.last_step = if main.looped && length > 0.0 && delta > 0.0 {
+        delta as f32
     } else {
-        main.time = (f64::from(old) + delta).min(f64::from(length)) as f32;
-        main.last_step = main.time - old;
-    }
+        time - old
+    };
+    span
+}
+
+/// Gives the new time of a clock at `old` that moves `delta` seconds, and the span it passed.
+fn step(old: f32, delta: f64, length: f32, looped: bool) -> (f32, Option<ClockSpan>) {
+    let sum = f64::from(old) + delta;
+    let (time, wraps) = if looped && length > 0.0 && delta > 0.0 {
+        let length = f64::from(length);
+        (sum.rem_euclid(length) as f32, (sum / length).floor() as u32)
+    } else {
+        (sum.min(f64::from(length)) as f32, 0)
+    };
+    let span = (length > 0.0 && delta > 0.0 && (looped || old < length)).then_some(ClockSpan {
+        start: old,
+        end: time,
+        wraps,
+        reached_end: !looped && time == length,
+    });
+    (time, span)
 }
 
 pub(crate) fn render_time(main: &PlayingClip, length: f32, fraction: f32) -> f32 {
@@ -23,21 +42,22 @@ pub(crate) fn render_time(main: &PlayingClip, length: f32, fraction: f32) -> f32
 }
 
 /// `length` gives the current asset length of a clip, or `None` while the clip is not loaded.
+/// Gives the span of the main clip. A clip that is not loaded gives none.
 pub(crate) fn advance_playback(
     playback: &mut Playback,
     dt: f32,
     length: impl Fn(&PlayingClip) -> Option<f32>,
-) {
-    if let Some(main) = &mut playback.main {
-        if let Some(length) = length(main) {
-            advance(main, length, dt);
-        }
-    }
+) -> Option<ClockSpan> {
+    let span = playback.main.as_mut().and_then(|main| {
+        let length = length(main)?;
+        advance(main, length, dt)
+    });
     playback.advance_fades(dt, |playing| {
         if let Some(length) = length(playing) {
             advance(playing, length, dt);
         }
     });
+    span
 }
 
 #[cfg(test)]
