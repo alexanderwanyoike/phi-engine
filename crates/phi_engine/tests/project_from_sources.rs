@@ -112,15 +112,16 @@ fn font_bytes_that_are_not_a_font_stop_the_app_with_the_font_path() {
 
 #[test]
 fn the_project_fonts_load_in_the_order_of_phi_toml() {
-    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts");
-    let font = |name: &str| fs::read(bundled.join(name)).unwrap();
+    // Two test fonts, because a project font cannot have a face of the engine font.
+    let test_fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/tests/fonts");
+    let font = |name: &str| fs::read(test_fonts.join(name)).unwrap();
     let manifest = format!(
         "{}\n[ui]\nfonts = [\"fonts/b.ttf\", \"fonts/a.ttf\"]\n",
         read("phi.toml")
     );
     let fonts = BTreeMap::from([
-        ("fonts/a.ttf".to_owned(), font("HankenGrotesk-SemiBold.ttf")),
-        ("fonts/b.ttf".to_owned(), font("HankenGrotesk-Regular.ttf")),
+        ("fonts/a.ttf".to_owned(), font("Exo2-Variable.ttf")),
+        ("fonts/b.ttf".to_owned(), font("CapFromH-Regular.ttf")),
     ]);
     let project =
         LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), fonts, scripts())
@@ -135,10 +136,7 @@ fn the_project_fonts_load_in_the_order_of_phi_toml() {
         .skip(2)
         .map(|face| face.post_script_name.clone())
         .collect();
-    assert_eq!(
-        project_faces,
-        ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
-    );
+    assert_eq!(project_faces, ["CapFromH-Regular", "Exo2-Regular"]);
 }
 
 #[test]
