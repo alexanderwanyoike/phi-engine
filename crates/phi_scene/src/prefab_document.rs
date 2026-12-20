@@ -69,7 +69,7 @@ impl<'de> Deserialize<'de> for PrefabDocument {
             check_prefab_animators(&value).map_err(D::Error::custom)?;
         }
         // The raw root stays when nothing changes, so the typed parse still finds duplicates.
-        let root = if version < 22 && node_version_21_to_22(&mut value) {
+        let root = if upgrade_prefab_root(version, &mut value) {
             to_raw_value(&value).map_err(D::Error::custom)?
         } else {
             root
@@ -79,6 +79,12 @@ impl<'de> Deserialize<'de> for PrefabDocument {
         prefab.validate_fields().map_err(D::Error::custom)?;
         Ok(prefab)
     }
+}
+
+/// Brings the root of a prefab file of `version` to the current version. Gives `true` if it
+/// changed the root.
+pub(crate) fn upgrade_prefab_root(version: u32, root: &mut Value) -> bool {
+    version < 22 && node_version_21_to_22(root)
 }
 
 fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, String> {
