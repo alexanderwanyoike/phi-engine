@@ -7,7 +7,10 @@ use std::path::Path;
 use phi_core::App;
 use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
-use phi_ui::{ElementId, ElementProps, FontPath, UiFonts, UiLayout, UiTree};
+use phi_ui::{
+    Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, TextProps, TextSize, UiColor,
+    UiFonts, UiLayout, UiTree,
+};
 use serde_json::json;
 
 const DT: f32 = 1.0 / 60.0;
@@ -160,6 +163,54 @@ fn a_wrong_size_or_font_is_a_range_error_where_the_script_sets_it() {
         let error = script_error(&app).expect("the value gives a script error");
         assert!(error.contains(expected), "{value}: {error}");
         assert!(error.contains("at onStart"), "{value}: {error}");
+    }
+}
+
+#[test]
+fn the_sdk_and_the_tree_take_the_same_letter_heights() {
+    for (height, valid) in [(17.9, false), (18.0, true), (160.0, true), (160.1, false)] {
+        let app = start_with("SizedText", &json!({ "size": height }));
+        let sdk = script_error(&app);
+        assert_eq!(sdk.is_none(), valid, "the SDK and {height}: {sdk:?}");
+        if valid {
+            let tree = app.world.get_resource::<UiTree>().unwrap();
+            let sizes: Vec<_> = texts(&app)
+                .iter()
+                .filter_map(|(id, _, _)| match &tree.get(*id)?.props {
+                    ElementProps::Text(text) => Some(text.size),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(sizes, [TextSize::Height(height)]);
+        } else {
+            assert!(
+                sdk.is_some_and(|error| error.contains("RangeError: Text.size")),
+                "{height}"
+            );
+        }
+
+        let mut tree = UiTree::new();
+        let layer = Element {
+            parent: None,
+            owner: OwnerId(1),
+            props: ElementProps::Layer(LayerProps::default()),
+        };
+        tree.insert(ElementId(1), layer).unwrap();
+        let text = Element {
+            parent: Some(ElementId(1)),
+            owner: OwnerId(1),
+            props: ElementProps::Text(TextProps {
+                content: "Night 1".to_owned(),
+                font: None,
+                size: TextSize::Height(height),
+                color: UiColor::hex(0xF2EEE6),
+            }),
+        };
+        assert_eq!(
+            tree.insert(ElementId(2), text).is_ok(),
+            valid,
+            "the tree and {height}"
+        );
     }
 }
 

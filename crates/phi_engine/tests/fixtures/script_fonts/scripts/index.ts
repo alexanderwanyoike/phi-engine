@@ -45,4 +45,13 @@ class WrongText extends Component {
   }
 }
 
-registerComponents({ NightNumber, ThemedMenu, WrongText });
+/** A text with the letter height of its prop. */
+class SizedText extends Component {
+  size = 0;
+
+  override onStart(): void {
+    this.ui.add(new Layer({}, [new Text('Night 1', { size: this.size })]));
+  }
+}
+
+registerComponents({ NightNumber, SizedText, ThemedMenu, WrongText });
