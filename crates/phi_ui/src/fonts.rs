@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
@@ -27,6 +28,8 @@ pub struct UiFonts {
     system: FontSystem,
     /// The project faces, in the order of phi.toml.
     faces: Vec<FontFace>,
+    /// The unknown font paths that the layout has logged, so that each path gives one error.
+    logged: HashSet<FontPath>,
     /// The height of a capital letter of the interface font, as a part of its em size.
     cap_height: f32,
     /// The distance from one line to the next, as a part of the em size.
@@ -78,6 +81,7 @@ impl UiFonts {
                 PhiFallback,
             ),
             faces,
+            logged: HashSet::new(),
             cap_height,
             line_spacing,
         }
@@ -113,6 +117,9 @@ impl UiFonts {
     /// The text of a text element in its face and the metrics of its size token. It wraps at
     /// words. The layout shapes it in the width that it gives the element.
     pub fn text_buffer(&mut self, text: &TextProps, viewport: &UiViewport) -> Buffer {
+        if let Some(path) = &text.font {
+            self.log_unknown(path);
+        }
         let face = text
             .font
             .as_ref()
@@ -128,6 +135,16 @@ impl UiFonts {
         buffer.set_wrap(Wrap::Word);
         buffer.set_text(&text.content, &attrs, Shaping::Advanced, None);
         buffer
+    }
+
+    // Each writer of the tree checks its font paths and UiFonts does not change while the game
+    // runs, so an unknown path here is a bug. The text then uses the engine font.
+    fn log_unknown(&mut self, path: &FontPath) {
+        if let Err(error) = self.check(path) {
+            if self.logged.insert(path.clone()) {
+                tracing::error!(%error, "A text uses the engine font");
+            }
+        }
     }
 
     /// The font system that shapes and draws all interface text.
