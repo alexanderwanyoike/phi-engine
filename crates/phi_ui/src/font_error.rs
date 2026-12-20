@@ -1,5 +1,8 @@
 use thiserror::Error;
 
+use crate::fonts::FAMILY;
+use crate::FaceStyle;
+
 /// A font file of the project that the interface cannot use.
 #[derive(Debug, Error)]
 pub enum UiFontError {
@@ -10,6 +13,15 @@ pub enum UiFontError {
          for each face."
     )]
     ManyFaces { path: String, faces: usize },
+    #[error(
+        "{path} has the same face as the engine font {FAMILY}, weight {weight}, {style} style. \
+         Remove it from [ui] fonts."
+    )]
+    EngineFace {
+        path: String,
+        weight: u16,
+        style: FaceStyle,
+    },
     #[error("{path} has the same face as {other}: {face}.")]
     SameFace {
         path: String,

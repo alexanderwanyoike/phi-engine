@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
-use crate::{FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport};
+use crate::{FaceStyle, FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport};
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -11,7 +11,7 @@ const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
 pub const BUNDLED_FONT_LICENSE: &str = include_str!("../fonts/OFL.txt");
 
 /// The family of both bundled font files.
-const FAMILY: &str = "Hanken Grotesk";
+pub(crate) const FAMILY: &str = "Hanken Grotesk";
 
 // A fixed locale, so that text shapes the same on each computer.
 const LOCALE: &str = "en-US";
@@ -43,6 +43,7 @@ impl UiFonts {
         fonts: impl IntoIterator<Item = (&'a str, &'a [u8])>,
     ) -> Result<Self, UiFontError> {
         let mut db = bundled_fonts();
+        let engine: Vec<_> = db.faces().cloned().collect();
         let mut faces = Vec::new();
         for (path, data) in fonts {
             let not_a_font = || UiFontError::NotAFont {
@@ -74,6 +75,22 @@ impl UiFonts {
                 cap_height,
                 line_spacing,
             };
+            let is_engine_face = |engine: &fontdb::FaceInfo| {
+                engine
+                    .families
+                    .iter()
+                    .any(|(family, _)| *family == face.family)
+                    && engine.weight.0 == face.weight
+                    && FaceStyle::from(engine.style) == face.style
+                    && engine.stretch.to_number() == face.stretch
+            };
+            if engine.iter().any(is_engine_face) {
+                return Err(UiFontError::EngineFace {
+                    path: path.to_owned(),
+                    weight: face.weight,
+                    style: face.style,
+                });
+            }
             if let Some(other) = faces.iter().find(|other| face.is_same_face(other)) {
                 return Err(UiFontError::SameFace {
                     path: path.to_owned(),
