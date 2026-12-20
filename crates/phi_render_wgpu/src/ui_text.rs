@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
 use glyphon::{
-    Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
+    Cache, Color, CustomGlyph, Resolution, SwashCache, TextArea, TextAtlas, TextBounds,
+    TextRenderer, Viewport,
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
+use crate::ui_outline_glyphs::{IdsUsed, OutlineGlyphs};
 use crate::ui_text_error::UiTextError;
 use phi_render::UiFrameDesc;
 
@@ -76,7 +78,10 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
+    cache: Cache,
+    format: wgpu::TextureFormat,
     atlas: TextAtlas,
+    outlines: OutlineGlyphs,
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
@@ -88,6 +93,8 @@ pub(crate) struct UiText {
     preparations: usize,
     #[cfg(test)]
     trims: usize,
+    #[cfg(test)]
+    atlas_starts: usize,
 }
 
 impl UiText {
@@ -101,8 +108,11 @@ impl UiText {
         // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
         let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
-            atlas,
             viewport: Viewport::new(device, &cache),
+            cache,
+            format: output_format,
+            atlas,
+            outlines: OutlineGlyphs::new(),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
@@ -112,7 +122,44 @@ impl UiText {
             preparations: 0,
             #[cfg(test)]
             trims: 0,
+            #[cfg(test)]
+            atlas_starts: 0,
         }
+    }
+
+    /// A new atlas and new renderers, so that the outline glyph ids can name new masks.
+    fn start_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.atlas = TextAtlas::new(device, queue, &self.cache, self.format);
+        let count = self.renderers.len();
+        self.renderers = (0..count)
+            .map(|_| new_text_renderer(&mut self.atlas, device))
+            .collect();
+        self.outlines.reset();
+        #[cfg(test)]
+        {
+            self.atlas_starts += 1;
+        }
+    }
+
+    /// The outline glyphs of each text area of each layer, in the order of the draw list.
+    fn outline_glyphs(
+        &mut self,
+        ui: &UiFrameDesc,
+        fonts: &mut UiFonts,
+    ) -> Result<Vec<Vec<Vec<CustomGlyph>>>, IdsUsed> {
+        self.outlines.start_frame();
+        ui.layers()
+            .map(|(layer, texts)| {
+                layer
+                    .texts
+                    .iter()
+                    .map(|area| match texts.get(&area.element) {
+                        Some(buffer) => self.outlines.area(fonts.system_mut(), buffer, area),
+                        None => Ok(Vec::new()),
+                    })
+                    .collect()
+            })
+            .collect()
     }
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
@@ -136,6 +183,14 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
+        let outline_glyphs = match self.outline_glyphs(ui, fonts) {
+            Ok(glyphs) => glyphs,
+            Err(IdsUsed) => {
+                self.start_atlas(device, queue);
+                self.outline_glyphs(ui, fonts)
+                    .map_err(|IdsUsed| UiTextError::OutlineIds)?
+            }
+        };
         let mut layers = Vec::with_capacity(ui.layers().count());
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < ui.layers().count() {
@@ -149,10 +204,13 @@ impl UiText {
             bottom: height as i32,
         };
         let mut result = Ok(());
-        for ((layer, texts), renderer) in ui.layers().zip(&mut self.renderers) {
+        let outlines = &self.outlines;
+        for (((layer, texts), renderer), layer_outlines) in
+            ui.layers().zip(&mut self.renderers).zip(&outline_glyphs)
+        {
             let mut areas = Vec::with_capacity(layer.texts.len());
             let mut inputs = Vec::with_capacity(layer.texts.len());
-            for text in &layer.texts {
+            for (text, custom_glyphs) in layer.texts.iter().zip(layer_outlines) {
                 match texts.get(&text.element) {
                     Some(buffer) => {
                         inputs.push((*text, Arc::clone(buffer)));
@@ -163,7 +221,7 @@ impl UiText {
                             scale: 1.0,
                             bounds,
                             default_color: glyph_color(text.color),
-                            custom_glyphs: &[],
+                            custom_glyphs,
                         });
                     }
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
@@ -175,7 +233,7 @@ impl UiText {
             }
             layers.push(inputs);
             let prepared = renderer
-                .prepare(
+                .prepare_with_custom(
                     device,
                     queue,
                     fonts.system_mut(),
@@ -183,6 +241,7 @@ impl UiText {
                     &self.viewport,
                     areas,
                     &mut self.swash,
+                    |request| outlines.rasterize(request),
                 )
                 .map_err(UiTextError::from);
             self.ready.push(prepared.is_ok());
@@ -223,6 +282,7 @@ impl UiText {
             self.trims += 1;
         }
         self.atlas.trim();
+        self.outlines.trim();
     }
 }
 
@@ -233,7 +293,7 @@ fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRender
 }
 
 /// `glyphon` takes sRGB bytes, and changes them to linear values for the sRGB output.
-fn glyph_color(color: UiColor) -> Color {
+pub(crate) fn glyph_color(color: UiColor) -> Color {
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color::rgba(byte(color.r), byte(color.g), byte(color.b), byte(color.a))
 }
