@@ -11,10 +11,14 @@ const DIM: UiColor = UiColor::hex(0x5A5F62);
 const GREY: UiColor = UiColor::hex(0x6E7377);
 
 fn text(size: SizeToken, color: UiColor) -> ElementProps {
+    text_of_size(TextSize::Token(size), color)
+}
+
+fn text_of_size(size: TextSize, color: UiColor) -> ElementProps {
     ElementProps::Text(TextProps {
         font: None,
         content: "Night 1 of 3".to_string(),
-        size: TextSize::Token(size),
+        size,
         color,
     })
 }
@@ -89,4 +93,29 @@ fn the_contrast_report_skips_text_with_no_background_in_the_interface() {
     ]);
 
     assert_eq!(tree.contrast_report(), vec![]);
+}
+
+#[test]
+fn a_letter_height_of_24_3_or_more_is_large_text() {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                background: Some(PANEL),
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, text_of_size(TextSize::Height(24.2), GREY)),
+        child(2, text_of_size(TextSize::Height(24.3), GREY)),
+        child(2, text_of_size(TextSize::Height(64.0), DIM)),
+    ]);
+
+    let report = tree.contrast_report();
+
+    let found: Vec<(ElementId, f32)> = report
+        .iter()
+        .map(|issue| (issue.element, issue.minimum))
+        .collect();
+    assert_eq!(found, vec![(ElementId(3), 4.5), (ElementId(5), 3.0)]);
 }
