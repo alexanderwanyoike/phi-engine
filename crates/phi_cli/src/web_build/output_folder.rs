@@ -159,4 +159,17 @@ mod tests {
         folder.write_file_list(Vec::new()).unwrap();
         fs::remove_dir_all(&root).unwrap();
     }
+
+    #[test]
+    fn a_refused_path_outside_the_folder_is_refused_again_for_the_same_reason() {
+        let root = std::env::temp_dir().join(format!("phi-output-refused-{}", std::process::id()));
+        let folder = OutputFolder::prepare(&root).unwrap();
+        for _ in 0..2 {
+            assert!(matches!(
+                folder.write("../escape.txt", "x"),
+                Err(WebBuildError::PathOutsideOutput(_))
+            ));
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
 }
