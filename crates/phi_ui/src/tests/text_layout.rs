@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex};
 
 use cosmic_text::Buffer;
 
@@ -122,5 +123,51 @@ fn a_text_in_a_project_font_uses_that_face_with_18_pixel_capitals_at_1080p() {
     assert!(
         (capitals - 18.0).abs() < 0.01,
         "the capitals are {capitals} pixels high"
+    );
+}
+
+/// The log lines of `run`.
+fn logged(run: impl FnOnce()) -> String {
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl Write for Log {
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(data)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let output = Arc::clone(&buffer);
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(move || Log(Arc::clone(&output)))
+        .finish();
+    tracing::subscriber::with_default(subscriber, run);
+    let bytes = buffer.lock().unwrap().clone();
+    String::from_utf8(bytes).unwrap()
+}
+
+#[test]
+fn a_text_with_an_unknown_font_uses_the_engine_font_and_logs_one_error_for_the_path() {
+    let mut fonts = UiFonts::with_fonts([(DISPLAY, CAP_FROM_H)]).expect("the test font loads");
+    let unknown = Some("fonts/Bangers-Regular.ttf");
+    let mut buffers = Vec::new();
+    let log = logged(|| {
+        for width in [1920, 1280] {
+            let viewport = UiViewport::new(width, 1080, 1.0);
+            buffers.push(shaped_text(&mut fonts, "HoHo", unknown, viewport));
+        }
+    });
+    let hanken = face_id(&mut fonts, "Hanken Grotesk");
+    for buffer in &buffers {
+        assert!(glyph_faces(buffer).iter().all(|&face| face == hanken));
+    }
+    let errors: Vec<&str> = log.lines().filter(|line| line.contains("ERROR")).collect();
+    assert_eq!(errors.len(), 1, "{log}");
+    assert!(
+        errors[0].contains("phi.toml has no font fonts/Bangers-Regular.ttf"),
+        "{log}"
     );
 }

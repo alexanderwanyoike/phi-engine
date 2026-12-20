@@ -3009,6 +3009,8 @@ dependencies = [
  "serde",
  "taffy",
  "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
  "unicode-script",
 ]
 
