@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -14,6 +16,8 @@ const MARKER: &str = "phi_web_build";
 /// The folder that a web build writes to.
 pub struct OutputFolder {
     root: PathBuf,
+    /// The paths that the build wrote, so that no file replaces another.
+    written: RefCell<BTreeSet<String>>,
 }
 
 impl OutputFolder {
@@ -31,6 +35,7 @@ impl OutputFolder {
         fs::create_dir_all(root).map_err(WebBuildError::io(root))?;
         let folder = Self {
             root: root.to_path_buf(),
+            written: RefCell::default(),
         };
         // An empty list marks the folder at once, so that a build that fails later does not
         // stop the next build.
@@ -38,16 +43,25 @@ impl OutputFolder {
         Ok(folder)
     }
 
+    /// Writes the file list. The build writes it at the start and again at the end.
     pub fn write_file_list(&self, files: Vec<Value>) -> Result<(), WebBuildError> {
-        self.write(FILE_LIST, json!({ MARKER: 1, "files": files }).to_string())
+        self.write_at(FILE_LIST, json!({ MARKER: 1, "files": files }).to_string())
     }
 
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// Writes a file at a relative path with `/` between the parts, and makes its folders.
+    /// Writes a file at a relative path with `/` between the parts, and makes its folders. Each
+    /// path takes one write.
     pub fn write(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
+        if !self.written.borrow_mut().insert(path.to_owned()) {
+            return Err(WebBuildError::SameOutputPath(path.to_owned()));
+        }
+        self.write_at(path, contents)
+    }
+
+    fn write_at(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
         let relative = Path::new(path);
         if !relative
             .components()
