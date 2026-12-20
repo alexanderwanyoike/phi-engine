@@ -5,4 +5,9 @@ use thiserror::Error;
 pub enum UiFontError {
     #[error("the file {path} is not a TrueType or OpenType font")]
     NotAFont { path: String },
+    #[error(
+        "{path} has {faces} faces. Phi needs one face for each font file. Use a TTF or OTF file \
+         for each face."
+    )]
+    ManyFaces { path: String, faces: usize },
 }

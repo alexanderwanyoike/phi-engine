@@ -49,6 +49,12 @@ impl UiFonts {
                 path: path.to_owned(),
             };
             let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data.to_vec())));
+            if ids.len() > 1 {
+                return Err(UiFontError::ManyFaces {
+                    path: path.to_owned(),
+                    faces: ids.len(),
+                });
+            }
             let face = ids
                 .first()
                 .and_then(|&id| db.face(id))
