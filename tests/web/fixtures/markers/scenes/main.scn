@@ -74,10 +74,10 @@
           "animator": {
             "markers": {
               "Walk": {
-                "step": [0.25, 0.5, 0.75]
+                "step": [0.26, 0.51, 0.76]
               },
               "Aim": {
-                "contact": 0.5
+                "contact": 0.51
               }
             }
           }
