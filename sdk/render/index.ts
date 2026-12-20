@@ -9,6 +9,7 @@ export type { EnvironmentService } from './EnvironmentService';
 export type { EnvironmentPatch } from './EnvironmentPatch';
 export type { MaterialParams, MaterialParamValue } from './MaterialParams';
 export type { SkyMaterial } from './SkyMaterial';
+export type { SkyLightFile } from './SkyLightFile';
 export type { RenderTextureName } from './RenderTextureName';
 export type { MaterialTexture } from './MaterialTexture';
 export type { TextureLink } from './TextureLink';

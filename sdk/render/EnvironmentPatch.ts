@@ -1,3 +1,4 @@
+import type { SkyLightFile } from './SkyLightFile';
 import type { SkyMaterial } from './SkyMaterial';
 
 export interface EnvironmentPatch {
@@ -5,4 +6,6 @@ export interface EnvironmentPatch {
   sky?: 'gradient' | SkyMaterial;
   skyLightIntensity?: number;
   skyLightRotation?: number;
+  /** The cubes of the sky light in place of the cubes of the sky. `null` removes the file. */
+  skyLightFile?: SkyLightFile | null;
 }
