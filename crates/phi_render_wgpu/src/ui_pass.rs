@@ -224,3 +224,119 @@ impl UiPass {
         result
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use phi_render::RenderLevel;
+    use phi_ui::{DrawLayer, ElementId, ShapeKind, UiColor, UiGraphic, UiRect, UiShape};
+
+    use super::*;
+    use crate::readback::Readback;
+    use crate::ui_draw_set::UiDrawSet;
+
+    const WIDTH: u32 = 16;
+    const HEIGHT: u32 = 4;
+
+    /// A layer with one rectangle, 8 pixels wide, from `x` to the bottom of the target.
+    fn rect_layer(id: u32, x: f32, color: UiColor) -> DrawLayer {
+        DrawLayer {
+            layer: ElementId(id),
+            order: id as i32,
+            graphics: vec![UiGraphic::Shape(UiShape {
+                kind: ShapeKind::Rect,
+                rect: UiRect::new(x, 0.0, 8.0, HEIGHT as f32),
+                color,
+                corner_radius: 0.0,
+            })],
+            texts: Vec::new(),
+        }
+    }
+
+    fn device() -> (wgpu::Device, wgpu::Queue) {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let caps = crate::RenderCaps::from_adapter(adapter, Some(RenderLevel::Full))
+            .expect("Full capabilities");
+        pollster::block_on(
+            adapter.request_device(&crate::gpu::device_descriptor("ui_pass_test", &caps)),
+        )
+        .expect("headless GPU device")
+    }
+
+    #[test]
+    fn a_draw_set_of_the_second_of_two_layers_draws_only_its_pixels_into_a_half_float_target() {
+        let (device, queue) = device();
+        let shaders = EngineShaders::for_level(RenderLevel::Full).expect("the Full shaders");
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: 256,
+            usage: wgpu::BufferUsages::UNIFORM,
+            mapped_at_creation: false,
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
+        let tonemap = TonemapBindings::new(&device, &queue, &uniform, &sampler);
+        let format = wgpu::TextureFormat::Rgba16Float;
+        let mut pass = UiPass::new(&device, &queue, &[format], &shaders, &tonemap);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers = vec![
+            rect_layer(1, 0.0, UiColor::hex(0xff0000)),
+            rect_layer(2, 8.0, UiColor::hex(0x00ff00)),
+        ];
+        let mut set = UiDrawSet::all(&ui);
+        set.layers.remove(0);
+
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let target = UiTarget {
+            view: &view,
+            size: (WIDTH, HEIGHT),
+            format,
+        };
+        pass.render(&device, &queue, &mut encoder, &set, None, target)
+            .expect("the draw set draws");
+        let readback = Readback::copy_texels(&device, &mut encoder, &texture);
+        queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        readback.read_raw(move |bytes| sender.send(bytes).unwrap());
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let bytes = receiver.recv().unwrap().unwrap();
+        let pixels: Vec<[f32; 4]> = bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|pixel| {
+                std::array::from_fn(|channel| {
+                    half::f16::from_le_bytes([pixel[channel * 2], pixel[channel * 2 + 1]]).to_f32()
+                })
+            })
+            .collect();
+
+        for (index, pixel) in pixels.iter().enumerate() {
+            let x = index as u32 % WIDTH;
+            // The pixels next to an edge of a rectangle can have a part of its colour.
+            if x < 6 {
+                assert_eq!(*pixel, [0.0; 4], "the first layer drew pixel {x}");
+            } else if (10..14).contains(&x) {
+                assert_eq!(
+                    *pixel,
+                    [0.0, 1.0, 0.0, 1.0],
+                    "pixel {x} of the second layer"
+                );
+            }
+        }
+    }
+}
