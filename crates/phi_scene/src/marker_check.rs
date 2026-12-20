@@ -136,7 +136,7 @@ fn example_time(length: f32) -> f32 {
     (length * 50.0).round() / 100.0
 }
 
-fn at(path: &str, problem: MarkerProblem) -> SceneError {
+pub(crate) fn at(path: &str, problem: MarkerProblem) -> SceneError {
     SceneError::Markers(Box::new(MarkerFileError {
         path: path.to_owned(),
         problem,
