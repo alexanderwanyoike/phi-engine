@@ -13,8 +13,8 @@ use phi_asset::{AssetServer, LoadState, MemoryReader, ProjectPath};
 use phi_core::{Entity, World};
 use phi_scene::{
     descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab, AnimatorMarkers,
-    GltfLoader, MarkerFile, Model, ModelInstanceNode, ModelPath, PrefabDocument,
-    PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    GltfLoader, MarkerEvent, MarkerEvents, MarkerFile, Model, ModelInstanceNode, ModelPath,
+    PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -469,4 +469,22 @@ fn spawn_model_checks_the_markers_of_the_model() {
          -1."
     );
     assert!(world.entities().is_empty());
+}
+
+#[test]
+fn a_scene_load_clears_the_marker_events() {
+    let mut world = world();
+    let old = world.spawn();
+    world.insert_resource(MarkerEvents(vec![MarkerEvent {
+        entity: old,
+        layer: None,
+        clip: "Walk".to_owned(),
+        file: ModelPath::new(HARROW).unwrap(),
+        name: "step".into(),
+        time: 0.1,
+        weight: 1.0,
+    }]));
+    let scene: SceneDocument = serde_json::from_value(json!({ "version": 23 })).unwrap();
+    load_scene_into_world(&mut world, &scene).unwrap();
+    assert_eq!(world.get_resource::<MarkerEvents>(), None);
 }
