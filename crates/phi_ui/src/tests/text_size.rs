@@ -60,3 +60,9 @@ fn the_wire_value_of_a_size_is_a_token_or_a_number() {
     assert_eq!(serde_json::to_string(&token).unwrap(), "\"heading\"");
     assert_eq!(serde_json::to_string(&height).unwrap(), "64.0");
 }
+
+#[test]
+fn a_misspelt_size_token_gives_the_refusal_of_the_range() {
+    let error = serde_json::from_str::<TextSize>("\"heding\"").expect_err("the token is refused");
+    assert!(error.to_string().starts_with(SIZE_RANGE), "{error}");
+}
