@@ -1,10 +1,7 @@
 use std::convert::Infallible;
 
-use phi_core::{Color, Entity, World};
-use phi_scene::{
-    Material, Mesh3D, MeshFileSource, MeshLinks, SceneCommand, SceneError, SetMesh3DArgs,
-    TexturePath,
-};
+use phi_core::{Color, World};
+use phi_scene::{Material, Mesh3D, MeshFileSource, MeshLinks, SceneError, TexturePath};
 use serde::{Deserialize, Serialize};
 
 use crate::wire_texture_link::WireTextureLink;
@@ -38,20 +35,16 @@ impl WireMesh3D {
         Ok(Self::from_file(&mesh.to_file(world)?))
     }
 
-    /// The `SetMesh3D` command that puts this mesh on the entity.
-    pub(crate) fn command(self, entity: Entity) -> Result<SceneCommand, SceneError> {
+    pub(crate) fn into_links(self) -> Result<MeshLinks, SceneError> {
         let material = self
             .material
             .try_map_textures(WireTextureLink::into_file::<TexturePath>)?
             .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a));
-        Ok(SceneCommand::SetMesh3D(SetMesh3DArgs {
-            id: entity.to_u64(),
-            mesh: MeshLinks {
-                source: self.source,
-                material,
-                visible: self.visible,
-            },
-        }))
+        Ok(MeshLinks {
+            source: self.source,
+            material,
+            visible: self.visible,
+        })
     }
 }
 

@@ -10,14 +10,14 @@ use crate::components::{
     PostProcessSettings, Shape2D, Sprite2D,
 };
 use crate::{
-    animation_command, animation_layer_command, collider_command, despawn_tree,
-    invertible_parent_transform_3d, mesh_command, particles_command, set_parent,
-    set_world_position_2d, set_world_position_3d, spot_light_command, AnimationError,
-    AnimatorState, Body, BodyImpulse3D, BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D,
-    Collider3D, Environment, EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields,
-    PlayAnimationArgs, ScenePhysicsError, SetAnimationLayerArgs, SetMesh3DArgs,
-    SetParticleEmitterArgs, SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch,
-    SpawnSpotLightArgs, StopAnimationArgs, Tonemap, WorldPosition,
+    animation_command, animation_layer_command, collider_command, components_command, despawn_tree,
+    invertible_parent_transform_3d, particles_command, set_parent, set_world_position_2d,
+    set_world_position_3d, spot_light_command, AnimationError, AnimatorState, Body, BodyImpulse3D,
+    BodyImpulses3D, BodyKind, BurstParticlesArgs, Collider2D, Collider3D, Environment,
+    EnvironmentPatch, KeepTransform, MaterialPatch, PhysicsFields, PlayAnimationArgs,
+    ScenePhysicsError, SetAnimationLayerArgs, SetComponentsArgs, SetParticleEmitterArgs,
+    SetParticlesArgs, SetSpotLightArgs, ShadowMarkerPatch, SpawnSpotLightArgs, StopAnimationArgs,
+    Tonemap, WorldPosition,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -191,8 +191,9 @@ pub enum SceneCommand {
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
-    #[serde(rename = "set_mesh3d")]
-    SetMesh3D(SetMesh3DArgs),
+    /// Puts whole components on an entity. `UpdateEntity` changes some fields of components that
+    /// the entity has.
+    SetComponents(SetComponentsArgs),
     #[serde(rename = "set_collider2d")]
     SetCollider2D {
         id: u64,
@@ -498,7 +499,7 @@ pub fn apply_scene_command(
         }
         SceneCommand::SpawnSpotLight(args) => spot_light_command::spawn(world, args),
         SceneCommand::SetSpotLight(args) => spot_light_command::set(world, args),
-        SceneCommand::SetMesh3D(args) => mesh_command::set(world, args),
+        SceneCommand::SetComponents(args) => components_command::set(world, args),
         SceneCommand::SetShadowMarkers { id, patch } => {
             let entity = Entity::from_u64(id);
             if !world.is_alive(entity) {

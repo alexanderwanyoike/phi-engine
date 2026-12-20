@@ -1,7 +1,7 @@
 use phi_core::{Entity, World};
 use phi_scene::{
-    EntityNode, RenderTextures, SceneError, TextureCamera2D, TextureCamera2DFile, TextureCamera3D,
-    TextureCamera3DFile, ViewLayer,
+    ComponentFile, EntityNode, RenderTextures, SceneError, TextureCamera2D, TextureCamera2DFile,
+    TextureCamera3D, TextureCamera3DFile, ViewLayer,
 };
 use serde::{Deserialize, Serialize};
 
@@ -49,52 +49,13 @@ impl WireViewData {
         }
     }
 
-    pub(crate) fn resolve(self, world: &World) -> Result<PreparedViews, SceneError> {
-        if self.texture_camera2d.is_none()
-            && self.texture_camera3d.is_none()
-            && self.view_layer.is_none()
-        {
-            return Ok(PreparedViews::default());
-        }
-        let empty_targets = RenderTextures::default();
-        let targets = world
-            .get_resource::<RenderTextures>()
-            .unwrap_or(&empty_targets);
-        let layers = phi_scene::view_layer_names(world);
-        Ok(PreparedViews {
-            camera2d: self
-                .texture_camera2d
-                .map(|camera| camera.resolve(targets, layers))
-                .transpose()?,
-            camera3d: self
-                .texture_camera3d
-                .map(|camera| camera.resolve(targets, layers))
-                .transpose()?,
-            layer: self
-                .view_layer
-                .map(|name| layers.layer(&name))
-                .transpose()?,
-        })
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct PreparedViews {
-    camera2d: Option<TextureCamera2D>,
-    camera3d: Option<TextureCamera3D>,
-    layer: Option<ViewLayer>,
-}
-
-impl PreparedViews {
-    pub(crate) fn apply(self, world: &mut World, entity: Entity) {
-        if let Some(camera) = self.camera2d {
-            world.insert_component(entity, camera);
-        }
-        if let Some(camera) = self.camera3d {
-            world.insert_component(entity, camera);
-        }
-        if let Some(layer) = self.layer {
-            world.insert_component(entity, layer);
-        }
+    pub(crate) fn into_components(self) -> impl Iterator<Item = ComponentFile> {
+        [
+            self.texture_camera2d.map(ComponentFile::TextureCamera2D),
+            self.texture_camera3d.map(ComponentFile::TextureCamera3D),
+            self.view_layer.map(ComponentFile::ViewLayer),
+        ]
+        .into_iter()
+        .flatten()
     }
 }
