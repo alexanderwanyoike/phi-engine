@@ -69,11 +69,7 @@ fn sample_playback<'a>(
         },
         None => None,
     };
-    let fades = if fraction.is_some() {
-        playback.render_fading()
-    } else {
-        playback.fading()
-    };
+    let fades = playback.fades(fraction);
     if main.is_none() && fades.is_empty() {
         return Ok(playback.has_ended().then_some(below));
     }

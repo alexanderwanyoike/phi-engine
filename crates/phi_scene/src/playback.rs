@@ -38,6 +38,15 @@ impl Playback {
         &self.render_fading
     }
 
+    /// The outgoing clips of the fixed step pose (`None`) or of a render pose.
+    pub fn fades(&self, fraction: Option<f32>) -> &[FadingClip] {
+        if fraction.is_some() {
+            &self.render_fading
+        } else {
+            &self.fading
+        }
+    }
+
     pub fn has_ended(&self) -> bool {
         self.ended
     }
@@ -73,13 +82,8 @@ impl Playback {
         lookup: impl Fn(&'a PlayingClip) -> Option<T>,
         mut each: impl FnMut(Option<(&'a PlayingClip, T)>, f32) -> Result<(), E>,
     ) -> Result<f32, E> {
-        let fades = if fraction.is_some() {
-            &self.render_fading
-        } else {
-            &self.fading
-        };
         let mut remaining = 1.0;
-        for fade in fades.iter().rev() {
+        for fade in self.fades(fraction).iter().rev() {
             let clip = match &fade.playing {
                 Some(playing) => match lookup(playing) {
                     Some(clip) => Some((playing, clip)),
