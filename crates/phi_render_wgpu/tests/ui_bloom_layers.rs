@@ -77,3 +77,12 @@ fn a_bloom_layer_draws_under_a_layer_without_bloom_with_a_lower_order_on_each_le
         );
     }
 }
+
+#[test]
+fn white_text_in_a_bloom_layer_has_a_weaker_halo_on_standard_than_on_full() {
+    let (full, standard) = (halo(RenderLevel::Full), halo(RenderLevel::Standard));
+    assert!(
+        (16..full).contains(&standard),
+        "the halo is {full} on Full and {standard} on Standard"
+    );
+}
