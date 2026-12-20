@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cosmic_text::{CacheKey, CacheKeyFlags, FontSystem};
-use swash::scale::{Render, ScaleContext, Source};
+use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Cap, Format, Join, Stroke, Transform, Vector};
 use swash::Tag;
 
@@ -40,8 +40,8 @@ impl GlyphOutlines {
     }
 
     /// The outline of `glyph` that shows `width` pixels outside the letter. The width snaps to
-    /// steps of 1/4 pixel. A glyph with no curves, such as a space, a colour glyph or a bitmap
-    /// glyph, has no outline.
+    /// steps of 1/4 pixel. A glyph with no curves, such as a space or a bitmap glyph, has no
+    /// outline. A colour glyph has none either, also when it has curves under its colours.
     pub fn mask(
         &mut self,
         system: &mut FontSystem,
@@ -101,7 +101,11 @@ fn stroke(
         )]));
     }
     let mut scaler = builder.build();
-    if scaler.scale_color_outline(glyph.glyph_id).is_some() {
+    if scaler.scale_color_outline(glyph.glyph_id).is_some()
+        || scaler
+            .scale_color_bitmap(glyph.glyph_id, StrikeWith::BestFit)
+            .is_some()
+    {
         return None;
     }
     let offset = if glyph.flags.contains(CacheKeyFlags::PIXEL_FONT) {
