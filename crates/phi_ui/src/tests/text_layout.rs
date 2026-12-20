@@ -289,3 +289,42 @@ fn a_text_with_size_64_has_64_pixel_capitals_at_1080p() {
         );
     }
 }
+
+#[test]
+fn engine_text_below_24_3_is_regular_and_from_24_3_is_semi_bold() {
+    let mut fonts = UiFonts::new();
+    let regular = face_id(&mut fonts, "Hanken Grotesk");
+    let semi_bold = fonts
+        .system_mut()
+        .db()
+        .faces()
+        .find(|face| face.post_script_name == "HankenGrotesk-SemiBold")
+        .map(|face| face.id)
+        .expect("the SemiBold face");
+    for (height, face) in [
+        (18.0, regular),
+        (24.2, regular),
+        (24.3, semi_bold),
+        (64.0, semi_bold),
+    ] {
+        let tree = tree_of(vec![
+            layer(LayerProps::default()),
+            child(
+                1,
+                ElementProps::Text(TextProps {
+                    content: "Ho".to_owned(),
+                    font: None,
+                    size: TextSize::Height(height),
+                    color: UiColor::hex(0xF2EEE6),
+                }),
+            ),
+        ]);
+        let mut layout = UiLayout::default();
+        layout.update(&tree, &UiViewport::default(), &mut fonts);
+        let buffer = layout.text(ElementId(2)).expect("the text has a layout");
+        assert!(
+            glyph_faces(buffer).iter().all(|&id| id == face),
+            "a letter height of {height} uses another face"
+        );
+    }
+}
