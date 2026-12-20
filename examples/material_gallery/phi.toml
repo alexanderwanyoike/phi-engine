@@ -1,0 +1,25 @@
+[project]
+name = "Material Gallery"
+entry_scene = "scenes/gallery-3d.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 1280
+height = 720
+
+[render]
+view_layers = ["rift"]
+
+[render_textures.rift-view]
+size = [640, 360]
+
+[input.actions]
+switch_scene = [
+  { device = "key", code = "Space" },
+  { device = "gamepad", code = "North" },
+]
+
+[input.axes.pan_x]
+positive = [{ device = "key", code = "D" }, { device = "key", code = "Right" }]
+negative = [{ device = "key", code = "A" }, { device = "key", code = "Left" }]
+gamepad_axis = "LeftStickX"
