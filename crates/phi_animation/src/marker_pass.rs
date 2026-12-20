@@ -1,6 +1,7 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use phi_asset::{AssetError, AssetServer};
+use phi_asset::{AssetError, AssetServer, Handle};
 use phi_core::{Entity, World};
 use phi_scene::{
     AnimationClip, Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, ModelPath,
@@ -62,8 +63,9 @@ pub(crate) fn marker_pass(
         );
         let warn = !after_end.is_empty()
             && world
-                .get_component_mut::<AnimatorMarkers>(entity)
-                .is_some_and(|markers| markers.warn_after_end(handle, version));
+                .resource_or_default::<WarnedAfterEnd>()
+                .0
+                .insert((handle, version));
         if warn {
             for marker in after_end {
                 tracing::warn!(
@@ -77,6 +79,10 @@ pub(crate) fn marker_pass(
     }
     world.resource_or_default::<MarkerEvents>().0 = events;
 }
+
+/// The clip versions that the "after the end" warning was given for, in all animators.
+#[derive(Default)]
+struct WarnedAfterEnd(BTreeSet<(Handle<AnimationClip>, u32)>);
 
 /// The asset store keeps the last ready value of a clip that a reload took away. A reload can
 /// also give the label of the clip to another clip of the file.
