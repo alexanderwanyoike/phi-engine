@@ -1,4 +1,5 @@
-use super::support::{Fixture, MODEL};
+use super::support::{log_of, model_glb, model_glb_named, Fixture, MODEL};
+use phi_asset::{AssetPath, AssetServer};
 use phi_core::{Entity, PauseReason, Stage, Time, World};
 use phi_scene::{
     spawn_model, Animator, MarkerEvent, MarkerEvents, ModelInstanceNode, ModelPath,
@@ -326,4 +327,57 @@ fn render_frames_of_1_30_1_60_and_1_144_seconds_give_the_same_fixed_step_markers
         assert!(common >= 118, "{dt}: {common} steps");
         assert_eq!(other[..common], at_60[..common], "{dt}");
     }
+}
+
+fn reload(fixture: &mut Fixture, model: Vec<u8>) {
+    fixture.reader.insert(MODEL, model).unwrap();
+    let server = fixture.app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.reload(AssetPath::new(MODEL).unwrap().file());
+    server.poll();
+}
+
+#[test]
+fn a_reload_with_a_shorter_clip_warns_one_time_for_each_version_about_a_marker_after_the_end() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "early": 0.2, "late": 0.8 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    let log = log_of(|| {
+        reload(&mut fixture, model_glb(0.5));
+        fixture.app.step_frames(70, DT);
+        reload(&mut fixture, model_glb(0.6));
+        fixture.app.step_frames(80, DT);
+    });
+    let warning = |length: f32| {
+        format!(
+            "{MODEL}: the clip Move is now {length} seconds long. Its marker late at 0.8 seconds \
+             is after the end and does not fire."
+        )
+    };
+    assert_eq!(log.matches(&warning(0.5)).count(), 1, "{log}");
+    assert_eq!(log.matches(&warning(0.6)).count(), 1, "{log}");
+    assert_eq!(fired_times(&fixture), [0.2; 5]);
+}
+
+#[test]
+fn a_reload_with_no_clip_of_that_name_warns_one_time_and_fires_nothing() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "early": 0.2 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    let log = log_of(|| {
+        reload(&mut fixture, model_glb_named(1.0, "Walk"));
+        fixture.app.step_frames(120, DT);
+    });
+    let warning = format!(
+        "{MODEL}: the clip Move is not in the file after the reload. Its markers do not fire."
+    );
+    assert_eq!(log.matches(&warning).count(), 1, "{log}");
+    assert_eq!(fired_times(&fixture), [] as [f32; 0]);
 }
