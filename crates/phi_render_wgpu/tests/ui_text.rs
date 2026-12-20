@@ -502,3 +502,47 @@ fn the_outline_of_the_next_line_is_under_the_letters_of_the_line_above() {
         );
     }
 }
+
+/// The pixels of an outlined title on one level that are far from the colour of the scene, so
+/// the soft edges inside the outline, which each level blends in its own way, do not count.
+fn drawn_pixels(level: Option<RenderLevel>, size: (u32, u32), outline: TextOutline) -> Vec<bool> {
+    let mut app = outlined_app(size.0, size.1, Some(outline));
+    let pixels = match level {
+        Some(level) => render_at(&mut app, size, level).pixels,
+        None => {
+            let mut renderer =
+                phi_render_cpu::CpuRenderer::new(size.0, size.1).expect("Basic renderer");
+            with_current_frame(&mut app.world, |frame, fonts| {
+                renderer
+                    .render(frame, fonts)
+                    .map(|()| renderer.rgba().to_vec())
+            })
+            .expect("a Basic frame")
+        }
+    };
+    let scene = [pixels[0], pixels[1], pixels[2]];
+    pixels
+        .chunks(4)
+        .map(|p| (0..3).any(|c| p[c].abs_diff(scene[c]) > 128))
+        .collect()
+}
+
+#[test]
+fn full_standard_and_basic_draw_the_same_outline() {
+    let size = (640, 360);
+    let outline = TextOutline {
+        width: 8.0,
+        color: RED,
+    };
+    let basic = drawn_pixels(None, size, outline);
+    let drawn = basic.iter().filter(|&&drawn| drawn).count();
+    assert!(drawn > 1000, "Basic draws the outlined title");
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let gpu = drawn_pixels(Some(level), size, outline);
+        let different = gpu.iter().zip(&basic).filter(|(a, b)| a != b).count();
+        assert!(
+            different * 20 <= drawn,
+            "{level:?} and Basic differ at {different} of {drawn} pixels"
+        );
+    }
+}
