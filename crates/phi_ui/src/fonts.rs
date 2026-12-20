@@ -61,7 +61,9 @@ impl UiFonts {
                 .and_then(|&id| db.face(id))
                 .ok_or_else(not_a_font)?;
             let (cap_height, line_spacing) =
-                face_metrics(data, face.index).ok_or_else(not_a_font)?;
+                face_metrics(data, face.index).ok_or_else(|| UiFontError::NoCapHeight {
+                    path: path.to_owned(),
+                })?;
             let face = FontFace {
                 path: FontPath::new(path),
                 family: face

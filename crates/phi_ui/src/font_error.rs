@@ -22,6 +22,8 @@ pub enum UiFontError {
         weight: u16,
         style: FaceStyle,
     },
+    #[error("{path} has no cap height and no glyph H, so Phi cannot size its text.")]
+    NoCapHeight { path: String },
     #[error("{path} has the same face as {other}: {face}.")]
     SameFace {
         path: String,
