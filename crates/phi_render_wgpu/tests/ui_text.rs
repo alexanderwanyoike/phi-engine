@@ -593,5 +593,15 @@ fn full_standard_and_basic_draw_the_same_outline() {
             different * 20 <= drawn,
             "{level:?} and Basic give another colour to {different} of {drawn} pixels"
         );
+        // A pixel that is an edge on one side does not count above, so an outline in a wrong
+        // colour, which is near no class, must fail here. The tolerance is a fifth because the
+        // GPU levels blend the letter edges less softly: 496 letter pixels to 424 on Basic.
+        for class in [Class::Outline, Class::Letter] {
+            let (gpu_count, basic_count) = (count(&gpu, class), count(&basic, class));
+            assert!(
+                gpu_count.abs_diff(basic_count) * 5 <= basic_count,
+                "{level:?} has {gpu_count} {class:?} pixels and Basic has {basic_count}"
+            );
+        }
     }
 }
