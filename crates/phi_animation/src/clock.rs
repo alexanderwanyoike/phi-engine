@@ -1,26 +1,33 @@
 use phi_scene::{ClockSpan, Playback, PlayingClip};
 
 fn advance(main: &mut PlayingClip, length: f32, dt: f32) -> Option<ClockSpan> {
-    let old = main.time.min(length);
     let delta = f64::from(dt) * f64::from(main.speed);
-    let (time, span) = step(old, delta, length, main.looped);
-    main.time = time;
-    main.last_step = if main.looped && length > 0.0 && delta > 0.0 {
-        delta as f32
-    } else {
-        time - old
-    };
-    span
+    let moved = step(main.time, delta, length, main.looped);
+    main.time = moved.time;
+    main.last_step = moved.last_step;
+    moved.span
 }
 
-/// Gives the new time of a clock at `old` that moves `delta` seconds, and the span it passed.
-fn step(old: f32, delta: f64, length: f32, looped: bool) -> (f32, Option<ClockSpan>) {
+/// The result of one clock move.
+struct ClockStep {
+    time: f32,
+    /// The clip time that the step moved. Render interpolation goes back by this amount.
+    last_step: f32,
+    span: Option<ClockSpan>,
+}
+
+/// Moves a clock at the stored `time` by `delta` seconds. A time after the end of a reloaded
+/// shorter clip starts at the end.
+fn step(time: f32, delta: f64, length: f32, looped: bool) -> ClockStep {
+    let old = time.min(length);
     let sum = f64::from(old) + delta;
-    let (time, wraps) = if looped && length > 0.0 && delta > 0.0 {
+    let (time, last_step, wraps) = if looped && length > 0.0 && delta > 0.0 {
         let length = f64::from(length);
-        (sum.rem_euclid(length) as f32, (sum / length).floor() as u32)
+        let time = sum.rem_euclid(length) as f32;
+        (time, delta as f32, (sum / length).floor() as u32)
     } else {
-        (sum.min(f64::from(length)) as f32, 0)
+        let time = sum.min(f64::from(length)) as f32;
+        (time, time - old, 0)
     };
     let span = (length > 0.0 && delta > 0.0 && (looped || old < length)).then_some(ClockSpan {
         start: old,
@@ -28,7 +35,11 @@ fn step(old: f32, delta: f64, length: f32, looped: bool) -> (f32, Option<ClockSp
         wraps,
         reached_end: !looped && time == length,
     });
-    (time, span)
+    ClockStep {
+        time,
+        last_step,
+        span,
+    }
 }
 
 pub(crate) fn render_time(main: &PlayingClip, length: f32, fraction: f32) -> f32 {
@@ -66,6 +77,11 @@ mod tests {
 
     use super::step;
 
+    fn moved(time: f32, delta: f64, length: f32, looped: bool) -> (f32, Option<ClockSpan>) {
+        let moved = step(time, delta, length, looped);
+        (moved.time, moved.span)
+    }
+
     fn span(start: f32, end: f32, wraps: u32, reached_end: bool) -> Option<ClockSpan> {
         Some(ClockSpan {
             start,
@@ -78,7 +94,7 @@ mod tests {
     #[test]
     fn a_looped_clock_that_passes_its_end_gives_one_wrap() {
         assert_eq!(
-            step(0.75, 0.5, 1.0, true),
+            moved(0.75, 0.5, 1.0, true),
             (0.25, span(0.75, 0.25, 1, false))
         );
     }
@@ -86,7 +102,7 @@ mod tests {
     #[test]
     fn a_looped_clock_can_pass_its_end_many_times_in_one_step() {
         assert_eq!(
-            step(0.5, 2.75, 1.0, true),
+            moved(0.5, 2.75, 1.0, true),
             (0.25, span(0.5, 0.25, 3, false))
         );
     }
@@ -94,26 +110,29 @@ mod tests {
     #[test]
     fn a_clock_inside_its_clip_gives_a_span_with_no_wrap() {
         assert_eq!(
-            step(0.25, 0.5, 1.0, true),
+            moved(0.25, 0.5, 1.0, true),
             (0.75, span(0.25, 0.75, 0, false))
         );
         assert_eq!(
-            step(0.25, 0.5, 1.0, false),
+            moved(0.25, 0.5, 1.0, false),
             (0.75, span(0.25, 0.75, 0, false))
         );
     }
 
     #[test]
     fn a_clip_that_does_not_loop_reaches_its_end_one_time() {
-        assert_eq!(step(0.75, 0.5, 1.0, false), (1.0, span(0.75, 1.0, 0, true)));
-        assert_eq!(step(1.0, 0.5, 1.0, false), (1.0, None));
+        assert_eq!(
+            moved(0.75, 0.5, 1.0, false),
+            (1.0, span(0.75, 1.0, 0, true))
+        );
+        assert_eq!(moved(1.0, 0.5, 1.0, false), (1.0, None));
     }
 
     #[test]
     fn a_clock_at_speed_zero_or_with_no_length_gives_no_span() {
-        assert_eq!(step(0.5, 0.0, 1.0, true), (0.5, None));
-        assert_eq!(step(0.5, 0.0, 1.0, false), (0.5, None));
-        assert_eq!(step(0.0, 0.5, 0.0, true), (0.0, None));
+        assert_eq!(moved(0.5, 0.0, 1.0, true), (0.5, None));
+        assert_eq!(moved(0.5, 0.0, 1.0, false), (0.5, None));
+        assert_eq!(moved(0.0, 0.5, 0.0, true), (0.0, None));
     }
 
     #[test]
@@ -121,9 +140,12 @@ mod tests {
         let delta = 0.499_999_99;
         assert_eq!((0.5 + delta) as f32, 1.0, "the sum must round up in f32");
 
-        assert_eq!(step(0.5, delta, 1.0, true), (1.0, span(0.5, 1.0, 0, false)));
         assert_eq!(
-            step(1.0, 0.25, 1.0, true),
+            moved(0.5, delta, 1.0, true),
+            (1.0, span(0.5, 1.0, 0, false))
+        );
+        assert_eq!(
+            moved(1.0, 0.25, 1.0, true),
             (0.25, span(1.0, 0.25, 1, false))
         );
     }
