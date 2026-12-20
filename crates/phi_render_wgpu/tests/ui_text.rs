@@ -467,38 +467,52 @@ fn an_outlined_letter_has_outline_coloured_pixels_around_it_on_full_and_standard
 }
 
 /// Glyphon draws all custom glyphs of a text area before its letters, so the outline of the
-/// second line, which reaches up into the first line, is under the letters of the first line.
+/// second line, which reaches up into the descenders of the first line, is under them.
 #[test]
 fn the_outline_of_the_next_line_is_under_the_letters_of_the_line_above() {
-    let size = (320, 240);
-    let outline = TextOutline {
+    let size = (1920, 1080);
+    let outline = Some(TextOutline {
         width: TextOutline::MAX_WIDTH,
         color: RED,
-    };
+    });
+    let chalk = [CHALK >> 16, (CHALK >> 8) & 0xFF, CHALK & 0xFF].map(|c| c as u8);
     for level in [RenderLevel::Full, RenderLevel::Standard] {
-        let plain = render_at(
-            &mut outlined_text_app(size.0, size.1, "HO\nHO", None),
-            size,
-            level,
-        );
-        let outlined = render_at(
-            &mut outlined_text_app(size.0, size.1, "HO\nHO", Some(outline)),
-            size,
-            level,
-        );
+        let render = |content: &str, outline| {
+            render_at(
+                &mut outlined_text_app(size.0, size.1, content, outline),
+                size,
+                level,
+            )
+        };
+        let first_line = render("gy\n ", None);
+        let next_outline = render(" \nÉÅ", outline);
+        let both = render("gy\nÉÅ", outline);
 
-        let chalk = [CHALK >> 16, (CHALK >> 8) & 0xFF, CHALK & 0xFF].map(|c| c as u8);
-        let letters = plain.pixels.chunks(4).filter(|p| p[..3] == chalk).count();
-        let kept = plain
+        let letters: Vec<usize> = first_line
             .pixels
             .chunks(4)
-            .zip(outlined.pixels.chunks(4))
-            .filter(|(p, o)| p[..3] == chalk && o[..3] == chalk)
+            .enumerate()
+            .filter(|(_, pixel)| pixel[..3] == chalk)
+            .map(|(index, _)| index * 4)
+            .collect();
+        assert!(letters.len() > 100, "{level:?}");
+        let touched = letters
+            .iter()
+            .filter(|&&index| is_red(&next_outline.pixels[index..]))
             .count();
-        assert!(letters > 100, "{level:?}");
+        assert!(
+            touched > 0,
+            "{level:?}: the outline of the second line does not reach the letters of the first"
+        );
+        let kept = letters
+            .iter()
+            .filter(|&&index| both.pixels[index..index + 3] == chalk)
+            .count();
         assert_eq!(
-            kept, letters,
-            "{level:?}: each letter draws over every outline of its text"
+            kept,
+            letters.len(),
+            "{level:?}: {touched} letter pixels of the first line are under the outline of the \
+             second, and the letters must draw over it"
         );
     }
 }
