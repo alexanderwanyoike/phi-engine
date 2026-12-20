@@ -168,3 +168,22 @@ fn a_panel_under_an_emissive_text_keeps_its_colour_on_full_and_standard() {
         );
     }
 }
+
+#[test]
+fn emissive_has_no_effect_in_a_layer_without_bloom_or_on_basic() {
+    for level in [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic] {
+        let blooms: &[bool] = if level == RenderLevel::Basic {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        for &bloom in blooms {
+            let [plain, emissive] =
+                [1.0, 4.0].map(|value| render(&mut text_app(bloom, value), level));
+            assert!(
+                plain == emissive,
+                "{level:?}: emissive 4 changes the text in a layer with bloom {bloom}"
+            );
+        }
+    }
+}
