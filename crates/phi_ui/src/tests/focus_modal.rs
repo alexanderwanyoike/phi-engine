@@ -193,3 +193,21 @@ fn a_menu_that_closes_requests_a_new_window_lock_once() {
     cursor.lock_started();
     assert_eq!(cursor.state(), CursorState::Locked);
 }
+
+#[test]
+fn the_top_drawn_modal_layer_keeps_the_focus_when_a_modal_bloom_layer_has_a_higher_order() {
+    let mut app = app_with(vec![
+        layer(LayerProps {
+            order: 1,
+            bloom: true,
+            ..modal_layer(true)
+        }),
+        child(1, button(false)),
+        child(2, bar(200.0, 20.0)),
+        layer(modal_layer(true)),
+        child(4, button(false)),
+        child(5, bar(200.0, 20.0)),
+    ]);
+    app.tick(FRAME);
+    assert_eq!(focused(&app), Some(5));
+}
