@@ -1,5 +1,12 @@
+use std::sync::Arc;
+
+use cosmic_text::Buffer;
+
 use super::support::{child, layer, layout_of, rect_of, text, tree_of};
-use crate::{LayerProps, TextSize, UiFonts, UiRect, UiViewport};
+use crate::{
+    ElementId, ElementProps, FontPath, LayerProps, TextProps, TextSize, UiColor, UiFonts, UiLayout,
+    UiRect, UiViewport,
+};
 
 /// The rectangle of one text element in a layer at the top left of a window of this size.
 fn text_rect(content: &str, size: TextSize, width: u32, height: u32) -> UiRect {
@@ -53,4 +60,67 @@ fn long_text_wraps_in_the_width_of_the_screen() {
         "the text is wider than the screen: {rect:?}"
     );
     assert!(rect.height > 33.0, "the text has only one line: {rect:?}");
+}
+
+/// A test face with an H of 640 units in an em of 1000 and no cap height in its OS/2 table.
+const CAP_FROM_H: &[u8] = include_bytes!("../../tests/fonts/CapFromH-Regular.ttf");
+const DISPLAY: &str = "fonts/Display-Regular.ttf";
+
+/// The shaped text of one text element in `font`, after one layout in this viewport.
+fn shaped_text(
+    fonts: &mut UiFonts,
+    content: &str,
+    font: Option<&str>,
+    viewport: UiViewport,
+) -> Arc<Buffer> {
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Text(TextProps {
+                content: content.to_owned(),
+                font: font.map(FontPath::new),
+                size: TextSize::Body,
+                color: UiColor::hex(0xF2EEE6),
+            }),
+        ),
+    ]);
+    let mut layout = UiLayout::default();
+    layout.update(&tree, &viewport, fonts);
+    Arc::clone(layout.text(ElementId(2)).expect("the text has a layout"))
+}
+
+/// The id of the face of this family in the font database.
+fn face_id(fonts: &mut UiFonts, family: &str) -> cosmic_text::fontdb::ID {
+    fonts
+        .system_mut()
+        .db()
+        .faces()
+        .find(|face| face.families.iter().any(|(name, _)| name == family))
+        .map(|face| face.id)
+        .unwrap_or_else(|| panic!("no face of {family}"))
+}
+
+fn glyph_faces(buffer: &Buffer) -> Vec<cosmic_text::fontdb::ID> {
+    buffer
+        .layout_runs()
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
+        .collect()
+}
+
+#[test]
+fn a_text_in_a_project_font_uses_that_face_with_18_pixel_capitals_at_1080p() {
+    let mut fonts = UiFonts::with_fonts([(DISPLAY, CAP_FROM_H)]).expect("the test font loads");
+    let buffer = shaped_text(&mut fonts, "HoHo", Some(DISPLAY), UiViewport::default());
+    let display = face_id(&mut fonts, "Cap From H");
+    let faces = glyph_faces(&buffer);
+    assert_eq!(
+        faces, [display; 4],
+        "the glyphs are not in the project face"
+    );
+    let capitals = buffer.metrics().font_size * 0.64;
+    assert!(
+        (capitals - 18.0).abs() < 0.01,
+        "the capitals are {capitals} pixels high"
+    );
 }
