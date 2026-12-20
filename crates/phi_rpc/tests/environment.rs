@@ -197,6 +197,7 @@ fn the_state_of_the_engine_has_the_environment() {
 
     let mut expected = serde_json::to_value(Environment::default()).unwrap();
     expected["sky"] = json!("gradient");
+    expected["sky_light_file"] = json!(null);
     expected["sky_state"] = json!(null);
     assert_eq!(state["environment"], expected);
 }
