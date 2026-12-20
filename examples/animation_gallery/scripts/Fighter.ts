@@ -2,7 +2,7 @@ import { Animator } from 'phi-engine/animation';
 import { Assets, type SoundPath } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Particles } from 'phi-engine/particles';
-import { Component, PointLight } from 'phi-engine/scene';
+import { Component, PointLight, type Entity } from 'phi-engine/scene';
 
 const body = Animator.of('assets/models/block-character.glb', {
   layers: { upperBody: { bones: ['Spine'] } },
@@ -23,10 +23,15 @@ export class Fighter extends Component {
 
   #flashLeft = 0;
 
+  #fist?: Entity;
+
   override onStart(): void {
     Assets.preload([STEP_SOUND]);
     const animator = this.entity.findChild('Body')?.get(body);
     if (!animator) throw new Error('The fighter has no Body model.');
+    const fist = this.entity.findChild('Fist');
+    if (!fist) throw new Error('The fighter has no Fist.');
+    this.#fist = fist;
     animator.play('Walk', { loop: true });
     animator.layer('upperBody').play('Punch', { loop: true });
     animator.onMarker('step', (marker) => {
@@ -34,14 +39,14 @@ export class Fighter extends Component {
       if (marker.weight >= 0.5) Audio.play(STEP_SOUND);
     });
     animator.onMarker('contact', () => {
-      this.entity.findChild('Fist')?.get(HitSparks)?.emitter('sparks').burst(this.sparks);
+      fist.get(HitSparks)?.emitter('sparks').burst(this.sparks);
       this.#flashLeft = this.flashSeconds;
     });
   }
 
   override onUpdate(dt: number): void {
     this.#flashLeft = Math.max(0, this.#flashLeft - dt);
-    const light = this.entity.findChild('Fist')?.get(PointLight);
+    const light = this.#fist?.get(PointLight);
     if (light) light.intensity = (this.flashIntensity * this.#flashLeft) / this.flashSeconds;
   }
 }
