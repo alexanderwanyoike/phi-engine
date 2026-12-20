@@ -171,3 +171,67 @@ fn a_text_with_an_unknown_font_uses_the_engine_font_and_logs_one_error_for_the_p
         "{log}"
     );
 }
+
+/// Exo 2 (SIL OFL 1.1). Its OS/2 cap height is 690 units in an em of 1000.
+const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
+const EXO_PATH: &str = "fonts/Exo2-Regular.ttf";
+
+#[test]
+fn exo_2_and_the_engine_font_have_18_pixel_capitals_at_1080p() {
+    let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
+    let exo = shaped_text(&mut fonts, "Night", Some(EXO_PATH), UiViewport::default());
+    let exo_id = face_id(&mut fonts, "Exo 2");
+    assert!(glyph_faces(&exo).iter().all(|&face| face == exo_id));
+    let capitals = exo.metrics().font_size * 0.69;
+    assert!(
+        (capitals - 18.0).abs() < 0.01,
+        "Exo 2 capitals are {capitals} px"
+    );
+
+    let engine = shaped_text(&mut fonts, "Night", None, UiViewport::default());
+    let hanken = face_id(&mut fonts, "Hanken Grotesk");
+    assert!(glyph_faces(&engine).iter().all(|&face| face == hanken));
+    let capitals = engine.metrics().font_size * 0.697;
+    assert!(
+        (capitals - 18.0).abs() < 0.01,
+        "Hanken Grotesk capitals are {capitals} px"
+    );
+}
+
+#[test]
+fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scale_2() {
+    let long = "The lamps go out one by one, and the warden must light each lamp again before the Glooms reach the gates of the courtyard";
+    let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
+    let larger_text = UiViewport {
+        text_scale: 2.0,
+        ..UiViewport::default()
+    };
+    for viewport in [
+        UiViewport::new(1280, 720, 1.0),
+        UiViewport::default(),
+        larger_text,
+    ] {
+        let buffer = shaped_text(&mut fonts, long, Some(EXO_PATH), viewport);
+        // A layer keeps 32 UI units from each edge.
+        let room = viewport.width as f32 - 64.0 * viewport.scale();
+        for run in buffer.layout_runs() {
+            assert!(
+                run.line_w <= room,
+                "a line of {} px is wider than {room} px at {viewport:?}",
+                run.line_w
+            );
+        }
+    }
+}
+
+#[test]
+fn a_project_font_kerns_its_letter_pairs() {
+    let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
+    let width = |fonts: &mut UiFonts, content: &str| {
+        let buffer = shaped_text(fonts, content, Some(EXO_PATH), UiViewport::default());
+        buffer.layout_runs().map(|run| run.line_w).sum::<f32>()
+    };
+    let pair = width(&mut fonts, "AV");
+    let apart = width(&mut fonts, "A") + width(&mut fonts, "V");
+    assert!(pair < apart, "AV is {pair} px, and A and V are {apart} px");
+}
