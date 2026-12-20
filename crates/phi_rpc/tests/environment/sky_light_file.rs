@@ -142,3 +142,28 @@ fn a_sky_light_file_that_cannot_load_gives_the_load_error_and_keeps_the_environm
         None
     );
 }
+
+#[test]
+fn the_state_of_the_engine_gives_the_sky_light_file() {
+    let (mut app, mut rpc) = game_with_cubes();
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+    assert_eq!(
+        state["environment"]["sky_light_file"],
+        json!(null),
+        "{state}"
+    );
+
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({ "sky_light_file": light_file() }),
+    )
+    .unwrap();
+    let state = rpc.dispatch(&mut app, "engine.state", json!({})).unwrap();
+
+    assert_eq!(
+        state["environment"]["sky_light_file"],
+        light_file(),
+        "{state}"
+    );
+}
