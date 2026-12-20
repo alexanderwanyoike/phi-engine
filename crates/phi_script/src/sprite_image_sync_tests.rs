@@ -45,7 +45,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         sprite2d: Some(wire),
         ..Default::default()
     }
-    .apply(&mut world, entity, None, None)
+    .apply(&mut world, entity, None)
     .unwrap();
     let before = *world.get_component::<Sprite2D>(entity).unwrap();
     assert_eq!(before.image, Some(phi_scene::TextureLink::Image(handle)));
@@ -68,7 +68,7 @@ fn a_script_color_update_keeps_the_image_and_rejects_non_quad_shapes() {
         sprite2d: Some(invalid),
         ..Default::default()
     }
-    .apply(&mut world, entity, None, None)
+    .apply(&mut world, entity, None)
     .unwrap_err()
     .to_string();
     assert!(

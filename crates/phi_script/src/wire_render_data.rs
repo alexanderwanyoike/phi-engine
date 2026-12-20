@@ -1,6 +1,7 @@
 use phi_core::{Color, Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    EntityNode, Mesh3D, PointLight, SceneError, SpotLight, Sprite2D, SpriteAssetError,
+    apply_scene_command, EntityNode, Mesh3D, PointLight, SceneError, SpotLight, Sprite2D,
+    SpriteAssetError,
 };
 use serde::{Deserialize, Serialize};
 
@@ -83,19 +84,11 @@ impl WireRenderData {
         }
     }
 
-    pub(crate) fn resolve_mesh(&mut self, world: &mut World) -> Result<Option<Mesh3D>, SceneError> {
-        self.mesh3d
-            .take()
-            .map(|mesh| mesh.resolve(world))
-            .transpose()
-    }
-
     pub(crate) fn apply(
         self,
         world: &mut World,
         entity: Entity,
         transform2d: Option<WireTransform2D>,
-        mesh3d: Option<Mesh3D>,
     ) -> Result<(), CommandError> {
         let views = self.views.resolve(world)?;
         let sprite = self
@@ -106,6 +99,11 @@ impl WireRenderData {
                 entity: entity.to_u64(),
                 source: Box::new(source),
             })?;
+        // The command resolves the whole mesh before it changes the entity, so a bad mesh
+        // leaves the other fields of the step unchanged too.
+        if let Some(mesh) = self.mesh3d {
+            apply_scene_command(world, mesh.command(entity)?)?;
+        }
         if let Some(t) = transform2d {
             world.insert_component(
                 entity,
@@ -119,13 +117,6 @@ impl WireRenderData {
         }
         if let Some(sprite) = sprite {
             world.insert_component(entity, sprite);
-        }
-        if let Some(mut mesh) = mesh3d {
-            // Scene data owns the game material in this protocol.
-            mesh.material.file = world
-                .get_component::<Mesh3D>(entity)
-                .and_then(|previous| previous.material.file);
-            world.insert_component(entity, mesh);
         }
         if let Some(p) = self.point_light {
             world.insert_component(
