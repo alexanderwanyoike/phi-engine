@@ -25,15 +25,23 @@ class ThemedMenu extends Component {
   }
 }
 
-/** A text with a wrong size or font. */
+/** A text with a wrong size or font, or a choice with a font that phi.toml does not list. */
 class WrongText extends Component {
   value = '';
 
   override onStart(): void {
+    if (this.value === 'choice') {
+      Theme.font = 'fonts/Exo2-Regular.ttf';
+      this.ui.add(
+        new Layer({}, [new Choice('Size', ['1'], () => {}, { font: 'fonts/Exo2-Regulr.ttf' })]),
+      );
+      return;
+    }
     const text = new Text('Night 1');
     this.ui.add(new Layer({}, [text]));
     if (this.value === 'size') text.size = 12;
     if (this.value === 'font') text.font = 'Bangers';
+    if (this.value === 'unlisted') text.font = 'fonts/Exo2-Regulr.ttf';
   }
 }
 

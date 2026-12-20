@@ -162,3 +162,24 @@ fn a_wrong_size_or_font_is_a_range_error_where_the_script_sets_it() {
         assert!(error.contains("at onStart"), "{value}: {error}");
     }
 }
+
+#[test]
+fn a_font_that_phi_toml_does_not_list_is_an_error_with_the_nearest_path() {
+    for (value, element) in [("unlisted", "text 1"), ("choice", "choice 1")] {
+        let app = start_with("WrongText", &json!({ "value": value }));
+        let error = script_error(&app).expect("the font gives a script error");
+        assert!(
+            error.contains(&format!(
+                "{element}: phi.toml has no font fonts/Exo2-Regulr.ttf. It has {EXO}. Did you \
+                 mean {EXO}? Phi reads phi.toml at start, so restart the game after you add a \
+                 font."
+            )),
+            "{value}: {error}"
+        );
+        let unlisted = Some(FontPath::new("fonts/Exo2-Regulr.ttf"));
+        assert!(
+            texts(&app).iter().all(|(_, _, font)| *font != unlisted),
+            "{value}: the tree has no text in the font"
+        );
+    }
+}
