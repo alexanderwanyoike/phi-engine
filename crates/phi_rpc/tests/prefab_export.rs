@@ -126,7 +126,7 @@ fn an_agent_moves_a_prefab_marker_by_one_frame_exports_the_prefab_and_loads_the_
     let (harrow, body) = agent.spawn(&harrow_prefab());
     agent.call(
         "animation.set_markers",
-        json!({ "id": body, "clip": "Right_Hook", "markers": { "contact": 0.3916667 } }),
+        json!({ "id": body, "clip": "Right_Hook", "markers": { "contact": 0.390625 } }),
     );
     let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
 
@@ -134,6 +134,6 @@ fn an_agent_moves_a_prefab_marker_by_one_frame_exports_the_prefab_and_loads_the_
     let (_, body) = loaded.spawn(&exported);
     assert_eq!(
         loaded.call("animation.markers", json!({ "id": body }))["markers"],
-        json!({ "Walk": { "step": 0.5 }, "Right_Hook": { "contact": 0.3916667 } })
+        json!({ "Walk": { "step": 0.5 }, "Right_Hook": { "contact": 0.390625 } })
     );
 }
