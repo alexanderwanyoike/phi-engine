@@ -1,8 +1,8 @@
-use cosmic_text::{Color, SwashCache};
+use cosmic_text::{Buffer, Color, FontSystem, SwashCache};
 use phi_asset::Assets;
-use phi_render::UiFrameDesc;
+use phi_render::{GlyphOutlines, UiFrameDesc};
 use phi_scene::{Image, TextureLink};
-use phi_ui::{ShapeKind, UiColor, UiFonts, UiGraphic, UiShape};
+use phi_ui::{AreaOutline, ShapeKind, UiColor, UiFonts, UiGraphic, UiRect, UiShape};
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
 use crate::{
@@ -16,6 +16,7 @@ pub(crate) fn draw(
     ui: &UiFrameDesc,
     mut fonts: Option<&mut UiFonts>,
     cache: &mut SwashCache,
+    outlines: &mut GlyphOutlines,
     assets: &Assets<Image>,
     images: &mut CpuImages,
 ) -> Result<(), CpuRenderError> {
@@ -51,6 +52,16 @@ pub(crate) fn draw(
                 result = result.and(Err(CpuRenderError::MissingText(area.element)));
                 continue;
             };
+            if let Some(outline) = area.outline {
+                draw_outline(
+                    picture,
+                    fonts.system_mut(),
+                    outlines,
+                    buffer,
+                    area.rect,
+                    outline,
+                );
+            }
             let color = glyph_color(area.color);
             for run in buffer.layout_runs() {
                 for glyph in run.glyphs {
@@ -76,6 +87,40 @@ pub(crate) fn draw(
         }
     }
     result
+}
+
+/// Draws the outlines of all glyphs of a text area, before its letters, so the outline of each
+/// line is under all letters of the area.
+fn draw_outline(
+    picture: &mut Pixmap,
+    system: &mut FontSystem,
+    outlines: &mut GlyphOutlines,
+    buffer: &Buffer,
+    rect: UiRect,
+    outline: AreaOutline,
+) {
+    let c = outline.color;
+    let (rgb, alpha) = ([byte(c.r), byte(c.g), byte(c.b)], byte(c.a) as f32 / 255.0);
+    for run in buffer.layout_runs() {
+        for glyph in run.glyphs {
+            let physical = glyph.physical((rect.x, rect.y + run.line_y), 1.0);
+            let Some(mask) = outlines.mask(system, physical.cache_key, outline.width) else {
+                continue;
+            };
+            let width = mask.width as usize;
+            for (index, &coverage) in mask.data.iter().enumerate() {
+                if coverage > 0 {
+                    ui_pixel::blend(
+                        picture,
+                        physical.x + mask.left + (index % width) as i32,
+                        physical.y - mask.top + (index / width) as i32,
+                        rgb,
+                        coverage as f32 / 255.0 * alpha,
+                    );
+                }
+            }
+        }
+    }
 }
 
 fn draw_shape(picture: &mut Pixmap, shape: &UiShape) {
