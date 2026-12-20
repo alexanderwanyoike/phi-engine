@@ -1,13 +1,15 @@
 use cosmic_text::{CacheKey, SwashCache};
 use phi_render::{GlyphOutlines, OutlineMask};
-use phi_ui::{TextProps, TextSize, UiColor, UiFonts, UiViewport};
+use phi_ui::{FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
-/// The cache key of the first glyph of `text` in the engine font, at a scale of 2.
-fn first_glyph(fonts: &mut UiFonts, text: &str) -> CacheKey {
+const COLOR_FONT: &str = "fonts/ColorGlyph-Regular.ttf";
+
+/// The cache key of the first glyph of `text` in `font`, at a scale of 2.
+fn first_glyph(fonts: &mut UiFonts, font: Option<&str>, text: &str) -> CacheKey {
     let mut buffer = fonts.text_buffer(
         &TextProps {
             content: text.to_owned(),
-            font: None,
+            font: font.map(FontPath::new),
             size: TextSize::Title,
             color: UiColor::hex(0xff_ffff),
         },
@@ -83,7 +85,7 @@ fn ring_widths(fill: &Coverage, outline: &Coverage, line: Vec<(i32, i32)>) -> [u
 #[test]
 fn the_outline_of_an_o_is_a_ring_of_its_width_outside_the_fill() {
     let mut fonts = UiFonts::new();
-    let glyph = first_glyph(&mut fonts, "O");
+    let glyph = first_glyph(&mut fonts, None, "O");
     let image = SwashCache::new()
         .get_image_uncached(fonts.system_mut(), glyph)
         .expect("the fill of O");
@@ -118,4 +120,23 @@ fn the_outline_of_an_o_is_a_ring_of_its_width_outside_the_fill() {
             "the outline is 4 pixels wide outside the fill and inside the counter, not {widths:?}"
         );
     }
+}
+
+#[test]
+fn a_colour_glyph_has_no_outline() {
+    let mut fonts = UiFonts::with_fonts([(
+        COLOR_FONT,
+        include_bytes!("../../phi_ui/tests/fonts/ColorGlyph-Regular.ttf").as_slice(),
+    )])
+    .expect("the colour test font");
+    let mut outlines = GlyphOutlines::new();
+
+    let dot = first_glyph(&mut fonts, Some(COLOR_FONT), "\u{25cf}");
+    assert!(
+        outlines.mask(fonts.system_mut(), dot, 4.0).is_none(),
+        "the colour glyph got an outline"
+    );
+    // The H of the same font has curves and no colour layers.
+    let letter = first_glyph(&mut fonts, Some(COLOR_FONT), "H");
+    assert!(outlines.mask(fonts.system_mut(), letter, 4.0).is_some());
 }

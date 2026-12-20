@@ -25,8 +25,9 @@ def box(width, height):
     return pen.glyph()
 
 
-def write(path, family, glyphs, weight=400, style="Regular"):
-    """A font of `glyphs` (name, character, height) with an OS/2 table of version 1."""
+def write(path, family, glyphs, weight=400, style="Regular", colors=None):
+    """A font of `glyphs` (name, character, height) with an OS/2 table of version 1. `colors`
+    gives COLR layers, a glyph name and its colour, for each glyph that has them."""
     names = [".notdef"] + [name for name, _, _ in glyphs]
     builder = FontBuilder(1000, isTTF=True)
     builder.font.recalcTimestamp = False
@@ -52,6 +53,11 @@ def write(path, family, glyphs, weight=400, style="Regular"):
     italic = {"fsSelection": 1} if style == "Italic" else {}
     builder.setupOS2(version=1, usWeightClass=weight, **italic, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
     builder.setupPost()
+    if colors:
+        builder.setupCPAL([[color for _, color in colors.values()]])
+        builder.setupCOLR(
+            {name: [(layer, index)] for index, (name, (layer, _)) in enumerate(colors.items())}
+        )
     builder.save(FOLDER / path)
 
 
@@ -65,3 +71,10 @@ write("FallbackBold-Bold.ttf", "Fallback Bold", zhe, weight=700, style="Bold")
 # The first family of the Linux fallback of cosmic-text, with a Greek letter that Hanken Grotesk
 # also has. It is italic, so it is a nearer match than Hanken Grotesk for an italic text.
 write("NotoSans-Italic.ttf", "Noto Sans", [("H", "H", 640), ("alpha", "\u03b1", 450)], style="Italic")
+# A colour glyph has COLR layers in place of curves to stroke, so it gets no outline.
+write(
+    "ColorGlyph-Regular.ttf",
+    "Color Glyph",
+    [("H", "H", 640), ("dot", "\u25cf", 640)],
+    colors={"dot": ("H", (1.0, 0.2, 0.2, 1.0))},
+)
