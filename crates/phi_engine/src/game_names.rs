@@ -38,6 +38,7 @@ pub struct GameNames {
     emitters: BTreeMap<String, BTreeSet<String>>,
     /// The kind of each material: `mesh`, `screen` or `sky`.
     materials: BTreeMap<String, String>,
+    /// The `.ktx2` sky light cube files.
     cube_maps: BTreeSet<String>,
 }
 
