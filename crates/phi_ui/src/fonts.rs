@@ -94,23 +94,30 @@ impl UiFonts {
 
     /// The engine faces and then the project faces, in the order of phi.toml.
     pub fn listed_faces(&self) -> Vec<ListedFace> {
+        let mut faces = Self::engine_faces();
+        faces.extend(self.faces.iter().map(ListedFace::from));
+        faces
+    }
+
+    /// The faces of Hanken Grotesk, which each `UiFonts` has.
+    pub fn engine_faces() -> Vec<ListedFace> {
         let bundled = bundled_fonts();
-        let engine = bundled.faces().map(|face| {
-            let (cap_height, _) = bundled
-                .with_face_data(face.id, face_metrics)
-                .flatten()
-                .expect(BUNDLED);
-            ListedFace {
-                path: None,
-                family: family_of(face),
-                weight: face.weight.0,
-                style: face.style.into(),
-                stretch: face.stretch.to_number(),
-                cap_height,
-            }
-        });
-        engine
-            .chain(self.faces.iter().map(ListedFace::from))
+        bundled
+            .faces()
+            .map(|face| {
+                let (cap_height, _) = bundled
+                    .with_face_data(face.id, face_metrics)
+                    .flatten()
+                    .expect(BUNDLED);
+                ListedFace {
+                    path: None,
+                    family: family_of(face),
+                    weight: face.weight.0,
+                    style: face.style.into(),
+                    stretch: face.stretch.to_number(),
+                    cap_height,
+                }
+            })
             .collect()
     }
 

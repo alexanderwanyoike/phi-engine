@@ -7,7 +7,6 @@ use crate::RpcErrorObject;
 pub(crate) fn fonts(world: &World) -> Result<Value, RpcErrorObject> {
     let faces = world
         .get_resource::<UiFonts>()
-        .map(UiFonts::listed_faces)
-        .unwrap_or_default();
+        .map_or_else(UiFonts::engine_faces, UiFonts::listed_faces);
     Ok(json!({ "faces": faces }))
 }
