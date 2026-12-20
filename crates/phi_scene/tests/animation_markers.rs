@@ -11,7 +11,7 @@ use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, World};
 use phi_scene::{
     descendants, spawn_prefab, AnimatorMarkers, GltfLoader, MarkerFile, Model, ModelPath,
-    PrefabDocument, PrefabInstanceNode, PrefabLibrary,
+    PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -129,4 +129,24 @@ fn a_prefab_with_markers_gives_the_model_root_its_markers_and_their_source() {
     let source = markers.source().unwrap();
     assert_eq!(source.file, MarkerFile::Prefab(PREFAB.to_owned()));
     assert_eq!(source.node, "root.children[0]");
+}
+
+#[test]
+fn an_animator_field_below_version_23_is_a_version_error() {
+    let scene = serde_json::from_value::<SceneDocument>(json!({
+        "version": 22,
+        "entities": [{ "name": "Arena", "children": [{ "model": HARROW, "animator": {} }] }]
+    }))
+    .unwrap_err();
+    assert_eq!(
+        scene.to_string(),
+        "entities[0].children[0].animator: animator needs scene version 23"
+    );
+    let mut prefab = harrow_prefab(&json!({}));
+    prefab["version"] = json!(22);
+    let prefab = serde_json::from_value::<PrefabDocument>(prefab).unwrap_err();
+    assert_eq!(
+        prefab.to_string(),
+        "root.children[0].animator: animator needs prefab version 23"
+    );
 }
