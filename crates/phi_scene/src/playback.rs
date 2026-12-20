@@ -78,8 +78,8 @@ impl Playback {
     /// of the next step for a render pose.
     pub fn try_fade_shares<'a, T, E>(
         &'a self,
-        fraction: Option<f32>,
         lookup: impl Fn(&'a PlayingClip) -> Option<T>,
+        fraction: Option<f32>,
         mut each: impl FnMut(Option<(&'a PlayingClip, T)>, f32) -> Result<(), E>,
     ) -> Result<f32, E> {
         let mut remaining = 1.0;
@@ -103,7 +103,7 @@ impl Playback {
         lookup: impl Fn(&'a PlayingClip) -> Option<T>,
         fraction: Option<f32>,
     ) -> f32 {
-        let Ok(weight) = self.try_fade_shares(fraction, lookup, |_, _| Ok::<_, Infallible>(()));
+        let Ok(weight) = self.try_fade_shares(lookup, fraction, |_, _| Ok::<_, Infallible>(()));
         weight
     }
 

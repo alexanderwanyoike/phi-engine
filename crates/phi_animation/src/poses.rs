@@ -89,7 +89,7 @@ fn sample_playback<'a>(
         return Ok(Some(below));
     };
     let mut blend = PoseBlend::default();
-    let remaining = playback.try_fade_shares(fraction, &lookup, |clip, share| {
+    let remaining = playback.try_fade_shares(&lookup, fraction, |clip, share| {
         let fade_weight = share * weight;
         if fade_weight <= 0.0 {
             return Ok(());
