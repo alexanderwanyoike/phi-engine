@@ -2,9 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::SizeToken;
 
-/// The largest letter height. It keeps glyph images in the glyph atlas: the WebGL2 limits of wgpu
-/// give textures of 2048 pixels, and at 4K with text scale 2 a letter height of 160 makes
-/// capitals 640 pixels high, so the largest glyphs of a display font stay below about 1000.
+/// The largest letter height. It keeps each glyph image smaller than the atlas: the WebGL2 limits
+/// of wgpu give textures of 2048 pixels, and at 4K with text scale 2 a letter height of 160 makes
+/// capitals 640 pixels high, so one display glyph stays below about 1000 pixels.
 const MAX_LETTER_HEIGHT: f32 = 160.0;
 
 /// The size of a text: a token or the height of a capital letter in UI units, from 18 to 160.
@@ -28,7 +28,8 @@ impl TextSize {
         }
     }
 
-    /// Large text in WCAG terms: a letter height of 24.3 UI units (`heading`) or more.
+    /// Large text: a letter height from 24.3 UI units (`heading`). It is stricter than WCAG,
+    /// which measures the font size and not the cap height.
     pub fn is_large(self) -> bool {
         self.letter_height() >= SizeToken::Heading.letter_height()
     }
