@@ -56,6 +56,30 @@ fn a_layer_event_gives_the_layer_name_and_the_main_weight_times_the_layer_weight
 }
 
 #[test]
+fn a_crossfade_on_a_layer_gives_the_fade_in_weight_times_the_layer_weight() {
+    let mut rig = Rig::new();
+    let markers = json!({ "markers": { "Aim": { "aim": 0.11 } } });
+    rig.root = spawn_marked(&mut rig.app, RIG, &markers);
+    rig.set_layer(rig.layer("upper", &["Spine"], Some(0.5)))
+        .unwrap();
+    play(&mut rig, "Bend", Some("upper"));
+    rig.app.step_frames(6, DT);
+    rig.play(PlayAnimationArgs {
+        crossfade: 0.5,
+        speed: 1.0,
+        time: None,
+        ..rig.on_layer("Aim", "upper")
+    })
+    .unwrap();
+    rig.app.step_frames(30, DT);
+    let fired = fired(&rig);
+    assert_eq!(fired.len(), 1, "{fired:?}");
+    // The seventh step of the 0.5 second fade passes 0.11 seconds.
+    let weight = 7.0 / 30.0 * 0.5;
+    assert!((fired[0].2 - weight).abs() < 1e-4, "{fired:?}");
+}
+
+#[test]
 fn the_base_fires_before_the_layers_from_the_bottom_to_the_top() {
     let mut rig = marked_rig();
     rig.set_layer(rig.layer("upper", &["Spine"], None)).unwrap();
