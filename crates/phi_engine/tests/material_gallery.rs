@@ -214,3 +214,15 @@ fn the_pan_keys_move_the_2d_camera() {
     let end = app.world.get_resource::<Camera2D>().unwrap().position.x;
     assert!(end - start > 1.0, "the camera moved from {start} to {end}");
 }
+
+#[test]
+fn the_sky_key_turns_the_aurora_violet_with_environment_set() {
+    let mut app = start();
+
+    hold(&mut app, KeyCode::C, 1);
+    app.step_frames(5, 1.0 / 60.0);
+
+    let rgba = level_render::render(&mut app, RenderLevel::Standard, WIDTH, HEIGHT);
+    let [r, g, b] = pixel(&rgba, 0.2, 0.17);
+    assert!(r > g && b > g, "the aurora is {:?}", [r, g, b]);
+}
