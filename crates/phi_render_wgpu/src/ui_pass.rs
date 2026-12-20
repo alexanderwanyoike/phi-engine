@@ -194,4 +194,33 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_target_format_with_no_pipelines_is_an_error() {
+        let (device, queue) = device();
+        let mut pass = ui_pass(&device, &queue, wgpu::TextureFormat::Rgba16Float);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers = vec![rect_layer(1, 0.0, UiColor::hex(0xff0000))];
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let texture = target_texture(&device, format);
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let target = UiTarget {
+            view: &view,
+            size: (WIDTH, HEIGHT),
+            format,
+        };
+        let drawn = pass.render(
+            &device,
+            &queue,
+            &mut encoder,
+            &UiDrawSet::all(&ui),
+            None,
+            target,
+        );
+        assert!(
+            matches!(drawn, Err(UiTextError::NoPipelines(missing)) if missing == format),
+            "{drawn:?}"
+        );
+    }
 }
