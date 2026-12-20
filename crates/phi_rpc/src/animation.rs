@@ -1,7 +1,8 @@
 use phi_core::{Entity, World};
 use phi_scene::{
-    animator_state, apply_scene_command, propagate_transforms, AnimationError, PlayAnimationArgs,
-    SceneCommand, SceneCommandResult, SceneError, SetAnimationLayerArgs, StopAnimationArgs,
+    animator_state, apply_scene_command, propagate_transforms, AnimationError, ModelPath,
+    PlayAnimationArgs, SceneCommand, SceneCommandResult, SceneError, SetAnimationLayerArgs,
+    StopAnimationArgs,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -16,25 +17,36 @@ struct StateArgs {
 pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: PlayAnimationArgs =
         serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
-    #[cfg(not(target_arch = "wasm32"))]
-    if let Some(source) = &args.from {
-        use phi_scene::Animator;
-        let entity = Entity::from_u64(args.id);
-        if !world.is_alive(entity) {
-            return Err(RpcErrorObject::server_error(SceneError::EntityNotFound(
-                args.id,
-            )));
-        }
-        if world.get_component::<Animator>(entity).is_none() {
-            return Err(RpcErrorObject::server_error(AnimationError::NoAnimator(
-                args.id,
-            )));
-        }
-        crate::scene_assets::wait_for_animation_source(world, source)
-            .map_err(RpcErrorObject::server_error)?;
-    }
+    wait_for_clip_file(world, args.id, args.from.as_ref())?;
     let exact_pose = args.time.map(|_| Entity::from_u64(args.id));
     animator_command(world, SceneCommand::PlayAnimation(args), exact_pose)
+}
+
+/// A clip of another file waits for that file, as a scene load does.
+#[cfg(not(target_arch = "wasm32"))]
+fn wait_for_clip_file(
+    world: &mut World,
+    id: u64,
+    from: Option<&ModelPath>,
+) -> Result<(), RpcErrorObject> {
+    let Some(source) = from else {
+        return Ok(());
+    };
+    let entity = Entity::from_u64(id);
+    if !world.is_alive(entity) {
+        return Err(RpcErrorObject::server_error(SceneError::EntityNotFound(id)));
+    }
+    if world.get_component::<phi_scene::Animator>(entity).is_none() {
+        return Err(RpcErrorObject::server_error(AnimationError::NoAnimator(id)));
+    }
+    crate::scene_assets::wait_for_animation_source(world, source)
+        .map_err(RpcErrorObject::server_error)
+}
+
+/// A browser cannot block for a load, so the command gives its error for a file that is not ready.
+#[cfg(target_arch = "wasm32")]
+fn wait_for_clip_file(_: &mut World, _: u64, _: Option<&ModelPath>) -> Result<(), RpcErrorObject> {
+    Ok(())
 }
 
 pub(crate) fn set_layer(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
