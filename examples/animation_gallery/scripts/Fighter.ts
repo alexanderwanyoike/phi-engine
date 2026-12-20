@@ -15,7 +15,7 @@ const HitSparks = Particles.of('assets/effects/hit-sparks.vfx');
 export class Fighter extends Component {
   public flashSeconds = 0.12;
 
-  public flashIntensity = 14;
+  public flashIntensity = 8;
 
   public sparks = 24;
 
