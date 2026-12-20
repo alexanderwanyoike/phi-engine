@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use phi_engine::ui::BUNDLED_FONT_LICENSE;
@@ -35,10 +36,39 @@ pub fn write_project_files(
         let bytes = project.read_asset(project_dir, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
-    out.write(
-        &format!("{GAME_FOLDER}/fonts/OFL.txt"),
-        BUNDLED_FONT_LICENSE,
-    )
+    for path in licence_paths(project.fonts.keys()) {
+        match std::fs::read(project_dir.join(&path)) {
+            Ok(bytes) => out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(source) => {
+                return Err(WebBuildError::Io {
+                    path: project_dir.join(path),
+                    source,
+                })
+            }
+        }
+    }
+    // The engine folder, so the licence of the engine fonts cannot have the path of a game file.
+    out.write("engine/fonts/HankenGrotesk-OFL.txt", BUNDLED_FONT_LICENSE)
+}
+
+/// The licence files that can be next to the fonts: `<family>-OFL.txt` and
+/// `<family>-LICENSE.txt`, where the family is the file name up to the first `-`. The faces of
+/// one family share the files, and two families in one folder each have their own.
+fn licence_paths<'a>(fonts: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
+    fonts
+        .flat_map(|font| {
+            let (folder, file) = font.rsplit_once('/').unwrap_or(("", font));
+            let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+            let family = stem.split_once('-').map_or(stem, |(family, _)| family);
+            let prefix = if folder.is_empty() {
+                String::new()
+            } else {
+                format!("{folder}/")
+            };
+            ["OFL", "LICENSE"].map(|kind| format!("{prefix}{family}-{kind}.txt"))
+        })
+        .collect()
 }
 
 #[cfg(test)]
