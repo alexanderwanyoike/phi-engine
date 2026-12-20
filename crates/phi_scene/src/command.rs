@@ -297,6 +297,8 @@ pub enum SceneError {
     Animation(#[from] AnimationError),
     #[error(transparent)]
     Particles(#[from] crate::ParticlesError),
+    #[error("entity {id} is not an instance of prefab {path}")]
+    NotPrefabInstance { id: u64, path: String },
     #[error("the world has no asset store for mesh {0}")]
     MeshAssetStore(String),
     #[error("the world has no asset store for material {0}")]

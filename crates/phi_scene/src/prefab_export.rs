@@ -2,9 +2,30 @@ use phi_core::{Entity, World};
 
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{
-    descendants, AnimatorMarkers, MarkerFile, ModelInstanceNode, PrefabDocument, ProjectPath,
-    SceneNode,
+    descendants, AnimatorMarkers, MarkerFile, ModelInstanceNode, PrefabDocument, PrefabInstance,
+    ProjectPath, SceneError, SceneNode,
 };
+
+/// Gives the root entity of instance `id` of the prefab at `path`.
+///
+/// # Errors
+///
+/// Gives [`SceneError::NotPrefabInstance`] if `id` is not the live root of such an instance.
+pub fn prefab_instance(world: &World, path: &ProjectPath, id: u64) -> Result<Entity, SceneError> {
+    let entity = Entity::from_u64(id);
+    let is_instance = world.is_alive(entity)
+        && world
+            .get_component::<PrefabInstance>(entity)
+            .is_some_and(|instance| instance.path == path.as_str());
+    if is_instance {
+        Ok(entity)
+    } else {
+        Err(SceneError::NotPrefabInstance {
+            id,
+            path: path.as_str().to_owned(),
+        })
+    }
+}
 
 impl PrefabDocument {
     /// Gives this prefab file of `path` with the live markers of the model members of
