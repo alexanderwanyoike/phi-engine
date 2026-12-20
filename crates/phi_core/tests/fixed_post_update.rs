@@ -20,7 +20,7 @@ fn app() -> App {
 }
 
 #[test]
-fn fixed_stages_run_in_pairs_before_update() {
+fn fixed_stages_run_in_order_before_update() {
     let mut app = app();
     app.tick(0.15625);
     app.tick(0.0);
