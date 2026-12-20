@@ -10,16 +10,20 @@ const TEXTURE_SIZE: u32 = 256;
 
 /// The cells of the torus around the ring and around the tube.
 #[derive(Clone, Copy)]
-struct Cells {
-    ring: u32,
-    tube: u32,
+pub struct Cells {
+    pub ring: u32,
+    pub tube: u32,
 }
 
-/// The density of a Meshy export.
-const MESHY_CELLS: Cells = Cells {
-    ring: 150,
-    tube: 100,
-};
+impl Default for Cells {
+    /// The density of a Meshy export.
+    fn default() -> Self {
+        Self {
+            ring: 150,
+            tube: 100,
+        }
+    }
+}
 
 struct Vertex {
     position: [f32; 3],
@@ -75,11 +79,7 @@ fn view(binary: &mut Vec<u8>, bytes: impl IntoIterator<Item = u8>) -> Value {
     json!({"buffer": 0, "byteOffset": offset, "byteLength": binary.len() - offset})
 }
 
-pub fn glb() -> Vec<u8> {
-    glb_of(MESHY_CELLS)
-}
-
-fn glb_of(cells: Cells) -> Vec<u8> {
+pub fn glb(cells: Cells) -> Vec<u8> {
     let vertices = geometry(cells);
     let count = vertices.len() as u32;
     let mut binary = Vec::new();

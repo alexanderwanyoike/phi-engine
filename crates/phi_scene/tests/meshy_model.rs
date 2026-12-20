@@ -8,7 +8,7 @@ const FILE: &str = "assets/models/meshy.glb";
 
 #[test]
 fn the_meshy_fixture_loads_its_mesh_tangents_and_four_textures() {
-    let source = meshy_fixture::glb();
+    let source = meshy_fixture::glb(meshy_fixture::Cells::default());
     let parsed = gltf::Gltf::from_slice(&source).unwrap();
     let primitive = parsed.meshes().next().unwrap().primitives().next().unwrap();
     assert!(primitive.get(&gltf::Semantic::Tangents).is_none());

@@ -30,7 +30,7 @@ fn write_meshy_model() {
         let path = folder().join("assets/models/meshy.glb");
         if !path.exists() {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, meshy_fixture::glb()).unwrap();
+            std::fs::write(&path, meshy_fixture::glb(meshy_fixture::Cells::default())).unwrap();
         }
     });
 }
