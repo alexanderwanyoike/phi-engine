@@ -20,6 +20,7 @@ mod bundle_style;
 mod command_error;
 mod command_payload;
 mod commonjs_shim;
+mod entity_write;
 mod image_sizes;
 mod mesh_wire;
 #[cfg(target_arch = "wasm32")]

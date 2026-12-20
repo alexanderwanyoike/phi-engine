@@ -20,6 +20,7 @@ mod clip_plane;
 mod collider_command;
 mod command;
 mod components;
+mod components_command;
 mod cube_map;
 mod cube_map_loader;
 mod cube_map_path;
@@ -292,7 +293,8 @@ pub use world_transform::{
     GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
 };
 
-pub use mesh_command::{MeshLinks, SetMesh3DArgs};
+pub use components_command::{ComponentFile, SetComponentsArgs};
+pub use mesh_command::MeshLinks;
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};
