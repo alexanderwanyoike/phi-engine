@@ -40,6 +40,7 @@ import {
   type SpawnCommand,
   type TreeCommand,
 } from './StepInputWire';
+import { MarkerCallbacks } from './MarkerCallbacks';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
@@ -69,6 +70,8 @@ export class RuntimeWorld implements EntityWorld {
   private readonly destroying = new Set<RuntimeEntity>();
 
   staleTree = false;
+
+  readonly markers = new MarkerCallbacks();
 
   #caller: Component | null = null;
 

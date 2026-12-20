@@ -319,7 +319,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   [internal.syncAnimator](state: AnimatorWire, bus: AnimationBus): void {
     if (this.animator) this.animator[internal.updateAnimator](state);
-    else this.animator = Animator[internal.createAnimator](this, state, bus);
+    else this.animator = Animator[internal.createAnimator](this, state, bus, this.world);
   }
 
   [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {

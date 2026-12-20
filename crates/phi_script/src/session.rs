@@ -29,6 +29,7 @@ use crate::wire_animation::AnimatorTargets;
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_main_views::WireMainViews;
+use crate::wire_marker_event::read_marker_events;
 use crate::wire_particles::{read_particles_updates, AcceptedParticles};
 use crate::wire_physics_event::read_physics_events;
 use crate::wire_viewport::WireViewport;
@@ -333,6 +334,11 @@ impl ScriptSession {
                 body_poses,
                 physics_events: if phase == ScriptPhase::Physics {
                     read_physics_events(world, &self.world_to_js)
+                } else {
+                    Vec::new()
+                },
+                marker_events: if phase == ScriptPhase::Markers {
+                    read_marker_events(world, &self.world_to_js)
                 } else {
                     Vec::new()
                 },

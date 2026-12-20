@@ -10,6 +10,7 @@ import {
   layerBones,
   updateAnimator,
 } from '../runtime/internal';
+import type { EntityWorld } from '../runtime/EntityWorld';
 import type { AnimationBus } from './AnimationBus';
 import type { AnimatorKey } from './AnimatorKey';
 import { AnimatorLayer } from './AnimatorLayer';
@@ -17,11 +18,15 @@ import type { ClipName } from './ClipName';
 import type { LayerBones } from './LayerBones';
 import type { LayerHost } from './LayerHost';
 import type { LayerOptions } from './LayerOptions';
+import type { MarkerEvent } from './MarkerEvent';
 import type { PlayOptions } from './PlayOptions';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
 import { readLayers } from './readLayers';
 
 type ClipFile = [ModelPath, null][number];
+
+/** The runtime world that keeps the marker callbacks and knows the running component. */
+type MarkerHost = Pick<EntityWorld, 'caller' | 'markers'>;
 
 function sameBones(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((bone, index) => bone === b[index]);
@@ -43,6 +48,7 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
     private readonly owner: Entity,
     state: AnimatorWire,
     private readonly bus: AnimationBus,
+    private readonly markerHost: MarkerHost,
   ) {
     this.#state = state;
     this.#targets = state.targets ?? [];
@@ -66,8 +72,13 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   }
 
   /** @hidden */
-  static [createAnimator](owner: Entity, state: AnimatorWire, bus: AnimationBus): Animator {
-    return new Animator(owner, state, bus);
+  static [createAnimator](
+    owner: Entity,
+    state: AnimatorWire,
+    bus: AnimationBus,
+    markerHost: MarkerHost,
+  ): Animator {
+    return new Animator(owner, state, bus, markerHost);
   }
 
   /** @hidden */
@@ -203,6 +214,21 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
         ? layers.map((layer) => (layer.name === state.name ? state : layer))
         : [...layers, state],
     };
+  }
+
+  /**
+   * Calls the callback each time the clock of a playing main clip passes the marker. The calling
+   * component owns the callback, and a new call of the same component and name replaces it.
+   */
+  onMarker(name: string, callback: (marker: MarkerEvent<L>) => void): void {
+    const owner = this.markerHost.caller;
+    if (!owner) {
+      throw new Error('Animator.onMarker needs a component. Call it in onStart() of a component.');
+    }
+    // The layer of an event is a declared layer, so the event has the type of the declarations.
+    this.markerHost.markers.add(this.owner.id, name, owner, (marker) =>
+      callback(marker as MarkerEvent<L>),
+    );
   }
 
   /** Plays a clip from the model file and applies the options. */

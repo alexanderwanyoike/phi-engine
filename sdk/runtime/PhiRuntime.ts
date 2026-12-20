@@ -427,6 +427,10 @@ export class PhiRuntime {
 
     if (payload.phase === 'physics') {
       this.dispatchPhysicsEvents(payload.physics_events ?? [], active);
+    } else if (payload.phase === 'markers') {
+      this.world.markers.dispatch(payload.marker_events ?? [], (owner, run) =>
+        this.world.callHook(owner, run),
+      );
     } else {
       for (const [entity, components] of active) {
         for (const comp of components) {

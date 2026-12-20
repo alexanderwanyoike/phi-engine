@@ -1,6 +1,7 @@
 import type { SceneAccessor } from '../scene/SceneAccessor';
 import type { RuntimeEntity } from './RuntimeEntity';
 import type { Component, ComponentConstructor } from '../scene/Component';
+import type { MarkerCallbacks } from './MarkerCallbacks';
 import {
   componentAttached,
   componentName,
@@ -15,6 +16,9 @@ export interface EntityWorld extends SceneAccessor {
   [componentName](type: ComponentConstructor): string;
   destroy(entity: RuntimeEntity): void;
   callHook<T>(component: Component, run: () => T): T;
+  /** The component whose hook runs now, or null outside a hook. */
+  readonly caller: Component | null;
+  readonly markers: MarkerCallbacks;
   [queueEntityParent](
     entity: RuntimeEntity,
     parent: RuntimeEntity | null,

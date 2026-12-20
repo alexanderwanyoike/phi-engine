@@ -22,6 +22,18 @@ export interface AnimatorWire extends ClipWire {
   layers?: readonly AnimationLayerWire[];
 }
 
+/** A marker that a clock passed in the last fixed step. */
+export interface MarkerEventWire {
+  /** The animator entity. */
+  id: number;
+  name: string;
+  clip: string;
+  clip_file: string;
+  layer: string | null;
+  time: number;
+  weight: number;
+}
+
 export interface AnimatorUpdateWire {
   id: number;
   animator: AnimatorWire;

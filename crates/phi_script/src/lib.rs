@@ -57,6 +57,7 @@ mod wire_animation;
 mod wire_body_pose;
 mod wire_interpolated_pose;
 mod wire_main_views;
+mod wire_marker_event;
 mod wire_particles;
 mod wire_physics_data;
 mod wire_physics_event;
@@ -344,6 +345,20 @@ impl Plugin for ScriptPlugin {
                 return;
             };
             rt.step_phase(world, ScriptPhase::Physics);
+            world.insert_resource(rt);
+        });
+
+        app.add_system(Stage::FixedLast, |world| {
+            if !world
+                .get_resource::<phi_scene::MarkerEvents>()
+                .is_some_and(|events| !events.0.is_empty())
+            {
+                return;
+            }
+            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+                return;
+            };
+            rt.step_phase(world, ScriptPhase::Markers);
             world.insert_resource(rt);
         });
 
