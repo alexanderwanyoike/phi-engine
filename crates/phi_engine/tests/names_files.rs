@@ -7,8 +7,9 @@ use phi_engine::{check_names_file, NamesFileState};
 
 /// The fixtures that the tests load in place or that `yarn test:web:build` builds. A load writes a
 /// stale or missing names file, and a web build refuses one, so each one commits a current file.
-/// The animation and layers fixtures are not here, because their names need a model that a
-/// build script makes. Their build scripts and `layer_fixture.rs` check their files.
+/// The animation, layers and markers fixtures are not here, because their names need a model that
+/// a build script makes. Their build scripts, `layer_fixture.rs` and `marker_fixture.rs` check
+/// their files.
 const FIXTURES: [&str; 13] = [
     "crates/phi_engine/tests/fixtures/scene_change",
     "crates/phi_cli/tests/fixtures/screenshot_ok",
