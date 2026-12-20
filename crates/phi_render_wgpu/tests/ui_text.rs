@@ -180,6 +180,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
         layers: vec![DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: ElementId(99),

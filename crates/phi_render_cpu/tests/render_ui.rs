@@ -27,6 +27,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: vec![],
             texts: vec![
                 UiTextArea {
@@ -42,6 +43,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         DrawLayer {
             layer: ElementId(3),
             order: 1,
+            bloom: false,
             graphics: vec![UiShape {
                 kind: ShapeKind::Rect,
                 rect: UiRect::new(4.0, 4.0, 16.0, 16.0),

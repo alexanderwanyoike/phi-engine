@@ -263,6 +263,7 @@ mod tests {
             .map(|index| DrawLayer {
                 layer: ElementId(index as u32),
                 order: index,
+                bloom: false,
                 graphics: Vec::new(),
                 texts: Vec::new(),
             })
@@ -314,6 +315,7 @@ mod tests {
         ui.draw_list.layers.push(DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: label,

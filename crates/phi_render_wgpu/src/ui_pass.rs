@@ -120,6 +120,7 @@ mod tests {
         DrawLayer {
             layer: ElementId(id),
             order: id as i32,
+            bloom: false,
             graphics: vec![UiGraphic::Shape(UiShape {
                 kind: ShapeKind::Rect,
                 rect: UiRect::new(x, 0.0, 8.0, HEIGHT as f32),

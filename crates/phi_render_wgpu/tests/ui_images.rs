@@ -82,6 +82,7 @@ fn frame_with_file_color(file_color: [u8; 4]) -> FrameDesc {
         layers: vec![DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: vec![
                 shape(UiRect::new(0.0, 0.0, 32.0, 32.0), UiColor::hex(0xFF0000)),
                 image(

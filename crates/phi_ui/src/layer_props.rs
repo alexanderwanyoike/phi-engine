@@ -15,6 +15,10 @@ pub struct LayerProps {
     /// A visible modal layer keeps the focus.
     pub modal: bool,
     pub visible: bool,
+    /// The layer draws into the scene before bloom, so its bright pixels glow. It draws under
+    /// all layers without bloom.
+    #[serde(default)]
+    pub bloom: bool,
 }
 
 impl Default for LayerProps {
@@ -25,6 +29,7 @@ impl Default for LayerProps {
             order: 0,
             modal: false,
             visible: true,
+            bloom: false,
         }
     }
 }

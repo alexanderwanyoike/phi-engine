@@ -30,6 +30,7 @@ impl UiDrawList {
                 let mut layer = DrawLayer {
                     layer: id,
                     order: props.order,
+                    bloom: props.bloom,
                     graphics: Vec::new(),
                     texts: Vec::new(),
                 };
