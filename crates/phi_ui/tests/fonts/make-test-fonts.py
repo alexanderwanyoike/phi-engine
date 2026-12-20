@@ -1,4 +1,4 @@
-"""Writes the small test fonts that have no cap height in their OS/2 table.
+"""Writes the small test fonts. They have no cap height in their OS/2 table.
 
 Run it with fontTools 4: python3 make-test-fonts.py
 """
@@ -17,7 +17,7 @@ def box(width, height):
     return pen.glyph()
 
 
-def write(path, family, glyphs):
+def write(path, family, glyphs, weight=400):
     """A font of `glyphs` (name, character, height) with an OS/2 table of version 1."""
     names = [".notdef"] + [name for name, _, _ in glyphs]
     builder = FontBuilder(1000, isTTF=True)
@@ -36,10 +36,15 @@ def write(path, family, glyphs):
             "psName": family.replace(" ", "") + "-Regular",
         }
     )
-    builder.setupOS2(version=1, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
+    builder.setupOS2(version=1, usWeightClass=weight, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
     builder.setupPost()
     builder.save(path)
 
 
 write("NoCapHeight-Regular.ttf", "No Cap Height", [("A", "A", 650), ("o", "o", 450)])
 write("CapFromH-Regular.ttf", "Cap From H", [("H", "H", 640), ("o", "o", 450)])
+# Hanken Grotesk has no Cyrillic, so a Zhe comes from one of these fonts.
+zhe = [("H", "H", 640), ("Zhe", "\u0416", 640)]
+write("FallbackOne-Regular.ttf", "Fallback One", zhe)
+write("FallbackTwo-Regular.ttf", "Fallback Two", zhe)
+write("FallbackBold-Bold.ttf", "Fallback Bold", zhe, weight=700)

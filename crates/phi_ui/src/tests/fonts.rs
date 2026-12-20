@@ -1,7 +1,9 @@
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 
 use crate::fonts::REGULAR;
-use crate::{FaceStyle, FontPath, TextSize, UiFonts, UiViewport};
+use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping};
+
+use crate::{FaceStyle, FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
 /// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
@@ -269,4 +271,72 @@ fn check_accepts_a_project_font_and_names_the_fonts_of_the_project_for_another_p
             "phi.toml has no font fonts/Exo2-Regular.ttf. Its [ui] fonts list is empty. {restart}"
         )
     );
+}
+
+const FALLBACK_ONE: &[u8] = include_bytes!("../../tests/fonts/FallbackOne-Regular.ttf");
+const FALLBACK_TWO: &[u8] = include_bytes!("../../tests/fonts/FallbackTwo-Regular.ttf");
+const FALLBACK_BOLD: &[u8] = include_bytes!("../../tests/fonts/FallbackBold-Bold.ttf");
+
+/// The family of the face that draws each glyph of a body text in these fonts.
+fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
+    let mut fonts = UiFonts::with_fonts(fonts.iter().copied()).expect("the fonts load");
+    let text = TextProps {
+        content: content.to_owned(),
+        size: TextSize::Body,
+        color: UiColor::hex(0xffffff),
+    };
+    let mut buffer = fonts.text_buffer(&text, &UiViewport::default());
+    let system = fonts.system_mut();
+    buffer.shape_until_scroll(system, false);
+    let ids: Vec<_> = buffer
+        .layout_runs()
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
+        .collect();
+    ids.into_iter()
+        .map(|id| system.db().face(id).unwrap().families[0].0.clone())
+        .collect()
+}
+
+#[test]
+fn a_letter_that_the_engine_font_does_not_have_comes_from_the_project_face_of_the_nearest_weight() {
+    let fonts = [
+        ("fonts/FallbackBold-Bold.ttf", FALLBACK_BOLD),
+        ("fonts/FallbackOne-Regular.ttf", FALLBACK_ONE),
+    ];
+    assert_eq!(
+        drawn_families(&fonts, "H\u{416}"),
+        ["Hanken Grotesk", "Fallback One"]
+    );
+}
+
+#[test]
+fn of_two_project_faces_with_the_same_weight_the_first_in_phi_toml_gives_a_missing_letter() {
+    let one = ("fonts/FallbackOne-Regular.ttf", FALLBACK_ONE);
+    let two = ("fonts/FallbackTwo-Regular.ttf", FALLBACK_TWO);
+    assert_eq!(drawn_families(&[one, two], "\u{416}"), ["Fallback One"]);
+    assert_eq!(drawn_families(&[two, one], "\u{416}"), ["Fallback Two"]);
+}
+
+#[test]
+fn a_letter_that_a_project_face_does_not_have_comes_from_the_engine_font_first() {
+    let mut fonts = UiFonts::with_fonts([
+        ("fonts/Exo2-Regular.ttf", EXO_2),
+        ("fonts/FallbackOne-Regular.ttf", FALLBACK_ONE),
+    ])
+    .expect("the fonts load");
+    let system = fonts.system_mut();
+    let mut buffer = Buffer::new(system, Metrics::new(20.0, 24.0));
+    let exo = Attrs::new().family(Family::Name("Exo 2"));
+    // Exo 2 has no Greek, and Hanken Grotesk has it.
+    buffer.set_text("A\u{3b1}", &exo, Shaping::Advanced, None);
+    buffer.shape_until_scroll(system, false);
+    let ids: Vec<_> = buffer
+        .layout_runs()
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
+        .collect();
+    let families: Vec<_> = ids
+        .into_iter()
+        .map(|id| system.db().face(id).unwrap().families[0].0.clone())
+        .collect();
+    assert_eq!(families, ["Exo 2", "Hanken Grotesk"]);
 }
