@@ -5,6 +5,7 @@ import { Chainer } from './chainer';
 import { Combo } from './combo';
 import { Killer } from './killer';
 import { LateListener } from './late-listener';
+import { LayeredStriker } from './layered';
 import { Leaver } from './leaver';
 import { Mistakes } from './mistakes';
 import { Replacer } from './replacer';
@@ -17,6 +18,7 @@ registerComponents({
   Combo,
   Killer,
   LateListener,
+  LayeredStriker,
   Leaver,
   Mistakes,
   Replacer,

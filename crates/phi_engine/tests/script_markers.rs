@@ -269,3 +269,14 @@ fn a_script_can_listen_for_a_marker_that_an_agent_added() {
     assert_eq!(script_error(&app), None);
     assert_eq!(reports(&app), vec![json!({ "block": 0.5 })]);
 }
+
+#[test]
+fn a_layer_marker_gives_the_layer_name_and_its_weight() {
+    let mut app = start(&["LayeredStriker"], json!({ "contact": 0.26 }));
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        reports(&app),
+        vec![json!({ "layer": "upper", "weight": 1 })]
+    );
+}
