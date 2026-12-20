@@ -336,3 +336,25 @@ fn a_letter_that_a_project_face_does_not_have_comes_from_the_engine_font_first()
         ["Exo 2", "Hanken Grotesk"]
     );
 }
+
+#[test]
+fn the_engine_font_gives_a_missing_letter_before_a_nearer_face_or_a_system_fallback_family() {
+    let noto = include_bytes!("../../tests/fonts/NotoSans-Italic.ttf");
+    let mut fonts = UiFonts::with_fonts([
+        ("fonts/Exo2-Regular.ttf", EXO_2),
+        ("fonts/NotoSans-Italic.ttf", noto),
+    ])
+    .expect("the fonts load");
+    let system = fonts.system_mut();
+    let mut buffer = Buffer::new(system, Metrics::new(20.0, 24.0));
+    // The italic face of the family "Noto Sans" is the nearest face to an italic text, and the
+    // first family of the Linux fallback of cosmic-text.
+    let exo = Attrs::new()
+        .family(Family::Name("Exo 2"))
+        .style(cosmic_text::Style::Italic);
+    buffer.set_text("A\u{3b1}", &exo, Shaping::Advanced, None);
+    assert_eq!(
+        shaped_families(system, &mut buffer),
+        ["Exo 2", "Hanken Grotesk"]
+    );
+}

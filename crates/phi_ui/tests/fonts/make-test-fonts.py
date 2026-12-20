@@ -30,7 +30,9 @@ def write(path, family, glyphs, weight=400, style="Regular"):
     names = [".notdef"] + [name for name, _, _ in glyphs]
     builder = FontBuilder(1000, isTTF=True)
     builder.font.recalcTimestamp = False
-    builder.setupHead(unitsPerEm=1000, created=CREATED, modified=CREATED)
+    builder.setupHead(
+        unitsPerEm=1000, created=CREATED, modified=CREATED, macStyle=2 if style == "Italic" else 0
+    )
     builder.setupGlyphOrder(names)
     builder.setupCharacterMap({ord(char): name for name, char, _ in glyphs})
     outlines = {".notdef": box(500, 700)}
@@ -46,7 +48,9 @@ def write(path, family, glyphs, weight=400, style="Regular"):
             "psName": family.replace(" ", "") + "-" + style,
         }
     )
-    builder.setupOS2(version=1, usWeightClass=weight, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
+    # The italic bits of fsSelection and macStyle.
+    italic = {"fsSelection": 1} if style == "Italic" else {}
+    builder.setupOS2(version=1, usWeightClass=weight, **italic, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
     builder.setupPost()
     builder.save(FOLDER / path)
 
@@ -58,3 +62,6 @@ zhe = [("H", "H", 640), ("Zhe", "\u0416", 640)]
 write("FallbackOne-Regular.ttf", "Fallback One", zhe)
 write("FallbackTwo-Regular.ttf", "Fallback Two", zhe)
 write("FallbackBold-Bold.ttf", "Fallback Bold", zhe, weight=700, style="Bold")
+# The first family of the Linux fallback of cosmic-text, with a Greek letter that Hanken Grotesk
+# also has. It is italic, so it is a nearer match than Hanken Grotesk for an italic text.
+write("NotoSans-Italic.ttf", "Noto Sans", [("H", "H", 640), ("alpha", "\u03b1", 450)], style="Italic")
