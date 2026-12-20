@@ -562,10 +562,11 @@ export class HarrowHooks extends Component {
 
 - The callback gets a frozen `MarkerEvent` with `name`, `clip`, `clipFile`, `layer` (the layer name, or `null` for the base), `time` in seconds and `weight`. `weight` is the clip weight times the layer weight, from 0 to 1, so a script can skip a weak step of a fading clip.
 - The type of `layer` has only the layers of the `Animator.of` key. A layer that `animation.set_layer` or another key adds also gives events, and its name is not in that type.
-- The calling component owns the callback. A second call of the same component and name replaces the callback, so a call in `onFixedUpdate()` adds no new callback in each step. The callback goes when its component is destroyed, or when the model entity leaves the scene.
+- The calling component owns the callback. A second call of the same component and name replaces the callback, so a call in `onFixedUpdate()` adds no new callback in each step. The callback is removed when its component is destroyed, or when the model entity leaves the scene.
 - The callbacks of one step run in the order of the events, and the callbacks of one marker in the order that they were added. A callback whose component a callback destroyed does not run. When a callback destroys the model entity, the other events of that animator do not run. A callback that a callback adds waits for the next step.
 - A callback acts as a trigger hook. `moveAndSlide()` gives its error in a callback, so set a state and move in `onFixedUpdate()`. A `play()` in a callback starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive.
 - Markers that an agent sets with `animation_set_markers` fire from the next fixed step, and the scripts can listen for their names from the next step.
+- A prefab that a script spawns gets its marker names in the next phase. An `onMarker` call in the hook that spawns it gives the "has no marker" error. Call it in `onStart()` of a component of the spawned entity.
 
 These calls give an error at the call: an empty name, a name that the animator has no marker for (with the nearest name or the names of the animator), a call outside a component hook, and a model entity that is not alive.
 
