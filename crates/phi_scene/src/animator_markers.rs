@@ -1,6 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{AnimatorFile, ClipMarkers, ModelPath, ProjectPath};
+use phi_asset::Handle;
+
+use crate::{AnimationClip, AnimatorFile, ClipMarkers, ModelPath, ProjectPath};
 
 /// The markers of one animator, on the model root next to its `Animator`. They stay out of
 /// `Animator` because each play clones the whole `Animator`.
@@ -9,6 +11,10 @@ pub struct AnimatorMarkers {
     /// The key is the clip file and the clip name. The placed model is a clip file too.
     clips: BTreeMap<(ModelPath, String), ClipMarkers>,
     source: Option<MarkerSource>,
+    /// The clip versions that the marker pass gave the "after the end" warning for.
+    warned_after_end: BTreeSet<(Handle<AnimationClip>, u32)>,
+    /// The clips that the marker pass gave the "not in the file" warning for.
+    warned_missing: BTreeSet<(ModelPath, String)>,
 }
 
 /// The file and the JSON path of the placement that gave the markers, for agents.
@@ -46,7 +52,11 @@ impl AnimatorMarkers {
                 }
             }
         }
-        Self { clips, source }
+        Self {
+            clips,
+            source,
+            ..Self::default()
+        }
     }
 
     /// Gives the file form, or `None` if no clip has markers. `model` is the placed model.
@@ -69,5 +79,15 @@ impl AnimatorMarkers {
 
     pub fn source(&self) -> Option<&MarkerSource> {
         self.source.as_ref()
+    }
+
+    /// Gives `true` the first time for each clip version.
+    pub fn warn_after_end(&mut self, clip: Handle<AnimationClip>, version: u32) -> bool {
+        self.warned_after_end.insert((clip, version))
+    }
+
+    /// Gives `true` the first time for each clip.
+    pub fn warn_missing(&mut self, file: &ModelPath, clip: &str) -> bool {
+        self.warned_missing.insert((file.clone(), clip.to_owned()))
     }
 }

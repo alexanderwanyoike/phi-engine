@@ -1,31 +1,57 @@
 use phi_core::{Entity, World};
-use phi_scene::{Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, PlayingClip};
+use phi_scene::{
+    AnimationClip, Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, PlayingClip,
+};
 
-/// Writes the markers that the span of the base main clip of each entity passed. `length` gives
-/// the length of a loaded clip.
+/// Writes the markers that the span of the base main clip of each entity passed. `clip` gives
+/// the length and the version of a loaded clip.
 pub(crate) fn marker_pass(
     world: &mut World,
     mut spans: Vec<(Entity, ClockSpan)>,
-    length: impl Fn(&PlayingClip) -> Option<f32>,
+    clip: impl Fn(&PlayingClip) -> Option<(f32, u32)>,
 ) {
+    let length = |playing: &PlayingClip| clip(playing).map(|(length, _)| length);
     spans.sort_by_key(|(entity, _)| entity.index);
     let mut events = Vec::new();
     for (entity, span) in spans {
-        let (Some(animator), Some(markers)) = (
-            world.get_component::<Animator>(entity),
-            world.get_component::<AnimatorMarkers>(entity),
-        ) else {
+        let Some(animator) = world.get_component::<Animator>(entity) else {
             continue;
         };
-        let Some(main) = animator.base.main.as_ref() else {
+        let Some(main) = animator.base.main.clone() else {
             continue;
         };
-        let (Some(clip_length), Some(clip_markers)) =
-            (length(main), markers.clip(&main.file, &main.name))
-        else {
+        let weight = animator.base.main_weight(length, None);
+        let marked = world
+            .get_component::<AnimatorMarkers>(entity)
+            .is_some_and(|markers| markers.clip(&main.file, &main.name).is_some());
+        if !marked {
+            continue;
+        }
+        let left = AnimationClip::left_its_file(world, &main.file, &main.name);
+        let Some(markers) = world.get_component_mut::<AnimatorMarkers>(entity) else {
             continue;
         };
-        let weight = animator.base.main_weight(&length, None);
+        let Some(clip_markers) = markers.clip(&main.file, &main.name) else {
+            continue;
+        };
+        if left {
+            if markers.warn_missing(&main.file, &main.name) {
+                tracing::warn!(
+                    "{}: the clip {} is not in the file after the reload. Its markers do not fire.",
+                    main.file,
+                    main.name
+                );
+            }
+            continue;
+        }
+        let Some((clip_length, version)) = clip(&main) else {
+            continue;
+        };
+        let after_end: Vec<_> = clip_markers
+            .iter()
+            .filter(|marker| marker.time > clip_length)
+            .cloned()
+            .collect();
         events.extend(
             clip_markers
                 .passed(span, clip_length)
@@ -39,6 +65,18 @@ pub(crate) fn marker_pass(
                     weight,
                 }),
         );
+        if !after_end.is_empty() && markers.warn_after_end(main.clip, version) {
+            for marker in after_end {
+                tracing::warn!(
+                    "{}: the clip {} is now {clip_length} seconds long. Its marker {} at {} \
+                     seconds is after the end and does not fire.",
+                    main.file,
+                    main.name,
+                    marker.name,
+                    marker.time
+                );
+            }
+        }
     }
     world.insert_resource(MarkerEvents(events));
 }

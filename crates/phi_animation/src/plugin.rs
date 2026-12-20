@@ -46,7 +46,9 @@ fn advance_clips(world: &mut World) {
             }
         }
     }
-    marker_pass(world, spans, length);
+    marker_pass(world, spans, |playing| {
+        Some((length(playing)?, assets.version(playing.clip)?))
+    });
     update_poses(world, None);
     for entity in active {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {
