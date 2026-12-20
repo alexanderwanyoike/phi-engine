@@ -119,8 +119,9 @@ fn a_two_colour_file_lights_the_sides_of_a_sphere_on_full_and_standard() {
 
 #[test]
 fn the_faces_of_a_file_cube_point_as_in_bevy_with_z_turned_for_the_left_handed_cube() {
-    // +Y is green, +Z red and -Z blue. A cube file is left-handed, so the -Z face is in front of
-    // the camera that looks along world -Z at the sphere.
+    // +Y is green, +Z red and -Z blue. A cube file is left-handed, so the -Z face shows world +Z,
+    // behind the camera that looks along world -Z. It lights the side of the sphere that faces
+    // the camera.
     let world = sphere_world([BLACK, BLACK, GREEN, BLACK, RED, BLUE], 1.0);
     for level in LEVELS {
         let pixels = render(level, &world);
