@@ -8,7 +8,7 @@ use super::output_folder::OutputFolder;
 use super::web_build_error::WebBuildError;
 use super::GAME_FOLDER;
 
-/// Writes phi.toml, the scenes, prefabs, fonts and assets of the project, and the font licences.
+/// Writes phi.toml, the scenes, prefabs, fonts and assets of the project, and the font licenses.
 pub fn write_project_files(
     out: &OutputFolder,
     project: &ProjectSources,
@@ -36,8 +36,8 @@ pub fn write_project_files(
         let bytes = project.read_asset(project_dir, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
-    // A licence in the assets folder is also an asset, and the asset loop wrote it.
-    for path in licence_paths(project.fonts.keys())
+    // A license in the assets folder is also an asset, and the asset loop wrote it.
+    for path in license_paths(project.fonts.keys())
         .into_iter()
         .filter(|path| !project.assets.contains(path))
     {
@@ -52,14 +52,14 @@ pub fn write_project_files(
             }
         }
     }
-    // The engine folder, so the licence of the engine fonts cannot have the path of a game file.
+    // The engine folder, so the license of the engine fonts cannot have the path of a game file.
     out.write("engine/fonts/HankenGrotesk-OFL.txt", BUNDLED_FONT_LICENSE)
 }
 
-/// The licence files that can be next to the fonts: `<family>-OFL.txt` and
+/// The license files that can be next to the fonts: `<family>-OFL.txt` and
 /// `<family>-LICENSE.txt`, where the family is the file name up to the first `-`. The faces of
 /// one family share the files, and two families in one folder each have their own.
-fn licence_paths<'a>(fonts: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
+fn license_paths<'a>(fonts: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
     fonts
         .flat_map(|font| {
             let (folder, file) = font.rsplit_once('/').unwrap_or(("", font));
@@ -113,7 +113,7 @@ mod tests {
     }
 
     #[test]
-    fn a_font_and_its_licence_in_the_assets_folder_are_written_once() {
+    fn a_font_and_its_license_in_the_assets_folder_are_written_once() {
         let work = folder("font_in_assets");
         let dir = work.join("project");
         let font = "assets/fonts/Title.ttf";
@@ -122,7 +122,7 @@ mod tests {
             &[font],
             &[
                 (font, "font bytes"),
-                ("assets/fonts/Title-OFL.txt", "licence"),
+                ("assets/fonts/Title-OFL.txt", "license"),
             ],
         );
         let out = OutputFolder::prepare(&work.join("web")).unwrap();
@@ -135,14 +135,14 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(out.root().join("game/assets/fonts/Title-OFL.txt")).unwrap(),
-            "licence"
+            "license"
         );
         fs::remove_dir_all(&work).unwrap();
     }
 
     #[test]
-    fn each_font_family_brings_its_licence_files_and_the_engine_licence_has_its_own_folder() {
-        let work = folder("licences");
+    fn each_font_family_brings_its_license_files_and_the_engine_license_has_its_own_folder() {
+        let work = folder("licenses");
         let dir = work.join("project");
         let fonts = [
             "fonts/Exo2-Regular.ttf",
@@ -156,10 +156,10 @@ mod tests {
                 (fonts[0], "regular"),
                 (fonts[1], "semi-bold"),
                 (fonts[2], "bangers"),
-                ("fonts/Exo2-OFL.txt", "Exo 2 licence"),
-                ("fonts/Bangers-OFL.txt", "Bangers licence"),
+                ("fonts/Exo2-OFL.txt", "Exo 2 license"),
+                ("fonts/Bangers-OFL.txt", "Bangers license"),
                 ("fonts/Bangers-LICENSE.txt", "Bangers terms"),
-                ("fonts/OFL.txt", "a licence of no family"),
+                ("fonts/OFL.txt", "a license of no family"),
             ],
         );
         let out = OutputFolder::prepare(&work.join("web")).unwrap();
@@ -167,13 +167,13 @@ mod tests {
         write_project_files(&out, &sources, &dir).unwrap();
 
         let files = out.files().unwrap();
-        let licences: Vec<&str> = files
+        let licenses: Vec<&str> = files
             .iter()
             .map(String::as_str)
             .filter(|path| path.ends_with(".txt"))
             .collect();
         assert_eq!(
-            licences,
+            licenses,
             [
                 "engine/fonts/HankenGrotesk-OFL.txt",
                 "game/fonts/Bangers-LICENSE.txt",
@@ -187,7 +187,7 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(out.root().join("game/fonts/Exo2-OFL.txt")).unwrap(),
-            "Exo 2 licence"
+            "Exo 2 license"
         );
         fs::remove_dir_all(&work).unwrap();
     }

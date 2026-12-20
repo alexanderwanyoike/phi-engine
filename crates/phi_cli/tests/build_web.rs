@@ -243,7 +243,7 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     );
 
     assert_eq!(
-        fs::read_to_string(out.join("engine/fonts/HankenGrotesk-OFL.txt")).expect("the licence"),
+        fs::read_to_string(out.join("engine/fonts/HankenGrotesk-OFL.txt")).expect("the license"),
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/OFL.txt"))
             .expect("the license of the bundled fonts"),
         "engine/fonts/HankenGrotesk-OFL.txt is not the license of the bundled fonts"
