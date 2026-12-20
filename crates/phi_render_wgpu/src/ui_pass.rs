@@ -109,9 +109,8 @@ mod tests {
         .expect("headless GPU device")
     }
 
-    #[test]
-    fn a_draw_set_of_the_second_of_two_layers_draws_only_its_pixels_into_a_half_float_target() {
-        let (device, queue) = device();
+    /// A pass with the Full shaders and the pipelines of `format`.
+    fn ui_pass(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> UiPass {
         let shaders = EngineShaders::for_level(RenderLevel::Full).expect("the Full shaders");
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -120,18 +119,12 @@ mod tests {
             mapped_at_creation: false,
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
-        let tonemap = TonemapBindings::new(&device, &queue, &uniform, &sampler);
-        let format = wgpu::TextureFormat::Rgba16Float;
-        let mut pass = UiPass::new(&device, &queue, &[format], &shaders, &tonemap);
-        let mut ui = UiFrameDesc::default();
-        ui.draw_list.layers = vec![
-            rect_layer(1, 0.0, UiColor::hex(0xff0000)),
-            rect_layer(2, 8.0, UiColor::hex(0x00ff00)),
-        ];
-        let mut set = UiDrawSet::all(&ui);
-        set.layers.remove(0);
+        let tonemap = TonemapBindings::new(device, queue, &uniform, &sampler);
+        UiPass::new(device, queue, &[format], &shaders, &tonemap)
+    }
 
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+    fn target_texture(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
                 width: WIDTH,
@@ -144,7 +137,23 @@ mod tests {
             format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
-        });
+        })
+    }
+
+    #[test]
+    fn a_draw_set_of_the_second_of_two_layers_draws_only_its_pixels_into_a_half_float_target() {
+        let (device, queue) = device();
+        let format = wgpu::TextureFormat::Rgba16Float;
+        let mut pass = ui_pass(&device, &queue, format);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers = vec![
+            rect_layer(1, 0.0, UiColor::hex(0xff0000)),
+            rect_layer(2, 8.0, UiColor::hex(0x00ff00)),
+        ];
+        let mut set = UiDrawSet::all(&ui);
+        set.layers.remove(0);
+
+        let texture = target_texture(&device, format);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let target = UiTarget {
