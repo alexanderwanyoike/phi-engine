@@ -309,3 +309,22 @@ fn read_prefab_reads_only_a_prefab_file() {
         "'scenes/arena.scn' is not a prefab path. Use a .pfb file in prefabs/"
     );
 }
+
+#[test]
+fn a_member_with_no_markers_left_has_no_animator_field_in_the_export() {
+    let mut agent = Agent::new(&harrow_prefab());
+    let (harrow, body) = agent.spawn(&harrow_prefab());
+    for clip in ["Walk", "Right_Hook"] {
+        agent.call(
+            "animation.set_markers",
+            json!({ "id": body, "clip": clip, "markers": {} }),
+        );
+    }
+    let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
+    let mut expected = harrow_prefab();
+    expected["root"]["children"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("animator");
+    assert_eq!(exported, expected);
+}
