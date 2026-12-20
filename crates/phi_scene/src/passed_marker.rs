@@ -2,14 +2,14 @@ use phi_core::World;
 use serde::Serialize;
 
 use crate::animation_command::animator;
-use crate::{MarkerEvents, SceneError};
+use crate::{MarkerEvents, ModelPath, SceneError};
 
 /// A marker that the last fixed step passed, for agents.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PassedMarker {
     pub name: String,
     pub clip: String,
-    pub from: String,
+    pub from: ModelPath,
     pub layer: Option<String>,
     pub time: f32,
     pub weight: f32,
@@ -32,7 +32,7 @@ pub fn passed_markers(world: &World, id: u64) -> Result<Vec<PassedMarker>, Scene
         .map(|event| PassedMarker {
             name: event.name.to_string(),
             clip: event.clip.clone(),
-            from: event.file.to_string(),
+            from: event.file.clone(),
             layer: event.layer.clone(),
             time: event.time,
             weight: event.weight,
