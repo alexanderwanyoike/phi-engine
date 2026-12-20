@@ -40,6 +40,8 @@ pub struct GameNames {
     materials: BTreeMap<String, String>,
     /// The `.ktx2` sky light cube files.
     cube_maps: BTreeSet<String>,
+    /// The font files of `[ui] fonts`.
+    fonts: BTreeSet<String>,
 }
 
 impl GameNames {
@@ -102,6 +104,7 @@ impl GameNames {
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),
+            fonts: manifest.ui.fonts.iter().cloned().collect(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -194,6 +197,7 @@ impl GameNames {
             .map(|(material, kind)| (material, std::iter::once(kind)));
         push_name_map(&mut text, "materials", materials);
         push_name_union(&mut text, "cubeMaps", &self.cube_maps);
+        push_name_union(&mut text, "fonts", &self.fonts);
         text.push_str(FOOTER);
         text
     }
