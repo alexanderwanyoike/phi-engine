@@ -205,3 +205,20 @@ fn two_font_files_with_the_same_face_are_an_error() {
          400, normal style, normal stretch."
     );
 }
+
+#[test]
+fn a_font_file_with_a_face_of_the_engine_font_is_an_error() {
+    let semi_bold = include_bytes!("../../fonts/HankenGrotesk-SemiBold.ttf");
+    for (path, font, weight) in [
+        ("fonts/HankenGrotesk-Regular.ttf", REGULAR, 400),
+        ("fonts/Hanken-SemiBold.ttf", semi_bold.as_slice(), 600),
+    ] {
+        assert_eq!(
+            font_error(&[(path, font)]),
+            format!(
+                "{path} has the same face as the engine font Hanken Grotesk, weight {weight}, \
+                 normal style. Remove it from [ui] fonts."
+            )
+        );
+    }
+}
