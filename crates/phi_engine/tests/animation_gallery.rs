@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
 use phi_engine::core::App;
+use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::render_cpu::CpuRenderer;
 use phi_engine::scene::MarkerEvents;
 use phi_engine::{LoadedProject, ReplayInput};
 use phi_script::ScriptRuntime;
@@ -109,4 +111,82 @@ fn the_committed_model_is_the_block_character_of_the_fixture() {
         committed == block_character::block_character(),
         "Run `cargo run -p phi_scene --example block_character_fixture -- examples/animation_gallery/{MODEL}`."
     );
+}
+
+/// Steps the scene until the fist passes the contact marker, then two steps more, so the sparks
+/// fly and the flash is on.
+fn step_past_a_contact(app: &mut App, scene: &str) {
+    for _ in 0..STEPS {
+        ReplayInput::default().step_fixed(app).unwrap();
+        let events = app.world.get_resource::<MarkerEvents>().unwrap();
+        if events
+            .0
+            .iter()
+            .any(|event| event.name.as_ref() == "contact")
+        {
+            for _ in 0..2 {
+                ReplayInput::default().step_fixed(app).unwrap();
+            }
+            assert_no_script_error(app, scene);
+            return;
+        }
+    }
+    panic!("{scene}: the fist passes no contact marker");
+}
+
+fn render(app: &mut App, level: RenderLevel) -> Vec<u8> {
+    with_frame(&mut app.world, |frame, fonts| {
+        if level == RenderLevel::Basic {
+            let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
+            renderer.render(frame, fonts).expect("Basic picture");
+            return renderer.rgba().to_vec();
+        }
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
+            .expect("headless renderer");
+        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
+    })
+}
+
+/// The pixels as bright as the hot sparks and the flash. The pale head of the fighter has some
+/// too, so a picture with no contact gives the base count.
+fn hot_pixels(rgba: &[u8]) -> usize {
+    rgba.chunks_exact(4)
+        .filter(|pixel| pixel[0] > 235 && pixel[1] > 200)
+        .count()
+}
+
+/// The fewest more hot pixels in a contact picture than in a picture before the first contact.
+/// The captures show at least 1222 more.
+const MIN_SPARK_PIXELS: usize = 600;
+
+#[test]
+fn each_gallery_scene_shows_the_sparks_of_a_contact_on_each_level() {
+    let levels = [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic];
+    let mut failures = Vec::new();
+    for scene in SCENES {
+        let mut app = start(scene);
+        ReplayInput::default().step_fixed(&mut app).unwrap();
+        let calm = levels.map(|level| hot_pixels(&render(&mut app, level)));
+        step_past_a_contact(&mut app, scene);
+        for (level, calm) in levels.into_iter().zip(calm) {
+            let rgba = render(&mut app, level);
+            let name = format!(
+                "{}-{level:?}",
+                scene.trim_start_matches("scenes/").trim_end_matches(".scn")
+            );
+            if let Ok(folder) = std::env::var("PHI_SCREENSHOT_DIR") {
+                image::RgbaImage::from_raw(WIDTH, HEIGHT, rgba.clone())
+                    .unwrap()
+                    .save(Path::new(&folder).join(format!("{name}.png")))
+                    .unwrap();
+            }
+            let hit = hot_pixels(&rgba);
+            if hit < calm + MIN_SPARK_PIXELS {
+                failures.push(format!(
+                    "{name}: {calm} hot pixels before the contact, {hit} after it"
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
