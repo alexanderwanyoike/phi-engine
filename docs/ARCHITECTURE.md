@@ -48,9 +48,10 @@ Startup (runs once at boot)
 │                  60 Hz), and the netcode if an   │
 │                  app adds NetServerPlugin        │
 │      FixedPostUpdate runs 3D physics, events     │
-│      and advances the animation clips.          │
+│      and advances the animation clips.           │
+│      FixedLast runs last in each fixed step.     │
 │  3. Update:      Scripts, UI events and sampled  │
-│                  render animation poses         │
+│                  render animation poses          │
 │  4. PostUpdate:  End the input frame, the UI     │
 │                  layout and draw list, the world │
 │                  transforms, audio, the          │
@@ -62,9 +63,9 @@ Startup (runs once at boot)
 After the frame, the host draws the FrameDesc: the Full HDR scene or the Standard forward scene, bloom and then the interface. Full applies the tone map after bloom; Standard applies it in the scene pass.
 ```
 
-`App` keeps one system list per stage in a fixed array. The systems of a stage run in the order that the plugins add them. The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, particles, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
+`App` keeps one system list per stage in a fixed array. The systems of a stage run in the order that the plugins add them. Each fixed step runs `FixedUpdate`, `FixedPostUpdate` and then `FixedLast`. A system in `FixedLast` sees all the results of the step, such as the physics and the animation of `FixedPostUpdate`, with no rule about plugin order. The scripts run their `markers` phase there. Bevy has the same stage. See [ADR 0021](adr/0021-fixed-last-stage.md). The project loader adds the plugins in this order: asset store, input, interface, scene, audio, physics, scripts, animation, particles, render. The render plugin is last, so the `FrameDesc` has the changes of all the other systems of the frame.
 
-While `Time::paused` is `Some`, the frame starts no fixed steps and `Time::elapsed` does not increase. If a system pauses the game in `FixedUpdate`, `FixedPostUpdate` still finishes that step. If this is before the step limit, the time for later steps stays in the accumulator until the game resumes. The other frame stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`. `Time::fixed_fraction()` divides the time left by the duration of one fixed step. If a pause leaves one full step or more, the result is 1. After eight fixed steps in one frame, Phi discards the unused whole steps and keeps only the fraction. During slow frames the fixed simulation runs slower than real time and does not catch up later.
+While `Time::paused` is `Some`, the frame starts no fixed steps and `Time::elapsed` does not increase. If a system pauses the game in `FixedUpdate`, `FixedPostUpdate` and `FixedLast` still finish that step. If this is before the step limit, the time for later steps stays in the accumulator until the game resumes. The other frame stages still run, so menus and the interface work while the game is paused. The value of `paused` gives the `PauseReason`. `Time::fixed_fraction()` divides the time left by the duration of one fixed step. If a pause leaves one full step or more, the result is 1. After eight fixed steps in one frame, Phi discards the unused whole steps and keeps only the fraction. During slow frames the fixed simulation runs slower than real time and does not catch up later.
 
 Because `App::tick(dt)` is completely decoupled from OS windowing, the exact same engine runs in four modes:
 1. **Windowed Desktop Game** (`winit` + `wgpu` + QuickJS + `gilrs` + audio)
@@ -193,6 +194,7 @@ The scripts and the scene loader do not use `SceneCommand` for each change:
 * Script protocol 36 adds `entity_updates`. Rust compares the world with a copy of the data that the scripts last had, and sends the transforms, render data and physics data that other tools changed ([ADR 0018](adr/0018-show-tool-changes-to-scripts.md)).
 * Script protocol 37 adds the particles data. Entity data has `particles`, with the effect path, the play state, the tint, the state of each emitter and the error of a refused emitter patch. `particles_updates` sends the particles of the entities that changed since the last step, and `null` when an entity lost its particles. The scripts send `set_particles`, `clear_particles`, `set_particle_emitter` and `burst_particles`, and these go through `SceneCommand`.
 * Script protocol 38 gives `clear` in place of `clear_color` in the main 2D camera data and in the 2D texture camera data. The value is `"sky"` or `{"color": ...}`, as for 3D cameras. Protocol 38 also adds `unlit` to the mesh data of spawn commands, sync commands and entity data.
+* Script protocol 39 adds the `markers` phase. A `FixedLast` system of `ScriptPlugin` runs it when `MarkerEvents` has events. `marker_events` in the step data gives the events of the step, and the animator data gives the sorted marker names of each animator when they change.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
@@ -404,7 +406,7 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 
 ### Test Hooks (`test_hooks`)
 
-The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks` and Basic with hooks at `?basic&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
+The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks`, Basic with hooks at `?backend=basic&hooks` and Full with hooks at `?backend=full&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. An uncaught script error rejects the promise. A recoverable destroy hook error does not. `ReplayInput` can carry `mouse_delta`, two pixel values that count once in both phases. A zero movement is absent from the recording.

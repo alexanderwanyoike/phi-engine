@@ -33,6 +33,7 @@ declare module "phi-engine/game" {
     bones: {
       "assets/models/block.glb": "Block" | "Hips" | "HipsBlock" | "LegLeft" | "LegLeftBlock" | "LegRight" | "LegRightBlock" | "Spine" | "Torso" | "Head" | "HeadBlock" | "ArmLeft" | "ArmLeftBlock" | "ArmRight" | "ArmRightBlock";
     };
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
   }

@@ -33,6 +33,7 @@ declare module "phi-engine/game" {
     bones: {
       "assets/models/strip.glb": "Armature" | "Root" | "Tip" | "Strip";
     };
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
   }

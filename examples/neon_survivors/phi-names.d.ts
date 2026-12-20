@@ -43,6 +43,7 @@ declare module "phi-engine/game" {
       | "assets/effects/hit-burst.vfx";
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: {
       "assets/effects/hit-burst.vfx": "circles" | "diamonds" | "ring";
     };

@@ -24,7 +24,7 @@ for (const { folder, title } of replays) {
         ['build', join(fixture, 'scripts/index.ts'), '--format=iife', '--target=browser'],
         { encoding: 'utf8' },
       );
-      await openTestPage(page, { hooks: true, basic });
+      await openTestPage(page, { hooks: true, backend: basic ? 'basic' : 'standard' });
       await page.addScriptTag({ content: scripts });
       const actual = await page.evaluate(
         async ({ manifest, scene, count }) => {

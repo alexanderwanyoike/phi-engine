@@ -233,6 +233,33 @@ fn a_names_write_error_at_startup_warns_once() {
 }
 
 #[test]
+fn a_bad_scene_file_warns_once_and_keeps_the_last_names_file() {
+    let project = project("bad_scene");
+    let mut app = start(&project);
+    let old = names(&project);
+
+    let scene = project.join("scenes/broken.scn");
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        fs::write(&scene, r#"{ "version": 23, "entities": [{ "model": 3 }] }"#)
+            .expect("a bad scene save");
+        wait_for_warning(&mut app, &warnings);
+        fs::write(project.join("scenes/main.scn"), SCENE).expect("another save");
+        let deadline = Instant::now() + Duration::from_millis(250);
+        while Instant::now() < deadline {
+            app.step_frames(1, FRAME);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(warnings.load(Ordering::Relaxed), 1);
+        assert_eq!(names(&project), old);
+    });
+
+    fs::write(&scene, SCENE).expect("a fixed scene");
+    wait_for_names(&mut app, &project, "scenes/broken.scn");
+}
+
+#[test]
 fn a_broken_phi_toml_keeps_the_old_names_file() {
     let project = project("broken");
     write_names_file(&project).expect("the first names file");

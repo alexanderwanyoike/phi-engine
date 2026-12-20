@@ -316,11 +316,17 @@ fn handle_types(args: &[String]) {
         eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
         std::process::exit(1);
     });
-    let state = if args.check {
+    let report = if args.check {
         check_names_file(&args.project)
     } else {
         write_names_file(&args.project)
     };
+    let state = report.map(|report| {
+        for warning in &report.warnings {
+            eprintln!("warning: {warning}");
+        }
+        report.state
+    });
     match state {
         Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current."),
         Ok(NamesFileState::NotTypeScript) => {

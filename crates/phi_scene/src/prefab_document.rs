@@ -139,7 +139,8 @@ impl PrefabDocument {
         &mut self.root
     }
 
-    pub(crate) fn model_instances(&self) -> Vec<&ModelInstanceNode> {
+    /// The model placements of the prefab tree.
+    pub fn model_instances(&self) -> Vec<&ModelInstanceNode> {
         SceneNode::model_instances(std::slice::from_ref(&self.root))
     }
 

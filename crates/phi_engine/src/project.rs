@@ -100,7 +100,7 @@ pub enum ProjectError {
     PrefabJson {
         path: String,
         #[source]
-        source: serde_json::Error,
+        source: phi_scene::SceneJsonError,
     },
     #[error("invalid prefab physics in {path}: {source}")]
     PrefabPhysics {
@@ -251,6 +251,14 @@ pub struct LoadedProject {
     sound_paths: Option<phi_script::SoundPaths>,
 }
 
+/// Parses the text of the prefab file at `path`.
+pub(crate) fn parse_prefab(path: &str, text: &str) -> Result<PrefabDocument, ProjectError> {
+    phi_scene::parse_prefab_json(text.as_bytes()).map_err(|source| ProjectError::PrefabJson {
+        path: path.to_owned(),
+        source,
+    })
+}
+
 impl LoadedProject {
     /// Reads the project files of a folder, writes its `phi-names.d.ts`, and watches its
     /// scripts for changes. It fails when a program that the scripts need, such as Bun, is
@@ -262,7 +270,9 @@ impl LoadedProject {
         let mut last_names_error = None;
         report_names_file_update(
             project_dir,
-            sources.write_names_file(project_dir),
+            sources
+                .write_names_file(project_dir)
+                .map(|report| report.state),
             &mut last_names_error,
         );
         let scripts =
@@ -390,10 +400,7 @@ impl LoadedProject {
         }
         let prefabs: BTreeMap<String, PrefabDocument> = prefabs
             .into_iter()
-            .map(|(path, text)| match serde_json::from_str(&text) {
-                Ok(prefab) => Ok((path, prefab)),
-                Err(source) => Err(ProjectError::PrefabJson { path, source }),
-            })
+            .map(|(path, text)| parse_prefab(&path, &text).map(|prefab| (path, prefab)))
             .collect::<Result<_, _>>()?;
         for (path, prefab) in &prefabs {
             prefab
