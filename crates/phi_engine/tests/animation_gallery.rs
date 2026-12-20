@@ -233,8 +233,10 @@ fn camera_position(app: &App) -> glam::Vec3 {
 #[test]
 fn space_switches_between_the_3d_and_the_side_view() {
     let mut app = start(SCENES[0]);
-    // One second, so the preload of the step sound no longer holds the game.
-    app.step_frames(60, 1.0 / 60.0);
+    // The first frame starts the preload of the step sound. A press during the loading hold is
+    // dropped, as in any pause, so the test completes the load first.
+    app.step_frames(1, 1.0 / 60.0);
+    phi_engine::asset::complete_held_loads(&mut app.world).unwrap();
     let three_d = camera_position(&app);
     press_space(&mut app);
     let side = camera_position(&app);
