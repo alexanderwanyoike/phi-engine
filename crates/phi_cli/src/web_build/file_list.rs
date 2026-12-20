@@ -56,39 +56,20 @@ impl FileList {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::{Path, PathBuf};
 
     use serde_json::Value;
 
     use super::*;
-
-    /// A new empty folder for one test.
-    fn folder(test: &str) -> PathBuf {
-        let folder =
-            std::env::temp_dir().join(format!("phi-file-list-{test}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder);
-        fs::create_dir_all(&folder).unwrap();
-        folder
-    }
-
-    /// A project with one scene and one font of `[ui] fonts`.
-    fn project_with_a_font(folder: &Path) -> ProjectSources {
-        fs::create_dir_all(folder.join("scenes")).unwrap();
-        fs::create_dir_all(folder.join("fonts")).unwrap();
-        fs::write(
-            folder.join("phi.toml"),
-            "[project]\nname = 'Fonts'\nentry_scene = 'scenes/main.scn'\n[ui]\nfonts = ['fonts/Title.ttf']\n",
-        )
-        .unwrap();
-        fs::write(folder.join("scenes/main.scn"), "{}").unwrap();
-        fs::write(folder.join("fonts/Title.ttf"), "font bytes").unwrap();
-        ProjectSources::read(folder).unwrap()
-    }
+    use crate::web_build::test_project::{folder, project};
 
     #[test]
     fn a_font_of_phi_toml_has_the_font_kind() {
         let work = folder("font_kind");
-        let project = project_with_a_font(&work.join("project"));
+        let project = project(
+            &work.join("project"),
+            &["fonts/Title.ttf"],
+            &[("fonts/Title.ttf", "font bytes")],
+        );
         let out = OutputFolder::prepare(&work.join("web")).unwrap();
         out.write("game/scenes/main.scn", "{}").unwrap();
         out.write("game/fonts/Title.ttf", "font bytes").unwrap();

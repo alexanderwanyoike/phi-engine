@@ -11,6 +11,8 @@ mod output_folder;
 mod project_files;
 mod sdk_package;
 mod shaders;
+#[cfg(test)]
+mod test_project;
 mod tool;
 mod toolchain;
 mod web_backend;
