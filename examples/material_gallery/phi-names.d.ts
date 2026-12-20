@@ -39,6 +39,7 @@ declare module "phi-engine/game" {
       "assets/models/meshy.glb": never;
     };
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: {
       "assets/materials/aurora-sky.mat": "sky";

@@ -63,7 +63,7 @@ export const startLampwarden = async (
   page: Page,
   { hooks = false, basic = false } = {},
 ): Promise<string[]> => {
-  await openTestPage(page, { hooks, basic });
+  await openTestPage(page, { hooks, backend: basic ? 'basic' : 'standard' });
   const capturedKeys = await page.evaluate(async () => {
     const { phi } = window;
     const globals = globalThis as unknown as StepGlobals;

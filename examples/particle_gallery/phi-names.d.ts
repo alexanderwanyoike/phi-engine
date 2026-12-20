@@ -34,6 +34,7 @@ declare module "phi-engine/game" {
       | "assets/effects/trail.vfx";
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: {
       "assets/effects/fire.vfx": "embers" | "flames";
       "assets/effects/ring-sparks.vfx": "sparks";

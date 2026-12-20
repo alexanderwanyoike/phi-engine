@@ -6,7 +6,12 @@ fn app() -> App {
         fixed_dt: 0.0625,
         ..Time::default()
     });
-    for stage in [Stage::FixedUpdate, Stage::FixedPostUpdate, Stage::Update] {
+    for stage in [
+        Stage::FixedUpdate,
+        Stage::FixedPostUpdate,
+        Stage::FixedLast,
+        Stage::Update,
+    ] {
         app.add_system(stage, move |world| {
             world.resource_or_default::<Vec<Stage>>().push(stage);
         });
@@ -15,19 +20,21 @@ fn app() -> App {
 }
 
 #[test]
-fn fixed_stages_run_in_pairs_before_update() {
+fn fixed_stages_run_in_order_before_update() {
     let mut app = app();
     app.tick(0.15625);
     app.tick(0.0);
 
-    use Stage::{FixedPostUpdate, FixedUpdate, Update};
+    use Stage::{FixedLast, FixedPostUpdate, FixedUpdate, Update};
     assert_eq!(
         app.world.get_resource::<Vec<Stage>>().unwrap(),
         &[
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             Update,
             Update
         ]
@@ -42,10 +49,10 @@ fn pausing_in_a_fixed_step_lets_that_step_finish() {
     });
     app.tick(0.15625);
 
-    use Stage::{FixedPostUpdate, FixedUpdate, Update};
+    use Stage::{FixedLast, FixedPostUpdate, FixedUpdate, Update};
     assert_eq!(
         app.world.get_resource::<Vec<Stage>>().unwrap(),
-        &[FixedUpdate, FixedPostUpdate, Update]
+        &[FixedUpdate, FixedPostUpdate, FixedLast, Update]
     );
     let time = app.world.get_resource::<Time>().unwrap();
     assert_eq!(time.fixed_fraction(), 1.0);

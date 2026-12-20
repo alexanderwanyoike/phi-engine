@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
 
+use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
 use crate::physics::{validate_collision_layers, validate_physics_fields};
 use crate::prefab_placement::{prepare_prefab, spawn_prepared_prefab, PreparedPrefab};
@@ -22,9 +23,9 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
-    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision, SkyFile,
-    SkyLightFile,
+    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, MarkerFile, MarkerSource,
+    PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError,
+    SceneRevision, SkyFile, SkyLightFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -45,6 +46,8 @@ pub enum ScenePrepareError {
     Prefab(#[from] PrefabPlacementError),
     #[error(transparent)]
     Sprite(#[from] crate::SpriteAssetError),
+    #[error(transparent)]
+    Markers(Box<crate::MarkerFileError>),
     #[error("cannot prepare scene assets: {0}")]
     Assets(#[source] SceneError),
 }
@@ -55,6 +58,8 @@ impl From<SceneError> for ScenePrepareError {
             SceneError::SpriteAsset(source) => Self::Sprite(source),
             SceneError::TextureLink(source) => Self::TextureLink(source),
             SceneError::ViewLayer(source) => Self::ViewLayer(source),
+            SceneError::Markers(source) => Self::Markers(source),
+            SceneError::PrefabPlacement(source) => Self::Prefab(source),
             source => Self::Assets(source),
         }
     }
@@ -121,6 +126,11 @@ impl<'de> Deserialize<'de> for SceneDocument {
 }
 
 impl SceneDocument {
+    /// The model placements of the scene tree, without those inside prefab instances.
+    pub fn model_instances(&self) -> Vec<&crate::ModelInstanceNode> {
+        SceneNode::model_instances(&self.entities)
+    }
+
     /// Includes paths in the scene tree and in each prefab that the scene places.
     pub fn asset_paths(
         &self,
@@ -144,9 +154,7 @@ impl SceneDocument {
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
-                SceneNode::Model(instance) => {
-                    paths.insert(instance.model.asset_path().clone());
-                }
+                SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
                 SceneNode::Prefab(instance) => {
                     paths.extend(prepare_prefab(library, instance, None)?.asset_paths())
                 }
@@ -296,7 +304,16 @@ impl SceneDocument {
                 .into_iter()
                 .chain(prefabs.iter().flat_map(PreparedPrefab::model_instances)),
         )?;
+        crate::scene_nodes::visit_scene_nodes(
+            &self.entities,
+            "entities",
+            |node, path| match node {
+                SceneNode::Model(instance) => check_animator(world, instance, path),
+                SceneNode::Entity(_) | SceneNode::Prefab(_) => Ok(()),
+            },
+        )?;
         for prefab in &mut prefabs {
+            prefab.check_animators(world)?;
             prefab.prepare_attachments(&models)?;
         }
         let attachments =
@@ -412,6 +429,7 @@ fn load_prepared_scene(
     world.remove_resource::<BodyImpulses3D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();
+    world.remove_resource::<crate::MarkerEvents>();
     world.insert_resource(camera2d);
     world.insert_resource(camera3d);
     world.insert_resource(doc.directional_light);
@@ -421,9 +439,14 @@ fn load_prepared_scene(
     let mut spawned = Vec::new();
     let mut starts = Vec::new();
     let mut prefabs = prefabs.into_iter();
-    let mut pending: Vec<(&SceneNode, Option<Entity>)> =
-        doc.entities.iter().rev().map(|node| (node, None)).collect();
-    while let Some((node, parent)) = pending.pop() {
+    let mut pending: Vec<(&SceneNode, Option<Entity>, String)> = doc
+        .entities
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(i, node)| (node, None, format!("entities[{i}]")))
+        .collect();
+    while let Some((node, parent, path)) = pending.pop() {
         starts.push(spawned.len());
         match node {
             SceneNode::Entity(node) => {
@@ -437,16 +460,22 @@ fn load_prepared_scene(
                 pending.extend(
                     node.children
                         .iter()
+                        .enumerate()
                         .rev()
-                        .map(|child| (child, Some(entity))),
+                        .map(|(i, child)| (child, Some(entity), format!("{path}.children[{i}]"))),
                 );
             }
             SceneNode::Model(instance) => {
+                let source = MarkerSource {
+                    file: MarkerFile::Scene,
+                    node: path,
+                };
                 spawned.extend(spawn_prepared_model(
                     world,
                     models.get(&instance.model),
                     instance,
                     parent,
+                    Some(source),
                 ));
             }
             SceneNode::Prefab(instance) => {

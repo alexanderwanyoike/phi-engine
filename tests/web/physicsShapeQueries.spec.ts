@@ -17,7 +17,7 @@ for (const basic of [false, true]) {
       ['build', join(fixture, 'scripts/index.ts'), '--format=iife', '--target=browser'],
       { encoding: 'utf8' },
     );
-    await openTestPage(page, { hooks: true, basic });
+    await openTestPage(page, { hooks: true, backend: basic ? 'basic' : 'standard' });
     await page.addScriptTag({ content: scripts });
     const state = await page.evaluate(
       async ({ manifest, scene }) => {

@@ -11,6 +11,7 @@ Each new or changed name of the public script API follows the [script API style 
 | `Startup` / spawn | Once per component | `onStart()` | Initial state, spawning starting entities |
 | `FixedUpdate` | Fixed 60 Hz (`dt = 1/60`), never while paused | `onFixedUpdate(dt)` | Movement, gravity, collisions, physics |
 | `FixedPostUpdate` | After a fixed physics step with trigger events | `onTriggerEnter(other)`, `onTriggerExit(other)` | React to sensors |
+| `FixedLast` | After the animation of a fixed step that passed animation markers | `Animator.onMarker(name, callback)` callbacks | Footsteps, hits, sounds at a clip time |
 | `Update` | Every rendered frame. While paused, only on components with `runsWhenPaused` | `onUpdate(dt)` | Camera smoothing, animations, hit-flash, HUD, menus |
 | Despawn | Once at removal, also at the end of a scene | `onDestroy()` | Death bursts, dropping loot, cleanup |
 
@@ -536,6 +537,49 @@ The script that plays `Run` on the base does not change. It does not know about 
 
 These calls give an error at the call: a declaration with no bones or with an empty name, a bone that the model does not have, a weight that is not from 0 to 1, a stop crossfade below 0, and the same wrong values as `play`. Two declarations of one layer with different bones give an error in `get()`. After a script reload with other bones, the first `layer()` call gives the layer the new bones. Rust also refuses a clip with no track for the bones of the layer. That error goes to the log.
 
+### React to animation markers
+
+A marker is a name at a clip time, in the `animator` field of a model placement in a scene or prefab file. `onMarker(name, callback)` calls the callback in each fixed step in which the clock of a playing main clip passes the marker, on the base or on a layer.
+
+```ts
+// scripts/enemies/harrow-hooks.ts
+import { Component } from 'phi-engine/scene';
+
+import { Harrow } from '@/enemies/harrow-model';
+
+export class HarrowHooks extends Component {
+  override onStart(): void {
+    const body = this.entity.findChild('Body')?.get(Harrow);
+    body?.onMarker('lunge', () => this.startLunge());
+    body?.onMarker('contact', (marker) => this.strike(marker.clip));
+  }
+
+  private startLunge(): void { /* set the lunge state. onFixedUpdate moves the body */ }
+
+  private strike(clip: string): void { /* reach check and damage */ }
+}
+```
+
+- The callback gets a frozen `MarkerEvent` with `name`, `clip`, `clipFile`, `layer` (the layer name, or `null` for the base), `time` in seconds and `weight`. `weight` is the clip weight times the layer weight, from 0 to 1, so a script can skip a weak step of a fading clip.
+- The type of `layer` has only the layers of the `Animator.of` key, so a misspelt layer name is a TypeScript error. A layer that `animation.set_layer` or another key adds also gives events, and its name is not in that type. Do not write a switch over the declared layers that expects no other name.
+- The calling component owns the callback. A second call of the same component and name replaces the callback, so a call in `onFixedUpdate()` adds no new callback in each step. The callback is removed when its component is destroyed, or when the model entity leaves the scene.
+- The callbacks of one step run in the order of the events, and the callbacks of one marker in the order that they were added. A callback whose component a callback destroyed does not run. When a callback destroys the model entity, the other events of that animator do not run. A callback that a callback adds waits for the next step.
+- A callback acts as a trigger hook. `moveAndSlide()` gives its error in a callback, so set a state and move in `onFixedUpdate()`. A `play()` in a callback starts its clip in the next fixed step, because the clock of this step has run. The markers that the old clip passed in this step still arrive.
+- Markers that an agent sets with `animation_set_markers` fire from the next fixed step, and the scripts can listen for their names from the next step.
+- A prefab that a script spawns gets its marker names in the next phase. An `onMarker` call in the hook that spawns it gives the "has no marker" error. Call it in `onStart()` of a component of the spawned entity.
+- The browser script host gives the same callbacks in the same order as QuickJS on the desktop. In the `tests/web/fixtures/markers` project, a block character walks with step markers on the base and punches with a contact marker on its upper body layer. `marker_fixture.rs` checks the QuickJS callback log, and a Chrome test compares the browser log on WebGL2 and WebGPU with it.
+
+These calls give an error at the call: an empty name, a name that the animator has no marker for (with the nearest name or the names of the animator), a call outside a component hook, and a model entity that is not alive.
+
+TypeScript checks the marker names. `phi types` reads the markers of the model placements in all scene and prefab files. `MarkerName<M>` in `phi-engine/animation` gives the marker names of model path `M`, and `MarkerClip<M, N>` gives the clips that have the marker `N`. `onMarker` takes only the marker names of its model, and `marker.clip` has only the clips of that marker. A misspelt marker name, a clip that has no such marker, or a layer that the key does not declare is a TypeScript error. A model with no markers has the type `never` for its marker names. A JavaScript game has no names file, so `onMarker` takes any string and the check at the call applies.
+
+```ts
+const Harrow = Animator.of('assets/models/characters/harrow.glb');
+const body = this.entity.findChild('Body')?.get(Harrow);
+body?.onMarker('contakt', () => {}); // error: no marker 'contakt' on harrow.glb
+body?.onMarker('contact', (marker) => marker.clip === 'Walk'); // error: Walk has no contact marker
+```
+
 ### Attach an entity to a bone
 
 Bones are entities in the imported model tree. An entity can use its model's bone as a parent without a new animation API. For example, for a model with a bone named `Tip` below `Root`:
@@ -683,7 +727,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/math` | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder` |
 | `phi-engine/game` | `Game`, `Time` and the types `PauseReason` and `GameNames` |
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
-| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions` |
+| `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions`, `MarkerClip`, `MarkerEvent`, `MarkerName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
 | `phi-engine/audio` | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
@@ -895,6 +939,11 @@ declare module "phi-engine/game" {
     bones: {
       "assets/models/hero.glb": "Armature" | "Hips" | "Spine" | "Head";
     };
+    markers: {
+      "assets/models/hero.glb": {
+        "step": "Walk";
+      };
+    };
     emitters: {
       "assets/effects/wraith-ink.vfx": "plume" | "trail";
     };
@@ -917,7 +966,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -1329,6 +1378,8 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 Protocol 30 sends the animator state and model path for each new animated model root. Rust sends the current animator state each phase. It sends the live target path IDs when they change. When the asset server revision changes, Rust refreshes the catalog of clip names, lengths and track IDs. This includes changes to assets outside the catalog. The catalog includes the last good clips during a reload and after a failed reload.
 
 Protocol 33 adds animation layers. The animator state lists `layers` from bottom to top. Each layer has a name, bones, weight and clip state. The catalog gives the node names of each model in `bones`. Scripts send `set_animation_layer` and `stop_animation`. The `layer` field of `play_animation` is `null` for the base.
+
+Protocol 39 adds the `markers` phase after the animation of a fixed step. It runs only when the step passed markers. `marker_events` gives each event with the script `id` of the animator, `name`, `clip`, `clip_file`, `layer`, `time` and `weight`, in the order of the marker pass. Events of a dead animator are left out. The animator data gives `markers`, the sorted marker names of all clips, in new entity data and when they change.
 
 Scripts check `play()` against the catalog and instance targets from the start of the phase before they queue `play_animation`. The command runs before deferred tree changes in that phase. Rust checks it again in the scene command bus. A repeated play rechecks the binding if its asset changed or no previously matched target remains. A rejected animation command does not stop the other commands of that phase. A failed script phase does not send its play commands again.
 

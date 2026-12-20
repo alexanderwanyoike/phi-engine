@@ -182,15 +182,16 @@ fn a_bad_prefab_names_its_file_when_the_project_loads() {
 }
 
 #[test]
-fn commands_that_use_scene_names_do_not_read_prefab_files() {
-    let project = project("scene-names-only", MANIFEST, &["scenes/main.scn"]);
+fn the_names_read_the_prefab_files_for_their_markers() {
+    let project = project("prefab-markers", MANIFEST, &["scenes/main.scn"]);
     fs::create_dir(project.join("prefabs")).unwrap();
     fs::write(project.join("prefabs/unreadable.pfb"), [0xff]).unwrap();
 
-    assert!(ProjectSources::read(&project).is_err());
-    phi_engine::write_names_file(&project).expect("names do not depend on prefab content");
-    let names = fs::read_to_string(project.join("phi-names.d.ts")).unwrap();
-    assert!(names.contains(r#"| "prefabs/unreadable.pfb""#), "{names}");
+    let error = phi_engine::write_names_file(&project)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("prefabs/unreadable.pfb"), "{error}");
+    assert!(!project.join("phi-names.d.ts").exists());
 }
 
 #[cfg(unix)]

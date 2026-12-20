@@ -17,6 +17,7 @@ mod line_reader;
 mod particle_effects;
 mod particle_tool_schemas;
 mod particles;
+mod prefab_export;
 mod project_folder;
 mod protocol;
 #[cfg(not(target_arch = "wasm32"))]

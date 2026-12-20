@@ -319,7 +319,7 @@ export class RuntimeEntity implements Entity, TransformOwner {
 
   [internal.syncAnimator](state: AnimatorWire, bus: AnimationBus): void {
     if (this.animator) this.animator[internal.updateAnimator](state);
-    else this.animator = Animator[internal.createAnimator](this, state, bus);
+    else this.animator = Animator[internal.createAnimator](this, state, bus, this.world);
   }
 
   [internal.syncParticles](state: ParticlesWire | null, bus: ParticlesBus): void {
@@ -454,14 +454,16 @@ export class RuntimeEntity implements Entity, TransformOwner {
     const errors: string[] = [];
     for (const comp of this.components) {
       try {
-        comp.onDestroy?.();
+        this.world.callHook(comp, () => comp.onDestroy?.());
       } catch (error) {
         errors.push(
           `onDestroy() in ${this.componentNames.get(comp) ?? comp.constructor.name}: ${errorText(error)}`,
         );
       }
       comp[internal.removeUi]();
+      this.world.markers.removeOwner(comp);
     }
+    this.world.markers.removeAnimator(this.id);
     this[internal.setEntityParent](null);
     for (const child of this.childEntities) {
       child[internal.setEntityParent](null);
