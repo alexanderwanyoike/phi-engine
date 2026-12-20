@@ -56,8 +56,7 @@ cargo run -p phi_cli -- run examples/lampwarden
 # See the particle effects in 3D and 2D (Space changes the scene)
 cargo run -p phi_cli -- run examples/particle_gallery
 
-# See the skies and materials in 3D and 2D (make the generated Meshy model one time first)
-cargo run -p phi_scene --example meshy_fixture -- examples/material_gallery/assets/models/meshy.glb
+# See the skies and materials in 3D and 2D (Space changes the scene)
 cargo run -p phi_cli -- run examples/material_gallery
 
 # Install the phi command from the repository
