@@ -32,5 +32,6 @@ declare module "phi-engine/game" {
     cubeMaps:
       | "assets/sky/light-diffuse.ktx2"
       | "assets/sky/light-specular.ktx2";
+    fonts: never;
   }
 }

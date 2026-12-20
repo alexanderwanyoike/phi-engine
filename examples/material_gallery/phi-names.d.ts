@@ -45,5 +45,6 @@ declare module "phi-engine/game" {
       "assets/materials/dusk-sky.mat": "sky";
     };
     cubeMaps: never;
+    fonts: never;
   }
 }

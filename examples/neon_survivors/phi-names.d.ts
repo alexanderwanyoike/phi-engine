@@ -48,5 +48,6 @@ declare module "phi-engine/game" {
     };
     materials: Record<never, never>;
     cubeMaps: never;
+    fonts: never;
   }
 }
