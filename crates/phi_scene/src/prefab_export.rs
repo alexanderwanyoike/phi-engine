@@ -5,8 +5,8 @@ use thiserror::Error;
 use crate::prefab_document::upgrade_prefab_root;
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{
-    descendants, parse_prefab_json, AnimatorMarkers, MarkerFile, PrefabInstance, ProjectPath,
-    SceneError, SceneJsonError, SceneNode,
+    descendants, parse_prefab_json, Animator, AnimatorMarkers, MarkerFile, PrefabInstance,
+    ProjectPath, SceneError, SceneJsonError, SceneNode,
 };
 
 /// Gives the root entity of instance `id` of the prefab at `path`.
@@ -39,6 +39,12 @@ pub enum PrefabExportError {
         #[source]
         source: SceneJsonError,
     },
+    #[error("{path} changed after load: {node} is not model {model}. Load the scene again.")]
+    Changed {
+        path: String,
+        node: String,
+        model: String,
+    },
 }
 
 /// Gives the prefab file `json` of `path` with the live markers of the model members of
@@ -47,7 +53,7 @@ pub enum PrefabExportError {
 ///
 /// # Errors
 ///
-/// Gives an error if the file does not parse.
+/// Gives an error if the file does not parse, or if a member's node is no longer its model.
 pub fn export_instance_markers(
     world: &World,
     path: &ProjectPath,
@@ -72,12 +78,23 @@ pub fn export_instance_markers(
         let Some(source) = markers.source().filter(|source| source.file == prefab) else {
             continue;
         };
-        let model = nodes.iter().find_map(|node| match node.node {
-            SceneNode::Model(model) if node.path == source.node => Some(&model.model),
-            _ => None,
-        });
-        let (Some(model), Some(node)) = (model, node_mut(&mut file["root"], &source.node)) else {
+        let Some(model) = world
+            .get_component::<Animator>(entity)
+            .map(|animator| &animator.model)
+        else {
             continue;
+        };
+        let in_file = nodes.iter().any(|node| {
+            node.path == source.node
+                && matches!(node.node, SceneNode::Model(placed) if placed.model == *model)
+        });
+        let node = node_mut(&mut file["root"], &source.node).filter(|_| in_file);
+        let Some(node) = node else {
+            return Err(PrefabExportError::Changed {
+                path: path.as_str().to_owned(),
+                node: source.node.clone(),
+                model: model.to_string(),
+            });
         };
         match markers.to_file(model) {
             Some(animator) => {
