@@ -137,7 +137,7 @@ A marker is a name at a clip time. An agent finds the contact time of a hit and 
 4. Call `animation_set_markers` with `{"id":41,"clip":"Right_Hook","markers":{"lunge":0.2,"contact":0.4167}}`. The new markers fire from the next fixed step. A marker before the current time of a looped clip fires in the next cycle.
 5. Call `animation_get_markers` with `{"id":41}`. `source` tells which file to save.
 
-`passed_markers` holds only the last fixed step, so step one fixed step at a time near a marker. A time out of the clip, the same time two times and an empty name give `-32602` with the JSON path of the value, such as `markers.contact: needs a time from 0 to 0.87 seconds, such as 0.44. It is 1.5.` An unknown clip gives the clips of the file. `scene_export_json` writes the markers of each model placement of the scene. A placement in a prefab instance is not in the scene file, so the export does not write its markers.
+`passed_markers` holds only the last fixed step, so step one fixed step at a time near a marker. A time out of the clip, the same time two times and an empty name give `-32602` with the JSON path of the value, such as `markers.contact: needs a time from 0 to 0.87 seconds, such as 0.44. It is 1.5.` An unknown clip also gives `-32602`, with the clips of the file, such as `clip: assets/models/characters/harrow.glb has no clip Run. It has Crusher, Right_Hook.` `scene_export_json` writes the markers of each model placement of the scene. A placement in a prefab instance is not in the scene file, so the export does not write its markers.
 
 ```text
 phi rpc markers 41
