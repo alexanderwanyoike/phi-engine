@@ -728,8 +728,8 @@ pub fn apply_scene_command(
                 world.insert_resource(sky);
             }
             if let Some(file) = &patch.sky_light_file {
-                let file = file.resolve(world)?;
-                world.resource_or_default::<crate::Sky>().light_file = Some(file);
+                let file = file.as_ref().map(|file| file.resolve(world)).transpose()?;
+                world.resource_or_default::<crate::Sky>().light_file = file;
             }
             let environment = world.resource_or_default::<Environment>();
             patch.apply(environment);

@@ -404,8 +404,8 @@ fn sky_schema() -> Value {
 fn sky_light_file_schema() -> Value {
     let cube = |what: &str| json!({ "type": "string", "description": format!("The path of the {what} cube, a .ktx2 file of the glTF IBL Sampler with R16G16B16A16_SFLOAT texels.") });
     json!({
-        "description": "The prefiltered cubes of the sky light, in place of the cubes of the sky. The call waits until both files load.",
-        "type": "object",
+        "description": "The prefiltered cubes of the sky light, in place of the cubes of the sky. The call waits until both files load. null removes the file.",
+        "type": ["object", "null"],
         "properties": {
             "diffuse": cube("Lambertian (diffuse)"),
             "specular": cube("GGX (specular)")

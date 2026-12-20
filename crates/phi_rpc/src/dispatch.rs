@@ -411,6 +411,7 @@ impl RpcDispatcher {
                             patch
                                 .sky_light_file
                                 .iter()
+                                .flatten()
                                 .flat_map(|file| file.asset_paths()),
                         )
                         .collect();

@@ -20,9 +20,13 @@ pub struct EnvironmentPatch {
     /// `"gradient"` or `{ material, params }`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sky: Option<SkyFile>,
-    /// The diffuse and specular cubes of the sky light.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sky_light_file: Option<SkyLightFile>,
+    /// The diffuse and specular cubes of the sky light. `Some(None)` removes the file.
+    #[serde(
+        default,
+        deserialize_with = "crate::present::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sky_light_file: Option<Option<SkyLightFile>>,
 }
 
 impl EnvironmentPatch {
