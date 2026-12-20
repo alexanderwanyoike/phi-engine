@@ -8,7 +8,7 @@ use phi_ui::{ContainerProps, ElementProps, LayerProps, TextProps, UiRect};
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
 
-use ui_layer_scene::{app, rect, render, WHITE, WIDTH};
+use ui_layer_scene::{app, panel, rect, render, WHITE, WIDTH};
 
 /// A layer 40 UI units from the top left corner.
 fn layer(bloom: bool) -> ElementProps {
@@ -126,6 +126,45 @@ fn two_emissive_values_in_one_bloom_layer_each_change_their_own_text_on_full_and
         assert!(
             dark + 16 < plain_dark,
             "{level:?}: the text with emissive 0.5 is {dark}, and {plain_dark} with 1"
+        );
+    }
+}
+
+#[test]
+fn a_panel_under_an_emissive_text_keeps_its_colour_on_full_and_standard() {
+    const PANEL: u32 = 0x2060A0;
+    let panel_app = |color: u32, emissive: f32| {
+        app(vec![
+            (None, layer(true)),
+            (Some(1), panel(PANEL)),
+            (Some(2), text(color, emissive)),
+        ])
+    };
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        // A text in the colour of the panel does not show, and keeps the size of the panel.
+        let mut hidden = panel_app(PANEL, 1.0);
+        let hidden_picture = render_without_bloom(&mut hidden, level);
+        let panel_rect = rect(&hidden, 2);
+        let plain = render_without_bloom(&mut panel_app(WHITE, 1.0), level);
+        let emissive = render_without_bloom(&mut panel_app(WHITE, 4.0), level);
+        let panel_pixels: Vec<usize> = (0..hidden_picture.len() / 4)
+            .filter(|&index| {
+                inside(panel_rect, index)
+                    && plain[index * 4..][..3] == hidden_picture[index * 4..][..3]
+            })
+            .collect();
+        assert!(
+            panel_pixels.len() > 1000,
+            "{level:?}: {}",
+            panel_pixels.len()
+        );
+        let changed = panel_pixels
+            .iter()
+            .filter(|&&index| emissive[index * 4..][..3] != plain[index * 4..][..3])
+            .count();
+        assert_eq!(
+            changed, 0,
+            "{level:?}: the emissive text changes {changed} pixels of the panel outside its glyphs"
         );
     }
 }
