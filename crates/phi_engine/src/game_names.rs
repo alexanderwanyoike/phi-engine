@@ -167,18 +167,7 @@ impl GameNames {
             ("sounds", &self.sounds),
             ("effects", &self.effects),
         ] {
-            text.push_str("    ");
-            text.push_str(kind);
-            text.push(':');
-            if names.is_empty() {
-                text.push_str(" never");
-            }
-            // A JSON string is also a TypeScript string literal.
-            for name in names {
-                text.push_str("\n      | ");
-                text.push_str(&serde_json::Value::from(name.as_str()).to_string());
-            }
-            text.push_str(";\n");
+            push_name_union(&mut text, kind, names);
         }
         let clips = self
             .clips
@@ -203,6 +192,22 @@ impl GameNames {
         text.push_str(FOOTER);
         text
     }
+}
+
+/// Writes `kind` as a union of `names`, or `never` when there are none.
+fn push_name_union(text: &mut String, kind: &str, names: &BTreeSet<String>) {
+    text.push_str("    ");
+    text.push_str(kind);
+    text.push(':');
+    if names.is_empty() {
+        text.push_str(" never");
+    }
+    // A JSON string is also a TypeScript string literal.
+    for name in names {
+        text.push_str("\n      | ");
+        text.push_str(&serde_json::Value::from(name.as_str()).to_string());
+    }
+    text.push_str(";\n");
 }
 
 /// Writes a map from each model, effect or material path to a union of its names.
