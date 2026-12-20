@@ -14,7 +14,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
 | `phi_audio` | `phi_core`, `phi_asset` |
 | `phi_scene` | `phi_core`, `phi_asset` |
-| `phi_animation` | `phi_core`, `phi_scene` |
+| `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_ui` | `phi_core`, `phi_input`, `phi_scene` |
