@@ -9,7 +9,10 @@ const MAX_LETTER_HEIGHT: f32 = 160.0;
 
 /// The size of a text: a token or the height of a capital letter in UI units, from 18 to 160.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "size needs a letter height from 18 to 160 UI units, such as 24"
+)]
 pub enum TextSize {
     Token(SizeToken),
     /// A letter height in UI units, from 18 to 160.
