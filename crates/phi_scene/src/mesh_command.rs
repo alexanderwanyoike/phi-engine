@@ -24,9 +24,19 @@ pub(crate) fn set(
     if !world.is_alive(entity) {
         return Err(SceneError::EntityNotFound(args.id));
     }
-    let source = args.mesh.source.resolve(world)?;
-    let material = args
-        .mesh
+    let mesh = resolve(world, entity, args.mesh)?;
+    world.insert_component(entity, mesh);
+    Ok(SceneCommandResult::Updated { id: args.id })
+}
+
+/// Loads the mesh links and keeps the game material file of the entity.
+pub(crate) fn resolve(
+    world: &mut World,
+    entity: Entity,
+    mesh: MeshLinks,
+) -> Result<Mesh3D, SceneError> {
+    let source = mesh.source.resolve(world)?;
+    let material = mesh
         .material
         .try_map_textures(|link| link.load(world))?
         .with_file(
@@ -34,13 +44,9 @@ pub(crate) fn set(
                 .get_component::<Mesh3D>(entity)
                 .and_then(|previous| previous.material.file),
         );
-    world.insert_component(
-        entity,
-        Mesh3D {
-            source,
-            material,
-            visible: args.mesh.visible,
-        },
-    );
-    Ok(SceneCommandResult::Updated { id: args.id })
+    Ok(Mesh3D {
+        source,
+        material,
+        visible: mesh.visible,
+    })
 }
