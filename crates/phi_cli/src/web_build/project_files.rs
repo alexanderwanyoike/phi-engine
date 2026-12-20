@@ -109,11 +109,18 @@ mod tests {
     }
 
     #[test]
-    fn a_font_in_the_assets_folder_is_written_once() {
+    fn a_font_and_its_licence_in_the_assets_folder_are_written_once() {
         let work = folder("font_in_assets");
         let dir = work.join("project");
         let font = "assets/fonts/Title.ttf";
-        let sources = project(&dir, &[font], &[(font, "font bytes")]);
+        let sources = project(
+            &dir,
+            &[font],
+            &[
+                (font, "font bytes"),
+                ("assets/fonts/Title-OFL.txt", "licence"),
+            ],
+        );
         let out = OutputFolder::prepare(&work.join("web")).unwrap();
 
         write_project_files(&out, &sources, &dir).unwrap();
@@ -121,6 +128,10 @@ mod tests {
         assert_eq!(
             fs::read_to_string(out.root().join("game").join(font)).unwrap(),
             "font bytes"
+        );
+        assert_eq!(
+            fs::read_to_string(out.root().join("game/assets/fonts/Title-OFL.txt")).unwrap(),
+            "licence"
         );
         fs::remove_dir_all(&work).unwrap();
     }
