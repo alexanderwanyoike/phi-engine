@@ -1,10 +1,11 @@
 use phi_core::{Entity, World};
 use phi_scene::{
     animator_markers, animator_state, apply_scene_command, passed_markers, propagate_transforms,
-    AnimationError, ModelPath, PlayAnimationArgs, SceneCommand, SceneCommandResult, SceneError,
-    SetAnimationLayerArgs, SetAnimationMarkersArgs, StopAnimationArgs,
+    AnimationError, AnimatorState, ModelPath, PassedMarker, PlayAnimationArgs, SceneCommand,
+    SceneCommandResult, SceneError, SetAnimationLayerArgs, SetAnimationMarkersArgs,
+    StopAnimationArgs,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::RpcErrorObject;
@@ -12,6 +13,15 @@ use crate::RpcErrorObject;
 #[derive(Deserialize)]
 struct StateArgs {
     id: u64,
+}
+
+#[derive(Serialize)]
+struct StateResponse {
+    #[serde(flatten)]
+    state: AnimatorState,
+    /// As with `layers`, an empty list stays out of the state.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    passed_markers: Vec<PassedMarker>,
 }
 
 pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
@@ -83,15 +93,11 @@ fn animator_command(
 
 pub(crate) fn state(world: &World, params: Value) -> Result<Value, RpcErrorObject> {
     let args: StateArgs = serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)?;
-    let mut state = serde_json::to_value(animator_state(world, args.id).map_err(command_error)?)
-        .map_err(RpcErrorObject::server_error)?;
-    let passed = passed_markers(world, args.id).map_err(command_error)?;
-    // As with `layers`, an empty list stays out of the state.
-    if !passed.is_empty() {
-        state["passed_markers"] =
-            serde_json::to_value(passed).map_err(RpcErrorObject::server_error)?;
-    }
-    Ok(state)
+    let state = StateResponse {
+        state: animator_state(world, args.id).map_err(command_error)?,
+        passed_markers: passed_markers(world, args.id).map_err(command_error)?,
+    };
+    serde_json::to_value(state).map_err(RpcErrorObject::server_error)
 }
 
 pub(crate) fn markers(world: &World, params: Value) -> Result<Value, RpcErrorObject> {
