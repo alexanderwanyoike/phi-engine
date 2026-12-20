@@ -149,3 +149,47 @@ fn the_faces_of_the_project_have_their_path_family_weight_and_cap_height() {
         ]
     );
 }
+
+/// A font collection file with two faces that share the tables of `font`.
+fn collection(font: &[u8]) -> Vec<u8> {
+    const HEADER: usize = 20;
+    let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let directory = 12 + 16 * tables;
+    let shift = u32::try_from(HEADER + 2 * directory).unwrap();
+    let mut file = Vec::new();
+    file.extend_from_slice(b"ttcf");
+    file.extend_from_slice(&0x0001_0000_u32.to_be_bytes());
+    file.extend_from_slice(&2_u32.to_be_bytes());
+    for face in 0..2 {
+        let offset = u32::try_from(HEADER + face * directory).unwrap();
+        file.extend_from_slice(&offset.to_be_bytes());
+    }
+    for _ in 0..2 {
+        let start = file.len();
+        file.extend_from_slice(&font[..directory]);
+        for table in 0..tables {
+            let at = start + 12 + 16 * table + 8;
+            let old = u32::from_be_bytes(file[at..at + 4].try_into().unwrap());
+            file[at..at + 4].copy_from_slice(&(old + shift).to_be_bytes());
+        }
+    }
+    file.extend_from_slice(font);
+    file
+}
+
+fn font_error(fonts: &[(&str, &[u8])]) -> String {
+    match UiFonts::with_fonts(fonts.iter().copied()) {
+        Ok(_) => panic!("the fonts loaded"),
+        Err(error) => error.to_string(),
+    }
+}
+
+#[test]
+fn a_font_file_with_more_than_one_face_is_an_error() {
+    let fonts = collection(CAP_FROM_H);
+    assert_eq!(
+        font_error(&[("fonts/Pair.ttc", &fonts)]),
+        "fonts/Pair.ttc has 2 faces. Phi needs one face for each font file. Use a TTF or OTF file \
+         for each face."
+    );
+}
