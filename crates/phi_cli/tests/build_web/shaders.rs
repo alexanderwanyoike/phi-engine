@@ -128,6 +128,7 @@ fn add_sky(project: &Path, shader: &str) {
     )
     .unwrap();
     fs::write(project.join("assets/sub/sky.wesl"), shader).unwrap();
+    write_names(project);
 }
 
 #[test]
