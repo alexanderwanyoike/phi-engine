@@ -73,7 +73,7 @@ fn expect(name: &str, colour: [u8; 3], looks: bool) -> Result<(), String> {
         .ok_or_else(|| format!("{name} is {colour:?}"))
 }
 
-const CHECKS_3D: [Check; 4] = [
+const CHECKS_3D: [Check; 7] = [
     |rgba, _| {
         let floor = pixel(rgba, 0.25, 0.86);
         expect(
@@ -104,12 +104,45 @@ const CHECKS_3D: [Check; 4] = [
         )
     },
     |rgba, level| {
+        // Full and Standard draw the base colour map. Basic draws the cyan emissive factor.
         let [r, g, b] = pixel(rgba, 0.66, 0.36);
-        let red = r > 100 && g < 60 && b < 60;
+        let looks = if level == RenderLevel::Basic {
+            g > 180 && b > 180 && r < 200
+        } else {
+            r > 100 && g < 60 && b < 60
+        };
+        expect("the Meshy model", [r, g, b], looks)
+    },
+    |rgba, level| {
+        // Basic draws the dark blue gradient in place of the aurora.
+        let [r, g, b] = pixel(rgba, 0.2, 0.17);
+        let looks = if level == RenderLevel::Basic {
+            b > r && b > g && g < 60
+        } else {
+            g > 180 && r < 150
+        };
+        expect("the aurora sky", [r, g, b], looks)
+    },
+    |rgba, level| {
+        // The occlusion map darkens the sky that the rim of a metal tile reflects.
+        let rim = pixel(rgba, 0.553, 0.861);
+        let middle = pixel(rgba, 0.656, 0.861);
+        let sum = |colour: [u8; 3]| colour.iter().map(|c| u32::from(*c)).sum::<u32>();
+        let occluded = sum(rim) + 80 < sum(middle);
         expect(
-            "the Meshy model",
+            "the occluded rim of the metal tile",
+            rim,
+            occluded == (level != RenderLevel::Basic),
+        )
+    },
+    |rgba, level| {
+        // The normal map turns the near bevel of a metal tile to the light.
+        let [r, g, b] = pixel(rgba, 0.83, 0.922);
+        let bright = r > 150 && g > 150 && b > 150;
+        expect(
+            "the lit bevel of the metal tile",
             [r, g, b],
-            red || level == RenderLevel::Basic,
+            bright == (level != RenderLevel::Basic),
         )
     },
 ];
