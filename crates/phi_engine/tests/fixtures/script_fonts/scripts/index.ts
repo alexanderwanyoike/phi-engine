@@ -1,5 +1,5 @@
 import { Component, registerComponents } from 'phi-engine/scene';
-import { Button, Choice, Column, Layer, Text, Theme } from 'phi-engine/ui';
+import { Button, Choice, Column, Layer, Text, Theme, Toggle } from 'phi-engine/ui';
 
 /** The night number of a HUD in the display font of the project. */
 class NightNumber extends Component {
@@ -30,6 +30,16 @@ class WrongText extends Component {
   value = '';
 
   override onStart(): void {
+    if (this.value === 'button') {
+      this.ui.add(new Layer({}, [new Button('Go', () => {}, { font: 'Bangers' })]));
+      return;
+    }
+    if (this.value === 'toggle') {
+      const toggle = new Toggle('Subtitles', () => {});
+      this.ui.add(new Layer({}, [toggle]));
+      toggle.font = 'Bangers';
+      return;
+    }
     if (this.value === 'choice') {
       Theme.font = 'fonts/Exo2-Regular.ttf';
       this.ui.add(

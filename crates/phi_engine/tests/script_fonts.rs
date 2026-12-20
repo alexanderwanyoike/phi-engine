@@ -215,6 +215,21 @@ fn the_sdk_and_the_tree_take_the_same_letter_heights() {
 }
 
 #[test]
+fn a_wrong_control_font_names_the_control() {
+    for (value, control) in [("button", "Button"), ("toggle", "Toggle")] {
+        let app = start_with("WrongText", &json!({ "value": value }));
+        let error = script_error(&app).expect("the font gives a script error");
+        assert!(
+            error.contains(&format!(
+                "RangeError: {control}.font needs a .ttf or .otf path from [ui] fonts, such as \
+                 fonts/Bangers-Regular.ttf. It got \"Bangers\"."
+            )),
+            "{value}: {error}"
+        );
+    }
+}
+
+#[test]
 fn a_font_that_phi_toml_does_not_list_is_an_error_with_the_nearest_path() {
     for (value, element) in [("unlisted", "text 1"), ("choice", "choice 1")] {
         let app = start_with("WrongText", &json!({ "value": value }));
