@@ -360,6 +360,24 @@ mod tests {
     }
 
     #[test]
+    fn game_names_list_the_cube_maps_after_the_materials() {
+        let text = file_names(&[
+            ("assets/sky/storm-specular.ktx2", ""),
+            ("assets/sky/storm-diffuse.ktx2", ""),
+        ])
+        .unwrap();
+        assert!(
+            text.contains(concat!(
+                "    materials: Record<never, never>;\n",
+                "    cubeMaps:\n",
+                "      | \"assets/sky/storm-diffuse.ktx2\"\n",
+                "      | \"assets/sky/storm-specular.ktx2\";\n",
+            )),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn a_project_with_no_materials_has_an_empty_material_map() {
         let text = file_names(&[]).unwrap();
         assert!(
@@ -487,6 +505,7 @@ declare module "phi-engine/game" {
     bones: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
+    cubeMaps: never;
   }
 }
 "#
