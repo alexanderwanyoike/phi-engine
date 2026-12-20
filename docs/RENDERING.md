@@ -774,7 +774,7 @@ Screen parameters use group 3.
 
 ### Sky materials
 
-A sky is a material file with `"kind": "sky"`. A scene names it in `environment.sky`. See [ADR 0020](adr/0020-skies-are-game-materials-with-a-sky-hook.md).
+A sky is a material file with `"kind": "sky"`. A scene names it in `environment.sky`. See [ADR 0020](adr/0020-skies-are-game-materials-with-a-sky-hook.md). `examples/material_gallery` shows a game sky with its sky light, an unlit portal disk, the material maps, a Meshy model and a 2D sky that moves slower than the sprites. Its Chrome test compares the 3D scene with the desktop captures on WebGL2 and WebGPU. The website guide [Add skies and materials](https://alexanderwanyoike.github.io/phi-engine/guide/skies-and-materials) teaches its files.
 
 ```json
 {
