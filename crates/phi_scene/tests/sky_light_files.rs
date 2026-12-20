@@ -132,3 +132,17 @@ fn a_bad_sky_light_file_gives_an_error_at_its_field() {
         assert!(error.starts_with(path), "{error}");
     }
 }
+
+#[test]
+fn a_sky_light_file_that_cannot_resolve_leaves_the_sky_as_it_was() {
+    // A world with no asset server cannot load the cubes.
+    let mut world = phi_core::World::new();
+    let patch =
+        serde_json::from_value(json!({ "sky": "gradient", "sky_light_file": light_file() }))
+            .unwrap();
+
+    let error = apply_scene_command(&mut world, SceneCommand::SetEnvironment(patch)).unwrap_err();
+
+    assert!(matches!(error, SceneError::CubeMapAssetStore(_)), "{error}");
+    assert_eq!(world.get_resource::<Sky>(), None);
+}
