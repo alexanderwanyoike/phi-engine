@@ -17,10 +17,20 @@ pub struct OutlineMask {
     pub data: Vec<u8>,
 }
 
+/// A glyph and an outline width in steps of 1/4 pixel. Each key has one outline mask.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct OutlineKey {
+pub struct OutlineKey {
     glyph: CacheKey,
     quarter_pixels: u32,
+}
+
+impl OutlineKey {
+    pub fn new(glyph: CacheKey, width: f32) -> Self {
+        Self {
+            glyph,
+            quarter_pixels: (width * 4.0).round() as u32,
+        }
+    }
 }
 
 /// The outline masks of glyphs, by glyph key and outline width.
@@ -48,10 +58,7 @@ impl GlyphOutlines {
         glyph: CacheKey,
         width: f32,
     ) -> Option<Arc<OutlineMask>> {
-        let key = OutlineKey {
-            glyph,
-            quarter_pixels: (width * 4.0).round() as u32,
-        };
+        let key = OutlineKey::new(glyph, width);
         if key.quarter_pixels == 0 {
             return None;
         }
