@@ -1,0 +1,139 @@
+//! An agent saves the markers of a prefab member with `prefab.export`, as it saves a scene
+//! placement with `scene.export`.
+
+#[path = "../../phi_scene/tests/gltf_fixture/clip_only.rs"]
+mod clip_only;
+#[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
+mod glb;
+#[path = "../../phi_scene/tests/gltf_fixture/animation.rs"]
+mod tracks;
+
+use std::collections::BTreeMap;
+
+use phi_animation::AnimationPlugin;
+use phi_asset::{AssetServer, MemoryReader};
+use phi_core::App;
+use phi_rpc::{ProjectFolder, RpcDispatcher};
+use phi_scene::{
+    spawn_prefab, Animator, GltfLoader, Model, PrefabDocument, PrefabInstanceNode, PrefabLibrary,
+    ScenePlugin,
+};
+use serde_json::{json, Value};
+use tempfile::TempDir;
+
+const HARROW: &str = "assets/models/harrow.glb";
+const PREFAB: &str = "prefabs/harrow.pfb";
+
+/// A clip-only file with one clip of 1 second for each name.
+fn clips(names: &[&str]) -> Vec<u8> {
+    let (mut root, mut bytes) = clip_only::clip_only();
+    for &name in names {
+        let clip = tracks::add_animation(&mut root, Some(name));
+        tracks::add_track(
+            &mut root,
+            &mut bytes,
+            clip,
+            tracks::Track {
+                node: 0,
+                property: "translation",
+                interpolation: "LINEAR",
+                times: &[0.0, 1.0],
+                values: &[[0.0, 1.0, 0.0], [1.0, 1.0, 0.0]],
+            },
+        );
+    }
+    glb::glb(root, bytes)
+}
+
+/// The Harrow prefab file, with a model member that has markers and fields that are not markers.
+fn harrow_prefab() -> Value {
+    json!({
+        "version": 23,
+        "root": {
+            "name": "Harrow",
+            "tag": "enemy",
+            "transform3d": { "position": [0.0, 1.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "scale": [1.0, 1.0, 1.0] },
+            "children": [
+                {
+                    "name": "Body", "model": HARROW,
+                    "animator": { "markers": { "Walk": { "step": 0.5 }, "Right_Hook": { "contact": 0.375 } } }
+                },
+                { "name": "Shadow", "tag": "decal" }
+            ]
+        }
+    })
+}
+
+struct Agent {
+    app: App,
+    rpc: RpcDispatcher,
+    _project: TempDir,
+}
+
+impl Agent {
+    /// A game whose project folder has `prefab` as `prefabs/harrow.pfb`, with no instance yet.
+    fn new(prefab: &Value) -> Self {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir(project.path().join("prefabs")).unwrap();
+        std::fs::write(project.path().join(PREFAB), prefab.to_string()).unwrap();
+        let reader = MemoryReader::default();
+        reader
+            .insert(HARROW, clips(&["Walk", "Right_Hook"]))
+            .unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(GltfLoader);
+        server.load::<Model>(HARROW).unwrap();
+        server.poll();
+        let mut app = App::new();
+        app.add_plugin(ScenePlugin).add_plugin(AnimationPlugin);
+        app.world.insert_resource(server);
+        let rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(project.path()));
+        Self {
+            app,
+            rpc,
+            _project: project,
+        }
+    }
+
+    /// Spawns one instance of `prefab` and gives the ids of its root and of its model member.
+    fn spawn(&mut self, prefab: &Value) -> (u64, u64) {
+        let document: PrefabDocument = serde_json::from_value(prefab.clone()).unwrap();
+        let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), document)])).unwrap();
+        let instance: PrefabInstanceNode =
+            serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
+        let root = spawn_prefab(&mut self.app.world, &library, &instance, None).unwrap();
+        let body = self
+            .app
+            .world
+            .query::<Animator>()
+            .into_iter()
+            .map(|(entity, _)| entity)
+            .find(|&entity| phi_scene::descendants(&self.app.world, root).contains(&entity))
+            .unwrap();
+        (root.to_u64(), body.to_u64())
+    }
+
+    fn call(&mut self, method: &str, params: Value) -> Value {
+        self.rpc
+            .dispatch(&mut self.app, method, params)
+            .unwrap_or_else(|error| panic!("{method}: {error}"))
+    }
+}
+
+#[test]
+fn an_agent_moves_a_prefab_marker_by_one_frame_exports_the_prefab_and_loads_the_new_time() {
+    let mut agent = Agent::new(&harrow_prefab());
+    let (harrow, body) = agent.spawn(&harrow_prefab());
+    agent.call(
+        "animation.set_markers",
+        json!({ "id": body, "clip": "Right_Hook", "markers": { "contact": 0.3916667 } }),
+    );
+    let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
+
+    let mut loaded = Agent::new(&exported);
+    let (_, body) = loaded.spawn(&exported);
+    assert_eq!(
+        loaded.call("animation.markers", json!({ "id": body }))["markers"],
+        json!({ "Walk": { "step": 0.5 }, "Right_Hook": { "contact": 0.3916667 } })
+    );
+}
