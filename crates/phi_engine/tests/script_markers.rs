@@ -49,16 +49,28 @@ fn start(components: &[&str], markers: Value) -> App {
 
 /// As `start`, with the `fields` added to the fighter entity.
 fn start_fighter(components: &[&str], markers: Value, fields: Value) -> App {
-    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/script_markers/scripts/index.ts");
-    let scripts_json: Vec<Value> = components
+    start_scene(components, markers, fields, &[])
+}
+
+/// As `start`, with a second entity named Watcher that has the `watcher` components.
+fn start_with_watcher(components: &[&str], markers: Value, watcher: &[&str]) -> App {
+    start_scene(components, markers, json!({}), watcher)
+}
+
+fn attachments(components: &[&str]) -> Vec<Value> {
+    components
         .iter()
         .map(|component| json!({ "component": component, "props": {} }))
-        .collect();
+        .collect()
+}
+
+fn start_scene(components: &[&str], markers: Value, fields: Value, watcher: &[&str]) -> App {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/script_markers/scripts/index.ts");
     let mut fighter = json!({
         "name": "Fighter",
         "transform3d": { "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1] },
-        "scripts": scripts_json,
+        "scripts": attachments(components),
         "children": [{
             "name": "Body",
             "model": MODEL,
@@ -68,7 +80,11 @@ fn start_fighter(components: &[&str], markers: Value, fields: Value) -> App {
     for (key, value) in fields.as_object().unwrap() {
         fighter[key] = value.clone();
     }
-    let scene = json!({ "version": 23, "entities": [fighter] });
+    let mut entities = vec![fighter];
+    if !watcher.is_empty() {
+        entities.push(json!({ "name": "Watcher", "scripts": attachments(watcher) }));
+    }
+    let scene = json!({ "version": 23, "entities": entities });
     let reader = MemoryReader::default();
     reader.insert(MODEL, fighter_glb()).unwrap();
     LoadedProject::from_sources(
@@ -159,4 +175,51 @@ fn a_second_on_marker_call_of_a_component_replaces_its_callback() {
         reports(&app),
         vec![json!({ "callback": "step", "step": 16 })]
     );
+}
+
+#[test]
+fn a_destroyed_component_loses_its_callback() {
+    let mut app = start_with_watcher(
+        &["Striker"],
+        json!({ "contact": 0.26 }),
+        &["Watcher", "Leaver"],
+    );
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app).len(), 1, "{:?}", reports(&app));
+    assert_eq!(reports(&app)[0]["name"], "contact");
+}
+
+#[test]
+fn a_callback_whose_owner_a_callback_destroyed_does_not_run() {
+    let mut app = start_with_watcher(&["Killer"], json!({ "contact": 0.26 }), &["Watcher"]);
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "killer": "contact" })]);
+}
+
+#[test]
+fn a_callback_that_a_callback_adds_waits_for_the_next_step() {
+    let mut app = start(&["Chainer"], json!({ "contact": 0.26, "hit": 0.26 }));
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "contact": 16 })]);
+    app.step_frames(60, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        reports(&app),
+        vec![
+            json!({ "contact": 16 }),
+            json!({ "contact": 76 }),
+            json!({ "hit": 76 })
+        ]
+    );
+}
+
+#[test]
+fn a_destroyed_animator_fires_no_more_callbacks_in_the_step() {
+    let mut app = start(&["Breaker"], json!({ "contact": 0.26, "hit": 0.26 }));
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);
 }
