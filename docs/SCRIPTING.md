@@ -949,8 +949,11 @@ The `phi-engine/assets` module has a type for each asset kind. Phi lists files i
 | `ModelPath` | `.glb`, `.gltf` |
 | `ImagePath` | `.png`, `.jpg`, `.jpeg` |
 | `SoundPath` | `.wav`, `.ogg` |
+| `EffectPath` | `.vfx` |
+| `MaterialPath` | `.mat` |
+| `CubeMapPath` | `.ktx2` |
 
-`AssetPath` is the union of these three types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. The material image type `TexturePath` accepts an `ImagePath` or a model image label such as `assets/models/crate.glb#Texture0`. TypeScript checks the model path and the form of the label, not the numbers in the file.
+`AssetPath` is the union of these types. Other files, such as `.bin` files, are not names. `MeshPath` adds a mesh and primitive number to a `ModelPath`. The material image type `TexturePath` accepts an `ImagePath` or a model image label such as `assets/models/crate.glb#Texture0`. TypeScript checks the model path and the form of the label, not the numbers in the file.
 
 ```ts
 import type { ImagePath, MeshPath, SoundPath } from "phi-engine/assets";
