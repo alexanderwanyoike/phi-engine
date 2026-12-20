@@ -100,7 +100,7 @@ pub enum ProjectError {
     PrefabJson {
         path: String,
         #[source]
-        source: serde_json::Error,
+        source: phi_scene::SceneJsonError,
     },
     #[error("invalid prefab physics in {path}: {source}")]
     PrefabPhysics {
@@ -253,7 +253,7 @@ pub struct LoadedProject {
 
 /// Parses the text of the prefab file at `path`.
 pub(crate) fn parse_prefab(path: &str, text: &str) -> Result<PrefabDocument, ProjectError> {
-    serde_json::from_str(text).map_err(|source| ProjectError::PrefabJson {
+    phi_scene::parse_prefab_json(text.as_bytes()).map_err(|source| ProjectError::PrefabJson {
         path: path.to_owned(),
         source,
     })
