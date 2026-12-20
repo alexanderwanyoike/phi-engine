@@ -4,8 +4,8 @@ use super::support::{
     bar, child, choice, icon, layer, layout_of, rect_of, slider_props, text, tree_of,
 };
 use crate::{
-    Align, Anchor, ContainerProps, ElementId, ElementProps, LayerProps, SliderProps, SpacerProps,
-    TextSize, UiColor, UiFonts, UiLayout, UiRect, UiViewport,
+    Align, Anchor, ContainerProps, ElementId, ElementProps, FontPath, LayerProps, SliderProps,
+    SpacerProps, TextSize, UiColor, UiFonts, UiLayout, UiRect, UiViewport,
 };
 
 fn bar_at_anchor(anchor: Anchor, width: u32, height: u32) -> UiRect {
@@ -428,4 +428,28 @@ fn layout_runs_for_a_new_tree_with_the_same_number_of_changes() {
         "the tree is a different tree"
     );
     assert_eq!(rect_of(&layout, 2).width, 300.0);
+}
+
+#[test]
+fn layout_runs_after_a_text_gets_another_font() {
+    let font = include_bytes!("../../tests/fonts/CapFromH-Regular.ttf");
+    let mut fonts = UiFonts::with_fonts([("fonts/Display-Regular.ttf", font.as_slice())])
+        .expect("the test font loads");
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, text("HoHo", TextSize::Body)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
+
+    let mut display = text("HoHo", TextSize::Body);
+    if let ElementProps::Text(props) = &mut display {
+        props.font = Some(FontPath::new("fonts/Display-Regular.ttf"));
+    }
+    tree.update(ElementId(2), display).expect("the text exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "another font can change the size of the text"
+    );
 }
