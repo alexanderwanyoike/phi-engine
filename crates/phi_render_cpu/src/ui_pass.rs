@@ -99,8 +99,8 @@ fn draw_outline(
     rect: UiRect,
     outline: AreaOutline,
 ) {
-    let c = outline.color;
-    let (rgb, alpha) = ([byte(c.r), byte(c.g), byte(c.b)], byte(c.a) as f32 / 255.0);
+    let color = glyph_color(outline.color);
+    let (rgb, alpha) = ([color.r(), color.g(), color.b()], color.a() as f32 / 255.0);
     for run in buffer.layout_runs() {
         for glyph in run.glyphs {
             let physical = glyph.physical((rect.x, rect.y + run.line_y), 1.0);
