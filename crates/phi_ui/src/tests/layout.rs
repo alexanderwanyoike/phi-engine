@@ -453,3 +453,28 @@ fn layout_runs_after_a_text_gets_another_font() {
         "another font can change the size of the text"
     );
 }
+
+#[test]
+fn layout_runs_after_a_choice_gets_another_font() {
+    let font = include_bytes!("../../tests/fonts/CapFromH-Regular.ttf");
+    let mut fonts = UiFonts::with_fonts([("fonts/Display-Regular.ttf", font.as_slice())])
+        .expect("the test font loads");
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, choice(&["Ho", "HoHo"], 0)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
+
+    let mut display = choice(&["Ho", "HoHo"], 0);
+    if let ElementProps::Choice(props) = &mut display {
+        props.font = Some(FontPath::new("fonts/Display-Regular.ttf"));
+    }
+    tree.update(ElementId(2), display)
+        .expect("the choice exists");
+    assert!(
+        layout.update(&tree, &window, &mut fonts),
+        "another font can change the size of the options"
+    );
+}
