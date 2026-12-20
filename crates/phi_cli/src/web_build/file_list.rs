@@ -42,6 +42,8 @@ impl FileList {
                         file["kind"] = json!("scene");
                     } else if project.prefabs.contains_key(project_path) {
                         file["kind"] = json!("prefab");
+                    } else if project.fonts.contains_key(project_path) {
+                        file["kind"] = json!("font");
                     }
                 }
                 file

@@ -495,6 +495,16 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
         fs::read(out.join("game/fonts/Title.ttf")).ok() == Some(font),
         "game/fonts/Title.ttf is missing or is not the font of the project"
     );
+    let list: Value =
+        serde_json::from_str(&fs::read_to_string(out.join("files.json")).expect("the file list"))
+            .expect("the file list is JSON");
+    let title = list["files"]
+        .as_array()
+        .expect("the files")
+        .iter()
+        .find(|file| file["path"] == "game/fonts/Title.ttf")
+        .expect("the file list names the font");
+    assert_eq!(title["kind"], "font");
 }
 
 #[test]
