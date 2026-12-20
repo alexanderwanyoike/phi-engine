@@ -163,18 +163,27 @@ class CameraArm extends Component {
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
 
-| Element                                                                                 | Use                                                    |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`Layer`](./reference/ui/classes/Layer.md)                                              | The root of a tree, at an anchor of the screen         |
-| [`Row`](./reference/ui/classes/Row.md) and [`Column`](./reference/ui/classes/Column.md) | Put elements from left to right, or from top to bottom |
-| [`Text`](./reference/ui/classes/Text.md)                                                | Show text in the `body`, `heading` or `title` size     |
-| [`Button`](./reference/ui/classes/Button.md)                                            | Do an action when the player presses it                |
-| [`Toggle`](./reference/ui/classes/Toggle.md)                                            | Turn a setting on or off, such as subtitles            |
-| [`Slider`](./reference/ui/classes/Slider.md)                                            | Set a number in steps, such as a volume                |
-| [`Choice`](./reference/ui/classes/Choice.md)                                            | Select one option of a list, such as a text size       |
-| [`Bar`](./reference/ui/classes/Bar.md)                                                  | Show a value from 0 to 1, such as health               |
-| [`Icon`](./reference/ui/classes/Icon.md)                                                | Show a circle, square, diamond, triangle or check mark |
-| [`Image`](./reference/ui/classes/Image.md)                                              | Show an image file or a render texture                 |
-| [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                        |
-| [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements      |
-| [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2           |
+| Element                                                                                 | Use                                                      |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`Layer`](./reference/ui/classes/Layer.md)                                              | The root of a tree, at an anchor of the screen           |
+| [`Row`](./reference/ui/classes/Row.md) and [`Column`](./reference/ui/classes/Column.md) | Put elements from left to right, or from top to bottom   |
+| [`Text`](./reference/ui/classes/Text.md)                                                | Show text in a size token or a letter height, and a font |
+| [`Button`](./reference/ui/classes/Button.md)                                            | Do an action when the player presses it                  |
+| [`Toggle`](./reference/ui/classes/Toggle.md)                                            | Turn a setting on or off, such as subtitles              |
+| [`Slider`](./reference/ui/classes/Slider.md)                                            | Set a number in steps, such as a volume                  |
+| [`Choice`](./reference/ui/classes/Choice.md)                                            | Select one option of a list, such as a text size         |
+| [`Bar`](./reference/ui/classes/Bar.md)                                                  | Show a value from 0 to 1, such as health                 |
+| [`Icon`](./reference/ui/classes/Icon.md)                                                | Show a circle, square, diamond, triangle or check mark   |
+| [`Image`](./reference/ui/classes/Image.md)                                              | Show an image file or a render texture                   |
+| [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                          |
+| [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements        |
+| [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2             |
+
+A text uses the engine font or a font file of `[ui] fonts` in `phi.toml`. Its `font` is a `FontPath` from `phi-names.d.ts`, or `null` for the engine font, so a misspelt font path is a TypeScript error. `Theme.font` gives the font of new texts, button labels and controls, and the `font` option of a control sets the font of its label. The `size` of a text is `body`, `heading`, `title` or a letter height from 18 to 160 UI units, such as `64`:
+
+```ts
+Theme.font = 'fonts/Exo2-Regular.ttf';
+const title = new Text('GAME OVER', { font: 'fonts/Bangers-Regular.ttf', size: 64 });
+```
+
+A size outside 18 to 160 gives a `RangeError` at the script line. A font path that `phi.toml` does not list gives a script error with the nearest path.
