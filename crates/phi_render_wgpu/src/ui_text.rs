@@ -141,12 +141,13 @@ impl UiText {
         }
     }
 
-    /// The outline glyphs of each text area of each layer, in the order of the draw list.
+    /// The outline glyphs of each text area of each layer, in the order of the draw list. A
+    /// layer whose glyphs need more ids than are free gives `IdsUsed`.
     fn outline_glyphs(
         &mut self,
         ui: &UiFrameDesc,
         fonts: &mut UiFonts,
-    ) -> Result<Vec<Vec<Vec<CustomGlyph>>>, IdsUsed> {
+    ) -> Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>> {
         ui.layers()
             .map(|(layer, texts)| {
                 layer
@@ -162,7 +163,8 @@ impl UiText {
     }
 
     /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
-    /// atlas draws no text, and the other layers still draw. A text area that has no shaped
+    /// atlas, or whose outline glyphs need more ids than a new atlas has, draws no text, and the
+    /// other layers still draw. A text area that has no shaped
     /// text in the frame does not draw, and the other text areas still draw.
     pub(crate) fn prepare(
         &mut self,
@@ -182,14 +184,11 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
-        let outline_glyphs = match self.outline_glyphs(ui, fonts) {
-            Ok(glyphs) => glyphs,
-            Err(IdsUsed) => {
-                self.start_atlas(device, queue);
-                self.outline_glyphs(ui, fonts)
-                    .map_err(|IdsUsed| UiTextError::OutlineIds)?
-            }
-        };
+        let mut outline_glyphs = self.outline_glyphs(ui, fonts);
+        if outline_glyphs.iter().any(Result::is_err) {
+            self.start_atlas(device, queue);
+            outline_glyphs = self.outline_glyphs(ui, fonts);
+        }
         let mut layers = Vec::with_capacity(ui.layers().count());
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < ui.layers().count() {
@@ -207,6 +206,11 @@ impl UiText {
         for (((layer, texts), renderer), layer_outlines) in
             ui.layers().zip(&mut self.renderers).zip(&outline_glyphs)
         {
+            let Ok(layer_outlines) = layer_outlines else {
+                self.ready.push(false);
+                result = result.and(Err(UiTextError::OutlineIds));
+                continue;
+            };
             let mut areas = Vec::with_capacity(layer.texts.len());
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for (text, custom_glyphs) in layer.texts.iter().zip(layer_outlines) {
