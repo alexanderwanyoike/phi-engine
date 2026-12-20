@@ -73,6 +73,8 @@ libc = "0.2"
 taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 # docs/adr/0006-one-cosmic-text-version.md gives the reason for one version.
 cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
+# The script type of the cosmic-text Fallback trait. cosmic-text does not export it.
+unicode-script = "0.5"
 glyphon = "0.12"
 naga = { version = "30", features = ["wgsl-in"] }
 wesl = "0.6"

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
+use crate::font_fallback::PhiFallback;
 use crate::{
     FaceStyle, FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport, UnknownFont,
 };
@@ -71,7 +72,11 @@ impl UiFonts {
     fn from_db(db: fontdb::Database, faces: Vec<FontFace>) -> Self {
         let (cap_height, line_spacing) = face_metrics(REGULAR, 0).expect(BUNDLED);
         Self {
-            system: FontSystem::new_with_locale_and_db(LOCALE.to_owned(), db),
+            system: FontSystem::new_with_locale_and_db_and_fallback(
+                LOCALE.to_owned(),
+                db,
+                PhiFallback,
+            ),
             faces,
             cap_height,
             line_spacing,

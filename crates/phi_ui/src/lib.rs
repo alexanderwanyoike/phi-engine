@@ -24,6 +24,7 @@ mod face_style;
 mod focus_scope;
 mod font_error;
 mod font_face;
+mod font_fallback;
 mod font_path;
 mod fonts;
 mod graphic;
