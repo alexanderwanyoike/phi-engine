@@ -10,14 +10,15 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, World};
 use phi_scene::{
-    descendants, spawn_prefab, AnimatorMarkers, GltfLoader, MarkerFile, Model, ModelPath,
-    PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    descendants, load_scene_into_world, spawn_prefab, AnimatorMarkers, GltfLoader, MarkerFile,
+    Model, ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
 const HARROW: &str = "assets/models/characters/harrow.glb";
 const MOVES: &str = "assets/models/characters/harrow-moves.glb";
 const PREFAB: &str = "prefabs/harrow.pfb";
+const CRATE: &str = "assets/models/crate.glb";
 
 /// A clip-only file with one clip for each name and length.
 fn clips(clips: &[(&str, f32)]) -> Vec<u8> {
@@ -46,9 +47,10 @@ fn world() -> World {
         .insert(HARROW, clips(&[("Right_Hook", 0.87), ("Walk", 1.0)]))
         .unwrap();
     reader.insert(MOVES, clips(&[("Crusher", 1.2)])).unwrap();
+    reader.insert(CRATE, clips(&[])).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
-    for file in [HARROW, MOVES] {
+    for file in [HARROW, MOVES, CRATE] {
         let handle = server.load::<Model>(file).unwrap();
         server.poll();
         assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
@@ -68,11 +70,38 @@ fn harrow_prefab(animator: &Value) -> Value {
     })
 }
 
-fn spawn(world: &mut World, prefab: Value) -> Entity {
+fn try_spawn(world: &mut World, prefab: Value) -> Result<Entity, phi_scene::SceneError> {
     let prefab: PrefabDocument = serde_json::from_value(prefab).unwrap();
     let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap();
     let instance: PrefabInstanceNode = serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
-    spawn_prefab(world, &library, &instance, None).unwrap()
+    spawn_prefab(world, &library, &instance, None)
+}
+
+fn spawn(world: &mut World, prefab: Value) -> Entity {
+    try_spawn(world, prefab).unwrap()
+}
+
+/// The error of a prefab whose model placement has this animator field.
+fn prefab_error(animator: &Value) -> String {
+    let mut world = world();
+    let error = try_spawn(&mut world, harrow_prefab(animator)).unwrap_err();
+    assert!(world.entities().is_empty(), "the prefab spawned nothing");
+    error.to_string()
+}
+
+/// The error of a scene with one model placement and this animator field. The scene before it
+/// stays.
+fn scene_error(model: &str, animator: &Value) -> String {
+    let mut world = world();
+    let before = world.spawn();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [{ "model": model, "animator": animator }]
+    }))
+    .unwrap();
+    let error = load_scene_into_world(&mut world, &scene).unwrap_err();
+    assert_eq!(world.entities(), [before]);
+    error.to_string()
 }
 
 fn model_root(world: &World, root: Entity) -> Entity {
@@ -148,5 +177,98 @@ fn an_animator_field_below_version_23_is_a_version_error() {
     assert_eq!(
         prefab.to_string(),
         "root.children[0].animator: animator needs prefab version 23"
+    );
+}
+
+#[test]
+fn an_unknown_clip_gives_the_prefab_the_json_path_and_the_clips_of_the_file() {
+    assert_eq!(
+        prefab_error(&json!({ "markers": { "Right_Hok": { "contact": 0.4 } } })),
+        format!(
+            "prefab {PREFAB}: root.children[0].animator.markers.Right_Hok: {HARROW} has no clip \
+             Right_Hok. It has Right_Hook, Walk."
+        )
+    );
+    assert_eq!(
+        scene_error(
+            HARROW,
+            &json!({ "clip_files": { MOVES: { "Crush": { "contact": 0.4 } } } })
+        ),
+        format!(
+            "entities[0].animator.clip_files.{MOVES}.Crush: {MOVES} has no clip Crush. It has \
+             Crusher."
+        )
+    );
+}
+
+#[test]
+fn a_time_out_of_the_clip_gives_the_range_of_the_clip() {
+    assert_eq!(
+        prefab_error(&json!({ "markers": { "Right_Hook": { "recover": 0.95 } } })),
+        format!(
+            "prefab {PREFAB}: root.children[0].animator.markers.Right_Hook.recover: needs a time \
+             from 0 to 0.87 seconds, such as 0.44. It is 0.95."
+        )
+    );
+    assert_eq!(
+        scene_error(
+            HARROW,
+            &json!({ "markers": { "Walk": { "step": [0.5, -0.1] } } })
+        ),
+        "entities[0].animator.markers.Walk.step[1]: needs a time from 0 to 1 seconds, such as \
+         0.5. It is -0.1."
+    );
+}
+
+#[test]
+fn a_time_that_is_not_finite_gives_its_index() {
+    assert_eq!(
+        scene_error(
+            HARROW,
+            &json!({ "markers": { "Walk": { "step": [0.5, 1e39] } } })
+        ),
+        "entities[0].animator.markers.Walk.step[1]: needs a finite time in seconds, such as 0.5. \
+         It is inf."
+    );
+}
+
+#[test]
+fn one_marker_with_the_same_time_two_times_is_an_error() {
+    assert_eq!(
+        scene_error(
+            HARROW,
+            &json!({ "markers": { "Walk": { "step": [0.1, 0.5, 0.1] } } })
+        ),
+        "entities[0].animator.markers.Walk.step: has the time 0.1 two times."
+    );
+}
+
+#[test]
+fn a_marker_needs_a_name() {
+    assert_eq!(
+        scene_error(HARROW, &json!({ "markers": { "Walk": { "": 0.1 } } })),
+        "entities[0].animator.markers.Walk: a marker needs a name, such as contact."
+    );
+}
+
+#[test]
+fn the_placed_model_is_not_a_clip_file() {
+    assert_eq!(
+        scene_error(
+            HARROW,
+            &json!({ "clip_files": { HARROW: { "Walk": { "step": 0.1 } } } })
+        ),
+        format!(
+            "entities[0].animator.clip_files.{HARROW}: put the clips of the placed model in \
+             animator.markers."
+        )
+    );
+}
+
+#[test]
+fn a_model_with_no_clips_has_no_animator_field() {
+    assert_eq!(
+        scene_error(CRATE, &json!({})),
+        format!("entities[0].animator: {CRATE} has no clips, so it has no animator.")
     );
 }
