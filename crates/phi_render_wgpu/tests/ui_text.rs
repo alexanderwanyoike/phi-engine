@@ -4,12 +4,12 @@ mod common;
 
 use common::Picture;
 use phi_core::App;
-use phi_render::with_current_frame;
+use phi_render::{with_current_frame, RenderLevel};
 use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::{
-    DrawLayer, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, TextProps,
-    TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree,
-    UiViewport,
+    DrawLayer, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, TextOutline,
+    TextProps, TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea,
+    UiTree, UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
@@ -389,5 +389,74 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
                 "the pixel at ({x}, {y}) left or right of the title has ink"
             );
         }
+    }
+}
+
+const RED: UiColor = UiColor::hex(0xff_0000);
+
+/// The app of `text_app` with one title "HO", with this outline.
+fn outlined_app(width: u32, height: u32, outline: Option<TextOutline>) -> App {
+    let mut app = text_app(width, height, &[TextSize::Title]);
+    let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
+    let text = ElementProps::Text(TextProps {
+        content: "HO".to_owned(),
+        font: None,
+        size: TextSize::Title,
+        color: UiColor::hex(CHALK),
+        outline,
+    });
+    tree.update(ElementId(2), text).expect("the text exists");
+    app.tick(1.0 / 60.0);
+    app
+}
+
+fn render_at(app: &mut App, (width, height): (u32, u32), level: RenderLevel) -> Picture {
+    let mut renderer =
+        HeadlessRenderer::new_with_level(width, height, Some(level)).expect("headless renderer");
+    Picture {
+        width,
+        pixels: draw(&mut renderer, app),
+    }
+}
+
+fn is_red(pixel: &[u8]) -> bool {
+    pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60
+}
+
+#[test]
+fn an_outlined_letter_has_outline_coloured_pixels_around_it_on_full_and_standard() {
+    let size = (320, 180);
+    let outline = TextOutline {
+        width: 4.0,
+        color: RED,
+    };
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let plain = render_at(&mut outlined_app(size.0, size.1, None), size, level);
+        let outlined = render_at(
+            &mut outlined_app(size.0, size.1, Some(outline)),
+            size,
+            level,
+        );
+
+        let red = |picture: &Picture| picture.pixels.chunks(4).filter(|p| is_red(p)).count();
+        assert_eq!(red(&plain), 0, "{level:?}");
+        assert!(
+            red(&outlined) > 400,
+            "{level:?}: the outline is a ring around each letter, got {} red pixels",
+            red(&outlined)
+        );
+        let chalk = [CHALK >> 16, (CHALK >> 8) & 0xFF, CHALK & 0xFF].map(|c| c as u8);
+        let letters = plain.pixels.chunks(4).filter(|p| p[..3] == chalk).count();
+        let kept = plain
+            .pixels
+            .chunks(4)
+            .zip(outlined.pixels.chunks(4))
+            .filter(|(p, o)| p[..3] == chalk && o[..3] == chalk)
+            .count();
+        assert!(letters > 100, "{level:?}");
+        assert_eq!(
+            kept, letters,
+            "{level:?}: the letters draw over their outline"
+        );
     }
 }
