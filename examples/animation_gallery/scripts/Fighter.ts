@@ -33,7 +33,7 @@ export class Fighter extends Component {
     this.#punch = animator.layer('upperBody');
     this.#punch.play('Punch');
     animator.onMarker('step', (marker) => {
-      // A step of a clip that fades out is too quiet to hear.
+      // A step early in a crossfade, or on a layer at low weight, is too quiet to hear.
       if (marker.weight >= 0.5) Audio.play(STEP_SOUND);
     });
     animator.onMarker('contact', () => {
