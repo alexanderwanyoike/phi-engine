@@ -296,7 +296,7 @@ The desktop and the browser must give the same bits for each transform, so the w
 
 ## Game Interface (`phi_ui`)
 
-`phi_ui` depends on `phi_core`, `phi_input` for UI actions and `phi_scene` for texture links. It uses `taffy` (MIT) for layout and `cosmic-text` (MIT or Apache 2.0) for text. `serde` reads the element properties of script commands. It does not use `wgpu`, so all its tests run without a GPU.
+`phi_ui` depends on `phi_core`, `phi_input` for UI actions and `phi_scene` for texture links. It uses `taffy` (MIT) for layout and `cosmic-text` (MIT or Apache 2.0) for text. It also uses `unicode-script` (MIT or Apache 2.0) for the `Script` type of the cosmic-text `Fallback` trait, because cosmic-text 0.19 does not export it. It is the version that cosmic-text uses. `serde` reads the element properties of script commands. It does not use `wgpu`, so all its tests run without a GPU.
 
 * **`UiTree`**: The resource that holds the interface elements. Each tree starts at a layer. A layer has an anchor, an offset, a draw order, and the flags `modal` and `visible`. The tree refuses more than 4,096 elements with a clear error.
 * **Units**: A UI unit is one pixel on a 1920 by 1080 window. The scale is the larger of min(width / 1920, height / 1080) and 0.75 times the display scale. Layers stay 32 UI units from the edges.
