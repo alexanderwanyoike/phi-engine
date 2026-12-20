@@ -2,6 +2,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::SizeToken;
 
+/// The largest letter height. It keeps glyph images in the glyph atlas: the WebGL2 limits of wgpu
+/// give textures of 2048 pixels, and at 4K with text scale 2 a letter height of 160 makes
+/// capitals 640 pixels high, so the largest glyphs of a display font stay below about 1000.
+const MAX_LETTER_HEIGHT: f32 = 160.0;
+
 /// The size of a text: a token or the height of a capital letter in UI units, from 18 to 160.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -17,6 +22,15 @@ impl TextSize {
         match self {
             Self::Token(token) => token.letter_height(),
             Self::Height(height) => height,
+        }
+    }
+
+    pub(crate) fn check(self) -> Result<(), &'static str> {
+        let range = SizeToken::Body.letter_height()..=MAX_LETTER_HEIGHT;
+        if range.contains(&self.letter_height()) {
+            Ok(())
+        } else {
+            Err("size needs a letter height from 18 to 160 UI units, such as 24")
         }
     }
 }
