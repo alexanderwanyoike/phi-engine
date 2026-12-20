@@ -2,11 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use phi_scene::{
-    parse_scene_json, ClipMarkerTimes, ModelInstanceNode, PrefabDocument, SceneDocument,
-    SceneLoadError,
+    parse_scene_json, ClipMarkerTimes, ModelInstanceNode, SceneDocument, SceneLoadError,
 };
 
-use crate::project::ProjectError;
+use crate::project::{parse_prefab, ProjectError};
 
 /// The marker names of each placed model, with the clips that have each name, from the model
 /// placements of the scene and prefab files.
@@ -42,12 +41,7 @@ impl MarkerNames {
         }
         let mut prefab_files = Vec::with_capacity(prefabs.len());
         for (path, text) in prefabs {
-            let prefab: PrefabDocument =
-                serde_json::from_str(text).map_err(|source| ProjectError::PrefabJson {
-                    path: path.clone(),
-                    source,
-                })?;
-            prefab_files.push((path.as_str(), prefab));
+            prefab_files.push((path.as_str(), parse_prefab(path, text)?));
         }
         // One path order for both kinds keeps the warnings the same on each run.
         let mut placements: BTreeMap<&str, Vec<&ModelInstanceNode>> = BTreeMap::new();
