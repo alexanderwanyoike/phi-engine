@@ -1,4 +1,4 @@
-import { isProjectFilePath } from '../assets/checkImagePath';
+import { checkCubeMapPath } from '../assets/checkCubeMapPath';
 import { unknownOption } from '../runtime/unknownOption';
 import type { SkyLightFile } from './SkyLightFile';
 
@@ -16,11 +16,6 @@ export function checkSkyLightFile(file: unknown): void {
   const unknown = Object.keys(file).find((key) => !(FIELDS as readonly string[]).includes(key));
   if (unknown !== undefined) throw unknownOption(NAME, unknown, FIELDS, "'specular'");
   for (const name of FIELDS) {
-    const path: unknown = (file as Record<string, unknown>)[name];
-    if (typeof path !== 'string' || !isProjectFilePath(path) || !/\.ktx2$/i.test(path)) {
-      throw new RangeError(
-        `${NAME}.${name} needs a cube path, such as assets/sky/storm-${name}.ktx2. It got ${String(path)}.`,
-      );
-    }
+    checkCubeMapPath(`${NAME}.${name}`, (file as Record<string, unknown>)[name]);
   }
 }
