@@ -10,6 +10,12 @@ fn render_stats_command_uses_the_rpc_method() {
 }
 
 #[test]
+fn fonts_command_uses_the_ui_fonts_method() {
+    assert_eq!(rpc_command("fonts", &[]).unwrap(), ("ui.fonts", json!({})));
+    assert!(rpc_command("fonts", &["extra"]).is_err());
+}
+
+#[test]
 fn render_textures_command_uses_the_rpc_method() {
     assert_eq!(
         rpc_command("render-textures", &[]).unwrap(),
