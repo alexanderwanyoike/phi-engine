@@ -51,6 +51,7 @@ impl<L> ElementProps<L> {
             Self::Slider(slider) => slider.check(),
             Self::Choice(choice) => choice.check(),
             Self::Image(image) => image.check(),
+            Self::Text(text) => text.check(),
             _ => Ok(()),
         }
     }

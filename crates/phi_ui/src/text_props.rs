@@ -20,6 +20,13 @@ impl TextProps {
     /// The emissive value that draws the text with its own colour.
     pub const DEFAULT_EMISSIVE: f32 = 1.0;
 
+    pub(crate) fn check(&self) -> Result<(), &'static str> {
+        if !self.emissive.is_finite() || self.emissive < 0.0 {
+            return Err("text emissive must be finite and 0 or more");
+        }
+        Ok(())
+    }
+
     fn default_emissive() -> f32 {
         Self::DEFAULT_EMISSIVE
     }
