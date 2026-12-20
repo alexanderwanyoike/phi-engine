@@ -20,7 +20,7 @@ impl From<&FontFace> for ListedFace {
             family: face.family.clone(),
             weight: face.weight,
             style: face.style,
-            stretch: face.stretch,
+            stretch: face.stretch.to_number(),
             cap_height: face.cap_height,
         }
     }

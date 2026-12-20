@@ -124,7 +124,7 @@ fn the_faces_of_the_project_have_their_path_family_weight_and_cap_height() {
                 face.family.as_str(),
                 face.weight,
                 face.style,
-                face.stretch,
+                face.stretch.to_number(),
                 face.cap_height,
             )
         })

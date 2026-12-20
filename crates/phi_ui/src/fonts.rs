@@ -2,9 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
-use cosmic_text::{
-    fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Stretch, Weight, Wrap,
-};
+use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
 use crate::font_fallback::PhiFallback;
 use crate::{
@@ -187,22 +185,7 @@ fn face_attrs(face: &FontFace) -> Attrs<'_> {
         .family(Family::Name(&face.family))
         .weight(Weight(face.weight))
         .style(face.style.into())
-        .stretch(stretch(face.stretch))
-}
-
-/// The stretch of an OS/2 width class.
-fn stretch(width_class: u16) -> Stretch {
-    match width_class {
-        1 => Stretch::UltraCondensed,
-        2 => Stretch::ExtraCondensed,
-        3 => Stretch::Condensed,
-        4 => Stretch::SemiCondensed,
-        6 => Stretch::SemiExpanded,
-        7 => Stretch::Expanded,
-        8 => Stretch::ExtraExpanded,
-        9 => Stretch::UltraExpanded,
-        _ => Stretch::Normal,
-    }
+        .stretch(face.stretch)
 }
 
 /// Loads a project font file that has one face, and gives that face.
@@ -233,7 +216,7 @@ fn project_face(
         family: family_of(face),
         weight: face.weight.0,
         style: face.style.into(),
-        stretch: face.stretch.to_number(),
+        stretch: face.stretch,
         cap_height,
         line_spacing,
     })
@@ -269,12 +252,7 @@ fn family_of(face: &fontdb::FaceInfo) -> String {
 
 fn is_engine_face(engine: &fontdb::FaceInfo, face: &FontFace) -> bool {
     engine.families.iter().any(|(family, _)| {
-        face.has_face(
-            family,
-            engine.weight.0,
-            engine.style.into(),
-            engine.stretch.to_number(),
-        )
+        face.has_face(family, engine.weight.0, engine.style.into(), engine.stretch)
     })
 }
 
