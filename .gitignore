@@ -15,12 +15,14 @@ dist/
 /tests/web/page/mouse-look/
 /tests/web/page/template-2d/
 /tests/web/page/particle-gallery/
+/tests/web/page/animation-gallery/
 /tests/web/page/meshy-build/
 /tests/web/page/animation-build/
 /tests/web/page/portal-build/
 /tests/web/page/shader-build/
 /tests/web/page/sky-2d-build/
 /tests/web/page/layers-build/
+/tests/web/page/markers-build/
 /tests/web/page/material-maps-build/
 /tests/web/page/material-gallery-build/
 /tests/web/page/sky-light-file-build/

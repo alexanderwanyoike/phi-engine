@@ -18,8 +18,22 @@ export interface AnimationLayerWire extends ClipWire {
 export interface AnimatorWire extends ClipWire {
   model: string;
   targets?: readonly string[];
+  /** The marker names of all clips, sorted. Rust sends them only when they change. */
+  markers?: readonly string[];
   /** From the bottom to the top. */
   layers?: readonly AnimationLayerWire[];
+}
+
+/** A marker that a clock passed in the last fixed step. */
+export interface MarkerEventWire {
+  /** The animator entity. */
+  id: number;
+  name: string;
+  clip: string;
+  clip_file: string;
+  layer: string | null;
+  time: number;
+  weight: number;
 }
 
 export interface AnimatorUpdateWire {

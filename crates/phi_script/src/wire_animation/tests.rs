@@ -78,6 +78,7 @@ fn step(
         parent_updates: &[],
         body_poses: Vec::new(),
         physics_events: Vec::new(),
+        marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
         rejected_spawns: rejected,
         dead_ids: &[],

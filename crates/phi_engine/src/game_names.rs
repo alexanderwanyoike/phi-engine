@@ -5,6 +5,7 @@ use phi_asset::{AssetKind, AssetPath};
 use phi_scene::{effect_emitter_names, gltf_bone_names, gltf_clip_names, material_kind_of};
 use phi_ui::UiAction;
 
+use crate::marker_names::MarkerNames;
 use crate::project::{ProjectError, ProjectManifest};
 use crate::project_sources::ProjectSources;
 
@@ -35,6 +36,7 @@ pub struct GameNames {
     clips: BTreeMap<String, BTreeSet<String>>,
     /// The node names of each model with an Animator, in depth-first order.
     bones: BTreeMap<String, Vec<String>>,
+    markers: MarkerNames,
     emitters: BTreeMap<String, BTreeSet<String>>,
     /// The kind of each material: `mesh`, `screen` or `sky`.
     materials: BTreeMap<String, String>,
@@ -43,29 +45,30 @@ pub struct GameNames {
 }
 
 impl GameNames {
-    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets, model clips and
-    /// effect emitters.
+    /// Collects the names of the manifest, the UI actions, scenes, prefabs, assets, model clips,
+    /// the markers of the model placements and effect emitters.
     /// # Errors
-    /// Gives an error if a model file cannot be read or its GLB framing or JSON is invalid, or if
-    /// an effect file cannot be read or is not a valid effect.
+    /// Gives an error if a scene or prefab file does not parse, if a model file cannot be read or
+    /// its GLB framing or JSON is invalid, or if an effect file cannot be read or is not a valid
+    /// effect.
     pub fn from_sources(
         sources: &ProjectSources,
-        prefabs: BTreeSet<String>,
         project_dir: &Path,
     ) -> Result<Self, ProjectError> {
         Self::from_paths(
             &sources.manifest,
-            sources.scenes.keys().cloned(),
-            prefabs,
+            &sources.scenes,
+            &sources.prefabs,
             sources.assets.iter().cloned(),
             |path| sources.read_asset(project_dir, path),
         )
     }
 
+    /// The scenes and prefabs are each a path and its text.
     pub(crate) fn from_paths(
         manifest: &ProjectManifest,
-        scenes: impl IntoIterator<Item = String>,
-        prefabs: BTreeSet<String>,
+        scenes: &BTreeMap<String, String>,
+        prefabs: &BTreeMap<String, String>,
         assets: impl IntoIterator<Item = String>,
         read_asset: impl Fn(&str) -> Result<Vec<u8>, ProjectError>,
     ) -> Result<Self, ProjectError> {
@@ -78,7 +81,7 @@ impl GameNames {
                 .chain(UiAction::names().map(str::to_owned))
                 .collect(),
             axes: input.axes.keys().cloned().collect(),
-            scenes: scenes.into_iter().collect(),
+            scenes: scenes.keys().cloned().collect(),
             layers: manifest.physics.layers.names().iter().cloned().collect(),
             render_textures: manifest
                 .render_textures
@@ -92,13 +95,14 @@ impl GameNames {
                 .iter()
                 .cloned()
                 .collect(),
-            prefabs,
+            prefabs: prefabs.keys().cloned().collect(),
             models: BTreeSet::new(),
             images: BTreeSet::new(),
             sounds: BTreeSet::new(),
             effects: BTreeSet::new(),
             clips: BTreeMap::new(),
             bones: BTreeMap::new(),
+            markers: MarkerNames::read(scenes, prefabs)?,
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),
@@ -155,6 +159,11 @@ impl GameNames {
         Ok(names)
     }
 
+    /// The markers that two placements give other times, as warnings for `phi types`.
+    pub fn warnings(&self) -> &[String] {
+        self.markers.warnings()
+    }
+
     /// The text of `phi-names.d.ts`. The same names always give the same text.
     pub fn to_typescript(&self) -> String {
         let mut text = String::from(HEADER);
@@ -183,6 +192,7 @@ impl GameNames {
             .iter()
             .map(|(model, names)| (model, names.iter()));
         push_name_map(&mut text, "bones", bones);
+        self.markers.push_typescript(&mut text);
         let emitters = self
             .emitters
             .iter()
@@ -266,7 +276,7 @@ mod tests {
             manifest: parse_manifest(manifest_text).expect("a valid phi.toml"),
             scenes: scenes
                 .iter()
-                .map(|&path| (path.to_owned(), String::new()))
+                .map(|&path| (path.to_owned(), EMPTY_SCENE.to_owned()))
                 .collect(),
             prefabs: BTreeMap::new(),
             fonts: BTreeMap::new(),
@@ -275,13 +285,146 @@ mod tests {
     }
 
     fn names(manifest_text: &str, scenes: &[&str]) -> String {
-        GameNames::from_sources(
-            &sources(manifest_text, scenes),
-            BTreeSet::new(),
-            Path::new("."),
+        GameNames::from_sources(&sources(manifest_text, scenes), Path::new("."))
+            .unwrap()
+            .to_typescript()
+    }
+
+    const EMPTY_SCENE: &str = r#"{ "version": 23, "entities": [] }"#;
+    const HERO: &str = "assets/models/hero.glb";
+
+    /// A scene file with one placement of the hero model and its animator field.
+    fn hero_scene(animator: &str) -> String {
+        format!(
+            r#"{{ "version": 23, "entities": [{{ "model": "{HERO}", "animator": {animator} }}] }}"#
         )
-        .unwrap()
-        .to_typescript()
+    }
+
+    /// A prefab file with one placement of the hero model and its animator field.
+    fn hero_prefab(animator: &str) -> String {
+        format!(r#"{{ "version": 23, "root": {{ "model": "{HERO}", "animator": {animator} }} }}"#)
+    }
+
+    /// The names of a game with these scene and prefab files, each a path and its text.
+    fn placement_names(
+        scenes: &[(&str, &str)],
+        prefabs: &[(&str, &str)],
+    ) -> Result<String, ProjectError> {
+        let texts = |files: &[(&str, &str)]| -> BTreeMap<String, String> {
+            files
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect()
+        };
+        let mut sources = sources("[project]\nname = 'Game'\n", &[]);
+        sources.scenes = texts(scenes);
+        sources.prefabs = texts(prefabs);
+        GameNames::from_sources(&sources, Path::new(".")).map(|names| names.to_typescript())
+    }
+
+    #[test]
+    fn the_markers_of_a_placed_model_give_the_clips_that_have_each_name() {
+        let scene = hero_scene(
+            r#"{
+                "markers": { "Run": { "step": [0.1, 0.5] }, "Walk": { "step": 0.2, "say \"hi\"": 0.3 } },
+                "clip_files": { "assets/models/moves.glb": { "Throw": { "release": 0.3 } } }
+            }"#,
+        );
+        let text = placement_names(&[("scenes/main.scn", &scene)], &[]).unwrap();
+        assert!(
+            text.contains(
+                r#"    markers: {
+      "assets/models/hero.glb": {
+        "release": "Throw";
+        "say \"hi\"": "Walk";
+        "step": "Run" | "Walk";
+      };
+    };
+"#
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_marker_of_two_files_has_the_clips_of_both() {
+        let scene = hero_scene(r#"{ "markers": { "Run": { "contact": 0.2 } } }"#);
+        let prefab = hero_prefab(r#"{ "markers": { "Punch": { "contact": 0.4 } } }"#);
+        let text = placement_names(
+            &[("scenes/main.scn", &scene)],
+            &[("prefabs/hero.pfb", &prefab)],
+        )
+        .unwrap();
+        assert!(
+            text.contains("      \"assets/models/hero.glb\": {\n        \"contact\": \"Punch\" | \"Run\";\n      };\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_same_markers_always_give_the_same_text_and_warnings() {
+        let scene = hero_scene(
+            r#"{ "markers": { "Run": { "a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4, "e": 0.5 } } }"#,
+        );
+        let prefab = hero_prefab(r#"{ "markers": { "Run": { "a": 0.2, "c": 0.1, "e": 0.3 } } }"#);
+        let scenes = [("scenes/main.scn", scene.as_str())];
+        let prefabs = [("prefabs/hero.pfb", prefab.as_str())];
+        let read = || {
+            let mut sources = sources("[project]\nname = 'Game'\n", &[]);
+            sources.scenes = scenes
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect();
+            sources.prefabs = prefabs
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect();
+            let names = GameNames::from_sources(&sources, Path::new(".")).unwrap();
+            (names.to_typescript(), names.warnings().to_vec())
+        };
+        let first = read();
+        assert_eq!(first.1.len(), 3, "{:?}", first.1);
+        for _ in 0..8 {
+            assert_eq!(read(), first);
+        }
+    }
+
+    #[test]
+    fn a_project_with_no_markers_has_an_empty_marker_map() {
+        let text = placement_names(&[("scenes/main.scn", &hero_scene("{}"))], &[]).unwrap();
+        assert!(
+            text.contains("    markers: Record<never, never>;\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_bad_scene_file_stops_the_names_with_its_file_and_json_path() {
+        let scene = hero_scene(r#"{ "markers": { "Run": { "step": "soon" } } }"#);
+        let error = placement_names(&[("scenes/main.scn", &scene)], &[]).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("scenes/main.scn"), "{message}");
+        assert!(
+            message.contains("entities[0].animator.markers.Run.step"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_bad_prefab_file_stops_the_names_with_its_file_and_json_path() {
+        let prefab = hero_prefab(r#"{ "markers": { "Run": { "step": "soon" } } }"#);
+        let error = placement_names(&[], &[("prefabs/hero.pfb", &prefab)]).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("prefabs/hero.pfb"), "{message}");
+        assert!(
+            message.contains("root.animator.markers.Run.step"),
+            "{message}"
+        );
+
+        let prefab = prefab.replace(r#""version": 23"#, r#""version": "23""#);
+        let error = placement_names(&[], &[("prefabs/hero.pfb", &prefab)]).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("prefabs/hero.pfb: version: "), "{message}");
     }
 
     /// The names of a game with only these asset files, each a path and its JSON text.
@@ -292,8 +435,8 @@ mod tests {
             .collect();
         GameNames::from_paths(
             &parse_manifest("[project]\nname = 'Game'\n").expect("a valid phi.toml"),
-            [],
-            BTreeSet::new(),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
             files.keys().cloned(),
             |path| Ok(files[path].clone().into_bytes()),
         )
@@ -513,6 +656,7 @@ declare module "phi-engine/game" {
     effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;

@@ -1,4 +1,4 @@
 mod cases;
 mod errors;
 mod fades;
-mod rig;
+pub(crate) mod rig;

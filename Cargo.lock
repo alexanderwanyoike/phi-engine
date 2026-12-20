@@ -2923,6 +2923,7 @@ name = "phi_rpc"
 version = "0.12.0"
 dependencies = [
  "getrandom 0.4.3",
+ "gltf-json",
  "half",
  "image",
  "jsonschema",
@@ -2940,6 +2941,7 @@ dependencies = [
  "serde",
  "serde_json",
  "subtle",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
 ]

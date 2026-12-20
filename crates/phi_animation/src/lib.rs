@@ -8,6 +8,7 @@ pub use sampling::{sample_rotation, sample_vec3};
 pub use sampling_error::SamplingError;
 
 mod clock;
+mod marker_pass;
 mod plugin;
 mod pose_blend;
 mod pose_error;

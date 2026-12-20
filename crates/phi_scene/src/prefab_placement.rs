@@ -1,3 +1,4 @@
+use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
 use crate::prepared_attachments::PreparedAttachments;
 use crate::prepared_meshes::PreparedMeshes;
@@ -13,9 +14,10 @@ use crate::physics::{
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
 use crate::{
-    set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, ModelInstanceNode,
-    PrefabDocument, PrefabInstance, PrefabInstanceNode, PrefabLibrary, PrefabLibraryError,
-    ProjectPath, SceneError, SceneNode, ScenePhysicsError, ScriptComponents, SpriteFile,
+    set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, MarkerFile,
+    MarkerSource, ModelInstanceNode, PrefabDocument, PrefabInstance, PrefabInstanceNode,
+    PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, SceneNode, ScenePhysicsError,
+    ScriptComponents, SpriteFile,
 };
 
 #[derive(Debug, Error)]
@@ -59,6 +61,12 @@ pub enum PrefabPlacementError {
     },
     #[error("the root rotation of prefab placement {0} must be finite and not zero")]
     InvalidRootRotation(String),
+    #[error("prefab {path}: {source}")]
+    Markers {
+        path: String,
+        #[source]
+        source: Box<crate::MarkerFileError>,
+    },
     #[error("prefab {path} has invalid physics: {source}")]
     Physics {
         path: String,
@@ -119,6 +127,23 @@ impl PreparedPrefab {
         models: &PreparedModels,
     ) -> Result<(), SceneError> {
         self.attachments = PreparedAttachments::for_prefab(self.prefab.root(), models)?;
+        Ok(())
+    }
+
+    /// Checks the `animator` field of each model placement against the ready clips.
+    pub(crate) fn check_animators(&self, world: &mut World) -> Result<(), SceneError> {
+        for node in self.prefab.nodes() {
+            if let SceneNode::Model(instance) = node.node {
+                check_animator(world, instance, &node.path).map_err(|error| match error {
+                    SceneError::Markers(source) => PrefabPlacementError::Markers {
+                        path: self.path.as_str().to_owned(),
+                        source,
+                    }
+                    .into(),
+                    error => error,
+                })?;
+            }
+        }
         Ok(())
     }
 
@@ -212,6 +237,7 @@ pub fn spawn_prefab(
     let meshes = PreparedMeshes::new(world, paths)?;
     meshes.check_materials(world, prepared.mesh_files())?;
     let models = PreparedModels::new(world, prepared.model_instances())?;
+    prepared.check_animators(world)?;
     prepared.prepare_attachments(&models)?;
     Ok(spawn_prepared_prefab(world, prepared, instance, parent, &images, &meshes, &models)[0])
 }
@@ -346,8 +372,17 @@ pub(crate) fn spawn_prepared_prefab(
                 spawned.push(entity);
             }
             SceneNode::Model(instance) => {
-                let tree =
-                    spawn_prepared_model(world, models.get(&instance.model), instance, parent);
+                let source = MarkerSource {
+                    file: MarkerFile::Prefab(prepared.path.clone()),
+                    node: node.path,
+                };
+                let tree = spawn_prepared_model(
+                    world,
+                    models.get(&instance.model),
+                    instance,
+                    parent,
+                    Some(source),
+                );
                 node_entities.push(tree[0]);
                 spawned.extend(tree);
             }

@@ -9,6 +9,8 @@ pub enum Stage {
     FixedUpdate,
     /// Runs after `FixedUpdate` in each fixed step.
     FixedPostUpdate,
+    /// Runs after `FixedPostUpdate` in each fixed step.
+    FixedLast,
     Update,
     PostUpdate,
     // Keep Render last. Its index determines the size of the stage array.
@@ -129,6 +131,7 @@ impl App {
             time.accumulator -= time.fixed_dt;
             self.run_stage(Stage::FixedUpdate);
             self.run_stage(Stage::FixedPostUpdate);
+            self.run_stage(Stage::FixedLast);
             fixed_steps += 1;
         }
         if fixed_steps == MAX_FIXED_STEPS {
@@ -159,7 +162,9 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Stage::{FixedPostUpdate, FixedUpdate, PostUpdate, PreUpdate, Render, Startup, Update};
+    use Stage::{
+        FixedLast, FixedPostUpdate, FixedUpdate, PostUpdate, PreUpdate, Render, Startup, Update,
+    };
 
     #[test]
     fn stage_slots_keep_system_order_across_fixed_steps_and_frames() {
@@ -169,6 +174,7 @@ mod tests {
             PreUpdate,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             Update,
             PostUpdate,
             Render,
@@ -198,8 +204,10 @@ mod tests {
             PreUpdate,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             FixedUpdate,
             FixedPostUpdate,
+            FixedLast,
             Update,
             PostUpdate,
             Render,
@@ -215,5 +223,80 @@ mod tests {
             app.world.get_resource::<Vec<(Stage, u8)>>().unwrap(),
             &expected
         );
+    }
+
+    #[test]
+    fn a_fixed_last_system_reads_what_fixed_post_update_wrote_in_the_same_step() {
+        #[derive(Default)]
+        struct Written(u32);
+        let mut app = fixed_app();
+        app.add_system(FixedLast, |world| {
+            let written = world.resource_or_default::<Written>().0;
+            world.resource_or_default::<Vec<u32>>().push(written);
+        });
+        app.add_system(FixedPostUpdate, |world| {
+            world.resource_or_default::<Written>().0 += 1;
+        });
+
+        app.tick(0.125);
+
+        assert_eq!(app.world.get_resource::<Vec<u32>>().unwrap(), &[1, 2]);
+    }
+
+    fn fixed_app() -> App {
+        let mut app = App::new();
+        app.insert_resource(Time {
+            fixed_dt: 0.0625,
+            ..Time::default()
+        });
+        app
+    }
+
+    fn counting_app() -> App {
+        let mut app = fixed_app();
+        app.add_system(FixedLast, |world| {
+            *world.resource_or_default::<u32>() += 1;
+        });
+        app
+    }
+
+    fn fixed_last_runs(app: &App) -> u32 {
+        app.world.get_resource::<u32>().copied().unwrap_or(0)
+    }
+
+    #[test]
+    fn fixed_last_runs_one_time_for_each_fixed_step() {
+        let mut app = counting_app();
+
+        app.tick(0.1875);
+        assert_eq!(fixed_last_runs(&app), 3);
+        app.tick(0.03125);
+        assert_eq!(fixed_last_runs(&app), 3);
+        app.tick(0.03125);
+        assert_eq!(fixed_last_runs(&app), 4);
+    }
+
+    #[test]
+    fn fixed_last_does_not_run_while_the_game_is_paused() {
+        let mut app = counting_app();
+        app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
+
+        app.tick(0.25);
+        assert_eq!(fixed_last_runs(&app), 0);
+        app.world.resource_or_default::<Time>().resume();
+        app.tick(0.0625);
+        assert_eq!(fixed_last_runs(&app), 1);
+    }
+
+    #[test]
+    fn fixed_last_does_not_run_during_a_loading_hold() {
+        let mut app = counting_app();
+        app.world.resource_or_default::<Time>().set_loading(true);
+
+        app.tick(0.25);
+        assert_eq!(fixed_last_runs(&app), 0);
+        app.world.resource_or_default::<Time>().set_loading(false);
+        app.tick(0.0625);
+        assert_eq!(fixed_last_runs(&app), 1);
     }
 }

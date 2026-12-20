@@ -1,4 +1,4 @@
-globalThis.__phiProtocolVersion = 38;
+globalThis.__phiProtocolVersion = 39;
 const path = 'assets/images/fixture.png';
 let loadingAccepted = false;
 let readyFailed = false;

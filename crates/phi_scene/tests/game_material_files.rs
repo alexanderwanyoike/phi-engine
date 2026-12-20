@@ -71,7 +71,7 @@ fn a_scene_resolves_and_exports_a_game_material_file() {
     );
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
     assert_eq!(exported["entities"][0]["mesh3d"], mesh());
-    assert_eq!(exported["version"], 22);
+    assert_eq!(exported["version"], phi_scene::SCENE_VERSION);
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn version_nineteen_materials_keep_the_builtin_shader() {
         "version":19, "entities":[{"mesh3d":{"shape":"cube","material":MaterialFile::default(),"visible":true}}]
     })).unwrap();
     let encoded = serde_json::to_value(document).unwrap();
-    assert_eq!(encoded["version"], 22);
+    assert_eq!(encoded["version"], phi_scene::SCENE_VERSION);
     assert!(encoded["entities"][0]["mesh3d"]["material"]
         .get("file")
         .is_none());
