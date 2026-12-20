@@ -1,4 +1,4 @@
-import { Animator, type AnimatorLayer } from 'phi-engine/animation';
+import { Animator } from 'phi-engine/animation';
 import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Particles } from 'phi-engine/particles';
@@ -23,15 +23,12 @@ export class Fighter extends Component {
 
   #flashLeft = 0;
 
-  #punch?: AnimatorLayer;
-
   override onStart(): void {
     Assets.preload([STEP_SOUND]);
     const animator = this.entity.findChild('Body')?.get(body);
     if (!animator) throw new Error('The fighter has no Body model.');
     animator.play('Walk', { loop: true });
-    this.#punch = animator.layer('upperBody');
-    this.#punch.play('Punch');
+    animator.layer('upperBody').play('Punch', { loop: true });
     animator.onMarker('step', (marker) => {
       // A step early in a crossfade, or on a layer at low weight, is too quiet to hear.
       if (marker.weight >= 0.5) Audio.play(STEP_SOUND);
@@ -40,10 +37,6 @@ export class Fighter extends Component {
       this.entity.findChild('Fist')?.get(HitSparks)?.emitter('sparks').burst(this.sparks);
       this.#flashLeft = this.flashSeconds;
     });
-  }
-
-  override onFixedUpdate(): void {
-    if (this.#punch?.finished) this.#punch.play('Punch');
   }
 
   override onUpdate(dt: number): void {
