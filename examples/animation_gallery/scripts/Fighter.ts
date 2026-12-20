@@ -1,5 +1,5 @@
 import { Animator } from 'phi-engine/animation';
-import { Assets } from 'phi-engine/assets';
+import { Assets, type SoundPath } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Particles } from 'phi-engine/particles';
 import { Component, PointLight } from 'phi-engine/scene';
@@ -8,7 +8,7 @@ const body = Animator.of('assets/models/block-character.glb', {
   layers: { upperBody: { bones: ['Spine'] } },
 });
 const HitSparks = Particles.of('assets/effects/hit-sparks.vfx');
-const STEP_SOUND = 'assets/sounds/step.wav';
+const STEP_SOUND: SoundPath = 'assets/sounds/step.wav';
 
 /**
  * Walks on the base layer and punches on the upper body. The markers of the prefab file time
