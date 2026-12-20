@@ -118,6 +118,8 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "clip-state",
     "set-layer",
     "stop-layer",
+    "markers",
+    "set-markers",
     "particles-set",
     "particles-clear",
     "particles-emitter",
@@ -133,7 +135,7 @@ pub(crate) fn rpc_command(
     args: &[&str],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
-        "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
+        "play-clip" | "clip-state" | "set-layer" | "stop-layer" | "markers" | "set-markers" => {
             animation_rpc::request(command, args)
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"

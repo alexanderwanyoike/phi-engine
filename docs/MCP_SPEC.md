@@ -14,7 +14,9 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `scene_list_entities` | Lists all entities in the active world with IDs, names, tags, 2D and 3D transforms, sprite settings, optional physics components, `animator` on model roots and `particles` in the form of the scene file. |
 | `scene_get_tree` | New with skeletal animation. Lists the same entities (new RPC method `scene.tree`), with parent and child IDs. Gives `count`, root IDs in `roots` and `entities`. Each entity has a `parent` ID (null for a root) and child IDs in `children`, in child order. |
 | `animation_play_clip` | Plays a glTF clip (RPC method `animation.play`). Give `id` and `clip`. Optional: `from` (a model file in assets/), `crossfade` in seconds (0 by default), `speed` (1 by default, 0 holds the clip), `loop` (false by default), `time` in seconds and `layer` (the base by default). Gives the AnimatorState. The next capture shows the pose at an explicit time without stepping. |
-| `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. |
+| `animation_get_state` | Reads the AnimatorState (RPC method `animation.state`). Give the model root `id`. `passed_markers` lists the markers of this animator that the last fixed step passed, with `name`, `clip`, `from`, `layer` (null for the base), `time` and `weight`. The state has no `passed_markers` when no marker passed, also before the first fixed step after a scene load. |
+| `animation_get_markers` | Reads the markers of an animator (RPC method `animation.markers`). Give the model root `id`. Gives `markers` by clip name, `clip_files` by file and clip name, and `source`. `source` gives the `file` and the JSON path `node` of the placement that gave the markers. `file` is the prefab file, or the scene file, or null for a scene with no file. A model that no scene or prefab placed has a `source` of null. |
+| `animation_set_markers` | Replaces all the markers of one clip (RPC method `animation.set_markers`, `SceneCommand::SetAnimationMarkers`). Give `id`, `clip` and `markers`, a map of names to a time or a list of times in seconds. An empty map removes the markers of the clip. Optional: `from`, the model file of the clip (the placed model by default). With `from`, the call waits for the file, as `animation_play_clip` does. The checks are those of a scene load, and a bad value changes nothing. Gives the markers as `animation_get_markers` does. |
 | `animation_set_layer` | Adds a layer or changes it (RPC method `animation.set_layer`). Give `id` and `layer`. Optional: `bones` (bone names, needed for a new layer) and `weight` from 0 to 1 (1 for a new layer). Gives the AnimatorState. |
 | `animation_stop_layer` | Stops the clip of a layer (RPC method `animation.stop`). Give `id` and `layer`. Optional: `crossfade` in seconds (0 by default). With 0, the next capture shows the pose below without stepping. Gives the AnimatorState. |
 | `particles_set` | Puts an effect file on an entity, or changes its `Particles` (RPC method `particles.set`, `SceneCommand::SetParticles`). Give `id`. Optional: `effect` (a `.vfx` file in assets/), `playing`, `tint` (`[r, g, b, a]`), `seed`, `despawn_when_done` and `reset`. A value that is not given keeps its value. `reset: true` removes all emitter values of the entity before the other fields, also for emitter names that the effect does not have, so the error of an unknown emitter name clears at the next step. The live particles stay. Without `effect`, the entity must have `Particles`. A new effect drops the emitter values of the old effect, and a new effect or a new seed plays the effect from the start. `playing: true` on a finished effect also plays it from the start, so a one-shot burst can play again. A stopped effect is finished when all its particles died, so a stop and then a play after that time also start the cycle again, with the bursts at time 0, the prewarm and the duration. The call waits until the effect file loads, and an effect that never loaded gives its load error. Gives `{"kind": "updated", "id": ...}`. |
@@ -123,6 +125,24 @@ The state, `scene_list_entities` and `scene_get_tree` give `layers` when the ani
 phi rpc set-layer 7 upperBody --bones Spine01,Neck --weight 0.5
 phi rpc play-clip 7 Aim --layer upperBody --time 0 --speed 0
 phi rpc stop-layer 7 upperBody --crossfade 0.15
+```
+
+## Tune a marker
+
+A marker is a name at a clip time. An agent finds the contact time of a hit and moves it with no display.
+
+1. Call `animation_play_clip` with `{"id":41,"clip":"Right_Hook"}`.
+2. Call `playtest_step_frames` with `{"count":1,"dt":0.016666668}`.
+3. Call `animation_get_state` with `{"id":41}`. `passed_markers` gives the markers of that fixed step.
+4. Call `animation_set_markers` with `{"id":41,"clip":"Right_Hook","markers":{"lunge":0.2,"contact":0.4167}}`. The new markers fire from the next fixed step. A marker before the current time of a looped clip fires in the next cycle.
+5. Call `animation_get_markers` with `{"id":41}`. `source` tells which file to save.
+
+`passed_markers` holds only the last fixed step, so step one fixed step at a time near a marker. A time out of the clip, the same time two times and an empty name give `-32602` with the JSON path of the value, such as `markers.contact: needs a time from 0 to 0.87 seconds, such as 0.44. It is 1.5.` An unknown clip also gives `-32602`, with the clips of the file, such as `clip: assets/models/characters/harrow.glb has no clip Run. It has Crusher, Right_Hook.` `scene_export_json` writes the markers of each model placement of the scene. A placement in a prefab instance is not in the scene file, so the export does not write its markers.
+
+```text
+phi rpc markers 41
+phi rpc set-markers 41 Right_Hook '{"lunge":0.2,"contact":0.4167}'
+phi rpc set-markers 41 Crusher '{"contact":0.5}' --from assets/models/characters/harrow-moves.glb
 ```
 
 ## Check a one-shot burst

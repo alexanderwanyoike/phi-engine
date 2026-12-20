@@ -34,6 +34,39 @@ pub(crate) fn animation_tool_definitions() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "animation_get_markers",
+            "rpcMethod": "animation.markers",
+            "description": "Read the markers of the Animator of a model root, by clip, and the clip files of other models. source gives the scene or prefab file and the JSON path of the placement, so an agent knows which file to save. A scene with no file gives a file of null.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": { "id": { "type": "integer" } }
+            }
+        }),
+        json!({
+            "name": "animation_set_markers",
+            "rpcMethod": "animation.set_markers",
+            "description": "Replace all the markers of one clip. A marker has a time in seconds or a list of times, from 0 to the clip length. An empty map removes the markers of the clip. With from, the clip is in another model file, and the command waits for that file. The new markers fire from the next fixed step.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "clip", "markers"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "clip": { "type": "string", "minLength": 1 },
+                    "from": model_file_schema(),
+                    "markers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "oneOf": [
+                                { "type": "number" },
+                                { "type": "array", "items": { "type": "number" } }
+                            ]
+                        }
+                    }
+                }
+            }
+        }),
+        json!({
             "name": "animation_set_layer",
             "rpcMethod": "animation.set_layer",
             "description": "Add a layer to the Animator of a model root, or change its bones or weight. A layer plays its own clips on the named bones and all the bones below them, over the base clip. A new layer needs bones and has a weight of 1. The weight is from 0 to 1.",

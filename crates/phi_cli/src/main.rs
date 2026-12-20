@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -70,6 +70,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
      \tstop-layer <id> <layer> [--crossfade <s>]\n\
+     \tmarkers <id>\n\
+     \tset-markers <id> <clip> '<json>' [--from <file>]\n\
      \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done] [--reset]\n\
      \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
      \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects";
