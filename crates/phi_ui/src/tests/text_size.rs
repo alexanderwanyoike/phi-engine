@@ -1,0 +1,52 @@
+use super::support::{child, layer};
+use crate::{
+    ElementId, ElementProps, LayerProps, TextProps, TextSize, UiColor, UiTree, UiTreeError,
+};
+
+const SIZE_RANGE: &str = "size needs a letter height from 18 to 160 UI units, such as 24";
+
+fn text_of_size(size: TextSize) -> ElementProps {
+    ElementProps::Text(TextProps {
+        content: "Night 1 of 3".to_owned(),
+        font: None,
+        size,
+        color: UiColor::hex(0xF2EEE6),
+    })
+}
+
+#[test]
+fn a_letter_height_outside_18_to_160_or_not_finite_is_refused() {
+    for height in [12.0, 17.9, 160.1, 161.0, f32::NAN, f32::INFINITY] {
+        let mut tree = UiTree::new();
+        tree.insert(ElementId(1), layer(LayerProps::default()))
+            .expect("a layer is valid");
+        let error = tree
+            .insert(
+                ElementId(2),
+                child(1, text_of_size(TextSize::Height(height))),
+            )
+            .expect_err("the size is refused");
+        assert_eq!(
+            error,
+            UiTreeError::InvalidProps {
+                id: ElementId(2),
+                reason: SIZE_RANGE
+            },
+            "height {height}"
+        );
+        assert_eq!(
+            error.to_string(),
+            format!("element 2 has wrong properties: {SIZE_RANGE}")
+        );
+    }
+    for height in [18.0, 24.3, 64.0, 160.0] {
+        let mut tree = UiTree::new();
+        tree.insert(ElementId(1), layer(LayerProps::default()))
+            .expect("a layer is valid");
+        tree.insert(
+            ElementId(2),
+            child(1, text_of_size(TextSize::Height(height))),
+        )
+        .unwrap_or_else(|error| panic!("height {height}: {error}"));
+    }
+}
