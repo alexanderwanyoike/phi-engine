@@ -388,6 +388,25 @@ mod tests {
     }
 
     #[test]
+    fn game_names_list_the_fonts_of_phi_toml_sorted_after_the_cube_maps() {
+        let manifest = concat!(
+            "[project]\nname = 'Game'\n",
+            "[ui]\nfonts = ['fonts/Exo2-Regular.ttf', 'fonts/Bangers-Regular.ttf']\n",
+        );
+        let first = names(manifest, &[]);
+        assert!(
+            first.contains(concat!(
+                "    cubeMaps: never;\n",
+                "    fonts:\n",
+                "      | \"fonts/Bangers-Regular.ttf\"\n",
+                "      | \"fonts/Exo2-Regular.ttf\";\n",
+            )),
+            "{first}"
+        );
+        assert_eq!(names(manifest, &[]), first);
+    }
+
+    #[test]
     fn a_project_with_no_materials_has_an_empty_material_map() {
         let text = file_names(&[]).unwrap();
         assert!(
@@ -516,6 +535,7 @@ declare module "phi-engine/game" {
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;
+    fonts: never;
   }
 }
 "#
