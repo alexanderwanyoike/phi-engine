@@ -256,7 +256,7 @@ mod tests {
             manifest: parse_manifest(manifest_text).expect("a valid phi.toml"),
             scenes: scenes
                 .iter()
-                .map(|&path| (path.to_owned(), String::new()))
+                .map(|&path| (path.to_owned(), EMPTY_SCENE.to_owned()))
                 .collect(),
             prefabs: BTreeMap::new(),
             fonts: BTreeMap::new(),
@@ -272,6 +272,108 @@ mod tests {
         )
         .unwrap()
         .to_typescript()
+    }
+
+    const EMPTY_SCENE: &str = r#"{ "version": 23, "entities": [] }"#;
+    const HERO: &str = "assets/models/hero.glb";
+
+    /// A scene file with one placement of the hero model and its animator field.
+    fn hero_scene(animator: &str) -> String {
+        format!(
+            r#"{{ "version": 23, "entities": [{{ "model": "{HERO}", "animator": {animator} }}] }}"#
+        )
+    }
+
+    /// A prefab file with one placement of the hero model and its animator field.
+    fn hero_prefab(animator: &str) -> String {
+        format!(r#"{{ "version": 23, "root": {{ "model": "{HERO}", "animator": {animator} }} }}"#)
+    }
+
+    /// The names of a game with these scene and prefab files, each a path and its text.
+    fn placement_names(
+        scenes: &[(&str, &str)],
+        prefabs: &[(&str, &str)],
+    ) -> Result<String, ProjectError> {
+        let texts = |files: &[(&str, &str)]| -> BTreeMap<String, String> {
+            files
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect()
+        };
+        let mut sources = sources("[project]\nname = 'Game'\n", &[]);
+        sources.scenes = texts(scenes);
+        sources.prefabs = texts(prefabs);
+        let prefab_paths = sources.prefabs.keys().cloned().collect();
+        GameNames::from_sources(&sources, prefab_paths, Path::new("."))
+            .map(|names| names.to_typescript())
+    }
+
+    #[test]
+    fn the_markers_of_a_placed_model_give_the_clips_that_have_each_name() {
+        let scene = hero_scene(
+            r#"{
+                "markers": { "Run": { "step": [0.1, 0.5] }, "Walk": { "step": 0.2, "say \"hi\"": 0.3 } },
+                "clip_files": { "assets/models/moves.glb": { "Throw": { "release": 0.3 } } }
+            }"#,
+        );
+        let text = placement_names(&[("scenes/main.scn", &scene)], &[]).unwrap();
+        assert!(
+            text.contains(
+                r#"    markers: {
+      "assets/models/hero.glb": {
+        "release": "Throw";
+        "say "hi"": "Walk";
+        "step": "Run" | "Walk";
+      };
+    };
+"#
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_marker_of_two_files_has_the_clips_of_both() {
+        let scene = hero_scene(r#"{ "markers": { "Run": { "contact": 0.2 } } }"#);
+        let prefab = hero_prefab(r#"{ "markers": { "Punch": { "contact": 0.4 } } }"#);
+        let text = placement_names(
+            &[("scenes/main.scn", &scene)],
+            &[("prefabs/hero.pfb", &prefab)],
+        )
+        .unwrap();
+        assert!(
+            text.contains("      \"assets/models/hero.glb\": {\n        \"contact\": \"Punch\" | \"Run\";\n      };\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_project_with_no_markers_has_an_empty_marker_map() {
+        let text = placement_names(&[("scenes/main.scn", &hero_scene("{}"))], &[]).unwrap();
+        assert!(
+            text.contains("    markers: Record<never, never>;\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_bad_scene_file_stops_the_names_with_its_file_and_json_path() {
+        let scene = hero_scene(r#"{ "markers": { "Run": { "step": "soon" } } }"#);
+        let error = placement_names(&[("scenes/main.scn", &scene)], &[]).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("scenes/main.scn"), "{message}");
+        assert!(
+            message.contains("entities[0].animator.markers.Run.step"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_bad_prefab_file_stops_the_names_with_its_file() {
+        let prefab = r#"{ "version": 23, "root": { "model": 3 } }"#;
+        let error = placement_names(&[], &[("prefabs/hero.pfb", prefab)]).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("prefabs/hero.pfb"), "{message}");
     }
 
     /// The names of a game with only these asset files, each a path and its JSON text.

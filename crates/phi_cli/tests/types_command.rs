@@ -267,6 +267,36 @@ fn animated_glb() -> Vec<u8> {
 }
 
 #[test]
+fn phi_types_warns_when_two_files_give_a_marker_other_times() {
+    let project = project("marker_times");
+    let model = "assets/models/characters/harrow.glb";
+    let markers =
+        |time: f32| format!(r#"{{ "markers": {{ "Right_Hook": {{ "contact": {time} }} }} }}"#);
+    fs::write(
+        project.join("prefabs/harrow.pfb"),
+        format!(
+            r#"{{ "version": 23, "root": {{ "model": "{model}", "animator": {} }} }}"#,
+            markers(0.4)
+        ),
+    )
+    .unwrap();
+    fs::write(
+        project.join("scenes/arena.scn"),
+        format!(
+            r#"{{ "version": 23, "entities": [{{ "model": "{model}", "animator": {} }}] }}"#,
+            markers(0.41)
+        ),
+    )
+    .unwrap();
+    let output = phi_types(&project, &[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(
+        text(&output.stderr),
+        format!("warning: {model}: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.\n")
+    );
+}
+
+#[test]
 fn phi_types_lists_the_clip_names_of_each_model() {
     let project = project("clip_names");
     fs::create_dir_all(project.join("assets/models")).unwrap();
