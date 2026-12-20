@@ -6,7 +6,6 @@ use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
-use crate::wire_render_data::apply_spot_light;
 use crate::wire_transforms::WireTransform3D;
 use phi_core::{
     Entity, EntityHashMap, Name, PauseReason, Quat, Tag, Time, Transform3D, Vec3, World,
@@ -100,7 +99,7 @@ pub fn apply_runtime_commands(
                 tag,
                 transform2d,
                 transform3d,
-                mut render,
+                render,
                 physics,
                 particles,
             } => {
@@ -118,7 +117,6 @@ pub fn apply_runtime_commands(
                 if let Some(t) = tag {
                     world.insert_component(entity, Tag(t));
                 }
-                let spot_light = render.spot_light.take();
                 if let Err(error) = render.apply(world, entity, transform2d) {
                     world.despawn(entity);
                     errors.push(error);
@@ -128,7 +126,6 @@ pub fn apply_runtime_commands(
                     let error = apply_transform3d(world, entity, local_id, t).err();
                     errors.extend(error.map(CommandError::from));
                 }
-                apply_spot_light(world, entity, spot_light);
                 if let Err(error) = apply_physics_fields(world, entity, physics) {
                     errors.push(CommandError::SpawnPhysics {
                         local_id,
@@ -175,19 +172,17 @@ pub fn apply_runtime_commands(
                 id,
                 transform2d,
                 transform3d,
-                mut render,
+                render,
                 physics,
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        let spot_light = render.spot_light.take();
                         match render.apply(world, entity, transform2d) {
                             Ok(()) => {
                                 if let Some(t) = transform3d {
                                     let error = apply_transform3d(world, entity, id, t).err();
                                     errors.extend(error.map(CommandError::from));
                                 }
-                                apply_spot_light(world, entity, spot_light);
                                 errors.extend(
                                     apply_physics_fields(world, entity, physics)
                                         .err()

@@ -1,7 +1,7 @@
 use phi_core::{Color, Entity, Transform2D, Vec2, World};
 use phi_scene::{
-    apply_scene_command, EntityNode, Mesh3D, PointLight, SceneCommand, SceneError, SetMesh3DArgs,
-    SpotLight, Sprite2D, SpriteAssetError,
+    apply_scene_command, ComponentFile, EntityNode, Mesh3D, PointLight, SceneCommand, SceneError,
+    SetComponentsArgs, SpotLight, Sprite2D, SpriteAssetError,
 };
 use serde::{Deserialize, Serialize};
 
@@ -91,62 +91,48 @@ impl WireRenderData {
         transform2d: Option<WireTransform2D>,
     ) -> Result<(), CommandError> {
         let views = self.views.resolve(world)?;
-        let sprite = self
-            .sprite2d
-            .map(|sprite| sprite.load(world, entity))
-            .transpose()
-            .map_err(|source| SpriteAssetError::Entity {
-                entity: entity.to_u64(),
-                source: Box::new(source),
-            })?;
-        // The command resolves the whole mesh before it changes the entity, so a bad mesh
-        // leaves the other render fields unchanged too.
-        if let Some(mesh) = self.mesh3d {
-            let command = SceneCommand::SetMesh3D(SetMesh3DArgs {
-                id: entity.to_u64(),
-                mesh: mesh.into_links()?,
-            });
-            apply_scene_command(world, command)?;
-        }
+        let mut components = Vec::new();
         if let Some(t) = transform2d {
-            world.insert_component(
-                entity,
-                Transform2D {
-                    position: Vec2::new(t.x, t.y),
-                    rotation: t.rotation,
-                    scale: Vec2::new(t.scale_x, t.scale_y),
-                    z: t.z,
-                },
-            );
+            components.push(ComponentFile::Transform2D(Transform2D {
+                position: Vec2::new(t.x, t.y),
+                rotation: t.rotation,
+                scale: Vec2::new(t.scale_x, t.scale_y),
+                z: t.z,
+            }));
         }
-        if let Some(sprite) = sprite {
-            world.insert_component(entity, sprite);
+        if let Some(sprite) = self.sprite2d {
+            let file = sprite
+                .into_file()
+                .map_err(|source| SpriteAssetError::Entity {
+                    entity: entity.to_u64(),
+                    source: Box::new(source),
+                })?;
+            components.push(ComponentFile::Sprite2D(file));
+        }
+        if let Some(mesh) = self.mesh3d {
+            components.push(ComponentFile::Mesh3D(Box::new(mesh.into_links()?)));
         }
         if let Some(p) = self.point_light {
-            world.insert_component(
-                entity,
-                PointLight {
-                    color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
-                    intensity: p.intensity,
-                    radius: p.radius,
-                    shadows: p.shadows,
-                    shadow_depth_bias: p.shadow_depth_bias,
-                    shadow_normal_bias: p.shadow_normal_bias,
-                },
-            );
+            components.push(ComponentFile::PointLight(PointLight {
+                color: Color::rgba(p.color[0], p.color[1], p.color[2], p.color[3]),
+                intensity: p.intensity,
+                radius: p.radius,
+                shadows: p.shadows,
+                shadow_depth_bias: p.shadow_depth_bias,
+                shadow_normal_bias: p.shadow_normal_bias,
+            }));
         }
+        if let Some(light) = self.spot_light {
+            components.push(ComponentFile::SpotLight(
+                light.map_color(|[r, g, b, a]| Color::rgba(r, g, b, a)),
+            ));
+        }
+        let command = SceneCommand::SetComponents(SetComponentsArgs {
+            id: entity.to_u64(),
+            components,
+        });
+        apply_scene_command(world, command)?;
         views.apply(world, entity);
         Ok(())
-    }
-}
-
-pub(crate) fn apply_spot_light(world: &mut World, entity: Entity, light: Option<WireSpotLight>) {
-    if let Some(light) = light {
-        world.insert_component(
-            entity,
-            light
-                .map_color(|[r, g, b, a]| Color::rgba(r, g, b, a))
-                .normalized(),
-        );
     }
 }

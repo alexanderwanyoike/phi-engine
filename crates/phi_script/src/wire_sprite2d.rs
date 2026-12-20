@@ -1,4 +1,4 @@
-use phi_core::{Color, Entity, World};
+use phi_core::{Color, World};
 use phi_scene::{
     ImageFilter, ImagePath, ImageRegion, SceneError, Shape2D, Sprite2D, SpriteAssetError,
     SpriteFile,
@@ -44,11 +44,6 @@ impl WireSprite2D {
             region: file.region.map(WireImageRegion::Valid),
             filter: file.filter,
         }
-    }
-
-    pub fn load(self, world: &mut World, entity: Entity) -> Result<Sprite2D, SpriteAssetError> {
-        let previous = world.get_component::<Sprite2D>(entity).copied();
-        self.into_file()?.load(world, previous)
     }
 
     pub(crate) fn into_file(self) -> Result<SpriteFile, SpriteAssetError> {
