@@ -70,7 +70,8 @@ fn a_sky_light_file_of_null_removes_the_file() {
         )
         .unwrap();
 
-    assert_eq!(result.get("sky_light_file"), None, "{result}");
+    // The result has the shape of the environment of engine.state.
+    assert_eq!(result.get("sky_light_file"), Some(&json!(null)), "{result}");
     let sky = app.world.get_resource::<phi_scene::Sky>().unwrap();
     assert_eq!(sky.light_file, None);
     let scene = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
