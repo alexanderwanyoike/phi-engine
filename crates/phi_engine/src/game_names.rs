@@ -401,11 +401,20 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_prefab_file_stops_the_names_with_its_file() {
-        let prefab = r#"{ "version": 23, "root": { "model": 3 } }"#;
-        let error = placement_names(&[], &[("prefabs/hero.pfb", prefab)]).unwrap_err();
+    fn a_bad_prefab_file_stops_the_names_with_its_file_and_json_path() {
+        let prefab = hero_prefab(r#"{ "markers": { "Run": { "step": "soon" } } }"#);
+        let error = placement_names(&[], &[("prefabs/hero.pfb", &prefab)]).unwrap_err();
         let message = error.to_string();
         assert!(message.contains("prefabs/hero.pfb"), "{message}");
+        assert!(
+            message.contains("root.animator.markers.Run.step"),
+            "{message}"
+        );
+
+        let prefab = prefab.replace(r#""version": 23"#, r#""version": "23""#);
+        let error = placement_names(&[], &[("prefabs/hero.pfb", &prefab)]).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("prefabs/hero.pfb: version: "), "{message}");
     }
 
     /// The names of a game with only these asset files, each a path and its JSON text.
