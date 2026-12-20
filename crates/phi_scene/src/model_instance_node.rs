@@ -3,8 +3,8 @@ use phi_core::{Entity, Name, Tag, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AnimatorFile, ModelPath, SceneError, Transform3DOverride, ViewLayer, ViewLayerError,
-    ViewLayerNames,
+    AnimatorFile, AnimatorMarkers, ModelPath, SceneError, Transform3DOverride, ViewLayer,
+    ViewLayerError, ViewLayerNames,
 };
 
 /// A model placement in a scene or prefab file.
@@ -95,7 +95,9 @@ impl ModelInstance {
                 })
                 .transpose()?,
             hidden: self.hidden,
-            animator: None,
+            animator: world
+                .get_component::<AnimatorMarkers>(root)
+                .and_then(|markers| markers.to_file(&self.path)),
         })
     }
 }
