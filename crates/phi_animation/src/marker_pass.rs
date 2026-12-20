@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use phi_asset::{AssetError, AssetServer};
 use phi_core::{Entity, World};
 use phi_scene::{
     AnimationClip, Animator, AnimatorMarkers, ClockSpan, MarkerEvent, MarkerEvents, ModelPath,
@@ -5,13 +8,13 @@ use phi_scene::{
 };
 
 /// Writes the markers that the span of the base main clip of each entity passed. `clip` gives
-/// the length and the version of a loaded clip.
+/// a loaded clip and its version.
 pub(crate) fn marker_pass(
     world: &mut World,
     mut spans: Vec<(Entity, ClockSpan)>,
-    clip: impl Fn(&PlayingClip) -> Option<(f32, u32)>,
+    clip: impl Fn(&PlayingClip) -> Option<(Arc<AnimationClip>, u32)>,
 ) {
-    let length = |playing: &PlayingClip| clip(playing).map(|(length, _)| length);
+    let length = |playing: &PlayingClip| clip(playing).map(|(clip, _)| clip.length);
     spans.sort_by_key(|(entity, _)| entity.index);
     let mut events = Vec::new();
     for (entity, span) in spans {
@@ -27,14 +30,15 @@ pub(crate) fn marker_pass(
         else {
             continue;
         };
+        let Some((loaded, version)) = clip(main) else {
+            continue;
+        };
         let (handle, name, file) = (main.clip, main.name.clone(), main.file.clone());
-        if AnimationClip::left_its_file(world, &file, &name) {
+        if left_its_file(world, main, &loaded) {
             warn_missing(world, entity, &file, &name);
             continue;
         }
-        let Some((clip_length, version)) = clip(main) else {
-            continue;
-        };
+        let clip_length = loaded.length;
         let weight = animator.base.main_weight(length, None);
         let after_end: Vec<_> = clip_markers
             .iter()
@@ -70,6 +74,16 @@ pub(crate) fn marker_pass(
         }
     }
     world.insert_resource(MarkerEvents(events));
+}
+
+/// The asset store keeps the last ready value of a clip that a reload took away. A reload can
+/// also give the label of the clip to another clip of the file.
+fn left_its_file(world: &World, main: &PlayingClip, loaded: &AnimationClip) -> bool {
+    let label_gone = world
+        .get_resource::<AssetServer>()
+        .and_then(|server| server.load_error(main.clip))
+        .is_some_and(|error| matches!(error, AssetError::UnknownLabel { .. }));
+    label_gone || loaded.name != main.name
 }
 
 fn warn_missing(world: &mut World, entity: Entity, file: &ModelPath, name: &str) {

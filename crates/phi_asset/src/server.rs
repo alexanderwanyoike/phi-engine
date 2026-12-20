@@ -207,12 +207,7 @@ impl AssetServer {
 
     /// The loaded value of one handle, with no copy of the other values as in `assets`.
     pub fn get<T: Asset>(&self, handle: Handle<T>) -> Option<Arc<T>> {
-        self.get_at(self.path(handle)?)
-    }
-
-    /// The loaded value at a path that has a load, with no copy of the other values.
-    pub fn get_at<T: Asset>(&self, path: &AssetPath) -> Option<Arc<T>> {
-        let (_, data) = self.entries.get(path)?.data.as_ref()?;
+        let (_, data) = self.entries.get(self.path(handle)?)?.data.as_ref()?;
         Arc::downcast::<T>(data.clone()).ok()
     }
 
