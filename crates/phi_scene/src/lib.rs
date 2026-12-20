@@ -262,7 +262,7 @@ pub use scene_document::{
     ScenePrepareError,
 };
 pub use scene_file::{check_scene_file, SceneFileError};
-pub use scene_json::{parse_scene_json, SceneJsonError};
+pub use scene_json::{parse_prefab_json, parse_scene_json, SceneJsonError};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;
