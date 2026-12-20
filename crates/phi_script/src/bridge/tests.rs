@@ -181,3 +181,20 @@ fn each_entity_is_sent_in_full_until_the_scripts_accept_it() {
     world.spawn();
     assert_eq!(send(&world, 2), [4, 3]);
 }
+
+#[test]
+fn a_3d_transform_write_to_a_dead_entity_gives_the_command_error() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.despawn(entity);
+    let transform: WireTransform3D = serde_json::from_value(serde_json::json!({
+        "x": 1, "y": 2, "z": 3, "rotation": [0, 0, 0, 1],
+        "scale_x": 1, "scale_y": 1, "scale_z": 1
+    }))
+    .unwrap();
+
+    let error = apply_transform3d(&mut world, entity, 1, transform).unwrap_err();
+
+    let expected = format!("entity {} does not exist", entity.to_u64());
+    assert!(error.to_string().contains(&expected), "{error}");
+}
