@@ -7,7 +7,7 @@ use crate::ElementProps;
 /// new value or colour does.
 ///
 /// The layout reads only the taffy style and the value part of an element, the text, font and
-/// size of a text, the options and the selected option of a choice, and the anchor, offset and
+/// size of a text, the options, selected option and font of a choice, and the anchor, offset and
 /// visibility of a layer. The styles and parts are compared at scale 1, because they are linear
 /// in the scale.
 pub(crate) fn same_layout(before: &ElementProps, after: &ElementProps) -> bool {
@@ -23,7 +23,9 @@ pub(crate) fn same_layout(before: &ElementProps, after: &ElementProps) -> bool {
                 && before.size == after.size
         }
         (ElementProps::Choice(before), ElementProps::Choice(after)) => {
-            before.options == after.options && before.selected == after.selected
+            before.options == after.options
+                && before.selected == after.selected
+                && before.font == after.font
         }
         _ => true,
     };
