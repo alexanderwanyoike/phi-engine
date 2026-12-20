@@ -1,0 +1,93 @@
+{
+  "version": 23,
+  "camera3d": {
+    "position": [0, 1.4, 4.6],
+    "target": [0, 0.9, 0],
+    "up": [0, 1, 0],
+    "fov_y_degrees": 45,
+    "near": 0.1,
+    "far": 100
+  },
+  "environment": {
+    "sky_zenith": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "sky_horizon": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "sky_horizon_glow": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "sky_ambient": {
+      "r": 0.35,
+      "g": 0.38,
+      "b": 0.45,
+      "a": 1
+    },
+    "ground_ambient": {
+      "r": 0.12,
+      "g": 0.12,
+      "b": 0.14,
+      "a": 1
+    },
+    "sky_light_intensity": 0
+  },
+  "directional_light": {
+    "direction": [-0.55, -0.8, -0.45],
+    "color": {
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "a": 1
+    },
+    "intensity": 2.0
+  },
+  "post_process": {
+    "bloom_enabled": false
+  },
+  "entities": [
+    {
+      "name": "fixture",
+      "transform3d": {
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0, 1],
+        "scale": [1, 1, 1]
+      },
+      "children": [
+        {
+          "name": "fighter",
+          "model": "assets/models/block.glb",
+          "transform3d": {
+            "position": [0, 0, 0],
+            "rotation": [0, 0.5, 0, 0.8660254],
+            "scale": [1, 1, 1]
+          },
+          "animator": {
+            "markers": {
+              "Walk": {
+                "step": [0.25, 0.5, 0.75]
+              },
+              "Aim": {
+                "contact": 0.5
+              }
+            }
+          }
+        }
+      ],
+      "scripts": [
+        {
+          "component": "MarkerLog"
+        }
+      ]
+    }
+  ]
+}

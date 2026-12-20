@@ -1,0 +1,12 @@
+{
+  "steps": 100,
+  "log": [
+    "log 001 {\"callback\":\"step\",\"step\":16,\"name\":\"step\",\"clip\":\"Walk\",\"clipFile\":\"assets/models/block.glb\",\"layer\":null,\"time\":0.25,\"weight\":1}",
+    "log 002 {\"callback\":\"step\",\"step\":30,\"name\":\"step\",\"clip\":\"Walk\",\"clipFile\":\"assets/models/block.glb\",\"layer\":null,\"time\":0.5,\"weight\":1}",
+    "log 003 {\"callback\":\"contact\",\"step\":30,\"name\":\"contact\",\"clip\":\"Aim\",\"clipFile\":\"assets/models/block.glb\",\"layer\":\"upperBody\",\"time\":0.5,\"weight\":1}",
+    "log 004 {\"callback\":\"step\",\"step\":46,\"name\":\"step\",\"clip\":\"Walk\",\"clipFile\":\"assets/models/block.glb\",\"layer\":null,\"time\":0.75,\"weight\":1}",
+    "log 005 {\"callback\":\"step\",\"step\":76,\"name\":\"step\",\"clip\":\"Walk\",\"clipFile\":\"assets/models/block.glb\",\"layer\":null,\"time\":0.25,\"weight\":1}",
+    "log 006 {\"callback\":\"step\",\"step\":91,\"name\":\"step\",\"clip\":\"Walk\",\"clipFile\":\"assets/models/block.glb\",\"layer\":null,\"time\":0.5,\"weight\":1}",
+    "log 007 {\"callback\":\"contact\",\"step\":91,\"name\":\"contact\",\"clip\":\"Aim\",\"clipFile\":\"assets/models/block.glb\",\"layer\":\"upperBody\",\"time\":0.5,\"weight\":1}"
+  ]
+}

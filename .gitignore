@@ -21,6 +21,7 @@ dist/
 /tests/web/page/shader-build/
 /tests/web/page/sky-2d-build/
 /tests/web/page/layers-build/
+/tests/web/page/markers-build/
 /tests/web/page/material-maps-build/
 /tests/web/page/hooks/
 /tests/web/test-results/

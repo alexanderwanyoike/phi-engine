@@ -18,6 +18,7 @@
 /tests/web/page/portal-build/
 /tests/web/page/shader-build/
 /tests/web/page/layers-build/
+/tests/web/page/markers-build/
 /tests/web/page/material-maps-build/
 /tests/web/fixtures/animation/phi-names.d.ts
 /tests/web/fixtures/portal/phi-names.d.ts
@@ -26,6 +27,8 @@
 /tests/web/fixtures/animation/reference-levels.json
 /tests/web/fixtures/layers/phi-names.d.ts
 /tests/web/fixtures/layers/reference-levels.json
+/tests/web/fixtures/markers/phi-names.d.ts
+/tests/web/fixtures/markers/callback-log.json
 /tests/web/fixtures/material-maps/phi-names.d.ts
 /tests/web/fixtures/meshy/phi-names.d.ts
 /tests/web/page/hooks/
