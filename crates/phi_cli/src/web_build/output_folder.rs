@@ -122,4 +122,27 @@ mod tests {
         assert_eq!(folder.files().unwrap(), [FILE_LIST, "game/inside.txt"]);
         fs::remove_dir_all(&root).unwrap();
     }
+
+    #[test]
+    fn a_second_write_to_one_path_is_an_error_and_keeps_the_first_file() {
+        let root = std::env::temp_dir().join(format!("phi-output-twice-{}", std::process::id()));
+        let folder = OutputFolder::prepare(&root).unwrap();
+        folder.write("game/fonts/Exo2-OFL.txt", "first").unwrap();
+
+        let error = folder
+            .write("game/fonts/Exo2-OFL.txt", "second")
+            .expect_err("the second write is refused");
+        assert_eq!(
+            error.to_string(),
+            "the web build writes game/fonts/Exo2-OFL.txt two times. Each output file needs its \
+             own path."
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("game/fonts/Exo2-OFL.txt")).unwrap(),
+            "first"
+        );
+        // The file list is written at the start and again at the end, by design.
+        folder.write_file_list(Vec::new()).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+    }
 }
