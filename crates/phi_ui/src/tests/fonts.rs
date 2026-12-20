@@ -3,6 +3,9 @@ use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size}
 use crate::fonts::REGULAR;
 use crate::{TextSize, UiFonts, UiViewport};
 
+/// Exo 2 (SIL OFL 1.1), a variable font with a default weight of 400.
+const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
+
 /// The height in pixels of the outline of the letter H at this font size.
 fn h_height(font_size: f32) -> f32 {
     let face = FontRef::new(REGULAR).expect("the bundled font parses");
@@ -88,8 +91,14 @@ fn the_interface_has_only_the_bundled_fonts_and_the_fonts_of_the_project() {
         ["HankenGrotesk-Regular", "HankenGrotesk-SemiBold"]
     );
 
-    let project_font = include_bytes!("../../fonts/HankenGrotesk-SemiBold.ttf");
-    let mut fonts = UiFonts::with_fonts([("fonts/SemiBold.ttf", project_font.as_slice())])
-        .expect("the project font loads");
-    assert_eq!(faces(&mut fonts).len(), 3);
+    let mut fonts =
+        UiFonts::with_fonts([("fonts/Exo2-Variable.ttf", EXO_2)]).expect("the project font loads");
+    assert_eq!(
+        faces(&mut fonts),
+        [
+            "HankenGrotesk-Regular",
+            "HankenGrotesk-SemiBold",
+            "Exo2-Regular"
+        ]
+    );
 }
