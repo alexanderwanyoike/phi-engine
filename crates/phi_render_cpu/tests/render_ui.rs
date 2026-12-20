@@ -59,6 +59,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
             content: "Ready".to_owned(),
             size: TextSize::Body,
             color: white,
+            outline: None,
         },
         &UiViewport::default(),
     );

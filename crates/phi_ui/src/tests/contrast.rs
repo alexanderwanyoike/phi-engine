@@ -15,6 +15,7 @@ fn text(size: TextSize, color: UiColor) -> ElementProps {
         content: "Night 1 of 3".to_string(),
         size,
         color,
+        outline: None,
     })
 }
 

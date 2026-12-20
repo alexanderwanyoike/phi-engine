@@ -116,6 +116,7 @@ impl LayerPass<'_> {
                 font: choice.font.clone(),
                 size: TextSize::Body,
                 color: choice.color,
+                outline: None,
             };
             let mut buffer = self.fonts.text_buffer(&text, self.viewport);
             let (width, height) = shape(&mut buffer, self.fonts.system_mut(), None);

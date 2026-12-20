@@ -312,6 +312,7 @@ mod tests {
                     content: content.to_owned(),
                     size: TextSize::Body,
                     color,
+                    outline: None,
                 },
                 &UiViewport::default(),
             );
@@ -379,6 +380,7 @@ mod tests {
                     content: "Ready".to_owned(),
                     size: TextSize::Body,
                     color: UiColor::hex(0xffffff),
+                    outline: None,
                 }),
             },
         )

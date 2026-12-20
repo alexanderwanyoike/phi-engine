@@ -100,6 +100,7 @@ mod tests {
             content: content.to_owned(),
             size: TextSize::Body,
             color: UiColor::hex(0xFFFFFF),
+            outline: None,
         })
     }
 

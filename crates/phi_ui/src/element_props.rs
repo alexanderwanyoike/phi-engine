@@ -48,6 +48,7 @@ impl<L> ElementProps<L> {
     /// Gives the reason why the values do not make an element of the kind.
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
+            Self::Text(text) => text.check(),
             Self::Slider(slider) => slider.check(),
             Self::Choice(choice) => choice.check(),
             Self::Image(image) => image.check(),

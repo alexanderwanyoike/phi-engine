@@ -83,6 +83,7 @@ fn shaped_text(
                 font: font.map(FontPath::new),
                 size: TextSize::Body,
                 color: UiColor::hex(0xF2EEE6),
+                outline: None,
             }),
         ),
     ]);
@@ -220,6 +221,7 @@ fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scal
                     font: Some(FontPath::new(EXO_PATH)),
                     size: TextSize::Body,
                     color: UiColor::hex(0xF2EEE6),
+                    outline: None,
                 }),
             ),
         ]);

@@ -73,6 +73,7 @@ pub fn text(content: &str, size: TextSize) -> ElementProps {
         content: content.to_owned(),
         size,
         color: UiColor::hex(0xF2EEE6),
+        outline: None,
     })
 }
 

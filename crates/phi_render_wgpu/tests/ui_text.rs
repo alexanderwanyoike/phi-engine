@@ -41,6 +41,7 @@ fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
             content: "HH".to_owned(),
             size,
             color: UiColor::hex(CHALK),
+            outline: None,
         });
         tree.insert(ElementId(index as u32 + 2), element(Some(1), text))
             .expect("a text is valid");
@@ -329,6 +330,7 @@ fn exo_app(width: u32, height: u32, content: &str) -> App {
             font: Some(FontPath::new(EXO_PATH)),
             size,
             color: UiColor::hex(CHALK),
+            outline: None,
         });
         tree.update(ElementId(index as u32 + 2), text)
             .expect("the text exists");
@@ -357,6 +359,7 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
         font: Some(FontPath::new(EXO_PATH)),
         size: TOKENS[title],
         color: UiColor::hex(CHALK),
+        outline: None,
     };
     let fonts = app.world.get_resource_mut::<UiFonts>().expect("the fonts");
     let line_height = fonts.text_buffer(&props, &viewport).metrics().line_height;

@@ -14,6 +14,7 @@ fn first_glyph(fonts: &mut UiFonts, font: Option<&str>, text: &str) -> CacheKey 
             font: font.map(FontPath::new),
             size: TextSize::Title,
             color: UiColor::hex(0xff_ffff),
+            outline: None,
         },
         &UiViewport::new(3840, 2160, 1.0),
     );

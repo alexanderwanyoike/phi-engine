@@ -47,6 +47,7 @@ fn the_contrast_report_checks_a_label_against_its_button() {
             content: "Resume".to_owned(),
             size: TextSize::Body,
             color,
+            outline: None,
         })
     };
     let tree = tree_of(vec![
