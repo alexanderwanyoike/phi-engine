@@ -124,9 +124,7 @@ impl PrefabDocument {
         for node in self.nodes() {
             match node.node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
-                SceneNode::Model(model) => {
-                    paths.insert(model.model.asset_path().clone());
-                }
+                SceneNode::Model(model) => paths.extend(model.asset_paths()),
                 SceneNode::Prefab(_) => unreachable!("prefabs cannot hold other prefabs"),
             }
         }

@@ -143,9 +143,7 @@ impl SceneDocument {
         for (_, node) in self.nodes() {
             match node {
                 SceneNode::Entity(entity) => paths.extend(entity.asset_paths()),
-                SceneNode::Model(instance) => {
-                    paths.insert(instance.model.asset_path().clone());
-                }
+                SceneNode::Model(instance) => paths.extend(instance.asset_paths()),
                 SceneNode::Prefab(instance) => {
                     paths.extend(prepare_prefab(library, instance, None)?.asset_paths())
                 }

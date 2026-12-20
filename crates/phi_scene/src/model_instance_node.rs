@@ -1,3 +1,4 @@
+use phi_asset::AssetPath;
 use phi_core::{Entity, Name, Tag, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +27,13 @@ pub struct ModelInstanceNode {
 }
 
 impl ModelInstanceNode {
+    /// The model and each clip file of its animator.
+    pub fn asset_paths(&self) -> impl Iterator<Item = AssetPath> + '_ {
+        std::iter::once(&self.model)
+            .chain(self.animator.iter().flat_map(|file| file.clip_files.keys()))
+            .map(|path| path.asset_path().clone())
+    }
+
     pub(crate) fn resolve_view_layer(
         &self,
         layers: &ViewLayerNames,
