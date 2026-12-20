@@ -75,6 +75,13 @@ fn animation_tool_schemas_accept_only_the_documented_fields() {
             vec!["id", "clip", "from", "markers"],
         ),
         (
+            "prefab_export_json",
+            "prefab.export",
+            json!({"path":"prefabs/harrow.pfb","id":0,"typo":1}),
+            json!(["path", "id"]),
+            vec!["path", "id"],
+        ),
+        (
             "animation_get_state",
             "animation.state",
             json!({"id":0,"typo":1}),
