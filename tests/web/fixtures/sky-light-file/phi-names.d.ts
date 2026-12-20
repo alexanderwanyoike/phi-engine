@@ -2,14 +2,24 @@
 // Run `phi types` to write it again.
 export {};
 
-declare module 'phi-engine/game' {
+declare module "phi-engine/game" {
   interface GameNames {
-    actions: 'pause' | 'ui_accept' | 'ui_back' | 'ui_down' | 'ui_left' | 'ui_right' | 'ui_up';
+    actions:
+      | "pause"
+      | "ui_accept"
+      | "ui_back"
+      | "ui_down"
+      | "ui_left"
+      | "ui_right"
+      | "ui_up";
     axes: never;
-    scenes: 'scenes/main.scn';
-    layers: 'default';
+    scenes:
+      | "scenes/main.scn";
+    layers:
+      | "default";
     renderTextures: never;
-    viewLayers: 'default';
+    viewLayers:
+      | "default";
     prefabs: never;
     models: never;
     images: never;
