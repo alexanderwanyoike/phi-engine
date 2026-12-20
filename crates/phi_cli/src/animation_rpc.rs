@@ -57,10 +57,13 @@ pub(crate) fn request(
                 return Err(InvalidArguments);
             }
             let mut params = json!({ "id": entity_id(id)?, "clip": clip, "markers": markers });
-            match options {
-                [] => {}
-                ["--from", path] => params["from"] = model_file(Some(path))?,
-                _ => return Err(InvalidArguments),
+            let mut options = options.iter().copied();
+            while let Some(option) = options.next() {
+                let (field, value) = match option {
+                    "--from" => ("from", model_file(options.next())?),
+                    _ => return Err(InvalidArguments),
+                };
+                set_once(&mut params, field, value)?;
             }
             Ok(("animation.set_markers", params))
         }
