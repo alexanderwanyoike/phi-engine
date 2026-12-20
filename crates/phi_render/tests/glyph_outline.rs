@@ -23,50 +23,42 @@ fn first_glyph(fonts: &mut UiFonts, font: Option<&str>, text: &str) -> CacheKey 
     run.glyphs[0].physical((0.0, 0.0), 1.0).cache_key
 }
 
-/// Alpha pixels with the place of their top left corner, in pixels right of and above the
-/// glyph origin, as swash gives them.
-struct Coverage {
-    left: i32,
-    top: i32,
-    width: u32,
-    height: u32,
-    data: Vec<u8>,
+/// The fill of a glyph, as an alpha mask in the same place as its outline mask.
+fn fill_of(fonts: &mut UiFonts, glyph: CacheKey) -> OutlineMask {
+    let image = SwashCache::new()
+        .get_image_uncached(fonts.system_mut(), glyph)
+        .expect("the fill of the glyph");
+    OutlineMask {
+        left: image.placement.left,
+        top: image.placement.top,
+        width: image.placement.width,
+        height: image.placement.height,
+        data: image.data,
+    }
 }
 
-impl Coverage {
-    fn of_mask(mask: &OutlineMask) -> Self {
-        Self {
-            left: mask.left,
-            top: mask.top,
-            width: mask.width,
-            height: mask.height,
-            data: mask.data.clone(),
-        }
+/// Covered means at least half of the pixel, at `x` right of the glyph origin and `y` below it.
+fn covers(mask: &OutlineMask, x: i32, y: i32) -> bool {
+    let (column, row) = (x - mask.left, y + mask.top);
+    if column < 0 || row < 0 || column >= mask.width as i32 || row >= mask.height as i32 {
+        return false;
     }
+    mask.data[row as usize * mask.width as usize + column as usize] >= 128
+}
 
-    /// Covered means at least half of the pixel, at `x` right of the origin and `y` below it.
-    fn covers(&self, x: i32, y: i32) -> bool {
-        let (column, row) = (x - self.left, y + self.top);
-        if column < 0 || row < 0 || column >= self.width as i32 || row >= self.height as i32 {
-            return false;
-        }
-        self.data[row as usize * self.width as usize + column as usize] >= 128
-    }
+fn rows(mask: &OutlineMask) -> std::ops::Range<i32> {
+    -mask.top..mask.height as i32 - mask.top
+}
 
-    fn rows(&self) -> std::ops::Range<i32> {
-        -self.top..self.height as i32 - self.top
-    }
-
-    fn columns(&self) -> std::ops::Range<i32> {
-        self.left..self.left + self.width as i32
-    }
+fn columns(mask: &OutlineMask) -> std::ops::Range<i32> {
+    mask.left..mask.left + mask.width as i32
 }
 
 /// The pixels that `outline` covers from the first covered pixel of `fill` outwards, and from
 /// the first pixel of the counter inwards, along one line through the middle of an `O`.
-fn ring_widths(fill: &Coverage, outline: &Coverage, line: Vec<(i32, i32)>) -> [usize; 4] {
-    let filled: Vec<bool> = line.iter().map(|&(x, y)| fill.covers(x, y)).collect();
-    let outlined: Vec<bool> = line.iter().map(|&(x, y)| outline.covers(x, y)).collect();
+fn ring_widths(fill: &OutlineMask, outline: &OutlineMask, line: Vec<(i32, i32)>) -> [usize; 4] {
+    let filled: Vec<bool> = line.iter().map(|&(x, y)| covers(fill, x, y)).collect();
+    let outlined: Vec<bool> = line.iter().map(|&(x, y)| covers(outline, x, y)).collect();
     let first = filled
         .iter()
         .position(|&f| f)
@@ -74,14 +66,14 @@ fn ring_widths(fill: &Coverage, outline: &Coverage, line: Vec<(i32, i32)>) -> [u
     let last = filled.iter().rposition(|&f| f).unwrap();
     let counter_start = first + filled[first..].iter().position(|&f| !f).unwrap();
     let counter_end = last - filled[..=last].iter().rev().position(|&f| !f).unwrap();
-    let run = |range: Box<dyn Iterator<Item = usize>>| {
+    let run = |range: &mut dyn Iterator<Item = usize>| {
         range.take_while(|&i| outlined[i] && !filled[i]).count()
     };
     [
-        run(Box::new((0..first).rev())),
-        run(Box::new(last + 1..line.len())),
-        run(Box::new(counter_start..=counter_end)),
-        run(Box::new((counter_start..=counter_end).rev())),
+        run(&mut (0..first).rev()),
+        run(&mut (last + 1..line.len())),
+        run(&mut (counter_start..=counter_end)),
+        run(&mut (counter_start..=counter_end).rev()),
     ]
 }
 
@@ -89,29 +81,18 @@ fn ring_widths(fill: &Coverage, outline: &Coverage, line: Vec<(i32, i32)>) -> [u
 fn the_outline_of_an_o_is_a_ring_of_its_width_outside_the_fill() {
     let mut fonts = UiFonts::new();
     let glyph = first_glyph(&mut fonts, None, "O");
-    let image = SwashCache::new()
-        .get_image_uncached(fonts.system_mut(), glyph)
-        .expect("the fill of O");
-    let fill = Coverage {
-        left: image.placement.left,
-        top: image.placement.top,
-        width: image.placement.width,
-        height: image.placement.height,
-        data: image.data,
-    };
+    let fill = fill_of(&mut fonts, glyph);
     let mut outlines = GlyphOutlines::new();
-    let outline = Coverage::of_mask(
-        &outlines
-            .mask(fonts.system_mut(), glyph, 4.0)
-            .expect("the outline of O"),
-    );
+    let outline = outlines
+        .mask(fonts.system_mut(), glyph, 4.0)
+        .expect("the outline of O");
 
-    let middle_row = (fill.rows().start + fill.rows().end) / 2;
-    let middle_column = (fill.columns().start + fill.columns().end) / 2;
+    let middle_row = (rows(&fill).start + rows(&fill).end) / 2;
+    let middle_column = (columns(&fill).start + columns(&fill).end) / 2;
     let across: Vec<_> = (fill.left - 12..fill.left + fill.width as i32 + 12)
         .map(|x| (x, middle_row))
         .collect();
-    let down: Vec<_> = (fill.rows().start - 12..fill.rows().end + 12)
+    let down: Vec<_> = (rows(&fill).start - 12..rows(&fill).end + 12)
         .map(|y| (middle_column, y))
         .collect();
     for widths in [
