@@ -333,7 +333,7 @@ impl HdrPipeline {
         let target = UiTarget {
             view: output_view,
             size: (self.targets.width, self.targets.height),
-            format: self.output_format,
+            site: self.ui_pass.output_site(),
         };
         self.debug_lines
             .render(device, &mut encoder, frame, &target);

@@ -7,33 +7,59 @@ use crate::tonemap_bindings::TonemapBindings;
 use crate::ui_draw_set::UiDrawSet;
 use crate::ui_format_pass::UiFormatPass;
 use crate::ui_images::UiImages;
+use crate::ui_site::UiSite;
 use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
 use crate::RenderError;
 
-/// Draws a set of interface layers over a picture. It keeps one set of pipelines and one glyph
-/// atlas for each target format that it draws into.
+/// Draws a set of interface layers over a picture. It keeps the pipelines, buffers and glyph
+/// atlas of each draw site.
 pub(crate) struct UiPass {
     images: UiImages,
-    formats: Vec<UiFormatPass>,
+    sites: Vec<UiFormatPass>,
+    output: UiSite,
 }
 
 impl UiPass {
-    /// Makes the pipelines of each format now, so the first frame that draws into a format has
-    /// no pipeline hitch.
+    /// Makes the site of the output picture in `output_format`.
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        formats: &[wgpu::TextureFormat],
+        output_format: wgpu::TextureFormat,
         shaders: &EngineShaders,
         tonemap: &TonemapBindings,
     ) -> Self {
-        let images = UiImages::new(device, tonemap);
-        let formats = formats
-            .iter()
-            .map(|&format| UiFormatPass::new(device, queue, format, shaders, &images))
-            .collect();
-        Self { images, formats }
+        let mut pass = Self {
+            images: UiImages::new(device, tonemap),
+            sites: Vec::new(),
+            output: UiSite(0),
+        };
+        pass.output = pass.add_site(device, queue, shaders, output_format);
+        pass
+    }
+
+    /// Makes the pipelines of a new draw site now, so its first frame has no pipeline hitch.
+    pub(crate) fn add_site(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        shaders: &EngineShaders,
+        format: wgpu::TextureFormat,
+    ) -> UiSite {
+        let site = UiSite(self.sites.len());
+        self.sites.push(UiFormatPass::new(
+            device,
+            queue,
+            format,
+            shaders,
+            &self.images,
+        ));
+        site
+    }
+
+    /// The site that draws over the output picture.
+    pub(crate) fn output_site(&self) -> UiSite {
+        self.output
     }
 
     pub(crate) fn prepare_images(
@@ -58,13 +84,7 @@ impl UiPass {
         fonts: Option<&mut UiFonts>,
         target: UiTarget<'_>,
     ) -> Result<(), UiTextError> {
-        let Some(pass) = self
-            .formats
-            .iter_mut()
-            .find(|pass| pass.format == target.format)
-        else {
-            return Err(UiTextError::NoPipelines(target.format));
-        };
+        let pass = &mut self.sites[target.site.0];
         let prepared = pass.prepare_text(device, queue, set, fonts, target.size);
         let drawn = pass.draw(device, queue, encoder, set, target, &self.images);
         prepared.and(drawn)
@@ -120,7 +140,7 @@ mod tests {
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
         let tonemap = TonemapBindings::new(device, queue, &uniform, &sampler);
-        UiPass::new(device, queue, &[format], &shaders, &tonemap)
+        UiPass::new(device, queue, format, &shaders, &tonemap)
     }
 
     fn target_texture(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture {
@@ -184,7 +204,7 @@ mod tests {
         let target = UiTarget {
             view: &view,
             size: (WIDTH, HEIGHT),
-            format,
+            site: pass.output_site(),
         };
         pass.render(&device, &queue, &mut encoder, &set, None, target)
             .expect("the draw set draws");
@@ -219,15 +239,17 @@ mod tests {
         let (first, second) = all.layers.split_at(1);
         let texture = target_texture(&device, format);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let shaders = EngineShaders::for_level(RenderLevel::Full).expect("the Full shaders");
+        let second_site = pass.add_site(&device, &queue, &shaders, format);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        for layers in [first, second] {
+        for (layers, site) in [(first, pass.output_site()), (second, second_site)] {
             let set = UiDrawSet {
                 layers: layers.to_vec(),
             };
             let target = UiTarget {
                 view: &view,
                 size: (WIDTH, HEIGHT),
-                format,
+                site,
             };
             pass.render(&device, &queue, &mut encoder, &set, None, target)
                 .expect("the draw set draws");
@@ -256,34 +278,5 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn a_target_format_with_no_pipelines_is_an_error() {
-        let (device, queue) = device();
-        let mut pass = ui_pass(&device, &queue, wgpu::TextureFormat::Rgba16Float);
-        let mut ui = UiFrameDesc::default();
-        ui.draw_list.layers = vec![rect_layer(1, 0.0, UiColor::hex(0xff0000))];
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let texture = target_texture(&device, format);
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        let target = UiTarget {
-            view: &view,
-            size: (WIDTH, HEIGHT),
-            format,
-        };
-        let drawn = pass.render(
-            &device,
-            &queue,
-            &mut encoder,
-            &UiDrawSet::all(&ui),
-            None,
-            target,
-        );
-        assert!(
-            matches!(drawn, Err(UiTextError::NoPipelines(missing)) if missing == format),
-            "{drawn:?}"
-        );
     }
 }
