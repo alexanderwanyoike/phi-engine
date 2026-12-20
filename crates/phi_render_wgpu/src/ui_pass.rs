@@ -212,6 +212,7 @@ mod tests {
             view: &view,
             size: (WIDTH, HEIGHT),
             site: pass.output_site(),
+            format,
         };
         pass.render(&device, &queue, &mut encoder, &set, None, target)
             .expect("the draw set draws");
@@ -257,6 +258,7 @@ mod tests {
                 view: &view,
                 size: (WIDTH, HEIGHT),
                 site,
+                format,
             };
             pass.render(&device, &queue, &mut encoder, &set, None, target)
                 .expect("the draw set draws");
@@ -285,5 +287,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "the site draws into Rgba16Float, not Rgba8UnormSrgb")]
+    fn a_target_of_another_format_than_its_site_stops_a_debug_build() {
+        let (device, queue) = device();
+        let mut pass = ui_pass(&device, &queue, wgpu::TextureFormat::Rgba16Float);
+        let ui = UiFrameDesc::default();
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let texture = target_texture(&device, format);
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let target = UiTarget {
+            view: &view,
+            size: (WIDTH, HEIGHT),
+            site: pass.output_site(),
+            format,
+        };
+        let _ = pass.render(
+            &device,
+            &queue,
+            &mut encoder,
+            &UiDrawSet::all(&ui),
+            None,
+            target,
+        );
     }
 }
