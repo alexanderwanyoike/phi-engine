@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[path = "../../phi_scene/tests/gltf_fixture/block_character.rs"]
 mod block_character;
 
-/// The fixed steps of the log: the walk passes three steps and the layer passes three contacts.
+/// The fixed steps of the log: the walk passes five steps and the layer passes two contacts.
 const STEPS: usize = 100;
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
