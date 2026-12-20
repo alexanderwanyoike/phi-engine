@@ -100,7 +100,7 @@ impl WireRenderData {
                 source: Box::new(source),
             })?;
         // The command resolves the whole mesh before it changes the entity, so a bad mesh
-        // leaves the other fields of the step unchanged too.
+        // leaves the other render fields unchanged too.
         if let Some(mesh) = self.mesh3d {
             apply_scene_command(world, mesh.command(entity)?)?;
         }
