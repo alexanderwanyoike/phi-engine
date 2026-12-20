@@ -61,6 +61,20 @@ fn animation_tool_schemas_accept_only_the_documented_fields() {
             vec!["id", "layer", "crossfade"],
         ),
         (
+            "animation_get_markers",
+            "animation.markers",
+            json!({"id":0,"typo":1}),
+            json!(["id"]),
+            vec!["id"],
+        ),
+        (
+            "animation_set_markers",
+            "animation.set_markers",
+            json!({"id":0,"clip":"Bend","markers":{},"typo":1}),
+            json!(["id", "clip", "markers"]),
+            vec!["id", "clip", "from", "markers"],
+        ),
+        (
             "animation_get_state",
             "animation.state",
             json!({"id":0,"typo":1}),
@@ -166,5 +180,33 @@ fn layer_methods_require_an_animator_and_reject_invalid_values() {
             "{}",
             error.message
         );
+    }
+}
+
+#[test]
+fn marker_tools_require_an_animator_and_reject_invalid_values() {
+    let mut app = App::new();
+    let id = app.world.spawn().to_u64();
+    let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    for args in [
+        json!({"id":id,"clip":"","markers":{}}),
+        json!({"id":id,"clip":"Bend","markers":{"hit":"late"}}),
+        json!({"id":id,"clip":"Bend","markers":{"hit":[0.1,"late"]}}),
+        json!({"id":id,"clip":"Bend","markers":[0.1]}),
+        json!({"id":id,"clip":"Bend","markers":{},"from":"assets/models/file.png"}),
+    ] {
+        let response = call(&mut mcp, &mut app, "animation_set_markers", args.clone());
+        assert_eq!(response["error"]["code"], -32602, "{args}: {response}");
+    }
+    for (tool, args) in [
+        ("animation_get_markers", json!({"id":id})),
+        (
+            "animation_set_markers",
+            json!({"id":id,"clip":"Bend","markers":{}}),
+        ),
+    ] {
+        let response = call(&mut mcp, &mut app, tool, args);
+        let text = response.to_string();
+        assert!(text.contains("has no Animator"), "{tool}: {text}");
     }
 }
