@@ -2,7 +2,10 @@
 //! scripts as a command error.
 
 use phi_core::{Entity, World};
-use phi_scene::SceneError;
+use phi_scene::{
+    RenderTextureSize, RenderTextures, SceneError, TextureCamera2D, TextureCamera3D, ViewLayer,
+    ViewLayerNames,
+};
 use serde_json::json;
 
 use crate::command_error::CommandError;
@@ -45,4 +48,28 @@ fn a_render_write_to_a_dead_entity_gives_the_command_error() {
     .unwrap();
 
     assert_entity_not_found(render.apply(&mut world, entity, Some(transform)), entity);
+}
+
+#[test]
+fn a_view_write_to_a_dead_entity_gives_the_command_error() {
+    let mut world = World::new();
+    world.insert_resource(ViewLayerNames::new(vec!["portal".to_owned()]).unwrap());
+    let size = RenderTextureSize::Pixels(4, 4);
+    world.insert_resource(RenderTextures::new([("view".to_owned(), size)].into()).unwrap());
+    let entity = dead_entity(&mut world);
+    let render = || -> WireRenderData {
+        serde_json::from_value(json!({
+            "view_layer": "portal",
+            "texture_camera2d": { "target": "view" },
+            "texture_camera3d": { "target": "view" }
+        }))
+        .unwrap()
+    };
+
+    assert_entity_not_found(render().apply(&mut world, entity, None), entity);
+    let alive = world.spawn();
+    render().apply(&mut world, alive, None).unwrap();
+    assert!(world.get_component::<ViewLayer>(alive).is_some());
+    assert!(world.get_component::<TextureCamera2D>(alive).is_some());
+    assert!(world.get_component::<TextureCamera3D>(alive).is_some());
 }
