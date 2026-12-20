@@ -151,7 +151,15 @@ fn the_sky_light_command_sets_or_removes_the_sky_light_file() {
             "{args:?}"
         );
     }
-    for args in [vec![], vec![diffuse], vec![diffuse, specular, "extra"]] {
+    for args in [
+        vec![],
+        vec![diffuse],
+        vec![diffuse, specular, "extra"],
+        vec!["none", "extra"],
+        vec![diffuse, "none"],
+        vec!["--diffuse", specular],
+        vec![diffuse, "--specular"],
+    ] {
         assert!(rpc_command("sky-light", &args).is_err(), "{args:?}");
     }
     assert!(RPC_COMMANDS.contains(&"sky-light"));
