@@ -3,6 +3,7 @@ use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
+use crate::wire_marker_event::WireMarkerEvent;
 use crate::wire_particles::{WireParticles, WireParticlesUpdate};
 use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
@@ -88,6 +89,8 @@ pub struct StepPayload<'a> {
     pub body_poses: Vec<WireBodyPose3D>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub physics_events: Vec<WirePhysicsEvent>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marker_events: Vec<WireMarkerEvent<'a>>,
     pub interpolated_poses: Vec<WireInterpolatedPose3D>,
     pub rejected_spawns: &'a [i64],
     /// Entities removed without a script despawn since the last accepted step.

@@ -50,6 +50,7 @@ fn step<'a>(
         new_entities,
         body_poses,
         physics_events: Vec::new(),
+        marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
         rejected_spawns: &[],
         last_step_failed: false,

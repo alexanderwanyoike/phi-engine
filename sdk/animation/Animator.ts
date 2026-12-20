@@ -10,6 +10,7 @@ import {
   layerBones,
   updateAnimator,
 } from '../runtime/internal';
+import type { EntityWorld } from '../runtime/EntityWorld';
 import type { AnimationBus } from './AnimationBus';
 import type { AnimatorKey } from './AnimatorKey';
 import { AnimatorLayer } from './AnimatorLayer';
@@ -17,11 +18,23 @@ import type { ClipName } from './ClipName';
 import type { LayerBones } from './LayerBones';
 import type { LayerHost } from './LayerHost';
 import type { LayerOptions } from './LayerOptions';
+import type { MarkerEvent } from './MarkerEvent';
+import type { MarkerName } from './MarkerName';
 import type { PlayOptions } from './PlayOptions';
+import { nearestField } from '../runtime/nearestField';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
 import { readLayers } from './readLayers';
 
 type ClipFile = [ModelPath, null][number];
+
+/** The runtime world that keeps the marker callbacks and knows the running component. */
+type MarkerHost = Pick<EntityWorld, 'caller' | 'markers'>;
+
+function markerHint(name: string, markers: readonly string[]): string {
+  const near = nearestField(name, markers);
+  if (near !== undefined) return `Did you mean '${near}'?`;
+  return markers.length === 0 ? 'It has no markers.' : `It has ${markers.join(', ')}.`;
+}
 
 function sameBones(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((bone, index) => bone === b[index]);
@@ -31,6 +44,8 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   #state: AnimatorWire;
 
   #targets: readonly string[];
+
+  #markers: readonly string[];
 
   /** The declared bones of each layer, in the order of the declarations. */
   readonly #declared = new Map<string, readonly string[]>();
@@ -43,9 +58,11 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
     private readonly owner: Entity,
     state: AnimatorWire,
     private readonly bus: AnimationBus,
+    private readonly markerHost: MarkerHost,
   ) {
     this.#state = state;
     this.#targets = state.targets ?? [];
+    this.#markers = state.markers ?? [];
     this.#host = {
       owner,
       bus,
@@ -66,14 +83,20 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   }
 
   /** @hidden */
-  static [createAnimator](owner: Entity, state: AnimatorWire, bus: AnimationBus): Animator {
-    return new Animator(owner, state, bus);
+  static [createAnimator](
+    owner: Entity,
+    state: AnimatorWire,
+    bus: AnimationBus,
+    markerHost: MarkerHost,
+  ): Animator {
+    return new Animator(owner, state, bus, markerHost);
   }
 
   /** @hidden */
   [updateAnimator](state: AnimatorWire): void {
     this.#state = state;
     if (state.targets) this.#targets = state.targets;
+    if (state.markers) this.#markers = state.markers;
   }
 
   /** @hidden Two declarations of one layer must give the same bones. */
@@ -203,6 +226,33 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
         ? layers.map((layer) => (layer.name === state.name ? state : layer))
         : [...layers, state],
     };
+  }
+
+  /**
+   * Calls the callback each time the clock of a playing main clip passes the marker. The calling
+   * component owns the callback, and a new call of the same component and name replaces it.
+   */
+  onMarker<N extends MarkerName<M>>(
+    name: N,
+    callback: (marker: MarkerEvent<M, N, L>) => void,
+  ): void {
+    if (name === '') throw new Error("Animator.onMarker needs a marker name, such as 'contact'.");
+    if (!this.owner.isAlive) throw new Error('Animator.onMarker needs a live model entity.');
+    if (!this.#markers.includes(name)) {
+      throw new Error(
+        `The Animator of ${this.#state.model} has no marker '${name}'. ${markerHint(name, this.#markers)}`,
+      );
+    }
+    const owner = this.markerHost.caller;
+    if (!owner) {
+      throw new Error('Animator.onMarker needs a component. Call it in onStart() of a component.');
+    }
+    // The name check above gives the event the marker names of the game. The type gives only
+    // the layers of this key. A layer from animation.set_layer or another Animator.of key also
+    // arrives, with a name that is not in L.
+    this.markerHost.markers.add(this.owner, name, owner, (marker) =>
+      callback(marker as MarkerEvent<M, N, L>),
+    );
   }
 
   /** Plays a clip from the model file and applies the options. */

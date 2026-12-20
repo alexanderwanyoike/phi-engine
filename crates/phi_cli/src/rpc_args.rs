@@ -101,6 +101,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "state",
     "list",
     "export",
+    "export-prefab",
     "bloom",
     "saturation",
     "fog",
@@ -120,6 +121,8 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "clip-state",
     "set-layer",
     "stop-layer",
+    "markers",
+    "set-markers",
     "particles-set",
     "particles-clear",
     "particles-emitter",
@@ -136,7 +139,7 @@ pub(crate) fn rpc_command(
     args: &[&str],
 ) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
     match command {
-        "play-clip" | "clip-state" | "set-layer" | "stop-layer" => {
+        "play-clip" | "clip-state" | "set-layer" | "stop-layer" | "markers" | "set-markers" => {
             animation_rpc::request(command, args)
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
@@ -145,6 +148,7 @@ pub(crate) fn rpc_command(
         "sky" => sky_request(args),
         "sky-light" => sky_light_request(args),
         "mesh-material" => mesh_material_request(args),
+        "export-prefab" => export_prefab_request(args),
         _ => rpc_request(command, args.first().copied()),
     }
 }
@@ -193,6 +197,18 @@ fn mesh_material_request(
     let patch: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(patch).map_err(|_| InvalidArguments)?;
     Ok(("scene.update", json!({ "id": id, "material": patch })))
+}
+
+/// `phi rpc export-prefab <path> <id>`.
+fn export_prefab_request(
+    args: &[&str],
+) -> Result<(&'static str, serde_json::Value), RpcRequestError> {
+    use RpcRequestError::InvalidArguments;
+    let [path, id] = args else {
+        return Err(InvalidArguments);
+    };
+    let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
+    Ok(("prefab.export", json!({ "path": path, "id": id })))
 }
 
 #[cfg(test)]

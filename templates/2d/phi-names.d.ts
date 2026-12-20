@@ -32,6 +32,7 @@ declare module "phi-engine/game" {
     effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;

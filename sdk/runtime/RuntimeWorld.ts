@@ -40,6 +40,7 @@ import {
   type SpawnCommand,
   type TreeCommand,
 } from './StepInputWire';
+import { MarkerCallbacks } from './MarkerCallbacks';
 import { RuntimeOutput } from './RuntimeOutput';
 import { EntitySync, serializeEntity, serializeSpawn } from './EntitySync';
 
@@ -70,7 +71,44 @@ export class RuntimeWorld implements EntityWorld {
 
   staleTree = false;
 
+  readonly markers = new MarkerCallbacks();
+
+  #caller: Component | null = null;
+
+  /** The component whose hook runs now, or null outside a hook. */
+  get caller(): Component | null {
+    return this.#caller;
+  }
+
+  /** Runs a hook of `component`. A nested hook, such as an onDestroy, gives the caller back. */
+  callHook<T>(component: Component, run: () => T): T {
+    const previous = this.#caller;
+    this.#caller = component;
+    try {
+      return run();
+    } finally {
+      this.#caller = previous;
+    }
+  }
+
   readonly deferredDestructions = new Set<RuntimeEntity>();
+
+  /**
+   * A destroy that waits for the tree commands keeps `isAlive` true until the step ends. It
+   * holds only the root of the tree, so the children of a leaving entity are leaving too.
+   */
+  isLeaving(entity: Entity): boolean {
+    for (let node: Entity | null = entity; node; node = node.parent) {
+      if (
+        !node.isAlive ||
+        (node instanceof RuntimeEntity &&
+          (this.destroying.has(node) || this.deferredDestructions.has(node)))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   readonly acceptedLocalIds = new Set<number>();
 

@@ -14,7 +14,9 @@ percent-encoding = "2.3"
 glam.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, features = ["raw_value"] }
+# `prefab.export` edits the JSON value of a prefab file, so the map must keep the key order of the
+# file in every build, also in one without phi_cli.
+serde_json = { workspace = true, features = ["raw_value", "preserve_order"] }
 serde_path_to_error.workspace = true
 strsim.workspace = true
 thiserror.workspace = true

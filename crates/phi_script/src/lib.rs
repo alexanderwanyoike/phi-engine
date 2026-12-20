@@ -58,6 +58,7 @@ mod wire_animation;
 mod wire_body_pose;
 mod wire_interpolated_pose;
 mod wire_main_views;
+mod wire_marker_event;
 mod wire_particles;
 mod wire_physics_data;
 mod wire_physics_event;
@@ -290,6 +291,22 @@ impl ScriptRuntime {
     }
 }
 
+/// Runs an event phase only in a step with events of the resource `E`.
+fn run_phase_when_events<E: 'static>(
+    world: &mut World,
+    phase: ScriptPhase,
+    is_empty: impl Fn(&E) -> bool,
+) {
+    if world.get_resource::<E>().is_none_or(is_empty) {
+        return;
+    }
+    let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
+        return;
+    };
+    rt.step_phase(world, phase);
+    world.insert_resource(rt);
+}
+
 fn scene_diagnostic(source: Option<&str>, message: String) -> String {
     match source {
         Some(path) => format!("{path}: {message}"),
@@ -335,17 +352,19 @@ impl Plugin for ScriptPlugin {
         });
 
         app.add_system(Stage::FixedPostUpdate, |world| {
-            if !world
-                .get_resource::<phi_scene::PhysicsEvents>()
-                .is_some_and(|events| !events.0.is_empty())
-            {
-                return;
-            }
-            let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {
-                return;
-            };
-            rt.step_phase(world, ScriptPhase::Physics);
-            world.insert_resource(rt);
+            run_phase_when_events(
+                world,
+                ScriptPhase::Physics,
+                |events: &phi_scene::PhysicsEvents| events.0.is_empty(),
+            );
+        });
+
+        app.add_system(Stage::FixedLast, |world| {
+            run_phase_when_events(
+                world,
+                ScriptPhase::Markers,
+                |events: &phi_scene::MarkerEvents| events.0.is_empty(),
+            );
         });
 
         app.add_system(Stage::Update, |world| {

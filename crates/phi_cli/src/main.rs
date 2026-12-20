@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -65,12 +65,15 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tsky gradient | sky <path.mat> [--params '<json>']\n\
      \tsky-light <diffuse.ktx2> <specular.ktx2> | sky-light none\n\
      \tmesh-material <id> '<json>'\n\
+     \texport-prefab <path.pfb> <instance id>\n\
      \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
      \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
      \tstop-layer <id> <layer> [--crossfade <s>]\n\
+     \tmarkers <id>\n\
+     \tset-markers <id> <clip> '<json>' [--from <file>]\n\
      \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done] [--reset]\n\
      \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
      \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects";
@@ -315,11 +318,17 @@ fn handle_types(args: &[String]) {
         eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
         std::process::exit(1);
     });
-    let state = if args.check {
+    let report = if args.check {
         check_names_file(&args.project)
     } else {
         write_names_file(&args.project)
     };
+    let state = report.map(|report| {
+        for warning in &report.warnings {
+            eprintln!("warning: {warning}");
+        }
+        report.state
+    });
     match state {
         Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current."),
         Ok(NamesFileState::NotTypeScript) => {

@@ -1,6 +1,7 @@
 //! A character of boxes made in code: hips, two legs, a spine with a torso, a head and two arms.
 //! `Walk` swings the legs and the arms, `Aim` stands with the arms raised to the front, and
-//! `AimWalk` is one pose with the legs of `Walk` at 0.25 seconds and the arms of `Aim`.
+//! `AimWalk` is one pose with the legs of `Walk` at 0.25 seconds and the arms of `Aim`. `Punch`
+//! throws the right arm to the front in 0.15 seconds and brings it back by 0.5 seconds.
 
 use glam::Quat;
 use serde_json::{json, Value};
@@ -168,6 +169,12 @@ pub fn block_character() -> Vec<u8> {
     let aim_walk = animation::add_animation(&mut root, Some("AimWalk"));
     let stride = [(leg_left, 30.0), (leg_right, -30.0)];
     add_pose(&mut root, &mut bin, aim_walk, &[stride, arms].concat());
+    let punch = animation::add_animation(&mut root, Some("Punch"));
+    let times = [0.0, 0.15, 0.25, 0.5];
+    let throw = [0.0, -95.0, -95.0, 0.0].map(swing);
+    add_rotation(&mut root, &mut bin, punch, arm_right, &times, &throw);
+    let guard = [0.0, 20.0, 20.0, 0.0].map(swing);
+    add_rotation(&mut root, &mut bin, punch, arm_left, &times, &guard);
     glb::glb(root, bin)
 }
 

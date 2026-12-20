@@ -104,7 +104,7 @@ pub(crate) fn state_of(world: &World, animator: &Animator) -> Result<AnimatorSta
     })
 }
 
-fn resolve_clip(
+pub(crate) fn resolve_clip(
     world: &mut World,
     file: &ModelPath,
     name: &str,
