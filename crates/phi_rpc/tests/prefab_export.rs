@@ -16,7 +16,7 @@ use phi_core::{App, Entity};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{
     spawn_prefab, Animator, CollisionLayerNames, GltfLoader, Model, PrefabDocument, PrefabInstance,
-    PrefabInstanceNode, PrefabLibrary, ScenePlugin,
+    PrefabInstanceNode, PrefabLibrary, ProjectPath, ScenePlugin,
 };
 use serde_json::{json, Value};
 use tempfile::TempDir;
@@ -293,4 +293,19 @@ fn an_instance_of_the_prefab_under_the_instance_keeps_its_own_markers_out_of_the
     );
     let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
     assert_eq!(exported, harrow_prefab());
+}
+
+#[test]
+fn read_prefab_reads_only_a_prefab_file() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir(project.path().join("scenes")).unwrap();
+    std::fs::write(project.path().join("scenes/arena.scn"), "{}").unwrap();
+    let error = ProjectFolder::new(project.path())
+        .read_prefab(&ProjectPath::new("scenes/arena.scn").unwrap())
+        .unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert_eq!(
+        error.to_string(),
+        "'scenes/arena.scn' is not a prefab path. Use a .pfb file in prefabs/"
+    );
 }
