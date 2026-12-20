@@ -1,12 +1,16 @@
 import { Element } from './Element';
+import { checkFontPath } from './checkFontPath';
 import { finiteColor } from './finiteColor';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
+import type { TextFont } from './FontPath';
 import type { TextSize } from './TextSize';
 import type { WireValue } from './WireValue';
 import { checkOptions } from '../runtime/checkOptions';
 
 export interface TextOptions {
+  /** A font file of `[ui] fonts`, or null for the engine font. The default is null. */
+  font?: TextFont;
   /** The default is `body`. */
   size?: TextSize;
   /** The default is `Theme.text`. */
@@ -14,6 +18,7 @@ export interface TextOptions {
 }
 
 const OptionFields = Object.keys({
+  font: true,
   size: true,
   color: true,
 } satisfies Record<keyof TextOptions, true>);
@@ -21,6 +26,8 @@ const OptionFields = Object.keys({
 /** Text, such as a label or the night number. `\n` starts a new line. */
 export class Text extends Element {
   private textValue: string;
+
+  private fontValue: TextFont;
 
   private sizeValue: TextSize;
 
@@ -30,6 +37,7 @@ export class Text extends Element {
     super('text');
     checkOptions('Text', options, OptionFields, "{ size: 'title' }");
     this.textValue = text;
+    this.fontValue = checkFontPath('Text.font', options.font ?? null);
     this.sizeValue = options.size ?? 'body';
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
   }
@@ -40,6 +48,16 @@ export class Text extends Element {
 
   set text(value: string) {
     this.textValue = value;
+    this.changed();
+  }
+
+  /** The font file of `[ui] fonts`, or null for the engine font. */
+  get font(): TextFont {
+    return this.fontValue;
+  }
+
+  set font(value: TextFont) {
+    this.fontValue = checkFontPath('Text.font', value);
     this.changed();
   }
 
@@ -64,6 +82,11 @@ export class Text extends Element {
 
   /** @internal */
   wireProps(): Record<string, WireValue> {
-    return { text: this.textValue, size: this.sizeValue, color: this.colorValue.toArray() };
+    return {
+      text: this.textValue,
+      font: this.fontValue,
+      size: this.sizeValue,
+      color: this.colorValue.toArray(),
+    };
   }
 }
