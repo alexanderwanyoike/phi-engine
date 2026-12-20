@@ -398,6 +398,51 @@ mod tests {
     }
 
     #[test]
+    fn only_the_layer_whose_outline_glyphs_need_more_ids_than_a_new_atlas_has_draws_no_text() {
+        use phi_ui::{AreaOutline, TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        text.outlines = OutlineGlyphs::with_limit(2);
+        let white = UiColor::hex(0xffffff);
+        let mut ui = UiFrameDesc::default();
+        for (layer, content) in [(1, "HO"), (3, "HOX")] {
+            let label = ElementId(layer + 1);
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    font: None,
+                    content: content.to_owned(),
+                    size: TextSize::Body,
+                    color: white,
+                    outline: None,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            ui.draw_list.layers.push(DrawLayer {
+                layer: ElementId(layer),
+                order: layer as i32,
+                graphics: Vec::new(),
+                texts: vec![UiTextArea {
+                    element: label,
+                    rect: UiRect::new(10.0, 10.0, 150.0, 50.0),
+                    color: white,
+                    outline: Some(AreaOutline {
+                        width: 2.0,
+                        color: UiColor::hex(0xff0000),
+                    }),
+                }],
+            });
+        }
+
+        let prepared = text.prepare(&device, &queue, &ui, &mut fonts, (160, 100));
+        assert!(matches!(prepared, Err(UiTextError::OutlineIds)));
+        assert_eq!(text.ready, [true, false]);
+    }
+
+    #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
         use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
 
