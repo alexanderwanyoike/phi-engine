@@ -1,4 +1,5 @@
 import { Animator, type AnimatorLayer } from 'phi-engine/animation';
+import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Particles } from 'phi-engine/particles';
 import { Component, PointLight } from 'phi-engine/scene';
@@ -7,6 +8,7 @@ const body = Animator.of('assets/models/block-character.glb', {
   layers: { upperBody: { bones: ['Spine'] } },
 });
 const HitSparks = Particles.of('assets/effects/hit-sparks.vfx');
+const STEP_SOUND = 'assets/sounds/step.wav';
 
 /**
  * Walks on the base layer and punches on the upper body. The markers of the prefab file time
@@ -24,6 +26,7 @@ export class Fighter extends Component {
   #punch?: AnimatorLayer;
 
   override onStart(): void {
+    Assets.preload([STEP_SOUND]);
     const animator = this.entity.findChild('Body')?.get(body);
     if (!animator) throw new Error('The fighter has no Body model.');
     animator.play('Walk', { loop: true });
@@ -31,7 +34,7 @@ export class Fighter extends Component {
     this.#punch.play('Punch');
     animator.onMarker('step', (marker) => {
       // A step of a clip that fades out is too quiet to hear.
-      if (marker.weight >= 0.5) Audio.play('assets/sounds/step.wav');
+      if (marker.weight >= 0.5) Audio.play(STEP_SOUND);
     });
     animator.onMarker('contact', () => {
       this.entity.findChild('Fist')?.get(HitSparks)?.emitter('sparks').burst(this.sparks);
