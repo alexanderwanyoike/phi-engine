@@ -36,3 +36,20 @@ fn marker_callbacks_follow_the_owner_rules() {
         ]
     );
 }
+
+#[test]
+fn an_on_marker_call_outside_a_component_hook_is_an_error() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/marker_callbacks/on_marker_outside.ts");
+    let output = Command::new("bun").arg(script).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let message: String = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        message,
+        "Animator.onMarker needs a component. Call it in onStart() of a component."
+    );
+}

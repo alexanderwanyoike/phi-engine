@@ -13,7 +13,9 @@ use std::path::Path;
 use phi_asset::{AssetServer, MemoryReader};
 use phi_core::{App, Name};
 use phi_engine::LoadedProject;
-use phi_scene::{animator_state, AnimatorState};
+use phi_scene::{
+    animator_state, apply_scene_command, AnimatorState, SceneCommand, SetAnimationMarkersArgs,
+};
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
@@ -111,14 +113,18 @@ fn reports(app: &App) -> Vec<Value> {
     found.into_iter().map(|(_, report)| report).collect()
 }
 
-fn body_state(app: &App) -> AnimatorState {
+fn body(app: &App) -> u64 {
     let (body, _) = app
         .world
         .query::<Name>()
         .into_iter()
         .find(|(_, name)| name.0 == "Body")
         .unwrap();
-    animator_state(&app.world, body.to_u64()).unwrap()
+    body.to_u64()
+}
+
+fn body_state(app: &App) -> AnimatorState {
+    animator_state(&app.world, body(app)).unwrap()
 }
 
 fn script_error(app: &App) -> Option<String> {
@@ -222,4 +228,44 @@ fn a_destroyed_animator_fires_no_more_callbacks_in_the_step() {
     app.step_frames(16, DT);
     assert_eq!(script_error(&app), None);
     assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);
+}
+
+#[test]
+fn a_wrong_on_marker_call_gives_an_error_that_names_the_problem() {
+    let mut app = start(&["Mistakes"], json!({ "contact": 0.26, "hit": 0.5 }));
+    app.step_frames(1, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        reports(&app),
+        vec![
+            json!({
+                "empty": "Animator.onMarker needs a marker name, such as 'contact'.",
+                "near": format!("The Animator of {MODEL} has no marker 'contakt'. Did you mean 'contact'?"),
+                "far": format!("The Animator of {MODEL} has no marker 'block'. It has contact, hit."),
+            }),
+            json!({ "dead": "Animator.onMarker needs a live model entity." }),
+        ]
+    );
+}
+
+#[test]
+fn a_script_can_listen_for_a_marker_that_an_agent_added() {
+    let mut app = start(&["LateListener"], json!({ "contact": 0.26 }));
+    app.step_frames(1, DT);
+    let markers = serde_json::from_value(json!({ "block": 0.5 })).unwrap();
+    let id = body(&app);
+    apply_scene_command(
+        &mut app.world,
+        SceneCommand::SetAnimationMarkers(SetAnimationMarkersArgs {
+            id,
+            clip: "Punch".to_owned(),
+            from: None,
+            markers,
+        }),
+    )
+    .unwrap();
+    // The play in the second step runs the clock from that step, so step 32 passes 0.5.
+    app.step_frames(31, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "block": 0.5 })]);
 }
