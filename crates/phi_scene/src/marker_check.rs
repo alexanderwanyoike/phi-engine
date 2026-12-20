@@ -25,7 +25,7 @@ pub(crate) fn check_animator(
         .get_resource_mut::<AssetServer>()
         .ok_or_else(|| SceneError::AssetNotReady(instance.model.to_string()))?;
     let model = ready_model(server, &instance.model)?;
-    if model.clips.is_empty() && model.skins.is_empty() {
+    if !model.has_animator() {
         return Err(at(
             &path,
             MarkerProblem::NoAnimator(instance.model.to_string()),
