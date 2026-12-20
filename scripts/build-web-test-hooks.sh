@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the engine of the browser tests: phi_web with its test hooks (stepFixed, state and
 # capture). phi build --web makes the shipped engine, which does not have them. The page in
-# tests/web loads this engine with ?hooks, ?basic&hooks for Basic or ?full&hooks for WebGPU.
+# tests/web loads this engine with ?hooks, ?backend=basic&hooks for Basic or ?backend=full&hooks for WebGPU.
 #
 # Usage: scripts/build-web-test-hooks.sh <output folder> [basic|full]
 set -euo pipefail
