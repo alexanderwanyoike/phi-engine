@@ -36,7 +36,11 @@ pub fn write_project_files(
         let bytes = project.read_asset(project_dir, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
-    for path in licence_paths(project.fonts.keys()) {
+    // A licence in the assets folder is also an asset, and the asset loop wrote it.
+    for path in licence_paths(project.fonts.keys())
+        .into_iter()
+        .filter(|path| !project.assets.contains(path))
+    {
         match std::fs::read(project_dir.join(&path)) {
             Ok(bytes) => out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
