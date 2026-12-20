@@ -103,11 +103,8 @@ impl Playback {
         lookup: impl Fn(&'a PlayingClip) -> Option<T>,
         fraction: Option<f32>,
     ) -> f32 {
-        let weight = self.try_fade_shares(fraction, lookup, |_, _| Ok::<_, Infallible>(()));
-        match weight {
-            Ok(weight) => weight,
-            Err(never) => match never {},
-        }
+        let Ok(weight) = self.try_fade_shares(fraction, lookup, |_, _| Ok::<_, Infallible>(()));
+        weight
     }
 
     /// Fades the main clip out to nothing, the pose below the layer.
