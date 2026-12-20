@@ -1,0 +1,107 @@
+//! Scripts select the project font of a text and of the label and options of a control.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use phi_core::App;
+use phi_engine::LoadedProject;
+use phi_script::{ScriptRuntime, ScriptSource};
+use phi_ui::{ElementId, ElementProps, FontPath, UiFonts, UiLayout, UiTree};
+use serde_json::json;
+
+const DT: f32 = 1.0 / 60.0;
+const EXO: &str = "fonts/Exo2-Regular.ttf";
+
+/// The game with one entity that has the script `component`, and Exo 2 (SIL OFL 1.1) in
+/// `[ui] fonts`.
+fn start(component: &str) -> App {
+    let scripts =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/script_fonts/scripts/index.ts");
+    let exo = fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/tests/fonts/Exo2-Variable.ttf"),
+    )
+    .unwrap();
+    let scene = json!({
+        "version": 22,
+        "entities": [{
+            "name": "Hud",
+            "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
+            "scripts": [{ "component": component, "props": {} }],
+        }],
+    });
+    let mut app = LoadedProject::from_sources(
+        &format!("[project]\nname = 'Script fonts'\n[ui]\nfonts = [\"{EXO}\"]\n"),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        BTreeMap::new(),
+        BTreeMap::from([(EXO.to_owned(), exo)]),
+        ScriptSource::Watched(scripts),
+    )
+    .unwrap()
+    .build_app(true)
+    .unwrap();
+    app.startup();
+    for _ in 0..3 {
+        app.tick(DT);
+    }
+    app
+}
+
+fn script_error(app: &App) -> Option<String> {
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    runtime.first_error().map(str::to_owned)
+}
+
+/// The text elements of the tree in tree order, with their content and font.
+fn texts(app: &App) -> Vec<(ElementId, String, Option<FontPath>)> {
+    fn walk(tree: &UiTree, id: ElementId, found: &mut Vec<(ElementId, String, Option<FontPath>)>) {
+        if let Some(ElementProps::Text(text)) = tree.get(id).map(|element| &element.props) {
+            found.push((id, text.content.clone(), text.font.clone()));
+        }
+        for &child in tree.children(id) {
+            walk(tree, child, found);
+        }
+    }
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    let mut found = Vec::new();
+    for (layer, _) in tree.layers() {
+        walk(tree, layer, &mut found);
+    }
+    found
+}
+
+/// The families of the faces that shape the text of an element.
+fn shaped_families(app: &mut App, id: ElementId) -> Vec<String> {
+    let buffer = app
+        .world
+        .get_resource::<UiLayout>()
+        .unwrap()
+        .text(id)
+        .cloned()
+        .expect("the text is shaped");
+    let fonts = app.world.get_resource_mut::<UiFonts>().unwrap();
+    let db = fonts.system_mut().db();
+    let mut families: Vec<String> = buffer
+        .layout_runs()
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.font_id))
+        .filter_map(|id| db.face(id).map(|face| face.families[0].0.clone()))
+        .collect();
+    families.dedup();
+    families
+}
+
+#[test]
+fn a_script_text_in_a_project_font_uses_that_face_in_the_layout() {
+    let mut app = start("NightNumber");
+    assert_eq!(script_error(&app), None);
+
+    let texts = texts(&app);
+    assert_eq!(
+        texts
+            .iter()
+            .map(|(_, text, font)| (text.as_str(), font.clone()))
+            .collect::<Vec<_>>(),
+        [("Night 1", Some(FontPath::new(EXO)))]
+    );
+    assert_eq!(shaped_families(&mut app, texts[0].0), ["Exo 2"]);
+}
