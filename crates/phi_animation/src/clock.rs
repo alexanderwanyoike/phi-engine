@@ -149,4 +149,13 @@ mod tests {
             (0.25, span(1.0, 0.25, 1, false))
         );
     }
+
+    #[test]
+    fn a_time_after_the_end_of_a_reloaded_shorter_clip_starts_at_the_end() {
+        assert_eq!(
+            moved(1.5, 0.25, 1.0, true),
+            (0.25, span(1.0, 0.25, 1, false))
+        );
+        assert_eq!(moved(1.5, 0.25, 1.0, false), (1.0, None));
+    }
 }
