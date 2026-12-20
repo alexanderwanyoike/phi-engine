@@ -55,20 +55,22 @@ impl OutputFolder {
     /// Writes a file at a relative path with `/` between the parts, and makes its folders. Each
     /// path takes one write.
     pub fn write(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
+        let relative = inside(path)?;
         if !self.written.borrow_mut().insert(path.to_owned()) {
             return Err(WebBuildError::SameOutputPath(path.to_owned()));
         }
-        self.write_at(path, contents)
+        self.write_inside(relative, contents)
     }
 
     fn write_at(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
-        let relative = Path::new(path);
-        if !relative
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
-        {
-            return Err(WebBuildError::PathOutsideOutput(relative.to_path_buf()));
-        }
+        self.write_inside(inside(path)?, contents)
+    }
+
+    fn write_inside(
+        &self,
+        relative: &Path,
+        contents: impl AsRef<[u8]>,
+    ) -> Result<(), WebBuildError> {
         let file = self.root.join(relative);
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder).map_err(WebBuildError::io(folder))?;
@@ -101,6 +103,19 @@ impl OutputFolder {
         }
         files.sort();
         Ok(files)
+    }
+}
+
+/// A path with only normal parts, so the file stays in the folder.
+fn inside(path: &str) -> Result<&Path, WebBuildError> {
+    let relative = Path::new(path);
+    if relative
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)))
+    {
+        Ok(relative)
+    } else {
+        Err(WebBuildError::PathOutsideOutput(relative.to_path_buf()))
     }
 }
 
