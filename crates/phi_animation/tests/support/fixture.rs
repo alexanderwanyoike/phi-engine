@@ -224,3 +224,28 @@ pub fn assert_position(actual: Vec3, expected: Vec3) {
         "{actual:?} != {expected:?}"
     );
 }
+
+/// The log lines that `run` writes.
+pub fn log_of(run: impl FnOnce()) -> String {
+    use std::io::{self, Write};
+    use std::sync::{Arc, Mutex};
+    struct Log(Arc<Mutex<Vec<u8>>>);
+    impl Write for Log {
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(data)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let output = buffer.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(move || Log(output.clone()))
+        .finish();
+    tracing::subscriber::with_default(subscriber, run);
+    let log = buffer.lock().unwrap().clone();
+    String::from_utf8(log).unwrap()
+}

@@ -1,8 +1,10 @@
 use thiserror::Error;
 
-use crate::SceneDocument;
+use serde::de::DeserializeOwned;
 
-/// A scene JSON error with its original parser error and the field path, when known.
+use crate::{PrefabDocument, SceneDocument};
+
+/// A scene or prefab JSON error with its original parser error and the field path, when known.
 #[derive(Debug, Error)]
 #[error("{location}{source}")]
 pub struct SceneJsonError {
@@ -17,6 +19,19 @@ pub struct SceneJsonError {
 ///
 /// Returns the original JSON parser error as the source of an invalid scene error.
 pub fn parse_scene_json(bytes: &[u8]) -> Result<SceneDocument, SceneJsonError> {
+    parse_json(bytes)
+}
+
+/// Reads one prefab file and keeps the path of a field that gives an error.
+///
+/// # Errors
+///
+/// Returns the original JSON parser error as the source of an invalid prefab error.
+pub fn parse_prefab_json(bytes: &[u8]) -> Result<PrefabDocument, SceneJsonError> {
+    parse_json(bytes)
+}
+
+fn parse_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, SceneJsonError> {
     let mut parser = serde_json::Deserializer::from_slice(bytes);
     let scene = serde_path_to_error::deserialize(&mut parser).map_err(|error| {
         let path = error.path();

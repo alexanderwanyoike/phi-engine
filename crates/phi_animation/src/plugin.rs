@@ -1,8 +1,9 @@
 use phi_core::{App, Plugin, Stage, Time, World};
-use phi_scene::{AnimationClip, Animator, PhysicsInterpolationEnabled};
+use phi_scene::{AnimationClip, Animator, PhysicsInterpolationEnabled, PlayingClip};
 
 use crate::{
     clock::advance_playback,
+    marker_pass::marker_pass,
     poses::{clear_render_poses, update_poses},
 };
 
@@ -33,15 +34,24 @@ fn advance_clips(world: &mut World) {
         .filter(|(_, animator)| animator.is_playing() || !animator.layers().is_empty())
         .map(|(entity, _)| entity)
         .collect();
+    let length = |playing: &PlayingClip| assets.get(playing.clip).map(|clip| clip.length);
+    let mut spans = Vec::new();
     for &entity in &active {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {
-            for playback in animator.playbacks_mut() {
-                advance_playback(playback, dt, |playing| {
-                    assets.get(playing.clip).map(|clip| clip.length)
-                });
+            let parts = std::iter::once(None).chain((0..).map(Some));
+            for (part, playback) in parts.zip(animator.playbacks_mut()) {
+                if let Some(span) = advance_playback(playback, dt, length) {
+                    spans.push((entity, part, span));
+                }
             }
         }
     }
+    marker_pass(world, spans, |playing| {
+        Some((
+            assets.get(playing.clip)?.clone(),
+            assets.version(playing.clip)?,
+        ))
+    });
     update_poses(world, None);
     for entity in active {
         if let Some(animator) = world.get_component_mut::<Animator>(entity) {

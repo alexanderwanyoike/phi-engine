@@ -6,7 +6,7 @@ import type { HookedGame } from './testPage';
 
 for (const level of ['Standard', 'Basic']) {
   test(`capture() gives a rendered Lampwarden frame on ${level}`, async ({ page }) => {
-    await openTestPage(page, { hooks: true, basic: level === 'Basic' });
+    await openTestPage(page, { hooks: true, backend: level === 'Basic' ? 'basic' : 'standard' });
     await page.evaluate(async () => {
       const game = await window.phi.steppedLampwarden();
       (globalThis as unknown as { game: HookedGame }).game = game;

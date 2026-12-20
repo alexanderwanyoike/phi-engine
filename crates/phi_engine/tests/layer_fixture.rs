@@ -37,7 +37,7 @@ fn start() -> App {
     });
     // The project load writes a stale names file, so a model change must fail here instead.
     assert_eq!(
-        check_names_file(&folder).unwrap(),
+        check_names_file(&folder).unwrap().state,
         NamesFileState::Current,
         "Run `phi types tests/web/fixtures/layers` and commit the file."
     );

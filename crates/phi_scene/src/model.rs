@@ -19,6 +19,11 @@ impl Model {
         &self.nodes
     }
 
+    /// A placement of the model gets an `Animator` if the model has skins or clips.
+    pub fn has_animator(&self) -> bool {
+        !self.skins.is_empty() || !self.clips.is_empty()
+    }
+
     /// The names that a layer can use as bones: each non-empty node name one time, in node order.
     pub fn bone_names(&self) -> Vec<String> {
         let mut seen = std::collections::BTreeSet::new();

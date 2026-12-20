@@ -74,6 +74,7 @@ fn step_with(
         parent_updates: &[],
         body_poses: Vec::new(),
         physics_events: Vec::new(),
+        marker_events: Vec::new(),
         interpolated_poses: Vec::new(),
         rejected_spawns: &[],
         last_step_failed,
