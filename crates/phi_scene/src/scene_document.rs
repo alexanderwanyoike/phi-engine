@@ -414,6 +414,7 @@ fn load_prepared_scene(
     world.remove_resource::<BodyImpulses3D>();
     world.remove_resource::<BodyPoses3D>();
     world.remove_resource::<PhysicsEvents>();
+    world.remove_resource::<crate::MarkerEvents>();
     world.insert_resource(camera2d);
     world.insert_resource(camera3d);
     world.insert_resource(doc.directional_light);
