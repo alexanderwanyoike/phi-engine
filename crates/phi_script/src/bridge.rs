@@ -1,7 +1,7 @@
 use crate::command_error::CommandError;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
-use crate::script_rotation::{script_rotation, RotationError};
+use crate::script_rotation::script_rotation;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
@@ -12,8 +12,8 @@ use phi_core::{
 };
 use phi_input::Cursor;
 use phi_scene::{
-    apply_scene_command, descendants, despawn_tree, PhysicsFields, PostProcessPatch, SceneCommand,
-    SceneError, SceneLibrary, WorldPosition,
+    apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
+    SceneCommand, SceneError, SceneLibrary, SetComponentsArgs, WorldPosition,
 };
 use phi_ui::{UiTree, UiViewport};
 use std::collections::{HashMap, HashSet};
@@ -124,7 +124,7 @@ pub fn apply_runtime_commands(
                 }
                 if let Some(t) = transform3d {
                     let error = apply_transform3d(world, entity, local_id, t).err();
-                    errors.extend(error.map(CommandError::from));
+                    errors.extend(error);
                 }
                 if let Err(error) = apply_physics_fields(world, entity, physics) {
                     errors.push(CommandError::SpawnPhysics {
@@ -181,7 +181,7 @@ pub fn apply_runtime_commands(
                             Ok(()) => {
                                 if let Some(t) = transform3d {
                                     let error = apply_transform3d(world, entity, id, t).err();
-                                    errors.extend(error.map(CommandError::from));
+                                    errors.extend(error);
                                 }
                                 errors.extend(
                                     apply_physics_fields(world, entity, physics)
@@ -469,7 +469,7 @@ fn apply_transform3d(
     entity: Entity,
     script_id: i64,
     t: WireTransform3D,
-) -> Result<(), RotationError> {
+) -> Result<(), CommandError> {
     let old_rotation = world
         .get_component::<Transform3D>(entity)
         .map_or(Quat::IDENTITY, |old| old.rotation);
@@ -479,15 +479,18 @@ fn apply_transform3d(
     } else {
         script_rotation(script_id, t.rotation)
     };
-    world.insert_component(
-        entity,
-        Transform3D {
-            position: Vec3::new(t.x, t.y, t.z),
-            rotation: rotation.as_ref().copied().unwrap_or(old_rotation),
-            scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
-        },
-    );
-    rotation.map(|_| ())
+    let transform = Transform3D {
+        position: Vec3::new(t.x, t.y, t.z),
+        rotation: rotation.as_ref().copied().unwrap_or(old_rotation),
+        scale: Vec3::new(t.scale_x, t.scale_y, t.scale_z),
+    };
+    let command = SceneCommand::SetComponents(SetComponentsArgs {
+        id: entity.to_u64(),
+        components: vec![ComponentFile::Transform3D(transform)],
+    });
+    apply_scene_command(world, command)?;
+    rotation?;
+    Ok(())
 }
 
 #[cfg(test)]
