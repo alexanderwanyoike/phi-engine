@@ -73,6 +73,16 @@ impl AnimatorMarkers {
         self.clips.get(&(file.clone(), clip.to_owned()))
     }
 
+    /// The names of all markers of all clips, sorted, each one time.
+    pub fn names(&self) -> Vec<String> {
+        let names: BTreeSet<&str> = self
+            .clips
+            .values()
+            .flat_map(|markers| markers.iter().map(|marker| &*marker.name))
+            .collect();
+        names.into_iter().map(str::to_owned).collect()
+    }
+
     pub fn source(&self) -> Option<&MarkerSource> {
         self.source.as_ref()
     }

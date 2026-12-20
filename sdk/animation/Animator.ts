@@ -20,6 +20,7 @@ import type { LayerHost } from './LayerHost';
 import type { LayerOptions } from './LayerOptions';
 import type { MarkerEvent } from './MarkerEvent';
 import type { PlayOptions } from './PlayOptions';
+import { nearestField } from '../runtime/nearestField';
 import { prepareClip, type LoosePlayOptions } from './prepareClip';
 import { readLayers } from './readLayers';
 
@@ -27,6 +28,12 @@ type ClipFile = [ModelPath, null][number];
 
 /** The runtime world that keeps the marker callbacks and knows the running component. */
 type MarkerHost = Pick<EntityWorld, 'caller' | 'markers'>;
+
+function markerHint(name: string, markers: readonly string[]): string {
+  const near = nearestField(name, markers);
+  if (near !== undefined) return `Did you mean '${near}'?`;
+  return markers.length === 0 ? 'It has no markers.' : `It has ${markers.join(', ')}.`;
+}
 
 function sameBones(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((bone, index) => bone === b[index]);
@@ -36,6 +43,8 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   #state: AnimatorWire;
 
   #targets: readonly string[];
+
+  #markers: readonly string[];
 
   /** The declared bones of each layer, in the order of the declarations. */
   readonly #declared = new Map<string, readonly string[]>();
@@ -52,6 +61,7 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   ) {
     this.#state = state;
     this.#targets = state.targets ?? [];
+    this.#markers = state.markers ?? [];
     this.#host = {
       owner,
       bus,
@@ -85,6 +95,7 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
   [updateAnimator](state: AnimatorWire): void {
     this.#state = state;
     if (state.targets) this.#targets = state.targets;
+    if (state.markers) this.#markers = state.markers;
   }
 
   /** @hidden Two declarations of one layer must give the same bones. */
@@ -221,6 +232,13 @@ export class Animator<M extends ModelPath = ModelPath, L extends string = never>
    * component owns the callback, and a new call of the same component and name replaces it.
    */
   onMarker(name: string, callback: (marker: MarkerEvent<L>) => void): void {
+    if (name === '') throw new Error("Animator.onMarker needs a marker name, such as 'contact'.");
+    if (!this.owner.isAlive) throw new Error('Animator.onMarker needs a live model entity.');
+    if (!this.#markers.includes(name)) {
+      throw new Error(
+        `The Animator of ${this.#state.model} has no marker '${name}'. ${markerHint(name, this.#markers)}`,
+      );
+    }
     const owner = this.markerHost.caller;
     if (!owner) {
       throw new Error('Animator.onMarker needs a component. Call it in onStart() of a component.');

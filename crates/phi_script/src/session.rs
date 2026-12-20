@@ -25,7 +25,7 @@ use crate::script_phase::ScriptPhase;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
-use crate::wire_animation::AnimatorTargets;
+use crate::wire_animation::{AnimatorMarkerNames, AnimatorTargets};
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_main_views::WireMainViews;
@@ -60,6 +60,7 @@ pub struct ScriptSession {
     image_sizes: ImageSizes,
     animation_catalog: AnimationCatalog,
     accepted_animation_targets: AnimatorTargets,
+    accepted_animator_markers: AnimatorMarkerNames,
     accepted_particles: AcceptedParticles,
 }
 
@@ -93,6 +94,7 @@ impl ScriptSession {
             image_sizes: ImageSizes::default(),
             animation_catalog: AnimationCatalog::default(),
             accepted_animation_targets: AnimatorTargets::default(),
+            accepted_animator_markers: AnimatorMarkerNames::default(),
             accepted_particles: AcceptedParticles::default(),
         }
     }
@@ -170,6 +172,7 @@ impl ScriptSession {
         self.world_to_js.clear();
         self.last_body_poses.clear();
         self.accepted_animation_targets.clear();
+        self.accepted_animator_markers.clear();
         self.accepted_particles.clear();
         self.script_spawned.clear();
         self.transforms.reset_for_scene(ended.is_err());
@@ -219,6 +222,7 @@ impl ScriptSession {
             world,
             &self.world_to_js,
             &self.accepted_animation_targets,
+            &self.accepted_animator_markers,
             self.last_step_failed,
         )?;
         let views = WireMainViews::from_world(world)?;
@@ -377,6 +381,7 @@ impl ScriptSession {
         self.asset_states.accept(asset_snapshot);
         self.animation_catalog.accept(animation_snapshot);
         self.accepted_animation_targets = animator_snapshot.targets;
+        self.accepted_animator_markers = animator_snapshot.markers;
         self.accepted_particles = particles_snapshot.current;
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
