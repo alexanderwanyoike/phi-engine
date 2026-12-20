@@ -64,7 +64,15 @@ const expectQuickJsLog = async (page: Page, backend: TestBackend): Promise<void>
   const desktop = JSON.parse(
     await readFile(join(markers.folder, 'callback-log.json'), 'utf8'),
   ) as CallbackLog;
-  expect(desktop.log.length).toBeGreaterThan(4);
+  const events = desktop.log.map(
+    (line) =>
+      JSON.parse(line.split(' ').slice(2).join(' ')) as { callback: string; layer: string | null },
+  );
+  // A log with no base step or no layer contact would not compare the two kinds of event.
+  expect(events).toContainEqual(expect.objectContaining({ callback: 'step', layer: null }));
+  expect(events).toContainEqual(
+    expect.objectContaining({ callback: 'contact', layer: 'upperBody' }),
+  );
   expect(await browserLog(page, backend, desktop.steps)).toEqual(desktop.log);
 };
 
