@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -13,7 +14,9 @@ pub(crate) struct UiDrawSet<'a> {
 #[derive(Clone)]
 pub(crate) struct UiSetLayer<'a> {
     pub(crate) graphics: &'a [UiGraphic],
-    pub(crate) texts: Vec<UiTextArea>,
+    /// The texts of the layer, or a subset that a later draw site picks, such as the texts of
+    /// one emissive value.
+    pub(crate) texts: Cow<'a, [UiTextArea]>,
     /// The shaped text in the namespace of the layer.
     pub(crate) buffers: &'a HashMap<ElementId, Arc<glyphon::Buffer>>,
 }
@@ -26,7 +29,7 @@ impl<'a> UiDrawSet<'a> {
                 .layers()
                 .map(|(layer, buffers)| UiSetLayer {
                     graphics: &layer.graphics,
-                    texts: layer.texts.clone(),
+                    texts: Cow::Borrowed(&layer.texts),
                     buffers,
                 })
                 .collect(),

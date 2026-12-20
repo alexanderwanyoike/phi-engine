@@ -23,7 +23,7 @@ impl PreparedText {
             if old.len() != layer.texts.len() {
                 return false;
             }
-            for ((area, buffer), current) in old.iter_mut().zip(&layer.texts) {
+            for ((area, buffer), current) in old.iter_mut().zip(layer.texts.iter()) {
                 let Some(next) = layer.buffers.get(&current.element) else {
                     return false;
                 };
@@ -152,7 +152,7 @@ impl UiText {
         for (layer, renderer) in set.layers.iter().zip(&mut self.renderers) {
             let mut areas = Vec::with_capacity(layer.texts.len());
             let mut inputs = Vec::with_capacity(layer.texts.len());
-            for text in &layer.texts {
+            for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
                     Some(buffer) => {
                         inputs.push((*text, Arc::clone(buffer)));
