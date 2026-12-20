@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, openTestPage, test, type TestBackend } from './fixtures';
 import { serveModelFixture, type ModelFixture } from './modelFixture';
-import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
+import { patchSwiftShaderAdapter, swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 
 const markers: ModelFixture = {
   build: join(import.meta.dirname, 'page/markers-build'),
@@ -28,6 +28,7 @@ test.use({
 const browserLog = async (page: Page, backend: TestBackend, steps: number): Promise<string[]> => {
   const files = await serveModelFixture(page, markers);
   await openTestPage(page, { hooks: true, backend });
+  if (backend === 'full') await patchSwiftShaderAdapter(page, { reportHardware: true });
   const played = await page.evaluate(
     async ({ gameFiles, fixedSteps, webgpu }) => {
       const { canvas } = window.phi;
