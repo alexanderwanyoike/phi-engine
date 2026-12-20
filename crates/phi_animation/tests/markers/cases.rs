@@ -1,4 +1,4 @@
-use super::support::{log_of, model_glb, model_glb_named, Fixture, MODEL};
+use super::support::{glb, log_of, model_glb, model_glb_named, skin, Fixture, MODEL};
 use phi_asset::{AssetPath, AssetServer};
 use phi_core::{App, Entity, PauseReason, Stage, Time, World};
 use phi_scene::{
@@ -373,6 +373,28 @@ fn a_reload_with_a_shorter_clip_warns_one_time_for_each_version_about_a_marker_a
 }
 
 #[test]
+fn two_placements_of_a_shorter_clip_give_one_warning() {
+    let markers = json!({ "markers": { "Move": { "late": 0.8 } } });
+    let mut fixture = marked(&markers);
+    let instance: ModelInstanceNode =
+        serde_json::from_value(json!({ "model": MODEL, "animator": markers })).unwrap();
+    let other = spawn_model(&mut fixture.app.world, &instance, None).unwrap();
+    for root in [fixture.root, other] {
+        fixture
+            .play(PlayAnimationArgs {
+                looped: true,
+                ..super::support::play_args(root, "Move")
+            })
+            .unwrap();
+    }
+    let log = log_of(|| {
+        reload(&mut fixture, model_glb(0.5));
+        fixture.app.step_frames(10, DT);
+    });
+    assert_eq!(log.matches("is after the end").count(), 1, "{log}");
+}
+
+#[test]
 fn a_reload_with_no_clip_of_that_name_warns_one_time_and_fires_nothing() {
     let mut fixture = marked(&json!({ "markers": { "Move": { "early": 0.2 } } }));
     fixture
@@ -418,4 +440,25 @@ fn in_a_crossfade_only_the_new_main_clip_fires_with_its_fade_in_weight() {
         "{}",
         events[0].weight
     );
+}
+
+#[test]
+fn a_reload_with_no_clips_warns_one_time_and_fires_nothing() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "early": 0.2 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    let (root, bin) = skin::skinned_mesh();
+    let log = log_of(|| {
+        reload(&mut fixture, glb::glb(root, bin));
+        fixture.app.step_frames(120, DT);
+    });
+    let warning = format!(
+        "{MODEL}: the clip Move is not in the file after the reload. Its markers do not fire."
+    );
+    assert_eq!(log.matches(&warning).count(), 1, "{log}");
+    assert_eq!(fired_times(&fixture), [] as [f32; 0]);
 }
