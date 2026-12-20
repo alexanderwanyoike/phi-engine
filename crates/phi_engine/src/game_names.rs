@@ -322,7 +322,7 @@ mod tests {
                 r#"    markers: {
       "assets/models/hero.glb": {
         "release": "Throw";
-        "say "hi"": "Walk";
+        "say \"hi\"": "Walk";
         "step": "Run" | "Walk";
       };
     };
