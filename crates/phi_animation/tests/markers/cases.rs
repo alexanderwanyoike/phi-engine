@@ -417,7 +417,7 @@ fn a_reload_with_no_clip_of_that_name_warns_one_time_and_fires_nothing() {
 #[test]
 fn in_a_crossfade_only_the_new_main_clip_fires_with_its_fade_in_weight() {
     let mut fixture = marked(&json!({
-        "markers": { "Move": { "old": 0.6 }, "Turn": { "new": 0.1 } }
+        "markers": { "Move": { "old": 0.6 }, "Turn": { "new": 0.11 } }
     }));
     fixture.play(fixture.args("Move")).unwrap();
     fixture.app.step_frames(18, DT);
@@ -434,7 +434,7 @@ fn in_a_crossfade_only_the_new_main_clip_fires_with_its_fade_in_weight() {
         .collect();
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!((events[0].clip.as_str(), &*events[0].name), ("Turn", "new"));
-    // The sixth step ends at 0.1 seconds, so the seventh step of the 0.5 second fade passes it.
+    // The seventh step of the 0.5 second fade passes 0.11 seconds.
     assert!(
         (events[0].weight - 7.0 / 30.0).abs() < 1e-4,
         "{}",
