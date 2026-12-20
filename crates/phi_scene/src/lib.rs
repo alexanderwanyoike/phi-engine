@@ -61,6 +61,7 @@ mod material_params;
 mod material_patch;
 mod material_path;
 mod mesh;
+mod mesh_command;
 mod mesh_component;
 mod mesh_material;
 mod model;
@@ -291,6 +292,7 @@ pub use world_transform::{
     GlobalTransform2D, GlobalTransform3D, SingularParentTransform3D, WorldPosition,
 };
 
+pub use mesh_command::{MeshLinks, SetMesh3DArgs};
 pub use spot_light::SpotLight;
 pub use spot_light_command::{SetSpotLightArgs, SpawnSpotLightArgs};
 pub use sprite::{ImageFilter, ImageRegion, Sprite, SpriteFile};

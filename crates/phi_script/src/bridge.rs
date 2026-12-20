@@ -111,13 +111,6 @@ pub fn apply_runtime_commands(
                         continue;
                     }
                 };
-                let mesh3d = match render.resolve_mesh(world) {
-                    Ok(mesh) => mesh,
-                    Err(error) => {
-                        errors.push(error.into());
-                        continue;
-                    }
-                };
                 let entity = world.spawn();
                 if let Some(n) = name {
                     world.insert_component(entity, Name(n));
@@ -126,7 +119,7 @@ pub fn apply_runtime_commands(
                     world.insert_component(entity, Tag(t));
                 }
                 let spot_light = render.spot_light.take();
-                if let Err(error) = render.apply(world, entity, transform2d, mesh3d) {
+                if let Err(error) = render.apply(world, entity, transform2d) {
                     world.despawn(entity);
                     errors.push(error);
                     continue;
@@ -187,15 +180,8 @@ pub fn apply_runtime_commands(
             } => {
                 if let Some(&entity) = js_to_world.get(&id) {
                     if world.is_alive(entity) {
-                        let mesh3d = match render.resolve_mesh(world) {
-                            Ok(mesh) => mesh,
-                            Err(error) => {
-                                errors.push(error.into());
-                                continue;
-                            }
-                        };
                         let spot_light = render.spot_light.take();
-                        match render.apply(world, entity, transform2d, mesh3d) {
+                        match render.apply(world, entity, transform2d) {
                             Ok(()) => {
                                 if let Some(t) = transform3d {
                                     let error = apply_transform3d(world, entity, id, t).err();

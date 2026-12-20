@@ -149,16 +149,16 @@ pub type Mesh3D = MeshComponent<MeshSource3D, Material3D>;
 pub type MeshFile = MeshComponent<MeshFileSource, MaterialFile>;
 
 // A derive cannot refuse unknown fields, because the source is flattened into the component.
-impl<'de> Deserialize<'de> for MeshFile {
+impl<'de, M: Deserialize<'de>> Deserialize<'de> for MeshComponent<MeshFileSource, M> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
-        struct Fields {
+        struct Fields<M> {
             #[serde(default, deserialize_with = "crate::present::present")]
             shape: Option<MeshShape3D>,
             #[serde(default, deserialize_with = "crate::present::present")]
             mesh: Option<MeshPath>,
-            material: MaterialFile,
+            material: M,
             visible: bool,
         }
 
