@@ -104,10 +104,12 @@ fn read_node(raw: &RawValue, value: &Value, path: &str) -> Result<SceneNode, Str
 }
 
 /// A node in depth-first order and the index of its parent in the same list.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PrefabNode<'a> {
     pub parent_index: Option<usize>,
     pub node: &'a SceneNode,
+    /// The JSON path of the node in the prefab file.
+    pub path: String,
 }
 
 impl PrefabDocument {
@@ -213,19 +215,24 @@ impl PrefabDocument {
     #[must_use]
     pub fn nodes(&self) -> Vec<PrefabNode<'_>> {
         let mut nodes = Vec::new();
-        let mut pending = vec![(&self.root, None)];
-        while let Some((node, parent_index)) = pending.pop() {
+        let mut pending = vec![(&self.root, None, "root".to_owned())];
+        while let Some((node, parent_index, path)) = pending.pop() {
             let index = nodes.len();
-            nodes.push(PrefabNode { parent_index, node });
             if let SceneNode::Entity(entity) = node {
                 pending.extend(
                     entity
                         .children
                         .iter()
+                        .enumerate()
                         .rev()
-                        .map(|child| (child, Some(index))),
+                        .map(|(i, child)| (child, Some(index), format!("{path}.children[{i}]"))),
                 );
             }
+            nodes.push(PrefabNode {
+                parent_index,
+                node,
+                path,
+            });
         }
         nodes
     }

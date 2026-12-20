@@ -13,9 +13,10 @@ use crate::physics::{
 use crate::prefab_component_override::{PrefabComponentOverride, RootPropertyError};
 use crate::prepared_images::PreparedImages;
 use crate::{
-    set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, ModelInstanceNode,
-    PrefabDocument, PrefabInstance, PrefabInstanceNode, PrefabLibrary, PrefabLibraryError,
-    ProjectPath, SceneError, SceneNode, ScenePhysicsError, ScriptComponents, SpriteFile,
+    set_parent, CollisionLayerNames, EntityNode, HierarchyError, KeepTransform, MarkerFile,
+    MarkerSource, ModelInstanceNode, PrefabDocument, PrefabInstance, PrefabInstanceNode,
+    PrefabLibrary, PrefabLibraryError, ProjectPath, SceneError, SceneNode, ScenePhysicsError,
+    ScriptComponents, SpriteFile,
 };
 
 #[derive(Debug, Error)]
@@ -346,8 +347,17 @@ pub(crate) fn spawn_prepared_prefab(
                 spawned.push(entity);
             }
             SceneNode::Model(instance) => {
-                let tree =
-                    spawn_prepared_model(world, models.get(&instance.model), instance, parent);
+                let source = MarkerSource {
+                    file: MarkerFile::Prefab(prepared.path.as_str().to_owned()),
+                    node: node.path,
+                };
+                let tree = spawn_prepared_model(
+                    world,
+                    models.get(&instance.model),
+                    instance,
+                    parent,
+                    Some(source),
+                );
                 node_entities.push(tree[0]);
                 spawned.extend(tree);
             }

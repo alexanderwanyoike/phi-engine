@@ -22,8 +22,9 @@ use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
-    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, PhysicsEvents, PrefabLibrary,
-    PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError, SceneRevision, SkyFile,
+    ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, MarkerFile, MarkerSource,
+    PhysicsEvents, PrefabLibrary, PrefabPlacementError, SceneError, SceneNode, ScenePhysicsError,
+    SceneRevision, SkyFile,
 };
 
 /// Sent after a scene replaces the entities and scene resources in the world.
@@ -410,9 +411,14 @@ fn load_prepared_scene(
     let mut spawned = Vec::new();
     let mut starts = Vec::new();
     let mut prefabs = prefabs.into_iter();
-    let mut pending: Vec<(&SceneNode, Option<Entity>)> =
-        doc.entities.iter().rev().map(|node| (node, None)).collect();
-    while let Some((node, parent)) = pending.pop() {
+    let mut pending: Vec<(&SceneNode, Option<Entity>, String)> = doc
+        .entities
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(i, node)| (node, None, format!("entities[{i}]")))
+        .collect();
+    while let Some((node, parent, path)) = pending.pop() {
         starts.push(spawned.len());
         match node {
             SceneNode::Entity(node) => {
@@ -426,16 +432,22 @@ fn load_prepared_scene(
                 pending.extend(
                     node.children
                         .iter()
+                        .enumerate()
                         .rev()
-                        .map(|child| (child, Some(entity))),
+                        .map(|(i, child)| (child, Some(entity), format!("{path}.children[{i}]"))),
                 );
             }
             SceneNode::Model(instance) => {
+                let source = MarkerSource {
+                    file: MarkerFile::Scene,
+                    node: path,
+                };
                 spawned.extend(spawn_prepared_model(
                     world,
                     models.get(&instance.model),
                     instance,
                     parent,
+                    Some(source),
                 ));
             }
             SceneNode::Prefab(instance) => {

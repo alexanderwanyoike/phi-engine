@@ -2,7 +2,8 @@ use phi_core::{Entity, Name, Tag, Transform3D, World};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ModelPath, SceneError, Transform3DOverride, ViewLayer, ViewLayerError, ViewLayerNames,
+    AnimatorFile, ModelPath, SceneError, Transform3DOverride, ViewLayer, ViewLayerError,
+    ViewLayerNames,
 };
 
 /// A model placement in a scene or prefab file.
@@ -20,6 +21,8 @@ pub struct ModelInstanceNode {
     pub view_layer: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animator: Option<AnimatorFile>,
 }
 
 impl ModelInstanceNode {
@@ -84,6 +87,7 @@ impl ModelInstance {
                 })
                 .transpose()?,
             hidden: self.hidden,
+            animator: None,
         })
     }
 }
