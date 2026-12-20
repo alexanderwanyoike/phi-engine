@@ -291,6 +291,16 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         },
         {
+            "name": "ui_list_fonts",
+            "rpcMethod": "ui.fonts",
+            "description": "List the font faces that interface text can use: the engine faces (path null) and each face of [ui] fonts in phi.toml, with its path, family, weight, style, stretch (width class 1 to 9) and cap height as a part of the em size. A Text selects a project face by its path.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "render_textures",
             "rpcMethod": "render.textures",
             "description": "List the render textures, their pixel sizes and all cameras in draw order. Each camera gives its active flag and draw or skip state. An empty camera list means no camera targets the texture.",

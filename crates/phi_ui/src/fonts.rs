@@ -7,7 +7,9 @@ use cosmic_text::{
 };
 
 use crate::font_fallback::PhiFallback;
-use crate::{FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport, UnknownFont};
+use crate::{
+    FontFace, FontPath, ListedFace, TextProps, TextSize, UiFontError, UiViewport, UnknownFont,
+};
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -90,6 +92,28 @@ impl UiFonts {
     /// The project faces, in the order of phi.toml.
     pub fn faces(&self) -> &[FontFace] {
         &self.faces
+    }
+
+    /// The engine faces and then the project faces, in the order of phi.toml.
+    pub fn listed_faces(&self) -> Vec<ListedFace> {
+        let bundled = bundled_fonts();
+        let engine = bundled.faces().map(|face| {
+            let (cap_height, _) = bundled
+                .with_face_data(face.id, face_metrics)
+                .flatten()
+                .expect(BUNDLED);
+            ListedFace {
+                path: None,
+                family: family_of(face),
+                weight: face.weight.0,
+                style: face.style.into(),
+                stretch: face.stretch.to_number(),
+                cap_height,
+            }
+        });
+        engine
+            .chain(self.faces.iter().map(ListedFace::from))
+            .collect()
     }
 
     /// Accepts the path of a font file of phi.toml.

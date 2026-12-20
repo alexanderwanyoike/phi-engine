@@ -208,6 +208,7 @@ impl RpcDispatcher {
             "particles.burst" => crate::particles::burst(&mut app.world, params),
             "particles.state" => crate::particles::state(&app.world, params),
             "particles.effects" => crate::particle_effects::effects(&app.world),
+            "ui.fonts" => crate::ui::fonts(&app.world),
             _ => self
                 .dispatch_validated(app, method, params)
                 .map_err(RpcErrorObject::server_error),

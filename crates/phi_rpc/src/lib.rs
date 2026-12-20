@@ -26,6 +26,7 @@ mod session;
 mod token;
 mod tool_registry;
 mod tool_schemas;
+mod ui;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
