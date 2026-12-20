@@ -77,7 +77,8 @@ impl Default for GlyphOutlines {
     }
 }
 
-/// Strokes the curves of the glyph with the scaler settings of cosmic-text `swash_image`, so
+/// Strokes the curves of the glyph with the scaler settings of cosmic-text 0.19 `swash_image`
+/// (MIT or Apache 2.0, see THIRD_PARTY.md), so
 /// the stroke follows the fill pixel for pixel. The stroke is centred on the curves, so it is
 /// two times the width and the fill covers the inner half.
 fn stroke(
