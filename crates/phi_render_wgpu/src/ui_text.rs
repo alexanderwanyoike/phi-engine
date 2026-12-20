@@ -94,15 +94,15 @@ impl UiText {
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        cache: &Cache,
         output_format: wgpu::TextureFormat,
     ) -> Self {
-        let cache = Cache::new(device);
-        let mut atlas = TextAtlas::new(device, queue, &cache, output_format);
+        let mut atlas = TextAtlas::new(device, queue, cache, output_format);
         // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
         let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
             atlas,
-            viewport: Viewport::new(device, &cache),
+            viewport: Viewport::new(device, cache),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
@@ -250,7 +250,12 @@ mod tests {
         let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
         assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
 
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         assert_eq!(live_pipelines(), 1, "warm-up creates the text pipeline");
 
         let mut ui = UiFrameDesc::default();
@@ -297,7 +302,12 @@ mod tests {
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let mut ui = UiFrameDesc::default();
         let label = ElementId(2);
         let color = UiColor::hex(0xffffff);
@@ -367,7 +377,12 @@ mod tests {
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let mut tree = UiTree::new();
         let mut layout = UiLayout::default();
         let mut ui = UiFrameDesc::default();

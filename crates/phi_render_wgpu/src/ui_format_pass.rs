@@ -31,6 +31,7 @@ impl UiFormatPass {
         format: wgpu::TextureFormat,
         shaders: &EngineShaders,
         images: &UiImages,
+        cache: &glyphon::Cache,
     ) -> Self {
         let screen_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("phi_ui_screen"),
@@ -104,7 +105,7 @@ impl UiFormatPass {
             screen_buf,
             screen_bg,
             shape_buf: Self::create_shape_buf(device, FIRST_CAPACITY),
-            text: UiText::new(device, queue, format),
+            text: UiText::new(device, queue, cache, format),
             images: UiImagePass::new(device, shaders, format, &screen_bgl, images),
         }
     }

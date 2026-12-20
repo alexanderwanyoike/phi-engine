@@ -16,6 +16,8 @@ use crate::RenderError;
 /// atlas of each draw site.
 pub(crate) struct UiPass {
     images: UiImages,
+    /// The text pipelines of glyphon, which all sites share.
+    cache: glyphon::Cache,
     sites: Vec<UiFormatPass>,
     output: UiSite,
 }
@@ -31,6 +33,7 @@ impl UiPass {
     ) -> Self {
         let mut pass = Self {
             images: UiImages::new(device, tonemap),
+            cache: glyphon::Cache::new(device),
             sites: Vec::new(),
             output: UiSite(0),
         };
@@ -53,6 +56,7 @@ impl UiPass {
             format,
             shaders,
             &self.images,
+            &self.cache,
         ));
         site
     }
