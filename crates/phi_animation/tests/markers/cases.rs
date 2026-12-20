@@ -49,23 +49,35 @@ fn steps(fixture: &Fixture) -> &[(f32, Vec<MarkerEvent>)] {
     &fixture.app.world.get_resource::<Steps>().unwrap().steps
 }
 
-#[test]
-fn a_marker_fires_in_the_step_in_which_the_clock_passes_it() {
+/// Plays `Move` with a marker at 0.25 seconds and checks that the marker fires one time, in the
+/// step in which the clock passes it.
+fn fires_where_the_clock_passes(speed: f32) {
     let mut fixture = marked(&json!({ "markers": { "Move": { "contact": 0.25 } } }));
-    fixture.play(fixture.args("Move")).unwrap();
-    fixture.app.step_frames(30, DT);
+    fixture
+        .play(PlayAnimationArgs {
+            speed,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(60, DT);
     let steps = steps(&fixture);
     let fired: Vec<usize> = (0..steps.len())
         .filter(|&index| !steps[index].1.is_empty())
         .collect();
-    assert_eq!(fired.len(), 1, "{fired:?}");
+    assert_eq!(fired.len(), 1, "speed {speed}: {fired:?}");
     let index = fired[0];
+    let clock = speed * DT * (index + 1) as f32;
+    assert!(
+        (steps[index].0 - clock).abs() < 1e-4,
+        "speed {speed}: the clock is at {} and not at {clock}",
+        steps[index].0
+    );
     let before = index
         .checked_sub(1)
         .map_or(0.0, |previous| steps[previous].0);
     assert!(
         before <= 0.25 && 0.25 < steps[index].0,
-        "{before} {}",
+        "speed {speed}: {before} {}",
         steps[index].0
     );
     assert_eq!(
@@ -80,6 +92,31 @@ fn a_marker_fires_in_the_step_in_which_the_clock_passes_it() {
             weight: 1.0,
         }]
     );
+}
+
+#[test]
+fn a_marker_fires_in_the_step_in_which_the_clock_passes_it() {
+    fires_where_the_clock_passes(1.0);
+}
+
+#[test]
+fn a_marker_fires_in_the_step_in_which_the_clock_passes_it_at_other_speeds() {
+    fires_where_the_clock_passes(0.5);
+    fires_where_the_clock_passes(2.0);
+}
+
+#[test]
+fn a_clip_at_speed_0_fires_nothing() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "start": 0.0, "contact": 0.25 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            speed: 0.0,
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(60, DT);
+    assert_eq!(fired_times(&fixture), [] as [f32; 0]);
 }
 
 /// The times of all the events in order.
