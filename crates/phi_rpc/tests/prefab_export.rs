@@ -15,8 +15,8 @@ use phi_asset::{AssetServer, MemoryReader};
 use phi_core::App;
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{
-    spawn_prefab, Animator, GltfLoader, Model, PrefabDocument, PrefabInstanceNode, PrefabLibrary,
-    ScenePlugin,
+    spawn_prefab, Animator, CollisionLayerNames, GltfLoader, Model, PrefabDocument,
+    PrefabInstanceNode, PrefabLibrary, ScenePlugin,
 };
 use serde_json::{json, Value};
 use tempfile::TempDir;
@@ -64,6 +64,36 @@ fn harrow_prefab() -> Value {
     })
 }
 
+/// The Harrow prefab with physics, particles, a material and collision layers, and with values
+/// that a typed export would write in another form: a default written out and a short number.
+fn prefab_with_other_fields() -> Value {
+    json!({
+        "version": 23,
+        "root": {
+            "name": "Harrow",
+            "body": { "kind": "dynamic" },
+            "collider3d": { "sensor": false, "layers": ["enemies"], "friction": 0.5 },
+            "children": [
+                {
+                    "name": "Body", "model": HARROW, "hidden": false,
+                    "animator": { "markers": { "Walk": { "step": 0.5 }, "Right_Hook": { "contact": 0.375 } } }
+                },
+                { "name": "Sparks", "particles": { "effect": "assets/effects/sparks.vfx", "playing": true } },
+                {
+                    "name": "Shield",
+                    "mesh3d": {
+                        "shape": "cube", "visible": true,
+                        "material": {
+                            "albedo": { "r": 0.2, "g": 0.4, "b": 0.9, "a": 1.0 }, "metallic": 0.0, "roughness": 0.1,
+                            "emissive": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 1.0 }, "emissive_strength": 0.0
+                        }
+                    }
+                }
+            ]
+        }
+    })
+}
+
 struct Agent {
     app: App,
     rpc: RpcDispatcher,
@@ -87,6 +117,9 @@ impl Agent {
         let mut app = App::new();
         app.add_plugin(ScenePlugin).add_plugin(AnimationPlugin);
         app.world.insert_resource(server);
+        app.world.insert_resource(
+            CollisionLayerNames::new(vec!["default".to_owned(), "enemies".to_owned()]).unwrap(),
+        );
         let rpc = RpcDispatcher::new(64, 64, ProjectFolder::new(project.path()));
         Self {
             app,
@@ -164,14 +197,14 @@ fn an_id_that_is_not_an_instance_of_the_prefab_is_an_error() {
 
 #[test]
 fn the_export_changes_only_the_markers_of_the_prefab_file() {
-    let mut agent = Agent::new(&harrow_prefab());
-    let (harrow, body) = agent.spawn(&harrow_prefab());
+    let mut agent = Agent::new(&prefab_with_other_fields());
+    let (harrow, body) = agent.spawn(&prefab_with_other_fields());
     agent.call(
         "animation.set_markers",
         json!({ "id": body, "clip": "Walk", "markers": {} }),
     );
     let mut exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
-    let mut file = harrow_prefab();
+    let mut file = prefab_with_other_fields();
     assert_eq!(
         exported["root"]["children"][0]["animator"],
         json!({ "markers": { "Right_Hook": { "contact": 0.375 } } })
