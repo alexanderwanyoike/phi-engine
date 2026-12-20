@@ -1,7 +1,7 @@
 use phi_core::Vec2;
 use phi_ui::{
-    Anchor, ContainerProps, Element, ElementId, ElementProps, LayerProps, OwnerId, TextProps,
-    TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiTree, UiTreeError, UiViewport,
+    Anchor, ContainerProps, Element, ElementId, ElementProps, LayerProps, OwnerId, SizeToken,
+    TextProps, TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiTree, UiTreeError, UiViewport,
 };
 
 use crate::{FrameStats, RenderLevel, UiOverlayDesc};
@@ -135,8 +135,9 @@ fn tree(labels: &[String; 5]) -> Result<UiTree, UiTreeError> {
 
 fn text(content: String) -> ElementProps {
     ElementProps::Text(TextProps {
+        font: None,
         content,
-        size: TextSize::Body,
+        size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xf2eee6),
     })
 }

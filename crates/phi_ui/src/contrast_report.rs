@@ -77,10 +77,11 @@ impl UiTree {
     }
 }
 
-/// Heading and title are large text in WCAG terms. Body text is not, so it needs the higher minimum.
+/// Large text needs a lower minimum than body text.
 fn text_minimum(size: TextSize) -> f32 {
-    match size {
-        TextSize::Body => TEXT_MINIMUM,
-        TextSize::Heading | TextSize::Title => LARGE_MINIMUM,
+    if size.is_large() {
+        LARGE_MINIMUM
+    } else {
+        TEXT_MINIMUM
     }
 }

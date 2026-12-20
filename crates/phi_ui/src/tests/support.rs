@@ -1,7 +1,9 @@
+use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
+
 use crate::{
     Align, BarProps, ButtonProps, ChoiceProps, ContainerProps, Element, ElementId, ElementProps,
-    IconProps, IconShape, LayerProps, OwnerId, SliderProps, TextProps, TextSize, ToggleProps,
-    UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
+    IconProps, IconShape, LayerProps, OwnerId, SizeToken, SliderProps, TextProps, TextSize,
+    ToggleProps, UiColor, UiFonts, UiLayout, UiRect, UiTree, UiViewport,
 };
 
 pub const OWNER: OwnerId = OwnerId(1);
@@ -67,10 +69,11 @@ pub fn icon(size: f32) -> ElementProps {
     })
 }
 
-pub fn text(content: &str, size: TextSize) -> ElementProps {
+pub fn text(content: &str, size: SizeToken) -> ElementProps {
     ElementProps::Text(TextProps {
+        font: None,
         content: content.to_owned(),
-        size,
+        size: TextSize::Token(size),
         color: UiColor::hex(0xF2EEE6),
     })
 }
@@ -140,9 +143,24 @@ pub fn choice_props(options: &[&str], selected: usize) -> ChoiceProps {
         color: MARK,
         corner_radius: 8.0,
         padding: 10.0,
+        font: None,
     }
 }
 
 pub fn choice(options: &[&str], selected: usize) -> ElementProps {
     ElementProps::Choice(choice_props(options, selected))
+}
+
+/// The height in pixels of the outline of the letter H of a font file at this font size.
+pub fn h_height(font: &[u8], font_size: f32) -> f32 {
+    let face = FontRef::new(font).expect("the font parses");
+    let glyph = face.charmap().map('H').expect("the font has an H");
+    let bounds = face
+        .glyph_metrics(Size::unscaled(), LocationRef::default())
+        .bounds(glyph)
+        .expect("the H has an outline");
+    let units_per_em = face
+        .metrics(Size::unscaled(), LocationRef::default())
+        .units_per_em;
+    (bounds.y_max - bounds.y_min) * font_size / f32::from(units_per_em)
 }

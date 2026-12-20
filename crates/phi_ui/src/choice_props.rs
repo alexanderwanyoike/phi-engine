@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::UiColor;
+use crate::{FontPath, UiColor};
 
 /// The properties of a choice, such as a text size of 100%, 150% or 200%. Its children are
 /// its label. It shows the selected option between two arrows. Lengths are in UI units.
@@ -16,6 +16,10 @@ pub struct ChoiceProps {
     pub corner_radius: f32,
     /// The space between the edge of the choice and its label and option.
     pub padding: f32,
+    /// The font of the options. None is the engine font. The label is a text child with its own
+    /// font.
+    #[serde(default)]
+    pub font: Option<FontPath>,
 }
 
 impl ChoiceProps {

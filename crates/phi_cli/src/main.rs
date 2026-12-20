@@ -66,7 +66,7 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tsky-light <diffuse.ktx2> <specular.ktx2> | sky-light none\n\
      \tmesh-material <id> '<json>'\n\
      \texport-prefab <path.pfb> <instance id>\n\
-     \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
+     \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
      \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
