@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::MarkerTimes;
+use crate::{ClockSpan, MarkerTimes};
 
 /// A name at a time of a clip, in seconds.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +49,13 @@ impl ClipMarkers {
                 (name, times)
             })
             .collect()
+    }
+
+    /// The markers that a span passed, in clock order. A span ends before its end time.
+    pub fn passed(&self, span: ClockSpan) -> impl Iterator<Item = &ClipMarker> {
+        self.0
+            .iter()
+            .filter(move |marker| span.start <= marker.time && marker.time < span.end)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &ClipMarker> {

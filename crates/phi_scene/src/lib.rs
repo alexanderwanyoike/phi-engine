@@ -54,6 +54,7 @@ mod interpolation;
 mod keyframes;
 mod layer_names;
 mod marker_check;
+mod marker_event;
 mod marker_file_error;
 mod material_3d;
 mod material_kind;
@@ -192,6 +193,7 @@ pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use interpolation::Interpolation;
 pub use keyframes::Keyframes;
 pub use layer_names::{LayerNames, LayerNamesError};
+pub use marker_event::{MarkerEvent, MarkerEvents};
 pub use marker_file_error::{MarkerFileError, MarkerProblem};
 pub use material_3d::{
     AlphaMode, InvalidNormalScale, InvalidOcclusionStrength, Material, MaterialFile, TextureMapping,
