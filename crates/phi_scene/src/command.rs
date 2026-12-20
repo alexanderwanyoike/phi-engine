@@ -251,18 +251,11 @@ pub enum SceneCommand {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SceneCommandResult {
     Animation(AnimatorState),
-    Spawned {
-        id: u64,
-    },
-    Updated {
-        id: u64,
-    },
-    Despawned {
-        id: u64,
-    },
+    Spawned { id: u64 },
+    Updated { id: u64 },
+    Despawned { id: u64 },
     PostProcessUpdated(PostProcessSettings),
-    /// The flat environment values, so readers of the older result still work.
-    EnvironmentUpdated(Box<crate::EnvironmentFile>),
+    EnvironmentUpdated(Box<crate::EnvironmentUpdate>),
     Camera2DUpdated(Camera2DFile),
     Camera3DUpdated(Camera3DFile),
 }
@@ -746,13 +739,11 @@ pub fn apply_scene_command(
             let environment = world.resource_or_default::<Environment>();
             patch.apply(environment);
             let lighting = *environment;
-            let sky = Some(crate::Sky::file_of(world)?);
             Ok(SceneCommandResult::EnvironmentUpdated(Box::new(
-                crate::EnvironmentFile {
+                crate::EnvironmentUpdate {
                     lighting,
-                    sky,
+                    sky: crate::Sky::file_of(world)?,
                     sky_light_file: crate::Sky::light_file_of(world)?,
-                    ..Default::default()
                 },
             )))
         }
