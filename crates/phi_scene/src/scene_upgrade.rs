@@ -8,7 +8,7 @@ pub(crate) const PHYSICS_SCENE_VERSION: u32 = 7;
 pub(crate) const ANIMATOR_SCENE_VERSION: u32 = 23;
 
 /// The version of the scene files that this version of Phi reads and writes.
-pub(crate) const SCENE_VERSION: u32 = 23;
+pub const SCENE_VERSION: u32 = 23;
 
 /// The look of each version 1 scene: the sky and the ambient light that a scene with no values
 /// got, and the glow and the fog that the shaders added to each scene.

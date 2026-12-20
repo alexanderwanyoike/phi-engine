@@ -159,7 +159,7 @@ fn export_keeps_a_sky_material_and_leaves_out_the_gradient() {
         let file = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
         assert_eq!(file["environment"].get("sky"), exported.as_ref());
         assert_eq!(file["environment"]["fog_density"], 0.5);
-        assert_eq!(file["version"], 23);
+        assert_eq!(file["version"], phi_scene::SCENE_VERSION);
     }
 }
 

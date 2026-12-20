@@ -258,6 +258,7 @@ pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;
 pub use scene_revision::SceneRevision;
 pub use scene_source::SceneSourcePath;
+pub use scene_upgrade::SCENE_VERSION;
 pub use screen_effects::{EnvironmentFile, ProjectScreenEffects, ScreenEffects, ScreenStage};
 pub use set_animation_layer_args::SetAnimationLayerArgs;
 pub use set_particle_emitter_args::SetParticleEmitterArgs;
