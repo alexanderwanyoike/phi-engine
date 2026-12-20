@@ -5,8 +5,8 @@ use phi_render::FrameDesc;
 use phi_render_cpu::CpuRenderer;
 use phi_scene::Camera2D;
 use phi_ui::{
-    DrawLayer, ElementId, ShapeKind, TextProps, TextSize, UiColor, UiFonts, UiRect, UiShape,
-    UiTextArea, UiViewport,
+    AreaOutline, DrawLayer, ElementId, FontPath, ShapeKind, TextProps, TextSize, UiColor, UiFonts,
+    UiRect, UiShape, UiTextArea, UiViewport,
 };
 
 #[test]
@@ -102,4 +102,80 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         .render(&frame, Some(&mut fonts))
         .expect("draw the repaired frame");
     assert_eq!(renderer.ui_status().text_error(), None);
+}
+
+const EXO_2: &str = "fonts/Exo2-Variable.ttf";
+
+/// Draws `GAME OVER` in white Exo 2 on black, with `outline` under the letters.
+fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
+    let mut world = World::new();
+    world.insert_resource(Camera2D {
+        clear: phi_scene::CameraClear::Color(Color::BLACK),
+        ..Default::default()
+    });
+    let mut frame = FrameDesc::extract(&world);
+    let white = UiColor::hex(0xff_ffff);
+    let area = UiTextArea {
+        element: ElementId(2),
+        rect: UiRect::new(20.0, 20.0, 360.0, 80.0),
+        color: white,
+        outline,
+    };
+    frame.ui.draw_list.layers = vec![DrawLayer {
+        layer: ElementId(1),
+        order: 0,
+        graphics: vec![],
+        texts: vec![area],
+    }];
+    let mut fonts = UiFonts::with_fonts([(
+        EXO_2,
+        include_bytes!("../../phi_ui/tests/fonts/Exo2-Variable.ttf").as_slice(),
+    )])
+    .expect("Exo 2");
+    let mut buffer = fonts.text_buffer(
+        &TextProps {
+            font: Some(FontPath::new(EXO_2)),
+            content: "GAME OVER".to_owned(),
+            size: TextSize::Title,
+            color: white,
+            outline: None,
+        },
+        &UiViewport::new(3840, 2160, 1.0),
+    );
+    buffer.shape_until_scroll(fonts.system_mut(), false);
+    frame.ui.texts.insert(area.element, Arc::new(buffer));
+
+    let mut renderer = CpuRenderer::new(400, 120).expect("CPU renderer");
+    renderer
+        .render(&frame, Some(&mut fonts))
+        .expect("draw the outlined text");
+    renderer.rgba().to_vec()
+}
+
+#[test]
+fn basic_draws_the_outline_of_a_text_under_its_letters() {
+    let plain = game_over(None);
+    let outlined = game_over(Some(AreaOutline {
+        width: 4.0,
+        color: UiColor::hex(0xff_0000),
+    }));
+
+    let pixels = |rgba: &[u8], test: fn(&[u8; 4]) -> bool| {
+        rgba.as_chunks::<4>().0.iter().filter(|p| test(p)).count()
+    };
+    let red = |p: &[u8; 4]| p[0] > 200 && p[1] < 40 && p[2] < 40;
+    assert_eq!(pixels(&plain, red), 0);
+    assert!(
+        pixels(&outlined, red) > 2000,
+        "the outline is a ring around each letter"
+    );
+    let (plain, outlined) = (plain.as_chunks::<4>().0, outlined.as_chunks::<4>().0);
+    let covered = plain.iter().filter(|p| p[..3] == [255; 3]).count();
+    let kept = plain
+        .iter()
+        .zip(outlined)
+        .filter(|(p, o)| p[..3] == [255; 3] && o[..3] == [255; 3])
+        .count();
+    assert!(covered > 2000);
+    assert_eq!(kept, covered, "the letters draw over their outline");
 }
