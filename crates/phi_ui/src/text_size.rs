@@ -11,7 +11,7 @@ const MAX_LETTER_HEIGHT: f32 = 160.0;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(
     untagged,
-    expecting = "size needs a letter height from 18 to 160 UI units, such as 24"
+    expecting = "size needs body, heading, title or a letter height from 18 to 160 UI units, such as 24"
 )]
 pub enum TextSize {
     Token(SizeToken),
