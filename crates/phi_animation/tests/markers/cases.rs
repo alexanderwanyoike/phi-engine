@@ -287,3 +287,43 @@ fn the_markers_of_many_entities_come_in_entity_order() {
     sorted.sort_unstable();
     assert_eq!(entities, sorted);
 }
+
+/// Plays looped `Move` with markers through the clip and runs `frames` frames of `dt` seconds.
+fn looped_steps(frames: u32, dt: f32) -> Vec<(f32, Vec<MarkerEvent>)> {
+    let mut fixture = marked(&json!({
+        "markers": { "Move": { "start": 0.0, "a": 0.05, "b": 0.1, "c": 0.125, "d": 0.6 } }
+    }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(frames, dt);
+    steps(&fixture).to_vec()
+}
+
+#[test]
+fn a_long_frame_of_eight_fixed_steps_fires_each_marker_in_its_own_step() {
+    let long = looped_steps(1, 8.0 * DT);
+    assert_eq!(long.len(), 8);
+    assert_eq!(long, looped_steps(8, DT));
+}
+
+#[test]
+fn frames_above_eight_fixed_steps_lose_no_marker_and_fire_none_two_times() {
+    let long = looped_steps(1, 0.25);
+    assert_eq!(long, looped_steps(8, DT));
+    assert_eq!(looped_steps(2, 0.25), looped_steps(16, DT));
+}
+
+#[test]
+fn render_frames_of_1_30_1_60_and_1_144_seconds_give_the_same_fixed_step_markers() {
+    let at_60 = looped_steps(120, DT);
+    for (frames, dt) in [(60, 1.0 / 30.0), (288, 1.0 / 144.0)] {
+        let other = looped_steps(frames, dt);
+        let common = at_60.len().min(other.len());
+        assert!(common >= 118, "{dt}: {common} steps");
+        assert_eq!(other[..common], at_60[..common], "{dt}");
+    }
+}
