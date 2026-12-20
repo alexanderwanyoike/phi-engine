@@ -1,6 +1,6 @@
 use super::support::{log_of, model_glb, model_glb_named, Fixture, MODEL};
 use phi_asset::{AssetPath, AssetServer};
-use phi_core::{Entity, PauseReason, Stage, Time, World};
+use phi_core::{App, Entity, PauseReason, Stage, Time, World};
 use phi_scene::{
     spawn_model, Animator, MarkerEvent, MarkerEvents, ModelInstanceNode, ModelPath,
     PlayAnimationArgs,
@@ -32,22 +32,32 @@ fn record(world: &mut World) {
         .push((time, events));
 }
 
+/// Spawns `model` with these markers and logs each fixed step of the new root.
+pub(super) fn spawn_marked(app: &mut App, model: &str, animator: &Value) -> Entity {
+    let instance: ModelInstanceNode =
+        serde_json::from_value(json!({ "model": model, "animator": animator })).unwrap();
+    let root = spawn_model(&mut app.world, &instance, None).unwrap();
+    app.world.insert_resource(Steps {
+        root: Some(root),
+        steps: Vec::new(),
+    });
+    app.add_system(Stage::FixedPostUpdate, record);
+    root
+}
+
 /// A fixture whose root has these markers, with a log of each fixed step.
 fn marked(animator: &Value) -> Fixture {
     let mut fixture = Fixture::new();
-    let instance: ModelInstanceNode =
-        serde_json::from_value(json!({ "model": MODEL, "animator": animator })).unwrap();
-    fixture.root = spawn_model(&mut fixture.app.world, &instance, None).unwrap();
-    fixture.app.world.insert_resource(Steps {
-        root: Some(fixture.root),
-        steps: Vec::new(),
-    });
-    fixture.app.add_system(Stage::FixedPostUpdate, record);
+    fixture.root = spawn_marked(&mut fixture.app, MODEL, animator);
     fixture
 }
 
 fn steps(fixture: &Fixture) -> &[(f32, Vec<MarkerEvent>)] {
-    &fixture.app.world.get_resource::<Steps>().unwrap().steps
+    logged_steps(&fixture.app)
+}
+
+pub(super) fn logged_steps(app: &App) -> &[(f32, Vec<MarkerEvent>)] {
+    &app.world.get_resource::<Steps>().unwrap().steps
 }
 
 /// Plays `Move` with a marker at 0.25 seconds and checks that the marker fires one time, in the
