@@ -6,8 +6,7 @@ use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, W
 
 use crate::font_fallback::PhiFallback;
 use crate::{
-    FontFace, FontPath, ListedFace, SizeToken, TextProps, TextSize, UiFontError, UiViewport,
-    UnknownFont,
+    FontFace, FontPath, ListedFace, TextProps, TextSize, UiFontError, UiViewport, UnknownFont,
 };
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
@@ -179,10 +178,10 @@ fn scaled_metrics(
 
 /// The engine font: Regular below the letter height of `heading`, and SemiBold from it.
 fn engine_attrs(size: TextSize) -> Attrs<'static> {
-    let weight = if size.letter_height() < SizeToken::Heading.letter_height() {
-        Weight::NORMAL
-    } else {
+    let weight = if size.is_large() {
         Weight::SEMIBOLD
+    } else {
+        Weight::NORMAL
     };
     Attrs::new().family(Family::Name(FAMILY)).weight(weight)
 }
