@@ -1,6 +1,7 @@
 //! `render.environment` sets the sky light file of the scene.
 
 use phi_asset::{AssetPath, AssetServer, LoadState};
+use phi_scene::Environment;
 use serde_json::json;
 
 use super::{cube_map_fixture::Ktx2, game_with_reader, materials};
@@ -74,4 +75,70 @@ fn a_sky_light_file_of_null_removes_the_file() {
     assert_eq!(sky.light_file, None);
     let scene = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
     assert_eq!(scene["environment"].get("sky_light_file"), None, "{scene}");
+}
+
+#[test]
+fn a_sky_light_file_that_cannot_load_gives_the_load_error_and_keeps_the_environment() {
+    let missing = "assets/sky/missing-specular.ktx2";
+    let flat = "assets/sky/flat-diffuse.ktx2";
+    let (mut app, mut rpc) = game_with_cubes();
+    let one_face = super::cube_map_fixture::Ktx2 {
+        face_count: 1,
+        ..Ktx2::cube(2, &[[[0.5; 4]; 6]])
+    };
+    rpc.dispatch(
+        &mut app,
+        "render.environment",
+        json!({ "sky_light_file": light_file(), "fog_density": 0.5 }),
+    )
+    .unwrap();
+    let (mut flat_app, mut flat_rpc) = {
+        let reader = super::materials();
+        reader.insert(flat, one_face.bytes()).unwrap();
+        reader
+            .insert(SPECULAR, Ktx2::cube(2, &[[[0.5; 4]; 6]; 2]).bytes())
+            .unwrap();
+        super::game_with_reader(reader)
+    };
+
+    let error = rpc
+        .dispatch(
+            &mut app,
+            "render.environment",
+            json!({
+                "sky_light_file": { "diffuse": DIFFUSE, "specular": missing },
+                "fog_density": 0.25
+            }),
+        )
+        .unwrap_err();
+    let flat_error = flat_rpc
+        .dispatch(
+            &mut flat_app,
+            "render.environment",
+            json!({ "sky_light_file": { "diffuse": flat, "specular": SPECULAR } }),
+        )
+        .unwrap_err();
+
+    assert!(error.contains(missing), "{error}");
+    assert!(
+        flat_error.starts_with(&format!("{flat}: needs a cube")),
+        "{flat_error}"
+    );
+    assert_eq!(
+        app.world.get_resource::<Environment>().unwrap().fog_density,
+        0.5
+    );
+    let scene = rpc.dispatch(&mut app, "scene.export", json!({})).unwrap();
+    assert_eq!(
+        scene["environment"]["sky_light_file"],
+        light_file(),
+        "{scene}"
+    );
+    assert_eq!(
+        flat_app
+            .world
+            .get_resource::<phi_scene::Sky>()
+            .and_then(|sky| sky.light_file),
+        None
+    );
 }
