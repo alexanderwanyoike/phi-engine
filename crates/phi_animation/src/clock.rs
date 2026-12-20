@@ -52,8 +52,9 @@ pub(crate) fn render_time(main: &PlayingClip, length: f32, fraction: f32) -> f32
     }
 }
 
-/// `length` gives the current asset length of a clip, or `None` while the clip is not loaded.
-/// Gives the span of the main clip. A clip that is not loaded gives none.
+/// Gives the span of the main clip. There is no span with no main clip, at speed 0, for a length
+/// of 0, for a finished clip that does not loop and for a clip that is not loaded. `length` gives
+/// the current asset length of a clip, or `None` while the clip is not loaded.
 pub(crate) fn advance_playback(
     playback: &mut Playback,
     dt: f32,
