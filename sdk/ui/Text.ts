@@ -9,7 +9,7 @@ import type { WireValue } from './WireValue';
 import { checkOptions } from '../runtime/checkOptions';
 
 export interface TextOptions {
-  /** A font file of `[ui] fonts`, or null for the engine font. The default is null. */
+  /** A font file of `[ui] fonts`, or null for the engine font. The default is `Theme.font`. */
   font?: TextFont;
   /** The default is `body`. */
   size?: TextSize;
@@ -37,7 +37,10 @@ export class Text extends Element {
     super('text');
     checkOptions('Text', options, OptionFields, "{ size: 'title' }");
     this.textValue = text;
-    this.fontValue = checkFontPath('Text.font', options.font ?? null);
+    this.fontValue = checkFontPath(
+      'Text.font',
+      options.font === undefined ? Theme.font : options.font,
+    );
     this.sizeValue = options.size ?? 'body';
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
   }

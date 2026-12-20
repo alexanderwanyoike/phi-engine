@@ -1,4 +1,5 @@
 import { Color } from '../math/Color';
+import type { TextFont } from './FontPath';
 
 /** An opaque sRGB colour from a CSS hex value, such as `0x15191b`. */
 function hex(rgb: number): Color {
@@ -14,6 +15,12 @@ function hex(rgb: number): Color {
  * a component makes its elements. Colours are sRGB, as in CSS. Sizes are in UI units.
  */
 export class ThemeValues {
+  /**
+   * The font of text, button labels and controls: a font file of `[ui] fonts`, or null for the
+   * engine font.
+   */
+  font: TextFont = null;
+
   /** The colour of text. It has a contrast of 15.3:1 on `panel`. */
   text = hex(0xf2eee6);
 
