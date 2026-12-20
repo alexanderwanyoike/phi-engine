@@ -3,7 +3,8 @@ use phi_scene::CameraClear;
 use phi_ui::UiFonts;
 
 use crate::{
-    frame_textures::FrameTextures, soft_edges::SoftEdges, ui_target::UiTarget, RenderError,
+    frame_textures::FrameTextures, soft_edges::SoftEdges, ui_draw_set::UiDrawSet,
+    ui_target::UiTarget, RenderError,
 };
 
 use super::{BloomParams, HdrPipeline, PostProcessUniform, SceneAttachments, HDR_BLOOM_SUM_LIMIT};
@@ -332,12 +333,19 @@ impl HdrPipeline {
         let target = UiTarget {
             view: output_view,
             size: (self.targets.width, self.targets.height),
+            site: self.ui_pass.output_site(),
+            format: self.output_format,
         };
         self.debug_lines
             .render(device, &mut encoder, frame, &target);
-        let drawn = self
-            .ui_pass
-            .render(device, queue, &mut encoder, &frame.ui, fonts, target);
+        let drawn = self.ui_pass.render(
+            device,
+            queue,
+            &mut encoder,
+            &UiDrawSet::all(&frame.ui),
+            fonts,
+            target,
+        );
         self.keep_text_error(drawn);
 
         queue.submit(Some(encoder.finish()));

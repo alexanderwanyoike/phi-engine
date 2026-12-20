@@ -1,10 +1,10 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use phi_render::UiFrameDesc;
 use phi_scene::TextureLink;
 use phi_ui::{UiGraphic, UiImage};
 
+use crate::ui_draw_set::UiDrawSet;
 use crate::ui_shape_instance::UiShapeInstance;
 
 #[repr(C)]
@@ -53,15 +53,15 @@ pub(crate) struct UiBatches {
 }
 
 impl UiBatches {
-    pub(crate) fn new(ui: &UiFrameDesc) -> Self {
+    pub(crate) fn new(set: &UiDrawSet<'_>) -> Self {
         let mut batch = Self {
             shapes: Vec::new(),
             images: Vec::new(),
             layers: Vec::new(),
         };
-        for (layer, _) in ui.layers() {
+        for layer in &set.layers {
             let mut runs: Vec<UiRun> = Vec::new();
-            for graphic in &layer.graphics {
+            for graphic in layer.graphics {
                 let (kind, index) = match graphic {
                     UiGraphic::Shape(shape) => {
                         let index = batch.shapes.len() as u32;
