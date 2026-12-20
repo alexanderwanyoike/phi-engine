@@ -15,7 +15,7 @@ elif [ "$#" -eq 2 ] && [ "$2" = full ]; then
   backend=webgpu
   hook_target=test-hooks-full
 elif [ "$#" -ne 1 ]; then
-  echo "Usage: $0 <output folder> [basic]" >&2
+  echo "Usage: $0 <output folder> [basic|full]" >&2
   exit 2
 fi
 out="$1"
