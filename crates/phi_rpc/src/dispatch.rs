@@ -406,7 +406,7 @@ impl RpcDispatcher {
                     let paths: Vec<_> = patch
                         .sky
                         .iter()
-                        .flat_map(phi_scene::SkyFile::asset_paths)
+                        .flat_map(|sky| sky.asset_paths())
                         .chain(
                             patch
                                 .sky_light_file
