@@ -105,3 +105,35 @@ fn a_script_text_in_a_project_font_uses_that_face_in_the_layout() {
     );
     assert_eq!(shaped_families(&mut app, texts[0].0), ["Exo 2"]);
 }
+
+#[test]
+fn theme_font_gives_the_font_of_texts_button_labels_and_choice_options() {
+    let app = start("ThemedMenu");
+    assert_eq!(script_error(&app), None);
+
+    let exo = Some(FontPath::new(EXO));
+    let texts: Vec<_> = texts(&app)
+        .into_iter()
+        .map(|(_, text, font)| (text, font))
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            ("Paused".to_owned(), exo.clone()),
+            ("v1.2".to_owned(), None),
+            ("Resume".to_owned(), exo.clone()),
+            ("Text size".to_owned(), exo.clone()),
+        ]
+    );
+    let tree = app.world.get_resource::<UiTree>().unwrap();
+    let choice_fonts: Vec<_> = tree
+        .layers()
+        .flat_map(|(layer, _)| tree.children(layer).to_vec())
+        .flat_map(|column| tree.children(column).to_vec())
+        .filter_map(|id| match &tree.get(id)?.props {
+            ElementProps::Choice(choice) => Some(choice.font.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(choice_fonts, [exo]);
+}
