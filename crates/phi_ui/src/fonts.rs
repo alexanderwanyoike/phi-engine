@@ -44,49 +44,10 @@ impl UiFonts {
     ) -> Result<Self, UiFontError> {
         let mut db = bundled_fonts();
         let engine: Vec<_> = db.faces().cloned().collect();
-        let mut faces = Vec::new();
+        let mut faces: Vec<FontFace> = Vec::new();
         for (path, data) in fonts {
-            let not_a_font = || UiFontError::NotAFont {
-                path: path.to_owned(),
-            };
-            let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data.to_vec())));
-            if ids.len() > 1 {
-                return Err(UiFontError::ManyFaces {
-                    path: path.to_owned(),
-                    faces: ids.len(),
-                });
-            }
-            let face = ids
-                .first()
-                .and_then(|&id| db.face(id))
-                .ok_or_else(not_a_font)?;
-            let (cap_height, line_spacing) =
-                face_metrics(data, face.index).ok_or_else(|| UiFontError::NoCapHeight {
-                    path: path.to_owned(),
-                })?;
-            let face = FontFace {
-                path: FontPath::new(path),
-                family: face
-                    .families
-                    .first()
-                    .map(|(family, _)| family.clone())
-                    .unwrap_or_default(),
-                weight: face.weight.0,
-                style: face.style.into(),
-                stretch: face.stretch.to_number(),
-                cap_height,
-                line_spacing,
-            };
-            let is_engine_face = |engine: &fontdb::FaceInfo| {
-                engine
-                    .families
-                    .iter()
-                    .any(|(family, _)| *family == face.family)
-                    && engine.weight.0 == face.weight
-                    && FaceStyle::from(engine.style) == face.style
-                    && engine.stretch.to_number() == face.stretch
-            };
-            if engine.iter().any(is_engine_face) {
+            let face = project_face(&mut db, path, data)?;
+            if engine.iter().any(|engine| is_engine_face(engine, &face)) {
                 return Err(UiFontError::EngineFace {
                     path: path.to_owned(),
                     weight: face.weight,
@@ -151,6 +112,54 @@ fn attrs(size: TextSize) -> Attrs<'static> {
         TextSize::Heading | TextSize::Title => Weight::SEMIBOLD,
     };
     Attrs::new().family(Family::Name(FAMILY)).weight(weight)
+}
+
+/// Loads a project font file that has one face, and gives that face.
+fn project_face(
+    db: &mut fontdb::Database,
+    path: &str,
+    data: &[u8],
+) -> Result<FontFace, UiFontError> {
+    let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data.to_vec())));
+    if ids.len() > 1 {
+        return Err(UiFontError::ManyFaces {
+            path: path.to_owned(),
+            faces: ids.len(),
+        });
+    }
+    let face = ids
+        .first()
+        .and_then(|&id| db.face(id))
+        .ok_or_else(|| UiFontError::NotAFont {
+            path: path.to_owned(),
+        })?;
+    let (cap_height, line_spacing) =
+        face_metrics(data, face.index).ok_or_else(|| UiFontError::NoCapHeight {
+            path: path.to_owned(),
+        })?;
+    Ok(FontFace {
+        path: FontPath::new(path),
+        family: face
+            .families
+            .first()
+            .map(|(family, _)| family.clone())
+            .unwrap_or_default(),
+        weight: face.weight.0,
+        style: face.style.into(),
+        stretch: face.stretch.to_number(),
+        cap_height,
+        line_spacing,
+    })
+}
+
+fn is_engine_face(engine: &fontdb::FaceInfo, face: &FontFace) -> bool {
+    engine
+        .families
+        .iter()
+        .any(|(family, _)| *family == face.family)
+        && engine.weight.0 == face.weight
+        && FaceStyle::from(engine.style) == face.style
+        && engine.stretch.to_number() == face.stretch
 }
 
 /// The cap height and the line spacing of a face, as parts of its em size. A face with no cap
