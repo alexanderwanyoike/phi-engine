@@ -1,0 +1,212 @@
+//! The material gallery example draws its 3D and 2D scenes on each render level.
+
+use std::path::{Path, PathBuf};
+use std::sync::Once;
+
+use phi_engine::core::App;
+use phi_engine::render::{with_frame, HeadlessRenderer, RenderLevel};
+use phi_engine::render_cpu::CpuRenderer;
+use phi_engine::scene::Camera2D;
+use phi_engine::LoadedProject;
+use phi_input::{InputState, KeyCode};
+use phi_script::ScriptRuntime;
+use phi_ui::UiViewport;
+
+#[path = "../../phi_scene/tests/meshy_fixture/mod.rs"]
+mod meshy_fixture;
+
+const WIDTH: u32 = 640;
+const HEIGHT: u32 = 360;
+const LEVELS: [RenderLevel; 3] = [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic];
+
+fn folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/material_gallery")
+}
+
+/// The Meshy model is 3 MB and generated, so the example does not keep it in git.
+fn write_meshy_model() {
+    static MODEL: Once = Once::new();
+    MODEL.call_once(|| {
+        let path = folder().join("assets/models/meshy.glb");
+        if !path.exists() {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, meshy_fixture::glb()).unwrap();
+        }
+    });
+}
+
+fn assert_no_script_error(app: &App) {
+    let scripts = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(scripts.first_error(), None);
+}
+
+/// Starts the 3D scene and runs it for a quarter of a second.
+fn start() -> App {
+    write_meshy_model();
+    let project = LoadedProject::load(folder());
+    assert!(
+        project.is_ok(),
+        "the example does not load: {:?}",
+        project.as_ref().err()
+    );
+    let mut app = project.unwrap().build_app(true).expect("the app builds");
+    app.world
+        .resource_or_default::<UiViewport>()
+        .resize(WIDTH, HEIGHT, 1.0);
+    app.startup();
+    app.step_frames(15, 1.0 / 60.0);
+    assert_no_script_error(&app);
+    app
+}
+
+/// Holds the key for the frames, then lets it go for one frame.
+fn hold(app: &mut App, key: KeyCode, frames: u32) {
+    for (held, frames) in [(true, frames), (false, 1)] {
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_key(key, held);
+        app.step_frames(frames, 1.0 / 60.0);
+    }
+    assert_no_script_error(app);
+}
+
+fn render(app: &mut App, level: RenderLevel) -> Vec<u8> {
+    with_frame(&mut app.world, |frame, fonts| {
+        if level == RenderLevel::Basic {
+            let mut renderer = CpuRenderer::new(WIDTH, HEIGHT).expect("Basic renderer");
+            renderer.render(frame, fonts).expect("Basic picture");
+            return renderer.rgba().to_vec();
+        }
+        let mut renderer = HeadlessRenderer::new_with_level(WIDTH, HEIGHT, Some(level))
+            .expect("headless renderer");
+        renderer.render_to_rgba8(frame, fonts).expect("GPU picture")
+    })
+}
+
+fn pixel(rgba: &[u8], u: f32, v: f32) -> [u8; 3] {
+    let x = (u * WIDTH as f32) as usize;
+    let y = (v * HEIGHT as f32) as usize;
+    let offset = (y * WIDTH as usize + x) * 4;
+    [rgba[offset], rgba[offset + 1], rgba[offset + 2]]
+}
+
+fn difference(a: [u8; 3], b: [u8; 3]) -> u32 {
+    a.iter().zip(b).map(|(a, b)| u32::from(a.abs_diff(b))).sum()
+}
+
+/// A check of a picture, with the error when it fails.
+type Check = fn(&[u8], RenderLevel) -> Result<(), String>;
+
+fn expect(name: &str, colour: [u8; 3], looks: bool) -> Result<(), String> {
+    looks
+        .then_some(())
+        .ok_or_else(|| format!("{name} is {colour:?}"))
+}
+
+const CHECKS_3D: [Check; 4] = [
+    |rgba, _| {
+        let floor = pixel(rgba, 0.25, 0.86);
+        expect(
+            "the rough floor tile",
+            floor,
+            floor.iter().all(|c| *c > 120),
+        )
+    },
+    |rgba, level| {
+        // Basic draws the factors, so the metal and the rough tiles are the same colour.
+        let metal = pixel(rgba, 0.72, 0.83);
+        let rough = pixel(rgba, 0.25, 0.86);
+        let maps = difference(metal, rough) > 120;
+        expect(
+            "the metal floor tile",
+            metal,
+            maps == (level != RenderLevel::Basic),
+        )
+    },
+    |rgba, level| {
+        // Basic ignores the emissive texture, so the rift disk is plain white.
+        let [r, g, b] = pixel(rgba, 0.32, 0.47);
+        let crystal = r > 200 && b > 200 && g < 190;
+        expect(
+            "the rift crystal",
+            [r, g, b],
+            crystal == (level != RenderLevel::Basic),
+        )
+    },
+    |rgba, level| {
+        let [r, g, b] = pixel(rgba, 0.66, 0.36);
+        let red = r > 100 && g < 60 && b < 60;
+        expect(
+            "the Meshy model",
+            [r, g, b],
+            red || level == RenderLevel::Basic,
+        )
+    },
+];
+
+const CHECKS_2D: [Check; 4] = [
+    |rgba, level| {
+        // Basic has no sky shaders, so it draws the plain gradient and no hills.
+        let [r, g, b] = pixel(rgba, 0.08, 0.55);
+        let hill = g < 60 && b > r;
+        expect(
+            "the far hill",
+            [r, g, b],
+            hill == (level != RenderLevel::Basic),
+        )
+    },
+    |rgba, _| {
+        let [r, g, b] = pixel(rgba, 0.28, 0.62);
+        expect("the tower sprite", [r, g, b], r > 200 && g > 120 && b < 100)
+    },
+    |rgba, _| {
+        let [r, g, b] = pixel(rgba, 0.5, 0.05);
+        expect("the dusk sky top", [r, g, b], b > r && b > g)
+    },
+    |rgba, _| {
+        let [r, g, b] = pixel(rgba, 0.85, 0.45);
+        expect("the dusk sky low", [r, g, b], r > b)
+    },
+];
+
+fn check_levels(app: &mut App, scene: &str, checks: &[Check], failures: &mut Vec<String>) {
+    for level in LEVELS {
+        let rgba = render(app, level);
+        let name = format!("{scene}-{level:?}");
+        if let Ok(folder) = std::env::var("PHI_SCREENSHOT_DIR") {
+            image::RgbaImage::from_raw(WIDTH, HEIGHT, rgba.clone())
+                .unwrap()
+                .save(Path::new(&folder).join(format!("material-gallery-{name}.png")))
+                .unwrap();
+        }
+        failures.extend(
+            checks
+                .iter()
+                .filter_map(|check| check(&rgba, level).err())
+                .map(|error| format!("{name}: {error}")),
+        );
+    }
+}
+
+#[test]
+fn both_gallery_scenes_draw_their_materials_on_each_level() {
+    let mut app = start();
+    let mut failures = Vec::new();
+    check_levels(&mut app, "3d", &CHECKS_3D, &mut failures);
+    hold(&mut app, KeyCode::Space, 1);
+    app.step_frames(15, 1.0 / 60.0);
+    check_levels(&mut app, "2d", &CHECKS_2D, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn the_pan_keys_move_the_2d_camera() {
+    let mut app = start();
+    hold(&mut app, KeyCode::Space, 1);
+    app.step_frames(5, 1.0 / 60.0);
+    let start = app.world.get_resource::<Camera2D>().unwrap().position.x;
+
+    hold(&mut app, KeyCode::D, 30);
+
+    let end = app.world.get_resource::<Camera2D>().unwrap().position.x;
+    assert!(end - start > 1.0, "the camera moved from {start} to {end}");
+}
