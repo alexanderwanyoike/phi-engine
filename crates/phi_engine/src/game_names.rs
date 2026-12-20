@@ -352,6 +352,34 @@ mod tests {
     }
 
     #[test]
+    fn the_same_markers_always_give_the_same_text_and_warnings() {
+        let scene = hero_scene(
+            r#"{ "markers": { "Run": { "a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4, "e": 0.5 } } }"#,
+        );
+        let prefab = hero_prefab(r#"{ "markers": { "Run": { "a": 0.2, "c": 0.1, "e": 0.3 } } }"#);
+        let scenes = [("scenes/main.scn", scene.as_str())];
+        let prefabs = [("prefabs/hero.pfb", prefab.as_str())];
+        let read = || {
+            let mut sources = sources("[project]\nname = 'Game'\n", &[]);
+            sources.scenes = scenes
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect();
+            sources.prefabs = prefabs
+                .iter()
+                .map(|&(path, text)| (path.to_owned(), text.to_owned()))
+                .collect();
+            let names = GameNames::from_sources(&sources, Path::new(".")).unwrap();
+            (names.to_typescript(), names.warnings().to_vec())
+        };
+        let first = read();
+        assert_eq!(first.1.len(), 3, "{:?}", first.1);
+        for _ in 0..8 {
+            assert_eq!(read(), first);
+        }
+    }
+
+    #[test]
     fn a_project_with_no_markers_has_an_empty_marker_map() {
         let text = placement_names(&[("scenes/main.scn", &hero_scene("{}"))], &[]).unwrap();
         assert!(
