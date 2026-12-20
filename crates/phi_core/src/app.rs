@@ -9,6 +9,8 @@ pub enum Stage {
     FixedUpdate,
     /// Runs after `FixedUpdate` in each fixed step.
     FixedPostUpdate,
+    /// Runs after `FixedPostUpdate` in each fixed step.
+    FixedLast,
     Update,
     PostUpdate,
     // Keep Render last. Its index determines the size of the stage array.
@@ -129,6 +131,7 @@ impl App {
             time.accumulator -= time.fixed_dt;
             self.run_stage(Stage::FixedUpdate);
             self.run_stage(Stage::FixedPostUpdate);
+            self.run_stage(Stage::FixedLast);
             fixed_steps += 1;
         }
         if fixed_steps == MAX_FIXED_STEPS {
