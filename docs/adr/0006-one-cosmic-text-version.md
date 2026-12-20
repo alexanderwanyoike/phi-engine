@@ -2,6 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-02
+- **Amended**: 2026-12-20 (decision 4, the direct `swash` dependency of `phi_render`)
 
 ## Context
 
@@ -17,7 +18,7 @@ Cargo can build two versions of a crate in one program. Then `phi_ui` and `glyph
 1. The workspace `Cargo.toml` sets the `cosmic-text` version (0.19) and the `glyphon` version (0.12) in `[workspace.dependencies]`. `phi_ui`, `phi_render` and `phi_render_wgpu` use these entries.
 2. `phi_ui` and `glyphon` share one `FontSystem` (in `UiFonts`) and the text buffers (in `UiLayout`). The renderer does not shape text.
 3. A change to the `cosmic-text` version or the `glyphon` version changes both entries in one commit. The `cosmic-text` version must be the version that the `glyphon` version uses.
-4. `phi_render` strokes the glyph curves for text outlines with `swash`, the rasterizer of cosmic-text, and turns on the cosmic-text `swash` feature for `Font::as_swash`. The workspace `swash` entry is the version that cosmic-text uses (0.2.10 in `Cargo.lock`), so `Cargo.lock` gets no new crate. A `cosmic-text` upgrade also checks this entry. Added on 2026-12-20 for the Project fonts feature.
+4. `phi_render` strokes the glyph curves for text outlines with `swash`, the rasterizer of cosmic-text, and turns on the cosmic-text `swash` feature for `Font::as_swash`. The workspace `swash` entry is the version that cosmic-text uses (0.2.10 in `Cargo.lock`), so `Cargo.lock` gets no new crate. A `cosmic-text` upgrade also checks this entry.
 
 ## Consequences
 
