@@ -124,7 +124,7 @@ fn deserialize_cutoff<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
 
 #[derive(Debug, thiserror::Error)]
 #[error("needs a number from 0 to 1, such as 1. It is {0}")]
-pub(crate) struct InvalidOcclusionStrength(f32);
+pub struct InvalidOcclusionStrength(f32);
 
 pub(crate) fn check_occlusion_strength(value: f32) -> Result<f32, InvalidOcclusionStrength> {
     if (0.0..=1.0).contains(&value) {
@@ -142,7 +142,7 @@ fn deserialize_occlusion_strength<'de, D: Deserializer<'de>>(
 
 #[derive(Debug, thiserror::Error)]
 #[error("needs a finite number, such as 1. It is {0}")]
-pub(crate) struct InvalidNormalScale(f32);
+pub struct InvalidNormalScale(f32);
 
 pub(crate) fn check_normal_scale(value: f32) -> Result<f32, InvalidNormalScale> {
     if value.is_finite() {

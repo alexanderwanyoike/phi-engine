@@ -203,3 +203,26 @@ fn a_mistyped_particles_command_gets_a_hint() {
         );
     }
 }
+
+#[test]
+fn the_mesh_material_command_sends_a_material_patch_to_scene_update() {
+    let patch = r#"{"unlit": true, "normal_texture": null}"#;
+    assert_eq!(
+        rpc_command("mesh-material", &["42", patch]).ok(),
+        Some((
+            "scene.update",
+            json!({ "id": 42, "material": { "unlit": true, "normal_texture": null } })
+        ))
+    );
+    for args in [
+        vec![],
+        vec!["42"],
+        vec!["box", "{}"],
+        vec!["42", "[1]"],
+        vec!["42", "{"],
+        vec!["42", "{}", "extra"],
+    ] {
+        assert!(rpc_command("mesh-material", &args).is_err(), "{args:?}");
+    }
+    assert!(RPC_COMMANDS.contains(&"mesh-material"));
+}

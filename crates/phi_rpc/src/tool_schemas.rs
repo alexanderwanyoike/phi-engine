@@ -121,7 +121,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         {
             "name": "scene_update_entity",
             "rpcMethod": "scene.update",
-            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, or HDR emissive glow.",
+            "description": "Modify an existing 2D or 3D entity's transform, color, shape, visibility, HDR emissive glow, or the material of its 3D mesh.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -137,7 +137,8 @@ pub(crate) fn raw_tool_definitions() -> Value {
                     "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
                     "emissive": { "type": "number" },
                     "shape": { "type": "string", "enum": ["quad", "circle", "ring", "diamond", "triangle"] },
-                    "visible": { "type": "boolean" }
+                    "visible": { "type": "boolean" },
+                    "material": material_patch_schema()
                 }
             }
         },
@@ -396,6 +397,38 @@ fn sky_schema() -> Value {
                 "additionalProperties": false
             }
         ]
+    })
+}
+
+fn material_patch_schema() -> Value {
+    let link = json!({
+        "description": "An image path, such as assets/images/bumps.png, or { \"render_texture\": \"<name>\" }. null removes the link. The call waits until a new image loads.",
+        "oneOf": [
+            { "type": "null" },
+            { "type": "string" },
+            {
+                "type": "object",
+                "required": ["render_texture"],
+                "properties": { "render_texture": { "type": "string" } },
+                "additionalProperties": false
+            }
+        ]
+    });
+    json!({
+        "type": "object",
+        "description": "Changes the material of the 3D mesh of the entity. A missing value keeps its setting.",
+        "properties": {
+            "unlit": { "type": "boolean", "description": "True shows the base colour plus the emissive colour, with no light or shadow." },
+            "normal_scale": { "type": "number", "description": "Multiplies x and y of each normal map normal. A finite number, such as 1." },
+            "occlusion_strength": { "type": "number", "description": "How much the occlusion map darkens, from 0 to 1." },
+            "texture_mapping": { "type": "string", "enum": ["mesh", "screen"], "description": "screen samples the maps at the screen position of each pixel, as a portal disk does." },
+            "base_color_texture": link,
+            "emissive_texture": link,
+            "metallic_roughness_texture": link,
+            "occlusion_texture": link,
+            "normal_texture": link
+        },
+        "additionalProperties": false
     })
 }
 
