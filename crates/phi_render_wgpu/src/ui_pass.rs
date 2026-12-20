@@ -140,6 +140,31 @@ mod tests {
         })
     }
 
+    /// Submits `encoder` with a copy of the half-float `texture`, and gives its pixels.
+    fn read_pixels(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mut encoder: wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+    ) -> Vec<[f32; 4]> {
+        let readback = Readback::copy_texels(device, &mut encoder, texture);
+        queue.submit([encoder.finish()]);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        readback.read_raw(move |bytes| sender.send(bytes).unwrap());
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let bytes = receiver.recv().unwrap().unwrap();
+        bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|pixel| {
+                std::array::from_fn(|channel| {
+                    half::f16::from_le_bytes([pixel[channel * 2], pixel[channel * 2 + 1]]).to_f32()
+                })
+            })
+            .collect()
+    }
+
     #[test]
     fn a_draw_set_of_the_second_of_two_layers_draws_only_its_pixels_into_a_half_float_target() {
         let (device, queue) = device();
@@ -163,22 +188,7 @@ mod tests {
         };
         pass.render(&device, &queue, &mut encoder, &set, None, target)
             .expect("the draw set draws");
-        let readback = Readback::copy_texels(&device, &mut encoder, &texture);
-        queue.submit([encoder.finish()]);
-        let (sender, receiver) = std::sync::mpsc::channel();
-        readback.read_raw(move |bytes| sender.send(bytes).unwrap());
-        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-        let bytes = receiver.recv().unwrap().unwrap();
-        let pixels: Vec<[f32; 4]> = bytes
-            .as_chunks::<8>()
-            .0
-            .iter()
-            .map(|pixel| {
-                std::array::from_fn(|channel| {
-                    half::f16::from_le_bytes([pixel[channel * 2], pixel[channel * 2 + 1]]).to_f32()
-                })
-            })
-            .collect();
+        let pixels = read_pixels(&device, &queue, encoder, &texture);
 
         for (index, pixel) in pixels.iter().enumerate() {
             let x = index as u32 % WIDTH;
