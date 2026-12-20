@@ -52,7 +52,6 @@ pub(crate) fn marker_pass(
         let clip_length = loaded.length;
         let layer_weight = layer.map_or(1.0, AnimationLayer::weight);
         let weight = playback.main_weight(length, None) * layer_weight;
-        let layer = layer.map(|layer| layer.name().to_owned());
         let after_end: Vec<_> = clip_markers
             .iter()
             .filter(|marker| marker.time > clip_length)
@@ -63,7 +62,7 @@ pub(crate) fn marker_pass(
                 .passed(span, clip_length)
                 .map(|marker| MarkerEvent {
                     entity,
-                    layer: layer.clone(),
+                    layer: layer.map(|layer| layer.name().to_owned()),
                     clip: name.clone(),
                     file: file.clone(),
                     name: marker.name.clone(),
