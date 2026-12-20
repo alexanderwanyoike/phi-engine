@@ -1,5 +1,6 @@
-// Adds the emissive part of interface text to the scene before bloom. The emissive picture
-// holds the text colour times its coverage, and the blend state adds or subtracts it.
+// Adds the emissive part of interface text to the scene before bloom. The colour of the
+// emissive picture is the part that the text adds to the scene with alpha blending, and the
+// blend state adds or subtracts it.
 
 @group(0) @binding(0)
 var emissive_picture: texture_2d<f32>;
@@ -22,7 +23,6 @@ fn vs_main(@builtin(vertex_index) index: u32, @location(0) factor: f32) -> Verte
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    // The alpha of the picture is not the coverage, so only the colour is used.
     let text = textureLoad(emissive_picture, vec2<i32>(floor(in.clip_pos.xy)), 0);
     return vec4<f32>(text.rgb * in.factor, 0.0);
 }
