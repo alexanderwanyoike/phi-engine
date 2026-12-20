@@ -135,6 +135,7 @@ fn tree(labels: &[String; 5]) -> Result<UiTree, UiTreeError> {
 
 fn text(content: String) -> ElementProps {
     ElementProps::Text(TextProps {
+        font: None,
         content,
         size: TextSize::Body,
         color: UiColor::hex(0xf2eee6),

@@ -11,6 +11,7 @@ const GREY: UiColor = UiColor::hex(0x6E7377);
 
 fn text(size: TextSize, color: UiColor) -> ElementProps {
     ElementProps::Text(TextProps {
+        font: None,
         content: "Night 1 of 3".to_string(),
         size,
         color,

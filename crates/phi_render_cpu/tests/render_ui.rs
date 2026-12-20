@@ -55,6 +55,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
     let mut fonts = UiFonts::new();
     let mut buffer = fonts.text_buffer(
         &TextProps {
+            font: None,
             content: "Ready".to_owned(),
             size: TextSize::Body,
             color: white,

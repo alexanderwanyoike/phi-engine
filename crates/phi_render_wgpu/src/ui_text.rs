@@ -308,6 +308,7 @@ mod tests {
         for (index, content) in ["Ready", "Paused"].into_iter().enumerate() {
             let mut buffer = fonts.text_buffer(
                 &TextProps {
+                    font: None,
                     content: content.to_owned(),
                     size: TextSize::Body,
                     color,
@@ -374,6 +375,7 @@ mod tests {
                 owner: OwnerId(1),
                 parent: Some(ElementId(1)),
                 props: ElementProps::Text(TextProps {
+                    font: None,
                     content: "Ready".to_owned(),
                     size: TextSize::Body,
                     color: UiColor::hex(0xffffff),

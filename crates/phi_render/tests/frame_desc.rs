@@ -305,6 +305,7 @@ fn the_frame_has_the_draw_list_and_shares_the_shaped_text_of_the_layout() {
     )
     .expect("a layer is valid");
     let text = ElementProps::Text(TextProps {
+        font: None,
         content: "HH".to_owned(),
         size: TextSize::Body,
         color: UiColor::hex(0xF2EEE6),

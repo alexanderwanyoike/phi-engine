@@ -69,6 +69,7 @@ pub fn icon(size: f32) -> ElementProps {
 
 pub fn text(content: &str, size: TextSize) -> ElementProps {
     ElementProps::Text(TextProps {
+        font: None,
         content: content.to_owned(),
         size,
         color: UiColor::hex(0xF2EEE6),

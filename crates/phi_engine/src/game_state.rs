@@ -96,6 +96,7 @@ mod tests {
 
     fn text(content: &str) -> ElementProps {
         ElementProps::Text(TextProps {
+            font: None,
             content: content.to_owned(),
             size: TextSize::Body,
             color: UiColor::hex(0xFFFFFF),

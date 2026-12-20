@@ -36,6 +36,7 @@ fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
     .expect("a layer is valid");
     for (index, &size) in tokens.iter().enumerate() {
         let text = ElementProps::Text(TextProps {
+            font: None,
             content: "HH".to_owned(),
             size,
             color: UiColor::hex(CHALK),

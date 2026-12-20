@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
-use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
+use cosmic_text::{
+    fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Stretch, Weight, Wrap,
+};
 
 use crate::font_fallback::PhiFallback;
 use crate::{FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport, UnknownFont};
@@ -105,18 +107,26 @@ impl UiFonts {
     /// The font size and line height in physical pixels of a text size token in this viewport.
     /// The font size comes from the cap height of the interface font, so its capital letters have the letter height of the token.
     pub fn metrics(&self, size: TextSize, viewport: &UiViewport) -> Metrics {
-        let letter_height = size.letter_height() * viewport.scale() * viewport.text_scale;
-        let font_size = letter_height / self.cap_height;
-        Metrics::new(font_size, font_size * self.line_spacing)
+        scaled_metrics(size, viewport, self.cap_height, self.line_spacing)
     }
 
-    /// The text of a text element in the fonts and metrics of its size token. It wraps at words.
-    /// The layout shapes it in the width that it gives the element.
+    /// The text of a text element in its face and the metrics of its size token. It wraps at
+    /// words. The layout shapes it in the width that it gives the element.
     pub fn text_buffer(&mut self, text: &TextProps, viewport: &UiViewport) -> Buffer {
-        let metrics = self.metrics(text.size, viewport);
+        let face = text
+            .font
+            .as_ref()
+            .and_then(|path| self.faces.iter().find(|face| face.path == *path));
+        let (metrics, attrs) = match face {
+            Some(face) => (
+                scaled_metrics(text.size, viewport, face.cap_height, face.line_spacing),
+                face_attrs(face),
+            ),
+            None => (self.metrics(text.size, viewport), engine_attrs(text.size)),
+        };
         let mut buffer = Buffer::new(&mut self.system, metrics);
         buffer.set_wrap(Wrap::Word);
-        buffer.set_text(&text.content, &attrs(text.size), Shaping::Advanced, None);
+        buffer.set_text(&text.content, &attrs, Shaping::Advanced, None);
         buffer
     }
 
@@ -126,13 +136,51 @@ impl UiFonts {
     }
 }
 
-/// The font and weight of a text size token.
-fn attrs(size: TextSize) -> Attrs<'static> {
-    let weight = match size {
-        TextSize::Body => Weight::NORMAL,
-        TextSize::Heading | TextSize::Title => Weight::SEMIBOLD,
+/// The font size and line height in physical pixels that give capitals of the letter height of
+/// `size` to a face with this cap height and line spacing.
+fn scaled_metrics(
+    size: TextSize,
+    viewport: &UiViewport,
+    cap_height: f32,
+    line_spacing: f32,
+) -> Metrics {
+    let letter_height = size.letter_height() * viewport.scale() * viewport.text_scale;
+    let font_size = letter_height / cap_height;
+    Metrics::new(font_size, font_size * line_spacing)
+}
+
+/// The engine font: Regular below the letter height of `heading`, and SemiBold from it.
+fn engine_attrs(size: TextSize) -> Attrs<'static> {
+    let weight = if size.letter_height() < TextSize::Heading.letter_height() {
+        Weight::NORMAL
+    } else {
+        Weight::SEMIBOLD
     };
     Attrs::new().family(Family::Name(FAMILY)).weight(weight)
+}
+
+/// The attributes that select exactly this face, because no other face has all four.
+fn face_attrs(face: &FontFace) -> Attrs<'_> {
+    Attrs::new()
+        .family(Family::Name(&face.family))
+        .weight(Weight(face.weight))
+        .style(face.style.into())
+        .stretch(stretch(face.stretch))
+}
+
+/// The stretch of an OS/2 width class.
+fn stretch(width_class: u16) -> Stretch {
+    match width_class {
+        1 => Stretch::UltraCondensed,
+        2 => Stretch::ExtraCondensed,
+        3 => Stretch::Condensed,
+        4 => Stretch::SemiCondensed,
+        6 => Stretch::SemiExpanded,
+        7 => Stretch::Expanded,
+        8 => Stretch::ExtraExpanded,
+        9 => Stretch::UltraExpanded,
+        _ => Stretch::Normal,
+    }
 }
 
 /// Loads a project font file that has one face, and gives that face.

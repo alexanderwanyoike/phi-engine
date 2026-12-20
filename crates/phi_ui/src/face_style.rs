@@ -18,6 +18,16 @@ impl std::fmt::Display for FaceStyle {
     }
 }
 
+impl From<FaceStyle> for fontdb::Style {
+    fn from(style: FaceStyle) -> Self {
+        match style {
+            FaceStyle::Normal => Self::Normal,
+            FaceStyle::Italic => Self::Italic,
+            FaceStyle::Oblique => Self::Oblique,
+        }
+    }
+}
+
 impl From<fontdb::Style> for FaceStyle {
     fn from(style: fontdb::Style) -> Self {
         match style {

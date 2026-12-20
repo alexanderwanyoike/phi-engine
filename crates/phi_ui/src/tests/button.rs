@@ -43,6 +43,7 @@ fn a_button_draws_its_background_under_its_label() {
 fn the_contrast_report_checks_a_label_against_its_button() {
     let label = |color| {
         ElementProps::Text(TextProps {
+            font: None,
             content: "Resume".to_owned(),
             size: TextSize::Body,
             color,

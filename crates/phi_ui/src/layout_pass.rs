@@ -112,6 +112,7 @@ impl LayerPass<'_> {
         let mut line_height: f32 = 0.0;
         for (index, option) in choice.options.iter().enumerate() {
             let text = TextProps {
+                font: None,
                 content: option.clone(),
                 size: TextSize::Body,
                 color: choice.color,

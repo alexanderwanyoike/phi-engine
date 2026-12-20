@@ -281,6 +281,7 @@ const FALLBACK_BOLD: &[u8] = include_bytes!("../../tests/fonts/FallbackBold-Bold
 fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
     let mut fonts = UiFonts::with_fonts(fonts.iter().copied()).expect("the fonts load");
     let text = TextProps {
+        font: None,
         content: content.to_owned(),
         size: TextSize::Body,
         color: UiColor::hex(0xffffff),
