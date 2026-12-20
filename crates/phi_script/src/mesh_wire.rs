@@ -47,3 +47,7 @@ impl WireMesh3D {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "mesh_wire_tests.rs"]
+mod tests;
