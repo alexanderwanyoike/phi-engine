@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size};
 use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
-use crate::{TextProps, TextSize, UiFontError, UiViewport};
+use crate::{FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport};
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -22,6 +22,8 @@ const BUNDLED: &str = "the bundled interface font is a valid font with a cap hei
 /// so that text is the same on each system.
 pub struct UiFonts {
     system: FontSystem,
+    /// The project faces, in the order of phi.toml.
+    faces: Vec<FontFace>,
     /// The height of a capital letter of the interface font, as a part of its em size.
     cap_height: f32,
     /// The distance from one line to the next, as a part of the em size.
@@ -31,7 +33,7 @@ pub struct UiFonts {
 impl UiFonts {
     /// The fonts that come with Phi: Hanken Grotesk Regular and SemiBold.
     pub fn new() -> Self {
-        Self::from_db(bundled_fonts())
+        Self::from_db(bundled_fonts(), Vec::new())
     }
 
     /// The fonts that come with Phi and the font files of a project, such as `phi.toml` lists,
@@ -41,31 +43,48 @@ impl UiFonts {
         fonts: impl IntoIterator<Item = (&'a str, &'a [u8])>,
     ) -> Result<Self, UiFontError> {
         let mut db = bundled_fonts();
+        let mut faces = Vec::new();
         for (path, data) in fonts {
-            let faces = db.len();
-            db.load_font_data(data.to_vec());
-            if db.len() == faces {
-                return Err(UiFontError::NotAFont {
-                    path: path.to_owned(),
-                });
-            }
+            let not_a_font = || UiFontError::NotAFont {
+                path: path.to_owned(),
+            };
+            let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data.to_vec())));
+            let face = ids
+                .first()
+                .and_then(|&id| db.face(id))
+                .ok_or_else(not_a_font)?;
+            let (cap_height, line_spacing) =
+                face_metrics(data, face.index).ok_or_else(not_a_font)?;
+            faces.push(FontFace {
+                path: FontPath::new(path),
+                family: face
+                    .families
+                    .first()
+                    .map(|(family, _)| family.clone())
+                    .unwrap_or_default(),
+                weight: face.weight.0,
+                style: face.style.into(),
+                stretch: face.stretch.to_number(),
+                cap_height,
+                line_spacing,
+            });
         }
-        Ok(Self::from_db(db))
+        Ok(Self::from_db(db, faces))
     }
 
-    fn from_db(db: fontdb::Database) -> Self {
-        let metrics = FontRef::new(REGULAR)
-            .expect(BUNDLED)
-            .metrics(Size::unscaled(), LocationRef::default());
-        let em = f32::from(metrics.units_per_em);
-        let cap_height = metrics.cap_height.expect(BUNDLED) / em;
-        let line_spacing = (metrics.ascent - metrics.descent + metrics.leading) / em;
-
+    fn from_db(db: fontdb::Database, faces: Vec<FontFace>) -> Self {
+        let (cap_height, line_spacing) = face_metrics(REGULAR, 0).expect(BUNDLED);
         Self {
             system: FontSystem::new_with_locale_and_db(LOCALE.to_owned(), db),
+            faces,
             cap_height,
             line_spacing,
         }
+    }
+
+    /// The project faces, in the order of phi.toml.
+    pub fn faces(&self) -> &[FontFace] {
+        &self.faces
     }
 
     /// The font size and line height in physical pixels of a text size token in this viewport.
@@ -99,6 +118,26 @@ fn attrs(size: TextSize) -> Attrs<'static> {
         TextSize::Heading | TextSize::Title => Weight::SEMIBOLD,
     };
     Attrs::new().family(Family::Name(FAMILY)).weight(weight)
+}
+
+/// The cap height and the line spacing of a face, as parts of its em size. A face with no cap
+/// height in its OS/2 table gives the top of its H.
+fn face_metrics(data: &[u8], index: u32) -> Option<(f32, f32)> {
+    let face = FontRef::from_index(data, index).ok()?;
+    let metrics = face.metrics(Size::unscaled(), LocationRef::default());
+    let cap_height = metrics
+        .cap_height
+        .filter(|&height| height > 0.0)
+        .or_else(|| {
+            let glyph = face.charmap().map('H')?;
+            let bounds = face
+                .glyph_metrics(Size::unscaled(), LocationRef::default())
+                .bounds(glyph)?;
+            Some(bounds.y_max).filter(|&height| height > 0.0)
+        })?;
+    let em = f32::from(metrics.units_per_em);
+    let line_spacing = (metrics.ascent - metrics.descent + metrics.leading) / em;
+    Some((cap_height / em, line_spacing))
 }
 
 fn bundled_fonts() -> fontdb::Database {
