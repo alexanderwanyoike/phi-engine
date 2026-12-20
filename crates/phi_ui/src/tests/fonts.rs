@@ -193,3 +193,15 @@ fn a_font_file_with_more_than_one_face_is_an_error() {
          for each face."
     );
 }
+
+#[test]
+fn two_font_files_with_the_same_face_are_an_error() {
+    assert_eq!(
+        font_error(&[
+            ("fonts/Exo2-Regular.ttf", EXO_2),
+            ("fonts/Exo2-Regular-Copy.ttf", EXO_2),
+        ]),
+        "fonts/Exo2-Regular-Copy.ttf has the same face as fonts/Exo2-Regular.ttf: Exo 2, weight \
+         400, normal style, normal stretch."
+    );
+}
