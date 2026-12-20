@@ -2,6 +2,8 @@
 mod clip_only;
 #[path = "gltf_fixture/glb.rs"]
 mod glb;
+#[path = "gltf_fixture/skinned_mesh.rs"]
+mod skinned_mesh;
 #[path = "gltf_fixture/animation.rs"]
 mod tracks;
 
@@ -19,6 +21,7 @@ const HARROW: &str = "assets/models/characters/harrow.glb";
 const MOVES: &str = "assets/models/characters/harrow-moves.glb";
 const PREFAB: &str = "prefabs/harrow.pfb";
 const CRATE: &str = "assets/models/crate.glb";
+const SKINNED: &str = "assets/models/characters/skinned.glb";
 
 /// A clip-only file with one clip for each name and length.
 fn clips(clips: &[(&str, f32)]) -> Vec<u8> {
@@ -42,7 +45,7 @@ fn clips(clips: &[(&str, f32)]) -> Vec<u8> {
 }
 
 fn world() -> World {
-    world_with(&[HARROW, MOVES, CRATE])
+    world_with(&[HARROW, MOVES, CRATE, SKINNED])
 }
 
 /// A world with all the files in its reader, and `ready` loaded.
@@ -53,6 +56,8 @@ fn world_with(ready: &[&str]) -> World {
         .unwrap();
     reader.insert(MOVES, clips(&[("Crusher", 1.2)])).unwrap();
     reader.insert(CRATE, clips(&[])).unwrap();
+    let (root, bytes) = skinned_mesh::skinned_mesh();
+    reader.insert(SKINNED, glb::glb(root, bytes)).unwrap();
     let mut server = AssetServer::new(reader);
     server.add_loader(GltfLoader);
     for &file in ready {
@@ -409,4 +414,38 @@ fn a_bad_marker_in_a_prefab_of_a_scene_gives_the_prefab_file_and_keeps_the_old_s
         )
     );
     assert_eq!(world.entities(), [before]);
+}
+
+#[test]
+fn a_skinned_model_with_no_clips_gives_markers_to_the_clips_of_other_files() {
+    let mut world = world();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [{
+            "model": SKINNED,
+            "animator": { "clip_files": { MOVES: { "Crusher": { "contact": 0.5 } } } }
+        }]
+    }))
+    .unwrap();
+    let roots = load_scene_into_world(&mut world, &scene).unwrap();
+    let markers = world.get_component::<AnimatorMarkers>(roots[0]).unwrap();
+    assert_eq!(
+        times(markers, MOVES, "Crusher"),
+        [(0.5, "contact".to_owned())]
+    );
+}
+
+#[test]
+fn a_model_with_no_clips_in_a_prefab_gives_the_prefab_file() {
+    let mut world = world();
+    let mut prefab = harrow_prefab(&json!({ "markers": { "Walk": { "step": 0.1 } } }));
+    prefab["root"]["children"][0]["model"] = json!(CRATE);
+    let error = try_spawn(&mut world, prefab).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "prefab {PREFAB}: root.children[0].animator: {CRATE} has no clips, so it has no \
+             animator."
+        )
+    );
 }
