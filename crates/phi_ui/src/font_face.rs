@@ -18,10 +18,21 @@ pub struct FontFace {
 impl FontFace {
     /// Tells if both faces have the family, weight, style and stretch that select a face.
     pub fn is_same_face(&self, other: &Self) -> bool {
-        self.family == other.family
-            && self.weight == other.weight
-            && self.style == other.style
-            && self.stretch == other.stretch
+        self.has_face(&other.family, other.weight, other.style, other.stretch)
+    }
+
+    /// Tells if the face has this family, weight, style and stretch.
+    pub(crate) fn has_face(
+        &self,
+        family: &str,
+        weight: u16,
+        style: FaceStyle,
+        stretch: u16,
+    ) -> bool {
+        self.family == family
+            && self.weight == weight
+            && self.style == style
+            && self.stretch == stretch
     }
 
     /// The family, weight, style and stretch in words, such as

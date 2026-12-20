@@ -4,9 +4,7 @@ use cosmic_text::skrifa::prelude::{FontRef, LocationRef, MetadataProvider, Size}
 use cosmic_text::{fontdb, Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Weight, Wrap};
 
 use crate::font_fallback::PhiFallback;
-use crate::{
-    FaceStyle, FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport, UnknownFont,
-};
+use crate::{FontFace, FontPath, TextProps, TextSize, UiFontError, UiViewport, UnknownFont};
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
 const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
@@ -176,13 +174,14 @@ fn project_face(
 }
 
 fn is_engine_face(engine: &fontdb::FaceInfo, face: &FontFace) -> bool {
-    engine
-        .families
-        .iter()
-        .any(|(family, _)| *family == face.family)
-        && engine.weight.0 == face.weight
-        && FaceStyle::from(engine.style) == face.style
-        && engine.stretch.to_number() == face.stretch
+    engine.families.iter().any(|(family, _)| {
+        face.has_face(
+            family,
+            engine.weight.0,
+            engine.style.into(),
+            engine.stretch.to_number(),
+        )
+    })
 }
 
 /// The cap height and the line spacing of a face, as parts of its em size. A face with no cap
