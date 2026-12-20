@@ -7,6 +7,9 @@ use crate::SizeToken;
 /// capitals 640 pixels high, so the largest glyphs of a display font stay below about 1000.
 const MAX_LETTER_HEIGHT: f32 = 160.0;
 
+/// The letter height of `heading`, as a literal, because 18 * 1.35 in f32 is a little above 24.3.
+const LARGE_LETTER_HEIGHT: f32 = 24.3;
+
 /// The size of a text: a token or the height of a capital letter in UI units, from 18 to 160.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -23,6 +26,11 @@ impl TextSize {
             Self::Token(token) => token.letter_height(),
             Self::Height(height) => height,
         }
+    }
+
+    /// Large text in WCAG terms: a letter height of 24.3 UI units (`heading`) or more.
+    pub fn is_large(self) -> bool {
+        self.letter_height() >= LARGE_LETTER_HEIGHT
     }
 
     pub(crate) fn check(self) -> Result<(), &'static str> {
