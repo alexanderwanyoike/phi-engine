@@ -37,3 +37,13 @@ hero?.onMarker('contact', (marker) => marker.clip === 'Walk');
 hero?.onMarker('step', (marker) => marker.layer === 'legs');
 // @ts-expect-error The NPC model has no markers.
 entity.get(Animator.of('assets/models/npc.glb'))?.onMarker('step', () => {});
+
+declare const bare: Animator;
+bare.onMarker('step', (marker) => {
+  const name: 'step' = marker.name;
+  const clip: string = marker.clip;
+  const layer: null = marker.layer;
+  return [name, clip, layer];
+});
+// @ts-expect-error No model of the game has the marker stepp.
+bare.onMarker('stepp', () => {});
