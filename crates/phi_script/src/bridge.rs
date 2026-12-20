@@ -7,9 +7,7 @@ use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
 use crate::wire_transforms::WireTransform3D;
-use phi_core::{
-    Entity, EntityHashMap, Name, PauseReason, Quat, Tag, Time, Transform3D, Vec3, World,
-};
+use phi_core::{Entity, EntityHashMap, PauseReason, Quat, Time, Transform3D, Vec3, World};
 use phi_input::Cursor;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
@@ -111,13 +109,17 @@ pub fn apply_runtime_commands(
                     }
                 };
                 let entity = world.spawn();
-                if let Some(n) = name {
-                    world.insert_component(entity, Name(n));
-                }
-                if let Some(t) = tag {
-                    world.insert_component(entity, Tag(t));
-                }
-                if let Err(error) = render.apply(world, entity, transform2d) {
+                let identity = SceneCommand::SetComponents(SetComponentsArgs {
+                    id: entity.to_u64(),
+                    components: [name.map(ComponentFile::Name), tag.map(ComponentFile::Tag)]
+                        .into_iter()
+                        .flatten()
+                        .collect(),
+                });
+                if let Err(error) = apply_scene_command(world, identity)
+                    .map_err(CommandError::from)
+                    .and_then(|_| render.apply(world, entity, transform2d))
+                {
                     world.despawn(entity);
                     errors.push(error);
                     continue;
