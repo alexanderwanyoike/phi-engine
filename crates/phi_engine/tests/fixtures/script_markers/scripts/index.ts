@@ -3,6 +3,8 @@ import { registerComponents } from 'phi-engine/scene';
 import { Breaker } from './breaker';
 import { Chainer } from './chainer';
 import { Combo } from './combo';
+import { DeferredBreaker } from './deferred-breaker';
+import { DeferredKiller } from './deferred-killer';
 import { Killer } from './killer';
 import { LateListener } from './late-listener';
 import { LayeredStriker } from './layered';
@@ -16,6 +18,8 @@ registerComponents({
   Breaker,
   Chainer,
   Combo,
+  DeferredBreaker,
+  DeferredKiller,
   Killer,
   LateListener,
   LayeredStriker,

@@ -205,6 +205,18 @@ fn a_callback_whose_owner_a_callback_destroyed_does_not_run() {
 }
 
 #[test]
+fn a_callback_whose_owner_waits_for_a_deferred_destroy_does_not_run() {
+    let mut app = start_with_watcher(
+        &["DeferredKiller"],
+        json!({ "contact": 0.26 }),
+        &["Watcher"],
+    );
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "killer": "contact" })]);
+}
+
+#[test]
 fn a_callback_that_a_callback_adds_waits_for_the_next_step() {
     let mut app = start(&["Chainer"], json!({ "contact": 0.26, "hit": 0.26 }));
     app.step_frames(16, DT);
@@ -225,6 +237,17 @@ fn a_callback_that_a_callback_adds_waits_for_the_next_step() {
 #[test]
 fn a_destroyed_animator_fires_no_more_callbacks_in_the_step() {
     let mut app = start(&["Breaker"], json!({ "contact": 0.26, "hit": 0.26 }));
+    app.step_frames(16, DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);
+}
+
+#[test]
+fn an_animator_that_waits_for_a_deferred_destroy_fires_no_more_callbacks_in_the_step() {
+    let mut app = start(
+        &["DeferredBreaker"],
+        json!({ "contact": 0.26, "hit": 0.26 }),
+    );
     app.step_frames(16, DT);
     assert_eq!(script_error(&app), None);
     assert_eq!(reports(&app), vec![json!({ "breaker": "contact" })]);
