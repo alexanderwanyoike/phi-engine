@@ -1,6 +1,9 @@
 use super::support::{Fixture, MODEL};
 use phi_core::{Entity, Stage, World};
-use phi_scene::{spawn_model, Animator, MarkerEvent, MarkerEvents, ModelInstanceNode, ModelPath};
+use phi_scene::{
+    spawn_model, Animator, MarkerEvent, MarkerEvents, ModelInstanceNode, ModelPath,
+    PlayAnimationArgs,
+};
 use serde_json::{json, Value};
 
 const DT: f32 = 1.0 / 60.0;
@@ -77,4 +80,55 @@ fn a_marker_fires_in_the_step_in_which_the_clock_passes_it() {
             weight: 1.0,
         }]
     );
+}
+
+/// The times of all the events in order.
+fn fired_times(fixture: &Fixture) -> Vec<f32> {
+    steps(fixture)
+        .iter()
+        .flat_map(|(_, events)| events.iter().map(|event| event.time))
+        .collect()
+}
+
+#[test]
+fn a_looped_clip_fires_its_markers_at_0_and_at_the_end_in_each_cycle() {
+    let mut fixture = marked(&json!({
+        "markers": { "Move": { "start": 0.0, "middle": 0.5, "end": 1.0 } }
+    }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(140, DT);
+    assert_eq!(fired_times(&fixture), [0.0, 0.5, 1.0, 0.0, 0.5, 1.0, 0.0]);
+    let wrap = steps(&fixture)
+        .iter()
+        .find(|(_, events)| events.len() == 2)
+        .expect("the wrap step fires the end and the start");
+    let names: Vec<_> = wrap.1.iter().map(|event| &*event.name).collect();
+    assert_eq!(names, ["end", "start"]);
+}
+
+#[test]
+fn a_clip_that_does_not_loop_fires_its_end_marker_one_time() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "middle": 0.5, "end": 1.0 } } }));
+    fixture.play(fixture.args("Move")).unwrap();
+    fixture.app.step_frames(90, DT);
+    assert_eq!(fired_times(&fixture), [0.5, 1.0]);
+}
+
+#[test]
+fn a_step_that_passes_a_marker_many_times_fires_it_for_each_pass() {
+    let mut fixture = marked(&json!({ "markers": { "Move": { "middle": 0.5 } } }));
+    fixture
+        .play(PlayAnimationArgs {
+            looped: true,
+            speed: 130.0,
+            ..fixture.args("Move")
+        })
+        .unwrap();
+    fixture.app.step_frames(1, DT);
+    assert_eq!(fired_times(&fixture), [0.5, 0.5]);
 }

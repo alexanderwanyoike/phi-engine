@@ -66,3 +66,70 @@ impl ClipMarkers {
         self.0.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    fn markers(times: &[f32]) -> ClipMarkers {
+        let names = BTreeMap::from([("m".to_owned(), MarkerTimes::Many(times.to_vec()))]);
+        ClipMarkers::from_times(&names)
+    }
+
+    fn passed(times: &[f32], span: (f32, f32, u32, bool), length: f32) -> Vec<f32> {
+        let (start, end, wraps, reached_end) = span;
+        let span = ClockSpan {
+            start,
+            end,
+            wraps,
+            reached_end,
+        };
+        markers(times)
+            .passed(span, length)
+            .map(|marker| marker.time)
+            .collect()
+    }
+
+    const TIMES: [f32; 4] = [0.0, 0.25, 0.5, 1.0];
+
+    #[test]
+    fn a_span_with_no_wrap_ends_before_its_end() {
+        assert_eq!(passed(&TIMES, (0.25, 0.5, 0, false), 1.0), [0.25]);
+        assert_eq!(passed(&TIMES, (0.0, 0.25, 0, false), 1.0), [0.0]);
+    }
+
+    #[test]
+    fn a_clip_that_reaches_its_end_includes_the_end() {
+        assert_eq!(passed(&TIMES, (0.75, 1.0, 0, true), 1.0), [1.0]);
+    }
+
+    #[test]
+    fn a_wrap_includes_the_end_and_then_starts_at_0() {
+        assert_eq!(passed(&TIMES, (0.75, 0.3, 1, false), 1.0), [1.0, 0.0, 0.25]);
+    }
+
+    #[test]
+    fn a_step_that_ends_at_exactly_0_after_a_wrap_fires_0_in_the_next_step() {
+        assert_eq!(passed(&TIMES, (0.75, 0.0, 1, false), 1.0), [1.0]);
+        assert_eq!(passed(&TIMES, (0.0, 0.25, 0, false), 1.0), [0.0]);
+    }
+
+    #[test]
+    fn many_wraps_fire_all_markers_for_each_full_cycle() {
+        assert_eq!(
+            passed(&TIMES, (0.75, 0.1, 3, false), 1.0),
+            [1.0, 0.0, 0.25, 0.5, 1.0, 0.0, 0.25, 0.5, 1.0, 0.0]
+        );
+    }
+
+    #[test]
+    fn a_marker_after_the_length_never_fires() {
+        assert_eq!(
+            passed(&[0.5, 1.5], (0.75, 1.0, 0, true), 1.0),
+            Vec::<f32>::new()
+        );
+        assert_eq!(passed(&[0.5, 1.5], (0.75, 0.6, 2, false), 1.0), [0.5, 0.5]);
+    }
+}
