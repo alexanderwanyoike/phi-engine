@@ -1,10 +1,18 @@
 """Writes the small test fonts. They have no cap height in their OS/2 table.
 
-Run it with fontTools 4: python3 make-test-fonts.py
+Run it with fontTools 4.46.0: python3 crates/phi_ui/tests/fonts/make-test-fonts.py
+It writes the fonts next to itself.
 """
 
+from pathlib import Path
+
 from fontTools.fontBuilder import FontBuilder
+from fontTools.misc.timeTools import timestampFromString
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+FOLDER = Path(__file__).resolve().parent
+# A fixed time in the head table, so that each run writes the same bytes.
+CREATED = timestampFromString("Sun Dec 20 00:00:00 2026")
 
 
 def box(width, height):
@@ -21,6 +29,8 @@ def write(path, family, glyphs, weight=400):
     """A font of `glyphs` (name, character, height) with an OS/2 table of version 1."""
     names = [".notdef"] + [name for name, _, _ in glyphs]
     builder = FontBuilder(1000, isTTF=True)
+    builder.font.recalcTimestamp = False
+    builder.setupHead(unitsPerEm=1000, created=CREATED, modified=CREATED)
     builder.setupGlyphOrder(names)
     builder.setupCharacterMap({ord(char): name for name, char, _ in glyphs})
     outlines = {".notdef": box(500, 700)}
@@ -38,7 +48,7 @@ def write(path, family, glyphs, weight=400):
     )
     builder.setupOS2(version=1, usWeightClass=weight, sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
     builder.setupPost()
-    builder.save(path)
+    builder.save(FOLDER / path)
 
 
 write("NoCapHeight-Regular.ttf", "No Cap Height", [("A", "A", 650), ("o", "o", 450)])
