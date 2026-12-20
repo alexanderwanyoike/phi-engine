@@ -2802,6 +2802,7 @@ dependencies = [
  "phi_input",
  "phi_rpc",
  "phi_scene",
+ "phi_ui",
  "serde_json",
  "tracing",
 ]
