@@ -1,5 +1,7 @@
 //! Headless pictures of interface layers with and without bloom, on Full, Standard and Basic.
 
+use std::path::Path;
+
 use phi_core::{App, Vec2};
 use phi_render::{GraphicsSettings, Msaa, RenderLevel};
 use phi_scene::PostProcessSettings;
@@ -8,7 +10,11 @@ use phi_ui::{ElementProps, LayerProps, UiRect};
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
 
-use ui_layer_scene::{app, panel, rect, render, text, WHITE, WIDTH};
+use ui_layer_scene::{app, panel, rect, render, text, HEIGHT, WHITE, WIDTH};
+
+/// The largest difference of a channel that the comparison with a reference accepts, because
+/// GPU drivers can round a blend by one step.
+const REFERENCE_TOLERANCE: u8 = 2;
 
 const LEVELS: [RenderLevel; 3] = [RenderLevel::Full, RenderLevel::Standard, RenderLevel::Basic];
 
@@ -157,4 +163,41 @@ fn a_bloom_layer_keeps_the_same_pixels_at_both_sample_counts() {
         );
         assert!(plain == near_text(&smooth), "{level:?} bloom layer");
     }
+}
+
+/// The references come from the interface pass before bloom layers existed.
+#[test]
+fn an_interface_with_no_bloom_layer_keeps_the_capture_of_today() {
+    let mut app = app(vec![
+        (None, ElementProps::Layer(LayerProps::default())),
+        (Some(1), panel(0x203040)),
+        (Some(2), text(WHITE)),
+    ]);
+    let references = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/references");
+    let mut failures = Vec::new();
+    for level in LEVELS {
+        let pixels = render(&mut app, level);
+        let file = format!(
+            "{}-ui-no-bloom-layer.png",
+            format!("{level:?}").to_lowercase()
+        );
+        if let Some(dir) = std::env::var_os("PHI_UI_LAYER_SCREENSHOT_DIR") {
+            image::RgbaImage::from_raw(WIDTH, HEIGHT, pixels.clone())
+                .expect("RGBA image")
+                .save(Path::new(&dir).join(&file))
+                .expect("save the capture");
+        }
+        let reference = image::open(references.join(&file))
+            .unwrap_or_else(|error| panic!("{file}: {error}"))
+            .into_rgba8();
+        let changed = pixels
+            .iter()
+            .zip(reference.as_raw())
+            .filter(|(got, want)| got.abs_diff(**want) > REFERENCE_TOLERANCE)
+            .count();
+        if changed > 0 {
+            failures.push(format!("{file}: {changed} channels differ"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
