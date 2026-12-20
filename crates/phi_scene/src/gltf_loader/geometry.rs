@@ -85,10 +85,11 @@ pub(super) fn read(
     if mesh.normals.is_empty() {
         flat_normals(&mut mesh)?;
     }
-    if mesh.tangents.is_none() {
-        if let Some(texture) = primitive.material().normal_texture() {
-            super::tangents::generate(&mut mesh, texture.tex_coord())?;
-        }
+    // Each primitive with UV coordinates gets tangents, so a scene can add a normal map to any
+    // model. The glTF import of Godot 4.4 (MIT) does the same with ensure_tangents, in
+    // https://github.com/godotengine/godot/blob/4.4-stable/modules/gltf/gltf_document.cpp
+    if mesh.tangents.is_none() && mesh.uv0.is_some() {
+        super::tangents::generate(&mut mesh)?;
     }
     let (min, max) = mesh.positions.iter().copied().map(Vec3::from_array).fold(
         (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),

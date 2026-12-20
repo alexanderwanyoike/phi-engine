@@ -40,17 +40,20 @@ impl Geometry for Primitive<'_> {
     }
 
     fn set_tangent(&mut self, tangent: Option<TangentSpace>, face: usize, vert: usize) {
-        self.corners[face * 3 + vert] = tangent.map(|space| space.tangent_encoded());
+        // MikkTSpace gives a bitangent toward larger v. glTF puts the UV origin at the top left
+        // and its bitangent toward smaller v, as a Blender glTF export shows, so w changes sign.
+        self.corners[face * 3 + vert] = tangent.map(|space| {
+            let [x, y, z, w] = space.tangent_encoded();
+            [x, y, z, -w]
+        });
     }
 }
 
-pub(super) fn generate(mesh: &mut Mesh, coord: u32) -> Result<(), String> {
-    let uv = match coord {
-        0 => mesh.uv0.as_deref(),
-        1 => mesh.uv1.as_deref(),
-        _ => None,
-    }
-    .ok_or_else(|| format!("Normal texture needs TEXCOORD_{coord}"))?;
+/// Makes tangents from UV set 0, the set of the material maps.
+pub(super) fn generate(mesh: &mut Mesh) -> Result<(), String> {
+    let Some(uv) = mesh.uv0.as_deref() else {
+        return Ok(());
+    };
     let mut primitive = Primitive {
         mesh,
         uv,

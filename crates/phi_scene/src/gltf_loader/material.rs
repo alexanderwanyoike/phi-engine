@@ -2,7 +2,8 @@ use phi_asset::{AssetPath, AssetPathError};
 use phi_core::Color;
 
 use crate::material_3d::{
-    check_cutoff, check_strength, InvalidAlphaCutoff, InvalidOcclusionStrength,
+    check_cutoff, check_normal_scale, check_occlusion_strength, InvalidAlphaCutoff,
+    InvalidNormalScale, InvalidOcclusionStrength,
 };
 use crate::{AlphaMode, MaterialFile, TextureFileLink, TextureMapping, TexturePath};
 
@@ -12,6 +13,8 @@ pub(super) enum MaterialError {
     AlphaCutoff(#[from] InvalidAlphaCutoff),
     #[error("occlusionTexture.strength: {0}")]
     OcclusionStrength(#[from] InvalidOcclusionStrength),
+    #[error("normalTexture.scale: {0}")]
+    NormalScale(#[from] InvalidNormalScale),
     #[error(transparent)]
     TexturePath(#[from] AssetPathError),
 }
@@ -27,6 +30,9 @@ pub(super) fn read(
     let occlusion = material
         .occlusion_texture()
         .filter(|occlusion| occlusion.tex_coord() == 0);
+    let normal = material
+        .normal_texture()
+        .filter(|normal| normal.tex_coord() == 0);
     Ok(MaterialFile {
         albedo: Color::rgba(r, g, b, a),
         metallic: pbr.metallic_factor(),
@@ -58,8 +64,14 @@ pub(super) fn read(
                 .as_ref()
                 .map(gltf::material::OcclusionTexture::texture),
         )?,
-        occlusion_strength: occlusion
-            .map_or(Ok(1.0), |occlusion| check_strength(occlusion.strength()))?,
+        occlusion_strength: occlusion.map_or(Ok(1.0), |occlusion| {
+            check_occlusion_strength(occlusion.strength())
+        })?,
+        normal_texture: texture_path(
+            path,
+            normal.as_ref().map(gltf::material::NormalTexture::texture),
+        )?,
+        normal_scale: normal.map_or(Ok(1.0), |normal| check_normal_scale(normal.scale()))?,
         texture_mapping: TextureMapping::Mesh,
         unlit: material.unlit(),
         file: None,
@@ -109,6 +121,10 @@ pub(super) fn texture_coordinate_warnings(
             material
                 .occlusion_texture()
                 .map(|occlusion| occlusion.tex_coord()),
+        ),
+        (
+            "normal texture",
+            material.normal_texture().map(|normal| normal.tex_coord()),
         ),
     ]
     .into_iter()

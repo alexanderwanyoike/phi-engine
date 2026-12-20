@@ -1,8 +1,18 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  captureWithDesktop,
+  expectDesktopPoints,
+  hasContext,
+  playFull,
+  type Point,
+} from './desktopCapture';
 import { expect, openTestPage, test } from './fixtures';
 import { decodePng } from './pngPixels';
+import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 import type { GameFiles, HookedGame } from './testPage';
+
+test.use({ launchOptions: swiftShaderLaunchOptions });
 
 const build = join(import.meta.dirname, 'page/meshy-build');
 const fixture = join(import.meta.dirname, 'fixtures/meshy');
@@ -89,4 +99,46 @@ test('Chrome captures the Meshy-sized model from the packaged GLB', async ({ pag
   expect(cyanPixels).toBeGreaterThan(500);
   const center = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
   expect(data[center + 2]).toBeGreaterThan(data[center]);
+});
+
+/**
+ * Points on the ring where the grooves of the normal map change the desktop Standard and Full
+ * captures by more than 90. Two are on the dark side of a groove and one is on its lit side. The
+ * `phi_render_wgpu` test `meshy_model.rs` checks these points against a capture with no map.
+ */
+const grooves: Point[] = [
+  [0.709, 0.565],
+  [0.322, 0.32],
+  [0.284, 0.43],
+];
+
+test.describe('normal map', () => {
+  test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
+
+  test('Standard WebGL2 draws the normal map of the Meshy model as the desktop capture does', async ({
+    page,
+  }) => {
+    await page.goto('/meshy-build/index.html?play&level=standard');
+    const { browser, desktop } = await captureWithDesktop(
+      page,
+      join(fixture, 'reference-2.png'),
+      'Standard',
+    );
+    expectDesktopPoints(browser, desktop, grooves, 'the ring');
+    expect(await hasContext(page, 'webgl2')).toBe(true);
+  });
+
+  test('Full WebGPU draws the normal map of the Meshy model as the desktop capture does', async ({
+    page,
+  }) => {
+    test.skip(process.platform !== 'linux', 'This WebGPU test uses SwiftShader on Linux.');
+    await playFull(page, '/meshy-build/index.html');
+    const { browser, desktop } = await captureWithDesktop(
+      page,
+      join(fixture, 'reference-full-2.png'),
+      'Full',
+    );
+    expectDesktopPoints(browser, desktop, grooves, 'the ring');
+    expect(await hasContext(page, 'webgpu')).toBe(true);
+  });
 });

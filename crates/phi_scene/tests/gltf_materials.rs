@@ -139,7 +139,7 @@ fn a_normal_map_quad_gets_tangents_and_texture_samplers() {
     let tangents = mesh.tangents.as_ref().unwrap();
     assert_eq!(tangents.len(), mesh.positions.len());
     for tangent in tangents {
-        assert_eq!(*tangent, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(*tangent, [1.0, 0.0, 0.0, -1.0]);
     }
 
     let images = server.assets::<Image>();
@@ -384,4 +384,81 @@ fn a_gltf_occlusion_strength_above_1_reports_the_material_path() {
         ),
         "{state:?}"
     );
+}
+
+fn load_primitive(root: serde_json::Value, bin: Vec<u8>) -> phi_scene::Mesh {
+    use phi_scene::Mesh;
+    let reader = MemoryReader::default();
+    reader.insert(FILE, gltf_fixture::glb(root, bin)).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let handle = server
+        .load::<Mesh>(&format!("{FILE}#Mesh0/Primitive0"))
+        .unwrap();
+    server.poll();
+    assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
+    Mesh::clone(server.assets::<Mesh>().get(handle).unwrap())
+}
+
+#[test]
+fn a_primitive_with_uv0_and_no_normal_map_gets_tangents_at_load() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([{}]);
+    let mesh = load_primitive(root, bin);
+    assert_eq!(
+        mesh.tangents,
+        Some(vec![[1.0, 0.0, 0.0, -1.0]; mesh.positions.len()])
+    );
+}
+
+#[test]
+fn a_normal_map_on_a_primitive_with_no_uv0_loads_with_no_tangents() {
+    let (mut root, bin) = normal_map_quad();
+    root["meshes"][0]["primitives"][0]["attributes"]
+        .as_object_mut()
+        .unwrap()
+        .remove("TEXCOORD_0");
+    let mesh = load_primitive(root, bin);
+    assert_eq!(mesh.uv0, None);
+    assert_eq!(mesh.tangents, None);
+}
+
+#[test]
+fn a_normal_map_loads_from_uv_set_0_with_its_scale() {
+    let (mut root, bin) = normal_map_quad();
+    root["materials"] = json!([
+        {"normalTexture": {"index": 0, "scale": -0.5}},
+        {"normalTexture": {"index": 0, "texCoord": 1, "scale": 2.0}}
+    ]);
+    let bytes = gltf_fixture::glb(root, bin);
+    let report = inspect_gltf(&bytes, FILE).unwrap();
+    assert_eq!(
+        report.warnings,
+        ["Material1 normal texture uses texture coordinates 1; only set 0 is supported."]
+    );
+    let reader = MemoryReader::default();
+    reader.insert(FILE, bytes).unwrap();
+    let mut server = AssetServer::new(reader);
+    server.add_loader(GltfLoader);
+    let mapped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material0"))
+        .unwrap();
+    let skipped = server
+        .load::<MaterialFile>(&format!("{FILE}#Material1"))
+        .unwrap();
+    server.poll();
+    let materials = server.assets::<MaterialFile>();
+    let mapped = materials.get(mapped).unwrap();
+    assert_eq!(
+        mapped
+            .normal_texture
+            .as_ref()
+            .and_then(phi_scene::TextureFileLink::image_path)
+            .map(ToString::to_string),
+        Some(format!("{FILE}#Texture0"))
+    );
+    assert_eq!(mapped.normal_scale, -0.5);
+    let skipped = materials.get(skipped).unwrap();
+    assert_eq!(skipped.normal_texture, None);
+    assert_eq!(skipped.normal_scale, 1.0);
 }

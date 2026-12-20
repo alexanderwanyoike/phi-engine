@@ -6,7 +6,7 @@ import super::super::view::{scene, fog_amount};
 import super::mesh::{InstanceIn, VertexOut, mesh_vertex};
 import super::hooks::{Surface, SurfaceInput, LightInput, F_Schlick_vec};
 import super::builtin_hooks::{hook_surface, hook_light};
-import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, metallic_roughness_texture, metallic_roughness_sampler, occlusion_texture, occlusion_sampler, material_uv, alpha, face_normal, is_unlit};
+import super::surface::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler, metallic_roughness_texture, metallic_roughness_sampler, occlusion_texture, occlusion_sampler, normal_texture, normal_sampler, material_uv, alpha, face_normal, mapped_normal, is_unlit};
 
 struct LocalLightGpu {
     pos_range: vec4<f32>,
@@ -64,6 +64,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
     // glTF 2.0 occlusion: 1 + strength * (sample - 1), with the strength in material_flags.z.
     // The sample comes before the unlit return, because textureSample needs uniform control flow.
     let occlusion = 1.0 + bitcast<f32>(in.material_flags.z) * (textureSample(occlusion_texture, occlusion_sampler, uv).r - 1.0);
+    let normal_map = textureSample(normal_texture, normal_sampler, uv).rgb;
     let normal = face_normal(in, front_facing);
     let v = normalize(scene.camera_pos.xyz - in.world_pos);
     let surface = hook_surface(SurfaceInput(
@@ -77,7 +78,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
         Surface(
             base,
             emissive,
-            normal,
+            mapped_normal(in, front_facing, normal_map),
             clamp(in.pbr.x * metallic_roughness.b, 0.0, 1.0),
             clamp(in.pbr.y * metallic_roughness.g, 0.06, 1.0),
         ),

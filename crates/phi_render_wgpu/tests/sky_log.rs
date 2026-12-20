@@ -4,43 +4,18 @@
 //! so a test on another thread with no subscriber can hide the line from the subscriber here.
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
-use std::sync::{Arc, Mutex};
-
 use phi_render_wgpu::HeadlessRenderer;
 use serde_json::json;
 
+#[path = "support/log_lines.rs"]
+mod log_lines;
 #[path = "support/sky_world.rs"]
 mod sky_world;
+use log_lines::log_lines;
 use sky_world::{render, world, MATERIAL, SHADER};
 
 const TINT_SKY: &str = include_str!("fixtures/skies/tint.wesl");
 const TYPE_ERROR_SKY: &str = include_str!("fixtures/skies/type-error.wesl");
-
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().write(bytes)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// The lines that `draw` logs.
-fn log_lines(draw: impl FnOnce()) -> Vec<String> {
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let output = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, draw);
-    let output = String::from_utf8(log.lock().unwrap().clone()).unwrap();
-    output.lines().map(str::to_owned).collect()
-}
 
 #[test]
 fn a_failed_sky_logs_its_error_once_with_the_file() {
