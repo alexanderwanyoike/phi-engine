@@ -274,4 +274,28 @@ mod tests {
         app.tick(0.03125);
         assert_eq!(fixed_last_runs(&app), 4);
     }
+
+    #[test]
+    fn fixed_last_does_not_run_while_the_game_is_paused() {
+        let mut app = counting_app();
+        app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
+
+        app.tick(0.25);
+        assert_eq!(fixed_last_runs(&app), 0);
+        app.world.resource_or_default::<Time>().resume();
+        app.tick(0.0625);
+        assert_eq!(fixed_last_runs(&app), 1);
+    }
+
+    #[test]
+    fn fixed_last_does_not_run_during_a_loading_hold() {
+        let mut app = counting_app();
+        app.world.resource_or_default::<Time>().set_loading(true);
+
+        app.tick(0.25);
+        assert_eq!(fixed_last_runs(&app), 0);
+        app.world.resource_or_default::<Time>().set_loading(false);
+        app.tick(0.0625);
+        assert_eq!(fixed_last_runs(&app), 1);
+    }
 }
