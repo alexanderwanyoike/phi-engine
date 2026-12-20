@@ -61,6 +61,7 @@ fn rpc_request(
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
         "render-textures" if arg.is_none() => ("render.textures", json!({})),
         "graphics" if arg.is_none() => ("render.graphics", json!({})),
+        "fonts" if arg.is_none() => ("ui.fonts", json!({})),
         "set-graphics" => {
             let patch: serde_json::Value =
                 serde_json::from_str(arg.ok_or(RpcRequestError::MissingGraphics)?)?;
@@ -125,6 +126,7 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "particles-burst",
     "particles-state",
     "effects",
+    "fonts",
     "capture",
     "mcp-bridge",
 ];
