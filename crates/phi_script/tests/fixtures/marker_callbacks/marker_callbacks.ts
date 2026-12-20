@@ -24,6 +24,7 @@ const event = (name: string): MarkerEventWire => ({
 const log: string[] = [];
 const callbacks = new MarkerCallbacks();
 const callHook = (_: Component, run: () => void): void => run();
+const isLeaving = (entity: { isAlive: boolean }): boolean => !entity.isAlive;
 const first = owner();
 const second = owner();
 const third = owner();
@@ -35,18 +36,18 @@ callbacks.add(body, 'contact', first.component, (marker) => {
   log.push(`first again, frozen ${Object.isFrozen(marker)}, ${marker.clipFile}`);
   callbacks.add(body, 'contact', third.component, () => log.push('third'));
 });
-callbacks.dispatch([event('contact')], callHook);
+callbacks.dispatch([event('contact')], callHook, isLeaving);
 log.push('next step');
-callbacks.dispatch([event('contact')], callHook);
+callbacks.dispatch([event('contact')], callHook, isLeaving);
 
 log.push('second dies');
 second.entity.isAlive = false;
-callbacks.dispatch([event('contact')], callHook);
+callbacks.dispatch([event('contact')], callHook, isLeaving);
 
 log.push('third leaves');
 second.entity.isAlive = true;
 callbacks.removeOwner(third.component);
-callbacks.dispatch([event('contact')], callHook);
+callbacks.dispatch([event('contact')], callHook, isLeaving);
 
 log.push('the animator dies in a callback');
 callbacks.add(body, 'hit', first.component, () => log.push('hit'));
@@ -54,10 +55,10 @@ callbacks.add(body, 'contact', second.component, () => {
   log.push('second kills');
   animator.isAlive = false;
 });
-callbacks.dispatch([event('contact'), event('hit')], callHook);
+callbacks.dispatch([event('contact'), event('hit')], callHook, isLeaving);
 
 log.push('the animator leaves');
 animator.isAlive = true;
 callbacks.removeAnimator(animator.id);
-callbacks.dispatch([event('contact'), event('hit')], callHook);
+callbacks.dispatch([event('contact'), event('hit')], callHook, isLeaving);
 console.log(JSON.stringify(log));
