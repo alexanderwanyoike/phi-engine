@@ -44,12 +44,7 @@ pub fn write_project_files(
         match std::fs::read(project_dir.join(&path)) {
             Ok(bytes) => out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(source) => {
-                return Err(WebBuildError::Io {
-                    path: project_dir.join(path),
-                    source,
-                })
-            }
+            Err(source) => return Err(WebBuildError::io(project_dir.join(path))(source)),
         }
     }
     // The engine folder, so the license of the engine fonts cannot have the path of a game file.
