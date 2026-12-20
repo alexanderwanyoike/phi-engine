@@ -33,8 +33,8 @@ fn walker() -> Vec<u8> {
 
 #[test]
 fn a_bad_marker_stops_scene_load_with_the_scene_file_and_the_json_path() {
-    let folder = std::env::temp_dir().join(format!("phi-marker-scene-load-{}", std::process::id()));
-    std::fs::create_dir(&folder).unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let folder = project.path();
     let scene = json!({
         "version": 23,
         "entities": [{ "model": MODEL, "animator": { "markers": { "Walk": { "step": 1.5 } } } }]
@@ -47,12 +47,11 @@ fn a_bad_marker_stops_scene_load_with_the_scene_file_and_the_json_path() {
     let mut app = App::new();
     app.insert_resource(server);
     let old = app.world.spawn();
-    let result = RpcDispatcher::new(64, 64, ProjectFolder::new(&folder)).dispatch(
+    let result = RpcDispatcher::new(64, 64, ProjectFolder::new(folder)).dispatch(
         &mut app,
         "scene.load",
         json!({ "path": "arena.scn" }),
     );
-    std::fs::remove_dir_all(&folder).unwrap();
     assert_eq!(
         result.unwrap_err(),
         "cannot load scene arena.scn: entities[0].animator.markers.Walk.step: needs a time from 0 \
