@@ -345,6 +345,60 @@ mod tests {
     }
 
     #[test]
+    fn the_atlas_starts_again_when_all_outline_glyph_ids_are_used() {
+        use phi_ui::{AreaOutline, TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        text.outlines = OutlineGlyphs::with_limit(2);
+        let label = ElementId(2);
+        let white = UiColor::hex(0xffffff);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(10.0, 10.0, 150.0, 50.0),
+                color: white,
+                outline: Some(AreaOutline {
+                    width: 2.0,
+                    color: UiColor::hex(0xff0000),
+                }),
+            }],
+        });
+        let mut show = |text: &mut UiText, content: &str| {
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    font: None,
+                    content: content.to_owned(),
+                    size: TextSize::Body,
+                    color: white,
+                    outline: None,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            let prepared = text.prepare(&device, &queue, &ui, &mut fonts, (160, 100));
+            text.finish_frame();
+            prepared
+        };
+
+        show(&mut text, "HO").expect("two outline glyphs take the two ids");
+        assert_eq!(text.atlas_starts, 0);
+        show(&mut text, "OX").expect("a new atlas gives an id to the X");
+        assert_eq!(text.atlas_starts, 1);
+        assert_eq!(text.ready, [true]);
+        assert!(matches!(
+            show(&mut text, "HOX"),
+            Err(UiTextError::OutlineIds)
+        ));
+    }
+
+    #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
         use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
 
