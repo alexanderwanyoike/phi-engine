@@ -350,3 +350,36 @@ fn scene_export_keeps_the_markers_of_each_model_placement() {
     load_scene_into_world(&mut world, &again).unwrap();
     assert_eq!(exported(&world), first);
 }
+
+#[test]
+fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path() {
+    let error = |animator: &str| {
+        let error = serde_json::from_str::<PrefabDocument>(&format!(
+            r#"{{ "version": 23, "root": {{ "model": "{HARROW}", "animator": {animator} }} }}"#
+        ))
+        .unwrap_err()
+        .to_string();
+        // A file error also gives its line and column.
+        error.split(" at line ").next().unwrap().to_owned()
+    };
+    assert_eq!(
+        error(r#"{ "markers": { "Walk": { "step": 0.1, "step": 0.5 } } }"#),
+        "root.animator.markers.Walk: has the name step two times."
+    );
+    assert_eq!(
+        error(r#"{ "markers": { "Walk": {}, "Walk": {} } }"#),
+        "root.animator.markers: has the name Walk two times."
+    );
+    assert_eq!(
+        error(&format!(
+            r#"{{ "clip_files": {{ "{MOVES}": {{}}, "{MOVES}": {{}} }} }}"#
+        )),
+        format!("root.animator.clip_files: has the name {MOVES} two times.")
+    );
+    assert_eq!(
+        error(&format!(
+            r#"{{ "clip_files": {{ "{MOVES}": {{ "Crusher": {{ "hit": 0.1, "hit": 0.2 }} }} }} }}"#
+        )),
+        format!("root.animator.clip_files.{MOVES}.Crusher: has the name hit two times.")
+    );
+}
