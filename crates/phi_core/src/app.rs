@@ -246,4 +246,32 @@ mod tests {
 
         assert_eq!(app.world.get_resource::<Vec<u32>>().unwrap(), &[1, 2]);
     }
+
+    fn counting_app() -> App {
+        let mut app = App::new();
+        app.insert_resource(Time {
+            fixed_dt: 0.0625,
+            ..Time::default()
+        });
+        app.add_system(FixedLast, |world| {
+            *world.resource_or_default::<u32>() += 1;
+        });
+        app
+    }
+
+    fn fixed_last_runs(app: &App) -> u32 {
+        app.world.get_resource::<u32>().copied().unwrap_or(0)
+    }
+
+    #[test]
+    fn fixed_last_runs_one_time_for_each_fixed_step() {
+        let mut app = counting_app();
+
+        app.tick(0.1875);
+        assert_eq!(fixed_last_runs(&app), 3);
+        app.tick(0.03125);
+        assert_eq!(fixed_last_runs(&app), 3);
+        app.tick(0.03125);
+        assert_eq!(fixed_last_runs(&app), 4);
+    }
 }
