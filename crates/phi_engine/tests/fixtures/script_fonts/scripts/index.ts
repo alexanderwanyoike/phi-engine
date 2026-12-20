@@ -30,6 +30,10 @@ class WrongText extends Component {
   value = '';
 
   override onStart(): void {
+    if (this.value === 'theme') {
+      Theme.font = 'Bangers';
+      return;
+    }
     if (this.value === 'button') {
       this.ui.add(new Layer({}, [new Button('Go', () => {}, { font: 'Bangers' })]));
       return;

@@ -246,8 +246,12 @@ fn the_sdk_and_the_tree_take_the_same_letter_heights() {
 }
 
 #[test]
-fn a_wrong_control_font_names_the_control() {
-    for (value, control) in [("button", "Button"), ("toggle", "Toggle")] {
+fn a_wrong_theme_or_control_font_names_its_owner() {
+    for (value, control) in [
+        ("theme", "Theme"),
+        ("button", "Button"),
+        ("toggle", "Toggle"),
+    ] {
         let app = start_with("WrongText", &json!({ "value": value }));
         let error = script_error(&app).expect("the font gives a script error");
         assert!(
