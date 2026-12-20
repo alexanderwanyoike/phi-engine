@@ -383,3 +383,30 @@ fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path(
         format!("root.animator.clip_files.{MOVES}.Crusher: has the name hit two times.")
     );
 }
+
+#[test]
+fn a_bad_marker_in_a_prefab_of_a_scene_gives_the_prefab_file_and_keeps_the_old_scene() {
+    let mut world = world();
+    let prefab: PrefabDocument = serde_json::from_value(harrow_prefab(
+        &json!({ "markers": { "Walk": { "step": 2.0 } } }),
+    ))
+    .unwrap();
+    world.insert_resource(
+        PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), prefab)])).unwrap(),
+    );
+    let before = world.spawn();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [{ "prefab": PREFAB }]
+    }))
+    .unwrap();
+    let error = load_scene_into_world(&mut world, &scene).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "prefab {PREFAB}: root.children[0].animator.markers.Walk.step: needs a time from 0 \
+             to 1 seconds, such as 0.5. It is 2."
+        )
+    );
+    assert_eq!(world.entities(), [before]);
+}
