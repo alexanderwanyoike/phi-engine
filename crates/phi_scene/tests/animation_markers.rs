@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader};
 use phi_core::{Entity, World};
 use phi_scene::{
-    descendants, load_scene_into_world, spawn_prefab, AnimatorMarkers, GltfLoader, MarkerFile,
-    Model, ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    descendants, export_scene, load_scene_into_world, spawn_prefab, AnimatorMarkers, GltfLoader,
+    MarkerFile, Model, ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -297,4 +297,56 @@ fn scenes_and_prefabs_wait_for_each_clip_file() {
         error.to_string(),
         format!("cannot prepare scene assets: asset {MOVES} is not ready")
     );
+}
+
+/// The scene as its file text gives it, so that each `f32` keeps its short form.
+fn exported(world: &World) -> Value {
+    let text = serde_json::to_string(&export_scene(world).unwrap()).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn scene_export_keeps_the_markers_of_each_model_placement() {
+    let mut world = world();
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 23,
+        "entities": [
+            {
+                "name": "Body",
+                "model": HARROW,
+                "animator": {
+                    "markers": {
+                        "Walk": { "step": [0.5, 0.0], "run": [] },
+                        "Right_Hook": { "contact": 0.4 }
+                    },
+                    "clip_files": { MOVES: { "Crusher": { "contact": 0.5033 } } }
+                }
+            },
+            { "name": "Idle", "model": HARROW, "animator": { "markers": { "Walk": {} } } },
+            { "name": "Plain", "model": HARROW }
+        ]
+    }))
+    .unwrap();
+    let roots = load_scene_into_world(&mut world, &scene).unwrap();
+    let markers = world.get_component::<AnimatorMarkers>(roots[0]).unwrap();
+    let source = markers.source().unwrap();
+    assert_eq!(source.file, MarkerFile::Scene);
+    assert_eq!(source.node, "entities[0]");
+
+    let first = exported(&world);
+    assert_eq!(
+        first["entities"][0]["animator"],
+        json!({
+            "markers": {
+                "Right_Hook": { "contact": 0.4 },
+                "Walk": { "step": [0.0, 0.5] }
+            },
+            "clip_files": { MOVES: { "Crusher": { "contact": 0.5033 } } }
+        })
+    );
+    assert_eq!(first["entities"][1].get("animator"), None);
+    assert_eq!(first["entities"][2].get("animator"), None);
+    let again: SceneDocument = serde_json::from_value(first.clone()).unwrap();
+    load_scene_into_world(&mut world, &again).unwrap();
+    assert_eq!(exported(&world), first);
 }
