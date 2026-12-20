@@ -12,10 +12,10 @@ use std::collections::BTreeMap;
 
 use phi_animation::AnimationPlugin;
 use phi_asset::{AssetServer, MemoryReader};
-use phi_core::App;
+use phi_core::{App, Entity};
 use phi_rpc::{ProjectFolder, RpcDispatcher};
 use phi_scene::{
-    spawn_prefab, Animator, CollisionLayerNames, GltfLoader, Model, PrefabDocument,
+    spawn_prefab, Animator, CollisionLayerNames, GltfLoader, Model, PrefabDocument, PrefabInstance,
     PrefabInstanceNode, PrefabLibrary, ScenePlugin,
 };
 use serde_json::{json, Value};
@@ -126,18 +126,36 @@ impl Agent {
 
     /// Spawns one instance of `prefab` and gives the ids of its root and of its model member.
     fn spawn(&mut self, prefab: &Value) -> (u64, u64) {
+        self.spawn_under(prefab, None)
+    }
+
+    /// Spawns one instance of `prefab` under `parent`, and gives the ids of its root and of its
+    /// model member.
+    fn spawn_under(&mut self, prefab: &Value, parent: Option<u64>) -> (u64, u64) {
         let document: PrefabDocument = serde_json::from_value(prefab.clone()).unwrap();
         let library = PrefabLibrary::new(BTreeMap::from([(PREFAB.to_owned(), document)])).unwrap();
         let instance: PrefabInstanceNode =
             serde_json::from_value(json!({ "prefab": PREFAB })).unwrap();
-        let root = spawn_prefab(&mut self.app.world, &library, &instance, None).unwrap();
+        let parent = parent.map(Entity::from_u64);
+        let root = spawn_prefab(&mut self.app.world, &library, &instance, parent).unwrap();
         let body = self
             .app
             .world
             .query::<Animator>()
             .into_iter()
             .map(|(entity, _)| entity)
-            .find(|&entity| phi_scene::descendants(&self.app.world, root).contains(&entity))
+            .find(|&entity| {
+                let members = phi_scene::descendants(&self.app.world, root);
+                members.contains(&entity)
+                    && !phi_scene::ancestors(&self.app.world, entity)
+                        .take_while(|&ancestor| ancestor != root)
+                        .any(|ancestor| {
+                            self.app
+                                .world
+                                .get_component::<PrefabInstance>(ancestor)
+                                .is_some()
+                        })
+            })
             .unwrap();
         (root.to_u64(), body.to_u64())
     }
@@ -262,4 +280,17 @@ fn a_prefab_file_that_changed_after_the_load_is_an_error() {
             "{changed}"
         );
     }
+}
+
+#[test]
+fn an_instance_of_the_prefab_under_the_instance_keeps_its_own_markers_out_of_the_export() {
+    let mut agent = Agent::new(&harrow_prefab());
+    let (harrow, _) = agent.spawn(&harrow_prefab());
+    let (_, nested_body) = agent.spawn_under(&harrow_prefab(), Some(harrow));
+    agent.call(
+        "animation.set_markers",
+        json!({ "id": nested_body, "clip": "Walk", "markers": {} }),
+    );
+    let exported = agent.call("prefab.export", json!({ "path": PREFAB, "id": harrow }));
+    assert_eq!(exported, harrow_prefab());
 }
