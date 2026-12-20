@@ -225,17 +225,21 @@ fn project_face(
         })?;
     Ok(FontFace {
         path: FontPath::new(path),
-        family: face
-            .families
-            .first()
-            .map(|(family, _)| family.clone())
-            .unwrap_or_default(),
+        family: family_of(face),
         weight: face.weight.0,
         style: face.style.into(),
         stretch: face.stretch.to_number(),
         cap_height,
         line_spacing,
     })
+}
+
+/// The first family name of a face, which is the English name.
+fn family_of(face: &fontdb::FaceInfo) -> String {
+    face.families
+        .first()
+        .map(|(family, _)| family.clone())
+        .unwrap_or_default()
 }
 
 fn is_engine_face(engine: &fontdb::FaceInfo, face: &FontFace) -> bool {
