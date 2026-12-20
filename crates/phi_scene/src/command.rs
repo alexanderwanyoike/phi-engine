@@ -191,6 +191,8 @@ pub enum SceneCommand {
     SpawnMesh3D(SpawnMesh3DArgs),
     SpawnSpotLight(SpawnSpotLightArgs),
     SetSpotLight(SetSpotLightArgs),
+    /// Puts whole components on an entity. `UpdateEntity` changes some fields of components that
+    /// the entity has.
     SetComponents(SetComponentsArgs),
     #[serde(rename = "set_collider2d")]
     SetCollider2D {
