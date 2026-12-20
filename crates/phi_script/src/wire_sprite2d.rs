@@ -47,6 +47,11 @@ impl WireSprite2D {
     }
 
     pub fn load(self, world: &mut World, entity: Entity) -> Result<Sprite2D, SpriteAssetError> {
+        let previous = world.get_component::<Sprite2D>(entity).copied();
+        self.into_file()?.load(world, previous)
+    }
+
+    pub(crate) fn into_file(self) -> Result<SpriteFile, SpriteAssetError> {
         let image = self
             .image
             .map(WireTextureLink::into_file::<ImagePath>)
@@ -60,8 +65,7 @@ impl WireSprite2D {
                 }
             })
             .transpose()?;
-        let previous = world.get_component::<Sprite2D>(entity).copied();
-        SpriteFile {
+        Ok(SpriteFile {
             color: Color::rgba(self.color[0], self.color[1], self.color[2], self.color[3]),
             emissive: self.emissive,
             shape: self.shape,
@@ -69,7 +73,6 @@ impl WireSprite2D {
             image,
             region,
             filter: self.filter,
-        }
-        .load(world, previous)
+        })
     }
 }
