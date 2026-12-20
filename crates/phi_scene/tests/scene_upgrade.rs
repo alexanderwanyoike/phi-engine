@@ -116,20 +116,36 @@ fn an_exported_scene_loads_again_with_the_same_environment() {
 
 #[test]
 fn a_scene_from_a_later_version_of_phi_is_an_error() {
-    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 23 }"#)
+    let error = serde_json::from_str::<SceneDocument>(r#"{ "version": 24 }"#)
         .unwrap_err()
         .to_string();
 
     assert_eq!(
         error,
-        "the scene has version 23, but this version of Phi reads scenes up to version 22"
+        "the scene has version 24, but this version of Phi reads scenes up to version 23"
     );
 }
 
 #[test]
-fn a_scene_of_each_older_version_loads_as_version_22() {
+fn a_prefab_reads_up_to_version_23() {
+    let prefab = |version: u32| {
+        serde_json::from_value::<PrefabDocument>(serde_json::json!({
+            "version": version,
+            "root": { "name": "hero" }
+        }))
+    };
+    assert_eq!(prefab(22).unwrap().version, 22);
+    assert_eq!(prefab(23).unwrap().version, 23);
+    assert_eq!(
+        prefab(24).unwrap_err().to_string(),
+        "the prefab has version 24, but this version of Phi reads prefabs up to version 23"
+    );
+}
+
+#[test]
+fn a_scene_of_each_older_version_loads_as_version_23() {
     for version in [
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
     ] {
         let entity = if version < 4 {
             serde_json::json!({ "id": 7, "name": "hero" })
@@ -142,7 +158,7 @@ fn a_scene_of_each_older_version_loads_as_version_22() {
         }))
         .unwrap_or_else(|error| panic!("version {version}: {error}"));
 
-        assert_eq!(scene.version, 22, "version {version}");
+        assert_eq!(scene.version, 23, "version {version}");
         assert_eq!(
             scene.entities[0].as_entity().unwrap().name.as_deref(),
             Some("hero")
