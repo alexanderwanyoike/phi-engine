@@ -50,50 +50,50 @@ pub(crate) fn read_game_files(files: &GameFiles) -> Result<GameText, GameError> 
 }
 
 fn read_text_files(files: JsValue, kind: &str) -> Result<BTreeMap<String, String>, GameError> {
-    if files.is_undefined() || files.is_null() {
-        return Ok(BTreeMap::new());
-    }
-    if !files.is_object() || js_sys::Array::is_array(&files) {
-        return Err(GameError::new(
-            ErrorKind::Engine,
-            format!("the {kind}s of the game files must be an object of {kind} text by path"),
-        ));
-    }
-    Object::entries(files.unchecked_ref())
-        .iter()
-        .map(|entry| {
-            let entry: js_sys::Array = entry.unchecked_into();
-            let path = entry.get(0).as_string().unwrap_or_default();
-            let text = entry.get(1).as_string().ok_or_else(|| {
-                GameError::new(ErrorKind::Engine, format!("the {kind} {path} is not text"))
-            })?;
-            Ok((path, text))
+    read_files(files, kind, &format!("{kind} text"), |path, value| {
+        value.as_string().ok_or_else(|| {
+            GameError::new(ErrorKind::Engine, format!("the {kind} {path} is not text"))
         })
-        .collect()
+    })
 }
 
 fn read_font_files(files: JsValue) -> Result<BTreeMap<String, Vec<u8>>, GameError> {
-    if files.is_undefined() || files.is_null() {
-        return Ok(BTreeMap::new());
-    }
-    if !files.is_object() || js_sys::Array::is_array(&files) {
-        return Err(GameError::new(
-            ErrorKind::Engine,
-            "the fonts of the game files must be an object of font bytes by path",
-        ));
-    }
-    Object::entries(files.unchecked_ref())
-        .iter()
-        .map(|entry| {
-            let entry: js_sys::Array = entry.unchecked_into();
-            let path = entry.get(0).as_string().unwrap_or_default();
-            let bytes = entry.get(1).dyn_into::<Uint8Array>().map_err(|_| {
+    read_files(files, "font", "font bytes", |path, value| {
+        value
+            .dyn_into::<Uint8Array>()
+            .map(|bytes| bytes.to_vec())
+            .map_err(|_| {
                 GameError::new(
                     ErrorKind::Engine,
                     format!("the font {path} is not a Uint8Array"),
                 )
-            })?;
-            Ok((path, bytes.to_vec()))
+            })
+    })
+}
+
+/// Reads an object of `contents` by path, such as scene text, with `value` for each entry.
+fn read_files<T>(
+    files: JsValue,
+    kind: &str,
+    contents: &str,
+    value: impl Fn(&str, JsValue) -> Result<T, GameError>,
+) -> Result<BTreeMap<String, T>, GameError> {
+    if files.is_undefined() || files.is_null() {
+        return Ok(BTreeMap::new());
+    }
+    if !files.is_object() || js_sys::Array::is_array(&files) {
+        return Err(GameError::new(
+            ErrorKind::Engine,
+            format!("the {kind}s of the game files must be an object of {contents} by path"),
+        ));
+    }
+    Object::entries(files.unchecked_ref())
+        .iter()
+        .map(|entry| {
+            let entry: js_sys::Array = entry.unchecked_into();
+            let path = entry.get(0).as_string().unwrap_or_default();
+            let read = value(&path, entry.get(1))?;
+            Ok((path, read))
         })
         .collect()
 }
