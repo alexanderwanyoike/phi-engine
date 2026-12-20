@@ -29,6 +29,10 @@ class SkyLightFileExample extends Component {
         'Environment.set skyLightFile.diffuse needs a cube path',
       ),
       rejects({ diffuse: FILE.diffuse }, 'Environment.set skyLightFile.specular'),
+      rejects(
+        { diffuse: 'assets/sky/.ktx2', specular: FILE.specular },
+        'It got "assets/sky/.ktx2"',
+      ),
       rejects({ ...FILE, ambient: FILE.diffuse }, "does not know the option 'ambient'"),
       rejects('assets/sky/light-diffuse.ktx2', 'needs { diffuse, specular } or null'),
     ];
