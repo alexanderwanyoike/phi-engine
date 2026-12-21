@@ -297,7 +297,7 @@ fn the_tree_refuses_a_text_whose_emissive_value_is_below_0_or_not_finite() {
         assert!(
             error
                 .to_string()
-                .contains("emissive must be finite and 0 or more"),
+                .contains("emissive needs a finite value of 0 or more, such as 4"),
             "{emissive}: {error}"
         );
     }
