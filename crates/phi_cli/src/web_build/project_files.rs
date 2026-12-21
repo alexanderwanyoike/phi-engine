@@ -106,6 +106,30 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_in_the_assets_folder_is_written_once() {
+        let work = folder("scene_in_assets");
+        let dir = work.join("project");
+        fs::create_dir_all(dir.join("assets/levels")).unwrap();
+        fs::write(
+            dir.join("phi.toml"),
+            "[project]\nname = 'Levels'\nentry_scene = 'assets/levels/main.scn'\n",
+        )
+        .unwrap();
+        fs::write(dir.join("assets/levels/main.scn"), "{}").unwrap();
+        let sources = ProjectSources::read(&dir).unwrap();
+        assert!(sources.assets.contains("assets/levels/main.scn"));
+        let out = OutputFolder::prepare(&work.join("web")).unwrap();
+
+        write_project_files(&out, &sources, &dir).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(out.root().join("game/assets/levels/main.scn")).unwrap(),
+            "{}"
+        );
+        fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
     fn each_font_family_brings_its_license_files_and_the_engine_license_has_its_own_folder() {
         let work = folder("licenses");
         let dir = work.join("project");
