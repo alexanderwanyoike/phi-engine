@@ -9,13 +9,14 @@ use phi_engine::{check_names_file, NamesFileState, NAMES_FILE};
 /// file, so each one commits a current file. The animation, layers, markers and fonts fixtures are
 /// not here, because their names need a model or font files that a build script copies. Their
 /// build scripts, `layer_fixture.rs` and `marker_fixture.rs` check their files.
-const WEB_FIXTURES: [&str; 6] = [
+const WEB_FIXTURES: [&str; 7] = [
     "tests/replay/jump-buffer",
     "tests/web/mouse-look-project",
     "tests/web/fixtures/material-maps",
     "tests/web/fixtures/portal",
     "tests/web/fixtures/shaders",
     "tests/web/fixtures/sky-2d",
+    "tests/web/fixtures/sky-light-file",
 ];
 
 /// The folders of the Rust test fixtures. A load in place writes a stale names file, so a test
