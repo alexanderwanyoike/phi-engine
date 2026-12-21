@@ -388,8 +388,13 @@ fn a_layer_whose_glyphs_fill_the_atlas_does_not_stop_the_next_layer_from_drawing
     let (layers, pixels, prepared) =
         draw_texts(webgl2_device(), &[full, label], viewport_4k_text_scale_2());
     assert!(
-        prepared.is_err(),
-        "the first layer has more glyphs than the atlas holds"
+        matches!(
+            prepared,
+            Err(crate::ui_text_error::UiTextError::Prepare(
+                glyphon::PrepareError::AtlasFull
+            ))
+        ),
+        "the first layer has more glyphs than the atlas holds: {prepared:?}"
     );
 
     let missing = glyphs_without_ink(&layers[1], &pixels);
