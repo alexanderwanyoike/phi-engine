@@ -1,19 +1,25 @@
 import { Element } from './Element';
+import { checkFontPath } from './checkFontPath';
+import { checkTextSize } from './checkTextSize';
 import { finiteColor } from './finiteColor';
 import { Theme } from './Theme';
 import type { Color } from '../math/Color';
+import type { TextFont } from './FontPath';
 import type { TextSize } from './TextSize';
 import type { WireValue } from './WireValue';
 import { checkOptions } from '../runtime/checkOptions';
 
 export interface TextOptions {
-  /** The default is `body`. */
-  size?: TextSize;
+  /** A font file of `[ui] fonts`, or null for the engine font. The default is `Theme.font`. */
+  font?: TextFont;
+  /** A token or a letter height in UI units from 18 to 160, such as 64. The default is `body`. */
+  size?: TextSize | number;
   /** The default is `Theme.text`. */
   color?: Color;
 }
 
 const OptionFields = Object.keys({
+  font: true,
   size: true,
   color: true,
 } satisfies Record<keyof TextOptions, true>);
@@ -22,7 +28,9 @@ const OptionFields = Object.keys({
 export class Text extends Element {
   private textValue: string;
 
-  private sizeValue: TextSize;
+  private fontValue: TextFont;
+
+  private sizeValue: TextSize | number;
 
   private colorValue: Color;
 
@@ -30,7 +38,11 @@ export class Text extends Element {
     super('text');
     checkOptions('Text', options, OptionFields, "{ size: 'title' }");
     this.textValue = text;
-    this.sizeValue = options.size ?? 'body';
+    this.fontValue = checkFontPath(
+      'Text.font',
+      options.font === undefined ? Theme.font : options.font,
+    );
+    this.sizeValue = checkTextSize('Text.size', options.size ?? 'body');
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
   }
 
@@ -43,12 +55,22 @@ export class Text extends Element {
     this.changed();
   }
 
-  get size(): TextSize {
+  /** The font file of `[ui] fonts`, or null for the engine font. */
+  get font(): TextFont {
+    return this.fontValue;
+  }
+
+  set font(value: TextFont) {
+    this.fontValue = checkFontPath('Text.font', value);
+    this.changed();
+  }
+
+  get size(): TextSize | number {
     return this.sizeValue;
   }
 
-  set size(value: TextSize) {
-    this.sizeValue = value;
+  set size(value: TextSize | number) {
+    this.sizeValue = checkTextSize('Text.size', value);
     this.changed();
   }
 
@@ -64,6 +86,11 @@ export class Text extends Element {
 
   /** @internal */
   wireProps(): Record<string, WireValue> {
-    return { text: this.textValue, size: this.sizeValue, color: this.colorValue.toArray() };
+    return {
+      text: this.textValue,
+      font: this.fontValue,
+      size: this.sizeValue,
+      color: this.colorValue.toArray(),
+    };
   }
 }
