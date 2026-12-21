@@ -120,3 +120,38 @@ fn a_letter_height_of_24_3_or_more_is_large_text() {
         .collect();
     assert_eq!(found, vec![(ElementId(3), 4.5), (ElementId(5), 3.0)]);
 }
+
+#[test]
+fn a_text_with_an_outline_is_checked_against_its_outline_colour() {
+    const CREAM: UiColor = UiColor::hex(0xFFF2CF);
+    const INK: UiColor = UiColor::hex(0x0D0F1A);
+    let outlined = |color: UiColor| {
+        ElementProps::Text(TextProps {
+            outline: Some(crate::TextOutline { width: 4.0, color }),
+            ..match text(SizeToken::Body, CREAM) {
+                ElementProps::Text(props) => props,
+                _ => unreachable!("a text"),
+            }
+        })
+    };
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, outlined(CREAM)),
+        child(1, outlined(INK)),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                background: Some(CREAM),
+                ..ContainerProps::default()
+            }),
+        ),
+        child(4, outlined(INK)),
+    ]);
+
+    let found: Vec<(ElementId, f32)> = tree
+        .contrast_report()
+        .iter()
+        .map(|issue| (issue.element, issue.minimum))
+        .collect();
+    assert_eq!(found, vec![(ElementId(2), 4.5)]);
+}
