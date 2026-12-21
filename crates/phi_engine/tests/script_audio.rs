@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_audio::{is_sound_active, AudioMixer, Sound, SoundId, SoundIds};
+use phi_audio::{is_sound_active, AudioMixer, BusName, Sound, SoundId, SoundIds};
 use phi_core::{App, Name};
 use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
@@ -215,4 +215,21 @@ fn the_sound_getters_give_a_set_at_once_the_step_data_after_a_fade_and_the_end_o
     for id in 1..=3 {
         assert_eq!(mixer.sound_state(SoundId::new(id)), None, "sound {id}");
     }
+}
+
+#[test]
+fn an_unknown_bus_in_a_javascript_game_gives_an_error_with_the_buses_of_phi_toml() {
+    let app = start("UnknownBus");
+    assert_eq!(script_error(&app), None);
+    let rule = "needs a bus of [audio.buses] in phi.toml, such as music.";
+    let buses = "The buses are effects, music.";
+    assert_eq!(
+        report(&app, "unknown bus"),
+        format!("Error: Audio.bus {rule} It got musik. {buses}")
+    );
+    assert_eq!(
+        report(&app, "unknown play"),
+        format!("Error: Audio.play {rule} It got sfx. {buses}")
+    );
+    assert!(!is_sound_active(&app.world, FIRST));
 }
