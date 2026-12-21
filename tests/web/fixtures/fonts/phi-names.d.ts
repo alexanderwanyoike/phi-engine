@@ -33,7 +33,7 @@ declare module "phi-engine/game" {
     cubeMaps: never;
     fonts:
       | "fonts/Bangers-Regular.ttf"
-      | "fonts/CapFromH-Regular.ttf";
+      | "fonts/Exo2-Regular.ttf";
     audioBuses: never;
   }
 }
