@@ -11,8 +11,7 @@ use crate::volume_change::Target;
 use crate::{AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
-/// getters and the tests read. Only `apply_audio_command` changes it. It has no `Default`, so the
-/// master volume cannot start at 0.
+/// getters and the tests read. It has no `Default`, so the master volume cannot start at 0.
 #[derive(Debug)]
 pub struct AudioMixer {
     volume: f32,
@@ -71,6 +70,8 @@ impl AudioMixer {
         self.sounds.contains_key(&id)
     }
 
+    /// `play`, `set_bus_volume` and `set_bus_muted` need a bus that this check accepts. They do not
+    /// check it again.
     pub(crate) fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
         if self.buses.contains_key(bus) {
             return Ok(());
@@ -81,7 +82,6 @@ impl AudioMixer {
         })
     }
 
-    /// The caller checks the bus with `check_bus`.
     pub(crate) fn play(
         &mut self,
         id: SoundId,
@@ -149,14 +149,12 @@ impl AudioMixer {
         self.volume = volume.get();
     }
 
-    /// The caller checks the bus with `check_bus`.
     pub(crate) fn set_bus_volume(&mut self, bus: &BusName, volume: Volume, seconds: FadeSeconds) {
         if let Some(bus) = self.buses.get_mut(bus) {
             bus.level.fade_to(volume.get(), seconds);
         }
     }
 
-    /// The caller checks the bus with `check_bus`.
     pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) {
         if let Some(bus) = self.buses.get_mut(bus) {
             bus.muted = muted;
