@@ -9,6 +9,8 @@ class TriggerProbe extends Component {
   public destroyOtherOnExit = false;
   /** A pending setParent makes the destroy wait for the tree commands at the end of the step. */
   public deferDestroy = false;
+  /** Destroys the parent of the other entity in place of the other entity. */
+  public destroyParent = false;
 
   private verifyOther(other: Entity): void {
     if (
@@ -41,8 +43,10 @@ class TriggerProbe extends Component {
   }
 
   private destroyOther(other: Entity): void {
-    if (this.deferDestroy) other.setParent(null);
-    other.destroy();
+    const target = this.destroyParent ? other.parent : other;
+    if (!target) throw new Error("The other entity has no parent.");
+    if (this.deferDestroy) target.setParent(null);
+    target.destroy();
   }
 }
 

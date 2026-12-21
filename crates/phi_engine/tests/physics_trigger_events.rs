@@ -272,6 +272,27 @@ fn a_second_sensor_gets_no_enter_for_a_player_whose_destroy_waits() {
 }
 
 #[test]
+fn a_player_whose_parent_is_leaving_gets_no_enter() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnEnter"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    props["destroyParent"] = json!(true);
+    let player = document["entities"][1].take();
+    document["entities"][1] = json!({
+        "name": "Holder",
+        "transform3d": transform(0.0, [1.0; 3]),
+        "children": [player],
+    });
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!player_exists(&app));
+}
+
+#[test]
 fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
     let mut document = scene("static", &[("Player", "player")]);
     document["entities"][0]["scripts"] = json!([{"component":"InvalidLayerSync","props":{}}]);
