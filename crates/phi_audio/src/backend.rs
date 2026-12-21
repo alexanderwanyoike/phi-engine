@@ -27,16 +27,13 @@ pub struct AudioOutput<B: Backend = DefaultBackend> {
     start: OutputStart,
 }
 
-/// What one sync sent to kira. With no device, a play counts when the output keeps it.
+/// What one sync sent to kira. With no device, each play counts.
 #[derive(Debug, Default)]
 pub(crate) struct Synced {
     pub(crate) played: Vec<Handle<Sound>>,
     #[cfg_attr(
         not(test),
-        expect(
-            dead_code,
-            reason = "tests check the changes of a frame with no device"
-        )
+        expect(dead_code, reason = "only the tests read the changes of a frame")
     )]
     pub(crate) changes: Vec<VolumeChange>,
 }
