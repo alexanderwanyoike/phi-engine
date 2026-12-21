@@ -95,3 +95,15 @@ fn a_start_volume_is_finite_and_0_or_more() {
         (&json!(0.0), &json!(2.5))
     );
 }
+
+#[test]
+fn a_bus_takes_only_a_volume() {
+    error(
+        "[audio.buses]\nmusic = { muted = true }\n",
+        "unknown field `muted`, expected `volume`",
+    );
+    error(
+        "[audio]\nbusses = {}\n",
+        "unknown field `busses`, expected `buses`",
+    );
+}
