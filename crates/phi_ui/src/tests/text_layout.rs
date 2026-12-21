@@ -216,7 +216,7 @@ fn bangers_and_the_engine_font_have_18_pixel_capitals_at_1080p() {
 #[test]
 fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scale_2() {
     let long = "The lamps go out one by one, and the warden must light each lamp again before the Glooms reach the gates of the courtyard";
-    let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
+    let mut fonts = UiFonts::with_fonts([(BANGERS_PATH, BANGERS)]).expect("Bangers loads");
     let larger_text = UiViewport {
         text_scale: 2.0,
         ..UiViewport::default()
@@ -232,7 +232,7 @@ fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scal
                 1,
                 ElementProps::Text(TextProps {
                     content: long.to_owned(),
-                    font: Some(FontPath::new(EXO_PATH)),
+                    font: Some(FontPath::new(BANGERS_PATH)),
                     size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xF2EEE6),
                     outline: None,
