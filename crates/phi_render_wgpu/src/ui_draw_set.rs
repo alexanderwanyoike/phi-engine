@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use phi_render::UiFrameDesc;
-use phi_ui::{ElementId, UiGraphic, UiTextArea};
+use phi_ui::{DrawLayer, ElementId, UiGraphic, UiTextArea};
 
 /// The layers that one draw of the interface pass draws, in draw order.
 pub(crate) struct UiDrawSet<'a> {
@@ -23,10 +23,26 @@ pub(crate) struct UiSetLayer<'a> {
 
 impl<'a> UiDrawSet<'a> {
     /// All layers of the interface with all their texts, and the overlay last.
+    #[cfg(test)]
     pub(crate) fn all(ui: &'a UiFrameDesc) -> Self {
+        Self::matching(ui, |_| true)
+    }
+
+    /// The bloom layers, which draw into the scene before bloom.
+    pub(crate) fn bloom_layers(ui: &'a UiFrameDesc) -> Self {
+        Self::matching(ui, |layer| layer.bloom)
+    }
+
+    /// The layers without bloom and the overlay, which draw over the finished picture.
+    pub(crate) fn picture_layers(ui: &'a UiFrameDesc) -> Self {
+        Self::matching(ui, |layer| !layer.bloom)
+    }
+
+    fn matching(ui: &'a UiFrameDesc, draws: impl Fn(&DrawLayer) -> bool) -> Self {
         Self {
             layers: ui
                 .layers()
+                .filter(|(layer, _)| draws(layer))
                 .map(|(layer, buffers)| UiSetLayer {
                     graphics: &layer.graphics,
                     texts: Cow::Borrowed(&layer.texts),

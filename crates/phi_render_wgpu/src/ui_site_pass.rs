@@ -5,6 +5,7 @@ use crate::ui_batch::{UiBatches, UiRunKind};
 use crate::ui_draw_set::UiDrawSet;
 use crate::ui_image_pass::UiImagePass;
 use crate::ui_images::UiImages;
+use crate::ui_pass::RenderTextureColour;
 use crate::ui_screen_uniform::UiScreenUniform;
 use crate::ui_shape_instance::UiShapeInstance;
 use crate::ui_target::UiTarget;
@@ -17,6 +18,7 @@ const FIRST_CAPACITY: usize = 64;
 /// format. It draws a draw set layer by layer: the graphics of a layer, then its text.
 pub(crate) struct UiSitePass {
     pub(crate) format: wgpu::TextureFormat,
+    render_textures: RenderTextureColour,
     pipeline: wgpu::RenderPipeline,
     screen_buf: wgpu::Buffer,
     screen_bg: wgpu::BindGroup,
@@ -30,6 +32,7 @@ impl UiSitePass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
+        render_textures: RenderTextureColour,
         shaders: &EngineShaders,
         images: &UiImages,
         cache: &glyphon::Cache,
@@ -103,6 +106,7 @@ impl UiSitePass {
 
         Self {
             format,
+            render_textures,
             pipeline,
             screen_buf,
             screen_bg,
@@ -170,7 +174,7 @@ impl UiSitePass {
         target: UiTarget<'_>,
         images: &UiImages,
     ) -> Result<(), glyphon::RenderError> {
-        let batch = UiBatches::new(set);
+        let batch = UiBatches::new(set, self.render_textures);
         if batch.is_empty() && !set.has_text() {
             return Ok(());
         }
