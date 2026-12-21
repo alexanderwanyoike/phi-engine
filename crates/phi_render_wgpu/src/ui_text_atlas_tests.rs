@@ -153,6 +153,7 @@ struct LayerText {
     font: Option<&'static str>,
     height: f32,
     corner: (f32, f32),
+    outline: Option<phi_ui::AreaOutline>,
 }
 
 /// A layer with the boxes of its glyphs that are not spaces, in physical pixels.
@@ -225,7 +226,7 @@ fn draw_texts(
                     SIZE_4K.1 as f32,
                 ),
                 color,
-                outline: None,
+                outline: layer_text.outline,
             }],
         });
     }
@@ -313,6 +314,7 @@ fn a_title_at_the_largest_size_at_4k_and_text_scale_2_draws_each_glyph_with_the_
             font: Some(EXO_PATH),
             height: 160.0,
             corner: (0.0, 0.0),
+            outline: None,
         };
         let (layers, pixels, prepared) =
             draw_texts(webgl2_device(), &[title], viewport_4k_text_scale_2());
@@ -354,6 +356,7 @@ fn a_title_with_smaller_glyph_images_covers_the_same_pixels_as_with_glyph_images
         font: Some(EXO_PATH),
         height: 160.0,
         corner: (300.0, 200.0),
+        outline: None,
     };
     let viewport = viewport_4k_text_scale_2();
     let (_, reduced, prepared) = draw_texts(webgl2_device(), &[title()], viewport);
@@ -382,12 +385,14 @@ fn a_layer_whose_glyphs_fill_the_atlas_does_not_stop_the_next_layer_from_drawing
         font: Some(EXO_PATH),
         height: 40.0,
         corner: (0.0, 0.0),
+        outline: None,
     };
     let label = LayerText {
         content: "Ready".to_owned(),
         font: None,
         height: 60.0,
         corner: (0.0, 1400.0),
+        outline: None,
     };
     let (layers, pixels, prepared) =
         draw_texts(webgl2_device(), &[full, label], viewport_4k_text_scale_2());
@@ -417,18 +422,21 @@ fn a_layer_before_a_layer_that_fills_the_atlas_keeps_its_glyphs() {
         font: None,
         height: 60.0,
         corner: (0.0, 1400.0),
+        outline: None,
     };
     let full = LayerText {
         content: ('!'..='~').chain('À'..='ſ').collect(),
         font: Some(EXO_PATH),
         height: 40.0,
         corner: (0.0, 0.0),
+        outline: None,
     };
     let after = LayerText {
         content: "Paused 1234567890".to_owned(),
         font: None,
         height: 60.0,
         corner: (0.0, 1800.0),
+        outline: None,
     };
     let (_, alone, _) = draw_texts(webgl2_device(), &[label()], viewport_4k_text_scale_2());
     let (layers, pixels, _) = draw_texts(
@@ -473,4 +481,41 @@ fn a_title_at_the_largest_size_divides_its_glyph_images_by_the_smallest_whole_nu
         "the line is {line} pixels, and the largest line is {largest_line}"
     );
     assert_eq!(crate::ui_text::raster_divisor(line, largest_line), 3);
+}
+
+/// The count of pixels that are mostly red, so the outline and not the white letters.
+fn outline_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 128 && pixel[1] < 64)
+        .count()
+}
+
+#[test]
+fn an_outlined_title_at_the_largest_size_keeps_its_outline_with_the_limits_of_webgl2() {
+    // 4 UI units at 4K and text scale 2.
+    let outline = phi_ui::AreaOutline {
+        width: 16.0,
+        color: UiColor::hex(0xff0000),
+    };
+    let title = || LayerText {
+        content: "WORLD MAP".to_owned(),
+        font: Some(EXO_PATH),
+        height: 160.0,
+        corner: (120.0, 60.0),
+        outline: Some(outline),
+    };
+    let [reduced, full] = [webgl2_device(), large_texture_device()].map(|device| {
+        let (_, pixels, prepared) = draw_texts(device, &[title()], viewport_4k_text_scale_2());
+        prepared.expect("the title prepares");
+        outline_pixels(&pixels)
+    });
+    assert!(full > 1000, "{full} outline pixels with large textures");
+    let difference = reduced.abs_diff(full) as f32 / full as f32;
+    assert!(
+        difference < 0.1,
+        "{reduced} outline pixels with smaller glyph images and {full} at the size"
+    );
 }
