@@ -6,6 +6,7 @@ import type { AudioService } from '../audio/AudioService';
 import type { PlayingSound } from '../audio/PlayingSound';
 import type { SoundOptions } from '../audio/SoundOptions';
 import type { AudioBusWire, AudioWire } from './AudioWire';
+import { checkSeconds, checkVolume } from './checkAudioValues';
 import { RuntimeAudioBus } from './RuntimeAudioBus';
 import { RuntimePlayingSound } from './RuntimePlayingSound';
 
@@ -80,6 +81,7 @@ export class RuntimeAudio implements AudioService {
   }
 
   set volume(volume: number) {
+    checkVolume('Audio.volume', volume, 0.8);
     this.commands.setAudioVolume(volume);
     this.volumeValue = volume;
   }
@@ -124,6 +126,7 @@ export class RuntimeAudio implements AudioService {
     const bus = options.bus ?? null;
     if (bus !== null && !this.busStates.has(bus)) throw this.unknownBus('Audio.play', bus);
     const fadeInSeconds = options.fadeInSeconds ?? 0;
+    checkSeconds('Audio.play', 'a fade-in time', fadeInSeconds, 1);
     const { commands } = this;
     const id = commands.playSound({
       path: sound,

@@ -3,6 +3,7 @@ import type { PlayingSound } from '../audio/PlayingSound';
 import type { StopOptions } from '../audio/StopOptions';
 import type { AudioCommands } from './AudioCommands';
 import type { PlayingSoundWire } from './AudioWire';
+import { checkSeconds, checkVolume } from './checkAudioValues';
 
 export class RuntimePlayingSound implements PlayingSound {
   #volume: number;
@@ -29,7 +30,8 @@ export class RuntimePlayingSound implements PlayingSound {
   }
 
   set volume(volume: number) {
-    this.fadeTo(volume, { seconds: 0 });
+    checkVolume('PlayingSound.volume', volume, 0.5);
+    this.setVolume(volume, 0);
   }
 
   get playing(): boolean {
@@ -38,16 +40,23 @@ export class RuntimePlayingSound implements PlayingSound {
 
   /** The getter gives the start of the fade until the next step. A sound that ended keeps it. */
   fadeTo(volume: number, options: FadeOptions): void {
-    if (!this.#playing) return;
-    const { seconds } = options;
-    this.commands.setSoundVolume(this.id, volume, seconds);
-    if (seconds === 0) this.#volume = volume;
+    const seconds = (options as FadeOptions | undefined)?.seconds;
+    checkVolume('PlayingSound.fadeTo', volume, 0.5);
+    checkSeconds('PlayingSound.fadeTo', 'a time', seconds, 0.5);
+    this.setVolume(volume, seconds);
   }
 
   stop(options: StopOptions = {}): void {
-    if (!this.#playing) return;
     const fadeSeconds = options.fadeSeconds ?? 0;
+    checkSeconds('PlayingSound.stop', 'a fade time', fadeSeconds, 1);
+    if (!this.#playing) return;
     this.commands.stopSound(this.id, fadeSeconds);
     if (fadeSeconds === 0) this.#playing = false;
+  }
+
+  private setVolume(volume: number, seconds: number): void {
+    if (!this.#playing) return;
+    this.commands.setSoundVolume(this.id, volume, seconds);
+    if (seconds === 0) this.#volume = volume;
   }
 }
