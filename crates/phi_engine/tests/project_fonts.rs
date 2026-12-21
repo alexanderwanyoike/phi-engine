@@ -16,6 +16,8 @@ use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
 use phi_ui::UiViewport;
 
+#[path = "../../phi_render_wgpu/tests/support/image_comparison.rs"]
+mod image_comparison;
 mod level_render;
 
 const WIDTH: u32 = 640;
@@ -27,10 +29,6 @@ const FONTS: [(&str, &str); 2] = [
     ("fonts/Bangers-Regular.ttf", "Bangers-Regular.ttf"),
     ("fonts/Exo2-Regular.ttf", "Exo2-Variable.ttf"),
 ];
-/// The limits of the screenshot tests of phi_render_wgpu, which allow the rounding of other GPUs.
-const MEAN_RGB_LIMIT: f64 = 1.0;
-const LARGE_CHANNEL_DELTA: u8 = 16;
-const CHANGED_PIXEL_FRACTION_LIMIT: f64 = 0.01;
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/web/fixtures/fonts")
@@ -73,32 +71,6 @@ fn start() -> App {
     app
 }
 
-/// The difference from the capture, or `None` when it is in the limits.
-fn difference(actual: &RgbaImage, capture: &RgbaImage) -> Option<String> {
-    if actual.dimensions() != capture.dimensions() {
-        return Some(format!("the capture is {:?}", capture.dimensions()));
-    }
-    let mut rgb_delta = 0u64;
-    let mut changed_pixels = 0u64;
-    for (actual, capture) in actual.pixels().zip(capture.pixels()) {
-        let delta = [0, 1, 2].map(|channel| actual[channel].abs_diff(capture[channel]));
-        rgb_delta += delta.into_iter().map(u64::from).sum::<u64>();
-        if delta.into_iter().any(|value| value > LARGE_CHANNEL_DELTA) {
-            changed_pixels += 1;
-        }
-    }
-    let pixel_count = f64::from(WIDTH * HEIGHT);
-    let mean_delta = rgb_delta as f64 / (pixel_count * 3.0);
-    let changed_fraction = changed_pixels as f64 / pixel_count;
-    (mean_delta > MEAN_RGB_LIMIT || changed_fraction > CHANGED_PIXEL_FRACTION_LIMIT).then(|| {
-        format!(
-            "mean RGB delta {mean_delta:.2} (limit {MEAN_RGB_LIMIT:.2}); pixels with a channel delta above {LARGE_CHANNEL_DELTA}: {:.2}% (limit {:.2}%)",
-            changed_fraction * 100.0,
-            CHANGED_PIXEL_FRACTION_LIMIT * 100.0,
-        )
-    })
-}
-
 #[test]
 fn each_level_draws_the_project_fonts_of_its_capture() {
     let mut app = start();
@@ -116,8 +88,11 @@ fn each_level_draws_the_project_fonts_of_its_capture() {
         }
         let path = fixture().join("captures").join(&file);
         match image::open(&path) {
-            Ok(capture) => failures.extend(
-                difference(&actual, &capture.into_rgba8()).map(|error| format!("{file}: {error}")),
+            Ok(capture) => image_comparison::compare_images(
+                &file,
+                &actual,
+                &capture.into_rgba8(),
+                &mut failures,
             ),
             Err(error) => failures.push(format!("{}: {error}", path.display())),
         }
