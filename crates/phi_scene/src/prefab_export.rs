@@ -5,8 +5,8 @@ use thiserror::Error;
 use crate::prefab_document::upgrade_prefab_root;
 use crate::scene_upgrade::SCENE_VERSION;
 use crate::{
-    ancestors, descendants, parse_prefab_json, Animator, AnimatorMarkers, MarkerFile,
-    PrefabInstance, ProjectPath, SceneError, SceneJsonError, SceneNode,
+    ancestors, descendants, parse_prefab_json, Animator, AnimatorMarkers, JsonFileError,
+    MarkerFile, PrefabInstance, ProjectPath, SceneError, SceneNode,
 };
 
 /// Gives the root entity of instance `id` of the prefab at `path`.
@@ -37,7 +37,7 @@ pub enum PrefabExportError {
     Parse {
         path: String,
         #[source]
-        source: SceneJsonError,
+        source: JsonFileError,
     },
     #[error("{path} changed after load: {node} is not model {model}. Load the scene again.")]
     Changed {

@@ -1,0 +1,48 @@
+use serde::de::DeserializeOwned;
+use thiserror::Error;
+
+use crate::unique_keys_json::duplicate_key;
+
+/// A JSON file error with its original parser error and the field path, when known.
+#[derive(Debug, Error)]
+#[error("{location}{source}")]
+pub struct JsonFileError {
+    location: String,
+    #[source]
+    source: serde_json::Error,
+}
+
+/// Reads one JSON file of the project, such as a scene, a prefab or an effect. It refuses a key
+/// that an object has two times, and an error gives the JSON path of the field and the line.
+///
+/// # Errors
+///
+/// Returns the original JSON parser error as the source, with the path of the field.
+pub fn parse_json_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonFileError> {
+    // A typed parse can read a `Value`, which keeps only the last of two equal keys, so the
+    // whole file is checked first. Its error has the path and the line of the file.
+    if let Some(source) = duplicate_key(bytes) {
+        return Err(JsonFileError {
+            location: String::new(),
+            source,
+        });
+    }
+    let mut parser = serde_json::Deserializer::from_slice(bytes);
+    let value = serde_path_to_error::deserialize(&mut parser).map_err(|error| {
+        let path = error.path();
+        let location = if path.iter().next().is_some() {
+            format!("{path}: ")
+        } else {
+            String::new()
+        };
+        JsonFileError {
+            location,
+            source: error.into_inner(),
+        }
+    })?;
+    parser.end().map_err(|source| JsonFileError {
+        location: String::new(),
+        source,
+    })?;
+    Ok(value)
+}
