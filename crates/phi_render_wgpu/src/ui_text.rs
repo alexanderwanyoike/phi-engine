@@ -336,15 +336,9 @@ impl UiText {
 /// large title fit next to the other texts of the frame.
 pub(crate) const LINES_ACROSS_THE_ATLAS: f32 = 4.0;
 
-/// The smallest power of two that divides the line height to at most the largest line. A
-/// power of two keeps each glyph pixel a whole square of screen pixels, because glyphon
-/// samples the atlas with the nearest filter.
+/// The smallest whole number that divides the line height to at most the largest line.
 pub(crate) fn raster_divisor(line_height: f32, largest_line: f32) -> u32 {
-    let mut divisor = 1;
-    while line_height / divisor as f32 > largest_line {
-        divisor *= 2;
-    }
-    divisor
+    (line_height / largest_line).ceil().max(1.0) as u32
 }
 
 fn reduced_resolution((width, height): (u32, u32), divisor: u32) -> Resolution {
