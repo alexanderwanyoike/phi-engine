@@ -3,8 +3,8 @@ use std::time::Duration;
 use phi_asset::{AssetPath, AssetServer, Handle, MemoryReader};
 use phi_audio::{
     apply_audio_command, is_sound_active, AudioCommand, AudioError, AudioMixer, AudioPlugin,
-    AudioSettings, BusName, FadeSeconds, PlaySound, PlaySoundArgs, SetBusArgs, Sound, SoundId,
-    SoundState, Volume,
+    AudioSettings, BusName, FadeSeconds, PlaySoundArgs, SetBusArgs, Sound, SoundId, SoundState,
+    Volume,
 };
 use phi_core::{App, PauseReason, Time};
 
@@ -44,12 +44,15 @@ fn app(settings: AudioSettings) -> (App, Handle<Sound>) {
 }
 
 fn play(app: &mut App, id: SoundId, sound: Handle<Sound>) {
-    app.world.send_event(PlaySound {
+    let command = AudioCommand::Play(PlaySoundArgs {
         id,
         sound,
-        volume: 0.8,
+        bus: None,
+        volume: Volume::new(0.8).unwrap(),
         looped: false,
+        fade_in: FadeSeconds::ZERO,
     });
+    apply_audio_command(&mut app.world, command).unwrap();
 }
 
 fn state(app: &App, id: SoundId) -> Option<SoundState> {

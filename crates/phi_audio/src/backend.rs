@@ -388,7 +388,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     use crate::test_files::warning_paths;
     use crate::test_files::{load, wav, wav_samples};
-    use crate::{is_sound_active, AudioPlugin, AudioStats, PlaySound, StopSound};
+    use crate::test_files::{play, stop};
+    use crate::{is_sound_active, AudioPlugin, AudioStats};
 
     #[test]
     fn before_the_gesture_one_shots_are_dropped_and_loops_wait() {
@@ -414,12 +415,7 @@ mod tests {
         let repeated = SoundId::new(2);
         let cancelled = SoundId::new(3);
         for (id, looped) in [(once, false), (repeated, true), (cancelled, true)] {
-            app.world.send_event(PlaySound {
-                id,
-                sound,
-                volume: 1.0,
-                looped,
-            });
+            play(&mut app.world, id, sound, looped);
         }
         app.tick(0.016);
         assert_eq!(
@@ -434,7 +430,7 @@ mod tests {
             .unwrap()
             .is_playing(repeated));
 
-        app.world.send_event(StopSound { id: cancelled });
+        stop(&mut app.world, cancelled);
         app.tick(0.016);
         app.world
             .get_resource_mut::<AudioOutput>()

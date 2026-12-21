@@ -66,8 +66,8 @@ mod tests {
     use phi_core::App;
 
     use super::*;
-    use crate::test_files::warning_paths;
-    use crate::{AudioPlugin, PlaySound, SoundId};
+    use crate::test_files::{play, warning_paths};
+    use crate::{AudioPlugin, SoundId};
 
     #[test]
     fn a_load_error_logs_one_warning_for_each_path() {
@@ -84,12 +84,7 @@ mod tests {
 
         let warnings = warning_paths(|| {
             for id in 1..=3 {
-                app.world.send_event(PlaySound {
-                    id: SoundId::new(id),
-                    sound,
-                    volume: 1.0,
-                    looped: true,
-                });
+                play(&mut app.world, SoundId::new(id), sound, true);
                 app.tick(1.0 / 60.0);
             }
         });
