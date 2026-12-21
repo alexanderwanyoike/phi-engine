@@ -58,8 +58,7 @@ fn glow(app: &App) -> (bool, f32) {
         panic!("the root is a layer");
     };
     let text = tree.children(layer)[0];
-    let Some(ElementProps::Text(text_props)) = tree.get(text).map(|element| &element.props)
-    else {
+    let Some(ElementProps::Text(text_props)) = tree.get(text).map(|element| &element.props) else {
         panic!("the child is a text");
     };
     (layer_props.bloom, text_props.emissive)
