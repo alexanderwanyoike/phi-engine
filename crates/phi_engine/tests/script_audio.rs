@@ -62,6 +62,8 @@ fn a_loop_at_0_8_on_a_music_bus_at_half_gives_0_4() {
     let app = start("MusicAtHalf");
     assert_eq!(script_error(&app), None);
     let mixer = app.world.get_resource::<AudioMixer>().unwrap();
-    let volume = mixer.output_volume(FIRST).expect("the loop is in the mixer");
+    let volume = mixer
+        .output_volume(FIRST)
+        .expect("the loop is in the mixer");
     assert!((volume - 0.4).abs() < 1e-6, "{volume}");
 }
