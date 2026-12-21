@@ -27,12 +27,12 @@ pub fn write_project_files(
     for (path, bytes) in &project.fonts {
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
-    // A font in the assets folder is also an asset, and the font loop wrote it.
-    for path in project
-        .assets
-        .iter()
-        .filter(|path| !project.fonts.contains_key(*path))
-    {
+    // A scene, prefab or font in the assets folder is also an asset, and its own loop wrote it.
+    for path in project.assets.iter().filter(|path| {
+        !project.scenes.contains_key(*path)
+            && !project.prefabs.contains_key(*path)
+            && !project.fonts.contains_key(*path)
+    }) {
         let bytes = project.read_asset(project_dir, path)?;
         out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
     }
