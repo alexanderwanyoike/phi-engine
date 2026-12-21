@@ -33,13 +33,19 @@ fonttools varLib.instancer Exo2-Variable.ttf wght=700 --update-name-table -o fon
 - Phi reads `phi.toml` and the font files when the game starts. Restart the game after you add a font. A missing file stops the game, and the error gives its path.
 - Phi never uses the fonts of the computer, so the text is the same on each system and in the browser.
 
+If the selected face does not have a letter, the letter comes from Hanken Grotesk first. Then it comes from the face that is nearest in weight, width and style, and for equal faces from the first in the order of `phi.toml`. So a letter that the font does not have still shows if Hanken Grotesk or another project font has it.
+
 Run `phi types` after you change the list. `phi-names.d.ts` then has the paths of your fonts, and TypeScript knows them as the type `FontPath`. A misspelt path is a TypeScript error.
 
 ## Select a font
 
 The `font` option of a `Text` selects a font file of `[ui] fonts`. `null` selects the engine font, Hanken Grotesk. `Theme.font` is the default font of new texts, button labels and controls.
 
-Neon Survivors sets `Theme.font` one time, in `scripts/index.ts`, before Phi starts the components:
+Neon Survivors keeps the paths of its fonts in one file:
+
+<<< ../../examples/neon_survivors/scripts/hudFonts.ts
+
+It sets `Theme.font` one time, in `scripts/index.ts`, before Phi starts the components:
 
 <<< ../../examples/neon_survivors/scripts/index.ts
 
@@ -59,10 +65,7 @@ The `outline` of a `Text` is a line around each letter, with a `width` in UI uni
 
 The score of Neon Survivors is white with a thin magenta outline:
 
-```ts
-const SCORE_OUTLINE = { width: 2, color: Color.NEON_MAGENTA };
-this.scoreText = new Text('', { size: 32, color: Color.White, outline: SCORE_OUTLINE });
-```
+<<< ../../examples/neon_survivors/scripts/PlayerHud.ts#score
 
 A wide outline on small letters covers the letters. Make the outline about one tenth of the size or less, and look at the game at the smallest window size.
 
@@ -80,9 +83,9 @@ This is the title of Lampwarden. The title has its own bloom layer, and the menu
 
 <<< ../../examples/lampwarden/scripts/TitleMenu.ts
 
-- The scene must have bloom. In Lampwarden, the `post_process` of `scenes/title.scn` has `bloom_enabled` and a `bloom_threshold` of 1. Only a colour above the threshold glows, so the title uses an `emissive` of 2.
+- The scene must have bloom. In Lampwarden, the `post_process` of `scenes/title.scn` has `bloom_enabled` and a `bloom_threshold` of 1. Only a colour above the threshold glows, so the title uses an `emissive` of 1.4. A larger value also makes the outline glow, and then the dark edge of the letters does not show.
 - A bloom layer draws under all layers without bloom. A panel of a layer without bloom covers the glowing text, so put glowing text in its own layer.
-- The tone map and the colour grade of the scene also change the colours of a bloom layer.
+- The tone map and the colour grade of the scene also change the colours of a bloom layer. FXAA makes the edges of its text a little softer.
 - `emissive` has no effect in a layer without bloom. It is 1 by default.
 - The Basic render level has no bloom. It draws a bloom layer as a normal layer and ignores `emissive`, so the text has its own colour.
 
