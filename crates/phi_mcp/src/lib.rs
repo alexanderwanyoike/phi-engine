@@ -194,6 +194,29 @@ mod tests {
     }
 
     #[test]
+    fn a_line_with_a_key_two_times_gets_the_codes_of_the_rpc_port_and_the_path() {
+        let params = read_message(
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"a","name":"b"}}"#,
+        )
+        .expect_err("a key two times in params is an error");
+        assert_eq!(params["id"], 4);
+        assert_eq!(params["error"]["code"], -32602);
+        let message = params["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(r#"params.name: the object has the key "name" two times"#),
+            "{message}"
+        );
+        let request = read_message(r#"{"jsonrpc":"2.0","id":4,"id":5,"method":"tools/list"}"#)
+            .expect_err("a key two times in the request is an error");
+        assert_eq!(request["error"]["code"], -32600);
+        let message = request["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(r#"id: the object has the key "id" two times"#),
+            "{message}"
+        );
+    }
+
+    #[test]
     fn an_unknown_step_argument_does_not_advance_the_game() {
         let mut app = App::new();
         let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
