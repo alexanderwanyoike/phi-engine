@@ -25,6 +25,7 @@ export interface HookedState extends GameState {
     hardware_available: boolean;
     total_played: number;
     last_sound: string | null;
+    last_sound_seconds: number | null;
   };
 }
 
