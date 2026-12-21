@@ -301,6 +301,8 @@ impl UiText {
             }
             _ => return Ok(()),
         }
+        // Each renderer is one draw, so a reduced text covers the normal texts of its layer
+        // where they overlap, whatever their order in the layer.
         for part in self.reduced.iter().filter(|part| part.layer == layer) {
             let viewport = self
                 .reduced_viewports
