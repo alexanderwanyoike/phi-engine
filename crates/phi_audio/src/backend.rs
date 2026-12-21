@@ -33,7 +33,10 @@ pub(crate) struct Synced {
     pub(crate) played: Vec<Handle<Sound>>,
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "tests check the changes of a frame with no device")
+        expect(
+            dead_code,
+            reason = "tests check the changes of a frame with no device"
+        )
     )]
     pub(crate) changes: Vec<VolumeChange>,
 }
@@ -632,6 +635,29 @@ mod tests {
         let synced = frame(&mut output, &mut mixer, &server, 1.0);
         assert_eq!(synced.played, [sound]);
         assert_eq!(synced.changes, []);
+    }
+
+    #[test]
+    fn with_no_device_the_output_gives_the_volume_changes_and_forgets_ended_sounds() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::<CaptureBackend>::new(None, OutputStart::Started);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        let id = SoundId::new(1);
+        mixer.play(id, sound, music(), full(), false, crate::FadeSeconds::ZERO);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        mixer.stop(id, crate::FadeSeconds::ZERO);
+        mixer.set_bus_volume(
+            &music().unwrap(),
+            crate::Volume::new(0.5).unwrap(),
+            crate::FadeSeconds::ZERO,
+        );
+
+        let synced = frame(&mut output, &mut mixer, &server, 1.0);
+        assert_eq!(synced.changes.len(), 1, "{:?}", synced.changes);
+        assert_eq!(synced.changes[0].target, Target::Bus(music().unwrap()));
+        assert!(!output.sent.contains(&Target::Sound(id)));
     }
 
     #[test]

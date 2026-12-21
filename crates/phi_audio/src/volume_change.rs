@@ -44,6 +44,11 @@ impl SentVolumes {
         changes
     }
 
+    #[cfg(test)]
+    pub(crate) fn contains(&self, target: &Target) -> bool {
+        self.0.contains_key(target)
+    }
+
     /// A sound that starts plays at its current volume, so it needs no change.
     pub(crate) fn insert(&mut self, target: Target, volume: f32) {
         self.0.insert(target, decibels(volume));
