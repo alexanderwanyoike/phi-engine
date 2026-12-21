@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use kira::backend::Backend;
 use kira::sound::PlaybackState;
-use kira::track::{MainTrackBuilder, TrackBuilder, TrackHandle};
+use kira::track::{TrackBuilder, TrackHandle};
 use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, PlaySoundError, Tween};
 use phi_asset::{AssetServer, Handle};
 use thiserror::Error;
@@ -356,7 +356,6 @@ where
     B::Settings: Default,
 {
     AudioManagerSettings {
-        main_track_builder: MainTrackBuilder::new().sound_capacity(SOUND_CAPACITY),
         backend_settings,
         ..AudioManagerSettings::default()
     }
