@@ -146,8 +146,11 @@ fn template_text(template: &str, file: &str) -> Result<String, NewProjectError> 
 }
 
 fn read_package_json(template: &str) -> Result<Value, NewProjectError> {
-    let text = template_text(template, "package.json")?;
-    serde_json::from_str(&text)
+    parse_package_json(template, &template_text(template, "package.json")?)
+}
+
+fn parse_package_json(template: &str, text: &str) -> Result<Value, NewProjectError> {
+    serde_json::from_str(text)
         .map_err(|err| invalid_template(template, format!("package.json: {err}")))
 }
 
