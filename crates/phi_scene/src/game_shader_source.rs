@@ -33,11 +33,7 @@ impl GameShaderSource {
             #[cfg(not(target_arch = "wasm32"))]
             source: source.to_owned(),
             #[cfg(target_arch = "wasm32")]
-            variants: serde_json::from_slice(bytes).map_err(|cause| AssetError::Parse {
-                path: path.to_string(),
-                kind: AssetKind::Shader,
-                cause: cause.to_string(),
-            })?,
+            variants: read_variants(path, bytes)?,
         })
     }
 
@@ -53,5 +49,35 @@ impl GameShaderSource {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn source(&self) -> &str {
         &self.source
+    }
+}
+
+/// The browser variants of a shader, by name, which the web build writes as one JSON file.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn read_variants(
+    path: &AssetPath,
+    bytes: &[u8],
+) -> Result<std::collections::BTreeMap<String, serde_json::Value>, AssetError> {
+    crate::parse_json_file(bytes).map_err(|cause| AssetError::Parse {
+        path: path.to_string(),
+        kind: AssetKind::Shader,
+        cause: cause.to_string(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_variants_file_refuses_a_key_two_times_with_its_json_path() {
+        let path = AssetPath::new("assets/shaders/stone.wesl").unwrap();
+        let error = read_variants(&path, b"{\"full\": {},\n \"full\": {}}")
+            .expect_err("a key two times is an error")
+            .to_string();
+        assert!(
+            error.contains("full: the object has the key \"full\" two times at line 2"),
+            "{error}"
+        );
     }
 }

@@ -18,7 +18,7 @@ A component makes its HUD from the elements in `phi-engine/ui`. This is the HUD 
 
 - A `Layer` is the root of a tree of elements. Its `anchor` is the point of the screen where it stays. Layers stay 32 UI units from the edges of the screen.
 - A `Column` puts its elements one below the other. A `Row` puts them side by side. `padding`, `gap` and `align` set the space and the alignment. `background` gives the panel a colour.
-- A `Text` has a size token: `body`, `heading` or `title`. There are no smaller sizes, so all text is easy to read.
+- A `Text` has a size token: `body`, `heading` or `title`, or a letter height from 18 to 160 UI units. There are no smaller sizes, so all text is easy to read. The night is in the Bangers font of the game. See [Use your own fonts](./fonts) for font files, outlines and glowing text.
 - A `Bar` shows a value from 0 to 1, such as the oil. `fill` is the colour of the full part.
 - An `Icon` is a simple shape: `circle`, `square`, `diamond`, `triangle` or `check`.
 - `Theme` gives the default colours and sizes, such as `Theme.panel` and `Theme.barFill`.

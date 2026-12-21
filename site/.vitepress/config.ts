@@ -10,6 +10,7 @@ const sdkSidebar = [
 const guideSidebar = [
   { text: 'Run and change a game', link: '/guide' },
   { text: 'Show a HUD', link: '/guide/hud' },
+  { text: 'Use your own fonts', link: '/guide/fonts' },
   { text: 'Add a pause menu', link: '/guide/pause-menu' },
   { text: 'Make a menu scene', link: '/guide/menu-scene' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },

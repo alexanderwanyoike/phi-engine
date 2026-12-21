@@ -7,6 +7,9 @@ scripts_entry = "scripts/index.ts"
 width = 1280
 height = 720
 
+[ui]
+fonts = ["fonts/Exo2-Regular.ttf", "fonts/Exo2-Bold.ttf"]
+
 [render]
 view_layers = ["minimap"]
 

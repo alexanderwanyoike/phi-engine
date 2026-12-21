@@ -59,6 +59,8 @@ mod image_path;
 mod image_sampler;
 mod imported_model_node;
 mod interpolation;
+mod json_file;
+mod json_path;
 mod keyframes;
 mod layer_names;
 mod marker_check;
@@ -212,6 +214,7 @@ pub use image_loader::ImageLoader;
 pub use image_path::ImagePath;
 pub use image_sampler::{ImageSampler, ImageSampling, ImageWrap};
 pub use interpolation::Interpolation;
+pub use json_file::{parse_json_file, JsonFileError};
 pub use keyframes::Keyframes;
 pub use layer_names::{LayerNames, LayerNamesError};
 pub use marker_event::{MarkerEvent, MarkerEvents};
@@ -279,7 +282,7 @@ pub use scene_document::{
     ScenePrepareError,
 };
 pub use scene_file::{check_scene_file, SceneFileError};
-pub use scene_json::{parse_prefab_json, parse_scene_json, SceneJsonError};
+pub use scene_json::{parse_prefab_json, parse_scene_json};
 pub use scene_library::{SceneLibrary, SceneLibraryError};
 pub use scene_load_error::SceneLoadError;
 pub use scene_node::SceneNode;

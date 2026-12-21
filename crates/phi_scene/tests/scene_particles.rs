@@ -396,3 +396,15 @@ fn a_bad_patch_in_a_prefab_file_gives_one_path() {
         "{error}"
     );
 }
+
+#[test]
+fn prefab_props_quote_a_key_with_a_dot_in_the_path_of_an_error() {
+    let error = export_prefab_instance(json!({ "Particles": {
+        "emitters": { "spark.trail": { "rate": "fast" } }
+    } }))
+    .unwrap_err();
+    assert!(
+        error.contains(r#".emitters["spark.trail"].rate: invalid type"#),
+        "{error}"
+    );
+}

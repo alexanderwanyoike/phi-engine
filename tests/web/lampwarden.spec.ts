@@ -81,7 +81,11 @@ test('a font in phi.toml gives the missing-file error with its path', async ({ p
   const error = await page.evaluate(async () => {
     const { phi } = window;
     const files = await phi.lampwarden();
-    const manifest = `${files.manifest}\n[ui]\nfonts = ["fonts/Extra.ttf"]\n`;
+    // Lampwarden has a [ui] table with its own font, and TOML refuses a second [ui] table.
+    const manifest = files.manifest.replace('fonts = [', 'fonts = ["fonts/Extra.ttf", ');
+    if (manifest === files.manifest) {
+      throw new Error('phi.toml of Lampwarden has no fonts list');
+    }
     try {
       await phi.start(phi.canvas, { ...files, manifest }, { onError: () => {} });
       return null;

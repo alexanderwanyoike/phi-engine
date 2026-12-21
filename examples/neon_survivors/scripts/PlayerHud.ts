@@ -1,6 +1,7 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Bar, Column, type ContainerOptions, Image, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { LevelUpCallout } from './LevelUpCallout';
 import { PlayerController } from './PlayerController';
 
 const HEALTHY = new Color(0.18, 0.88, 0.65);
@@ -12,7 +13,21 @@ const LOW_HEALTH_SHARE = 0.35;
 /** A row of a bar or icons with its label. */
 const LINE: ContainerOptions = { align: 'center', gap: 12 };
 
-/** Shows the health, the level, the dash and the score of the player on its entity. */
+// #region score
+/** The score is white with a thin neon outline, so it shows clearly over the panel. */
+function scoreText(): Text {
+  return new Text('', {
+    size: 32,
+    color: Color.White,
+    outline: { width: 2, color: Color.NEON_MAGENTA },
+  });
+}
+// #endregion score
+
+/**
+ * Shows the health, the level, the dash and the score of the player on its entity, and a callout
+ * after each level up.
+ */
 export class PlayerHud extends Component {
   private player!: PlayerController;
 
@@ -28,6 +43,10 @@ export class PlayerHud extends Component {
 
   private scoreText!: Text;
 
+  private readonly levelUp = new LevelUpCallout();
+
+  private shownLevel = 0;
+
   override onStart(): void {
     const player = this.getComponent(PlayerController);
     if (!player) {
@@ -40,7 +59,7 @@ export class PlayerHud extends Component {
     this.experience = new Bar({ width: 200, fill: EXPERIENCE });
     this.levelText = new Text('');
     this.dash = new Bar({ width: 200, fill: DASH });
-    this.scoreText = new Text('', { size: 'heading' });
+    this.scoreText = scoreText();
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
@@ -61,11 +80,14 @@ export class PlayerHud extends Component {
         ]),
       ]),
     );
+    this.ui.add(this.levelUp.layer);
+    this.shownLevel = this.player.level;
     this.show();
   }
 
-  override onUpdate(): void {
+  override onUpdate(dt: number): void {
     this.show();
+    this.levelUp.update(dt);
   }
 
   private show(): void {
@@ -78,5 +100,9 @@ export class PlayerHud extends Component {
     this.levelText.text = `Level ${level}`;
     this.dash.value = dashCharge;
     this.scoreText.text = `Score ${score}`;
+    if (level > this.shownLevel) {
+      this.levelUp.show(level);
+    }
+    this.shownLevel = level;
   }
 }

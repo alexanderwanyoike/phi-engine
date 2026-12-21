@@ -1,13 +1,14 @@
 //! Each scene and screen of Lampwarden fits the screen and has enough contrast at each window
 //! size and text scale.
 
-use phi_engine::ui::{UiLayout, UiTree};
+use phi_engine::ui::{FontPath, UiLayout, UiTree};
 use phi_input::KeyCode;
 use phi_script::QuitControl;
 use phi_ui::UiViewport;
 
 use crate::game::{Device, Game, FRAME};
 use crate::project::set_property;
+use crate::support::styled_text;
 
 const SIZES: [(u32, u32); 3] = [(1280, 720), (1920, 1080), (2560, 1440)];
 const TEXT_SCALES: [f32; 2] = [1.0, 2.0];
@@ -29,6 +30,19 @@ fn check_each_size(game: &mut Game, screen: &str) {
             assert_eq!(tree.contrast_report(), [], "{at}");
         }
     }
+}
+
+#[test]
+fn the_title_is_in_the_project_font_with_an_outline_in_a_bloom_layer() {
+    let game = Game::from_title();
+    let (title, layer) = styled_text(&game.app, "Lampwarden").expect("the title text");
+    assert_eq!(
+        title.font,
+        Some(FontPath::new("fonts/Bangers-Regular.ttf")),
+        "{title:?}"
+    );
+    assert!(title.outline.is_some(), "{title:?}");
+    assert!(layer.bloom, "{layer:?}");
 }
 
 #[test]
