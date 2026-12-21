@@ -20,6 +20,7 @@ pub struct TextProps {
 impl TextProps {
     /// Gives the reason why the values do not make a text.
     pub(crate) fn check(&self) -> Result<(), &'static str> {
+        self.size.check()?;
         self.outline.as_ref().map_or(Ok(()), TextOutline::check)
     }
 }

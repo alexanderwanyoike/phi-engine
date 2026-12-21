@@ -68,5 +68,8 @@ declare module "phi-engine/game" {
     cubeMaps:
       | "assets/sky/storm-diffuse.ktx2"
       | "assets/sky/storm-specular.ktx2";
+    fonts:
+      | "fonts/Bangers-Regular.ttf"
+      | "fonts/Exo2-Regular.ttf";
   }
 }

@@ -6,9 +6,9 @@ use glyphon::{
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
+use crate::ui_draw_set::UiDrawSet;
 use crate::ui_outline_glyphs::{IdsUsed, OutlineGlyphs};
 use crate::ui_text_error::UiTextError;
-use phi_render::UiFrameDesc;
 
 struct PreparedText {
     size: (u32, u32),
@@ -17,16 +17,16 @@ struct PreparedText {
 }
 
 impl PreparedText {
-    fn matches(&mut self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
-        if self.size != size || self.layers.len() != ui.layers().count() {
+    fn matches(&mut self, set: &UiDrawSet<'_>, size: (u32, u32)) -> bool {
+        if self.size != size || self.layers.len() != set.layers.len() {
             return false;
         }
-        for (old, (layer, texts)) in self.layers.iter_mut().zip(ui.layers()) {
+        for (old, layer) in self.layers.iter_mut().zip(&set.layers) {
             if old.len() != layer.texts.len() {
                 return false;
             }
-            for ((area, buffer), current) in old.iter_mut().zip(&layer.texts) {
-                let Some(next) = texts.get(&current.element) else {
+            for ((area, buffer), current) in old.iter_mut().zip(layer.texts.iter()) {
+                let Some(next) = layer.buffers.get(&current.element) else {
                     return false;
                 };
                 if area != current {
@@ -101,15 +101,15 @@ impl UiText {
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        cache: &Cache,
         output_format: wgpu::TextureFormat,
     ) -> Self {
-        let cache = Cache::new(device);
-        let mut atlas = TextAtlas::new(device, queue, &cache, output_format);
+        let mut atlas = TextAtlas::new(device, queue, cache, output_format);
         // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
         let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
-            viewport: Viewport::new(device, &cache),
-            cache,
+            viewport: Viewport::new(device, cache),
+            cache: cache.clone(),
             format: output_format,
             atlas,
             outlines: OutlineGlyphs::new(),
@@ -141,19 +141,20 @@ impl UiText {
         }
     }
 
-    /// The outline glyphs of each text area of each layer, in the order of the draw list. A
-    /// layer whose glyphs need more ids than are free gives `IdsUsed`.
+    /// The outline glyphs of each text area of each layer of the set, in draw order. A layer
+    /// whose glyphs need more ids than are free gives `IdsUsed`.
     fn outline_glyphs(
         &mut self,
-        ui: &UiFrameDesc,
+        set: &UiDrawSet<'_>,
         fonts: &mut UiFonts,
     ) -> Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>> {
-        ui.layers()
-            .map(|(layer, texts)| {
+        set.layers
+            .iter()
+            .map(|layer| {
                 layer
                     .texts
                     .iter()
-                    .map(|area| match texts.get(&area.element) {
+                    .map(|area| match layer.buffers.get(&area.element) {
                         Some(buffer) => self.outlines.area(fonts.system_mut(), buffer, area),
                         None => Ok(Vec::new()),
                     })
@@ -162,15 +163,15 @@ impl UiText {
             .collect()
     }
 
-    /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
-    /// atlas, or whose outline glyphs need more ids than a new atlas has, draws no text, and the
-    /// other layers still draw. A text area that has no shaped
+    /// Shapes and uploads the glyphs of each layer of the set. A layer whose glyphs do not fit in
+    /// the atlas, or whose outline glyphs need more ids than a new atlas has, draws no text, and
+    /// the other layers still draw. A text area that has no shaped
     /// text in the frame does not draw, and the other text areas still draw.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        ui: &UiFrameDesc,
+        set: &UiDrawSet<'_>,
         fonts: &mut UiFonts,
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
@@ -178,20 +179,20 @@ impl UiText {
         if self
             .previous
             .as_mut()
-            .is_some_and(|last| last.matches(ui, size))
+            .is_some_and(|last| last.matches(set, size))
         {
             return Ok(());
         }
         self.invalidate();
         self.needs_trim = true;
-        let mut outline_glyphs = self.outline_glyphs(ui, fonts);
+        let mut outline_glyphs = self.outline_glyphs(set, fonts);
         if outline_glyphs.iter().any(Result::is_err) {
             self.start_atlas(device, queue);
-            outline_glyphs = self.outline_glyphs(ui, fonts);
+            outline_glyphs = self.outline_glyphs(set, fonts);
         }
-        let mut layers = Vec::with_capacity(ui.layers().count());
+        let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
-        while self.renderers.len() < ui.layers().count() {
+        while self.renderers.len() < set.layers.len() {
             self.renderers
                 .push(new_text_renderer(&mut self.atlas, device));
         }
@@ -203,8 +204,11 @@ impl UiText {
         };
         let mut result = Ok(());
         let outlines = &self.outlines;
-        for (((layer, texts), renderer), layer_outlines) in
-            ui.layers().zip(&mut self.renderers).zip(&outline_glyphs)
+        for ((layer, renderer), layer_outlines) in set
+            .layers
+            .iter()
+            .zip(&mut self.renderers)
+            .zip(&outline_glyphs)
         {
             let Ok(layer_outlines) = layer_outlines else {
                 self.ready.push(false);
@@ -214,7 +218,7 @@ impl UiText {
             let mut areas = Vec::with_capacity(layer.texts.len());
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for (text, custom_glyphs) in layer.texts.iter().zip(layer_outlines) {
-                match texts.get(&text.element) {
+                match layer.buffers.get(&text.element) {
                     Some(buffer) => {
                         inputs.push((*text, Arc::clone(buffer)));
                         areas.push(TextArea {
@@ -304,6 +308,7 @@ pub(crate) fn glyph_color(color: UiColor) -> Color {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use phi_render::UiFrameDesc;
     use phi_ui::{DrawLayer, ElementId};
 
     #[test]
@@ -312,7 +317,12 @@ mod tests {
         let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
         assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
 
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         assert_eq!(live_pipelines(), 1, "warm-up creates the text pipeline");
 
         let mut ui = UiFrameDesc::default();
@@ -320,12 +330,19 @@ mod tests {
             .map(|index| DrawLayer {
                 layer: ElementId(index as u32),
                 order: index,
+                bloom: false,
                 graphics: Vec::new(),
                 texts: Vec::new(),
             })
             .collect();
-        text.prepare(&device, &queue, &ui, &mut UiFonts::new(), (160, 100))
-            .expect("text preparation");
+        text.prepare(
+            &device,
+            &queue,
+            &UiDrawSet::all(&ui),
+            &mut UiFonts::new(),
+            (160, 100),
+        )
+        .expect("text preparation");
         assert_eq!(
             text.renderers.len(),
             3,
@@ -347,13 +364,133 @@ mod tests {
         (device, queue)
     }
 
+    /// A device with the limits of WebGL2 in wgpu, with textures of at most 2048 pixels.
+    fn webgl2_device() -> (wgpu::Device, wgpu::Queue) {
+        let adapter =
+            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+        let limits = wgpu::Limits::downlevel_webgl2_defaults();
+        assert_eq!(limits.max_texture_dimension_2d, 2048);
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("text_webgl2_limits_test"),
+            required_limits: limits,
+            ..wgpu::DeviceDescriptor::default()
+        }))
+        .expect("a device with the WebGL2 limits")
+    }
+
+    #[test]
+    fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
+        use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = webgl2_device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        let size = (3840, 2160);
+        let viewport = UiViewport {
+            text_scale: 2.0,
+            ..UiViewport::new(size.0, size.1, 1.0)
+        };
+        let color = UiColor::hex(0xffffff);
+        // Two title lines with 16 glyphs. Wide symbols such as W, M, Q and @ together fill the
+        // atlas at this size, which gives the text error of the renderer.
+        let mut buffer = fonts.text_buffer(
+            &TextProps {
+                font: None,
+                content: "GAME OVER\nLampwarden".to_owned(),
+                size: TextSize::Height(160.0),
+                color,
+                outline: None,
+            },
+            &viewport,
+        );
+        buffer.set_size(Some(size.0 as f32), None);
+        buffer.shape_until_scroll(fonts.system_mut(), false);
+        let capitals = 160.0 * viewport.scale() * viewport.text_scale;
+        assert_eq!(capitals, 640.0, "the capitals are 640 pixels high");
+        let label = ElementId(2);
+        let mut ui = UiFrameDesc::default();
+        ui.texts.insert(label, Arc::new(buffer));
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            bloom: false,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(0.0, 0.0, size.0 as f32, size.1 as f32),
+                color,
+                outline: None,
+            }],
+        });
+
+        text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
+            .expect("the glyphs fit the atlas");
+    }
+
+    #[test]
+    fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
+        use phi_ui::{TextProps, TextSize, UiViewport};
+
+        // Hanken Grotesk SemiBold, which text of this size uses, has the widest W and @ of the
+        // committed faces.
+        let mut fonts = UiFonts::new();
+        let viewport = UiViewport {
+            text_scale: 2.0,
+            ..UiViewport::new(3840, 2160, 1.0)
+        };
+        let mut buffer = fonts.text_buffer(
+            &TextProps {
+                font: None,
+                content: "W@".to_owned(),
+                size: TextSize::Height(160.0),
+                color: UiColor::hex(0xffffff),
+                outline: None,
+            },
+            &viewport,
+        );
+        buffer.set_size(Some(3840.0), None);
+        buffer.shape_until_scroll(fonts.system_mut(), false);
+        let keys: Vec<_> = buffer
+            .layout_runs()
+            .flat_map(|run| {
+                run.glyphs
+                    .iter()
+                    .map(|glyph| glyph.physical((0.0, 0.0), 1.0).cache_key)
+            })
+            .collect();
+        assert_eq!(keys.len(), 2);
+        let limit = wgpu::Limits::downlevel_webgl2_defaults().max_texture_dimension_2d;
+        let mut swash = SwashCache::new();
+        for key in keys {
+            let image = swash
+                .get_image_uncached(fonts.system_mut(), key)
+                .expect("the glyph has an image");
+            let (width, height) = (image.placement.width, image.placement.height);
+            assert!(
+                width < 1000 && height < 1000,
+                "a glyph image of {width} by {height} pixels"
+            );
+            assert!(width < limit && height < limit);
+        }
+    }
+
     #[test]
     fn the_atlas_starts_again_when_all_outline_glyph_ids_are_used() {
-        use phi_ui::{AreaOutline, TextProps, TextSize, UiRect, UiViewport};
+        use phi_ui::{AreaOutline, SizeToken, TextProps, TextSize, UiRect, UiViewport};
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         text.outlines = OutlineGlyphs::with_limit(2);
         let label = ElementId(2);
         let white = UiColor::hex(0xffffff);
@@ -361,6 +498,7 @@ mod tests {
         ui.draw_list.layers.push(DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: label,
@@ -377,7 +515,7 @@ mod tests {
                 &TextProps {
                     font: None,
                     content: content.to_owned(),
-                    size: TextSize::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color: white,
                     outline: None,
                 },
@@ -385,7 +523,13 @@ mod tests {
             );
             buffer.shape_until_scroll(fonts.system_mut(), false);
             ui.texts.insert(label, Arc::new(buffer));
-            let prepared = text.prepare(&device, &queue, &ui, &mut fonts, (160, 100));
+            let prepared = text.prepare(
+                &device,
+                &queue,
+                &UiDrawSet::all(&ui),
+                &mut fonts,
+                (160, 100),
+            );
             text.finish_frame();
             prepared
         };
@@ -403,11 +547,16 @@ mod tests {
 
     #[test]
     fn only_the_layer_whose_outline_glyphs_need_more_ids_than_a_new_atlas_has_draws_no_text() {
-        use phi_ui::{AreaOutline, TextProps, TextSize, UiRect, UiViewport};
+        use phi_ui::{AreaOutline, SizeToken, TextProps, TextSize, UiRect, UiViewport};
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         text.outlines = OutlineGlyphs::with_limit(2);
         let white = UiColor::hex(0xffffff);
         let mut ui = UiFrameDesc::default();
@@ -417,7 +566,7 @@ mod tests {
                 &TextProps {
                     font: None,
                     content: content.to_owned(),
-                    size: TextSize::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color: white,
                     outline: None,
                 },
@@ -428,6 +577,7 @@ mod tests {
             ui.draw_list.layers.push(DrawLayer {
                 layer: ElementId(layer),
                 order: layer as i32,
+                bloom: false,
                 graphics: Vec::new(),
                 texts: vec![UiTextArea {
                     element: label,
@@ -441,24 +591,36 @@ mod tests {
             });
         }
 
-        let prepared = text.prepare(&device, &queue, &ui, &mut fonts, (160, 100));
+        let prepared = text.prepare(
+            &device,
+            &queue,
+            &UiDrawSet::all(&ui),
+            &mut fonts,
+            (160, 100),
+        );
         assert!(matches!(prepared, Err(UiTextError::OutlineIds)));
         assert_eq!(text.ready, [true, false]);
     }
 
     #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
-        use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
+        use phi_ui::{SizeToken, TextProps, TextSize, UiRect, UiViewport};
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let mut ui = UiFrameDesc::default();
         let label = ElementId(2);
         let color = UiColor::hex(0xffffff);
         ui.draw_list.layers.push(DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: label,
@@ -473,7 +635,7 @@ mod tests {
                 &TextProps {
                     font: None,
                     content: content.to_owned(),
-                    size: TextSize::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color,
                     outline: None,
                 },
@@ -482,7 +644,7 @@ mod tests {
             buffer.shape_until_scroll(fonts.system_mut(), false);
             ui.texts.insert(label, Arc::new(buffer));
             for _ in 0..2 {
-                text.prepare(&device, &queue, &ui, &mut fonts, size)
+                text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
                     .unwrap();
                 assert_eq!(text.ready, [true]);
                 text.finish_frame();
@@ -491,19 +653,25 @@ mod tests {
             }
         }
         ui.draw_list.layers[0].texts[0].color = UiColor::hex(0x00ff00);
-        text.prepare(&device, &queue, &ui, &mut fonts, size)
+        text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
             .unwrap();
         text.finish_frame();
         assert_eq!(text.preparations, 3);
-        text.prepare(&device, &queue, &ui, &mut fonts, (320, 200))
-            .unwrap();
+        text.prepare(
+            &device,
+            &queue,
+            &UiDrawSet::all(&ui),
+            &mut fonts,
+            (320, 200),
+        )
+        .unwrap();
         text.finish_frame();
         assert_eq!(text.preparations, 4);
 
         ui.texts.clear();
         for _ in 0..2 {
             assert!(
-                matches!(text.prepare(&device,&queue,&ui,&mut fonts,size), Err(UiTextError::MissingText(id)) if id == label)
+                matches!(text.prepare(&device,&queue,&UiDrawSet::all(&ui),&mut fonts,size), Err(UiTextError::MissingText(id)) if id == label)
             );
             text.finish_frame();
         }
@@ -513,13 +681,18 @@ mod tests {
     #[test]
     fn a_hidden_layer_does_not_prepare_the_same_visible_glyphs_again() {
         use phi_ui::{
-            Element, ElementProps, LayerProps, OwnerId, TextProps, TextSize, UiDrawList, UiLayout,
-            UiTree, UiViewport,
+            Element, ElementProps, LayerProps, OwnerId, SizeToken, TextProps, TextSize, UiDrawList,
+            UiLayout, UiTree, UiViewport,
         };
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let mut tree = UiTree::new();
         let mut layout = UiLayout::default();
         let mut ui = UiFrameDesc::default();
@@ -541,7 +714,7 @@ mod tests {
                 props: ElementProps::Text(TextProps {
                     font: None,
                     content: "Ready".to_owned(),
-                    size: TextSize::Body,
+                    size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xffffff),
                     outline: None,
                 }),
@@ -559,7 +732,7 @@ mod tests {
             assert_eq!(ui.draw_list.layers[0].texts.len(), 1);
             ui.texts
                 .insert(label, Arc::clone(layout.text(label).unwrap()));
-            text.prepare(&device, &queue, &ui, &mut fonts, size)
+            text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
                 .unwrap();
             text.finish_frame();
         }

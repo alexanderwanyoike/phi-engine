@@ -5,8 +5,8 @@ use phi_render::FrameDesc;
 use phi_render_cpu::CpuRenderer;
 use phi_scene::Camera2D;
 use phi_ui::{
-    AreaOutline, DrawLayer, ElementId, FontPath, ShapeKind, TextProps, TextSize, UiColor, UiFonts,
-    UiRect, UiShape, UiTextArea, UiViewport,
+    AreaOutline, DrawLayer, ElementId, FontPath, ShapeKind, SizeToken, TextProps, TextSize,
+    UiColor, UiFonts, UiRect, UiShape, UiTextArea, UiViewport,
 };
 
 #[test]
@@ -28,6 +28,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: vec![],
             texts: vec![
                 UiTextArea {
@@ -43,6 +44,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         DrawLayer {
             layer: ElementId(3),
             order: 1,
+            bloom: false,
             graphics: vec![UiShape {
                 kind: ShapeKind::Rect,
                 rect: UiRect::new(4.0, 4.0, 16.0, 16.0),
@@ -58,7 +60,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         &TextProps {
             font: None,
             content: "Ready".to_owned(),
-            size: TextSize::Body,
+            size: TextSize::Token(SizeToken::Body),
             color: white,
             outline: None,
         },
@@ -124,6 +126,7 @@ fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
     frame.ui.draw_list.layers = vec![DrawLayer {
         layer: ElementId(1),
         order: 0,
+        bloom: false,
         graphics: vec![],
         texts: vec![area],
     }];
@@ -136,7 +139,7 @@ fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
         &TextProps {
             font: Some(FontPath::new(EXO_2)),
             content: "GAME OVER".to_owned(),
-            size: TextSize::Title,
+            size: TextSize::Token(SizeToken::Title),
             color: white,
             outline: None,
         },

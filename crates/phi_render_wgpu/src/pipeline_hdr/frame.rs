@@ -3,7 +3,8 @@ use phi_scene::CameraClear;
 use phi_ui::UiFonts;
 
 use crate::{
-    frame_textures::FrameTextures, soft_edges::SoftEdges, ui_target::UiTarget, RenderError,
+    frame_textures::FrameTextures, soft_edges::SoftEdges, ui_draw_set::UiDrawSet,
+    ui_target::UiTarget, RenderError,
 };
 
 use super::{BloomParams, HdrPipeline, PostProcessUniform, SceneAttachments, HDR_BLOOM_SUM_LIMIT};
@@ -16,7 +17,7 @@ impl HdrPipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &FrameDesc,
-        fonts: Option<&mut UiFonts>,
+        mut fonts: Option<&mut UiFonts>,
         output_view: &wgpu::TextureView,
     ) -> Result<(), RenderError> {
         self.textures.prepare(&frame.assets.images);
@@ -231,6 +232,8 @@ impl HdrPipeline {
         } else {
             &self.targets.scene_view
         };
+        // The screen effects before the tone map write their result back into this picture.
+        let scene_picture = scene_view;
         #[cfg(any(target_arch = "wasm32", feature = "shader-composer"))]
         let scene_view = self
             .screen
@@ -274,6 +277,20 @@ impl HdrPipeline {
             )?;
             context
         };
+        let scene_target = UiTarget {
+            view: scene_picture,
+            size: (self.targets.width, self.targets.height),
+            site: self.ui_scene_site,
+            format: self.target_config.format,
+        };
+        let bloom_layers_drawn = self.ui_pass.render(
+            device,
+            queue,
+            &mut encoder,
+            &UiDrawSet::bloom_layers(&frame.ui),
+            fonts.as_deref_mut(),
+            scene_target,
+        );
         if bloom_enabled {
             self.render_bloom(&mut encoder);
         }
@@ -332,13 +349,20 @@ impl HdrPipeline {
         let target = UiTarget {
             view: output_view,
             size: (self.targets.width, self.targets.height),
+            site: self.ui_pass.output_site(),
+            format: self.output_format,
         };
         self.debug_lines
             .render(device, &mut encoder, frame, &target);
-        let drawn = self
-            .ui_pass
-            .render(device, queue, &mut encoder, &frame.ui, fonts, target);
-        self.keep_text_error(drawn);
+        let drawn = self.ui_pass.render(
+            device,
+            queue,
+            &mut encoder,
+            &UiDrawSet::picture_layers(&frame.ui),
+            fonts,
+            target,
+        );
+        self.keep_text_error(bloom_layers_drawn.and(drawn));
 
         queue.submit(Some(encoder.finish()));
         Ok(())

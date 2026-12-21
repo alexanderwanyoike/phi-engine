@@ -117,7 +117,9 @@ impl OutlineGlyphs {
 #[cfg(test)]
 mod tests {
     use glyphon::SubpixelBin;
-    use phi_ui::{AreaOutline, TextProps, TextSize, UiColor, UiFonts, UiRect, UiViewport};
+    use phi_ui::{
+        AreaOutline, SizeToken, TextProps, TextSize, UiColor, UiFonts, UiRect, UiViewport,
+    };
 
     use super::*;
 
@@ -126,7 +128,7 @@ mod tests {
             &TextProps {
                 font: None,
                 content: content.to_owned(),
-                size: TextSize::Title,
+                size: TextSize::Token(SizeToken::Title),
                 color: UiColor::hex(0xffffff),
                 outline: None,
             },

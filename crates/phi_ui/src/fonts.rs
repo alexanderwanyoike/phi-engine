@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub(crate) const REGULAR: &[u8] = include_bytes!("../fonts/HankenGrotesk-Regular.ttf");
-const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
+pub(crate) const SEMI_BOLD: &[u8] = include_bytes!("../fonts/HankenGrotesk-SemiBold.ttf");
 /// The license of the bundled font files. A copy of the engine with the fonts must include it.
 pub const BUNDLED_FONT_LICENSE: &str = include_str!("../fonts/OFL.txt");
 
@@ -130,8 +130,8 @@ impl UiFonts {
         face_of(&self.faces, path).map(|_| ())
     }
 
-    /// The font size and line height in physical pixels of a text size token in this viewport.
-    /// The font size comes from the cap height of the interface font, so its capital letters have the letter height of the token.
+    /// The font size and line height in physical pixels of a text size in this viewport.
+    /// The font size comes from the cap height of the interface font, so its capital letters have the letter height of the size.
     pub fn metrics(&self, size: TextSize, viewport: &UiViewport) -> Metrics {
         scaled_metrics(size, viewport, self.cap_height, self.line_spacing)
     }
@@ -178,10 +178,10 @@ fn scaled_metrics(
 
 /// The engine font: Regular below the letter height of `heading`, and SemiBold from it.
 fn engine_attrs(size: TextSize) -> Attrs<'static> {
-    let weight = if size.letter_height() < TextSize::Heading.letter_height() {
-        Weight::NORMAL
-    } else {
+    let weight = if size.is_large() {
         Weight::SEMIBOLD
+    } else {
+        Weight::NORMAL
     };
     Attrs::new().family(Family::Name(FAMILY)).weight(weight)
 }

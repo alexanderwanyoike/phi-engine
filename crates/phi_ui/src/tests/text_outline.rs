@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::{ElementFileProps, ElementProps, TextOutline, TextProps, TextSize, UiColor};
+use crate::{ElementFileProps, ElementProps, SizeToken, TextOutline, TextProps, TextSize, UiColor};
 
 const INK: UiColor = UiColor::hex(0x15_191b);
 
@@ -8,7 +8,7 @@ fn outlined(width: f32, color: UiColor) -> ElementProps {
     ElementProps::Text(TextProps {
         content: "GAME OVER".to_owned(),
         font: None,
-        size: TextSize::Title,
+        size: TextSize::Token(SizeToken::Title),
         color: UiColor::hex(0xff_ffff),
         outline: Some(TextOutline { width, color }),
     })
