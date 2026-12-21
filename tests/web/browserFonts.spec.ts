@@ -1,8 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { captureWithDesktop, expectDesktopPoints, hasContext, type Point } from './desktopCapture';
 import { expect, openTestPage, test } from './fixtures';
-import { decodePng, type Pixels } from './pngPixels';
+import { decodePng, sample, type Pixels } from './pngPixels';
 import type { GameFiles } from './testPage';
 
 const fixture = join(import.meta.dirname, 'fixtures/fonts');
@@ -103,6 +104,42 @@ test('Standard WebGL2 draws the project fonts as the desktop does', async ({ pag
   // Three lines of text, so a picture with no text does not match by chance.
   expect(inkShare(desktop)).toBeGreaterThan(0.01);
   expect(differentShare(browser, desktop)).toBeLessThan(0.005);
+});
+
+/** Points in the stems of G, M, E, O and R of the Exo 2 title, and in the four Cap From H boxes. */
+const letterPoints: readonly Point[] = [
+  [0.2211, 0.3688],
+  [0.3586, 0.3688],
+  [0.4539, 0.3688],
+  [0.5367, 0.3688],
+  [0.7383, 0.3688],
+  [0.4211, 0.6012],
+  [0.4742, 0.6012],
+  [0.5258, 0.6012],
+  [0.5789, 0.6012],
+];
+const backgroundPoint: Point = [0.5, 0.9];
+
+test('the loader page fetches the font files of phi.toml and draws the title with them', async ({
+  page,
+}) => {
+  await page.goto(`${build}?play&level=standard`);
+  const { browser, desktop } = await captureWithDesktop(
+    page,
+    join(fixture, 'reference-2.png'),
+    'Standard-loader',
+  );
+  // A point on the background of the reference would also match a picture without the fonts.
+  for (const [u, v] of letterPoints) {
+    expect(
+      sample(desktop, u, v).reduce((sum, channel) => sum + channel),
+      `${u},${v}`,
+    ).toBeGreaterThan(600);
+  }
+  // The loader focuses the canvas and outlines its edge, so the points stay inside.
+  expectDesktopPoints(browser, desktop, letterPoints, 'the letter');
+  expectDesktopPoints(browser, desktop, [backgroundPoint], 'the background');
+  expect(await hasContext(page, 'webgl2')).toBe(true);
 });
 
 test('a font file that the host does not give stops the game with missing-file', async ({
