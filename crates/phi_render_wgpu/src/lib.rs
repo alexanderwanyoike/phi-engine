@@ -67,6 +67,7 @@ mod ui_draw_set;
 mod ui_image_pass;
 mod ui_images;
 mod ui_pass;
+mod ui_reduced_text;
 mod ui_screen_uniform;
 mod ui_shape_instance;
 mod ui_site_pass;

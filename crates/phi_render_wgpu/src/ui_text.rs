@@ -6,6 +6,7 @@ use glyphon::{
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
 use crate::ui_draw_set::{UiDrawSet, UiSetLayer};
+use crate::ui_reduced_text::{reduced_resolution, GlyphTools, ReducedText};
 use crate::ui_text_error::UiTextError;
 
 struct PreparedText {
@@ -73,13 +74,6 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
     previous.next().is_none()
 }
 
-/// The texts of one layer whose glyph images are smaller than their pixels on the screen.
-struct ReducedPart {
-    layer: usize,
-    divisor: u32,
-    renderer: usize,
-}
-
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
@@ -90,10 +84,8 @@ pub(crate) struct UiText {
     renderers: Vec<TextRenderer>,
     /// The tallest line whose glyph images keep their pixel size in the atlas.
     largest_line: f32,
-    /// One viewport for each divisor of the reduced texts, at the size divided by it.
-    reduced_viewports: Vec<(u32, Viewport)>,
-    reduced_renderers: Vec<TextRenderer>,
-    reduced: Vec<ReducedPart>,
+    /// The reduced texts of each layer.
+    reduced: Vec<ReducedText>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
     previous: Option<PreparedText>,
@@ -121,9 +113,7 @@ impl UiText {
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
-            reduced_viewports: Vec::new(),
-            reduced_renderers: Vec::new(),
-            reduced: Vec::new(),
+            reduced: vec![ReducedText::default()],
             ready: Vec::new(),
             previous: None,
             needs_trim: false,
@@ -162,6 +152,7 @@ impl UiText {
         while self.renderers.len() < set.layers.len() {
             self.renderers
                 .push(new_text_renderer(&mut self.atlas, device));
+            self.reduced.push(ReducedText::default());
         }
         let mut result = Ok(());
         for (index, layer) in set.layers.iter().enumerate() {
@@ -216,7 +207,6 @@ impl UiText {
         {
             self.preparations += 1;
         }
-        self.reduced.retain(|part| part.layer != index);
         let mut areas = Vec::with_capacity(layer.texts.len());
         let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
         for text in layer.texts.iter() {
@@ -243,50 +233,24 @@ impl UiText {
             areas,
             &mut self.swash,
         )?;
-        for (divisor, part) in reduced {
-            let viewport = match self
-                .reduced_viewports
-                .iter()
-                .position(|(other, _)| *other == divisor)
-            {
-                Some(position) => position,
-                None => {
-                    self.reduced_viewports
-                        .push((divisor, Viewport::new(device, &self.cache)));
-                    self.reduced_viewports.len() - 1
-                }
-            };
-            let viewport = &mut self.reduced_viewports[viewport].1;
-            viewport.update(queue, reduced_resolution(size, divisor));
-            let renderer = (0..)
-                .find(|free| !self.reduced.iter().any(|part| part.renderer == *free))
-                .expect("a free renderer index");
-            if renderer == self.reduced_renderers.len() {
-                self.reduced_renderers
-                    .push(new_text_renderer(&mut self.atlas, device));
-            }
-            self.reduced.push(ReducedPart {
-                layer: index,
-                divisor,
-                renderer,
-            });
-            self.reduced_renderers[renderer].prepare(
-                device,
-                queue,
-                fonts.system_mut(),
-                &mut self.atlas,
-                viewport,
-                part,
-                &mut self.swash,
-            )?;
-        }
+        let mut tools = GlyphTools {
+            device,
+            queue,
+            cache: &self.cache,
+            atlas: &mut self.atlas,
+            fonts: fonts.system_mut(),
+            swash: &mut self.swash,
+        };
+        self.reduced[index].prepare(&mut tools, reduced, size)?;
         Ok(())
     }
 
     pub(crate) fn invalidate(&mut self) {
         self.previous = None;
         self.ready.clear();
-        self.reduced.clear();
+        for reduced in &mut self.reduced {
+            reduced.clear();
+        }
     }
 
     /// Draws the text of one layer, if it is ready.
@@ -303,15 +267,7 @@ impl UiText {
         }
         // Each renderer is one draw, so a reduced text covers the normal texts of its layer
         // where they overlap, whatever their order in the layer.
-        for part in self.reduced.iter().filter(|part| part.layer == layer) {
-            let viewport = self
-                .reduced_viewports
-                .iter()
-                .find(|(divisor, _)| *divisor == part.divisor)
-                .map(|(_, viewport)| viewport)
-                .expect("prepare makes a viewport for each divisor");
-            self.reduced_renderers[part.renderer].render(&self.atlas, viewport, rpass)?;
-        }
+        self.reduced[layer].render(&self.atlas, rpass)?;
         Ok(())
     }
 
@@ -335,13 +291,6 @@ pub(crate) const LINES_ACROSS_THE_ATLAS: f32 = 4.0;
 /// The smallest whole number that divides the line height to at most the largest line.
 pub(crate) fn raster_divisor(line_height: f32, largest_line: f32) -> u32 {
     (line_height / largest_line).ceil().max(1.0) as u32
-}
-
-fn reduced_resolution((width, height): (u32, u32), divisor: u32) -> Resolution {
-    Resolution {
-        width: width.div_ceil(divisor),
-        height: height.div_ceil(divisor),
-    }
 }
 
 /// The glyphon text area of a text with glyph images at the size divided by the divisor.
@@ -371,7 +320,7 @@ fn text_area<'a>(
 
 // Glyphon 0.12 reuses this pipeline for the atlas format, multisampling and depth state.
 // Every layer uses the same warmed variant.
-fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRenderer {
+pub(crate) fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRenderer {
     TextRenderer::new(atlas, device, wgpu::MultisampleState::default(), None)
 }
 
