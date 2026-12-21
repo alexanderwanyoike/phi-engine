@@ -53,29 +53,32 @@ impl Refusal {
 /// The reply to `line`, which `phi_json::parse` refused with `error`.
 #[must_use]
 pub fn refusal(line: &[u8], error: &JsonError) -> Refusal {
-    if is_in_params(error.path()) {
+    if error.classify() == Category::Data && is_in_params(error.path()) {
         // The check found no repeated key before the one in params, so the request fields are
         // as the client sent them. A derived struct refuses a repeated field itself.
-        let head = serde_json::from_slice::<RequestHead>(line);
-        return match head {
+        return match serde_json::from_slice::<RequestHead>(line) {
             Ok(head) if head.jsonrpc == "2.0" => Refusal::Params(RpcResponse::err(
                 head.id.unwrap_or(Value::Null),
                 INVALID_PARAMS,
                 format!("invalid params: {error}"),
             )),
-            _ => Refusal::Request(wrong_version()),
+            Ok(_) => Refusal::Request(wrong_version()),
+            Err(head_error) => {
+                Refusal::Request(invalid_request(&head_error, head_error.classify()))
+            }
         };
     }
-    let code = if error.classify() == Category::Data {
+    Refusal::Request(invalid_request(error, error.classify()))
+}
+
+/// `-32600` for JSON that is not a request, and `-32700` for text that is not JSON.
+fn invalid_request(error: &impl std::fmt::Display, category: Category) -> RpcResponse {
+    let code = if category == Category::Data {
         -32600
     } else {
         -32700
     };
-    Refusal::Request(RpcResponse::err(
-        Value::Null,
-        code,
-        format!("invalid request: {error}"),
-    ))
+    RpcResponse::err(Value::Null, code, format!("invalid request: {error}"))
 }
 
 fn wrong_version() -> RpcResponse {
