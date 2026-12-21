@@ -1,0 +1,67 @@
+use std::io::Cursor;
+use std::sync::Arc;
+
+use kira::sound::static_sound::{StaticSoundData, StaticSoundSettings};
+use kira::Frame;
+
+pub(crate) fn wav(bytes: &[u8]) -> Result<StaticSoundData, String> {
+    let mut reader =
+        hound::WavReader::new(Cursor::new(bytes)).map_err(|cause| cause.to_string())?;
+    let spec = reader.spec();
+    if spec.channels == 0 || spec.sample_rate == 0 {
+        return Err("a WAV needs channels and a positive sample rate".into());
+    }
+    let samples: Result<Vec<f32>, _> = match (spec.sample_format, spec.bits_per_sample) {
+        (hound::SampleFormat::Int, bits @ (8 | 16 | 24 | 32)) => {
+            let full_scale = (1_u64 << (bits - 1)) as f32;
+            reader
+                .samples::<i32>()
+                .map(|sample| sample.map(|sample| sample as f32 / full_scale))
+                .collect()
+        }
+        (hound::SampleFormat::Float, 32) => reader.samples::<f32>().collect(),
+        (format, bits) => {
+            return Err(format!(
+                "unsupported WAV sample format {format:?} with {bits} bits"
+            ))
+        }
+    };
+    let samples = samples.map_err(|cause| cause.to_string())?;
+    sound_data(&samples, spec.channels, spec.sample_rate)
+}
+
+pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
+    let mut reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes))
+        .map_err(|cause| cause.to_string())?;
+    let channels = u16::from(reader.ident_hdr.audio_channels);
+    let sample_rate = reader.ident_hdr.audio_sample_rate;
+    if channels == 0 || sample_rate == 0 {
+        return Err("an Ogg needs channels and a positive sample rate".into());
+    }
+    let mut samples = Vec::new();
+    while let Some(packet) = reader
+        .read_dec_packet_itl()
+        .map_err(|cause| cause.to_string())?
+    {
+        samples.extend(packet.into_iter().map(|sample| f32::from(sample) / 32768.0));
+    }
+    sound_data(&samples, channels, sample_rate)
+}
+
+fn sound_data(samples: &[f32], channels: u16, sample_rate: u32) -> Result<StaticSoundData, String> {
+    let frames: Arc<[Frame]> = match channels {
+        1 => samples.iter().copied().map(Frame::from_mono).collect(),
+        2 => samples
+            .chunks_exact(2)
+            .map(|pair| Frame::new(pair[0], pair[1]))
+            .collect(),
+        // kira mixes stereo frames, and Bevy and Godot also play only mono and stereo files.
+        _ => return Err(format!("a sound needs one or two channels, not {channels}")),
+    };
+    Ok(StaticSoundData {
+        sample_rate,
+        frames,
+        settings: StaticSoundSettings::default(),
+        slice: None,
+    })
+}

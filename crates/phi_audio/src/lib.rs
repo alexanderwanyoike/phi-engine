@@ -1,6 +1,7 @@
 //! Sound file playback plugin with headless fallback.
 
 mod backend;
+mod decode;
 mod events;
 mod playback_system;
 mod player;

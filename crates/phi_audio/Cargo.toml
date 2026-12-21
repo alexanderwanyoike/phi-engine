@@ -10,6 +10,7 @@ phi_core.workspace = true
 phi_asset.workspace = true
 hound = "3.5"
 lewton = "0.10"
+kira.workspace = true
 serde.workspace = true
 tracing.workspace = true
 thiserror.workspace = true
