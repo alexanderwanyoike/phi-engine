@@ -169,6 +169,18 @@ mod tests {
     }
 
     #[test]
+    fn an_ogg_that_ends_before_the_length_of_its_last_page_is_an_error() {
+        let bytes = include_bytes!("../tests/fixtures/tone-ends-early.ogg");
+        let mut decoder = OggDecoder::new(Arc::from(&bytes[..])).unwrap();
+        assert_eq!(decoder.num_frames(), 2000);
+        let error = std::iter::repeat_with(|| decoder.decode())
+            .take(100)
+            .find_map(Result::err)
+            .expect("the decoder gives an error after the last packet");
+        assert!(matches!(error, OggStreamError::EndedEarly), "{error}");
+    }
+
+    #[test]
     fn wav_bytes_are_not_an_ogg_stream() {
         let wav = crate::test_files::wav_samples(1, &[0]);
         assert!(OggDecoder::new(Arc::from(wav)).is_err());
