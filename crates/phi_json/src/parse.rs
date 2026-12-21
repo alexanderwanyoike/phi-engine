@@ -2,7 +2,7 @@ use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use crate::path::known_path;
-use crate::unique_keys::duplicate_key;
+use crate::unique_keys::{check_keys, KeyCheck};
 
 /// A JSON error with its original parser error and the field path, when known.
 #[derive(Debug, Error)]
@@ -38,9 +38,21 @@ impl JsonError {
 pub fn parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
     // A typed parse can read a `Value`, which keeps only the last of two equal keys, so the
     // whole file is checked first. Its error has the path and the line of the file.
-    if let Some((path, source)) = duplicate_key(bytes) {
+    let check = check_keys(bytes);
+    if let Some(KeyCheck::Duplicate(path, source)) = check {
         return Err(JsonError { path, source });
     }
+    let value = typed_parse(bytes)?;
+    match check {
+        Some(KeyCheck::Syntax(source)) => Err(JsonError {
+            path: String::new(),
+            source,
+        }),
+        _ => Ok(value),
+    }
+}
+
+fn typed_parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
     let mut parser = serde_json::Deserializer::from_slice(bytes);
     let value = serde_path_to_error::deserialize(&mut parser).map_err(|error| JsonError {
         path: known_path(error.path()),
