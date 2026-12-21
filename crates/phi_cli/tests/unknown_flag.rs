@@ -49,7 +49,7 @@ fn phi_run_refuses_an_unknown_flag_with_the_nearest_flag() {
         ),
         (
             &["run", "no-such-project", "--fast"],
-            "unknown flag \"--fast\". Run phi --help to see the commands.\n",
+            "unknown flag \"--fast\". Run phi --help to see the flags of phi run.\n",
         ),
     ]);
 }
@@ -101,7 +101,19 @@ fn each_other_command_refuses_an_unknown_flag_with_the_nearest_flag() {
         ),
         (
             &["rpc", "state", "--json"],
-            "unknown flag \"--json\". Run phi --help to see the commands.\n",
+            "unknown flag \"--json\". phi rpc state takes no flags.\n",
+        ),
+        (
+            &["rpc", "--fast", "state"],
+            "unknown flag \"--fast\". Run phi --help to see the flags of phi rpc.\n",
+        ),
+        (
+            &["rpc", "play-clip", "1", "walk", "--fast"],
+            "unknown flag \"--fast\". Run phi --help to see the flags of phi rpc play-clip.\n",
+        ),
+        (
+            &["build-web-engine", "dist", "--fast"],
+            "unknown flag \"--fast\". phi build-web-engine takes no flags.\n",
         ),
     ]);
 }
