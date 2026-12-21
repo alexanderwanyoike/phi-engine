@@ -300,15 +300,16 @@ impl<B: Backend> AudioOutput<B> {
         }
     }
 
+    /// Also with no device, so that `sent` forgets the sounds that end.
     fn send_changes(&mut self, mixer: &AudioMixer, delta: f32) -> Vec<VolumeChange> {
+        let changes = self.sent.changes(mixer.output_targets());
         let Some(tracks) = &mut self.tracks else {
-            return Vec::new();
+            return changes;
         };
         let tween = Tween {
             duration: Duration::from_secs_f32(delta),
             ..Tween::default()
         };
-        let changes = self.sent.changes(mixer.output_targets());
         for change in &changes {
             let volume = Decibels(change.decibels);
             match &change.target {
