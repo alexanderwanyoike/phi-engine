@@ -12,7 +12,7 @@ pub enum RpcRequestError {
     #[error("give a graphics JSON object")]
     MissingGraphics,
     #[error("Invalid graphics JSON: {0}")]
-    GraphicsJson(#[from] serde_json::Error),
+    GraphicsJson(#[from] phi_json::JsonError),
     #[error("expected a graphics JSON object")]
     GraphicsObject,
 }
