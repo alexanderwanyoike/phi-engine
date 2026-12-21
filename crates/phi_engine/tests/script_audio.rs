@@ -183,3 +183,36 @@ fn the_master_volume_and_bus_getters_give_a_set_at_once_and_the_step_data_after_
     assert_eq!(report(&app, "stopped"), json!({ "playing": false }));
     assert!(!is_sound_active(&app.world, FIRST));
 }
+
+#[test]
+fn the_sound_getters_give_a_set_at_once_the_step_data_after_a_fade_and_the_end_of_a_one_shot() {
+    let mut app = start("SoundGetters");
+    for _ in 0..70 {
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+
+    assert_eq!(
+        report(&app, "start"),
+        json!({
+            "loop": { "volume": 0.8, "playing": true, "bus": "music" },
+            "fadeIn": { "volume": 0, "playing": true, "bus": null },
+            "oneShot": { "volume": 1, "playing": true, "bus": null },
+        })
+    );
+    assert_eq!(report(&app, "set"), json!({ "set": 0.6, "fade": 0.6 }));
+
+    let faded = report(&app, "faded");
+    assert_near(&faded["loop"]["volume"], 0.3);
+    assert_near(&faded["fadeIn"]["volume"], 1.0);
+    assert_eq!(faded["oneShot"]["playing"], false);
+    assert_eq!(
+        report(&app, "stopping"),
+        json!({ "fadeIn": true, "loop": false })
+    );
+    assert_eq!(report(&app, "stopped"), json!({ "fadeIn": false }));
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    for id in 1..=3 {
+        assert_eq!(mixer.sound_state(SoundId::new(id)), None, "sound {id}");
+    }
+}
