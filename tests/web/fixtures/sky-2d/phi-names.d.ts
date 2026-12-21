@@ -34,5 +34,6 @@ declare module "phi-engine/game" {
     };
     cubeMaps: never;
     fonts: never;
+    audioBuses: never;
   }
 }
