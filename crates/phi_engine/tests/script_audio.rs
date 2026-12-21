@@ -233,3 +233,40 @@ fn an_unknown_bus_in_a_javascript_game_gives_an_error_with_the_buses_of_phi_toml
     );
     assert!(!is_sound_active(&app.world, FIRST));
 }
+
+#[test]
+fn bad_volumes_times_and_values_give_the_errors_of_the_api_review_at_the_call() {
+    let mut app = start("AudioMessages");
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        report(&app, "messages"),
+        json!([
+            "RangeError: AudioBus.volume needs a volume of 0 or more, such as 0.5. It got -0.5.",
+            "RangeError: AudioBus.fadeTo needs a time of 0 seconds or more, such as 0.5. It got -1.",
+            "RangeError: Audio.volume needs a volume of 0 or more, such as 0.8. It got NaN.",
+            "RangeError: PlayingSound.stop needs a fade time of 0 seconds or more, such as 1. \
+             It got Infinity.",
+            "RangeError: AudioBus.fadeTo needs a volume of 0 or more, such as 0.5. It got -1.",
+            "RangeError: AudioBus.stopAll needs a fade time of 0 seconds or more, such as 1. \
+             It got -1.",
+            "RangeError: PlayingSound.volume needs a volume of 0 or more, such as 0.5. It got -1.",
+            "RangeError: PlayingSound.fadeTo needs a time of 0 seconds or more, such as 0.5. \
+             It got NaN.",
+            "RangeError: Audio.play needs a fade-in time of 0 seconds or more, such as 1. \
+             It got -1.",
+            "RangeError: AudioBus.volume needs a volume that fits in a 32-bit float, such as 0.5. \
+             It got 1e+100.",
+            "TypeError: AudioBus.muted needs true or false. It got yes.",
+        ])
+    );
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    let music = BusName::new("music").unwrap();
+    assert_eq!(mixer.bus_volume(&music), Some(1.0));
+    assert_eq!(mixer.volume(), 1.0);
+    assert_eq!(mixer.sound_volume(FIRST), Some(1.0));
+    assert_eq!(
+        app.world.resource_or_default::<SoundIds>().allocate(),
+        Some(SoundId::new(2)),
+        "a refused play reached the mixer"
+    );
+}
