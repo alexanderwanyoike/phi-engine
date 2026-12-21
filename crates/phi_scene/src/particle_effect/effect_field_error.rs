@@ -91,3 +91,20 @@ fn quoted(names: &[&str]) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    #[test]
+    fn the_path_of_a_serde_error_quotes_a_key_with_a_dot() {
+        let error = serde_path_to_error::deserialize::<_, BTreeMap<String, Vec<u32>>>(
+            serde_json::json!({ "spark.trail": [1, "x"] }),
+        )
+        .unwrap_err();
+        let field = EffectFieldError::new("", "a message").at(error.path());
+        assert_eq!(field.path, r#"["spark.trail"][1]"#);
+    }
+}

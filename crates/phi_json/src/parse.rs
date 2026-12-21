@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
-use crate::path::path_text;
+use crate::path::location;
 use crate::unique_keys::duplicate_key;
 
 /// A JSON error with its original parser error and the field path, when known.
@@ -30,17 +30,9 @@ pub fn parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
         });
     }
     let mut parser = serde_json::Deserializer::from_slice(bytes);
-    let value = serde_path_to_error::deserialize(&mut parser).map_err(|error| {
-        let path = path_text(error.path());
-        let location = if path.is_empty() {
-            String::new()
-        } else {
-            format!("{path}: ")
-        };
-        JsonError {
-            location,
-            source: error.into_inner(),
-        }
+    let value = serde_path_to_error::deserialize(&mut parser).map_err(|error| JsonError {
+        location: location(error.path()),
+        source: error.into_inner(),
     })?;
     parser.end().map_err(|source| JsonError {
         location: String::new(),

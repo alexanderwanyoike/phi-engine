@@ -50,12 +50,18 @@ pub fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String 
 /// The message of a typed serde error with its path first, as serde_path_to_error gives it, but
 /// with the path in the form of the duplicate key check.
 pub fn error_at(path: &Path, error: impl Display) -> String {
+    format!("{}{error}", location(path))
+}
+
+/// The path and a colon to put before the message of a typed serde error, or nothing when the
+/// error has no known place, as serde_path_to_error does.
+pub(crate) fn location(path: &Path) -> String {
     if path
         .iter()
         .all(|segment| matches!(segment, Segment::Unknown))
     {
-        error.to_string()
+        String::new()
     } else {
-        format!("{}: {error}", path_text(path))
+        format!("{}: ", path_text(path))
     }
 }
