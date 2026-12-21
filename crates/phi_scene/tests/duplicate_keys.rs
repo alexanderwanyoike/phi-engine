@@ -57,3 +57,14 @@ fn a_prefab_refuses_a_key_two_times_with_its_json_path() {
         assert_second_key(&error, path, key);
     }
 }
+
+#[test]
+fn a_scene_error_gives_the_path_one_time() {
+    let error = parse_scene_json(br#"{"version":23,"entities":[{"name":"a","name":"b"}]}"#)
+        .expect_err("a key two times is an error")
+        .to_string();
+    assert_eq!(
+        error,
+        "entities[0].name: the object has the key \"name\" two times at line 1 column 44"
+    );
+}
