@@ -13,21 +13,9 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(name)
-}
-
-/// Removes a folder of an earlier test run, if there is one.
-fn remove_old(folder: &Path) {
-    match fs::remove_dir_all(folder) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            panic!("cannot remove {}: {err}", folder.display())
-        }
-        _ => {}
-    }
-}
+#[path = "support/fixture_files.rs"]
+mod fixture_files;
+use fixture_files::{copy_fixture, files_in, fixture, remove_old};
 
 /// An empty folder for one test. `name` keeps the tests that run at the same time apart.
 fn work_folder(name: &str) -> PathBuf {
@@ -35,16 +23,6 @@ fn work_folder(name: &str) -> PathBuf {
     remove_old(&folder);
     fs::create_dir_all(&folder).expect("the work folder");
     folder
-}
-
-/// Copies the files of a fixture project to a new folder.
-fn copy_fixture(name: &str, project: &Path) {
-    let source = fixture(name);
-    for file in files_in(&source) {
-        let target = project.join(&file);
-        fs::create_dir_all(target.parent().expect("a folder")).expect("the project folder");
-        fs::copy(source.join(&file), &target).expect("a copy of the fixture file");
-    }
 }
 
 /// Gives a copied project its own SDK package, independent of the Cargo target folder.
@@ -162,25 +140,6 @@ fn a_javascript_project_builds_without_a_names_file() {
     );
     assert!(out.join("game/scripts.js").is_file());
     assert!(!names.exists());
-}
-
-/// The paths of all the files in a folder, relative to it, with `/` between the parts.
-fn files_in(folder: &Path) -> Vec<String> {
-    let mut files = Vec::new();
-    let mut folders = vec![folder.to_path_buf()];
-    while let Some(current) = folders.pop() {
-        for entry in fs::read_dir(&current).expect("a readable folder") {
-            let path = entry.expect("a folder entry").path();
-            if path.is_dir() {
-                folders.push(path);
-            } else {
-                let relative = path.strip_prefix(folder).expect("a path in the folder");
-                files.push(relative.to_string_lossy().replace('\\', "/"));
-            }
-        }
-    }
-    files.sort();
-    files
 }
 
 #[test]
