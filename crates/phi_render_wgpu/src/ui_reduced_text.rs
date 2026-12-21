@@ -3,6 +3,7 @@ use glyphon::{
     TextRenderer, Viewport,
 };
 
+use crate::ui_outline_glyphs::OutlineGlyphs;
 use crate::ui_text::new_text_renderer;
 
 /// The texts of one layer whose glyph images are smaller than their pixels on the screen. Each
@@ -28,6 +29,7 @@ pub(crate) struct GlyphTools<'a> {
     pub(crate) atlas: &'a mut TextAtlas,
     pub(crate) fonts: &'a mut FontSystem,
     pub(crate) swash: &'a mut SwashCache,
+    pub(crate) outlines: &'a OutlineGlyphs,
 }
 
 impl ReducedText {
@@ -56,7 +58,8 @@ impl ReducedText {
             let part = &mut self.parts[index];
             part.viewport
                 .update(tools.queue, reduced_resolution(size, divisor));
-            part.renderer.prepare(
+            let outlines = tools.outlines;
+            part.renderer.prepare_with_custom(
                 tools.device,
                 tools.queue,
                 tools.fonts,
@@ -64,6 +67,7 @@ impl ReducedText {
                 &part.viewport,
                 areas,
                 tools.swash,
+                |request| outlines.rasterize(request),
             )?;
             part.ready = true;
         }

@@ -156,6 +156,7 @@ impl UiText {
         set: &UiDrawSet<'_>,
         fonts: &mut UiFonts,
     ) -> Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>> {
+        let largest_line = self.largest_line;
         set.layers
             .iter()
             .map(|layer| {
@@ -163,7 +164,12 @@ impl UiText {
                     .texts
                     .iter()
                     .map(|area| match layer.buffers.get(&area.element) {
-                        Some(buffer) => self.outlines.area(fonts.system_mut(), buffer, area),
+                        Some(buffer) => {
+                            let divisor =
+                                raster_divisor(buffer.metrics().line_height, largest_line);
+                            self.outlines
+                                .area(fonts.system_mut(), buffer, area, divisor)
+                        }
                         None => Ok(Vec::new()),
                     })
                     .collect()
@@ -275,12 +281,12 @@ impl UiText {
                 continue;
             };
             let divisor = raster_divisor(buffer.metrics().line_height, self.largest_line);
-            let area = text_area(buffer, text, size, divisor);
+            let area = TextArea {
+                custom_glyphs,
+                ..text_area(buffer, text, size, divisor)
+            };
             if divisor == 1 {
-                areas.push(TextArea {
-                    custom_glyphs,
-                    ..area
-                });
+                areas.push(area);
             } else if let Some((_, part)) = reduced.iter_mut().find(|(other, _)| *other == divisor)
             {
                 part.push(area);
@@ -306,6 +312,7 @@ impl UiText {
             atlas: &mut self.atlas,
             fonts: fonts.system_mut(),
             swash: &mut self.swash,
+            outlines: glyph_outlines,
         };
         self.reduced[index].prepare(&mut tools, reduced, size)?;
         Ok(())
