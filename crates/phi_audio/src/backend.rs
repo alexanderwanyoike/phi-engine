@@ -751,6 +751,24 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
+    fn a_sound_on_a_bus_with_no_track_is_refused_with_one_warning_for_its_path() {
+        let path = "assets/sounds/tone.wav";
+        let sound = load(path, wav(16384));
+        let mut output = AudioOutput::started(capture(8000));
+        output.open_tracks(&music_mixer(1.0));
+        let effects = crate::BusName::new("effects").unwrap();
+        let warnings = warning_paths(|| {
+            for id in 1..=2 {
+                let id = SoundId::new(id);
+                assert!(!output.play(id, &sound, path, Some(&effects), 1.0, true));
+                assert!(!output.is_playing(id));
+            }
+        });
+        assert_eq!(warnings, [path]);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
     fn a_stream_that_stops_at_a_decode_error_logs_its_path() {
         let path = "assets/music/ends-early.ogg";
         let (mut output, _) = stream_stopped_at_a_decode_error(path);
