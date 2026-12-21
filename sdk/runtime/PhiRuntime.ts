@@ -44,7 +44,7 @@ function dispatchTrigger(
   components: readonly Component[],
 ): void {
   for (const component of components) {
-    if (!entity.isAlive) break;
+    if (world.isLeaving(entity)) break;
     world.callHook(component, () => {
       if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
       else component.onTriggerExit?.(other);
@@ -297,7 +297,7 @@ export class PhiRuntime {
     for (const event of events) {
       const first = this.sync.entities.get(event.first);
       const second = this.sync.entities.get(event.second);
-      if (first?.isAlive && second?.isAlive) {
+      if (first && second && !this.world.isLeaving(first) && !this.world.isLeaving(second)) {
         dispatchTrigger(this.world, first, second, event.kind, active.get(first) ?? []);
         dispatchTrigger(this.world, second, first, event.kind, active.get(second) ?? []);
       }
