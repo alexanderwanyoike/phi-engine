@@ -5,9 +5,10 @@ mod support;
 use std::path::Path;
 
 use phi_core::App;
+use phi_engine::ui::FontPath;
 use phi_engine::LoadedProject;
 use phi_script::ScriptRuntime;
-use support::Screen;
+use support::{styled_text, Screen};
 
 /// Runs one second of the example.
 fn app_after_one_second(example: &str) -> App {
@@ -41,6 +42,18 @@ fn the_neon_survivors_hud_shows_the_health_the_level_the_dash_and_the_score() {
         "health, experience and dash: {screen}"
     );
     assert_eq!(screen.bars[0], 1.0, "full health: {screen}");
+}
+
+#[test]
+fn the_neon_survivors_score_is_in_the_project_font_with_an_outline() {
+    let app = app_after_one_second("neon_survivors");
+    let score = styled_text(&app, "Score ").expect("the score text");
+    assert_eq!(
+        score.text.font,
+        Some(FontPath::new("fonts/Exo2-Regular.ttf")),
+        "{score:?}"
+    );
+    assert!(score.text.outline.is_some(), "{score:?}");
 }
 
 #[test]
