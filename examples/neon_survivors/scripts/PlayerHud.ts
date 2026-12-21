@@ -13,7 +13,7 @@ const LOW_HEALTH_SHARE = 0.35;
 /** A row of a bar or icons with its label. */
 const LINE: ContainerOptions = { align: 'center', gap: 12 };
 /** The score has a neon outline that keeps it clear over the panel. */
-const SCORE_OUTLINE = { width: 3, color: Color.NEON_MAGENTA };
+const SCORE_OUTLINE = { width: 2, color: Color.NEON_MAGENTA };
 
 /**
  * Shows the health, the level, the dash and the score of the player on its entity, and a callout
@@ -50,7 +50,7 @@ export class PlayerHud extends Component {
     this.experience = new Bar({ width: 200, fill: EXPERIENCE });
     this.levelText = new Text('');
     this.dash = new Bar({ width: 200, fill: DASH });
-    this.scoreText = new Text('', { size: 'heading', color: Color.White, outline: SCORE_OUTLINE });
+    this.scoreText = new Text('', { size: 32, color: Color.White, outline: SCORE_OUTLINE });
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 10, background: Theme.panel }, [
