@@ -360,6 +360,8 @@ mod tests {
 
     use super::*;
     use crate::capture_backend::{capture, CaptureBackend};
+    #[cfg(not(target_arch = "wasm32"))]
+    use crate::test_files::warning_paths;
     use crate::test_files::{load, wav, wav_samples};
     use crate::{is_sound_active, AudioPlugin, AudioStats, PlaySound, StopSound};
 
@@ -606,41 +608,6 @@ mod tests {
         // kira makes the bus track at the bus volume, so the first frames have no ramp.
         let frames = render(&mut output, 16);
         assert!(all_near(&frames, 0.25), "{frames:?}");
-    }
-
-    /// The `path` fields of the warnings that `run` logs.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn warning_paths(run: impl FnOnce()) -> Vec<String> {
-        use std::sync::{Arc, Mutex};
-
-        use tracing::field::{Field, Visit};
-        use tracing::{Event, Level, Subscriber};
-        use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
-
-        struct Warnings(Arc<Mutex<Vec<String>>>);
-        struct PathField(Option<String>);
-        impl Visit for PathField {
-            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-                if field.name() == "path" {
-                    self.0 = Some(format!("{value:?}"));
-                }
-            }
-        }
-        impl<S: Subscriber> Layer<S> for Warnings {
-            fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
-                if event.metadata().level() == &Level::WARN {
-                    let mut path = PathField(None);
-                    event.record(&mut path);
-                    self.0.lock().unwrap().extend(path.0);
-                }
-            }
-        }
-
-        let warnings = Arc::new(Mutex::new(Vec::new()));
-        let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
-        tracing::subscriber::with_default(subscriber, run);
-        let paths = warnings.lock().unwrap().clone();
-        paths
     }
 
     /// A stream of an Ogg that ends before the length of its last page, after kira stops it at
