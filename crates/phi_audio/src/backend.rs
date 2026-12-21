@@ -146,7 +146,8 @@ impl<B: Backend> AudioOutput<B> {
     }
 
     pub(crate) fn stop(&mut self, id: SoundId) {
-        if let Some(playing) = self.playing.remove(&id) {
+        if let Some(mut playing) = self.playing.remove(&id) {
+            playing.log_stream_error();
             playing.stop();
         }
     }
