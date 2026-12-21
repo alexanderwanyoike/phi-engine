@@ -296,6 +296,15 @@ mod tests {
     }
 
     #[test]
+    fn a_one_shot_before_the_output_starts_is_dropped() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
+        mixer.update(FRAME, false, |_| SoundFile::Ready { seconds: 2.0 });
+        assert_eq!(mixer.sound_state(id), None);
+    }
+
+    #[test]
     fn a_sound_waits_for_its_file_and_for_the_output() {
         let mut mixer = AudioMixer::new(&AudioSettings::default());
         let id = SoundId::new(1);
