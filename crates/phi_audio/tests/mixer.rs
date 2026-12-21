@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetServer, Handle, MemoryReader};
 use phi_audio::{
-    is_sound_active, AudioMixer, AudioPlugin, AudioSettings, BusName, PlaySound, Sound, SoundId,
-    SoundState,
+    apply_audio_command, is_sound_active, AudioCommand, AudioMixer, AudioPlugin, AudioSettings,
+    BusName, FadeSeconds, PlaySound, SetBusArgs, Sound, SoundId, SoundState, Volume,
 };
 use phi_core::{App, PauseReason, Time};
 
@@ -107,4 +107,28 @@ fn the_mixer_runs_on_the_frame_time_while_the_game_is_paused() {
         app.tick(FRAME);
     }
     assert_eq!(state(&app, id), None);
+}
+
+fn buses() -> AudioSettings {
+    toml::from_str("[buses]\nmusic = {}\neffects = {}").unwrap()
+}
+
+fn set_bus(bus: &str, volume: f32) -> AudioCommand {
+    AudioCommand::SetBus(SetBusArgs {
+        bus: BusName::new(bus).unwrap(),
+        volume: Some(Volume::new(volume).unwrap()),
+        muted: None,
+        seconds: FadeSeconds::ZERO,
+    })
+}
+
+#[test]
+fn an_unknown_bus_names_the_buses_of_phi_toml_and_the_nearest_one() {
+    let (mut app, _) = app(buses());
+    let error = apply_audio_command(&mut app.world, set_bus("musik", 0.5)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "phi.toml has no audio bus musik. It has effects, music. Did you mean music? \
+         Phi reads phi.toml at start, so restart the game after you add a bus."
+    );
 }
