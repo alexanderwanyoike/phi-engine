@@ -20,6 +20,7 @@ mod ogg_length;
 mod playback_system;
 mod player;
 mod sound;
+mod sound_event;
 mod sound_file;
 mod sound_handle;
 mod sound_state;

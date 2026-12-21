@@ -5,6 +5,7 @@ use phi_asset::Handle;
 use crate::level::Level;
 use crate::mixer_bus::MixerBus;
 use crate::mixer_sound::MixerSound;
+use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
 use crate::volume_change::Target;
 use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
@@ -18,6 +19,8 @@ pub struct AudioMixer {
     volume: f32,
     buses: BTreeMap<BusName, MixerBus>,
     sounds: BTreeMap<SoundId, MixerSound>,
+    /// The starts and ends since the last `take_events`, in order.
+    events: Vec<SoundEvent>,
 }
 
 impl AudioMixer {
@@ -38,6 +41,7 @@ impl AudioMixer {
             volume: 1.0,
             buses,
             sounds: BTreeMap::new(),
+            events: Vec::new(),
         }
     }
 
@@ -91,7 +95,9 @@ impl AudioMixer {
             elapsed: 0.0,
             duration: 0.0,
         };
-        self.sounds.insert(id, sound);
+        if let Some(old) = self.sounds.insert(id, sound) {
+            self.end(id, &old, EndReason::Stopped);
+        }
         true
     }
 
@@ -102,7 +108,9 @@ impl AudioMixer {
             return;
         };
         if fade.get() == 0.0 || sound.state == SoundState::Waiting {
-            self.sounds.remove(&id);
+            if let Some(sound) = self.sounds.remove(&id) {
+                self.end(id, &sound, EndReason::Stopped);
+            }
         } else if sound.state == SoundState::Playing {
             sound.level.fade_to(0.0, fade);
             sound.state = SoundState::Stopping;
@@ -188,8 +196,36 @@ impl AudioMixer {
         for bus in self.buses.values_mut() {
             bus.level.advance(delta);
         }
-        self.sounds
-            .retain(|_, sound| sound.update(delta, started, &file));
+        let events = &mut self.events;
+        self.sounds.retain(|&id, sound| {
+            let step = sound.update(delta, started, &file);
+            if step.started {
+                events.push(SoundEvent::Started {
+                    id,
+                    sound: sound.sound,
+                });
+            }
+            step.ended.is_none_or(|reason| {
+                events.push(SoundEvent::Ended {
+                    id,
+                    sound: sound.sound,
+                    reason,
+                });
+                false
+            })
+        });
+    }
+
+    pub(crate) fn take_events(&mut self) -> Vec<SoundEvent> {
+        std::mem::take(&mut self.events)
+    }
+
+    fn end(&mut self, id: SoundId, sound: &MixerSound, reason: EndReason) {
+        self.events.push(SoundEvent::Ended {
+            id,
+            sound: sound.sound,
+            reason,
+        });
     }
 }
 
@@ -198,7 +234,6 @@ mod tests {
     use phi_asset::{AssetServer, Handle, MemoryReader};
 
     use super::*;
-    use crate::sound_event::{EndReason, SoundEvent};
 
     const FRAME: f32 = 1.0 / 60.0;
 
