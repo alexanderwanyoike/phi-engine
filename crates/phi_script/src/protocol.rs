@@ -45,7 +45,7 @@ pub(crate) fn encode_step(payload: &StepPayload<'_>) -> Result<String, ScriptErr
 
 /// The commands in the JSON text that the step function of the runtime gives.
 pub(crate) fn decode_commands(json: &str) -> Result<Vec<RuntimeCommand>, ScriptError> {
-    serde_json::from_str(json)
+    phi_json::parse(json.as_bytes())
         .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
 }
 
