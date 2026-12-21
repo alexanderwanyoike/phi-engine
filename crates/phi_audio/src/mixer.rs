@@ -8,7 +8,7 @@ use crate::mixer_sound::MixerSound;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
 use crate::volume_change::Target;
-use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
+use crate::{AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
 /// getters and the tests read. The changes are crate private, because only the play and stop
@@ -70,6 +70,16 @@ impl AudioMixer {
     /// True while the sound waits, plays or stops with a fade.
     pub fn is_active(&self, id: SoundId) -> bool {
         self.sounds.contains_key(&id)
+    }
+
+    pub(crate) fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
+        if self.buses.contains_key(bus) {
+            return Ok(());
+        }
+        Err(AudioError::UnknownBus {
+            bus: bus.clone(),
+            known: self.buses.keys().cloned().collect(),
+        })
     }
 
     /// Returns false for a bus that `phi.toml` does not name.
@@ -143,10 +153,6 @@ impl AudioMixer {
     }
 
     /// Returns false for a bus that `phi.toml` does not name.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
     pub(crate) fn set_bus_volume(
         &mut self,
         bus: &BusName,
@@ -160,10 +166,6 @@ impl AudioMixer {
     }
 
     /// Returns false for a bus that `phi.toml` does not name.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
     pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) -> bool {
         let Some(bus) = self.buses.get_mut(bus) else {
             return false;

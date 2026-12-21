@@ -4,13 +4,35 @@ use phi_asset::{AssetServer, LoadState};
 use phi_core::World;
 
 use crate::sound_warnings::SoundWarnings;
-use crate::{AudioMixer, FadeSeconds, PlaySound, SoundId, StopSound, Volume};
+use crate::{
+    AudioCommand, AudioError, AudioMixer, FadeSeconds, PlaySound, SoundId, StopSound, Volume,
+};
 
 /// True while the sound waits, plays or stops with a fade in the mixer.
 pub fn is_sound_active(world: &World, id: SoundId) -> bool {
     world
         .get_resource::<AudioMixer>()
         .is_some_and(|mixer| mixer.is_active(id))
+}
+
+/// Changes the mixer at once, so a getter after the command gives the new value. An app with no
+/// `AudioPlugin` has no mixer, so a command does nothing there.
+pub fn apply_audio_command(world: &mut World, command: AudioCommand) -> Result<(), AudioError> {
+    let Some(mixer) = world.get_resource_mut::<AudioMixer>() else {
+        return Ok(());
+    };
+    match command {
+        AudioCommand::SetBus(args) => {
+            mixer.check_bus(&args.bus)?;
+            if let Some(volume) = args.volume {
+                mixer.set_bus_volume(&args.bus, volume, args.seconds);
+            }
+            if let Some(muted) = args.muted {
+                mixer.set_bus_muted(&args.bus, muted);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The play and stop events change the mixer until scripts and tools use `apply_audio_command`.

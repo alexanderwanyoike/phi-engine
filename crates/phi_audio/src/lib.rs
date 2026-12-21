@@ -1,5 +1,7 @@
 //! Sound file playback plugin with headless fallback.
 
+mod audio_command;
+mod audio_error;
 mod audio_settings;
 mod backend;
 mod bus_name;
@@ -31,6 +33,8 @@ mod test_files;
 mod volume;
 mod volume_change;
 
+pub use audio_command::{AudioCommand, SetBusArgs};
+pub use audio_error::AudioError;
 pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
 pub use bus_name::{BusName, BusNameError};
@@ -38,7 +42,7 @@ pub use bus_settings::BusSettings;
 pub use events::{PlaySound, SoundId, SoundIds, StopSound};
 pub use fade_seconds::{FadeSeconds, FadeSecondsError};
 pub use mixer::AudioMixer;
-pub use playback_system::is_sound_active;
+pub use playback_system::{apply_audio_command, is_sound_active};
 pub use sound::{Sound, SoundFormat};
 pub use sound_state::SoundState;
 pub use volume::{Volume, VolumeError};
