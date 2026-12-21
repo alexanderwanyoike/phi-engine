@@ -113,9 +113,7 @@ pub(crate) struct UiEmissiveGroup {
     pub(crate) emissive: f32,
     pub(crate) layers: Range<usize>,
     /// The part of the target where these texts can draw: their boxes, each grown by one line
-    /// height. A glyph can draw outside its box, such as the hook of an italic letter, and an
-    /// outline adds at most 16 UI units, which is less than the line height of the smallest
-    /// text.
+    /// height, because a glyph can draw outside its box, such as the hook of an italic letter.
     pub(crate) bounds: UiRect,
 }
 
