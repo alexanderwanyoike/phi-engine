@@ -11,9 +11,9 @@ use crate::support::styled_text;
 #[test]
 fn the_hud_shows_the_night_in_the_project_font() {
     let game = Game::start_without_glooms();
-    let night = styled_text(&game.app, "Night 1").expect("the night text");
+    let (night, _) = styled_text(&game.app, "Night 1").expect("the night text");
     assert_eq!(
-        night.text.font,
+        night.font,
         Some(FontPath::new("fonts/Bangers-Regular.ttf")),
         "{night:?}"
     );

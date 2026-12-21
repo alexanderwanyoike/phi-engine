@@ -35,14 +35,14 @@ fn check_each_size(game: &mut Game, screen: &str) {
 #[test]
 fn the_title_is_in_the_project_font_with_an_outline_in_a_bloom_layer() {
     let game = Game::from_title();
-    let title = styled_text(&game.app, "Lampwarden").expect("the title text");
+    let (title, layer) = styled_text(&game.app, "Lampwarden").expect("the title text");
     assert_eq!(
-        title.text.font,
+        title.font,
         Some(FontPath::new("fonts/Bangers-Regular.ttf")),
         "{title:?}"
     );
-    assert!(title.text.outline.is_some(), "{title:?}");
-    assert!(title.layer.bloom, "{title:?}");
+    assert!(title.outline.is_some(), "{title:?}");
+    assert!(layer.bloom, "{layer:?}");
 }
 
 #[test]

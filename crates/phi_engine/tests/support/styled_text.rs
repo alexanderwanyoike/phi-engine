@@ -1,27 +1,15 @@
 use phi_core::App;
 use phi_engine::ui::{ElementId, ElementProps, LayerProps, TextProps, UiTree};
 
-/// A text of the interface and the layer that shows it.
-#[derive(Debug, Clone)]
-pub struct StyledText {
-    pub text: TextProps,
-    pub layer: LayerProps,
-}
-
-/// The first text of a visible layer that has this part.
-pub fn styled_text(app: &App, part: &str) -> Option<StyledText> {
+/// The first text of a visible layer that has this part, and that layer.
+pub fn styled_text(app: &App, part: &str) -> Option<(TextProps, LayerProps)> {
     let tree = app
         .world
         .get_resource::<UiTree>()
         .expect("the app has an interface tree");
     tree.layers()
         .filter(|(_, layer)| layer.visible)
-        .find_map(|(id, layer)| {
-            text_in(tree, id, part).map(|text| StyledText {
-                text,
-                layer: layer.clone(),
-            })
-        })
+        .find_map(|(id, layer)| text_in(tree, id, part).map(|text| (text, layer.clone())))
 }
 
 fn text_in(tree: &UiTree, id: ElementId, part: &str) -> Option<TextProps> {

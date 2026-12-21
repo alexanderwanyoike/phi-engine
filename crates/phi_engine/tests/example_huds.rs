@@ -47,13 +47,13 @@ fn the_neon_survivors_hud_shows_the_health_the_level_the_dash_and_the_score() {
 #[test]
 fn the_neon_survivors_score_is_in_the_project_font_with_an_outline() {
     let app = app_after_one_second("neon_survivors");
-    let score = styled_text(&app, "Score ").expect("the score text");
+    let (score, _) = styled_text(&app, "Score ").expect("the score text");
     assert_eq!(
-        score.text.font,
+        score.font,
         Some(FontPath::new("fonts/Exo2-Regular.ttf")),
         "{score:?}"
     );
-    assert!(score.text.outline.is_some(), "{score:?}");
+    assert!(score.outline.is_some(), "{score:?}");
 }
 
 #[test]
