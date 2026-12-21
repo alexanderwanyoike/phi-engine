@@ -226,14 +226,14 @@ test('Play shows the progress in bytes, and then the game starts with the focus 
     });
   });
   const { files } = (await (await request.get('/build/files.json')).json()) as {
-    files: { path: string; size: number }[];
+    files: { path: string; size: number; kind?: string }[];
   };
-  // The loader downloads the engine, the scripts, phi.toml and the scenes.
+  // The loader downloads the engine, the scripts, phi.toml, and the scenes, prefabs and fonts.
   const loaded = files.filter(
-    ({ path }) =>
+    ({ path, kind }) =>
       path.startsWith('phi_web') ||
       ['game/phi.toml', 'game/shim.js', 'game/scripts.js'].includes(path) ||
-      (path.startsWith('game/') && path.endsWith('.scn')),
+      kind !== undefined,
   );
   const totalBytes = loaded.reduce((total, { size }) => total + size, 0);
   let release = () => {};
