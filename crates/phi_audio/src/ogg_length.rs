@@ -1,4 +1,8 @@
+// The page header of RFC 3533, section 6.
 const CAPTURE_PATTERN: &[u8] = b"OggS";
+const VERSION: usize = 4;
+const GRANULE_POSITION: std::ops::Range<usize> = 6..14;
+const SEGMENT_COUNT: usize = 26;
 const HEADER_LENGTH: usize = 27;
 
 /// The length in frames of an Ogg Vorbis file, with no decode. The granule position of the last
@@ -8,7 +12,7 @@ pub(crate) fn ogg_length(bytes: &[u8]) -> Result<usize, String> {
         .rev()
         .find(|&start| ends_the_file(bytes, start))
         .ok_or("an Ogg needs a complete page at its end")?;
-    let granule = &bytes[last_page + 6..last_page + 14];
+    let granule = &bytes[last_page..][GRANULE_POSITION];
     let granule = i64::from_le_bytes(granule.try_into().expect("a granule position has 8 bytes"));
     usize::try_from(granule)
         .map_err(|_| format!("the last Ogg page has no frame count ({granule})"))
@@ -17,10 +21,10 @@ pub(crate) fn ogg_length(bytes: &[u8]) -> Result<usize, String> {
 /// A page that starts at `start` and whose segments end at the end of the file.
 fn ends_the_file(bytes: &[u8], start: usize) -> bool {
     let header = &bytes[start..];
-    if !header.starts_with(CAPTURE_PATTERN) || header[4] != 0 {
+    if !header.starts_with(CAPTURE_PATTERN) || header[VERSION] != 0 {
         return false;
     }
-    let segments = usize::from(header[26]);
+    let segments = usize::from(header[SEGMENT_COUNT]);
     let Some(table) = header.get(HEADER_LENGTH..HEADER_LENGTH + segments) else {
         return false;
     };
