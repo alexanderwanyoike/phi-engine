@@ -270,6 +270,14 @@ jobs:
       - name: Run the browser tests
         if: needs.changes.outputs.full == 'true'
         run: yarn test:web:browser
+      # The captures of a failed test, so the browser picture can be compared with the desktop.
+      - name: Keep the browser test results
+        if: failure() && needs.changes.outputs.full == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: tests/web/test-results
+          retention-days: 7
 
   # The release workflow runs only on a tag, so this job is its only check before a release tag.
   workflows:
