@@ -21,9 +21,9 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
-| `phi_script` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
+| `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
-| `phi_mcp` | `phi_core`, `phi_rpc` |
+| `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
@@ -365,7 +365,7 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 
 Each JSON file of a project goes through `phi_scene::parse_json_file`, which is `phi_json::parse`. `phi_json` is a small crate with no engine dependencies and no plugin, so each crate that reads JSON can use it. The files are scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
 
-JSON over the wire uses the same check: the requests of the RPC port (see the error codes in [MCP_SPEC.md](MCP_SPEC.md#error-codes-of-the-tcp-port)), the commands that the scripts give to the engine each step, and the JSON arguments of `phi rpc`, such as the markers of `set-markers`.
+The check is for JSON that a person or an outside tool writes. The requests of the RPC port and of the stdio MCP server use it (see the error codes in [MCP_SPEC.md](MCP_SPEC.md#error-codes-of-the-tcp-port)), and so do the JSON arguments of `phi rpc`, such as the markers of `set-markers`. JSON that Phi writes does not use it. For example, the script runtime writes its commands with `JSON.stringify`, which cannot give a key two times, and the engine reads them in each step.
 
 ## Window Host
 
