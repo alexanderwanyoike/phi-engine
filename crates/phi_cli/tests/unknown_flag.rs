@@ -117,3 +117,15 @@ fn each_other_command_refuses_an_unknown_flag_with_the_nearest_flag() {
         ),
     ]);
 }
+
+/// A negative number is a value and not a flag, so phi rpc checks the folder and not the flags.
+#[test]
+fn a_negative_number_is_a_value() {
+    let output = phi(&["rpc", "--project", "no-such-project", "fog", "-0.5"]);
+    let stderr = text(&output.stderr);
+    assert!(
+        stderr.starts_with("No game uses RPC for no-such-project\n"),
+        "{stderr}"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
