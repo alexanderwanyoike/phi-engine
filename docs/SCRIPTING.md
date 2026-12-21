@@ -1190,17 +1190,17 @@ effects = {}
 - `phi types` writes the bus names to the `audioBuses` list of `phi-names.d.ts`. `AudioBusName` from `phi-engine/audio` is one of these names, so a misspelt bus name is a TypeScript error. With no names file, no bus name is valid.
 - Phi reads `phi.toml` at start, so restart the game after you add a bus.
 
-A bad table stops the project at start. The error gives the line of `phi.toml` and the cause:
+A bad table stops the project at start. The error gives the `[audio.buses]` line of `phi.toml` and the cause:
 
 ```text
-failed to parse phi.toml: TOML parse error at line 7, column 1
+failed to parse phi.toml: TOML parse error at line 7, column 2
   |
-7 | "Music Bus" = {}
-  | ^^^^^^^^^^^
+7 | [audio.buses]
+  |  ^^^^^
 [audio.buses]: "Music Bus" needs 1 to 32 letters, digits, _ or -, starting with a letter, such as music.
 ```
 
-The other causes are:
+The other causes are below. An unknown field and a bus that is not a table give the line of the bus.
 
 ```text
 [audio.buses] has 40 buses. Phi allows 32.
