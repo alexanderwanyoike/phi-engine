@@ -66,3 +66,21 @@ fn rust_refuses_an_unknown_bus_a_bad_bus_name_and_a_bad_volume_from_the_wire() {
     assert_eq!(mixer.bus_volume(&music), Some(0.5));
     assert_eq!(mixer.bus_muted(&music), Some(true));
 }
+
+#[test]
+fn rust_refuses_a_bad_time_from_the_wire_with_the_seconds_error() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "set_bus", "bus": "music", "volume": 0.5, "seconds": -1 },
+            { "op": "stop_bus", "bus": "music", "fade_seconds": -2 },
+            { "op": "stop_sound", "id": 1, "fade_seconds": -3 },
+        ]),
+    );
+    let rule = "seconds needs a finite value of 0 or more, such as 0.5.";
+    assert_eq!(
+        errors,
+        [-1, -2, -3].map(|time| format!("{rule} It got {time}."))
+    );
+}
