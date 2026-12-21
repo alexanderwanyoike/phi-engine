@@ -3,7 +3,7 @@ use std::fmt;
 use serde::de;
 use serde_path_to_error::{Path, Segment};
 
-use super::nearest_name::nearest_name;
+use crate::nearest_name;
 
 /// A bad value in an effect file, with the JSON path of the value.
 #[derive(Debug, Clone, PartialEq, Eq)]
