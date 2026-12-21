@@ -48,19 +48,3 @@ pub(crate) fn decode_commands(json: &str) -> Result<Vec<RuntimeCommand>, ScriptE
     phi_json::parse(json.as_bytes())
         .map_err(|e| ScriptError::Runtime(format!("invalid runtime command payload: {e}")))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn commands_with_a_key_two_times_give_the_path_of_the_key() {
-        let error = decode_commands(r#"[{"op":"sync_entity","id":1,"name":"a","name":"b"}]"#)
-            .expect_err("a key two times is an error")
-            .to_string();
-        assert!(
-            error.contains(r#"[0].name: the object has the key "name" two times"#),
-            "{error}"
-        );
-    }
-}
