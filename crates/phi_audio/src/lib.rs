@@ -9,7 +9,6 @@ mod bus_settings;
 #[cfg(test)]
 mod capture_backend;
 mod decode;
-mod events;
 mod fade;
 mod fade_seconds;
 mod level;
@@ -26,6 +25,7 @@ mod sound;
 mod sound_event;
 mod sound_file;
 mod sound_handle;
+mod sound_id;
 mod sound_state;
 mod sound_warnings;
 #[cfg(test)]
@@ -39,11 +39,11 @@ pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
 pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
-pub use events::{SoundId, SoundIds};
 pub use fade_seconds::{FadeSeconds, FadeSecondsError};
 pub use mixer::AudioMixer;
 pub use playback_system::{apply_audio_command, is_sound_active};
 pub use sound::{Sound, SoundFormat};
+pub use sound_id::{SoundId, SoundIds};
 pub use sound_state::SoundState;
 pub use volume::{Volume, VolumeError};
 
