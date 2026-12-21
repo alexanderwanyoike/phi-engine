@@ -253,6 +253,25 @@ fn a_receiver_whose_destroy_waits_for_a_set_parent_does_not_get_the_exit() {
 }
 
 #[test]
+fn a_second_sensor_gets_no_enter_for_a_player_whose_destroy_waits() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnEnter"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    let mut second = document["entities"][0].clone();
+    second["name"] = json!("Sensor2");
+    second["scripts"][0]["props"] = json!({"digit": 3});
+    document["entities"].as_array_mut().unwrap().push(second);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    // The events are sorted by the entities, so the first sensor destroys the Player first.
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!player_exists(&app));
+}
+
+#[test]
 fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
     let mut document = scene("static", &[("Player", "player")]);
     document["entities"][0]["scripts"] = json!([{"component":"InvalidLayerSync","props":{}}]);

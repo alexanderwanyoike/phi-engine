@@ -11,7 +11,11 @@ class TriggerProbe extends Component {
   public deferDestroy = false;
 
   private verifyOther(other: Entity): void {
-    if (this.entity.name === "Sensor" ? !other.name.startsWith("Player") : other.name !== "Sensor") {
+    if (
+      this.entity.name.startsWith("Sensor")
+        ? !other.name.startsWith("Player")
+        : !other.name.startsWith("Sensor")
+    ) {
       throw new Error("A trigger event must give the other entity.");
     }
   }
