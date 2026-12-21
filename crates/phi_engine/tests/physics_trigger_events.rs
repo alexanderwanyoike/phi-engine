@@ -215,6 +215,43 @@ fn a_receiver_destroyed_by_the_first_callback_does_not_get_the_second_callback()
         .any(|(_, name)| name.0 == "Player"));
 }
 
+fn player_exists(app: &App) -> bool {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .any(|(_, name)| name.0 == "Player")
+}
+
+#[test]
+fn a_receiver_whose_destroy_waits_for_a_set_parent_does_not_get_the_enter() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnEnter"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!player_exists(&app));
+}
+
+#[test]
+fn a_receiver_whose_destroy_waits_for_a_set_parent_does_not_get_the_exit() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnExit"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    set_x(&mut app, "Player", 5.0);
+    step(&mut app);
+    assert_eq!(witness(&app).y, 1.0);
+    assert!(!player_exists(&app));
+}
+
 #[test]
 fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
     let mut document = scene("static", &[("Player", "player")]);

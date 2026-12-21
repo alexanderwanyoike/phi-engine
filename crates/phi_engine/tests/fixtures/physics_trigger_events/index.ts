@@ -6,6 +6,9 @@ let physicsCalls = 0;
 class TriggerProbe extends Component {
   public digit = 0;
   public destroyOtherOnEnter = false;
+  public destroyOtherOnExit = false;
+  /** A pending setParent makes the destroy wait for the tree commands at the end of the step. */
+  public deferDestroy = false;
 
   private verifyOther(other: Entity): void {
     if (this.entity.name === "Sensor" ? !other.name.startsWith("Player") : other.name !== "Sensor") {
@@ -20,7 +23,7 @@ class TriggerProbe extends Component {
       witness.transform3d.x = witness.transform3d.x * 10 + this.digit;
       witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit;
     }
-    if (this.destroyOtherOnEnter) other.destroy();
+    if (this.destroyOtherOnEnter) this.destroyOther(other);
   }
 
   override onTriggerExit(other: Entity): void {
@@ -30,6 +33,12 @@ class TriggerProbe extends Component {
       witness.transform3d.y = witness.transform3d.y * 10 + this.digit;
       witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit + 4;
     }
+    if (this.destroyOtherOnExit) this.destroyOther(other);
+  }
+
+  private destroyOther(other: Entity): void {
+    if (this.deferDestroy) other.setParent(null);
+    other.destroy();
   }
 }
 
