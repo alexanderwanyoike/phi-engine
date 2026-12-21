@@ -251,3 +251,34 @@ fn the_parts_of_an_emissive_text_outside_its_box_also_change_on_full_and_standar
         );
     }
 }
+
+#[test]
+fn the_emissive_value_of_one_text_does_not_change_the_pixels_of_another_on_full_and_standard() {
+    let row = ElementProps::Row(ContainerProps {
+        gap: 16.0,
+        ..ContainerProps::default()
+    });
+    let two_texts = |first: f32, second: f32| {
+        app(vec![
+            (None, layer(true)),
+            (Some(1), row.clone()),
+            (Some(2), text(GREY, first)),
+            (Some(2), text(GREY, second)),
+        ])
+    };
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut alone = two_texts(1.0, 2.0);
+        let alone_picture = render_without_bloom(&mut alone, level);
+        let second = rect(&alone, 4);
+        let both = render_without_bloom(&mut two_texts(4.0, 2.0), level);
+        let changed = (0..alone_picture.len() / 4)
+            .filter(|&index| {
+                inside(second, index) && alone_picture[index * 4..][..3] != both[index * 4..][..3]
+            })
+            .count();
+        assert_eq!(
+            changed, 0,
+            "{level:?}: emissive 4 on the first text changes {changed} pixels of the second"
+        );
+    }
+}
