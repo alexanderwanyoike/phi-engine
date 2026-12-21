@@ -1,3 +1,4 @@
+use phi_json::JsonError;
 use serde::Deserialize;
 use serde_json::error::Category;
 use serde_json::Value;
@@ -22,22 +23,47 @@ struct RequestHead {
 }
 
 pub(crate) fn read_request_line(line: &[u8]) -> RequestLine {
-    let error = match phi_json::parse::<RpcRequest>(line) {
-        Ok(request) if request.jsonrpc == "2.0" => return RequestLine::Call(request),
-        Ok(_) => return RequestLine::Close(wrong_version()),
-        Err(error) => error,
-    };
+    match phi_json::parse::<RpcRequest>(line) {
+        Ok(request) if request.jsonrpc == "2.0" => RequestLine::Call(request),
+        Ok(_) => RequestLine::Close(wrong_version()),
+        Err(error) => match refusal(line, &error) {
+            Refusal::Params(reply) => RequestLine::Refuse(reply),
+            Refusal::Request(reply) => RequestLine::Close(reply),
+        },
+    }
+}
+
+/// The JSON-RPC reply to a line that the checked JSON parse refuses.
+pub enum Refusal {
+    /// `-32602` with the id of the request: the request is valid, but its params are not.
+    Params(RpcResponse),
+    /// `-32600` or `-32700` with no id: the line is not a valid request.
+    Request(RpcResponse),
+}
+
+impl Refusal {
+    #[must_use]
+    pub fn into_reply(self) -> RpcResponse {
+        match self {
+            Self::Params(reply) | Self::Request(reply) => reply,
+        }
+    }
+}
+
+/// The reply to `line`, which `phi_json::parse` refused with `error`.
+#[must_use]
+pub fn refusal(line: &[u8], error: &JsonError) -> Refusal {
     if is_in_params(error.path()) {
         // The check found no repeated key before the one in params, so the request fields are
         // as the client sent them. A derived struct refuses a repeated field itself.
         let head = serde_json::from_slice::<RequestHead>(line);
         return match head {
-            Ok(head) if head.jsonrpc == "2.0" => RequestLine::Refuse(RpcResponse::err(
+            Ok(head) if head.jsonrpc == "2.0" => Refusal::Params(RpcResponse::err(
                 head.id.unwrap_or(Value::Null),
                 INVALID_PARAMS,
                 format!("invalid params: {error}"),
             )),
-            _ => RequestLine::Close(wrong_version()),
+            _ => Refusal::Request(wrong_version()),
         };
     }
     let code = if error.classify() == Category::Data {
@@ -45,7 +71,7 @@ pub(crate) fn read_request_line(line: &[u8]) -> RequestLine {
     } else {
         -32700
     };
-    RequestLine::Close(RpcResponse::err(
+    Refusal::Request(RpcResponse::err(
         Value::Null,
         code,
         format!("invalid request: {error}"),
