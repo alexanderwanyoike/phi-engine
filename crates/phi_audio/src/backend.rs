@@ -24,7 +24,10 @@ enum OutputStart {
 }
 
 enum Playing {
-    Device { handle: SoundHandle, path: String },
+    Device {
+        handle: Box<SoundHandle>,
+        path: String,
+    },
     SilentLoop,
 }
 
@@ -132,7 +135,7 @@ impl<B: Backend> AudioOutput<B> {
             self.playing.insert(
                 event.id,
                 Playing::Device {
-                    handle,
+                    handle: Box::new(handle),
                     path: path.to_owned(),
                 },
             );
