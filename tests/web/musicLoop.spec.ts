@@ -51,9 +51,11 @@ test('the browser starts a 108 s Ogg loop and gives its decode time and memory',
       await game.stepFixed({});
       steps.push(performance.now() - start);
     };
-    // The file arrives between two steps, and the step after it decodes the file.
+    // The file arrives between two steps, and the step after it decodes the file. The wait for
+    // an animation frame lets the browser deliver the file, as the frame loop of a game does.
     const stepUntilPlayed = async (): Promise<void> => {
       if (steps.length >= 600 || (await game.state()).audio.last_sound === path) return;
+      await new Promise(requestAnimationFrame);
       await step();
       await stepUntilPlayed();
     };
