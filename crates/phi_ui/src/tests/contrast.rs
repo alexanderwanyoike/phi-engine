@@ -157,3 +157,31 @@ fn a_text_with_an_outline_is_checked_against_its_outline_colour() {
         .collect();
     assert_eq!(found, vec![(ElementId(2), 4.5)]);
 }
+
+#[test]
+fn a_large_text_with_an_outline_needs_3_to_1_against_its_outline_colour() {
+    const CREAM: UiColor = UiColor::hex(0xFFF2CF);
+    // On cream, a contrast of 3.63.
+    const STONE: UiColor = UiColor::hex(0x7A7F83);
+    let outlined = |size: SizeToken| {
+        ElementProps::Text(TextProps {
+            outline: Some(crate::TextOutline {
+                width: 4.0,
+                color: STONE,
+            }),
+            ..text_props(TextSize::Token(size), CREAM)
+        })
+    };
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, outlined(SizeToken::Title)),
+        child(1, outlined(SizeToken::Body)),
+    ]);
+
+    let found: Vec<(ElementId, f32)> = tree
+        .contrast_report()
+        .iter()
+        .map(|issue| (issue.element, issue.minimum))
+        .collect();
+    assert_eq!(found, vec![(ElementId(3), 4.5)]);
+}
