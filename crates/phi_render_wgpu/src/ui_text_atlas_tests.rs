@@ -11,16 +11,32 @@ use crate::ui_text::UiText;
 
 /// A device with the limits of WebGL2 in wgpu, with textures of at most 2048 pixels.
 fn webgl2_device() -> (wgpu::Device, wgpu::Queue) {
-    let adapter =
-        crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
     let limits = wgpu::Limits::downlevel_webgl2_defaults();
     assert_eq!(limits.max_texture_dimension_2d, 2048);
+    device_with(limits)
+}
+
+fn device_with(limits: wgpu::Limits) -> (wgpu::Device, wgpu::Queue) {
+    let adapter =
+        crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("text_webgl2_limits_test"),
+        label: Some("text_atlas_limits_test"),
         required_limits: limits,
         ..wgpu::DeviceDescriptor::default()
     }))
-    .expect("a device with the WebGL2 limits")
+    .expect("a device with the limits")
+}
+
+/// A device with the texture limit of the GPU, at least 8192 pixels.
+fn large_texture_device() -> (wgpu::Device, wgpu::Queue) {
+    let adapter =
+        crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
+    let largest = adapter.limits().max_texture_dimension_2d;
+    assert!(largest >= 8192, "the GPU has textures of {largest} pixels");
+    device_with(wgpu::Limits {
+        max_texture_dimension_2d: largest,
+        ..wgpu::Limits::downlevel_webgl2_defaults()
+    })
 }
 
 #[test]
@@ -128,11 +144,13 @@ const SIZE_4K: (u32, u32) = (3840, 2160);
 /// the size. The text keeps the glyph images of 4K.
 const PICTURE: (u32, u32) = (SIZE_4K.0 / 2, SIZE_4K.1 / 2);
 
-/// One text of a layer to draw: its content, its font and its letter height in UI units.
+/// One text of a layer to draw: its content, its font, its letter height in UI units and the
+/// top left corner of its box in pixels.
 struct LayerText {
     content: &'static str,
     font: Option<&'static str>,
     height: f32,
+    corner: (f32, f32),
 }
 
 /// A layer with the boxes of its glyphs that are not spaces, in physical pixels.
@@ -140,9 +158,10 @@ struct DrawnLayer {
     glyphs: Vec<phi_ui::UiRect>,
 }
 
-/// The texts in a 4K window with text scale 2, one layer for each text, drawn on a device
-/// with the limits of WebGL2. Gives the layers, the RGBA pixels and the text error.
-fn draw_with_webgl2_limits(
+/// The texts in a 4K window with text scale 2, one layer for each text, drawn on the device.
+/// Gives the layers, the RGBA pixels and the text error.
+fn draw_texts(
+    (device, queue): (wgpu::Device, wgpu::Queue),
     texts: &[LayerText],
     viewport: phi_ui::UiViewport,
 ) -> (
@@ -152,7 +171,6 @@ fn draw_with_webgl2_limits(
 ) {
     use phi_ui::{FontPath, TextProps, TextSize, UiRect};
 
-    let (device, queue) = webgl2_device();
     let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let mut text = UiText::new(&device, &queue, &Cache::new(&device), format);
@@ -177,7 +195,14 @@ fn draw_with_webgl2_limits(
                 run.glyphs
                     .iter()
                     .filter(|glyph| !layer_text.content[glyph.start..glyph.end].trim().is_empty())
-                    .map(move |glyph| UiRect::new(glyph.x, run.line_top, glyph.w, run.line_height))
+                    .map(move |glyph| {
+                        UiRect::new(
+                            layer_text.corner.0 + glyph.x,
+                            layer_text.corner.1 + run.line_top,
+                            glyph.w,
+                            run.line_height,
+                        )
+                    })
             })
             .collect();
         drawn.push(DrawnLayer { glyphs });
@@ -190,7 +215,12 @@ fn draw_with_webgl2_limits(
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: label,
-                rect: UiRect::new(0.0, 0.0, SIZE_4K.0 as f32, SIZE_4K.1 as f32),
+                rect: UiRect::new(
+                    layer_text.corner.0,
+                    layer_text.corner.1,
+                    SIZE_4K.0 as f32,
+                    SIZE_4K.1 as f32,
+                ),
                 color,
             }],
         });
@@ -278,9 +308,10 @@ fn a_title_at_the_largest_size_at_4k_and_text_scale_2_draws_each_glyph_with_the_
             content,
             font: Some(EXO_PATH),
             height: 160.0,
+            corner: (0.0, 0.0),
         };
         let (layers, pixels, prepared) =
-            draw_with_webgl2_limits(&[title], viewport_4k_text_scale_2());
+            draw_texts(webgl2_device(), &[title], viewport_4k_text_scale_2());
         let missing = glyphs_without_ink(&layers[0], &pixels);
         assert_eq!(
             missing,
@@ -290,4 +321,52 @@ fn a_title_at_the_largest_size_at_4k_and_text_scale_2_draws_each_glyph_with_the_
         );
         prepared.expect("the title prepares");
     }
+}
+
+/// The left, top, right and bottom pixel with ink in the picture, and the count of pixels with
+/// ink.
+fn ink_box(pixels: &[u8]) -> ([u32; 4], usize) {
+    let mut found = [u32::MAX, u32::MAX, 0, 0];
+    let mut count = 0;
+    for (index, pixel) in pixels.chunks_exact(4).enumerate() {
+        if pixel[0] > 128 {
+            let (x, y) = (index as u32 % PICTURE.0, index as u32 / PICTURE.0);
+            found = [
+                found[0].min(x),
+                found[1].min(y),
+                found[2].max(x),
+                found[3].max(y),
+            ];
+            count += 1;
+        }
+    }
+    (found, count)
+}
+
+#[test]
+fn a_title_with_smaller_glyph_images_covers_the_same_pixels_as_with_glyph_images_at_its_size() {
+    let title = || LayerText {
+        content: "WORLD MAP",
+        font: Some(EXO_PATH),
+        height: 160.0,
+        corner: (300.0, 200.0),
+    };
+    let viewport = viewport_4k_text_scale_2();
+    let (_, reduced, prepared) = draw_texts(webgl2_device(), &[title()], viewport);
+    prepared.expect("the title prepares with the limits of WebGL2");
+    let (_, full, prepared) = draw_texts(large_texture_device(), &[title()], viewport);
+    prepared.expect("the title prepares with large textures");
+    let ((reduced_box, reduced_ink), (full_box, full_ink)) = (ink_box(&reduced), ink_box(&full));
+    for (side, (reduced_side, full_side)) in reduced_box.iter().zip(full_box).enumerate() {
+        assert!(
+            reduced_side.abs_diff(full_side) <= 3,
+            "side {side} of the ink is at {reduced_side} with smaller glyph images and at \
+             {full_side} with glyph images at the size of the text"
+        );
+    }
+    let difference = reduced_ink.abs_diff(full_ink) as f32 / full_ink as f32;
+    assert!(
+        difference < 0.05,
+        "{reduced_ink} pixels have ink with smaller glyph images and {full_ink} at the size"
+    );
 }
