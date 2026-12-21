@@ -554,6 +554,25 @@ mod tests {
     }
 
     #[test]
+    fn game_names_list_the_audio_buses_of_phi_toml_sorted_after_the_fonts() {
+        let manifest = concat!(
+            "[project]\nname = 'Game'\n",
+            "[audio.buses]\nmusic = { volume = 0.8 }\neffects = {}\n",
+        );
+        let first = names(manifest, &[]);
+        assert!(
+            first.contains(concat!(
+                "    fonts: never;\n",
+                "    audioBuses:\n",
+                "      | \"effects\"\n",
+                "      | \"music\";\n",
+            )),
+            "{first}"
+        );
+        assert_eq!(names(manifest, &[]), first);
+    }
+
+    #[test]
     fn a_project_with_no_materials_has_an_empty_material_map() {
         let text = file_names(&[]).unwrap();
         assert!(
@@ -684,6 +703,7 @@ declare module "phi-engine/game" {
     materials: Record<never, never>;
     cubeMaps: never;
     fonts: never;
+    audioBuses: never;
   }
 }
 "#
