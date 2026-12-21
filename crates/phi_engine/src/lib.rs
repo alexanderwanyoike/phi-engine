@@ -106,14 +106,14 @@ pub use phi_render_wgpu as render_wgpu;
 pub mod render {
     pub use phi_render::{
         choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
-        CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
-        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
-        GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
-        MaterialState, MaterialStates, MeshInstanceDesc, Msaa, ParseRenderPreferenceError,
-        Platform, PointLightDesc, Probe, RenderAssets, RenderInfo, RenderLevel, RenderPlugin,
-        RenderPreference, RenderSettings, RgbaImage, ShaderError, ShadowAtlasSize, ShadowQuality,
-        ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
-        UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
+        CaptureCallback, DisplaySettings, DisplaySettingsPatch, FrameDesc, FrameLimit,
+        FrameLimitError, FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay,
+        GraphicsPatch, GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize,
+        InvalidShadowedLightLimit, MaterialState, MaterialStates, MeshInstanceDesc, Msaa,
+        ParseRenderPreferenceError, Platform, PointLightDesc, Probe, RenderAssets, RenderInfo,
+        RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RgbaImage, ShaderError,
+        ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc,
+        SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{

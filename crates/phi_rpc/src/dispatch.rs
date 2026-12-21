@@ -1,7 +1,7 @@
 use phi_core::{App, Time, Vec2};
 use phi_input::{InputPhase, InputSnapshot, InputState};
 use phi_render::{
-    DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo,
+    DisplaySettings, DisplaySettingsPatch, FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo,
     RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderError;
@@ -426,7 +426,7 @@ impl RpcDispatcher {
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
             "render.set_display" => {
-                let patch: DisplayPatch = parse_settings_patch(params, "display")?;
+                let patch: DisplaySettingsPatch = parse_settings_patch(params, "display")?;
                 let settings = app.world.resource_or_default::<DisplaySettings>();
                 patch.apply(settings);
                 serde_json::to_value(*settings).map_err(|e| e.to_string())

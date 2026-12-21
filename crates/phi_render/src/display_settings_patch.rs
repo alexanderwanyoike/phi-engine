@@ -8,14 +8,14 @@ use crate::window_mode::WindowMode;
 /// `render.set_display` of RPC give one. A missing value keeps its setting.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DisplayPatch {
+pub struct DisplaySettingsPatch {
     pub vsync: Option<bool>,
     /// `0` removes the frame limit.
     pub frame_limit: Option<FrameLimit>,
     pub window_mode: Option<WindowMode>,
 }
 
-impl DisplayPatch {
+impl DisplaySettingsPatch {
     pub fn apply(&self, settings: &mut DisplaySettings) {
         if let Some(vsync) = self.vsync {
             settings.vsync = vsync;
@@ -31,7 +31,7 @@ impl DisplayPatch {
 
 #[cfg(test)]
 mod tests {
-    use super::DisplayPatch;
+    use super::DisplaySettingsPatch;
     use crate::display_settings::DisplaySettings;
     use crate::frame_limit::FrameLimit;
     use crate::window_mode::WindowMode;
@@ -48,9 +48,9 @@ mod tests {
     fn a_patch_changes_only_its_values() {
         let mut settings = limited(true, 60);
 
-        DisplayPatch {
+        DisplaySettingsPatch {
             vsync: Some(false),
-            ..DisplayPatch::default()
+            ..DisplaySettingsPatch::default()
         }
         .apply(&mut settings);
 
@@ -61,9 +61,9 @@ mod tests {
     fn a_frame_limit_of_zero_removes_the_limit() {
         let mut settings = limited(true, 60);
 
-        DisplayPatch {
+        DisplaySettingsPatch {
             frame_limit: Some(FrameLimit::NONE),
-            ..DisplayPatch::default()
+            ..DisplaySettingsPatch::default()
         }
         .apply(&mut settings);
 
@@ -79,9 +79,9 @@ mod tests {
             ..DisplaySettings::default()
         };
 
-        DisplayPatch {
+        DisplaySettingsPatch {
             frame_limit: Some(FrameLimit::try_from(120).unwrap()),
-            ..DisplayPatch::default()
+            ..DisplaySettingsPatch::default()
         }
         .apply(&mut settings);
 
@@ -92,9 +92,9 @@ mod tests {
     fn a_patch_changes_the_window_mode() {
         let mut settings = limited(true, 60);
 
-        DisplayPatch {
+        DisplaySettingsPatch {
             window_mode: Some(WindowMode::Borderless),
-            ..DisplayPatch::default()
+            ..DisplaySettingsPatch::default()
         }
         .apply(&mut settings);
 

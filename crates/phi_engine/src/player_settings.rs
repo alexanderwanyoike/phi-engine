@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
 use phi_render::{
-    DisplayPatch, DisplaySettings, GraphicsPatch, GraphicsSettings, RenderPreference,
+    DisplaySettings, DisplaySettingsPatch, GraphicsPatch, GraphicsSettings, RenderPreference,
     RenderSettings,
 };
 use serde::Deserialize;
@@ -15,7 +15,7 @@ use crate::project::ProjectError;
 #[serde(deny_unknown_fields)]
 pub(crate) struct PlayerSettings {
     #[serde(default)]
-    display: DisplayPatch,
+    display: DisplaySettingsPatch,
     #[serde(default)]
     render: PlayerRenderSettings,
     #[serde(default)]
