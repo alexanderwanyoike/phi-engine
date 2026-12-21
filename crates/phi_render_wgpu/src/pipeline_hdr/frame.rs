@@ -277,21 +277,7 @@ impl HdrPipeline {
             )?;
             context
         };
-        let scene_target = UiTarget {
-            view: scene_picture,
-            size: (self.targets.width, self.targets.height),
-            site: self.ui_scene_site,
-            format: self.target_config.format,
-        };
-        let bloom_layers_drawn = self.ui_pass.render(
-            device,
-            queue,
-            &mut encoder,
-            &UiDrawSet::bloom_layers(&frame.ui),
-            fonts.as_deref_mut(),
-            scene_target,
-        );
-        let emissive_drawn = self.ui_emissive.render(
+        let bloom_layers_drawn = self.ui_scene.render(
             device,
             queue,
             &mut encoder,
@@ -372,7 +358,7 @@ impl HdrPipeline {
             fonts,
             target,
         );
-        self.keep_text_error(bloom_layers_drawn.and(emissive_drawn).and(drawn));
+        self.keep_text_error(bloom_layers_drawn.and(drawn));
 
         queue.submit(Some(encoder.finish()));
         Ok(())

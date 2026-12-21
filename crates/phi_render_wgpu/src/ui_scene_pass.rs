@@ -2,18 +2,20 @@ use phi_render::UiFrameDesc;
 use phi_ui::{UiFonts, UiRect};
 
 use crate::engine_shaders::EngineShaders;
-use crate::ui_draw_set::UiDrawSet;
+use crate::ui_draw_set::{UiDrawSet, UiEmissiveGroup};
 use crate::ui_pass::{RenderTextureColour, UiPass, UiSite};
+use crate::ui_target::UiTarget;
 use crate::ui_text_error::UiTextError;
 
 const FIRST_CAPACITY: usize = 4;
 
-/// Gives the text of the bloom layers its emissive value. Glyphon draws each glyph with an 8-bit
-/// colour, so it cannot write a value above 1. For each emissive value other than 1, the pass
-/// draws the texts with that value into the emissive picture, then adds the picture to the
-/// scene `emissive - 1` times, or subtracts it `1 - emissive` times. Both steps clear and draw
-/// only inside the bounds of the texts with that value.
-pub(crate) struct UiEmissivePass {
+/// Draws the bloom layers into the scene, then gives their text its emissive value. Glyphon draws
+/// each glyph with an 8-bit colour, so it cannot write a value above 1. For each emissive value
+/// other than 1, the pass draws the texts with that value into the emissive picture, then adds
+/// the picture to the scene `emissive - 1` times, or subtracts it `1 - emissive` times. Both
+/// steps clear and draw only inside the bounds of the texts with that value. The bloom layers
+/// and the emissive texts use one draw site, so they share one glyph atlas.
+pub(crate) struct UiScenePass {
     site: UiSite,
     format: wgpu::TextureFormat,
     layout: wgpu::BindGroupLayout,
@@ -32,24 +34,18 @@ struct EmissivePicture {
     bind_group: wgpu::BindGroup,
 }
 
-impl UiEmissivePass {
-    /// Makes the pipelines and the text draw site in the scene `format` now, so the first
-    /// emissive text gives no pipeline hitch.
+impl UiScenePass {
+    /// Makes the draw site and the pipelines in the scene `format` now, so the first bloom
+    /// layer and the first emissive text give no pipeline hitch.
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         shaders: &EngineShaders,
         format: wgpu::TextureFormat,
+        render_textures: RenderTextureColour,
         ui_pass: &mut UiPass,
     ) -> Self {
-        // The site draws only text, so no render texture image goes through it.
-        let site = ui_pass.add_site(
-            device,
-            queue,
-            shaders,
-            format,
-            RenderTextureColour::ToneMapped,
-        );
+        let site = ui_pass.add_site(device, queue, shaders, format, render_textures);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("phi_ui_emissive_bgl"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -157,8 +153,8 @@ impl UiEmissivePass {
         })
     }
 
-    /// Records the emissive part of the texts of the bloom layers into `scene`, which has the
-    /// scene format and this size and already holds the bloom layers.
+    /// Records the draw of the bloom layers of `ui` into `scene`, which has the scene format and
+    /// this size, and then the emissive part of their texts.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render(
         &mut self,
@@ -171,11 +167,58 @@ impl UiEmissivePass {
         scene: &wgpu::TextureView,
         size: (u32, u32),
     ) -> Result<(), UiTextError> {
-        let (set, groups) = UiDrawSet::emissive_texts(ui);
+        let bloom = UiDrawSet::bloom_layers(ui);
+        let (emissive, groups) = UiDrawSet::emissive_texts(ui);
+        let first_emissive = bloom.layers.len();
+        // One preparation for both draws, so the emissive texts use the glyphs of the bloom
+        // layers in the atlas.
+        let prepared_set = UiDrawSet {
+            layers: bloom
+                .layers
+                .iter()
+                .cloned()
+                .chain(emissive.layers)
+                .collect(),
+        };
+        let prepared = ui_pass.prepare_text(device, queue, self.site, &prepared_set, fonts, size);
+        let target = UiTarget {
+            view: scene,
+            size,
+            site: self.site,
+            format: self.format,
+        };
+        let drawn = ui_pass.draw(device, queue, encoder, &bloom, target);
+        let emissive_drawn = self.add_emissive(
+            device,
+            queue,
+            encoder,
+            ui_pass,
+            &groups,
+            first_emissive,
+            scene,
+            size,
+        );
+        ui_pass.finish_text(self.site);
+        prepared.and(drawn).and(emissive_drawn)
+    }
+
+    /// Records the emissive part of each group of texts. The layers of each group start at
+    /// `first` in the prepared set.
+    #[allow(clippy::too_many_arguments)]
+    fn add_emissive(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        ui_pass: &mut UiPass,
+        groups: &[UiEmissiveGroup],
+        first: usize,
+        scene: &wgpu::TextureView,
+        size: (u32, u32),
+    ) -> Result<(), UiTextError> {
         if groups.is_empty() {
             return Ok(());
         }
-        let prepared = ui_pass.prepare_text(device, queue, self.site, &set, fonts, size);
         let factors: Vec<f32> = groups
             .iter()
             .map(|group| (group.emissive - 1.0).abs())
@@ -212,7 +255,8 @@ impl UiEmissivePass {
                 rpass.set_pipeline(&self.clear);
                 rpass.set_vertex_buffer(0, self.factors.slice(..));
                 rpass.draw(0..3, instance..instance + 1);
-                drawn = drawn.and(ui_pass.draw_text(self.site, group.layers.clone(), &mut rpass));
+                let layers = first + group.layers.start..first + group.layers.end;
+                drawn = drawn.and(ui_pass.draw_text(self.site, layers, &mut rpass));
             }
             let mut rpass = load_pass(encoder, "phi_ui_emissive_pass", scene);
             scissor.set(&mut rpass);
@@ -225,8 +269,7 @@ impl UiEmissivePass {
             rpass.set_vertex_buffer(0, self.factors.slice(..));
             rpass.draw(0..3, instance..instance + 1);
         }
-        ui_pass.finish_text(self.site);
-        prepared.and(drawn)
+        drawn
     }
 }
 

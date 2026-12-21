@@ -160,7 +160,6 @@ impl UiSitePass {
         images: &UiImages,
     ) -> Result<(), UiTextError> {
         let drawn = self.record(device, queue, encoder, set, target, images);
-        self.text.finish_frame();
         if drawn.is_err() {
             self.text.invalidate();
         }
@@ -183,7 +182,7 @@ impl UiSitePass {
         drawn.map_err(UiTextError::from)
     }
 
-    /// Ends the text draws of this frame, after the last `draw_text`.
+    /// Ends the text draws of this frame, after the last `draw` or `draw_text`.
     pub(crate) fn finish_text(&mut self) {
         self.text.finish_frame();
     }
