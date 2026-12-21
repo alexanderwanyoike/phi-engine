@@ -17,6 +17,7 @@ use crate::scene_upgrade::{
     SCENE_VERSION,
 };
 use crate::script_props::check_entity_props;
+use crate::unique_keys_json::parse_at;
 use crate::{CollisionLayerNames, EntityNode, ModelInstanceNode, SceneNode, ScenePhysicsError};
 
 const FIRST_PREFAB_VERSION: u32 = 4;
@@ -62,9 +63,9 @@ impl<'de> Deserialize<'de> for PrefabDocument {
                 "the prefab has version {version}, but this version of Phi reads prefabs up to version {SCENE_VERSION}"
             )));
         }
-        // The first parse checks the nesting limit and selects node types. The typed
-        // parse of each raw node still reports duplicate fields.
-        let mut value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
+        // The first parse checks the nesting limit, refuses a key two times in an object and
+        // selects node types.
+        let mut value = parse_at(root.get(), "root").map_err(D::Error::custom)?;
         if version < ANIMATOR_SCENE_VERSION {
             check_prefab_animators(&value).map_err(D::Error::custom)?;
         }

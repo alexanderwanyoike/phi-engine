@@ -373,23 +373,23 @@ fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path(
     };
     assert_eq!(
         error(r#"{ "markers": { "Walk": { "step": 0.1, "step": 0.5 } } }"#),
-        "root.animator.markers.Walk: has the name step two times."
+        "root.animator.markers.Walk.step: the object has the key \"step\" two times"
     );
     assert_eq!(
         error(r#"{ "markers": { "Walk": {}, "Walk": {} } }"#),
-        "root.animator.markers: has the name Walk two times."
+        "root.animator.markers.Walk: the object has the key \"Walk\" two times"
     );
     assert_eq!(
         error(&format!(
             r#"{{ "clip_files": {{ "{MOVES}": {{}}, "{MOVES}": {{}} }} }}"#
         )),
-        format!("root.animator.clip_files: has the name {MOVES} two times.")
+        format!("root.animator.clip_files.{MOVES}: the object has the key \"{MOVES}\" two times")
     );
     assert_eq!(
         error(&format!(
             r#"{{ "clip_files": {{ "{MOVES}": {{ "Crusher": {{ "hit": 0.1, "hit": 0.2 }} }} }} }}"#
         )),
-        format!("root.animator.clip_files.{MOVES}.Crusher: has the name hit two times.")
+        format!("root.animator.clip_files.{MOVES}.Crusher.hit: the object has the key \"hit\" two times")
     );
 }
 
