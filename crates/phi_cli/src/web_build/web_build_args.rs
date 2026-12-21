@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::flags::Flags;
+
 /// The arguments of `phi build --web <project> --out <dir>`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct WebBuildArgs {
@@ -8,6 +10,11 @@ pub struct WebBuildArgs {
 }
 
 impl WebBuildArgs {
+    pub const FLAGS: Flags = Flags {
+        values: &["--out"],
+        switches: &["--web"],
+    };
+
     pub fn parse(args: &[String]) -> Result<Self, String> {
         let mut web = false;
         let mut project = None;

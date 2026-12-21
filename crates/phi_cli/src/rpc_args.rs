@@ -3,6 +3,7 @@ use std::path::Path;
 use phi_engine::render::{RenderPreference, WindowMode};
 use serde_json::json;
 
+use crate::flags::Flags;
 use crate::{animation_rpc, capture_rpc, particle_rpc, rpc_request_error::RpcRequestError};
 
 /// Separates `--project <dir>` from the other arguments of `phi rpc`.
@@ -20,6 +21,58 @@ pub(crate) fn split_project(args: &[String]) -> Result<(&Path, Vec<&str>), Strin
         return Err("give --project only one time".to_string());
     }
     Ok((Path::new(dir), rest))
+}
+
+/// The flag that comes before the command of `phi rpc`.
+const PROJECT_FLAGS: Flags = Flags {
+    values: &["--project"],
+    switches: &[],
+};
+
+/// Refuses a flag that the command `cmd` of `phi rpc` does not know, with the nearest flag. The
+/// command parsers below match their flags by name and would give no hint.
+pub(crate) fn check_rpc_flags(cmd: &str, args: &[&str]) -> Result<(), String> {
+    // split_project has taken `--project` out, so a flag in place of the command is unknown.
+    PROJECT_FLAGS.check([cmd])?;
+    rpc_flags(cmd).check(args.iter().copied())
+}
+
+fn rpc_flags(cmd: &str) -> Flags {
+    match cmd {
+        "sky" => Flags {
+            values: &["--params"],
+            switches: &[],
+        },
+        "capture" => Flags {
+            values: &["--render-texture"],
+            switches: &[],
+        },
+        "play-clip" => Flags {
+            values: &["--from", "--time", "--speed", "--crossfade", "--layer"],
+            switches: &["--loop"],
+        },
+        "set-layer" => Flags {
+            values: &["--bones", "--weight"],
+            switches: &[],
+        },
+        "stop-layer" => Flags {
+            values: &["--crossfade"],
+            switches: &[],
+        },
+        "set-markers" => Flags {
+            values: &["--from"],
+            switches: &[],
+        },
+        "particles-set" => Flags {
+            values: &["--effect", "--tint", "--seed"],
+            switches: &["--play", "--stop", "--despawn-when-done", "--reset"],
+        },
+        "particles-emitter" => Flags {
+            values: &["--set"],
+            switches: &["--reset"],
+        },
+        _ => Flags::NONE,
+    }
 }
 
 /// Returns the RPC method and parameters for a `phi rpc` command.

@@ -34,7 +34,7 @@ use phi_engine::{
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
-use rpc_args::{rpc_command, split_project};
+use rpc_args::{check_rpc_flags, rpc_command, split_project};
 use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use types_args::TypesArgs;
@@ -85,6 +85,24 @@ const RUN_FLAGS: Flags = Flags {
     switches: &["--mcp", "--rpc"],
 };
 
+const NEW_FLAGS: Flags = Flags {
+    values: &["--template"],
+    switches: &["--list"],
+};
+
+/// Prints the line of an unknown flag and exits, with no usage, as for an unknown command.
+fn refuse_unknown_flags(check: Result<(), String>) {
+    if let Err(line) = check {
+        eprintln!("{line}");
+        std::process::exit(1);
+    }
+}
+
+/// The flags of a command that takes all its arguments.
+fn check_flags(flags: &Flags, args: &[String]) -> Result<(), String> {
+    flags.check(args.iter().map(String::as_str))
+}
+
 fn print_usage() {
     eprintln!("{USAGE}");
 }
@@ -95,10 +113,7 @@ fn handle_run(args: &[String]) {
         std::process::exit(1);
     };
 
-    if let Err(line) = RUN_FLAGS.check(args[1..].iter().map(String::as_str)) {
-        eprintln!("{line}");
-        std::process::exit(1);
-    }
+    refuse_unknown_flags(check_flags(&RUN_FLAGS, &args[1..]));
     let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
         eprintln!("{err}");
         std::process::exit(1);
@@ -163,6 +178,7 @@ fn run_mode(args: &[String]) -> Result<RunMode, String> {
 }
 
 fn handle_new(args: &[String]) {
+    refuse_unknown_flags(check_flags(&NEW_FLAGS, args));
     if args.iter().any(|arg| arg == "--list") {
         if args.len() > 1 {
             eprintln!("--list takes no other arguments\nUsage: phi new --list");
@@ -259,6 +275,7 @@ fn handle_rpc(args: &[String]) {
         print_usage();
         std::process::exit(1);
     };
+    refuse_unknown_flags(check_rpc_flags(cmd, &rest[1..]));
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
         rpc_command(cmd, &rest[1..]).unwrap_or_else(|error| {
@@ -314,6 +331,7 @@ fn handle_rpc(args: &[String]) {
 }
 
 fn handle_build(args: &[String]) {
+    refuse_unknown_flags(check_flags(&web_build::WebBuildArgs::FLAGS, args));
     let args = web_build::WebBuildArgs::parse(args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
         std::process::exit(1);
@@ -325,6 +343,7 @@ fn handle_build(args: &[String]) {
 }
 
 fn handle_types(args: &[String]) {
+    refuse_unknown_flags(check_flags(&TypesArgs::FLAGS, args));
     let args = TypesArgs::parse(args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
         std::process::exit(1);
@@ -360,6 +379,7 @@ fn handle_types(args: &[String]) {
 }
 
 fn handle_build_web_engine(args: &[String]) {
+    refuse_unknown_flags(check_flags(&Flags::NONE, args));
     let [out] = args else {
         eprintln!("Usage: phi build-web-engine <dir>");
         std::process::exit(1);
@@ -384,6 +404,7 @@ fn main() {
         "build" => handle_build(&args[1..]),
         "types" => handle_types(&args[1..]),
         "asset" => {
+            refuse_unknown_flags(check_flags(&asset_inspect::FLAGS, &args[1..]));
             if let Err(error) = asset_inspect::run(&args[1..]) {
                 eprintln!("{error}");
                 std::process::exit(1);

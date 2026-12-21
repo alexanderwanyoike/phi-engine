@@ -11,18 +11,32 @@ pub struct Flags {
 }
 
 impl Flags {
+    /// A command with no flags.
+    pub const NONE: Self = Self {
+        values: &[],
+        switches: &[],
+    };
+
     /// Gives the one line for the first flag that is not in this list, with the nearest flag.
     pub fn check<'a>(&self, args: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
         let mut rest = args.into_iter();
         while let Some(arg) = rest.next() {
             if self.values.contains(&arg) {
                 rest.next();
-            } else if is_flag(arg) && !self.switches.contains(&arg) {
+            } else if is_flag(arg) && !self.knows(arg) {
                 let known: Vec<&str> = self.values.iter().chain(self.switches).copied().collect();
                 return Err(unknown_flag_line(arg, &known));
             }
         }
         Ok(())
+    }
+
+    /// A switch, or a value flag with its value after `=`, such as `--render-texture=minimap`.
+    fn knows(&self, arg: &str) -> bool {
+        self.switches.contains(&arg)
+            || arg
+                .split_once('=')
+                .is_some_and(|(name, _)| self.values.contains(&name))
     }
 }
 
@@ -54,7 +68,8 @@ mod tests {
                 "--frames",
                 "2",
                 "--rpc",
-                "-0.5"
+                "-0.5",
+                "--frames=3"
             ]),
             Ok(())
         );

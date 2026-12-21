@@ -6,6 +6,7 @@ use phi_engine::scene::inspect_gltf_with_reader;
 use thiserror::Error;
 
 use crate::asset_report_text::report_text;
+use crate::flags::Flags;
 
 #[derive(Debug, Error)]
 pub enum AssetInspectError {
@@ -24,6 +25,12 @@ pub enum AssetInspectError {
     #[error("cannot write model report: {0}")]
     Json(#[from] serde_json::Error),
 }
+
+/// The flags of `phi asset inspect`.
+pub const FLAGS: Flags = Flags {
+    values: &[],
+    switches: &["--json"],
+};
 
 pub fn run(args: &[String]) -> Result<(), AssetInspectError> {
     let (file, json) = match args {

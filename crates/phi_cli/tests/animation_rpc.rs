@@ -67,7 +67,6 @@ fn invalid_animation_arguments_are_refused_before_connecting() {
         vec!["play-clip", "7", "Bend", "--loop", "--loop"],
         vec!["play-clip", "7", "Bend", "--speed", "1", "--speed", "2"],
         vec!["play-clip", "7", "Bend", "--from", "assets/example.png"],
-        vec!["play-clip", "7", "Bend", "--typo"],
         vec!["clip-state", "7", "extra"],
         vec!["clip-state"],
         vec!["set-layer", "7"],

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::flags::Flags;
+
 /// The arguments of `phi types [<project_dir>] [--check]`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct TypesArgs {
@@ -9,6 +11,11 @@ pub struct TypesArgs {
 }
 
 impl TypesArgs {
+    pub const FLAGS: Flags = Flags {
+        values: &[],
+        switches: &["--check"],
+    };
+
     pub fn parse(args: &[String]) -> Result<Self, String> {
         let mut project = None;
         let mut check = false;
