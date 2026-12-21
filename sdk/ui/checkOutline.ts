@@ -12,7 +12,7 @@ export function checkOutline(property: string, outline: TextOutline | null): Tex
   const { width } = outline;
   if (!(width > 0 && width <= 16)) {
     throw new RangeError(
-      `${property} width needs a value above 0 and up to 16, such as 4. It got ${width}.`,
+      `${property} width needs a value above 0 and up to 16 UI units, such as 4. It got ${width}.`,
     );
   }
   return Object.freeze({
