@@ -79,13 +79,8 @@ where
 /// The message of one line of stdin, or the error reply to the line. The stdio server keeps
 /// reading after an error.
 fn read_message(line: &str) -> Result<Value, Value> {
-    serde_json::from_str(line).map_err(|err| {
-        json!({
-            "jsonrpc": "2.0",
-            "id": null,
-            "error": { "code": -32700, "message": format!("Parse error: {err}") }
-        })
-    })
+    phi_json::parse(line.as_bytes())
+        .map_err(|error| json!(phi_rpc::refusal(line.as_bytes(), &error).into_reply()))
 }
 
 fn run_stdio_loop<F>(mut on_message: F) -> io::Result<()>
