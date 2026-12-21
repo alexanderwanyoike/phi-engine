@@ -1558,7 +1558,7 @@ export class Pickup extends Component {
 }
 ```
 
-The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. A step with no trigger events calls no physics script phase.
+The hooks receive the other entity. Phi sorts events by kind, then by the entity indices. If a collider is removed, both live entities receive the exit. Phi skips an entity that is destroyed before its callback. When a script destroys an entity, or the parent of an entity, no entity gets an exit or a later event for it, also when the destroy waits for the end of the step. Unity does the same. A step with no trigger events calls no physics script phase.
 
 ### Ray Queries
 
