@@ -19,7 +19,7 @@ The first step replaces rodio with kira and keeps the behaviour of today. The lo
 
 ## Consequences
 
-`audio.state`, the script getters and the headless tests give the same values as the sound. A volume change reaches the device one frame later. kira always depends on `triple_buffer`, which has the MPL-2.0 license. The owner accepted it. Phi uses it with no change. Until desktop Ogg streaming, an Ogg file uses about 21 MB of memory for each minute at 44.1 kHz, because each frame has two `f32` samples.
+`audio.state`, the script getters and the headless tests give the same values as the sound. A volume change reaches the device one frame later. kira always depends on `triple_buffer`, which has the MPL-2.0 license. The owner accepted it. Phi uses it with no change. On the desktop, an Ogg streams from its file bytes. In the browser, kira cannot stream, so an Ogg file uses about 21 MB of memory for each minute at 44.1 kHz, because each frame has two `f32` samples.
 
 Rejected options:
 
