@@ -8,7 +8,7 @@ use thiserror::Error;
 
 use crate::{PlaySound, Sound, SoundId};
 
-/// The kira backend `B` connects the mixer to the device. `DefaultBackend` opens the default output device with cpal.
+/// Tests give the output a kira backend that renders frames on request.
 pub struct AudioOutput<B: Backend = DefaultBackend> {
     manager: Option<AudioManager<B>>,
     playing: BTreeMap<SoundId, Playing>,
