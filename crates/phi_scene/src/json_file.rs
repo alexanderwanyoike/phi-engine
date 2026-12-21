@@ -46,3 +46,24 @@ pub fn parse_json_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonFileE
     })?;
     Ok(value)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    fn typed_error(json: &str) -> String {
+        parse_json_file::<BTreeMap<String, Vec<u32>>>(json.as_bytes())
+            .expect_err("a string is not a number")
+            .to_string()
+    }
+
+    #[test]
+    fn a_typed_error_gives_the_path_in_the_form_of_the_duplicate_key_check() {
+        let error = typed_error(r#"{"list": [1, "x"]}"#);
+        assert!(error.starts_with("list[1]: invalid type"), "{error}");
+        let error = typed_error(r#"{"a.glb": ["x"]}"#);
+        assert!(error.starts_with("[\"a.glb\"][0]: invalid type"), "{error}");
+    }
+}
