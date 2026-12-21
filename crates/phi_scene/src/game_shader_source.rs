@@ -58,7 +58,7 @@ fn read_variants(
     path: &AssetPath,
     bytes: &[u8],
 ) -> Result<std::collections::BTreeMap<String, serde_json::Value>, AssetError> {
-    serde_json::from_slice(bytes).map_err(|cause| AssetError::Parse {
+    crate::parse_json_file(bytes).map_err(|cause| AssetError::Parse {
         path: path.to_string(),
         kind: AssetKind::Shader,
         cause: cause.to_string(),
