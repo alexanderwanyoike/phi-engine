@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
-use phi_audio::{is_sound_active, AudioMixer, AudioPlugin, AudioStats, Sound, SoundId};
+use phi_audio::{is_sound_active, AudioMixer, AudioPlugin, AudioStats, Sound, SoundId, SoundIds};
 use phi_core::{App, Stage};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
@@ -93,6 +93,11 @@ fn scripts_check_volume_and_stop_the_sound_by_its_id() {
         .unwrap()
         .is_playing(FIRST));
     assert_eq!(played(&app), 0);
+    // Only the valid play got an ID, so the bad plays did not reach the mixer.
+    assert_eq!(
+        app.world.resource_or_default::<SoundIds>().allocate(),
+        Some(SoundId::new(2))
+    );
 }
 
 #[test]
