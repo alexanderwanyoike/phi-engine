@@ -215,6 +215,83 @@ fn a_receiver_destroyed_by_the_first_callback_does_not_get_the_second_callback()
         .any(|(_, name)| name.0 == "Player"));
 }
 
+fn player_exists(app: &App) -> bool {
+    app.world
+        .query::<Name>()
+        .into_iter()
+        .any(|(_, name)| name.0 == "Player")
+}
+
+#[test]
+fn a_receiver_whose_destroy_waits_for_a_set_parent_does_not_get_the_enter() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnEnter"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!player_exists(&app));
+}
+
+#[test]
+fn a_receiver_whose_destroy_waits_for_a_set_parent_does_not_get_the_exit() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnExit"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    set_x(&mut app, "Player", 5.0);
+    step(&mut app);
+    assert_eq!(witness(&app).y, 1.0);
+    assert!(!player_exists(&app));
+}
+
+#[test]
+fn a_second_sensor_gets_no_enter_for_a_player_whose_destroy_waits() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnEnter"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    let mut second = document["entities"][0].clone();
+    second["name"] = json!("Sensor2");
+    second["scripts"][0]["props"] = json!({"digit": 3});
+    document["entities"].as_array_mut().unwrap().push(second);
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    // The events are sorted by the entities, so the first sensor destroys the Player first.
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!player_exists(&app));
+}
+
+#[test]
+fn a_player_whose_parent_is_leaving_gets_no_enter() {
+    let mut document = scene("static", &[("Player", "player")]);
+    let props = &mut document["entities"][0]["scripts"][0]["props"];
+    props["destroyOtherOnEnter"] = json!(true);
+    props["deferDestroy"] = json!(true);
+    props["destroyParent"] = json!(true);
+    let player = document["entities"][1].take();
+    document["entities"][1] = json!({
+        "name": "Holder",
+        "transform3d": transform(0.0, [1.0; 3]),
+        "children": [player],
+    });
+    let mut app = build_app(document);
+    step(&mut app);
+    set_x(&mut app, "Player", 0.0);
+    step(&mut app);
+    assert_eq!(witness(&app), Vec3::new(1.0, 0.0, 1.0));
+    assert!(!player_exists(&app));
+}
+
 #[test]
 fn a_script_layer_edit_reports_the_invalid_name_before_sending_the_collider() {
     let mut document = scene("static", &[("Player", "player")]);
