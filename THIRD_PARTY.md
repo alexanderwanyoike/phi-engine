@@ -1,6 +1,6 @@
 # Third-Party Designs and Code
 
-Phi copies designs and code only from projects with a permissive license. Each entry gives the source, its license and the Phi files that use it. The code also has a notice at the place of the copy.
+Phi copies designs, code and assets such as fonts only from projects with a permissive license. Each entry gives the source, its license and the Phi files that use it. The code also has a notice at the place of the copy, and an asset has its licence file next to it.
 
 | Source | License | What Phi uses | Phi files |
 | :--- | :--- | :--- | :--- |
