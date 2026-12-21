@@ -43,14 +43,14 @@ phi_ui           phi_core, phi_input, phi_scene
 phi_render       phi_core, phi_asset, phi_scene, phi_ui (no GPU backend)
 phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render
 phi_render_cpu   phi_core, phi_asset, phi_scene, phi_ui, phi_render (no GPU backend)
-phi_script       phi_core, phi_asset, phi_scene, phi_input, phi_audio, phi_physics, phi_ui
-phi_rpc          phi_core, phi_asset, phi_scene, phi_animation, phi_input, phi_ui,
+phi_script       phi_core, phi_asset, phi_json, phi_scene, phi_input, phi_audio, phi_physics, phi_ui
+phi_rpc          phi_core, phi_asset, phi_json, phi_scene, phi_animation, phi_input, phi_ui,
                  phi_render, phi_render_wgpu, phi_render_cpu
 phi_mcp          phi_core, phi_rpc
 phi_engine       the crates above: project loader, window host, runner and browser start.
                  phi_net, phi_rpc and phi_mcp only with live_tools (default).
                  On wasm32: phi_render_wgpu only with webgl or webgpu, phi_render_cpu only with basic.
-phi_cli          phi_engine, phi_rpc, phi_mcp (binary: phi)
+phi_cli          phi_engine, phi_json, phi_rpc, phi_mcp (binary: phi)
 phi_web          phi_engine (default-features = false)
 ```
 
