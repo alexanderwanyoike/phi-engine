@@ -72,4 +72,16 @@ mod tests {
         let error = typed_error(r#"{"a.glb": ["x"]}"#);
         assert!(error.starts_with("[\"a.glb\"][0]: invalid type"), "{error}");
     }
+
+    #[test]
+    fn a_value_that_the_type_ignores_cannot_hide_a_key_two_times() {
+        // serde_json skips an ignored number without a range check, so only the duplicate key
+        // check reads 1e999 as a number. A map keeps the last value of a key.
+        let error = parse::<BTreeMap<String, serde::de::IgnoredAny>>(
+            br#"{"z": 1e999, "token": "a", "token": "b"}"#,
+        )
+        .expect_err("the text is not valid JSON")
+        .to_string();
+        assert!(error.contains("number out of range"), "{error}");
+    }
 }

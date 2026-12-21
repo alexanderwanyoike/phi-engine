@@ -315,6 +315,18 @@ fn a_request_with_a_key_two_times_gets_the_invalid_request_code_and_the_path() {
     );
 }
 
+#[test]
+fn a_login_with_a_value_that_the_request_ignores_cannot_hide_a_token_two_times() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"z":1e999,"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":"incorrect","token":{token}}}}}"#
+        );
+        format!("{login}\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 0);
+}
+
 /// The last reply of the server to a line after the login.
 fn reply_to(line: &'static str) -> String {
     let (_, replies) = exchange_with_server(|session| format!("{}\n{line}\n", login(session)));
