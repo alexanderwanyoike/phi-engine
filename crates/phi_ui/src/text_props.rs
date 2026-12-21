@@ -26,7 +26,7 @@ impl TextProps {
     pub(crate) fn check(&self) -> Result<(), &'static str> {
         self.size.check()?;
         if !self.emissive.is_finite() || self.emissive < 0.0 {
-            return Err("text emissive must be finite and 0 or more");
+            return Err("emissive needs a finite value of 0 or more, such as 4");
         }
         Ok(())
     }
