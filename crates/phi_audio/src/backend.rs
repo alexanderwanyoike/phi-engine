@@ -502,7 +502,7 @@ mod tests {
     }
 
     #[test]
-    fn the_master_volume_is_on_the_main_track() {
+    fn the_master_volume_applies_from_the_first_frame() {
         let path = "assets/sounds/tone.wav";
         let (server, sound) = sound_server(path, wav(16384));
         let mut mixer = music_mixer(1.0);
@@ -517,8 +517,6 @@ mod tests {
             crate::FadeSeconds::ZERO,
         );
         frame(&mut output, &mut mixer, &server, 1.0);
-        // kira moves a track volume across the first block that it renders.
-        render(&mut output, 16);
         let frames = render(&mut output, 16);
         assert!(all_near(&frames, 0.25), "{frames:?}");
     }
