@@ -11,9 +11,8 @@ use crate::volume_change::Target;
 use crate::{AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
-/// getters and the tests read. The changes are crate private, because only the play and stop
-/// events and then `apply_audio_command` may change it. It has no `Default`, so the master
-/// volume cannot start at 0.
+/// getters and the tests read. Only `apply_audio_command` changes it. It has no `Default`, so the
+/// master volume cannot start at 0.
 #[derive(Debug)]
 pub struct AudioMixer {
     volume: f32,

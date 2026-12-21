@@ -39,7 +39,7 @@ pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
 pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
-pub use events::{PlaySound, SoundId, SoundIds, StopSound};
+pub use events::{SoundId, SoundIds};
 pub use fade_seconds::{FadeSeconds, FadeSecondsError};
 pub use mixer::AudioMixer;
 pub use playback_system::{apply_audio_command, is_sound_active};
@@ -84,7 +84,6 @@ impl Plugin for AudioPlugin {
             last_sound_seconds: None,
         });
         app.insert_resource(output);
-        app.add_system(Stage::PostUpdate, playback_system::update_audio);
         app.add_system(Stage::PostUpdate, mixer_system::update_mixer);
         app.add_system(Stage::PostUpdate, output_system::sync_output);
     }

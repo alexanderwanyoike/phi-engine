@@ -174,36 +174,6 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
 }
 
 #[test]
-fn invalid_volume_does_not_count_as_a_play() {
-    use phi_audio::{AudioStats, PlaySound};
-
-    let reader = MemoryReader::default();
-    let path = "assets/sounds/tone.wav";
-    reader.insert(path, wav()).unwrap();
-    let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
-        .add_plugin(AudioPlugin { headless: true });
-    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    let sound = server.load::<Sound>(path).unwrap();
-    server
-        .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
-        .unwrap();
-    for volume in [-1.0, f32::NAN, f32::INFINITY] {
-        app.world.send_event(PlaySound {
-            id: SoundId::new(1),
-            sound,
-            volume,
-            looped: true,
-        });
-    }
-    app.tick(0.016);
-    assert_eq!(
-        app.world.get_resource::<AudioStats>().unwrap().total_played,
-        0
-    );
-}
-
-#[test]
 fn a_wav_format_the_player_cannot_decode_fails_at_load() {
     let path = "assets/sounds/unsupported.wav";
     let mut bytes = Vec::new();

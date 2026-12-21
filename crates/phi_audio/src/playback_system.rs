@@ -1,13 +1,8 @@
-use std::collections::BTreeSet;
-
 use phi_asset::{AssetServer, Handle, LoadState};
 use phi_core::World;
 
 use crate::sound_warnings::SoundWarnings;
-use crate::{
-    AudioCommand, AudioError, AudioMixer, FadeSeconds, PlaySound, PlaySoundArgs, Sound, SoundId,
-    StopSound, Volume,
-};
+use crate::{AudioCommand, AudioError, AudioMixer, PlaySoundArgs, Sound, SoundId};
 
 /// True while the sound waits, plays or stops with a fade in the mixer.
 pub fn is_sound_active(world: &World, id: SoundId) -> bool {
@@ -79,56 +74,6 @@ fn play(world: &mut World, mixer: &mut AudioMixer, args: PlaySoundArgs) -> Resul
         args.fade_in,
     );
     Ok(())
-}
-
-/// The play and stop events change the mixer until scripts and tools use `apply_audio_command`.
-pub(crate) fn update_audio(world: &mut World) {
-    let stops: BTreeSet<_> = world
-        .drain_events::<StopSound>()
-        .into_iter()
-        .map(|stop| stop.id)
-        .collect();
-    let mut warnings = world.remove_resource::<SoundWarnings>().unwrap_or_default();
-    let plays: Vec<_> = world
-        .drain_events::<PlaySound>()
-        .into_iter()
-        .filter(|event| !stops.contains(&event.id))
-        .filter_map(|event| {
-            let volume = checked_play(world.get_resource::<AssetServer>(), &event, &mut warnings)?;
-            Some((event, volume))
-        })
-        .collect();
-    world.insert_resource(warnings);
-    let Some(mixer) = world.get_resource_mut::<AudioMixer>() else {
-        return;
-    };
-    for id in stops {
-        mixer.stop(id, FadeSeconds::ZERO);
-    }
-    for (event, volume) in plays {
-        mixer.play(
-            event.id,
-            event.sound,
-            None,
-            volume,
-            event.looped,
-            FadeSeconds::ZERO,
-        );
-    }
-}
-
-/// Refuses a play with an unknown sound or a bad volume.
-fn checked_play(
-    server: Option<&AssetServer>,
-    event: &PlaySound,
-    warnings: &mut SoundWarnings,
-) -> Option<Volume> {
-    let (path, state) = sound_path(server, event.sound)?;
-    let volume = Volume::new(event.volume)
-        .inspect_err(|error| tracing::warn!(%path, %error, "Cannot play sound"))
-        .ok()?;
-    warn_late(&path, &state, warnings);
-    Some(volume)
 }
 
 /// The path and the load state of a sound, or a warning for an unknown handle.
