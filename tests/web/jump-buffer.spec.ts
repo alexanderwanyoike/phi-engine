@@ -24,7 +24,12 @@ import { readJumpBufferRecording, type GameState } from './replayRecording';
     expect(played).toEqual(
       recording.states.map((state) => ({
         ...state,
-        audio: { hardware_available: false, total_played: 0, last_sound: null },
+        audio: {
+          hardware_available: false,
+          total_played: 0,
+          last_sound: null,
+          last_sound_seconds: null,
+        },
       })),
     );
   });
