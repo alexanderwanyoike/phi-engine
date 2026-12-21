@@ -8,18 +8,22 @@ use phi_core::App;
 use crate::{AudioPlugin, Sound};
 
 pub(crate) fn wav(sample: i16) -> Vec<u8> {
+    wav_samples(1, &[sample; 16])
+}
+
+pub(crate) fn wav_samples(channels: u16, samples: &[i16]) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     let mut writer = hound::WavWriter::new(
         &mut bytes,
         hound::WavSpec {
-            channels: 1,
+            channels,
             sample_rate: 8000,
             bits_per_sample: 16,
             sample_format: hound::SampleFormat::Int,
         },
     )
     .unwrap();
-    for _ in 0..16 {
+    for &sample in samples {
         writer.write_sample(sample).unwrap();
     }
     writer.finalize().unwrap();
