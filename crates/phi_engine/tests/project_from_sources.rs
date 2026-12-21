@@ -308,16 +308,10 @@ fn prefabs_supplied_as_text_are_available_in_the_app() {
         path.to_owned(),
         r#"{"version":4,"root":{"name":"Room"}}"#.to_owned(),
     )]);
-    let app = LoadedProject::from_sources(
-        &read("phi.toml"),
-        scenes(),
-        prefabs,
-        fonts(),
-        scripts(),
-    )
-    .unwrap()
-    .build_app(true)
-    .unwrap();
+    let app = LoadedProject::from_sources(&read("phi.toml"), scenes(), prefabs, fonts(), scripts())
+        .unwrap()
+        .build_app(true)
+        .unwrap();
 
     let library = app
         .world
