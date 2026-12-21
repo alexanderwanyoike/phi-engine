@@ -129,8 +129,8 @@ export class RuntimeOutput implements EngineOutputBus {
     return id;
   }
 
-  stopSound(id: number): void {
-    this.pendingCommands.push({ op: 'stop_sound', id });
+  stopSound(id: number, fadeSeconds: number): void {
+    this.pendingCommands.push({ op: 'stop_sound', id, fade_seconds: fadeSeconds });
   }
 
   setBus(change: SetBusWire): void {

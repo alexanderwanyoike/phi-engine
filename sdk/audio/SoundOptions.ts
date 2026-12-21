@@ -7,4 +7,6 @@ export interface SoundOptions {
   loop?: boolean;
   /** With no bus, the sound goes to the master volume only. */
   bus?: AudioBusName;
+  /** The time of the fade in from silence. The default is 0. */
+  fadeInSeconds?: number;
 }

@@ -386,7 +386,14 @@ pub fn apply_runtime_commands(
             RuntimeCommand::PlaySound(command) => {
                 errors.extend(sounds.play(world, &command).err().map(CommandError::from));
             }
-            RuntimeCommand::StopSound { id } => sounds.stop(world, id),
+            RuntimeCommand::StopSound { id, fade_seconds } => {
+                errors.extend(
+                    sounds
+                        .stop(world, id, fade_seconds)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
             RuntimeCommand::SetBus(command) => {
                 errors.extend(
                     crate::audio_commands::set_bus(world, &command)

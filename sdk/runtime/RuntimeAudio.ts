@@ -5,9 +5,9 @@ import type { AudioBusName } from '../audio/AudioBusName';
 import type { AudioService } from '../audio/AudioService';
 import type { PlayingSound } from '../audio/PlayingSound';
 import type { SoundOptions } from '../audio/SoundOptions';
-import type { AudioCommands } from './AudioCommands';
 import type { AudioBusWire, AudioWire } from './AudioWire';
 import { RuntimeAudioBus } from './RuntimeAudioBus';
+import { RuntimePlayingSound } from './RuntimePlayingSound';
 
 function checkSoundPath(path: unknown): void {
   const parts = typeof path === 'string' ? path.split('/') : [];
@@ -41,12 +41,17 @@ export class RuntimeAudio implements AudioService {
 
   private readonly buses = new Map<string, RuntimeAudioBus>();
 
-  private readonly commands: AudioCommands = {
-    setBus: (change) => this.output?.setBus(change),
-  };
+  /** The sounds that play, by script ID, until a step tells that they ended. */
+  private readonly sounds = new Map<number, RuntimePlayingSound>();
 
   attach(output: EngineOutputBus): void {
     this.output = output;
+  }
+
+  /** Only a runtime that runs the game steps can send audio commands. */
+  private get commands(): EngineOutputBus {
+    if (!this.output) throw new Error('Use Audio during a game step, such as in onStart().');
+    return this.output;
   }
 
   syncPaths(paths: readonly string[]): void {
@@ -59,6 +64,11 @@ export class RuntimeAudio implements AudioService {
     for (const [name, bus] of this.buses) {
       const state = this.busStates.get(name);
       if (state) bus.sync(state);
+    }
+    const sounds = new Map(audio.sounds.map((sound) => [sound.id, sound]));
+    for (const [id, sound] of this.sounds) {
+      sound.sync(sounds.get(id));
+      if (!sound.playing) this.sounds.delete(id);
     }
   }
 
@@ -101,16 +111,17 @@ export class RuntimeAudio implements AudioService {
     }
     const bus = options.bus ?? null;
     if (bus !== null && !this.busStates.has(bus)) throw this.unknownBus('Audio.play', bus);
-    const { output } = this;
-    let id = output?.playSound({ path: sound, volume, loop: options.loop ?? false, bus });
-    return {
-      stop(): void {
-        if (id !== undefined) {
-          output?.stopSound(id);
-          id = undefined;
-        }
-      },
-    };
+    const { commands } = this;
+    const id = commands.playSound({
+      path: sound,
+      volume,
+      loop: options.loop ?? false,
+      bus,
+      fade_in_seconds: options.fadeInSeconds ?? 0,
+    });
+    const playing = new RuntimePlayingSound(id, commands);
+    this.sounds.set(id, playing);
+    return playing;
   }
 }
 

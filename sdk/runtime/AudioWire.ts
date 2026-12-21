@@ -6,10 +6,21 @@ export interface AudioBusWire {
   muted: boolean;
 }
 
-/** The master volume and the buses. Rust sends them in the first step and after a change. */
+/** A sound of the scripts. A sound that ended is in one step with playing false. */
+export interface PlayingSoundWire {
+  id: number;
+  volume: number;
+  playing: boolean;
+}
+
+/**
+ * The master volume, the buses and the sounds of the scripts. Rust sends them in the first step
+ * and after a change.
+ */
 export interface AudioWire {
   volume: number;
   buses: AudioBusWire[];
+  sounds: PlayingSoundWire[];
 }
 
 export interface PlaySoundWire {
@@ -17,6 +28,7 @@ export interface PlaySoundWire {
   volume: number;
   loop: boolean;
   bus: string | null;
+  fade_in_seconds: number;
 }
 
 /** A missing volume or muted keeps that value. */

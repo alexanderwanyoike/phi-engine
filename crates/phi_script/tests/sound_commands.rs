@@ -120,7 +120,8 @@ globalThis.__phiStep = () => {
   if (started) return '[]';
   started = true;
   return JSON.stringify([
-    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5, loop: true },
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5, loop: true,
+      bus: null, fade_in_seconds: 0 },
     { op: 'change_scene', path: 'scenes/title.scn' }
   ]);
 };"#,
@@ -184,9 +185,12 @@ globalThis.__phiStep = () => {
   if (started) return '[]';
   started = true;
   return JSON.stringify([
-    { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false },
-    { op: 'play_sound', id: 2, path: 'assets/sounds/missing.wav', volume: 1, loop: false },
-    { op: 'play_sound', id: 3, path: 'assets/sounds/jump.wav', volume: -1, loop: false },
+    { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false,
+      bus: null, fade_in_seconds: 0 },
+    { op: 'play_sound', id: 2, path: 'assets/sounds/missing.wav', volume: 1, loop: false,
+      bus: null, fade_in_seconds: 0 },
+    { op: 'play_sound', id: 3, path: 'assets/sounds/jump.wav', volume: -1, loop: false,
+      bus: null, fade_in_seconds: 0 },
     { op: 'spawn', local_id: -1, name: 'still running' }
   ]);
 };"#,
@@ -257,7 +261,8 @@ globalThis.__phiStep = () => {
   if (started) return '[]';
   started = true;
   return JSON.stringify([
-    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.25, loop: true }
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.25, loop: true,
+      bus: null, fade_in_seconds: 0 }
   ]);
 };"#,
     )

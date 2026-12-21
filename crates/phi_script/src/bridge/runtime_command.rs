@@ -110,6 +110,7 @@ pub enum RuntimeCommand {
     PlaySound(PlaySoundCommand),
     StopSound {
         id: u64,
+        fade_seconds: f32,
     },
     SetBus(SetBusCommand),
     Preload {

@@ -196,7 +196,6 @@ impl ScriptSession {
             propagate_transforms(world);
         }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
-        self.sounds.begin_frame(world, time.frame);
         let audio = self.sounds.snapshot(world, self.last_step_failed);
         let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world

@@ -29,7 +29,7 @@ export interface EngineOutputBus {
   setParticleEmitter(args: SetParticleEmitterWire): void;
   burstParticles(args: BurstParticlesWire): void;
   playSound(sound: PlaySoundWire): number;
-  stopSound(id: number): void;
+  stopSound(id: number, fadeSeconds: number): void;
   setBus(change: SetBusWire): void;
   preloadAssets(paths: readonly string[]): void;
   intersectRay(
