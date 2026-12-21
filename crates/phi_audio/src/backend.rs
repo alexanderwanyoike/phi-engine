@@ -752,6 +752,25 @@ mod tests {
         assert_eq!(synced.unwrap().played.len(), SOUND_CAPACITY);
     }
 
+    #[test]
+    fn an_output_with_no_room_for_the_master_track_runs_as_no_device() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut manager = capture(8000);
+        let taken: Vec<_> = std::iter::repeat_with(|| manager.add_sub_track(TrackBuilder::new()))
+            .take_while(Result::is_ok)
+            .collect();
+        assert!(!taken.is_empty());
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::started(manager);
+        let id = SoundId::new(1);
+        mixer.play(id, sound, music(), full(), true, crate::FadeSeconds::ZERO);
+        let synced = frame(&mut output, &mut mixer, &server, 1.0);
+        assert!(!output.is_available());
+        assert_eq!(synced.played, [sound]);
+        assert!(output.is_playing(id));
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_sound_on_a_bus_with_no_track_is_refused_with_one_warning_for_its_path() {
