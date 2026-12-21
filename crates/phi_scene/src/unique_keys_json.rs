@@ -142,6 +142,14 @@ mod tests {
     }
 
     #[test]
+    fn an_escaped_key_is_the_same_key_as_its_text() {
+        assert_eq!(
+            check(r#"{"a": 1, "\u0061": 2}"#),
+            Some("a: the object has the key \"a\" two times at line 1 column 17".to_owned())
+        );
+    }
+
+    #[test]
     fn a_key_with_a_dot_or_a_bracket_is_quoted_in_the_path() {
         assert_eq!(
             check(r#"{"a": {"b.c": 1, "b.c": 2}}"#),
