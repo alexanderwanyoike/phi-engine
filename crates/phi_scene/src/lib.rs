@@ -60,6 +60,7 @@ mod image_sampler;
 mod imported_model_node;
 mod interpolation;
 mod json_file;
+mod json_path;
 mod keyframes;
 mod layer_names;
 mod marker_check;

@@ -3,6 +3,8 @@ use std::fmt;
 
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 
+use crate::json_path::write_key;
+
 /// The error of the first key that an object of the JSON file `json` has two times, with its
 /// JSON path, line and column. A `serde_json::Value` keeps the last value of such a key, and
 /// serde_json has no option to refuse it, so a typo or a bad merge in a scene or prefab file
@@ -26,13 +28,10 @@ impl fmt::Display for JsonPath<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Root => Ok(()),
-            // A key such as "b.c" would read as more than one key, so it gets quotes.
-            Self::Key(parent, key) if key.is_empty() || key.contains(['.', '[', ']', '"']) => {
-                let quoted = serde_json::to_string(key).map_err(|_| fmt::Error)?;
-                write!(formatter, "{parent}[{quoted}]")
+            Self::Key(parent, key) => {
+                write!(formatter, "{parent}")?;
+                write_key(formatter, matches!(parent, JsonPath::Root), key)
             }
-            Self::Key(JsonPath::Root, key) => formatter.write_str(key),
-            Self::Key(parent, key) => write!(formatter, "{parent}.{key}"),
             Self::Index(parent, index) => write!(formatter, "{parent}[{index}]"),
         }
     }

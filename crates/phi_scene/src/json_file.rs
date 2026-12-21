@@ -1,6 +1,7 @@
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
+use crate::json_path::path_text;
 use crate::unique_keys_json::duplicate_key;
 
 /// A JSON file error with its original parser error and the field path, when known.
@@ -29,11 +30,11 @@ pub fn parse_json_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonFileE
     }
     let mut parser = serde_json::Deserializer::from_slice(bytes);
     let value = serde_path_to_error::deserialize(&mut parser).map_err(|error| {
-        let path = error.path();
-        let location = if path.iter().next().is_some() {
-            format!("{path}: ")
-        } else {
+        let path = path_text(error.path());
+        let location = if path.is_empty() {
             String::new()
+        } else {
+            format!("{path}: ")
         };
         JsonFileError {
             location,
