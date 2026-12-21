@@ -83,6 +83,8 @@ pub(crate) struct UiText {
     format: wgpu::TextureFormat,
     atlas: TextAtlas,
     outlines: OutlineGlyphs,
+    /// The outline glyphs of each text area of each layer of this frame.
+    frame_outlines: Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>>,
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
@@ -118,6 +120,7 @@ impl UiText {
             format: output_format,
             atlas,
             outlines: OutlineGlyphs::new(),
+            frame_outlines: Vec::new(),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
@@ -201,10 +204,10 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
-        let mut outline_glyphs = self.outline_glyphs(set, fonts);
-        if outline_glyphs.iter().any(Result::is_err) {
+        self.frame_outlines = self.outline_glyphs(set, fonts);
+        if self.frame_outlines.iter().any(Result::is_err) {
             self.start_atlas(device, queue);
-            outline_glyphs = self.outline_glyphs(set, fonts);
+            self.frame_outlines = self.outline_glyphs(set, fonts);
         }
         let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
@@ -214,12 +217,12 @@ impl UiText {
             self.reduced.push(ReducedText::default());
         }
         let mut result = Ok(());
-        for (index, (layer, layer_outlines)) in set.layers.iter().zip(&outline_glyphs).enumerate() {
-            let Ok(layer_outlines) = layer_outlines else {
+        for (index, layer) in set.layers.iter().enumerate() {
+            if self.frame_outlines[index].is_err() {
                 self.ready.push(false);
                 result = result.and(Err(UiTextError::OutlineIds));
                 continue;
-            };
+            }
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
@@ -228,23 +231,15 @@ impl UiText {
                 }
             }
             layers.push(inputs);
-            let prepared =
-                self.prepare_layer(device, queue, fonts, index, layer, layer_outlines, size);
+            let prepared = self.prepare_layer(device, queue, fonts, index, layer, size);
             if prepared.is_err() {
                 // The glyphs of the failed layer stay in use until a trim. Mark the glyphs of
                 // the earlier layers again, so that only theirs stay in the atlas.
                 self.atlas.trim();
-                for earlier in 0..index {
-                    if let (true, Ok(outlines)) = (self.ready[earlier], &outline_glyphs[earlier]) {
-                        let again = self.prepare_layer(
-                            device,
-                            queue,
-                            fonts,
-                            earlier,
-                            &set.layers[earlier],
-                            outlines,
-                            size,
-                        );
+                for (earlier, earlier_layer) in set.layers.iter().enumerate().take(index) {
+                    if self.ready[earlier] {
+                        let again =
+                            self.prepare_layer(device, queue, fonts, earlier, earlier_layer, size);
                         self.ready[earlier] = again.is_ok();
                     }
                 }
@@ -267,13 +262,15 @@ impl UiText {
         fonts: &mut UiFonts,
         index: usize,
         layer: &UiSetLayer<'_>,
-        outlines: &[Vec<CustomGlyph>],
         size: (u32, u32),
     ) -> Result<(), UiTextError> {
         #[cfg(test)]
         {
             self.preparations += 1;
         }
+        let Ok(outlines) = &self.frame_outlines[index] else {
+            return Err(UiTextError::OutlineIds);
+        };
         let mut areas = Vec::with_capacity(layer.texts.len());
         let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
         for (text, custom_glyphs) in layer.texts.iter().zip(outlines) {
