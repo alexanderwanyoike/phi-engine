@@ -65,3 +65,21 @@ fn sound_data(samples: &[f32], channels: u16, sample_rate: u32) -> Result<Static
         slice: None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_files::wav_samples;
+
+    #[test]
+    fn a_stereo_wav_keeps_its_left_and_right_samples() {
+        let data = wav(&wav_samples(2, &[4096, -8192, 16384, 0])).unwrap();
+        let frames: Vec<_> = data.frames.iter().map(|f| (f.left, f.right)).collect();
+        assert_eq!(frames, [(0.125, -0.25), (0.5, 0.0)]);
+    }
+
+    #[test]
+    fn wav_bytes_in_an_ogg_file_are_an_error() {
+        assert!(ogg(&wav_samples(1, &[0])).is_err());
+    }
+}
