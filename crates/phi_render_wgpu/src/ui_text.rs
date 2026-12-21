@@ -73,13 +73,27 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
     previous.next().is_none()
 }
 
+/// The texts of one layer whose glyph images are smaller than their pixels on the screen.
+struct ReducedPart {
+    layer: usize,
+    divisor: u32,
+    renderer: usize,
+}
+
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
     atlas: TextAtlas,
+    cache: Cache,
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
+    /// The tallest line whose glyph images keep their pixel size in the atlas.
+    largest_line: f32,
+    /// One viewport for each divisor of the reduced texts, at the size divided by it.
+    reduced_viewports: Vec<(u32, Viewport)>,
+    reduced_renderers: Vec<TextRenderer>,
+    reduced: Vec<ReducedPart>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
     previous: Option<PreparedText>,
@@ -102,9 +116,14 @@ impl UiText {
         let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
             atlas,
+            cache: cache.clone(),
             viewport: Viewport::new(device, cache),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
+            largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
+            reduced_viewports: Vec::new(),
+            reduced_renderers: Vec::new(),
+            reduced: Vec::new(),
             ready: Vec::new(),
             previous: None,
             needs_trim: false,
@@ -117,7 +136,9 @@ impl UiText {
 
     /// Shapes and uploads the glyphs of each layer of the set. A layer whose glyphs do not fit in the
     /// atlas draws no text, and the other layers still draw. A text area that has no shaped
-    /// text in the frame does not draw, and the other text areas still draw.
+    /// text in the frame does not draw, and the other text areas still draw. A text with lines
+    /// taller than the largest line puts smaller glyph images in the atlas, and its quads
+    /// scale them up to the size of the text.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -142,29 +163,27 @@ impl UiText {
             self.renderers
                 .push(new_text_renderer(&mut self.atlas, device));
         }
-        let bounds = TextBounds {
-            left: 0,
-            top: 0,
-            right: width as i32,
-            bottom: height as i32,
-        };
         let mut result = Ok(());
-        for (layer, renderer) in set.layers.iter().zip(&mut self.renderers) {
+        for (index, (layer, renderer)) in set.layers.iter().zip(&mut self.renderers).enumerate() {
             let mut areas = Vec::with_capacity(layer.texts.len());
+            let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
                     Some(buffer) => {
                         inputs.push((*text, Arc::clone(buffer)));
-                        areas.push(TextArea {
-                            buffer,
-                            left: text.rect.x,
-                            top: text.rect.y,
-                            scale: 1.0,
-                            bounds,
-                            default_color: glyph_color(text.color),
-                            custom_glyphs: &[],
-                        });
+                        let divisor =
+                            raster_divisor(buffer.metrics().line_height, self.largest_line);
+                        let area = text_area(buffer, text, size, divisor);
+                        if divisor == 1 {
+                            areas.push(area);
+                        } else if let Some((_, part)) =
+                            reduced.iter_mut().find(|(other, _)| *other == divisor)
+                        {
+                            part.push(area);
+                        } else {
+                            reduced.push((divisor, vec![area]));
+                        }
                     }
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
@@ -174,7 +193,7 @@ impl UiText {
                 self.preparations += 1;
             }
             layers.push(inputs);
-            let prepared = renderer
+            let mut prepared = renderer
                 .prepare(
                     device,
                     queue,
@@ -185,6 +204,45 @@ impl UiText {
                     &mut self.swash,
                 )
                 .map_err(UiTextError::from);
+            for (divisor, part) in reduced {
+                let viewport = match self
+                    .reduced_viewports
+                    .iter()
+                    .position(|(other, _)| *other == divisor)
+                {
+                    Some(position) => position,
+                    None => {
+                        self.reduced_viewports
+                            .push((divisor, Viewport::new(device, &self.cache)));
+                        self.reduced_viewports.len() - 1
+                    }
+                };
+                let viewport = &mut self.reduced_viewports[viewport].1;
+                viewport.update(queue, reduced_resolution(size, divisor));
+                if self.reduced.len() == self.reduced_renderers.len() {
+                    self.reduced_renderers
+                        .push(new_text_renderer(&mut self.atlas, device));
+                }
+                let renderer = self.reduced.len();
+                self.reduced.push(ReducedPart {
+                    layer: index,
+                    divisor,
+                    renderer,
+                });
+                prepared = prepared.and(
+                    self.reduced_renderers[renderer]
+                        .prepare(
+                            device,
+                            queue,
+                            fonts.system_mut(),
+                            &mut self.atlas,
+                            viewport,
+                            part,
+                            &mut self.swash,
+                        )
+                        .map_err(UiTextError::from),
+                );
+            }
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }
@@ -197,6 +255,7 @@ impl UiText {
     pub(crate) fn invalidate(&mut self) {
         self.previous = None;
         self.ready.clear();
+        self.reduced.clear();
     }
 
     /// Draws the text of one layer, if it is ready.
@@ -207,10 +266,20 @@ impl UiText {
     ) -> Result<(), glyphon::RenderError> {
         match self.renderers.get(layer) {
             Some(renderer) if self.ready.get(layer) == Some(&true) => {
-                renderer.render(&self.atlas, &self.viewport, rpass)
+                renderer.render(&self.atlas, &self.viewport, rpass)?;
             }
-            _ => Ok(()),
+            _ => return Ok(()),
         }
+        for part in self.reduced.iter().filter(|part| part.layer == layer) {
+            let viewport = self
+                .reduced_viewports
+                .iter()
+                .find(|(divisor, _)| *divisor == part.divisor)
+                .map(|(_, viewport)| viewport)
+                .expect("prepare makes a viewport for each divisor");
+            self.reduced_renderers[part.renderer].render(&self.atlas, viewport, rpass)?;
+        }
+        Ok(())
     }
 
     // Glyphon keeps the uploaded vertices and atlas entries until the next prepare.
@@ -223,6 +292,53 @@ impl UiText {
             self.trims += 1;
         }
         self.atlas.trim();
+    }
+}
+
+/// A full atlas holds at least this many squares of the largest line, so the glyphs of a
+/// large title fit next to the other texts of the frame.
+const LINES_ACROSS_THE_ATLAS: f32 = 4.0;
+
+/// The smallest power of two that divides the line height to at most the largest line. A
+/// power of two keeps each glyph pixel a whole square of screen pixels, because glyphon
+/// samples the atlas with the nearest filter.
+fn raster_divisor(line_height: f32, largest_line: f32) -> u32 {
+    let mut divisor = 1;
+    while line_height / divisor as f32 > largest_line {
+        divisor *= 2;
+    }
+    divisor
+}
+
+fn reduced_resolution((width, height): (u32, u32), divisor: u32) -> Resolution {
+    Resolution {
+        width: width.div_ceil(divisor),
+        height: height.div_ceil(divisor),
+    }
+}
+
+/// The glyphon text area of a text with glyph images at the size divided by the divisor.
+fn text_area<'a>(
+    buffer: &'a glyphon::Buffer,
+    text: &UiTextArea,
+    size: (u32, u32),
+    divisor: u32,
+) -> TextArea<'a> {
+    let scale = 1.0 / divisor as f32;
+    let resolution = reduced_resolution(size, divisor);
+    TextArea {
+        buffer,
+        left: text.rect.x * scale,
+        top: text.rect.y * scale,
+        scale,
+        bounds: TextBounds {
+            left: 0,
+            top: 0,
+            right: resolution.width as i32,
+            bottom: resolution.height as i32,
+        },
+        default_color: glyph_color(text.color),
+        custom_glyphs: &[],
     }
 }
 
