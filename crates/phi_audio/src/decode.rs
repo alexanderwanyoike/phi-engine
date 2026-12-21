@@ -102,6 +102,13 @@ mod tests {
     }
 
     #[test]
+    fn an_ogg_takes_its_front_right_channel_from_the_vorbis_channel_order() {
+        // Vorbis I, section 4.3.9: three channels are left, centre, right.
+        let rights: Vec<_> = (2..=8).map(ogg_front_right).collect();
+        assert_eq!(rights, [1, 2, 1, 2, 2, 2, 2]);
+    }
+
+    #[test]
     fn wav_bytes_in_an_ogg_file_are_an_error() {
         assert!(ogg(&wav_samples(1, &[0])).is_err());
     }
