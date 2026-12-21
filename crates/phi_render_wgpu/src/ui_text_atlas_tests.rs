@@ -440,3 +440,27 @@ fn a_layer_before_a_layer_that_fills_the_atlas_keeps_its_glyphs() {
         "the label has the same pixels with the full layer after it"
     );
 }
+
+#[test]
+fn a_title_at_the_largest_size_divides_its_glyph_images_by_the_smallest_whole_number_that_fits() {
+    use phi_ui::{FontPath, TextProps, TextSize};
+
+    let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
+    let buffer = fonts.text_buffer(
+        &TextProps {
+            font: Some(FontPath::new(EXO_PATH)),
+            content: "WORLD MAP".to_owned(),
+            size: TextSize::Height(160.0),
+            color: UiColor::hex(0xffffff),
+        },
+        &viewport_4k_text_scale_2(),
+    );
+    let line = buffer.metrics().line_height;
+    let largest_line = wgpu::Limits::downlevel_webgl2_defaults().max_texture_dimension_2d as f32
+        / crate::ui_text::LINES_ACROSS_THE_ATLAS;
+    assert!(
+        line > 2.0 * largest_line && line <= 3.0 * largest_line,
+        "the line is {line} pixels, and the largest line is {largest_line}"
+    );
+    assert_eq!(crate::ui_text::raster_divisor(line, largest_line), 3);
+}
