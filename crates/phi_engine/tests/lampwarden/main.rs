@@ -155,6 +155,16 @@ fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
     }
 }
 
+/// The logs and the flame are just below or around the light of the hearth, so as casters they
+/// would put dark spokes on the paving.
+#[test]
+fn the_logs_and_the_flame_of_the_hearth_cast_no_shadow() {
+    let game = Game::start_without_glooms();
+    for name in ["Log1", "Log2", "Log3", "FlameCore"] {
+        assert!(!casts_shadow(&game, name), "{name} casts a shadow");
+    }
+}
+
 fn casts_shadow(game: &Game, name: &str) -> bool {
     let entity = game.entity(name);
     game.app
