@@ -4,6 +4,7 @@ use std::sync::Arc;
 use phi_asset::AssetServer;
 use phi_core::World;
 
+use crate::json_path::child_path;
 use crate::prepared_models::ready_handle;
 use crate::{
     AnimationClip, ClipMarkerTimes, MarkerFileError, MarkerProblem, MarkerTimes, Model,
@@ -39,7 +40,7 @@ pub(crate) fn check_animator(
         &format!("{path}.markers"),
     )?;
     for (clip_file, clips) in &file.clip_files {
-        let path = format!("{path}.clip_files.{clip_file}");
+        let path = child_path(&format!("{path}.clip_files"), &clip_file.to_string());
         if clip_file == &instance.model {
             return Err(at(&path, MarkerProblem::PlacedModelInClipFiles));
         }
@@ -66,7 +67,7 @@ fn check_clips(
     path: &str,
 ) -> Result<(), SceneError> {
     for (clip, markers) in clips {
-        let path = format!("{path}.{clip}");
+        let path = child_path(path, clip);
         let Some((_, clip_path)) = model.clips.iter().find(|(name, _)| name == clip) else {
             let available = if model.clips.is_empty() {
                 "no clips".to_owned()
@@ -104,7 +105,7 @@ pub(crate) fn check_markers(
         if name.is_empty() {
             return Err(at(path, MarkerProblem::EmptyName));
         }
-        let path = format!("{path}.{name}");
+        let path = child_path(path, name);
         for (index, &time) in times.as_slice().iter().enumerate() {
             let path = match times {
                 MarkerTimes::One(_) => path.clone(),

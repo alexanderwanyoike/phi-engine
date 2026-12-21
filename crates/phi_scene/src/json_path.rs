@@ -1,4 +1,4 @@
-use std::fmt::{self, Write};
+use std::fmt::{self, Display, Write};
 
 use serde_path_to_error::{Path, Segment};
 
@@ -16,10 +16,24 @@ pub(crate) fn write_key(out: &mut impl Write, first: bool, key: &str) -> fmt::Re
     }
 }
 
+/// The path of the value at `key` in the object at `path`.
+pub(crate) fn child_path(path: &str, key: &str) -> String {
+    let mut text = path.to_owned();
+    write_key(&mut text, path.is_empty(), key)
+        .expect("a String takes each write, and a key is valid JSON text");
+    text
+}
+
 /// The path of a typed serde error, in the same form as the duplicate key check.
 pub(crate) fn path_text(path: &Path) -> String {
+    segments_text(path.iter())
+}
+
+/// The path of these segments of a typed serde error, in the same form as the duplicate key
+/// check.
+pub(crate) fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String {
     let mut text = String::new();
-    for segment in path {
+    for segment in segments {
         let first = text.is_empty();
         let written = match segment {
             Segment::Seq { index } => write!(text, "[{index}]"),
@@ -31,4 +45,17 @@ pub(crate) fn path_text(path: &Path) -> String {
         written.expect("a String takes each write, and a key is valid JSON text");
     }
     text
+}
+
+/// The message of a typed serde error with its path first, as serde_path_to_error gives it, but
+/// with the path in the form of the duplicate key check.
+pub(crate) fn error_at(path: &Path, error: impl Display) -> String {
+    if path
+        .iter()
+        .all(|segment| matches!(segment, Segment::Unknown))
+    {
+        error.to_string()
+    } else {
+        format!("{}: {error}", path_text(path))
+    }
 }

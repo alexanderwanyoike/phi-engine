@@ -1,9 +1,10 @@
 use std::fmt;
 
 use serde::de;
-use serde_path_to_error::{Path, Segment};
+use serde_path_to_error::Path;
 
 use super::nearest_name::nearest_name;
+use crate::json_path::segments_text;
 
 /// A bad value in an effect file, with the JSON path of the value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,14 +31,10 @@ impl EffectFieldError {
             .iter()
             .len()
             .saturating_sub(usize::from(self.key_in_path));
-        let mut text = String::new();
-        for segment in path.iter().take(keep) {
-            if !text.is_empty() && !matches!(segment, Segment::Seq { .. }) {
-                text.push('.');
-            }
-            text.push_str(&segment.to_string());
+        Self {
+            path: segments_text(path.iter().take(keep)),
+            ..self
         }
-        Self { path: text, ..self }
     }
 
     /// The error of a value inside the value at `prefix`.

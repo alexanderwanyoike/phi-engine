@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::components::{Camera2DFile, Camera3DFile, DirectionalLight, PostProcessSettings};
+use crate::json_path::error_at;
 
 use crate::marker_check::check_animator;
 use crate::model_placement::spawn_prepared_model;
@@ -108,9 +109,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
             .and_then(|object| object.remove("entities"));
         let mut track = serde_path_to_error::Track::new();
         let mut doc = Self::deserialize(serde_path_to_error::Deserializer::new(scene, &mut track))
-            .map_err(|error| {
-                D::Error::custom(serde_path_to_error::Error::new(track.path(), error))
-            })?;
+            .map_err(|error| D::Error::custom(error_at(&track.path(), error)))?;
         doc.environment = environment;
         if let Some(nodes) = nodes {
             let nodes: Vec<Value> = read_at(nodes, "entities").map_err(D::Error::custom)?;
