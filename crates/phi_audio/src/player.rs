@@ -27,54 +27,75 @@ pub(crate) fn start(
     Ok(player)
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
+    use kira::sound::PlaybackState;
+    use kira::Tween;
     use phi_asset::{AssetPath, AssetServer, MemoryReader};
     use phi_core::App;
-    use rodio::{ChannelCount, SampleRate};
 
     use super::*;
+    use crate::capture_backend::capture;
     use crate::test_files::{load, wav};
     use crate::AudioPlugin;
 
     #[test]
-    fn the_player_streams_and_loops_at_the_requested_volume() {
+    fn the_player_loops_at_the_requested_volume_until_a_stop() {
         let sound = load("assets/sounds/tone.wav", wav(16384));
-        let (mixer, mut output) = rodio::mixer::mixer(
-            ChannelCount::new(1).unwrap(),
-            SampleRate::new(8000).unwrap(),
-        );
-        let player = start(&mixer, &sound, 0.5, true).unwrap();
-        let samples: Vec<_> = output.by_ref().take(64).collect();
-        assert_eq!(samples.len(), 64);
+        let mut manager = capture(8000);
+        let mut handle = start(&mut manager, &sound, 0.5, true).unwrap();
+        let frames = manager.backend_mut().frames(64);
+        // The volume goes through decibels, so it is 0.25 within a rounding error.
         assert!(
-            samples.iter().all(|sample| (*sample - 0.25).abs() < 0.0001),
-            "{samples:?}"
+            frames
+                .iter()
+                .all(|&(left, right)| (left - 0.25).abs() < 1e-6 && left == right),
+            "{frames:?}"
         );
-        player.stop();
-        // rodio applies control changes every 5 ms, or 40 samples at 8 kHz.
-        assert!(output.skip(40).take(64).all(|sample| sample == 0.0));
+        handle.stop(Tween::default());
+        // The stop fades out over the 10 ms of the default tween, or 80 frames at 8 kHz.
+        manager.backend_mut().frames(80);
+        assert!(manager
+            .backend_mut()
+            .frames(64)
+            .iter()
+            .all(|&frame| frame == (0.0, 0.0)));
     }
+
     #[test]
-    fn an_ogg_repeats_without_buffering_the_whole_decode() {
+    fn a_one_shot_ends_after_its_frames() {
+        let sound = load("assets/sounds/tone.wav", wav(16384));
+        let mut manager = capture(8000);
+        let handle = start(&mut manager, &sound, 1.0, false).unwrap();
+        let frames = manager.backend_mut().frames(32);
+        assert!(
+            frames[..16].iter().all(|&frame| frame == (0.5, 0.5)),
+            "{frames:?}"
+        );
+        assert!(
+            frames[16..].iter().all(|&frame| frame == (0.0, 0.0)),
+            "{frames:?}"
+        );
+        manager.backend_mut().frames(1);
+        assert_eq!(handle.state(), PlaybackState::Stopped);
+    }
+
+    #[test]
+    fn an_ogg_loop_plays_on_after_its_last_frame() {
         let sound = load(
             "assets/sounds/tone.ogg",
             include_bytes!("../tests/fixtures/tone.ogg").to_vec(),
         );
-        let (mixer, mut output) = rodio::mixer::mixer(
-            ChannelCount::new(1).unwrap(),
-            SampleRate::new(22050).unwrap(),
-        );
-        let player = start(&mixer, &sound, 1.0, true).unwrap();
-        let samples: Vec<_> = output.by_ref().take(4096).collect();
-        assert_eq!(samples.len(), 4096);
-        assert!(samples[..2048].iter().any(|sample| sample.abs() > 0.01));
-        assert!(samples[2048..].iter().any(|sample| sample.abs() > 0.01));
-        assert!(!player.empty());
+        let mut manager = capture(22050);
+        let handle = start(&mut manager, &sound, 1.0, true).unwrap();
+        let frames = manager.backend_mut().frames(4096);
+        assert!(frames[..1103].iter().any(|frame| frame.0.abs() > 0.01));
+        assert!(frames[1103..].iter().any(|frame| frame.0.abs() > 0.01));
+        assert_eq!(handle.state(), PlaybackState::Playing);
     }
 
     #[test]
-    fn a_playing_sound_keeps_its_stream_after_the_asset_reloads() {
+    fn a_playing_sound_keeps_its_frames_after_the_asset_reloads() {
         const PATH: &str = "assets/sounds/tone.wav";
         let reader = MemoryReader::default();
         reader.insert(PATH, wav(4096)).unwrap();
@@ -86,35 +107,31 @@ mod tests {
         server.poll();
 
         let old = server.assets::<Sound>();
-        let (mixer, mut output) = rodio::mixer::mixer(
-            ChannelCount::new(1).unwrap(),
-            SampleRate::new(8000).unwrap(),
-        );
-        let old_player = start(&mixer, old.get(handle).unwrap(), 1.0, true).unwrap();
-        assert!(output
-            .by_ref()
-            .take(32)
-            .all(|sample| (sample - 0.125).abs() < 0.0001));
+        let mut manager = capture(8000);
+        let _old_sound = start(&mut manager, old.get(handle).unwrap(), 1.0, true).unwrap();
+        assert!(manager
+            .backend_mut()
+            .frames(32)
+            .iter()
+            .all(|&frame| frame == (0.125, 0.125)));
 
         reader.insert(PATH, wav(16384)).unwrap();
         server.reload(AssetPath::new(PATH).unwrap().file());
         server.poll();
         let new = server.assets::<Sound>();
         assert_eq!(new.version(handle), Some(old.version(handle).unwrap() + 1));
-        assert!(output
-            .by_ref()
-            .take(32)
-            .all(|sample| (sample - 0.125).abs() < 0.0001));
-        assert!(!old_player.empty());
+        assert!(manager
+            .backend_mut()
+            .frames(32)
+            .iter()
+            .all(|&frame| frame == (0.125, 0.125)));
 
-        let (new_mixer, new_output) = rodio::mixer::mixer(
-            ChannelCount::new(1).unwrap(),
-            SampleRate::new(8000).unwrap(),
-        );
-        let new_player = start(&new_mixer, new.get(handle).unwrap(), 1.0, true).unwrap();
-        assert!(new_output
-            .take(32)
-            .all(|sample| (sample - 0.5).abs() < 0.0001));
-        assert!(!new_player.empty());
+        let mut new_manager = capture(8000);
+        let _new_sound = start(&mut new_manager, new.get(handle).unwrap(), 1.0, true).unwrap();
+        assert!(new_manager
+            .backend_mut()
+            .frames(32)
+            .iter()
+            .all(|&frame| frame == (0.5, 0.5)));
     }
 }
