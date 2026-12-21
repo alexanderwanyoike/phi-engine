@@ -86,6 +86,7 @@ fn shaped_text(
                 font: font.map(FontPath::new),
                 size: TextSize::Token(SizeToken::Body),
                 color: UiColor::hex(0xF2EEE6),
+                outline: None,
             }),
         ),
     ]);
@@ -223,6 +224,7 @@ fn a_long_line_in_a_project_font_wraps_in_the_screen_at_720p_1080p_and_text_scal
                     font: Some(FontPath::new(EXO_PATH)),
                     size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xF2EEE6),
+                    outline: None,
                 }),
             ),
         ]);
@@ -276,6 +278,7 @@ fn a_text_with_size_64_has_64_pixel_capitals_at_1080p() {
                     font: font.map(FontPath::new),
                     size: TextSize::Height(64.0),
                     color: UiColor::hex(0xF2EEE6),
+                    outline: None,
                 }),
             ),
         ]);
@@ -316,6 +319,7 @@ fn engine_text_below_24_3_is_regular_and_from_24_3_is_semi_bold() {
                     font: None,
                     size: TextSize::Height(height),
                     color: UiColor::hex(0xF2EEE6),
+                    outline: None,
                 }),
             ),
         ]);

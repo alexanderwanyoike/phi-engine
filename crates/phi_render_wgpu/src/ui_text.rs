@@ -337,6 +337,7 @@ mod tests {
                 content: "GAME OVER\nLampwarden".to_owned(),
                 size: TextSize::Height(160.0),
                 color,
+                outline: None,
             },
             &viewport,
         );
@@ -356,6 +357,7 @@ mod tests {
                 element: label,
                 rect: UiRect::new(0.0, 0.0, size.0 as f32, size.1 as f32),
                 color,
+                outline: None,
             }],
         });
 
@@ -380,6 +382,7 @@ mod tests {
                 content: "W@".to_owned(),
                 size: TextSize::Height(160.0),
                 color: UiColor::hex(0xffffff),
+                outline: None,
             },
             &viewport,
         );
@@ -433,6 +436,7 @@ mod tests {
                 element: label,
                 rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
                 color,
+                outline: None,
             }],
         });
         let size = (160, 100);
@@ -443,6 +447,7 @@ mod tests {
                     content: content.to_owned(),
                     size: TextSize::Token(SizeToken::Body),
                     color,
+                    outline: None,
                 },
                 &UiViewport::default(),
             );
@@ -521,6 +526,7 @@ mod tests {
                     content: "Ready".to_owned(),
                     size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xffffff),
+                    outline: None,
                 }),
             },
         )

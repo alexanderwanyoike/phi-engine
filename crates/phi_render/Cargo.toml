@@ -10,7 +10,9 @@ phi_core.workspace = true
 phi_asset.workspace = true
 phi_scene.workspace = true
 phi_ui.workspace = true
-cosmic-text.workspace = true
+# Font::as_swash, for the glyph outlines.
+cosmic-text = { workspace = true, features = ["swash"] }
+swash.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 image.workspace = true

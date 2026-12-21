@@ -235,6 +235,7 @@ fn the_sdk_and_the_tree_take_the_same_letter_heights() {
                 font: None,
                 size: TextSize::Height(height),
                 color: UiColor::hex(0xF2EEE6),
+                outline: None,
             }),
         };
         assert_eq!(

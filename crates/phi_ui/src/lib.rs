@@ -3,6 +3,7 @@
 
 mod align;
 mod anchor;
+mod area_outline;
 mod bar_props;
 mod button_props;
 mod choice_props;
@@ -53,6 +54,7 @@ mod status;
 mod taffy_style;
 mod text_area;
 mod text_measure;
+mod text_outline;
 mod text_props;
 mod text_scale_error;
 mod text_size;
@@ -70,6 +72,7 @@ mod viewport;
 
 pub use align::Align;
 pub use anchor::Anchor;
+pub use area_outline::AreaOutline;
 pub use bar_props::BarProps;
 pub use button_props::ButtonProps;
 pub use choice_props::ChoiceProps;
@@ -106,6 +109,7 @@ pub use slider_props::SliderProps;
 pub use spacer_props::SpacerProps;
 pub use status::UiStatus;
 pub use text_area::UiTextArea;
+pub use text_outline::TextOutline;
 pub use text_props::TextProps;
 pub use text_scale_error::TextScaleError;
 pub use text_size::TextSize;
