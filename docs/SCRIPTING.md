@@ -956,6 +956,9 @@ declare module "phi-engine/game" {
     fonts:
       | "fonts/Bangers-Regular.ttf"
       | "fonts/Exo2-Regular.ttf";
+    audioBuses:
+      | "effects"
+      | "music";
   }
 }
 ```
@@ -966,7 +969,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. The `audioBuses` list has each bus of `[audio.buses]` in `phi.toml`, in sorted order, and a change to `phi.toml` also updates it. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -1170,6 +1173,30 @@ export class LevelMusic extends Component {
 ```
 
 `stop()` does nothing when a sound has ended. Sound playback continues across a scene change unless a script stops it. A script reload stops the sounds of the previous script session.
+
+### Audio buses in phi.toml
+
+A project names its audio buses in the `[audio.buses]` table of `phi.toml`. Each bus has a start `volume`, a linear volume where 1 is the level of the file. The default is 1.
+
+```toml
+[audio.buses]
+music = { volume = 0.8 }
+effects = {}
+```
+
+- A bus name has 1 to 32 letters, digits, `_` or `-`, and starts with a letter, such as `music`.
+- A project has 32 buses or fewer. A project with no `[audio]` table has no buses.
+- A volume is finite and 0 or more. A bus takes only `volume`.
+- `phi types` writes the bus names to the `audioBuses` list of `phi-names.d.ts`. `AudioBusName` from `phi-engine/audio` is one of these names, so a misspelt bus name is a TypeScript error. With no names file, no bus name is valid.
+- Phi reads `phi.toml` at start, so restart the game after you add a bus.
+
+A bad table stops the project at start with `phi.toml` and the cause, for example:
+
+```text
+[audio.buses]: "Music Bus" needs 1 to 32 letters, digits, _ or -, starting with a letter, such as music.
+[audio.buses] has 40 buses. Phi allows 32.
+[audio.buses] music: volume needs a finite value of 0 or more, such as 0.8. It got -1.
+```
 
 ## Interface Elements
 
