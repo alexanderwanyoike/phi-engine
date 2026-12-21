@@ -33,7 +33,7 @@ fn start(test: &str, script: &str) -> (App, Entity) {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test);
     std::fs::create_dir_all(&folder).unwrap();
     let entry = folder.join("index.js");
-    let script = format!("globalThis.__phiProtocolVersion = 41;\n{script}");
+    let script = format!("globalThis.__phiProtocolVersion = 40;\n{script}");
     std::fs::write(&entry, script).unwrap();
     let reader = MemoryReader::default();
     let sparks = json!({ "emitters": [{ "name": "sparks", "lifetime": 1, "rate": 8 }] });

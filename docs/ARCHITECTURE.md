@@ -196,7 +196,6 @@ The scene loader does not use `SceneCommand` for each change, and the scripts sp
 * Script protocol 38 gives `clear` in place of `clear_color` in the main 2D camera data and in the 2D texture camera data. The value is `"sky"` or `{"color": ...}`, as for 3D cameras. Protocol 38 also adds `unlit` to the mesh data of spawn commands, sync commands and entity data.
 * Script protocol 39 adds the `markers` phase. A `FixedLast` system of `ScriptPlugin` runs it when `MarkerEvents` has events. `marker_events` in the step data gives the events of the step, and the animator data gives the sorted marker names of each animator when they change.
 * Script protocol 40 adds `font` to the interface data of texts and choices, a path of `[ui] fonts` or `null` for the engine font. The `size` of a text is a token or a letter height from 18 to 160.
-* Script protocol 41 adds `bloom` to the interface data of layers and `emissive` to the interface data of texts.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
