@@ -270,3 +270,21 @@ fn bad_volumes_times_and_values_give_the_errors_of_the_api_review_at_the_call() 
         "a refused play reached the mixer"
     );
 }
+
+#[test]
+fn a_volume_change_of_a_stopping_sound_does_nothing_but_a_bad_value_still_throws() {
+    let mut app = start("StoppingSound");
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        report(&app, "stopping"),
+        json!({
+            "set": 0.8,
+            "faded": 0.8,
+            "playing": true,
+            "error": "PlayingSound.volume needs a volume of 0 or more, such as 0.5. It got -1.",
+        })
+    );
+    app.tick(DT);
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    assert!(mixer.sound_volume(FIRST).unwrap() < 0.8);
+}
