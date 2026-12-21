@@ -1,9 +1,13 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
 use std::time::Duration;
 
 use kira::sound::static_sound::StaticSoundData;
 use phi_asset::{AssetError, AssetKind, AssetLoader, DependencyBytes, LoadContext};
 
 use crate::decode;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ogg_decoder::OggDecoder;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SoundFormat {
@@ -11,23 +15,44 @@ pub enum SoundFormat {
     Ogg,
 }
 
-/// The loader decodes the whole file. A playing sound shares the frames, so a reload does not change it.
+/// A playing sound shares the frames or the bytes, so a reload does not change it.
 #[derive(Debug)]
 pub struct Sound {
     format: SoundFormat,
-    data: StaticSoundData,
+    data: SoundData,
+}
+
+#[derive(Debug)]
+pub(crate) enum SoundData {
+    /// The frames that the loader decodes: a WAV, and an Ogg in the browser.
+    Static(StaticSoundData),
+    /// An Ogg on the desktop. kira decodes the bytes on its own thread while the sound plays.
+    #[cfg(not(target_arch = "wasm32"))]
+    Stream {
+        bytes: Arc<[u8]>,
+        frames: usize,
+        sample_rate: u32,
+    },
 }
 
 impl Sound {
     pub fn duration(&self) -> Duration {
-        self.data.duration()
+        match &self.data {
+            SoundData::Static(data) => data.duration(),
+            #[cfg(not(target_arch = "wasm32"))]
+            SoundData::Stream {
+                frames,
+                sample_rate,
+                ..
+            } => Duration::from_secs_f64(*frames as f64 / f64::from(*sample_rate)),
+        }
     }
 
     pub fn format(&self) -> SoundFormat {
         self.format
     }
 
-    pub(crate) fn data(&self) -> &StaticSoundData {
+    pub(crate) fn data(&self) -> &SoundData {
         &self.data
     }
 }
@@ -51,13 +76,31 @@ impl AssetLoader for SoundLoader {
             cause,
         };
         let (format, data) = if context.path().extension().eq_ignore_ascii_case("wav") {
-            (SoundFormat::Wav, decode::wav(bytes).map_err(error)?)
+            let data = decode::wav(bytes).map_err(error)?;
+            (SoundFormat::Wav, SoundData::Static(data))
         } else {
-            (SoundFormat::Ogg, decode::ogg(bytes).map_err(error)?)
+            (SoundFormat::Ogg, ogg_data(bytes).map_err(error)?)
         };
         context.set_asset(Sound { format, data });
         Ok(())
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
+    decode::ogg(bytes).map(SoundData::Static)
+}
+
+/// The header and the last page are read now, so a bad file is still a load error.
+#[cfg(not(target_arch = "wasm32"))]
+fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
+    let bytes = Arc::<[u8]>::from(bytes);
+    let decoder = OggDecoder::new(Arc::clone(&bytes)).map_err(|cause| cause.to_string())?;
+    Ok(SoundData::Stream {
+        frames: decoder.length(),
+        sample_rate: decoder.sample_rate(),
+        bytes,
+    })
 }
 
 #[cfg(test)]

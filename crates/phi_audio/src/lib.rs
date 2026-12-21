@@ -10,6 +10,7 @@ mod ogg_length;
 mod playback_system;
 mod player;
 mod sound;
+mod sound_handle;
 #[cfg(test)]
 mod test_files;
 

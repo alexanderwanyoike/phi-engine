@@ -1,7 +1,18 @@
-use kira::backend::Backend;
-use kira::sound::static_sound::StaticSoundHandle;
-use kira::{AudioManager, Decibels, PlaySoundError};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
 
+use kira::backend::Backend;
+#[cfg(not(target_arch = "wasm32"))]
+use kira::sound::streaming::StreamingSoundData;
+#[cfg(not(target_arch = "wasm32"))]
+use kira::PlaySoundError;
+use kira::{AudioManager, Decibels};
+
+use crate::backend::PlaybackError;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ogg_decoder::OggDecoder;
+use crate::sound::SoundData;
+use crate::sound_handle::SoundHandle;
 use crate::Sound;
 
 pub(crate) fn start<B: Backend>(
@@ -9,9 +20,23 @@ pub(crate) fn start<B: Backend>(
     sound: &Sound,
     volume: f32,
     looped: bool,
-) -> Result<StaticSoundHandle, PlaySoundError<()>> {
-    let data = sound.data().volume(decibels(volume));
-    manager.play(if looped { data.loop_region(..) } else { data })
+) -> Result<SoundHandle, PlaybackError> {
+    let volume = decibels(volume);
+    match sound.data() {
+        SoundData::Static(data) => {
+            let data = data.volume(volume);
+            let data = if looped { data.loop_region(..) } else { data };
+            Ok(SoundHandle::Static(manager.play(data)?))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        SoundData::Stream { bytes, .. } => {
+            let decoder =
+                OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
+            let data = StreamingSoundData::from_decoder(decoder).volume(volume);
+            let data = if looped { data.loop_region(..) } else { data };
+            Ok(SoundHandle::Stream(manager.play(data)?))
+        }
+    }
 }
 
 /// kira takes decibels and plays -60 dB or less as silence.

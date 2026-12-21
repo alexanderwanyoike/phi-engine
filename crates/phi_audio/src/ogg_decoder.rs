@@ -51,6 +51,10 @@ impl OggDecoder {
         self.reader.ident_hdr.audio_sample_rate
     }
 
+    pub(crate) fn length(&self) -> usize {
+        self.length
+    }
+
     pub(crate) fn finished(&self) -> bool {
         self.position >= self.length
     }

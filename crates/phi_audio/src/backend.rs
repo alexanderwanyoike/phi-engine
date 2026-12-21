@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
 use kira::backend::Backend;
-use kira::sound::static_sound::StaticSoundHandle;
 use kira::sound::PlaybackState;
 use kira::track::MainTrackBuilder;
 use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
 use thiserror::Error;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ogg_decoder::OggStreamError;
+use crate::sound_handle::SoundHandle;
 use crate::{PlaySound, Sound, SoundId};
 
 /// Tests give the output a kira backend that renders frames on request.
@@ -22,7 +24,7 @@ enum OutputStart {
 }
 
 enum Playing {
-    Device(StaticSoundHandle),
+    Device(SoundHandle),
     SilentLoop,
 }
 
@@ -48,6 +50,9 @@ pub(crate) enum PlaybackError {
     InvalidVolume(f32),
     #[error(transparent)]
     Play(#[from] PlaySoundError<()>),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    Stream(#[from] PlaySoundError<OggStreamError>),
 }
 
 impl Default for AudioOutput {
