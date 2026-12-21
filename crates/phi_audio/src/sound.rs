@@ -55,6 +55,15 @@ impl Sound {
     pub(crate) fn data(&self) -> &SoundData {
         &self.data
     }
+
+    /// An Ogg that streams from its bytes, whatever its length.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn ogg_stream(bytes: &[u8]) -> Self {
+        Self {
+            format: SoundFormat::Ogg,
+            data: stream(Arc::from(bytes)).unwrap(),
+        }
+    }
 }
 
 pub(crate) struct SoundLoader;
@@ -91,10 +100,14 @@ fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
     decode::ogg(bytes).map(|data| SoundData::Static(Box::new(data)))
 }
 
-/// The header and the last page are read now, so a bad file is still a load error.
 #[cfg(not(target_arch = "wasm32"))]
 fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
-    let bytes = Arc::<[u8]>::from(bytes);
+    stream(Arc::from(bytes))
+}
+
+/// The header and the last page are read now, so a bad file is still a load error.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn stream(bytes: Arc<[u8]>) -> Result<SoundData, String> {
     let decoder = OggDecoder::new(Arc::clone(&bytes)).map_err(|cause| cause.to_string())?;
     Ok(SoundData::Stream {
         frames: decoder.length(),

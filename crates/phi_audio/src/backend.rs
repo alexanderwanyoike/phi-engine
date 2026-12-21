@@ -335,10 +335,7 @@ mod tests {
     fn stream_stopped_at_a_decode_error(path: &str) -> (AudioOutput<CaptureBackend>, SoundId) {
         use std::time::Instant;
 
-        let sound = load(
-            path,
-            include_bytes!("../tests/fixtures/tone-ends-early.ogg").to_vec(),
-        );
+        let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone-ends-early.ogg"));
         let handle = AssetServer::new(MemoryReader::default())
             .load::<Sound>(path)
             .unwrap();

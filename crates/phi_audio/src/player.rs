@@ -103,12 +103,10 @@ mod tests {
         assert_eq!(handle.state(), PlaybackState::Stopped);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn an_ogg_loop_plays_on_after_its_last_frame() {
-        let sound = load(
-            "assets/sounds/tone.ogg",
-            include_bytes!("../tests/fixtures/tone.ogg").to_vec(),
-        );
+        let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone.ogg"));
         let mut manager = capture(22050);
         let handle = start(&mut manager, &sound, 1.0, true).unwrap();
         // A streamed sound is silent while its decoder thread has no frames, so this counts the
