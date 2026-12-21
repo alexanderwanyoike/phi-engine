@@ -24,22 +24,31 @@ enum OutputStart {
 }
 
 enum Playing {
-    Device(SoundHandle),
+    Device { handle: SoundHandle, path: String },
     SilentLoop,
 }
 
 impl Playing {
     fn is_playing(&self) -> bool {
         match self {
-            Self::Device(handle) => handle.state() != PlaybackState::Stopped,
+            Self::Device { handle, .. } => handle.state() != PlaybackState::Stopped,
             Self::SilentLoop => true,
         }
     }
 
     // A kira sound plays on after its handle drops.
     fn stop(self) {
-        if let Self::Device(mut handle) = self {
+        if let Self::Device { mut handle, .. } = self {
             handle.stop(Tween::default());
+        }
+    }
+
+    // kira stops a stream at a decode error and keeps the error in the handle.
+    fn log_stream_error(&mut self) {
+        if let Self::Device { handle, path } = self {
+            if let Some(error) = handle.take_error() {
+                tracing::warn!(%path, %error, "The sound stopped at a decode error");
+            }
         }
     }
 }
@@ -111,6 +120,7 @@ impl<B: Backend> AudioOutput<B> {
         &mut self,
         event: PlaySound,
         sound: &Sound,
+        path: &str,
     ) -> Result<(), PlaybackError> {
         if !event.volume.is_finite() || event.volume < 0.0 {
             return Err(PlaybackError::InvalidVolume(event.volume));
@@ -119,7 +129,13 @@ impl<B: Backend> AudioOutput<B> {
         self.stop(event.id);
         if let Some(manager) = &mut self.manager {
             let handle = crate::player::start(manager, sound, event.volume, event.looped)?;
-            self.playing.insert(event.id, Playing::Device(handle));
+            self.playing.insert(
+                event.id,
+                Playing::Device {
+                    handle,
+                    path: path.to_owned(),
+                },
+            );
         } else if event.looped {
             self.playing.insert(event.id, Playing::SilentLoop);
         }
@@ -133,7 +149,13 @@ impl<B: Backend> AudioOutput<B> {
     }
 
     pub(crate) fn prune_finished(&mut self) {
-        self.playing.retain(|_, player| player.is_playing());
+        self.playing.retain(|_, player| {
+            let playing = player.is_playing();
+            if !playing {
+                player.log_stream_error();
+            }
+            playing
+        });
     }
 }
 
@@ -261,6 +283,7 @@ mod tests {
                         looped: false,
                     },
                     &sound,
+                    path,
                 )
                 .unwrap_or_else(|error| panic!("one-shot {id}: {error}"));
         }
@@ -360,9 +383,9 @@ mod tests {
             output.manager.as_mut().unwrap().backend_mut().frames(count)
         };
 
-        output.play_file(play(1.0), &sound).unwrap();
+        output.play_file(play(1.0), &sound, path).unwrap();
         assert!(frames(&mut output, 16).iter().all(|frame| frame.0 > 0.49));
-        output.play_file(play(0.5), &sound).unwrap();
+        output.play_file(play(0.5), &sound, path).unwrap();
         // The old sound fades out over the 80 frames of the 10 ms stop tween.
         frames(&mut output, 80);
         assert!(frames(&mut output, 16)

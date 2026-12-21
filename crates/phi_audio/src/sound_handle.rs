@@ -4,7 +4,6 @@ use kira::sound::streaming::StreamingSoundHandle;
 use kira::sound::PlaybackState;
 use kira::Tween;
 
-#[cfg(not(target_arch = "wasm32"))]
 use crate::ogg_decoder::OggStreamError;
 
 /// The kira handle of a playing sound, static or streamed.
@@ -28,6 +27,15 @@ impl SoundHandle {
             Self::Static(handle) => handle.stop(tween),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stream(handle) => handle.stop(tween),
+        }
+    }
+
+    /// The decode error that stops a streamed sound. A static sound has no decode at play.
+    pub(crate) fn take_error(&mut self) -> Option<OggStreamError> {
+        match self {
+            Self::Static(_) => None,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Stream(handle) => handle.pop_error(),
         }
     }
 }
