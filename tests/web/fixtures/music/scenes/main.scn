@@ -1,0 +1,9 @@
+{
+  "version": 23,
+  "entities": [
+    {
+      "name": "Music",
+      "scripts": [{ "component": "MusicLoop", "props": {} }]
+    }
+  ]
+}

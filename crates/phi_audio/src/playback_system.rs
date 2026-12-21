@@ -74,9 +74,10 @@ pub(crate) fn update_audio(world: &mut World) {
                         tracing::warn!(%path, "Sound data is not available");
                         continue;
                     };
+                    let seconds = sound.duration().as_secs_f64();
                     if let Err(error) = world
                         .resource_or_default::<AudioOutput>()
-                        .play_file(event, sound)
+                        .play_file(event, sound, &path)
                     {
                         tracing::warn!(%path, %error, "Cannot play sound");
                         continue;
@@ -84,6 +85,7 @@ pub(crate) fn update_audio(world: &mut World) {
                     let stats = world.resource_or_default::<AudioStats>();
                     stats.total_played += 1;
                     stats.last_sound = Some(path);
+                    stats.last_sound_seconds = Some(seconds);
                 }
                 LoadState::Failed(error) => {
                     if pending.failed.insert(path.clone()) {

@@ -122,6 +122,8 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
     assert!(!stats.hardware_available);
     assert_eq!(stats.total_played, 2);
     assert_eq!(stats.last_sound.as_deref(), Some(path));
+    // The file has one frame at 8 kHz.
+    assert_eq!(stats.last_sound_seconds, Some(1.0 / 8000.0));
     let output = app.world.get_resource::<AudioOutput>().unwrap();
     assert!(!output.is_playing(once));
     assert!(output.is_playing(repeating));

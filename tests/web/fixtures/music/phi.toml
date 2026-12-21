@@ -1,0 +1,8 @@
+[project]
+name = "Music loop check"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 640
+height = 400

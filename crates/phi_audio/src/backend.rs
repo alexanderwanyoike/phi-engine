@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
 use kira::backend::Backend;
-use kira::sound::static_sound::StaticSoundHandle;
 use kira::sound::PlaybackState;
 use kira::track::MainTrackBuilder;
 use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
 use thiserror::Error;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ogg_decoder::OggStreamError;
+use crate::sound_handle::SoundHandle;
 use crate::{PlaySound, Sound, SoundId};
 
 /// Tests give the output a kira backend that renders frames on request.
@@ -22,22 +24,34 @@ enum OutputStart {
 }
 
 enum Playing {
-    Device(StaticSoundHandle),
+    Device {
+        handle: Box<SoundHandle>,
+        path: String,
+    },
     SilentLoop,
 }
 
 impl Playing {
     fn is_playing(&self) -> bool {
         match self {
-            Self::Device(handle) => handle.state() != PlaybackState::Stopped,
+            Self::Device { handle, .. } => handle.state() != PlaybackState::Stopped,
             Self::SilentLoop => true,
         }
     }
 
     // A kira sound plays on after its handle drops.
     fn stop(self) {
-        if let Self::Device(mut handle) = self {
+        if let Self::Device { mut handle, .. } = self {
             handle.stop(Tween::default());
+        }
+    }
+
+    // kira stops a stream at a decode error and keeps the error in the handle.
+    fn log_stream_error(&mut self) {
+        if let Self::Device { handle, path } = self {
+            if let Some(error) = handle.take_error() {
+                tracing::warn!(%path, %error, "The sound stopped at a decode error");
+            }
         }
     }
 }
@@ -48,6 +62,9 @@ pub(crate) enum PlaybackError {
     InvalidVolume(f32),
     #[error(transparent)]
     Play(#[from] PlaySoundError<()>),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(transparent)]
+    Stream(#[from] PlaySoundError<OggStreamError>),
 }
 
 impl Default for AudioOutput {
@@ -106,6 +123,7 @@ impl<B: Backend> AudioOutput<B> {
         &mut self,
         event: PlaySound,
         sound: &Sound,
+        path: &str,
     ) -> Result<(), PlaybackError> {
         if !event.volume.is_finite() || event.volume < 0.0 {
             return Err(PlaybackError::InvalidVolume(event.volume));
@@ -114,7 +132,13 @@ impl<B: Backend> AudioOutput<B> {
         self.stop(event.id);
         if let Some(manager) = &mut self.manager {
             let handle = crate::player::start(manager, sound, event.volume, event.looped)?;
-            self.playing.insert(event.id, Playing::Device(handle));
+            self.playing.insert(
+                event.id,
+                Playing::Device {
+                    handle: Box::new(handle),
+                    path: path.to_owned(),
+                },
+            );
         } else if event.looped {
             self.playing.insert(event.id, Playing::SilentLoop);
         }
@@ -122,13 +146,20 @@ impl<B: Backend> AudioOutput<B> {
     }
 
     pub(crate) fn stop(&mut self, id: SoundId) {
-        if let Some(playing) = self.playing.remove(&id) {
+        if let Some(mut playing) = self.playing.remove(&id) {
+            playing.log_stream_error();
             playing.stop();
         }
     }
 
     pub(crate) fn prune_finished(&mut self) {
-        self.playing.retain(|_, player| player.is_playing());
+        self.playing.retain(|_, player| {
+            let playing = player.is_playing();
+            if !playing {
+                player.log_stream_error();
+            }
+            playing
+        });
     }
 }
 
@@ -256,10 +287,94 @@ mod tests {
                         looped: false,
                     },
                     &sound,
+                    path,
                 )
                 .unwrap_or_else(|error| panic!("one-shot {id}: {error}"));
         }
         assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
+    }
+
+    /// The `path` fields of the warnings that `run` logs.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn warning_paths(run: impl FnOnce()) -> Vec<String> {
+        use std::sync::{Arc, Mutex};
+
+        use tracing::field::{Field, Visit};
+        use tracing::{Event, Level, Subscriber};
+        use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+
+        struct Warnings(Arc<Mutex<Vec<String>>>);
+        struct PathField(Option<String>);
+        impl Visit for PathField {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "path" {
+                    self.0 = Some(format!("{value:?}"));
+                }
+            }
+        }
+        impl<S: Subscriber> Layer<S> for Warnings {
+            fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
+                if event.metadata().level() == &Level::WARN {
+                    let mut path = PathField(None);
+                    event.record(&mut path);
+                    self.0.lock().unwrap().extend(path.0);
+                }
+            }
+        }
+
+        let warnings = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
+        tracing::subscriber::with_default(subscriber, run);
+        let paths = warnings.lock().unwrap().clone();
+        paths
+    }
+
+    /// A stream of an Ogg that ends before the length of its last page, after kira stops it at
+    /// the decode error.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn stream_stopped_at_a_decode_error(path: &str) -> (AudioOutput<CaptureBackend>, SoundId) {
+        use std::time::Instant;
+
+        let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone-ends-early.ogg"));
+        let handle = AssetServer::new(MemoryReader::default())
+            .load::<Sound>(path)
+            .unwrap();
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(22050)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let id = SoundId::new(1);
+        let event = PlaySound {
+            id,
+            sound: handle,
+            volume: 1.0,
+            looped: false,
+        };
+        output.play_file(event, &sound, path).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while output.is_playing(id) {
+            assert!(Instant::now() < deadline, "the stream does not stop");
+            output.manager.as_mut().unwrap().backend_mut().frames(64);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        (output, id)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_stream_that_stops_at_a_decode_error_logs_its_path() {
+        let path = "assets/music/ends-early.ogg";
+        let (mut output, _) = stream_stopped_at_a_decode_error(path);
+        assert_eq!(warning_paths(|| output.prune_finished()), [path]);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_stop_of_a_stream_that_stopped_at_a_decode_error_logs_its_path() {
+        let path = "assets/music/ends-early.ogg";
+        let (mut output, id) = stream_stopped_at_a_decode_error(path);
+        assert_eq!(warning_paths(|| output.stop(id)), [path]);
     }
 
     #[test]
@@ -292,9 +407,9 @@ mod tests {
             output.manager.as_mut().unwrap().backend_mut().frames(count)
         };
 
-        output.play_file(play(1.0), &sound).unwrap();
+        output.play_file(play(1.0), &sound, path).unwrap();
         assert!(frames(&mut output, 16).iter().all(|frame| frame.0 > 0.49));
-        output.play_file(play(0.5), &sound).unwrap();
+        output.play_file(play(0.5), &sound, path).unwrap();
         // The old sound fades out over the 80 frames of the 10 ms stop tween.
         frames(&mut output, 80);
         assert!(frames(&mut output, 16)

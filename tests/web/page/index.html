@@ -74,8 +74,9 @@
       const steppedLampwarden = async () => steppedGame(await lampwarden());
       const steppedJumpBuffer = async () => steppedGame(await jumpBuffer());
 
-      await engine.default();
+      const wasm = await engine.default();
       window.phi = {
+        memory: wasm.memory,
         start: engine.start,
         steppedGame,
         startStepped: engine.startStepped,

@@ -1,7 +1,18 @@
-use kira::backend::Backend;
-use kira::sound::static_sound::StaticSoundHandle;
-use kira::{AudioManager, Decibels, PlaySoundError};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
 
+use kira::backend::Backend;
+#[cfg(not(target_arch = "wasm32"))]
+use kira::sound::streaming::StreamingSoundData;
+#[cfg(not(target_arch = "wasm32"))]
+use kira::PlaySoundError;
+use kira::{AudioManager, Decibels};
+
+use crate::backend::PlaybackError;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ogg_decoder::OggDecoder;
+use crate::sound::SoundData;
+use crate::sound_handle::SoundHandle;
 use crate::Sound;
 
 pub(crate) fn start<B: Backend>(
@@ -9,9 +20,23 @@ pub(crate) fn start<B: Backend>(
     sound: &Sound,
     volume: f32,
     looped: bool,
-) -> Result<StaticSoundHandle, PlaySoundError<()>> {
-    let data = sound.data().volume(decibels(volume));
-    manager.play(if looped { data.loop_region(..) } else { data })
+) -> Result<SoundHandle, PlaybackError> {
+    let volume = decibels(volume);
+    match sound.data() {
+        SoundData::Static(data) => {
+            let data = data.volume(volume);
+            let data = if looped { data.loop_region(..) } else { data };
+            Ok(SoundHandle::Static(manager.play(data)?))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        SoundData::Stream { bytes, .. } => {
+            let decoder =
+                OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
+            let data = StreamingSoundData::from_decoder(decoder).volume(volume);
+            let data = if looped { data.loop_region(..) } else { data };
+            Ok(SoundHandle::Stream(manager.play(data)?))
+        }
+    }
 }
 
 /// kira takes decibels and plays -60 dB or less as silence.
@@ -25,6 +50,8 @@ fn decibels(volume: f32) -> Decibels {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use kira::sound::PlaybackState;
     use kira::Tween;
     use phi_asset::{AssetPath, AssetServer, MemoryReader};
@@ -76,17 +103,25 @@ mod tests {
         assert_eq!(handle.state(), PlaybackState::Stopped);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn an_ogg_loop_plays_on_after_its_last_frame() {
-        let sound = load(
-            "assets/sounds/tone.ogg",
-            include_bytes!("../tests/fixtures/tone.ogg").to_vec(),
-        );
+        let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone.ogg"));
         let mut manager = capture(22050);
         let handle = start(&mut manager, &sound, 1.0, true).unwrap();
-        let frames = manager.backend_mut().frames(4096);
-        assert!(frames[..1103].iter().any(|frame| frame.0.abs() > 0.01));
-        assert!(frames[1103..].iter().any(|frame| frame.0.abs() > 0.01));
+        // A streamed sound is silent while its decoder thread has no frames, so this counts the
+        // frames with sound. One pass of the file has 1103 frames.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut sounding = 0;
+        while sounding <= 1103 {
+            assert!(
+                Instant::now() < deadline,
+                "the Ogg loop stops after {sounding} frames"
+            );
+            let frames = manager.backend_mut().frames(64);
+            sounding += frames.iter().filter(|frame| frame.0.abs() > 0.001).count();
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(handle.state(), PlaybackState::Playing);
     }
 
