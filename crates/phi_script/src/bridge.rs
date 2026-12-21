@@ -383,15 +383,8 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
-            RuntimeCommand::PlaySound {
-                id,
-                path,
-                volume,
-                looped,
-            } => {
-                if let Err(error) = sounds.play(world, id, &path, volume, looped) {
-                    errors.push(error.into());
-                }
+            RuntimeCommand::PlaySound(command) => {
+                errors.extend(sounds.play(world, &command).err().map(CommandError::from));
             }
             RuntimeCommand::StopSound { id } => sounds.stop(world, id),
             RuntimeCommand::SetPaused { paused } => {

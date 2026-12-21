@@ -8,6 +8,7 @@ use phi_audio::{
 use phi_core::World;
 use thiserror::Error;
 
+use crate::wire_audio::PlaySoundCommand;
 use crate::SoundPaths;
 
 #[derive(Debug, Error)]
@@ -45,12 +46,11 @@ impl ScriptSounds {
     pub fn play(
         &mut self,
         world: &mut World,
-        local_id: u64,
-        path: &str,
-        volume: f32,
-        looped: bool,
+        command: &PlaySoundCommand,
     ) -> Result<(), SoundCommandError> {
-        let volume = Volume::new(volume).map_err(|_| SoundCommandError::Volume(volume))?;
+        let (local_id, path) = (command.id, command.path.as_str());
+        let volume =
+            Volume::new(command.volume).map_err(|_| SoundCommandError::Volume(command.volume))?;
         let asset = AssetPath::new(path)?;
         if asset.kind()? != AssetKind::Sound || asset.label().is_some() {
             return Err(SoundCommandError::Path(path.to_owned()));
@@ -78,7 +78,7 @@ impl ScriptSounds {
                 sound,
                 bus: None,
                 volume,
-                looped,
+                looped: command.looped,
                 fade_in: FadeSeconds::ZERO,
             }),
         )?;

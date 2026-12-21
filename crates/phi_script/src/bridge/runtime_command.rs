@@ -1,3 +1,4 @@
+use crate::wire_audio::PlaySoundCommand;
 use crate::wire_prefab::SpawnPrefabCommand;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
@@ -106,13 +107,7 @@ pub enum RuntimeCommand {
     SetEnvironment {
         patch: EnvironmentPatch,
     },
-    PlaySound {
-        id: u64,
-        path: String,
-        volume: f32,
-        #[serde(rename = "loop")]
-        looped: bool,
-    },
+    PlaySound(PlaySoundCommand),
     StopSound {
         id: u64,
     },
