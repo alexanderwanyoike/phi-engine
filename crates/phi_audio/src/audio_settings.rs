@@ -16,7 +16,7 @@ pub struct AudioSettings {
 }
 
 #[derive(Debug, Error, PartialEq)]
-pub enum AudioSettingsError {
+pub(crate) enum AudioSettingsError {
     #[error("[audio.buses]: {0}")]
     BusName(#[from] BusNameError),
     #[error("[audio.buses] has {0} buses. Phi allows {MAX_BUSES}.")]
