@@ -44,6 +44,8 @@ pub struct GameNames {
     cube_maps: BTreeSet<String>,
     /// The font files of `[ui] fonts`.
     fonts: BTreeSet<String>,
+    /// The buses of `[audio.buses]`.
+    audio_buses: BTreeSet<String>,
 }
 
 impl GameNames {
@@ -109,6 +111,12 @@ impl GameNames {
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),
             fonts: manifest.ui.fonts.iter().cloned().collect(),
+            audio_buses: manifest
+                .audio
+                .buses()
+                .keys()
+                .map(|name| name.as_str().to_owned())
+                .collect(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -208,6 +216,7 @@ impl GameNames {
         push_name_map(&mut text, "materials", materials);
         push_name_union(&mut text, "cubeMaps", &self.cube_maps);
         push_name_union(&mut text, "fonts", &self.fonts);
+        push_name_union(&mut text, "audioBuses", &self.audio_buses);
         text.push_str(FOOTER);
         text
     }
@@ -554,6 +563,25 @@ mod tests {
     }
 
     #[test]
+    fn game_names_list_the_audio_buses_of_phi_toml_sorted_after_the_fonts() {
+        let manifest = concat!(
+            "[project]\nname = 'Game'\n",
+            "[audio.buses]\nmusic = { volume = 0.8 }\neffects = {}\n",
+        );
+        let first = names(manifest, &[]);
+        assert!(
+            first.contains(concat!(
+                "    fonts: never;\n",
+                "    audioBuses:\n",
+                "      | \"effects\"\n",
+                "      | \"music\";\n",
+            )),
+            "{first}"
+        );
+        assert_eq!(names(manifest, &[]), first);
+    }
+
+    #[test]
     fn a_project_with_no_materials_has_an_empty_material_map() {
         let text = file_names(&[]).unwrap();
         assert!(
@@ -684,6 +712,7 @@ declare module "phi-engine/game" {
     materials: Record<never, never>;
     cubeMaps: never;
     fonts: never;
+    audioBuses: never;
   }
 }
 "#

@@ -90,5 +90,6 @@ declare module "phi-engine/game" {
       "assets/effects/effect-29.vfx": "smoke" | "spark";
       "assets/effects/effect-30.vfx": "smoke" | "spark";
     };
+    audioBuses: never;
   }
 }

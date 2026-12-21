@@ -34,5 +34,6 @@ declare module "phi-engine/game" {
     fonts:
       | "fonts/CapFromH-Regular.ttf"
       | "fonts/Exo2-Regular.ttf";
+    audioBuses: never;
   }
 }
