@@ -2696,7 +2696,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "HearthRim",
@@ -2715,7 +2716,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Coals",
@@ -2734,7 +2736,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Log1",
