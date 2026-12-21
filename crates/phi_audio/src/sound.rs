@@ -106,9 +106,20 @@ fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
     decode::ogg(bytes).map(|data| SoundData::Static(Box::new(data)))
 }
 
+/// kira starts one decode thread for each streamed sound, and a stream is silent until that
+/// thread has frames. So only long files stream (music), and short effects (steps, shots) play
+/// from decoded frames, as in Godot and Unity.
+#[cfg(not(target_arch = "wasm32"))]
+const STREAM_SECONDS: f64 = 10.0;
+
 #[cfg(not(target_arch = "wasm32"))]
 fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
-    stream(Arc::from(bytes))
+    let data = stream(Arc::from(bytes))?;
+    if data.seconds() > STREAM_SECONDS {
+        Ok(data)
+    } else {
+        decode::ogg(bytes).map(|data| SoundData::Static(Box::new(data)))
+    }
 }
 
 /// The header and the last page are read now, so a bad file is still a load error.

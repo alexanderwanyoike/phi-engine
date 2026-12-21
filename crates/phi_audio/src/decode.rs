@@ -29,7 +29,6 @@ pub(crate) fn wav(bytes: &[u8]) -> Result<StaticSoundData, String> {
     Ok(sound_data(&samples, spec.channels, 1, spec.sample_rate))
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
 pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
     use crate::ogg_decoder::OggDecoder;
     use std::sync::Arc;
