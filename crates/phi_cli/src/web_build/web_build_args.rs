@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::flags::{Flags, Word, Words};
+
 /// The arguments of `phi build --web <project> --out <dir>`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct WebBuildArgs {
@@ -8,24 +10,30 @@ pub struct WebBuildArgs {
 }
 
 impl WebBuildArgs {
-    pub fn parse(args: &[String]) -> Result<Self, String> {
+    pub const FLAGS: Flags = Flags {
+        values: &["--out"],
+        switches: &["--web"],
+    };
+
+    pub fn parse(args: &[Word]) -> Result<Self, String> {
         let mut web = false;
         let mut project = None;
         let mut out = None;
-        let mut rest = args.iter();
-        while let Some(arg) = rest.next() {
-            match arg.as_str() {
-                "--web" => web = true,
-                "--out" => {
-                    let dir = rest.next().ok_or("--out needs a folder")?;
+        let mut rest = Words::new(args);
+        while let Some(word) = rest.next() {
+            match word {
+                Word::Flag("--web") => web = true,
+                Word::Flag("--out") => {
+                    let dir = rest.value().ok_or("--out needs a folder")?;
                     if out.replace(PathBuf::from(dir)).is_some() {
                         return Err("give --out only one time".to_owned());
                     }
                 }
-                option if option.starts_with("--") => {
-                    return Err(format!("unknown option {option}"))
+                Word::Flag(option) => return Err(format!("unknown option {option}")),
+                Word::Attached(value) => {
+                    return Err(format!("{value} follows a flag with no value"))
                 }
-                folder => {
+                Word::Value(folder) => {
                     if project.replace(PathBuf::from(folder)).is_some() {
                         return Err("give only one project folder".to_owned());
                     }
@@ -45,9 +53,10 @@ impl WebBuildArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::flags::split_words;
 
     fn parse(args: &[&str]) -> Result<WebBuildArgs, String> {
-        WebBuildArgs::parse(&args.iter().map(|&arg| arg.to_owned()).collect::<Vec<_>>())
+        WebBuildArgs::parse(&split_words(args))
     }
 
     #[test]

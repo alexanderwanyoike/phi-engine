@@ -28,3 +28,17 @@ pub fn unknown_name_line(kind: &str, name: &str, known: &[&str]) -> String {
         None => format!("unknown {kind} \"{name}\". Run phi --help to see the commands."),
     }
 }
+
+/// The one line for a flag that is not in `known`, the flags of `command`, with the nearest flag
+/// as a hint. `command` is the command as the user types it after `phi`, such as `rpc state`.
+pub fn unknown_flag_line(command: &str, flag: &str, known: &[&str]) -> String {
+    match nearest_name(flag, known) {
+        Some(nearest) => format!("unknown flag \"{flag}\". Did you mean \"{nearest}\"?"),
+        None if known.is_empty() => {
+            format!("unknown flag \"{flag}\". phi {command} takes no flags.")
+        }
+        None => {
+            format!("unknown flag \"{flag}\". Run phi --help to see the flags of phi {command}.")
+        }
+    }
+}
