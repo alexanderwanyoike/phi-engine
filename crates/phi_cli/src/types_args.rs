@@ -23,6 +23,9 @@ impl TypesArgs {
             match word {
                 Word::Flag("--check") => check = true,
                 Word::Flag(option) => return Err(format!("unknown option {option}")),
+                Word::Attached(value) => {
+                    return Err(format!("{value} follows a flag with no value"))
+                }
                 Word::Value(folder) => {
                     if project.replace(PathBuf::from(folder)).is_some() {
                         return Err("give only one project folder".to_owned());

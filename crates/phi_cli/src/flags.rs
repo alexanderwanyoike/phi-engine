@@ -11,19 +11,21 @@ pub enum Word<'a> {
     /// `--name` or `-n`, with no `=value`.
     Flag(&'a str),
     Value(&'a str),
+    /// The value after `=` of a flag. Only a value flag can take it.
+    Attached(&'a str),
 }
 
 impl<'a> Word<'a> {
     /// The name of a flag or the text of a value.
     pub fn text(self) -> &'a str {
         match self {
-            Self::Flag(text) | Self::Value(text) => text,
+            Self::Flag(text) | Self::Value(text) | Self::Attached(text) => text,
         }
     }
 }
 
 /// Splits the arguments of a command into words. `--name=value` gives the flag `--name` and the
-/// value `value`, so a value after `=` stays a value also when it starts with `-`. Each other
+/// attached value `value`, so a value after `=` stays a value also when it starts with `-`. Each other
 /// argument that starts with `-` and is not a number, such as `-0.5`, is a flag.
 pub fn split_words<S: AsRef<str>>(args: &[S]) -> Vec<Word<'_>> {
     let mut words = Vec::with_capacity(args.len());
@@ -31,7 +33,7 @@ pub fn split_words<S: AsRef<str>>(args: &[S]) -> Vec<Word<'_>> {
         match arg.split_once('=') {
             Some((name, value)) if arg.starts_with("--") => {
                 words.push(Word::Flag(name));
-                words.push(Word::Value(value));
+                words.push(Word::Attached(value));
             }
             _ if is_flag(arg) => words.push(Word::Flag(arg)),
             _ => words.push(Word::Value(arg)),
@@ -59,7 +61,14 @@ impl<'w, 'a> Words<'w, 'a> {
     /// Takes the next word if it is a value. A value flag that a flag follows has no value.
     pub fn value(&mut self) -> Option<&'a str> {
         self.0
-            .next_if(|word| matches!(word, Word::Value(_)))
+            .next_if(|word| matches!(word, Word::Value(_) | Word::Attached(_)))
+            .map(Word::text)
+    }
+
+    /// Takes the next word if it is the value after `=` of the flag before it.
+    fn attached(&mut self) -> Option<&'a str> {
+        self.0
+            .next_if(|word| matches!(word, Word::Attached(_)))
             .map(Word::text)
     }
 }
@@ -106,7 +115,11 @@ impl Flags {
             };
             if self.values.contains(&flag) {
                 rest.value();
-            } else if !self.switches.contains(&flag) {
+            } else if self.switches.contains(&flag) {
+                if rest.attached().is_some() {
+                    return Err(format!("flag \"{flag}\" takes no value."));
+                }
+            } else {
                 let known: Vec<&str> = self.values.iter().chain(self.switches).copied().collect();
                 return Err(unknown_flag_line(command, flag, &known));
             }
@@ -143,9 +156,9 @@ mod tests {
                 Word::Value("-0.5"),
                 Word::Value("-"),
                 Word::Flag("--name"),
-                Word::Value("--value"),
+                Word::Attached("--value"),
                 Word::Flag("--empty"),
-                Word::Value(""),
+                Word::Attached(""),
             ]
         );
     }
@@ -173,6 +186,15 @@ mod tests {
         assert_eq!(value_of(&words, "--screenshot"), Some(None));
         assert_eq!(value_of(&words, "--frames"), Some(Some("3")));
         assert_eq!(value_of(&words, "--size"), None);
+    }
+
+    #[test]
+    fn a_switch_refuses_a_value_after_an_equals_sign() {
+        assert_eq!(
+            RUN.check("run", &split_words(&["--rpc=false"])),
+            Err("flag \"--rpc\" takes no value.".to_owned())
+        );
+        assert_eq!(RUN.check("run", &split_words(&["--rpc", "game"])), Ok(()));
     }
 
     #[test]

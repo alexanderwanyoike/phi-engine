@@ -50,7 +50,7 @@ pub(crate) fn request(
             let mut params = layer_params(id, layer)?;
             match options {
                 [] => {}
-                [Word::Flag("--crossfade"), Word::Value(seconds)] => {
+                [Word::Flag("--crossfade"), Word::Value(seconds) | Word::Attached(seconds)] => {
                     params["crossfade"] = number(Some(seconds))?;
                 }
                 _ => return Err(InvalidArguments),

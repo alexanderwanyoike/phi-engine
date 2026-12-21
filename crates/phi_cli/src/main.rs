@@ -226,6 +226,7 @@ fn new_project_args(args: &[Word]) -> Result<(PathBuf, String), String> {
                 }
             }
             Word::Flag(option) => return Err(format!("unknown option {option}")),
+            Word::Attached(value) => return Err(format!("{value} follows a flag with no value")),
             Word::Value(folder) => {
                 if target.replace(PathBuf::from(folder)).is_some() {
                     return Err("give only one folder".to_string());

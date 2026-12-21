@@ -17,7 +17,7 @@ pub(crate) fn request(args: &[Word]) -> Result<(&'static str, Value), RpcRequest
                 ("render_texture", name)
             }
             Word::Value(name) => ("file_name", name),
-            Word::Flag(_) => return Err(InvalidArguments),
+            Word::Flag(_) | Word::Attached(_) => return Err(InvalidArguments),
         };
         if params.get(field).is_some() {
             return Err(InvalidArguments);

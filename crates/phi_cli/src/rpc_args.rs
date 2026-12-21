@@ -16,7 +16,7 @@ pub(crate) fn split_project<'a>(args: &[Word<'a>]) -> Result<(&'a Path, Vec<Word
     else {
         return Ok((Path::new("."), rest));
     };
-    let Some(&Word::Value(dir)) = rest.get(index + 1) else {
+    let Some(&(Word::Value(dir) | Word::Attached(dir))) = rest.get(index + 1) else {
         return Err("--project needs a folder".to_string());
     };
     rest.drain(index..=index + 1);
@@ -219,7 +219,7 @@ fn sky_request(args: &[Word]) -> Result<(&'static str, serde_json::Value), RpcRe
     let sky = match args {
         [Word::Value("gradient")] => json!("gradient"),
         [Word::Value(material)] => json!({ "material": material }),
-        [Word::Value(material), Word::Flag("--params"), Word::Value(params)]
+        [Word::Value(material), Word::Flag("--params"), Word::Value(params) | Word::Attached(params)]
             if *material != "gradient" =>
         {
             let params: serde_json::Map<String, serde_json::Value> =
