@@ -1,0 +1,153 @@
+//! Tests which runs of `phi run` read the settings file of the player. Each test gives phi a
+//! user folder of its own, so no test reads or changes the real files of the user.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+use serde_json::{json, Value};
+
+#[path = "support/fixture_copy.rs"]
+mod fixture_copy;
+#[path = "support/fixture_files.rs"]
+mod fixture_files;
+use fixture_copy::fresh_copy;
+use fixture_files::remove_old;
+
+/// The project name in the `phi.toml` of the `screenshot_ok` fixture.
+const GAME: &str = "screenshot_ok";
+
+struct Run {
+    user_folder: PathBuf,
+    project: PathBuf,
+}
+
+impl Run {
+    /// A copy of the fixture game for the test `name`, and a user folder with `settings` as the
+    /// settings file of its player.
+    fn new(name: &str, settings: &str) -> Self {
+        let user_folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        remove_old(&user_folder);
+        let game_folder = config_folder(&user_folder).join("phi/games").join(GAME);
+        fs::create_dir_all(&game_folder).expect("the settings folder");
+        fs::write(game_folder.join("settings.toml"), settings).expect("the settings file");
+        Self {
+            user_folder,
+            project: fresh_copy(GAME, name),
+        }
+    }
+
+    /// Adds a table to the `phi.toml` of the game.
+    fn add_to_manifest(&self, table: &str) {
+        let manifest = self.project.join("phi.toml");
+        let text = fs::read_to_string(&manifest).expect("phi.toml");
+        fs::write(&manifest, format!("{text}\n{table}\n")).expect("the changed phi.toml");
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_phi"));
+        command
+            .env("HOME", &self.user_folder)
+            .env("XDG_CONFIG_HOME", config_folder(&self.user_folder))
+            .env("APPDATA", config_folder(&self.user_folder))
+            .arg("run")
+            .arg(&self.project);
+        command
+    }
+
+    fn screenshot(&self, options: &[&str]) -> (Output, PathBuf) {
+        let picture = self.user_folder.join("picture.png");
+        let output = self
+            .command()
+            .arg("--screenshot")
+            .arg(&picture)
+            .args(["--frames", "3"])
+            .args(options)
+            .output()
+            .expect("the phi binary runs");
+        (output, picture)
+    }
+
+    /// The render level that an MCP run asks for.
+    fn mcp_level(&self, options: &[&str]) -> Value {
+        let mut child = self
+            .command()
+            .arg("--mcp")
+            .args(options)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the phi binary runs");
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "render_level", "arguments": {} }
+        });
+        let mut input = child.stdin.take().expect("the MCP input");
+        writeln!(input, "{request}").expect("the MCP request");
+        drop(input);
+        let output = child.wait_with_output().expect("the end of the MCP run");
+        assert!(output.status.success(), "stderr: {}", stderr(&output));
+        let reply: Value = serde_json::from_slice(&output.stdout).expect("one JSON reply");
+        let text = reply["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("no result text in {reply}"));
+        let result: Value = serde_json::from_str(text).expect("a JSON result");
+        result["requested"].clone()
+    }
+}
+
+/// The configuration folder of a user whose home folder is `home`, as `Run::command` sets it.
+fn config_folder(home: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        home.join("Library/Preferences")
+    } else {
+        home.join("config")
+    }
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn a_screenshot_run_ignores_a_bad_settings_file_of_the_player() {
+    let run = Run::new("player_settings_bad_file", "[display\n");
+    let (output, picture) = run.screenshot(&[]);
+    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+    assert!(picture.is_file(), "no picture at {}", picture.display());
+}
+
+#[test]
+fn an_mcp_run_uses_the_render_level_of_the_game_and_not_of_the_player() {
+    let run = Run::new("player_settings_mcp", "[render]\nlevel = \"basic\"\n");
+    run.add_to_manifest("[render]\nlevel = \"standard\"");
+    assert_eq!(run.mcp_level(&[]), "standard");
+}
+
+#[test]
+fn the_render_level_option_sets_the_level_of_a_headless_run() {
+    let run = Run::new("player_settings_option", "[render]\nlevel = \"standard\"\n");
+    run.add_to_manifest("[render]\nlevel = \"standard\"");
+    assert_eq!(run.mcp_level(&["--render-level", "basic"]), "basic");
+
+    // With no GPU, a run that asks for a GPU level warns that it uses Basic.
+    let has_warning = |options: &[&str]| {
+        let mut command = run.command();
+        let output = command
+            .env("WGPU_BACKEND", "webgpu")
+            .arg("--screenshot")
+            .arg(run.user_folder.join("level.png"))
+            .args(["--frames", "3"])
+            .args(options)
+            .output()
+            .expect("the phi binary runs");
+        assert!(output.status.success(), "stderr: {}", stderr(&output));
+        stderr(&output).contains("GPU unavailable")
+    };
+    assert!(has_warning(&[]));
+    assert!(!has_warning(&["--render-level", "basic"]));
+}
