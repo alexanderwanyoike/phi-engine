@@ -41,6 +41,10 @@ pub(crate) fn check_rpc_flags(words: &[Word]) -> Result<(), String> {
     // split_project has taken `--project` out, so a flag in place of the command is unknown.
     PROJECT_FLAGS.check("rpc", slice::from_ref(command))?;
     let command = command.text();
+    // An unknown command has no flags to check. Its own error names the nearest command.
+    if !RPC_COMMANDS.contains(&command) {
+        return Ok(());
+    }
     rpc_flags(command).check(&format!("rpc {command}"), args)
 }
 
