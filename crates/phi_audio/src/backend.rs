@@ -88,6 +88,8 @@ impl Playing {
 
 #[derive(Debug, Error)]
 pub(crate) enum PlaybackError {
+    #[error("the bus has no kira track")]
+    NoTrack,
     #[error(transparent)]
     Play(#[from] PlaySoundError<()>),
     #[cfg(not(target_arch = "wasm32"))]
@@ -277,13 +279,13 @@ impl<B: Backend> AudioOutput<B> {
         };
         // A bus with no track is refused, so that its volume and mute are never skipped.
         let track = match bus {
-            Some(bus) => match tracks.buses.get_mut(bus) {
-                Some(track) => track,
-                None => return false,
-            },
-            None => &mut tracks.master,
+            Some(name) => tracks.buses.get_mut(name),
+            None => Some(&mut tracks.master),
         };
-        let started = crate::player::start(track, sound, volume, looped);
+        let started = match track {
+            Some(track) => crate::player::start(track, sound, volume, looped),
+            None => Err(PlaybackError::NoTrack),
+        };
         match started {
             Ok(handle) => {
                 let handle = Box::new(handle);
@@ -293,7 +295,8 @@ impl<B: Backend> AudioOutput<B> {
             }
             Err(error) => {
                 if self.warned.insert(path.to_owned()) {
-                    tracing::warn!(%path, %error, "Cannot play sound");
+                    let bus = bus.map(BusName::as_str);
+                    tracing::warn!(%path, ?bus, %error, "Cannot play sound");
                 }
                 false
             }
