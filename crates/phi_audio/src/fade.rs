@@ -20,9 +20,7 @@ impl Fade {
         }
     }
 
-    /// The equal power curve, in the power form of the Firewheel `EqualPower3dB` curve. A fade
-    /// out from a volume and a fade in to the same volume over the same time keep the sum of
-    /// their powers constant, so a crossfade has no dip in the middle.
+    /// The equal power curve, in the power form of the Firewheel `EqualPower3dB` curve.
     pub(crate) fn value(&self) -> f32 {
         let progress = (self.elapsed / self.seconds).clamp(0.0, 1.0);
         let share = (FRAC_PI_2 * progress).sin().powi(2);

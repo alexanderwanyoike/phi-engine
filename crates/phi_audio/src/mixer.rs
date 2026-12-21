@@ -94,8 +94,8 @@ impl AudioMixer {
         true
     }
 
-    /// A stop of a sound that waits, or a stop with no fade, ends the sound at once. A stop
-    /// fade keeps going when a second stop comes.
+    /// A stop of a sound that waits, or a stop with no fade, ends the sound at once, also during
+    /// a stop fade. A second stop with a fade does not change a stop fade.
     pub(crate) fn stop(&mut self, id: SoundId, fade: FadeSeconds) {
         let Some(sound) = self.sounds.get_mut(&id) else {
             return;
