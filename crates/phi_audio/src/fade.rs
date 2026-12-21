@@ -1,5 +1,9 @@
 use std::f64::consts::FRAC_PI_2;
 
+/// An `f32` frame time can round down (1/50 s does), so the sum of a whole number of frames can
+/// be just below the time of a fade or a file.
+pub(crate) const CLOCK_TOLERANCE: f64 = 1e-6;
+
 /// A change of volume over a time on the frame clock.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Fade {
@@ -34,6 +38,6 @@ impl Fade {
     }
 
     pub(crate) fn is_done(&self) -> bool {
-        self.elapsed >= self.seconds
+        self.elapsed + CLOCK_TOLERANCE >= self.seconds
     }
 }

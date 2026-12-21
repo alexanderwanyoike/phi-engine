@@ -1,5 +1,6 @@
 use phi_asset::Handle;
 
+use crate::fade::CLOCK_TOLERANCE;
 use crate::level::Level;
 use crate::sound_file::SoundFile;
 use crate::{BusName, Sound, SoundState};
@@ -43,7 +44,7 @@ impl MixerSound {
             SoundState::Playing => {
                 // A sound that starts in this frame plays during this frame too.
                 self.elapsed += f64::from(delta);
-                self.looped || self.elapsed < self.duration
+                self.looped || self.elapsed + CLOCK_TOLERANCE < self.duration
             }
             SoundState::Stopping => self.level.is_fading(),
         }
