@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use cosmic_text::{CacheKey, SwashCache};
-use phi_render::{GlyphOutlines, OutlineMask};
+use phi_render::{GlyphOutlines, OutlineKey, OutlineMask};
 use phi_ui::{FontPath, SizeToken, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
 const COLOR_FONT: &str = "fonts/ColorGlyph-Regular.ttf";
@@ -84,7 +84,7 @@ fn the_outline_of_an_o_is_a_ring_of_its_width_outside_the_fill() {
     let fill = fill_of(&mut fonts, glyph);
     let mut outlines = GlyphOutlines::new();
     let outline = outlines
-        .mask(fonts.system_mut(), glyph, 4.0)
+        .mask(fonts.system_mut(), OutlineKey::new(glyph, 4.0))
         .expect("the outline of O");
 
     let middle_row = (rows(&fill).start + rows(&fill).end) / 2;
@@ -117,12 +117,16 @@ fn a_colour_glyph_has_no_outline() {
 
     let dot = first_glyph(&mut fonts, Some(COLOR_FONT), "\u{25cf}");
     assert!(
-        outlines.mask(fonts.system_mut(), dot, 4.0).is_none(),
+        outlines
+            .mask(fonts.system_mut(), OutlineKey::new(dot, 4.0))
+            .is_none(),
         "the colour glyph got an outline"
     );
     // The H of the same font has curves and no colour layers.
     let letter = first_glyph(&mut fonts, Some(COLOR_FONT), "H");
-    assert!(outlines.mask(fonts.system_mut(), letter, 4.0).is_some());
+    assert!(outlines
+        .mask(fonts.system_mut(), OutlineKey::new(letter, 4.0))
+        .is_some());
 }
 
 #[test]
@@ -135,7 +139,7 @@ fn trim_forgets_the_masks_that_the_last_frame_did_not_use() {
     let mut outlines = GlyphOutlines::new();
     let mut mask = |outlines: &mut GlyphOutlines, glyph| {
         outlines
-            .mask(fonts.system_mut(), glyph, 4.0)
+            .mask(fonts.system_mut(), OutlineKey::new(glyph, 4.0))
             .expect("a letter has an outline")
     };
     let first_o = mask(&mut outlines, o);
@@ -161,7 +165,7 @@ fn the_outline_is_round_at_a_convex_corner() {
     let fill = fill_of(&mut fonts, glyph);
     let mut outlines = GlyphOutlines::new();
     let outline = outlines
-        .mask(fonts.system_mut(), glyph, 8.0)
+        .mask(fonts.system_mut(), OutlineKey::new(glyph, 8.0))
         .expect("the outline of H");
 
     let left = columns(&fill)
@@ -194,10 +198,14 @@ fn a_colour_bitmap_glyph_has_no_outline_under_its_bitmap() {
 
     let dot = first_glyph(&mut fonts, Some(BITMAP_FONT), "\u{25cf}");
     assert!(
-        outlines.mask(fonts.system_mut(), dot, 4.0).is_none(),
+        outlines
+            .mask(fonts.system_mut(), OutlineKey::new(dot, 4.0))
+            .is_none(),
         "the colour bitmap glyph got an outline"
     );
     // The H of the same font has curves and no bitmap.
     let letter = first_glyph(&mut fonts, Some(BITMAP_FONT), "H");
-    assert!(outlines.mask(fonts.system_mut(), letter, 4.0).is_some());
+    assert!(outlines
+        .mask(fonts.system_mut(), OutlineKey::new(letter, 4.0))
+        .is_some());
 }

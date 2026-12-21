@@ -66,6 +66,7 @@ mod ui_batch;
 mod ui_draw_set;
 mod ui_image_pass;
 mod ui_images;
+mod ui_outline_glyphs;
 mod ui_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;

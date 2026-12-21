@@ -70,7 +70,7 @@ pub use frame_renderer::{
 };
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
-pub use glyph_outline::{GlyphOutlines, OutlineMask};
+pub use glyph_outline::{GlyphOutlines, OutlineKey, OutlineMask};
 pub use graphics_patch::GraphicsPatch;
 pub use graphics_settings::{AmbientOcclusion, GraphicsSettings, ShadowQuality};
 pub use image::RgbaImage;
