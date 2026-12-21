@@ -1,3 +1,33 @@
+const CAPTURE_PATTERN: &[u8] = b"OggS";
+const HEADER_LENGTH: usize = 27;
+
+/// The length in frames of an Ogg Vorbis file, with no decode. The granule position of the last
+/// page is the frame count, so the padding of the last packet is not part of it.
+pub(crate) fn ogg_length(bytes: &[u8]) -> Result<usize, String> {
+    let last_page = (0..bytes.len().saturating_sub(HEADER_LENGTH - 1))
+        .rev()
+        .find(|&start| ends_the_file(bytes, start))
+        .ok_or("an Ogg needs a complete page at its end")?;
+    let granule = &bytes[last_page + 6..last_page + 14];
+    let granule = i64::from_le_bytes(granule.try_into().expect("a granule position has 8 bytes"));
+    usize::try_from(granule)
+        .map_err(|_| format!("the last Ogg page has no frame count ({granule})"))
+}
+
+/// A page that starts at `start` and whose segments end at the end of the file.
+fn ends_the_file(bytes: &[u8], start: usize) -> bool {
+    let header = &bytes[start..];
+    if !header.starts_with(CAPTURE_PATTERN) || header[4] != 0 {
+        return false;
+    }
+    let segments = usize::from(header[26]);
+    let Some(table) = header.get(HEADER_LENGTH..HEADER_LENGTH + segments) else {
+        return false;
+    };
+    let body: usize = table.iter().map(|&length| usize::from(length)).sum();
+    HEADER_LENGTH + segments + body == header.len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
