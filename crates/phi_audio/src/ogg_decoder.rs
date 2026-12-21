@@ -121,19 +121,32 @@ mod tests {
     use kira::sound::streaming::Decoder;
 
     use super::*;
-    use crate::decode;
 
     const TONE: &[u8] = include_bytes!("../tests/fixtures/tone.ogg");
 
+    /// The first packet gives no frames, so a chunk can be empty. The limit stops a decoder that
+    /// gives no more frames before its length.
     fn all_frames(decoder: &mut OggDecoder) -> Vec<kira::Frame> {
         let mut frames = Vec::new();
-        loop {
-            let chunk = decoder.decode().unwrap();
-            if chunk.is_empty() && frames.len() == decoder.num_frames() {
-                return frames;
+        for _ in 0..100 {
+            if frames.len() >= decoder.num_frames() {
+                break;
             }
-            frames.extend(chunk);
+            frames.extend(decoder.decode().unwrap());
         }
+        assert_eq!(frames.len(), decoder.num_frames());
+        frames
+    }
+
+    /// Every packet of the file, with no stop at the length of the last page.
+    fn lewton_frames(bytes: &[u8]) -> Vec<kira::Frame> {
+        let mut reader = OggStreamReader::new(Cursor::new(bytes)).unwrap();
+        let channels = u16::from(reader.ident_hdr.audio_channels);
+        let mut samples = Vec::new();
+        while let Some(packet) = reader.read_dec_packet_itl().unwrap() {
+            samples.extend(packet.into_iter().map(|sample| f32::from(sample) / 32768.0));
+        }
+        frames(&samples, channels, ogg_front_right(channels))
     }
 
     #[test]
@@ -141,7 +154,9 @@ mod tests {
         let mut decoder = OggDecoder::new(Arc::from(TONE)).unwrap();
         assert_eq!((decoder.sample_rate(), decoder.num_frames()), (22050, 1103));
         let frames = all_frames(&mut decoder);
-        assert_eq!(&frames[..], &decode::ogg(TONE).unwrap().frames[..]);
+        let full = lewton_frames(TONE);
+        assert_eq!(full.len(), 1536);
+        assert_eq!(&frames[..], &full[..1103]);
         assert!(decoder.decode().unwrap().is_empty());
     }
 
