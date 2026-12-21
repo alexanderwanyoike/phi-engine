@@ -2881,7 +2881,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampTray1",
@@ -2900,7 +2901,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampRoof1",
@@ -2991,7 +2993,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampTray2",
@@ -3010,7 +3013,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampRoof2",
@@ -3101,7 +3105,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampTray3",
@@ -3120,7 +3125,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampRoof3",
@@ -3211,7 +3217,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampTray4",
@@ -3230,7 +3237,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampRoof4",
@@ -3321,7 +3329,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampTray5",
@@ -3340,7 +3349,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampRoof5",
