@@ -72,6 +72,8 @@ pub enum WebBuildError {
     NameNotUtf8(PathBuf),
     #[error("{} is not a path in the output folder", .0.display())]
     PathOutsideOutput(PathBuf),
+    #[error("the web build writes {0} two times. Each output file needs its own path.")]
+    SameOutputPath(String),
     #[error("could not use {}: {source}", path.display())]
     Io {
         path: PathBuf,

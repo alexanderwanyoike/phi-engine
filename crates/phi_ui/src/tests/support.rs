@@ -76,6 +76,7 @@ pub fn text(content: &str, size: SizeToken) -> ElementProps {
         size: TextSize::Token(size),
         color: UiColor::hex(0xF2EEE6),
         outline: None,
+        emissive: 1.0,
     })
 }
 

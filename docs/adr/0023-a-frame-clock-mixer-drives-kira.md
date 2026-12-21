@@ -15,7 +15,7 @@ Audio uses kira 0.12 with `default-features = false` and only the `cpal` feature
 
 A pure Rust `AudioMixer` in `phi_audio` holds the master volume, the buses of `phi.toml` and the sounds, and is the one source of truth. Fades use one equal power curve and advance by `Time.delta`, so they also run while the game is paused. Each frame, `AudioOutput` sends only the changed volumes to kira, each with a tween of one frame. With no device, the mixer runs alone. All changes go through `AudioCommand`, for scripts and for the agent tools.
 
-The first step replaces rodio with kira and keeps the behaviour of today. The loader decodes WAV and Ogg into kira `StaticSoundData`. `AudioOutput` plays each sound on a kira manager, and a loop uses a loop region over the whole file. Later cards add the mixer, the buses, desktop Ogg streaming and the commands.
+The first step replaces rodio with kira and keeps the behaviour of today. The loader decodes WAV and Ogg into kira `StaticSoundData`. `AudioOutput` plays each sound on a kira manager, and a loop uses a loop region over the whole file. The main track has room for 1024 sounds at the same time, because kira gives 128 by default and rodio had no limit. Later cards add the mixer, the buses, desktop Ogg streaming and the commands.
 
 ## Consequences
 

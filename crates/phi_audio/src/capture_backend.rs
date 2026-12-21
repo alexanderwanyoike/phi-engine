@@ -1,5 +1,5 @@
 use kira::backend::{Backend, Renderer};
-use kira::{AudioManager, AudioManagerSettings};
+use kira::AudioManager;
 
 /// A kira backend that renders frames on request, so tests can read the mix.
 pub(crate) struct CaptureBackend {
@@ -31,9 +31,5 @@ impl CaptureBackend {
 }
 
 pub(crate) fn capture(sample_rate: u32) -> AudioManager<CaptureBackend> {
-    AudioManager::new(AudioManagerSettings {
-        backend_settings: sample_rate,
-        ..AudioManagerSettings::default()
-    })
-    .unwrap()
+    AudioManager::new(crate::backend::manager_settings(sample_rate)).unwrap()
 }

@@ -3,12 +3,13 @@ use std::collections::BTreeMap;
 use kira::backend::Backend;
 use kira::sound::static_sound::StaticSoundHandle;
 use kira::sound::PlaybackState;
+use kira::track::MainTrackBuilder;
 use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
 use thiserror::Error;
 
 use crate::{PlaySound, Sound, SoundId};
 
-/// The kira backend `B` connects the mixer to the device. `DefaultBackend` opens the default output device with cpal.
+/// Tests give the output a kira backend that renders frames on request.
 pub struct AudioOutput<B: Backend = DefaultBackend> {
     manager: Option<AudioManager<B>>,
     playing: BTreeMap<SoundId, Playing>,
@@ -131,9 +132,24 @@ impl<B: Backend> AudioOutput<B> {
     }
 }
 
+/// kira gives a track room for 128 sounds by default, and a busy game (many bullets or footsteps)
+/// plays more at the same time.
+const SOUND_CAPACITY: usize = 1024;
+
+pub(crate) fn manager_settings<B: Backend>(backend_settings: B::Settings) -> AudioManagerSettings<B>
+where
+    B::Settings: Default,
+{
+    AudioManagerSettings {
+        main_track_builder: MainTrackBuilder::new().sound_capacity(SOUND_CAPACITY),
+        backend_settings,
+        ..AudioManagerSettings::default()
+    }
+}
+
 fn open_manager() -> Option<AudioManager<DefaultBackend>> {
     // kira opens and starts the cpal stream in this call.
-    match AudioManager::new(AudioManagerSettings::default()) {
+    match AudioManager::new(manager_settings(Default::default())) {
         Ok(manager) => {
             tracing::info!("Audio output initialized (kira/cpal)");
             Some(manager)
@@ -154,7 +170,7 @@ mod tests {
 
     use super::*;
     use crate::capture_backend::{capture, CaptureBackend};
-    use crate::test_files::wav;
+    use crate::test_files::{load, wav};
     use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
 
     #[test]
@@ -216,6 +232,34 @@ mod tests {
         assert!(output.is_playing(repeated));
         assert!(!output.is_playing(once));
         assert!(!output.is_playing(cancelled));
+    }
+
+    #[test]
+    fn two_hundred_one_shots_at_once_all_start() {
+        let path = "assets/sounds/tone.wav";
+        let sound = load(path, wav(16384));
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(8000)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let handle = AssetServer::new(MemoryReader::default())
+            .load::<Sound>(path)
+            .unwrap();
+        for id in 1..=200 {
+            output
+                .play_file(
+                    PlaySound {
+                        id: SoundId::new(id),
+                        sound: handle,
+                        volume: 1.0,
+                        looped: false,
+                    },
+                    &sound,
+                )
+                .unwrap_or_else(|error| panic!("one-shot {id}: {error}"));
+        }
+        assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
     }
 
     #[test]

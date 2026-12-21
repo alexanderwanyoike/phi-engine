@@ -321,12 +321,13 @@ impl HdrPipeline {
             RenderLevel::Full => RenderTextureColour::Linear,
             _ => RenderTextureColour::ToneMapped,
         };
-        let ui_scene_site = ui_pass.add_site(
+        let ui_scene = UiScenePass::new(
             device,
             queue,
             &shaders,
             target_config.format,
             scene_render_textures,
+            &mut ui_pass,
         );
         let debug_lines = DebugLinePass::new(device, output_format, shaders.debug_lines);
 
@@ -377,7 +378,7 @@ impl HdrPipeline {
             screen: screen::ScreenPass::new(device, queue, target_config.level),
             fxaa,
             ui_pass,
-            ui_scene_site,
+            ui_scene,
             debug_lines,
             ui_status: UiStatus::default(),
             targets,

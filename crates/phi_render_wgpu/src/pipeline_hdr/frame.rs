@@ -277,19 +277,15 @@ impl HdrPipeline {
             )?;
             context
         };
-        let scene_target = UiTarget {
-            view: scene_picture,
-            size: (self.targets.width, self.targets.height),
-            site: self.ui_scene_site,
-            format: self.target_config.format,
-        };
-        let bloom_layers_drawn = self.ui_pass.render(
+        let bloom_layers_drawn = self.ui_scene.render(
             device,
             queue,
             &mut encoder,
-            &UiDrawSet::bloom_layers(&frame.ui),
+            &mut self.ui_pass,
+            &frame.ui,
             fonts.as_deref_mut(),
-            scene_target,
+            scene_picture,
+            (self.targets.width, self.targets.height),
         );
         if bloom_enabled {
             self.render_bloom(&mut encoder);
