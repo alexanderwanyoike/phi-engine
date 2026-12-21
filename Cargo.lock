@@ -2750,6 +2750,7 @@ dependencies = [
  "phi_core",
  "serde",
  "thiserror 2.0.21",
+ "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
 ]
