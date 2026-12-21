@@ -543,6 +543,21 @@ mod tests {
     }
 
     #[test]
+    fn a_one_shot_shorter_than_a_frame_plays() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::started(capture(8000));
+        let id = SoundId::new(1);
+        mixer.play(id, sound, None, full(), false, crate::FadeSeconds::ZERO);
+        // The file has 16 frames at 8 kHz, so the mixer starts and ends it in one frame.
+        frame(&mut output, &mut mixer, &server, 0.002);
+        assert!(!mixer.is_active(id));
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.5), "{frames:?}");
+    }
+
+    #[test]
     fn a_stop_in_the_mixer_stops_the_sound() {
         let path = "assets/sounds/tone.wav";
         let (server, sound) = sound_server(path, wav(16384));
