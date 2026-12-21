@@ -44,7 +44,7 @@ function dispatchTrigger(
   components: readonly Component[],
 ): void {
   for (const component of components) {
-    if (!entity.isAlive) break;
+    if (world.isLeaving(entity)) break;
     world.callHook(component, () => {
       if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
       else component.onTriggerExit?.(other);
