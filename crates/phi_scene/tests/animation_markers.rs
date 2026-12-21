@@ -209,8 +209,8 @@ fn an_unknown_clip_gives_the_prefab_the_json_path_and_the_clips_of_the_file() {
             &json!({ "clip_files": { MOVES: { "Crush": { "contact": 0.4 } } } })
         ),
         format!(
-            "entities[0].animator.clip_files.{MOVES}.Crush: {MOVES} has no clip Crush. It has \
-             Crusher."
+            "entities[0].animator.clip_files[\"{MOVES}\"].Crush: {MOVES} has no clip Crush. It \
+             has Crusher."
         )
     );
 }
@@ -273,7 +273,7 @@ fn the_placed_model_is_not_a_clip_file() {
             &json!({ "clip_files": { HARROW: { "Walk": { "step": 0.1 } } } })
         ),
         format!(
-            "entities[0].animator.clip_files.{HARROW}: put the clips of the placed model in \
+            "entities[0].animator.clip_files[\"{HARROW}\"]: put the clips of the placed model in \
              animator.markers."
         )
     );
