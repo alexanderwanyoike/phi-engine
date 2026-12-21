@@ -189,8 +189,11 @@ fn a_value_after_an_equals_sign_sets_the_flag() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     assert_eq!(png_size(&picture), (96, 48));
-    assert!(
-        stderr.contains("Basic"),
-        "the run is not on Basic: {stderr}"
+    // A run prints no level, so a level that does not exist shows that phi reads the value.
+    let output = run(&["--frames=3", "--render-level=fastest"]);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "render level must be auto, full, standard or basic\n"
     );
+    assert_eq!(output.status.code(), Some(1));
 }
