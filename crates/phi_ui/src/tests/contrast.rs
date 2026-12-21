@@ -220,3 +220,40 @@ fn a_text_with_a_semi_transparent_outline_is_also_checked_against_its_background
         .collect();
     assert_eq!(found, vec![(ElementId(3), 4.5)]);
 }
+
+#[test]
+fn a_text_is_checked_against_its_semi_transparent_outline_over_its_background() {
+    // #767676 has 4.62:1 on black and 4.54:1 on white, but black at half alpha over white is a
+    // light grey of 2.38:1, next to which the letters fade.
+    let half_black = UiColor {
+        a: 0.5,
+        ..UiColor::hex(0x000000)
+    };
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                background: Some(UiColor::hex(0xFFFFFF)),
+                ..ContainerProps::default()
+            }),
+        ),
+        child(
+            2,
+            ElementProps::Text(TextProps {
+                outline: Some(crate::TextOutline {
+                    width: 4.0,
+                    color: half_black,
+                }),
+                ..text_props(TextSize::Token(SizeToken::Body), UiColor::hex(0x767676))
+            }),
+        ),
+    ]);
+
+    let found: Vec<(ElementId, f32)> = tree
+        .contrast_report()
+        .iter()
+        .map(|issue| (issue.element, issue.minimum))
+        .collect();
+    assert_eq!(found, vec![(ElementId(3), 4.5)]);
+}
