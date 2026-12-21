@@ -144,3 +144,12 @@ fn a_switch_refuses_a_value_after_an_equals_sign() {
         ),
     ]);
 }
+
+/// An unknown rpc command gives the line of an unknown command also when a flag follows it.
+#[test]
+fn an_unknown_rpc_command_with_a_flag_gets_the_command_hint() {
+    assert_unknown_flag(&[(
+        &["rpc", "--project", "no-such-project", "stat", "--json"],
+        "unknown rpc command \"stat\". Did you mean \"state\"?\n",
+    )]);
+}
