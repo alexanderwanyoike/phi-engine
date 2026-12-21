@@ -76,6 +76,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
             DrawLayer {
                 layer: ElementId(5),
                 order: -1,
+                bloom: false,
                 graphics: vec![shape(
                     ShapeKind::Circle,
                     UiRect::new(3736.0, 2056.0, 40.0, 40.0),
@@ -87,6 +88,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
             DrawLayer {
                 layer: ElementId(1),
                 order: 1,
+                bloom: false,
                 graphics: vec![
                     shape(
                         ShapeKind::Rect,

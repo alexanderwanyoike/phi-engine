@@ -5,8 +5,8 @@ use glyphon::{
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
+use crate::ui_draw_set::UiDrawSet;
 use crate::ui_text_error::UiTextError;
-use phi_render::UiFrameDesc;
 
 struct PreparedText {
     size: (u32, u32),
@@ -15,16 +15,16 @@ struct PreparedText {
 }
 
 impl PreparedText {
-    fn matches(&mut self, ui: &UiFrameDesc, size: (u32, u32)) -> bool {
-        if self.size != size || self.layers.len() != ui.layers().count() {
+    fn matches(&mut self, set: &UiDrawSet<'_>, size: (u32, u32)) -> bool {
+        if self.size != size || self.layers.len() != set.layers.len() {
             return false;
         }
-        for (old, (layer, texts)) in self.layers.iter_mut().zip(ui.layers()) {
+        for (old, layer) in self.layers.iter_mut().zip(&set.layers) {
             if old.len() != layer.texts.len() {
                 return false;
             }
-            for ((area, buffer), current) in old.iter_mut().zip(&layer.texts) {
-                let Some(next) = texts.get(&current.element) else {
+            for ((area, buffer), current) in old.iter_mut().zip(layer.texts.iter()) {
+                let Some(next) = layer.buffers.get(&current.element) else {
                     return false;
                 };
                 if area != current {
@@ -94,15 +94,15 @@ impl UiText {
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        cache: &Cache,
         output_format: wgpu::TextureFormat,
     ) -> Self {
-        let cache = Cache::new(device);
-        let mut atlas = TextAtlas::new(device, queue, &cache, output_format);
+        let mut atlas = TextAtlas::new(device, queue, cache, output_format);
         // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
         let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
             atlas,
-            viewport: Viewport::new(device, &cache),
+            viewport: Viewport::new(device, cache),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             ready: Vec::new(),
@@ -115,14 +115,14 @@ impl UiText {
         }
     }
 
-    /// Shapes and uploads the glyphs of each layer. A layer whose glyphs do not fit in the
+    /// Shapes and uploads the glyphs of each layer of the set. A layer whose glyphs do not fit in the
     /// atlas draws no text, and the other layers still draw. A text area that has no shaped
     /// text in the frame does not draw, and the other text areas still draw.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        ui: &UiFrameDesc,
+        set: &UiDrawSet<'_>,
         fonts: &mut UiFonts,
         (width, height): (u32, u32),
     ) -> Result<(), UiTextError> {
@@ -130,15 +130,15 @@ impl UiText {
         if self
             .previous
             .as_mut()
-            .is_some_and(|last| last.matches(ui, size))
+            .is_some_and(|last| last.matches(set, size))
         {
             return Ok(());
         }
         self.invalidate();
         self.needs_trim = true;
-        let mut layers = Vec::with_capacity(ui.layers().count());
+        let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
-        while self.renderers.len() < ui.layers().count() {
+        while self.renderers.len() < set.layers.len() {
             self.renderers
                 .push(new_text_renderer(&mut self.atlas, device));
         }
@@ -149,11 +149,11 @@ impl UiText {
             bottom: height as i32,
         };
         let mut result = Ok(());
-        for ((layer, texts), renderer) in ui.layers().zip(&mut self.renderers) {
+        for (layer, renderer) in set.layers.iter().zip(&mut self.renderers) {
             let mut areas = Vec::with_capacity(layer.texts.len());
             let mut inputs = Vec::with_capacity(layer.texts.len());
-            for text in &layer.texts {
-                match texts.get(&text.element) {
+            for text in layer.texts.iter() {
+                match layer.buffers.get(&text.element) {
                     Some(buffer) => {
                         inputs.push((*text, Arc::clone(buffer)));
                         areas.push(TextArea {
@@ -241,6 +241,7 @@ fn glyph_color(color: UiColor) -> Color {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use phi_render::UiFrameDesc;
     use phi_ui::{DrawLayer, ElementId};
 
     #[test]
@@ -249,7 +250,12 @@ mod tests {
         let live_pipelines = || device.get_internal_counters().hal.render_pipelines.read();
         assert_eq!(live_pipelines(), 0, "the new device has no render pipeline");
 
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         assert_eq!(live_pipelines(), 1, "warm-up creates the text pipeline");
 
         let mut ui = UiFrameDesc::default();
@@ -257,12 +263,19 @@ mod tests {
             .map(|index| DrawLayer {
                 layer: ElementId(index as u32),
                 order: index,
+                bloom: false,
                 graphics: Vec::new(),
                 texts: Vec::new(),
             })
             .collect();
-        text.prepare(&device, &queue, &ui, &mut UiFonts::new(), (160, 100))
-            .expect("text preparation");
+        text.prepare(
+            &device,
+            &queue,
+            &UiDrawSet::all(&ui),
+            &mut UiFonts::new(),
+            (160, 100),
+        )
+        .expect("text preparation");
         assert_eq!(
             text.renderers.len(),
             3,
@@ -304,7 +317,12 @@ mod tests {
 
         let (device, queue) = webgl2_device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let size = (3840, 2160);
         let viewport = UiViewport {
             text_scale: 2.0,
@@ -332,6 +350,7 @@ mod tests {
         ui.draw_list.layers.push(DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: label,
@@ -340,7 +359,7 @@ mod tests {
             }],
         });
 
-        text.prepare(&device, &queue, &ui, &mut fonts, size)
+        text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
             .expect("the glyphs fit the atlas");
     }
 
@@ -396,13 +415,19 @@ mod tests {
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let mut ui = UiFrameDesc::default();
         let label = ElementId(2);
         let color = UiColor::hex(0xffffff);
         ui.draw_list.layers.push(DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: label,
@@ -424,7 +449,7 @@ mod tests {
             buffer.shape_until_scroll(fonts.system_mut(), false);
             ui.texts.insert(label, Arc::new(buffer));
             for _ in 0..2 {
-                text.prepare(&device, &queue, &ui, &mut fonts, size)
+                text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
                     .unwrap();
                 assert_eq!(text.ready, [true]);
                 text.finish_frame();
@@ -433,19 +458,25 @@ mod tests {
             }
         }
         ui.draw_list.layers[0].texts[0].color = UiColor::hex(0x00ff00);
-        text.prepare(&device, &queue, &ui, &mut fonts, size)
+        text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
             .unwrap();
         text.finish_frame();
         assert_eq!(text.preparations, 3);
-        text.prepare(&device, &queue, &ui, &mut fonts, (320, 200))
-            .unwrap();
+        text.prepare(
+            &device,
+            &queue,
+            &UiDrawSet::all(&ui),
+            &mut fonts,
+            (320, 200),
+        )
+        .unwrap();
         text.finish_frame();
         assert_eq!(text.preparations, 4);
 
         ui.texts.clear();
         for _ in 0..2 {
             assert!(
-                matches!(text.prepare(&device,&queue,&ui,&mut fonts,size), Err(UiTextError::MissingText(id)) if id == label)
+                matches!(text.prepare(&device,&queue,&UiDrawSet::all(&ui),&mut fonts,size), Err(UiTextError::MissingText(id)) if id == label)
             );
             text.finish_frame();
         }
@@ -461,7 +492,12 @@ mod tests {
 
         let (device, queue) = device();
         let mut fonts = UiFonts::new();
-        let mut text = UiText::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
         let mut tree = UiTree::new();
         let mut layout = UiLayout::default();
         let mut ui = UiFrameDesc::default();
@@ -500,7 +536,7 @@ mod tests {
             assert_eq!(ui.draw_list.layers[0].texts.len(), 1);
             ui.texts
                 .insert(label, Arc::clone(layout.text(label).unwrap()));
-            text.prepare(&device, &queue, &ui, &mut fonts, size)
+            text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
                 .unwrap();
             text.finish_frame();
         }

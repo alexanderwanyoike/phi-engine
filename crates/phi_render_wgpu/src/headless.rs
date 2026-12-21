@@ -432,6 +432,7 @@ fn screen(s: ScreenInput) -> vec4<f32> { return vec4<f32>(s.size / 4.,0.,1.); }
                 crate::ui_text::UiText::new(
                     &renderer.device,
                     &renderer.queue,
+                    &glyphon::Cache::new(&renderer.device),
                     wgpu::TextureFormat::Rgba8UnormSrgb,
                 )
             };
