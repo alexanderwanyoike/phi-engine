@@ -1,0 +1,86 @@
+import { appendFile, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, openTestPage, test } from './fixtures';
+import type { GameFiles, HookedGame } from './testPage';
+
+declare global {
+  interface Window {
+    musicGame: HookedGame;
+  }
+}
+
+const build = join(import.meta.dirname, 'page/music-build');
+const music = 'assets/sounds/cool-adventure.ogg';
+/** The granule position of the last Ogg page of the music file, at 44.1 kHz. */
+const musicFrames = 4_779_871;
+
+test.use({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
+
+test('the browser plays a 108 s Ogg loop and gives its decode time', async ({ page }) => {
+  const files: GameFiles = {
+    manifest: await readFile(join(build, 'game/phi.toml'), 'utf8'),
+    assets: [music],
+    scenes: { 'scenes/main.scn': await readFile(join(build, 'game/scenes/main.scn'), 'utf8') },
+    prefabs: {},
+  };
+  await page.route(`**/game/${music}`, (route) =>
+    route.fulfill({ path: join(build, 'game', music), contentType: 'audio/ogg' }),
+  );
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ path: join(build, 'game/scripts.js'), contentType: 'text/javascript' }),
+  );
+  await openTestPage(page, { hooks: true });
+  await page.evaluate(async (gameFiles) => {
+    window.musicGame = await window.phi.startStepped(window.phi.canvas, gameFiles, {
+      onError: (error) => {
+        throw error;
+      },
+    });
+  }, files);
+  // WebAudio starts at the first press, and the engine keeps the loop until then.
+  await page.locator('canvas').click({ position: { x: 1, y: 1 } });
+
+  const run = await page.evaluate(async (path) => {
+    const game = window.musicGame;
+    const steps: number[] = [];
+    const step = async (): Promise<void> => {
+      const start = performance.now();
+      await game.stepFixed({});
+      steps.push(performance.now() - start);
+    };
+    // The file arrives between two steps, and the step after it decodes the file.
+    const stepUntilPlayed = async (): Promise<void> => {
+      if (steps.length >= 600 || (await game.state()).audio.last_sound === path) return;
+      await step();
+      await stepUntilPlayed();
+    };
+    await stepUntilPlayed();
+    const played = steps.length;
+    await Array.from({ length: 30 }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await step();
+    }, Promise.resolve());
+    return { steps, played, audio: (await game.state()).audio };
+  }, music);
+
+  expect(run.played).toBeLessThan(600);
+  expect(run.audio.hardware_available).toBe(true);
+  expect(run.audio.total_played).toBe(1);
+  expect(run.audio.last_sound).toBe(music);
+  expect(Math.round((run.audio.last_sound_seconds ?? 0) * 44_100)).toBe(musicFrames);
+
+  const sorted = [...run.steps].sort((a, b) => a - b);
+  const typicalStep = sorted[Math.floor(sorted.length / 2)];
+  const decodeMs = Math.max(...run.steps.slice(0, run.played)) - typicalStep;
+  const minutes = musicFrames / 44_100 / 60;
+  const report = [
+    `Browser Ogg decode of ${music} (${(minutes * 60).toFixed(1)} s): ${decodeMs.toFixed(0)} ms`,
+    `Decode time per minute of music: ${(decodeMs / minutes).toFixed(0)} ms`,
+    `Projected decode time for 3 minutes: ${((decodeMs / minutes) * 3).toFixed(0)} ms`,
+  ];
+  test.info().annotations.push(...report.map((description) => ({ type: 'ogg', description })));
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, `${report.join('\n')}\n`);
+  }
+  await page.evaluate(() => window.musicGame.stop());
+});
