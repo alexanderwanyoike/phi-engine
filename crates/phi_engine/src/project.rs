@@ -4,7 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use phi_asset::{AssetPath, AssetPlugin, AssetServer};
-use phi_audio::AudioPlugin;
+use phi_audio::{AudioPlugin, AudioSettings};
 use phi_core::App;
 #[cfg(not(target_arch = "wasm32"))]
 use phi_core::Stage;
@@ -238,7 +238,7 @@ pub struct ProjectManifest {
     #[serde(default)]
     pub physics: PhysicsSettings,
     #[serde(default)]
-    pub audio: phi_audio::AudioSettings,
+    pub audio: AudioSettings,
 }
 
 /// The manifest, scenes, prefabs, fonts and script source of a project in memory.
