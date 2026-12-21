@@ -172,7 +172,7 @@ impl AudioMixer {
         true
     }
 
-    /// The volume of each kira target: the master volume on the main track, the volume of each
+    /// The volume of each kira target: the master volume on the master track, the volume of each
     /// bus on its track (0 when muted), and the level of each sound that plays.
     pub(crate) fn output_targets(&self) -> impl Iterator<Item = (Target, f32)> + '_ {
         let buses = self
