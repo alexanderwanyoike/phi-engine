@@ -400,3 +400,43 @@ fn a_layer_whose_glyphs_fill_the_atlas_does_not_stop_the_next_layer_from_drawing
         layers[1].glyphs.len()
     );
 }
+
+#[test]
+fn a_layer_before_a_layer_that_fills_the_atlas_keeps_its_glyphs() {
+    let label = || LayerText {
+        content: "Ready".to_owned(),
+        font: None,
+        height: 60.0,
+        corner: (0.0, 1400.0),
+    };
+    let full = LayerText {
+        content: ('!'..='~').chain('À'..='ſ').collect(),
+        font: Some(EXO_PATH),
+        height: 40.0,
+        corner: (0.0, 0.0),
+    };
+    let after = LayerText {
+        content: "Paused 1234567890".to_owned(),
+        font: None,
+        height: 60.0,
+        corner: (0.0, 1800.0),
+    };
+    let (_, alone, _) = draw_texts(webgl2_device(), &[label()], viewport_4k_text_scale_2());
+    let (layers, pixels, _) = draw_texts(
+        webgl2_device(),
+        &[label(), full, after],
+        viewport_4k_text_scale_2(),
+    );
+    let rows = |picture: &[u8]| {
+        let row = PICTURE.0 as usize * 4;
+        picture[row * 700..row * 900].to_vec()
+    };
+    assert!(
+        glyphs_without_ink(&layers[2], &pixels) == 0,
+        "the last layer draws"
+    );
+    assert!(
+        rows(&alone) == rows(&pixels),
+        "the label has the same pixels with the full layer after it"
+    );
+}
