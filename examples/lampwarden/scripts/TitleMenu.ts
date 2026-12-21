@@ -27,8 +27,8 @@ export class TitleMenu extends Component {
           font: DISPLAY_FONT,
           size: 72,
           color: LAMP_GOLD,
-          outline: { width: 4, color: SOOT },
-          emissive: 2,
+          outline: { width: 6, color: SOOT },
+          emissive: 1.4,
         }),
       ]),
     );
