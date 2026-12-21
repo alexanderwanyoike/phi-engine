@@ -76,6 +76,12 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
     previous.next().is_none()
 }
 
+/// The texts of one layer of the set, and the outline glyphs of each of its text areas.
+struct LayerTexts<'s, 'l> {
+    layer: &'s UiSetLayer<'l>,
+    outlines: &'s [Vec<CustomGlyph>],
+}
+
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
@@ -83,8 +89,6 @@ pub(crate) struct UiText {
     format: wgpu::TextureFormat,
     atlas: TextAtlas,
     outlines: OutlineGlyphs,
-    /// The outline glyphs of each text area of each layer of this frame.
-    frame_outlines: Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>>,
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
@@ -120,7 +124,6 @@ impl UiText {
             format: output_format,
             atlas,
             outlines: OutlineGlyphs::new(),
-            frame_outlines: Vec::new(),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
@@ -204,10 +207,10 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
-        self.frame_outlines = self.outline_glyphs(set, fonts);
-        if self.frame_outlines.iter().any(Result::is_err) {
+        let mut outline_glyphs = self.outline_glyphs(set, fonts);
+        if outline_glyphs.iter().any(Result::is_err) {
             self.start_atlas(device, queue);
-            self.frame_outlines = self.outline_glyphs(set, fonts);
+            outline_glyphs = self.outline_glyphs(set, fonts);
         }
         let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
@@ -217,12 +220,12 @@ impl UiText {
             self.reduced.push(ReducedText::default());
         }
         let mut result = Ok(());
-        for (index, layer) in set.layers.iter().enumerate() {
-            if self.frame_outlines[index].is_err() {
+        for (index, (layer, layer_outlines)) in set.layers.iter().zip(&outline_glyphs).enumerate() {
+            let Ok(outlines) = layer_outlines else {
                 self.ready.push(false);
                 result = result.and(Err(UiTextError::OutlineIds));
                 continue;
-            }
+            };
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
@@ -231,15 +234,17 @@ impl UiText {
                 }
             }
             layers.push(inputs);
-            let prepared = self.prepare_layer(device, queue, fonts, index, layer, size);
+            let texts = LayerTexts { layer, outlines };
+            let prepared = self.prepare_layer(device, queue, fonts, index, texts, size);
             if prepared.is_err() {
                 // The glyphs of the failed layer stay in use until a trim. Mark the glyphs of
                 // the earlier layers again, so that only theirs stay in the atlas.
                 self.atlas.trim();
-                for (earlier, earlier_layer) in set.layers.iter().enumerate().take(index) {
-                    if self.ready[earlier] {
-                        let again =
-                            self.prepare_layer(device, queue, fonts, earlier, earlier_layer, size);
+                let earlier_layers = set.layers.iter().zip(&outline_glyphs).enumerate();
+                for (earlier, (layer, layer_outlines)) in earlier_layers.take(index) {
+                    if let (true, Ok(outlines)) = (self.ready[earlier], layer_outlines) {
+                        let texts = LayerTexts { layer, outlines };
+                        let again = self.prepare_layer(device, queue, fonts, earlier, texts, size);
                         self.ready[earlier] = again.is_ok();
                     }
                 }
@@ -261,16 +266,13 @@ impl UiText {
         queue: &wgpu::Queue,
         fonts: &mut UiFonts,
         index: usize,
-        layer: &UiSetLayer<'_>,
+        LayerTexts { layer, outlines }: LayerTexts<'_, '_>,
         size: (u32, u32),
     ) -> Result<(), UiTextError> {
         #[cfg(test)]
         {
             self.preparations += 1;
         }
-        let Ok(outlines) = &self.frame_outlines[index] else {
-            return Err(UiTextError::OutlineIds);
-        };
         let mut areas = Vec::with_capacity(layer.texts.len());
         let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
         for (text, custom_glyphs) in layer.texts.iter().zip(outlines) {
