@@ -1,23 +1,16 @@
 use phi_core::App;
-use phi_engine::ui::{ElementId, ElementProps, LayerProps, TextProps, UiTree};
+use phi_engine::ui::{ElementProps, LayerProps, TextProps};
+
+use super::visible_elements::visible_elements;
 
 /// The first text of a visible layer that has this part, and that layer.
 pub fn styled_text(app: &App, part: &str) -> Option<(TextProps, LayerProps)> {
-    let tree = app
-        .world
-        .get_resource::<UiTree>()
-        .expect("the app has an interface tree");
-    tree.layers()
-        .filter(|(_, layer)| layer.visible)
-        .find_map(|(id, layer)| text_in(tree, id, part).map(|text| (text, layer.clone())))
-}
-
-fn text_in(tree: &UiTree, id: ElementId, part: &str) -> Option<TextProps> {
-    match &tree.get(id).expect("each child is in the tree").props {
-        ElementProps::Text(text) if text.content.contains(part) => Some(text.clone()),
-        _ => tree
-            .children(id)
-            .iter()
-            .find_map(|&child| text_in(tree, child, part)),
-    }
+    visible_elements(app, None).find_map(|(layer, elements)| {
+        elements.into_iter().find_map(|element| match element {
+            ElementProps::Text(text) if text.content.contains(part) => {
+                Some((text.clone(), layer.clone()))
+            }
+            _ => None,
+        })
+    })
 }
