@@ -29,13 +29,12 @@ pub(crate) fn start(
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use std::time::Duration;
-
     use phi_asset::{AssetPath, AssetServer, MemoryReader};
     use phi_core::App;
     use rodio::{ChannelCount, SampleRate};
 
     use super::*;
+    use crate::test_files::{load, wav};
     use crate::AudioPlugin;
 
     #[test]
@@ -72,25 +71,6 @@ mod tests {
         assert!(samples[..2048].iter().any(|sample| sample.abs() > 0.01));
         assert!(samples[2048..].iter().any(|sample| sample.abs() > 0.01));
         assert!(!player.empty());
-    }
-
-    fn wav(sample: i16) -> Vec<u8> {
-        let mut bytes = Cursor::new(Vec::new());
-        let mut writer = hound::WavWriter::new(
-            &mut bytes,
-            hound::WavSpec {
-                channels: 1,
-                sample_rate: 8000,
-                bits_per_sample: 16,
-                sample_format: hound::SampleFormat::Int,
-            },
-        )
-        .unwrap();
-        for _ in 0..16 {
-            writer.write_sample(sample).unwrap();
-        }
-        writer.finalize().unwrap();
-        bytes.into_inner()
     }
 
     #[test]
@@ -136,19 +116,5 @@ mod tests {
             .take(32)
             .all(|sample| (sample - 0.5).abs() < 0.0001));
         assert!(!new_player.empty());
-    }
-
-    fn load(path: &str, bytes: Vec<u8>) -> std::sync::Arc<Sound> {
-        let reader = MemoryReader::default();
-        reader.insert(path, bytes).unwrap();
-        let mut app = App::new();
-        app.insert_resource(AssetServer::new(reader))
-            .add_plugin(AudioPlugin { headless: true });
-        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        let handle = server.load::<Sound>(path).unwrap();
-        server
-            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
-            .unwrap();
-        server.assets::<Sound>().get(handle).unwrap().clone()
     }
 }
