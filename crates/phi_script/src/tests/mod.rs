@@ -1,3 +1,4 @@
+mod audio_commands;
 mod body_poses;
 mod removed_entities;
 mod render_commands;

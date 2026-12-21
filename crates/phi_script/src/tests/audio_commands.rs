@@ -1,0 +1,68 @@
+use std::collections::HashMap;
+
+use phi_audio::{AudioMixer, AudioSettings, BusName};
+use phi_core::{EntityHashMap, World};
+use serde_json::{json, Value};
+
+use crate::bridge::{apply_runtime_commands, CommandEffects, RuntimeCommand};
+use crate::script_sounds::ScriptSounds;
+use crate::script_ui::ScriptUi;
+use crate::transform_sync::TransformSync;
+
+/// A world with a mixer with the buses `music` and `effects`.
+fn world() -> World {
+    let settings: AudioSettings =
+        serde_json::from_value(json!({ "buses": { "music": {}, "effects": {} } })).unwrap();
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&settings));
+    world
+}
+
+/// Applies the wire commands, and gives the texts of the errors.
+fn apply(world: &mut World, commands: Value) -> Vec<String> {
+    let commands: Vec<RuntimeCommand> = serde_json::from_value(commands).unwrap();
+    apply_runtime_commands(
+        world,
+        &mut HashMap::new(),
+        &mut EntityHashMap::default(),
+        &mut Vec::new(),
+        CommandEffects {
+            ui: &mut ScriptUi::default(),
+            transforms: &mut TransformSync::default(),
+            sounds: &mut ScriptSounds::default(),
+        },
+        commands,
+    )
+    .iter()
+    .map(ToString::to_string)
+    .collect()
+}
+
+#[test]
+fn rust_refuses_an_unknown_bus_a_bad_bus_name_and_a_bad_volume_from_the_wire() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "set_bus", "bus": "musik", "volume": 0.5, "seconds": 0 },
+            { "op": "set_bus", "bus": "Music Bus", "seconds": 0 },
+            { "op": "set_audio_volume", "volume": -1 },
+            { "op": "set_bus", "bus": "music", "volume": 0.5, "muted": true, "seconds": 0 },
+        ]),
+    );
+    assert_eq!(
+        errors,
+        [
+            "phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi \
+             reads phi.toml at start, so restart the game after you add a bus.",
+            "\"Music Bus\" needs 1 to 32 letters, digits, _ or -, starting with a letter, such as \
+             music.",
+            "volume needs a finite value of 0 or more, such as 0.8. It got -1.",
+        ]
+    );
+    let mixer = world.get_resource::<AudioMixer>().unwrap();
+    let music = BusName::new("music").unwrap();
+    assert_eq!(mixer.volume(), 1.0);
+    assert_eq!(mixer.bus_volume(&music), Some(0.5));
+    assert_eq!(mixer.bus_muted(&music), Some(true));
+}
