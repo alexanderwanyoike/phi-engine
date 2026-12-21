@@ -1,6 +1,7 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Bar, Column, type ContainerOptions, Image, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { LevelUpCallout } from './LevelUpCallout';
 import { PlayerController } from './PlayerController';
 
 const HEALTHY = new Color(0.18, 0.88, 0.65);
@@ -14,7 +15,10 @@ const LINE: ContainerOptions = { align: 'center', gap: 12 };
 /** The score has a neon outline that keeps it clear over the panel. */
 const SCORE_OUTLINE = { width: 3, color: Color.NEON_MAGENTA };
 
-/** Shows the health, the level, the dash and the score of the player on its entity. */
+/**
+ * Shows the health, the level, the dash and the score of the player on its entity, and a callout
+ * after each level up.
+ */
 export class PlayerHud extends Component {
   private player!: PlayerController;
 
@@ -29,6 +33,10 @@ export class PlayerHud extends Component {
   private dash!: Bar;
 
   private scoreText!: Text;
+
+  private readonly levelUp = new LevelUpCallout();
+
+  private shownLevel = 0;
 
   override onStart(): void {
     const player = this.getComponent(PlayerController);
@@ -63,11 +71,14 @@ export class PlayerHud extends Component {
         ]),
       ]),
     );
+    this.ui.add(this.levelUp.layer);
+    this.shownLevel = this.player.level;
     this.show();
   }
 
-  override onUpdate(): void {
+  override onUpdate(dt: number): void {
     this.show();
+    this.levelUp.update(dt);
   }
 
   private show(): void {
@@ -80,5 +91,9 @@ export class PlayerHud extends Component {
     this.levelText.text = `Level ${level}`;
     this.dash.value = dashCharge;
     this.scoreText.text = `Score ${score}`;
+    if (level > this.shownLevel) {
+      this.levelUp.show(level);
+    }
+    this.shownLevel = level;
   }
 }
