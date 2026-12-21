@@ -123,3 +123,12 @@ fn a_bus_is_a_table() {
         "expected a bus table such as { volume = 0.8 }",
     );
 }
+
+#[test]
+fn the_buses_of_a_project_start_the_mixer_at_their_volumes() {
+    let project = load("[audio.buses]\nmusic = { volume = 0.8 }\n").unwrap();
+    let app = project.build_app(true).unwrap();
+    let mixer = app.world.get_resource::<phi_audio::AudioMixer>().unwrap();
+    let music = phi_audio::BusName::new("music").unwrap();
+    assert_eq!(mixer.bus_volume(&music), Some(0.8));
+}

@@ -1,0 +1,110 @@
+use std::time::Duration;
+
+use phi_asset::{AssetPath, AssetServer, Handle, MemoryReader};
+use phi_audio::{
+    is_sound_active, AudioMixer, AudioPlugin, AudioSettings, BusName, PlaySound, Sound, SoundId,
+    SoundState,
+};
+use phi_core::{App, PauseReason, Time};
+
+const FRAME: f32 = 1.0 / 60.0;
+const PATH: &str = "assets/sounds/one-second.wav";
+
+/// One second of a quiet tone at 8 kHz.
+fn one_second() -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 8000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut writer = hound::WavWriter::new(&mut bytes, spec).unwrap();
+    for _ in 0..8000 {
+        writer.write_sample(100i16).unwrap();
+    }
+    writer.finalize().unwrap();
+    bytes.into_inner()
+}
+
+fn app(settings: AudioSettings) -> (App, Handle<Sound>) {
+    let reader = MemoryReader::default();
+    reader.insert(PATH, one_second()).unwrap();
+    let mut app = App::new();
+    app.insert_resource(AssetServer::new(reader))
+        .insert_resource(settings)
+        .add_plugin(AudioPlugin { headless: true });
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    let sound = server.load::<Sound>(PATH).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(PATH).unwrap()], Duration::from_secs(2))
+        .unwrap();
+    (app, sound)
+}
+
+fn play(app: &mut App, id: SoundId, sound: Handle<Sound>) {
+    app.world.send_event(PlaySound {
+        id,
+        sound,
+        volume: 0.8,
+        looped: false,
+    });
+}
+
+fn state(app: &App, id: SoundId) -> Option<SoundState> {
+    app.world
+        .get_resource::<AudioMixer>()
+        .unwrap()
+        .sound_state(id)
+}
+
+#[test]
+fn the_plugin_makes_the_mixer_from_the_buses_of_phi_toml() {
+    let settings: AudioSettings = toml::from_str("[buses]\nmusic = { volume = 0.5 }").unwrap();
+    let (app, _) = app(settings);
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    let music = BusName::new("music").unwrap();
+    assert_eq!(mixer.bus_volume(&music), Some(0.5));
+}
+
+#[test]
+fn the_plugin_keeps_default_settings_when_the_app_has_none() {
+    let mut app = App::new();
+    app.add_plugin(AudioPlugin { headless: true });
+    assert_eq!(
+        app.world.get_resource::<AudioSettings>(),
+        Some(&AudioSettings::default())
+    );
+    assert!(app.world.get_resource::<AudioMixer>().is_some());
+}
+
+#[test]
+fn a_played_one_shot_is_in_the_mixer_until_the_end_of_its_file() {
+    let (mut app, sound) = app(AudioSettings::default());
+    let id = SoundId::new(1);
+    play(&mut app, id, sound);
+    app.tick(FRAME);
+    assert_eq!(state(&app, id), Some(SoundState::Playing));
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    assert!((mixer.output_volume(id).unwrap() - 0.8).abs() < 1e-6);
+    assert!(is_sound_active(&app.world, id));
+    for _ in 1..59 {
+        app.tick(FRAME);
+    }
+    assert_eq!(state(&app, id), Some(SoundState::Playing));
+    app.tick(FRAME);
+    assert_eq!(state(&app, id), None);
+    assert!(!is_sound_active(&app.world, id));
+}
+
+#[test]
+fn the_mixer_runs_on_the_frame_time_while_the_game_is_paused() {
+    let (mut app, sound) = app(AudioSettings::default());
+    app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
+    let id = SoundId::new(1);
+    play(&mut app, id, sound);
+    for _ in 0..60 {
+        app.tick(FRAME);
+    }
+    assert_eq!(state(&app, id), None);
+}
