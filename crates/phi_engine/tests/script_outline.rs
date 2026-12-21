@@ -97,3 +97,27 @@ fn an_outline_width_of_0_or_17_is_a_range_error_where_the_script_sets_it() {
         }
     }
 }
+
+#[test]
+fn an_outline_with_a_text_width_or_a_null_colour_is_a_range_error_where_the_script_sets_it() {
+    let cases = [
+        (
+            "width",
+            "RangeError: Text.outline width needs a value above 0 and up to 16 UI units, such as \
+             4. It got \"4\".",
+        ),
+        (
+            "color",
+            "RangeError: Text.outline.color needs a Color, such as new Color(0, 0, 0). It got \
+             null.",
+        ),
+    ];
+    for value in ["option", "property"] {
+        for (odd, expected) in cases {
+            let app = start("OddOutline", &json!({ "value": value, "odd": odd }));
+            let error = script_error(&app).expect("the outline gives a script error");
+            assert!(error.contains(expected), "{value} {odd}: {error}");
+            assert!(error.contains("at onStart"), "{value} {odd}: {error}");
+        }
+    }
+}

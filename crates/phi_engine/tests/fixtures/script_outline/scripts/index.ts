@@ -1,6 +1,6 @@
 import { Color } from 'phi-engine/math';
 import { Component, registerComponents } from 'phi-engine/scene';
-import { Layer, Text } from 'phi-engine/ui';
+import { Layer, Text, type TextOutline } from 'phi-engine/ui';
 
 const INK = new Color(0.05, 0.06, 0.1);
 const ALARM = new Color(0.86, 0.18, 0.1);
@@ -51,4 +51,25 @@ class WrongOutline extends Component {
   }
 }
 
-registerComponents({ RunClock, WrongOutline });
+/** An outline with a text width or a null colour, as an option or as a property. */
+class OddOutline extends Component {
+  value = '';
+
+  odd = '';
+
+  override onStart(): void {
+    // A script without type checks can give these values.
+    const outline = (
+      this.odd === 'width' ? { width: '4', color: INK } : { width: 4, color: null }
+    ) as unknown as TextOutline;
+    if (this.value === 'option') {
+      this.ui.add(new Layer({}, [new Text('Night 1', { outline })]));
+      return;
+    }
+    const text = new Text('Night 1');
+    this.ui.add(new Layer({}, [text]));
+    text.outline = outline;
+  }
+}
+
+registerComponents({ RunClock, WrongOutline, OddOutline });
