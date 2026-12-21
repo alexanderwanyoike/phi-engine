@@ -1,9 +1,16 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { captureWithDesktop, expectDesktopPoints, hasContext, type Point } from './desktopCapture';
+import {
+  captureWithDesktop,
+  expectDesktopPoints,
+  hasContext,
+  playFull,
+  type Point,
+} from './desktopCapture';
 import { expect, openTestPage, test } from './fixtures';
 import { decodePng, sample, type Pixels } from './pngPixels';
+import { swiftShaderLaunchOptions } from './swiftShaderWebGpu';
 import type { GameFiles } from './testPage';
 
 /** The checked-in captures of the desktop, which `project_fonts.rs` keeps current. */
@@ -13,7 +20,11 @@ const build = '/fonts-build/index.html';
 const scene = 'scenes/main.scn';
 const fonts = ['fonts/Bangers-Regular.ttf', 'fonts/Exo2-Regular.ttf'];
 
-test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
+test.use({
+  viewport: { width: 640, height: 400 },
+  deviceScaleFactor: 1,
+  launchOptions: swiftShaderLaunchOptions,
+});
 
 /** The share of pixels with a channel that differs by more than 48 between the two pictures. */
 const differentShare = (browser: Pixels, desktop: Pixels): number => {
@@ -144,6 +155,15 @@ test('the loader page fetches the font files of phi.toml and draws the title wit
   await page.goto(`${build}?play&level=standard`);
   await expectLetters(page, 'standard.png', 'Standard-loader');
   expect(await hasContext(page, 'webgl2')).toBe(true);
+});
+
+test('Full WebGPU draws the project fonts, outlines and bloom of the desktop capture', async ({
+  page,
+}) => {
+  test.skip(process.platform !== 'linux', 'This WebGPU test uses SwiftShader on Linux.');
+  await playFull(page, build);
+  await expectLetters(page, 'full.png', 'Full-loader');
+  expect(await hasContext(page, 'webgpu')).toBe(true);
 });
 
 test('a font file that the host does not give stops the game with missing-file', async ({
