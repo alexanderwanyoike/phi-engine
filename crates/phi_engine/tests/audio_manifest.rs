@@ -36,7 +36,7 @@ fn a_project_with_no_audio_table_has_no_buses() {
     assert_eq!(manifest["audio"], json!({ "buses": {} }));
 }
 
-fn error(settings: &str, expected: &str) {
+fn assert_load_error(settings: &str, expected: &str) {
     let error = load(settings)
         .expect_err("invalid audio settings")
         .to_string();
@@ -48,7 +48,7 @@ fn error(settings: &str, expected: &str) {
 fn a_bus_name_has_1_to_32_letters_digits_underscores_or_hyphens_and_starts_with_a_letter() {
     let rule = "needs 1 to 32 letters, digits, _ or -, starting with a letter, such as music.";
     for name in ["Music Bus", "1music", "", "music.loud", &"a".repeat(33)] {
-        error(
+        assert_load_error(
             &format!("[audio.buses]\n\"{name}\" = {{}}\n"),
             &format!("[audio.buses]: \"{name}\" {rule}"),
         );
@@ -74,13 +74,13 @@ fn a_project_has_32_buses_or_fewer() {
         format!("[audio.buses]\n{table}")
     };
     load(&buses(32)).unwrap();
-    error(&buses(40), "[audio.buses] has 40 buses. Phi allows 32.");
+    assert_load_error(&buses(40), "[audio.buses] has 40 buses. Phi allows 32.");
 }
 
 #[test]
 fn a_start_volume_is_finite_and_0_or_more() {
     for (volume, got) in [("-1", "-1"), ("nan", "NaN"), ("inf", "inf")] {
-        error(
+        assert_load_error(
             &format!("[audio.buses]\nmusic = {{ volume = {volume} }}\n"),
             &format!(
                 "[audio.buses] music: volume needs a finite value of 0 or more, such as 0.8. It got {got}."
@@ -98,11 +98,11 @@ fn a_start_volume_is_finite_and_0_or_more() {
 
 #[test]
 fn a_bus_takes_only_a_volume() {
-    error(
+    assert_load_error(
         "[audio.buses]\nmusic = { muted = true }\n",
         "unknown field `muted`, expected `volume`",
     );
-    error(
+    assert_load_error(
         "[audio]\nbusses = {}\n",
         "unknown field `busses`, expected `buses`",
     );
@@ -110,7 +110,7 @@ fn a_bus_takes_only_a_volume() {
 
 #[test]
 fn a_bad_bus_name_comes_before_a_bad_volume_of_that_bus() {
-    error(
+    assert_load_error(
         "[audio.buses]\n\"Music Bus\" = { volume = -1 }\n",
         "[audio.buses]: \"Music Bus\" needs",
     );
@@ -118,7 +118,7 @@ fn a_bad_bus_name_comes_before_a_bad_volume_of_that_bus() {
 
 #[test]
 fn a_bus_is_a_table() {
-    error(
+    assert_load_error(
         "[audio.buses]\nmusic = 0.8\n",
         "expected a bus table such as { volume = 0.8 }",
     );
