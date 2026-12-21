@@ -18,6 +18,10 @@ impl Volume {
             Err(VolumeError(value))
         }
     }
+
+    pub fn get(self) -> f32 {
+        self.0
+    }
 }
 
 #[derive(Debug, Error, PartialEq)]

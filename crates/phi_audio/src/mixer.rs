@@ -1,9 +1,181 @@
+use std::collections::BTreeMap;
+
+use phi_asset::Handle;
+
+use crate::level::Level;
+use crate::mixer_bus::MixerBus;
+use crate::mixer_sound::MixerSound;
+use crate::sound_file::SoundFile;
+use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
+
+/// The master volume, the buses and the sounds: the one truth that the output, the script getters
+/// and the tests read. Scripts and tools change it only through `apply_audio_command`, so the
+/// changes are crate private. It has no `Default`, so the master volume cannot start at 0.
+pub struct AudioMixer {
+    volume: f32,
+    buses: BTreeMap<BusName, MixerBus>,
+    sounds: BTreeMap<SoundId, MixerSound>,
+}
+
+impl AudioMixer {
+    /// A master volume of 1 and the start volumes of the buses of `phi.toml`.
+    pub fn new(settings: &AudioSettings) -> Self {
+        let buses = settings
+            .buses()
+            .iter()
+            .map(|(name, bus)| {
+                let bus = MixerBus {
+                    level: Level::new(bus.volume.get()),
+                    muted: false,
+                };
+                (name.clone(), bus)
+            })
+            .collect();
+        Self {
+            volume: 1.0,
+            buses,
+            sounds: BTreeMap::new(),
+        }
+    }
+
+    /// The level of the sound times the level of its bus (0 when muted) times the master volume.
+    pub fn output_volume(&self, id: SoundId) -> Option<f32> {
+        let sound = self.sounds.get(&id)?;
+        let bus = sound.bus.as_ref().map_or(1.0, |name| {
+            self.buses.get(name).map_or(0.0, MixerBus::output)
+        });
+        Some(sound.level.value() * bus * self.volume)
+    }
+
+    /// The current volume of a bus, with no mute.
+    pub fn bus_volume(&self, bus: &BusName) -> Option<f32> {
+        self.buses.get(bus).map(|bus| bus.level.value())
+    }
+
+    pub fn sound_state(&self, id: SoundId) -> Option<SoundState> {
+        self.sounds.get(&id).map(|sound| sound.state)
+    }
+
+    /// True while the sound waits, plays or stops with a fade.
+    pub fn is_active(&self, id: SoundId) -> bool {
+        self.sounds.contains_key(&id)
+    }
+
+    /// Returns false for a bus that `phi.toml` does not name.
+    pub(crate) fn play(
+        &mut self,
+        id: SoundId,
+        sound: Handle<Sound>,
+        bus: Option<BusName>,
+        volume: Volume,
+        looped: bool,
+        fade_in: FadeSeconds,
+    ) -> bool {
+        if bus
+            .as_ref()
+            .is_some_and(|name| !self.buses.contains_key(name))
+        {
+            return false;
+        }
+        let mut level = Level::new(0.0);
+        level.fade_to(volume.get(), fade_in);
+        let sound = MixerSound {
+            sound,
+            bus,
+            level,
+            looped,
+            state: SoundState::Waiting,
+            elapsed: 0.0,
+        };
+        self.sounds.insert(id, sound);
+        true
+    }
+
+    /// A stop of a sound that waits, or a stop with no fade, ends the sound at once. A stop
+    /// fade keeps going when a second stop comes.
+    pub(crate) fn stop(&mut self, id: SoundId, fade: FadeSeconds) {
+        let Some(sound) = self.sounds.get_mut(&id) else {
+            return;
+        };
+        if fade.get() == 0.0 || sound.state == SoundState::Waiting {
+            self.sounds.remove(&id);
+        } else if sound.state == SoundState::Playing {
+            sound.level.fade_to(0.0, fade);
+            sound.state = SoundState::Stopping;
+        }
+    }
+
+    /// The stop fade of a stopping sound has priority over a volume change.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
+    )]
+    pub(crate) fn set_sound_volume(&mut self, id: SoundId, volume: Volume, seconds: FadeSeconds) {
+        if let Some(sound) = self.sounds.get_mut(&id) {
+            if sound.state != SoundState::Stopping {
+                sound.level.fade_to(volume.get(), seconds);
+            }
+        }
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
+    )]
+    pub(crate) fn set_volume(&mut self, volume: Volume) {
+        self.volume = volume.get();
+    }
+
+    /// Returns false for a bus that `phi.toml` does not name.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
+    )]
+    pub(crate) fn set_bus_volume(
+        &mut self,
+        bus: &BusName,
+        volume: Volume,
+        seconds: FadeSeconds,
+    ) -> bool {
+        self.buses
+            .get_mut(bus)
+            .map(|bus| bus.level.fade_to(volume.get(), seconds))
+            .is_some()
+    }
+
+    /// Returns false for a bus that `phi.toml` does not name.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
+    )]
+    pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) -> bool {
+        self.buses
+            .get_mut(bus)
+            .map(|bus| bus.muted = muted)
+            .is_some()
+    }
+
+    /// Advances one frame: the fades (also of the sounds that wait), the starts, the end of
+    /// each one-shot at the duration of its file and the end of each stop fade.
+    pub(crate) fn update(
+        &mut self,
+        delta: f32,
+        started: bool,
+        file: impl Fn(Handle<Sound>) -> SoundFile,
+    ) {
+        for bus in self.buses.values_mut() {
+            bus.level.advance(delta);
+        }
+        self.sounds
+            .retain(|_, sound| sound.update(delta, started, &file));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use phi_asset::{AssetServer, Handle, MemoryReader};
 
     use super::*;
-    use crate::{AudioSettings, BusName, FadeSeconds, SoundId, SoundState, Volume};
 
     const FRAME: f32 = 1.0 / 60.0;
 
@@ -38,7 +210,10 @@ mod tests {
 
     fn assert_near(actual: Option<f32>, expected: f32) {
         let actual = actual.expect("the sound is in the mixer");
-        assert!((actual - expected).abs() < 1e-4, "{actual} is not {expected}");
+        assert!(
+            (actual - expected).abs() < 1e-4,
+            "{actual} is not {expected}"
+        );
     }
 
     #[test]
@@ -88,7 +263,10 @@ mod tests {
             }
             step(&mut mixer, 1);
             let power = |id| mixer.output_volume(id).unwrap_or(0.0).powi(2);
-            assert!((power(old) + power(new) - 1.0).abs() < 1e-4, "frame {frame}");
+            assert!(
+                (power(old) + power(new) - 1.0).abs() < 1e-4,
+                "frame {frame}"
+            );
         }
         assert_eq!(mixer.sound_state(old), None);
         assert_near(mixer.output_volume(new), 1.0);
