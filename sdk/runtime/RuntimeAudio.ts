@@ -27,12 +27,12 @@ function checkSoundPath(path: unknown): void {
 }
 
 export class RuntimeAudio implements AudioService {
-  private bus: EngineOutputBus | null = null;
+  private output: EngineOutputBus | null = null;
 
   private soundPaths: ReadonlySet<string> | null = null;
 
-  attach(bus: EngineOutputBus): void {
-    this.bus = bus;
+  attach(output: EngineOutputBus): void {
+    this.output = output;
   }
 
   syncPaths(paths: readonly string[]): void {
@@ -57,12 +57,12 @@ export class RuntimeAudio implements AudioService {
         `Audio.play needs a sound file in the project, such as assets/sounds/jump.wav. It got ${String(sound)}.`,
       );
     }
-    const { bus } = this;
-    let id = bus?.playSound(sound, volume, options.loop ?? false);
+    const { output } = this;
+    let id = output?.playSound(sound, volume, options.loop ?? false);
     return {
       stop(): void {
         if (id !== undefined) {
-          bus?.stopSound(id);
+          output?.stopSound(id);
           id = undefined;
         }
       },
