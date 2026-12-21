@@ -168,3 +168,18 @@ fn a_value_flag_refuses_an_empty_value() {
         ),
     ]);
 }
+
+/// phi gives no arguments to another program, so it has no `--` separator.
+#[test]
+fn phi_refuses_the_separator() {
+    assert_unknown_flag(&[
+        (
+            &["run", "no-such-project", "--", "--frames", "3"],
+            "phi takes no \"--\" separator.\n",
+        ),
+        (
+            &["rpc", "--project", "no-such-project", "--", "state"],
+            "phi takes no \"--\" separator.\n",
+        ),
+    ]);
+}
