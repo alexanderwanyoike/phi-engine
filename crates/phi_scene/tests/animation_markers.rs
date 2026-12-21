@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader, ProjectPath};
 use phi_core::{Entity, World};
 use phi_scene::{
-    descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab, AnimatorMarkers,
-    GltfLoader, MarkerEvent, MarkerEvents, MarkerFile, Model, ModelInstanceNode, ModelPath,
-    PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    descendants, export_scene, load_scene_into_world, parse_prefab_json, spawn_model, spawn_prefab,
+    AnimatorMarkers, GltfLoader, MarkerEvent, MarkerEvents, MarkerFile, Model, ModelInstanceNode,
+    ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -363,9 +363,12 @@ fn scene_export_keeps_the_markers_of_each_model_placement() {
 #[test]
 fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path() {
     let error = |animator: &str| {
-        let error = serde_json::from_str::<PrefabDocument>(&format!(
-            r#"{{ "version": 23, "root": {{ "model": "{HARROW}", "animator": {animator} }} }}"#
-        ))
+        let error = parse_prefab_json(
+            format!(
+                r#"{{ "version": 23, "root": {{ "model": "{HARROW}", "animator": {animator} }} }}"#
+            )
+            .as_bytes(),
+        )
         .unwrap_err()
         .to_string();
         // A file error also gives its line and column.

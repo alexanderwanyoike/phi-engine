@@ -21,7 +21,6 @@ use crate::prepared_meshes::PreparedMeshes;
 use crate::prepared_models::PreparedModels;
 use crate::scene_node::read_at;
 use crate::scene_upgrade::{upgrade_scene, SCENE_VERSION};
-use crate::unique_keys_json::UniqueKeysJson;
 use crate::{
     ancestors, despawn_tree, propagate_transforms, set_parent, BodyImpulses3D, BodyPoses3D,
     ChildOf, CollisionLayerNames, EnvironmentFile, KeepTransform, MarkerFile, MarkerSource,
@@ -100,7 +99,7 @@ impl<'de> Deserialize<'de> for SceneDocument {
     /// the upgrade of an older scene. A `Value` has no lines, so an error gives the path of the
     /// value in the scene in place of the line.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let UniqueKeysJson(mut scene) = UniqueKeysJson::deserialize(deserializer)?;
+        let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
         let environment = EnvironmentFile::take_from(&mut scene).map_err(D::Error::custom)?;
         let nodes = scene

@@ -93,9 +93,7 @@ fn duplicate_fields_cannot_hide_a_prefab_reference() {
             .expect_err("a repeated field must not overwrite a prefab reference");
         let message = error.to_string();
         assert!(
-            message.contains("duplicate field")
-                || message.contains("two times")
-                || message.contains("prefab"),
+            message.contains("duplicate field") || message.contains("prefab"),
             "{error}"
         );
     }
