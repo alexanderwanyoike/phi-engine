@@ -69,14 +69,19 @@ fn ogg_front_right(channels: u16) -> usize {
     }
 }
 
-fn sound_data(samples: &[f32], channels: u16, right: usize, sample_rate: u32) -> StaticSoundData {
-    // kira mixes stereo frames. A mono file plays on both sides, and a file with more channels plays its front left and front right.
+fn sound_data(
+    samples: &[f32],
+    channels: u16,
+    front_right: usize,
+    sample_rate: u32,
+) -> StaticSoundData {
+    // kira mixes stereo frames.
     let frames: Arc<[Frame]> = if channels == 1 {
         samples.iter().copied().map(Frame::from_mono).collect()
     } else {
         samples
             .chunks_exact(usize::from(channels))
-            .map(|frame| Frame::new(frame[0], frame[right]))
+            .map(|frame| Frame::new(frame[0], frame[front_right]))
             .collect()
     };
     StaticSoundData {
@@ -117,7 +122,6 @@ mod tests {
 
     #[test]
     fn an_ogg_takes_its_front_right_channel_from_the_vorbis_channel_order() {
-        // Vorbis I, section 4.3.9: three channels are left, centre, right.
         let rights: Vec<_> = (2..=8).map(ogg_front_right).collect();
         assert_eq!(rights, [1, 2, 1, 2, 2, 2, 2]);
     }
