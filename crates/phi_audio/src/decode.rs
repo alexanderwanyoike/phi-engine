@@ -27,7 +27,7 @@ pub(crate) fn wav(bytes: &[u8]) -> Result<StaticSoundData, String> {
         }
     };
     let samples = samples.map_err(|cause| cause.to_string())?;
-    sound_data(&samples, spec.channels, spec.sample_rate)
+    Ok(sound_data(&samples, spec.channels, spec.sample_rate))
 }
 
 pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
@@ -52,25 +52,25 @@ pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
             .saturating_mul(usize::from(channels));
         samples.truncate(end);
     }
-    sound_data(&samples, channels, sample_rate)
+    Ok(sound_data(&samples, channels, sample_rate))
 }
 
-fn sound_data(samples: &[f32], channels: u16, sample_rate: u32) -> Result<StaticSoundData, String> {
-    let frames: Arc<[Frame]> = match channels {
-        1 => samples.iter().copied().map(Frame::from_mono).collect(),
-        2 => samples
-            .chunks_exact(2)
-            .map(|pair| Frame::new(pair[0], pair[1]))
-            .collect(),
-        // kira mixes stereo frames, and Bevy and Godot also play only mono and stereo files.
-        _ => return Err(format!("a sound needs one or two channels, not {channels}")),
+fn sound_data(samples: &[f32], channels: u16, sample_rate: u32) -> StaticSoundData {
+    // kira mixes stereo frames. A mono file plays on both sides, and a file with more channels plays its first two.
+    let frames: Arc<[Frame]> = if channels == 1 {
+        samples.iter().copied().map(Frame::from_mono).collect()
+    } else {
+        samples
+            .chunks_exact(usize::from(channels))
+            .map(|frame| Frame::new(frame[0], frame[1]))
+            .collect()
     };
-    Ok(StaticSoundData {
+    StaticSoundData {
         sample_rate,
         frames,
         settings: StaticSoundSettings::default(),
         slice: None,
-    })
+    }
 }
 
 #[cfg(test)]
