@@ -4,6 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use phi_engine::scene::parse_json_file;
 use phi_engine::{ProjectSources, NAMES_FILE};
 use rust_embed::RustEmbed;
 use serde_json::Value;
@@ -150,7 +151,7 @@ fn read_package_json(template: &str) -> Result<Value, NewProjectError> {
 }
 
 fn parse_package_json(template: &str, text: &str) -> Result<Value, NewProjectError> {
-    serde_json::from_str(text)
+    parse_json_file(text.as_bytes())
         .map_err(|err| invalid_template(template, format!("package.json: {err}")))
 }
 
