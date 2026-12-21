@@ -43,6 +43,7 @@ test('Standard WebGL2 draws the project fonts as the desktop does', async ({ pag
 
 test('a font file that the host does not give stops the game with missing-file', async ({
   page,
+  pageErrors,
 }) => {
   // The second font of phi.toml, so the error names the file that the host did not give.
   await page.route('**/fonts-build/game/fonts/CapFromH-Regular.ttf', (route) =>
@@ -52,4 +53,7 @@ test('a font file that the host does not give stops the game with missing-file',
   await expect(page.locator('#error')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#error-title')).toHaveText('A game file is missing');
   await expect(page.locator('#error-message')).toContainText('fonts/CapFromH-Regular.ttf');
+  // The browser writes each failed download to the console.
+  expect(pageErrors).toEqual([expect.stringContaining('404')]);
+  pageErrors.splice(0);
 });
