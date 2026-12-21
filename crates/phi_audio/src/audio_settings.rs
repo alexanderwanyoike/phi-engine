@@ -58,16 +58,10 @@ impl TryFrom<AudioTable> for AudioSettings {
             .into_iter()
             .map(|(name, bus)| {
                 let name = BusName::new(&name)?;
-                let volume = match bus.volume {
-                    None => Volume::FULL,
-                    Some(value) => match Volume::new(value) {
-                        Ok(volume) => volume,
-                        Err(source) => {
-                            return Err(AudioSettingsError::Volume { bus: name, source });
-                        }
-                    },
-                };
-                Ok((name, BusSettings { volume }))
+                match bus.volume.map_or(Ok(Volume::FULL), Volume::new) {
+                    Ok(volume) => Ok((name, BusSettings { volume })),
+                    Err(source) => Err(AudioSettingsError::Volume { bus: name, source }),
+                }
             })
             .collect::<Result<_, _>>()?;
         Ok(Self { buses })
