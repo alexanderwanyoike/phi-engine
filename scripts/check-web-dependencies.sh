@@ -40,9 +40,9 @@ for backend in webgl webgpu basic; do
   fi
 
   audio_features="$(cargo tree --locked -p phi_web --no-default-features --features "$backend" \
-    --target wasm32-unknown-unknown -e features -i rodio)"
-  if ! grep -Fq 'rodio feature "wasm-bindgen"' <<< "$audio_features"; then
-    echo "The $backend web build does not enable the rodio WebAudio feature." >&2
+    --target wasm32-unknown-unknown -e features -i cpal)"
+  if ! grep -Fq 'cpal feature "wasm-bindgen"' <<< "$audio_features"; then
+    echo "The $backend web build does not enable the cpal WebAudio feature." >&2
     found=1
   fi
 
