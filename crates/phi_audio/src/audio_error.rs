@@ -1,4 +1,4 @@
-use phi_core::nearest_name;
+use phi_core::known_names_hint;
 use thiserror::Error;
 
 use crate::BusName;
@@ -20,13 +20,6 @@ pub enum AudioError {
 }
 
 fn hint(bus: &BusName, known: &[BusName]) -> String {
-    if known.is_empty() {
-        return "It has no buses.".to_owned();
-    }
     let names: Vec<&str> = known.iter().map(BusName::as_str).collect();
-    let list = format!("It has {}.", names.join(", "));
-    match nearest_name(bus.as_str(), &names) {
-        Some(name) => format!("{list} Did you mean {name}?"),
-        None => list,
-    }
+    known_names_hint(bus.as_str(), &names, "It has no buses.")
 }
