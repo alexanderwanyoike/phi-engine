@@ -89,8 +89,8 @@ fn an_outline_width_of_0_or_17_is_a_range_error_where_the_script_sets_it() {
             let app = start("WrongOutline", &json!({ "value": value, "width": width }));
             let error = script_error(&app).expect("the width gives a script error");
             let expected = format!(
-                "RangeError: Text.outline width needs a value above 0 and up to 16, such as 4. \
-                 It got {width}."
+                "RangeError: Text.outline width needs a value above 0 and up to 16 UI units, such \
+                 as 4. It got {width}."
             );
             assert!(error.contains(&expected), "{value} {width}: {error}");
             assert!(error.contains("at onStart"), "{value} {width}: {error}");
