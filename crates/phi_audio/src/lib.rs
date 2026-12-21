@@ -8,12 +8,21 @@ mod bus_settings;
 mod capture_backend;
 mod decode;
 mod events;
+mod fade;
+mod fade_seconds;
+mod level;
+mod mixer;
+mod mixer_bus;
+mod mixer_sound;
+mod mixer_system;
 mod ogg_decoder;
 mod ogg_length;
 mod playback_system;
 mod player;
 mod sound;
+mod sound_file;
 mod sound_handle;
+mod sound_state;
 #[cfg(test)]
 mod test_files;
 mod volume;
@@ -23,8 +32,11 @@ pub use backend::AudioOutput;
 pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
 pub use events::{PlaySound, SoundId, SoundIds, StopSound};
+pub use fade_seconds::{FadeSeconds, FadeSecondsError};
+pub use mixer::AudioMixer;
 pub use playback_system::is_sound_active;
 pub use sound::{Sound, SoundFormat};
+pub use sound_state::SoundState;
 pub use volume::{Volume, VolumeError};
 
 use phi_core::{App, Plugin, Stage};
@@ -54,6 +66,8 @@ impl Plugin for AudioPlugin {
         app.world
             .resource_or_default::<phi_asset::AssetServer>()
             .add_loader(sound::SoundLoader);
+        let settings = app.world.resource_or_default::<AudioSettings>().clone();
+        app.insert_resource(AudioMixer::new(&settings));
         let output = AudioOutput::try_open(self.headless);
         app.insert_resource(AudioStats {
             hardware_available: output.is_available(),
@@ -63,5 +77,6 @@ impl Plugin for AudioPlugin {
         });
         app.insert_resource(output);
         app.add_system(Stage::PostUpdate, playback_system::update_audio);
+        app.add_system(Stage::PostUpdate, mixer_system::update_mixer);
     }
 }

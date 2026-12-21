@@ -550,6 +550,7 @@ impl LoadedProject {
             .add_plugin(InputPlugin::with_map(self.manifest.input.clone()))
             .add_plugin(UiPlugin)
             .add_plugin(ScenePlugin)
+            .insert_resource(self.manifest.audio.clone())
             .add_plugin(AudioPlugin {
                 headless: headless_audio,
             })

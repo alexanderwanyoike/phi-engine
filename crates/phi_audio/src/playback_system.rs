@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use phi_asset::{AssetServer, LoadState};
 use phi_core::World;
 
-use crate::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+use crate::{
+    AudioMixer, AudioOutput, AudioStats, FadeSeconds, PlaySound, Sound, SoundId, StopSound, Volume,
+};
 
 #[derive(Default)]
 struct PendingSounds {
@@ -12,14 +14,11 @@ struct PendingSounds {
     failed: BTreeSet<String>,
 }
 
-/// True while the sound waits for its file or has playback that has not ended.
+/// True while the sound waits, plays or stops with a fade in the mixer.
 pub fn is_sound_active(world: &World, id: SoundId) -> bool {
     world
-        .get_resource::<PendingSounds>()
-        .is_some_and(|pending| pending.events.contains_key(&id))
-        || world
-            .get_resource::<AudioOutput>()
-            .is_some_and(|output| output.is_playing(id))
+        .get_resource::<AudioMixer>()
+        .is_some_and(|mixer| mixer.is_active(id))
 }
 
 pub(crate) fn update_audio(world: &mut World) {
@@ -36,10 +35,14 @@ pub(crate) fn update_audio(world: &mut World) {
     for id in &stops {
         pending.events.remove(id);
     }
-    for event in world.drain_events::<PlaySound>() {
-        if (started || event.looped) && !stops.contains(&event.id) {
-            pending.events.insert(event.id, event);
-        }
+    let plays: Vec<_> = world
+        .drain_events::<PlaySound>()
+        .into_iter()
+        .filter(|event| (started || event.looped) && !stops.contains(&event.id))
+        .collect();
+    feed_mixer(world, &stops, &plays);
+    for event in plays {
+        pending.events.insert(event.id, event);
     }
     if !pending.events.is_empty() {
         let assets = world
@@ -96,4 +99,27 @@ pub(crate) fn update_audio(world: &mut World) {
         world.resource_or_default::<AudioOutput>().stop(id);
     }
     world.insert_resource(pending);
+}
+
+/// The play and stop events change the mixer until scripts and tools use `apply_audio_command`.
+fn feed_mixer(world: &mut World, stops: &BTreeSet<SoundId>, plays: &[PlaySound]) {
+    let Some(mixer) = world.get_resource_mut::<AudioMixer>() else {
+        return;
+    };
+    for &id in stops {
+        mixer.stop(id, FadeSeconds::ZERO);
+    }
+    for event in plays {
+        // The output refuses a bad volume with a warning when the file is ready.
+        if let Ok(volume) = Volume::new(event.volume) {
+            mixer.play(
+                event.id,
+                event.sound,
+                None,
+                volume,
+                event.looped,
+                FadeSeconds::ZERO,
+            );
+        }
+    }
 }
