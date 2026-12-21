@@ -35,3 +35,63 @@ fn a_project_with_no_audio_table_has_no_buses() {
     let manifest = serde_json::to_value(&load("").unwrap().manifest).unwrap();
     assert_eq!(manifest["audio"], json!({ "buses": {} }));
 }
+
+fn error(settings: &str, expected: &str) {
+    let error = load(settings)
+        .expect_err("invalid audio settings")
+        .to_string();
+    assert!(error.contains("phi.toml"), "no file in {error}");
+    assert!(error.contains(expected), "{expected:?} missing in {error}");
+}
+
+#[test]
+fn a_bus_name_has_1_to_32_letters_digits_underscores_or_hyphens_and_starts_with_a_letter() {
+    let rule = "needs 1 to 32 letters, digits, _ or -, starting with a letter, such as music.";
+    for name in ["Music Bus", "1music", "", "music.loud", &"a".repeat(33)] {
+        error(
+            &format!("[audio.buses]\n\"{name}\" = {{}}\n"),
+            &format!("[audio.buses]: \"{name}\" {rule}"),
+        );
+    }
+    let names = ["music", "ui-clicks", "Voice_2", &"a".repeat(32)];
+    let table = names.map(|name| format!("{name} = {{}}\n")).concat();
+    let settings = load(&format!("[audio.buses]\n{table}")).unwrap().manifest;
+    assert_eq!(
+        serde_json::to_value(settings).unwrap()["audio"]["buses"]
+            .as_object()
+            .unwrap()
+            .len(),
+        4
+    );
+}
+
+#[test]
+fn a_project_has_32_buses_or_fewer() {
+    let buses = |count: usize| {
+        let table = (0..count)
+            .map(|index| format!("bus{index} = {{}}\n"))
+            .collect::<String>();
+        format!("[audio.buses]\n{table}")
+    };
+    load(&buses(32)).unwrap();
+    error(&buses(40), "[audio.buses] has 40 buses. Phi allows 32.");
+}
+
+#[test]
+fn a_start_volume_is_finite_and_0_or_more() {
+    for (volume, got) in [("-1", "-1"), ("nan", "NaN"), ("inf", "inf")] {
+        error(
+            &format!("[audio.buses]\nmusic = {{ volume = {volume} }}\n"),
+            &format!(
+                "[audio.buses] music: volume needs a finite value of 0 or more, such as 0.8. It got {got}."
+            ),
+        );
+    }
+    let settings =
+        load("[audio.buses]\nmusic = { volume = 0 }\nloud = { volume = 2.5 }\n").unwrap();
+    let buses = &serde_json::to_value(settings.manifest).unwrap()["audio"]["buses"];
+    assert_eq!(
+        (&buses["music"]["volume"], &buses["loud"]["volume"]),
+        (&json!(0.0), &json!(2.5))
+    );
+}
