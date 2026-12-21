@@ -3,7 +3,10 @@
 use phi_core::{App, Vec2};
 use phi_render::RenderLevel;
 use phi_scene::PostProcessSettings;
-use phi_ui::{ContainerProps, ElementProps, LayerProps, TextProps, UiRect};
+use phi_ui::{
+    ContainerProps, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, TextProps,
+    UiFonts, UiRect, UiTree,
+};
 
 #[path = "support/ui_layer_scene.rs"]
 mod ui_layer_scene;
@@ -185,5 +188,66 @@ fn emissive_has_no_effect_in_a_layer_without_bloom_or_on_basic() {
                 "{level:?}: emissive 4 changes the text in a layer with bloom {bloom}"
             );
         }
+    }
+}
+
+const ITALIC_PATH: &str = "fonts/NotoSans-Italic.ttf";
+
+/// A bloom layer with a grey "jf" at title size in Noto Sans Italic (SIL OFL 1.1). The hook of
+/// the "j" draws left of the text box and the hook of the "f" draws right of it.
+fn italic_app(emissive: f32) -> App {
+    let mut app = app(Vec::new());
+    let italic = include_bytes!("../../phi_ui/tests/fonts/NotoSans-Italic.ttf");
+    let fonts = UiFonts::with_fonts([(ITALIC_PATH, italic.as_slice())]).expect("Noto Sans loads");
+    app.world.insert_resource(fonts);
+    let ElementProps::Text(props) = text(GREY, emissive) else {
+        unreachable!("the text helper makes a text")
+    };
+    let italic_text = ElementProps::Text(TextProps {
+        content: "jf".to_owned(),
+        font: Some(FontPath::new(ITALIC_PATH)),
+        ..props
+    });
+    let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
+    for (id, parent, props) in [(1, None, layer(true)), (2, Some(1), italic_text)] {
+        let element = Element {
+            parent: parent.map(ElementId),
+            owner: OwnerId(1),
+            props,
+        };
+        tree.insert(ElementId(id), element)
+            .expect("a valid element");
+    }
+    app.tick(1.0 / 60.0);
+    app
+}
+
+#[test]
+fn the_parts_of_an_emissive_text_outside_its_box_also_change_on_full_and_standard() {
+    for level in [RenderLevel::Full, RenderLevel::Standard] {
+        let mut plain_app = italic_app(1.0);
+        let plain = render_without_bloom(&mut plain_app, level);
+        let text_box = rect(&plain_app, 2);
+        let brighter = render_without_bloom(&mut italic_app(4.0), level);
+        let outside: Vec<usize> = (0..plain.len() / 4)
+            .filter(|&index| {
+                near(text_box, index) && !inside(text_box, index) && plain[index * 4 + 1] > 32
+            })
+            .collect();
+        assert!(
+            outside.len() > 10,
+            "{level:?}: the italic text draws {} pixels outside its box",
+            outside.len()
+        );
+        let same = outside
+            .iter()
+            .filter(|&&index| brighter[index * 4 + 1] <= plain[index * 4 + 1])
+            .count();
+        assert_eq!(
+            same,
+            0,
+            "{level:?}: {same} of {} text pixels outside the box do not glow",
+            outside.len()
+        );
     }
 }
