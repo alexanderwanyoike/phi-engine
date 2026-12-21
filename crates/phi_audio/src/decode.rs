@@ -35,7 +35,7 @@ pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
     use std::sync::Arc;
 
     let mut decoder = OggDecoder::new(Arc::from(bytes)).map_err(|cause| cause.to_string())?;
-    let mut frames = Vec::new();
+    let mut frames = Vec::with_capacity(decoder.length());
     while !decoder.finished() {
         frames.extend(decoder.next_frames().map_err(|cause| cause.to_string())?);
     }

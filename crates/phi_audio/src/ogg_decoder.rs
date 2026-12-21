@@ -54,7 +54,6 @@ impl OggDecoder {
         self.reader.ident_hdr.audio_sample_rate
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn length(&self) -> usize {
         self.length
     }
