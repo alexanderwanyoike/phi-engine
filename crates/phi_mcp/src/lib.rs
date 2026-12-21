@@ -76,6 +76,18 @@ where
     })
 }
 
+/// The message of one line of stdin, or the error reply to the line. The stdio server keeps
+/// reading after an error.
+fn read_message(line: &str) -> Result<Value, Value> {
+    serde_json::from_str(line).map_err(|err| {
+        json!({
+            "jsonrpc": "2.0",
+            "id": null,
+            "error": { "code": -32700, "message": format!("Parse error: {err}") }
+        })
+    })
+}
+
 fn run_stdio_loop<F>(mut on_message: F) -> io::Result<()>
 where
     F: FnMut(Value) -> Option<Value>,
@@ -88,14 +100,9 @@ where
         if trimmed.is_empty() {
             continue;
         }
-        let msg: Value = match serde_json::from_str(trimmed) {
-            Ok(v) => v,
-            Err(err) => {
-                let resp = json!({
-                    "jsonrpc": "2.0",
-                    "id": null,
-                    "error": { "code": -32700, "message": format!("Parse error: {err}") }
-                });
+        let msg = match read_message(trimmed) {
+            Ok(msg) => msg,
+            Err(resp) => {
                 writeln!(stdout, "{resp}")?;
                 stdout.flush()?;
                 continue;
