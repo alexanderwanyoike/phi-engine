@@ -1,13 +1,17 @@
 use phi_asset::Handle;
 
-use crate::{Sound, SoundId};
+use crate::{BusName, Sound, SoundId};
 
-/// A change of a sound in the mixer that the output and the stats follow.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// A change of a sound in the mixer that the output and the stats follow. A start has the play
+/// data, because a short one-shot can start and end in one frame and is then not in the mixer.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SoundEvent {
     Started {
         id: SoundId,
         sound: Handle<Sound>,
+        bus: Option<BusName>,
+        volume: f32,
+        looped: bool,
     },
     Ended {
         id: SoundId,

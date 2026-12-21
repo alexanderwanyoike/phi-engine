@@ -147,15 +147,21 @@ impl<B: Backend> AudioOutput<B> {
         self.prune_finished();
         self.open_tracks(mixer);
         for event in events {
-            match *event {
-                SoundEvent::Started { id, sound } => self.start_sound(id, sound, mixer, server),
+            match event {
+                SoundEvent::Started {
+                    id,
+                    sound,
+                    bus,
+                    volume,
+                    looped,
+                } => self.start_sound(*id, *sound, bus.as_ref(), *volume, *looped, server),
                 SoundEvent::Ended {
                     id,
                     reason: EndReason::Stopped,
                     ..
-                } => self.stop(id),
+                } => self.stop(*id),
                 SoundEvent::Ended { id, .. } => {
-                    if let Some(mut playing) = self.playing.remove(&id) {
+                    if let Some(mut playing) = self.playing.remove(id) {
                         playing.log_stream_error();
                     }
                 }
@@ -203,23 +209,15 @@ impl<B: Backend> AudioOutput<B> {
         &mut self,
         id: SoundId,
         handle: Handle<Sound>,
-        mixer: &AudioMixer,
+        bus: Option<&BusName>,
+        volume: f32,
+        looped: bool,
         server: &AssetServer,
     ) {
-        let (Some(path), Some(sound), Some(mixed)) =
-            (server.path(handle), server.get(handle), mixer.sound(id))
-        else {
+        let (Some(path), Some(sound)) = (server.path(handle), server.get(handle)) else {
             return;
         };
-        let volume = mixed.level.value();
-        self.play(
-            id,
-            &sound,
-            &path.to_string(),
-            mixed.bus.as_ref(),
-            volume,
-            mixed.looped,
-        );
+        self.play(id, &sound, &path.to_string(), bus, volume, looped);
         self.sent.insert(Target::Sound(id), volume);
     }
 

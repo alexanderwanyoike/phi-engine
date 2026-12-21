@@ -63,10 +63,6 @@ impl AudioMixer {
         self.sounds.get(&id).map(|sound| sound.state)
     }
 
-    pub(crate) fn sound(&self, id: SoundId) -> Option<&MixerSound> {
-        self.sounds.get(&id)
-    }
-
     /// True while the sound waits, plays or stops with a fade.
     pub fn is_active(&self, id: SoundId) -> bool {
         self.sounds.contains_key(&id)
@@ -207,6 +203,9 @@ impl AudioMixer {
                 events.push(SoundEvent::Started {
                     id,
                     sound: sound.sound,
+                    bus: sound.bus.clone(),
+                    volume: sound.level.value(),
+                    looped: sound.looped,
                 });
             }
             step.ended.is_none_or(|reason| {
@@ -332,8 +331,14 @@ mod tests {
         assert_near(mixer.output_volume(new), 1.0);
     }
 
-    fn started(id: SoundId) -> SoundEvent {
-        SoundEvent::Started { id, sound: sound() }
+    fn started(id: SoundId, volume: f32, looped: bool) -> SoundEvent {
+        SoundEvent::Started {
+            id,
+            sound: sound(),
+            bus: None,
+            volume,
+            looped,
+        }
     }
 
     fn ended(id: SoundId, reason: EndReason) -> SoundEvent {
@@ -351,7 +356,7 @@ mod tests {
         mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
         assert_eq!(mixer.take_events(), []);
         step(&mut mixer, 1);
-        assert_eq!(mixer.take_events(), [started(id)]);
+        assert_eq!(mixer.take_events(), [started(id, 1.0, false)]);
         step(&mut mixer, 118);
         assert_eq!(mixer.take_events(), []);
         step(&mut mixer, 1);
@@ -393,7 +398,7 @@ mod tests {
         step(&mut mixer, 1);
         assert_eq!(
             mixer.take_events(),
-            [ended(id, EndReason::Stopped), started(id)]
+            [ended(id, EndReason::Stopped), started(id, 0.5, true)]
         );
     }
 
