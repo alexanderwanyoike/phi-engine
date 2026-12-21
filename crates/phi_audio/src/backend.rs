@@ -293,8 +293,8 @@ impl<B: Backend> AudioOutput<B> {
             }
             Err(error) => {
                 if self.warned.insert(path.to_owned()) {
-                    let bus = bus.map(BusName::as_str);
-                    tracing::warn!(%path, ?bus, %error, "Cannot play sound");
+                    let bus = bus.map_or("", BusName::as_str);
+                    tracing::warn!(%path, bus, %error, "Cannot play sound");
                 }
                 false
             }
