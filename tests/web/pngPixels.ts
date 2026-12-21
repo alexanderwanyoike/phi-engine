@@ -1,10 +1,14 @@
 import type { Page } from '@playwright/test';
 
-/** Captures the canvas without the locator stability check across animation frames. */
+/**
+ * Captures the pixels that the game draws in the canvas, without the locator stability check
+ * across animation frames. The loader draws its focus outline inside the edge of the focused
+ * canvas, and that outline is part of the page, not of the game picture.
+ */
 export const captureCanvas = async (page: Page): Promise<Buffer> => {
   const clip = await page.locator('canvas').boundingBox();
   if (!clip) throw new Error('the game canvas is not visible');
-  return page.screenshot({ clip });
+  return page.screenshot({ clip, style: 'canvas { outline: none !important; }' });
 };
 
 /** The RGBA pixels of a picture, row by row. */
