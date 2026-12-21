@@ -1,30 +1,26 @@
-use std::io::Cursor;
+use kira::backend::Backend;
+use kira::sound::static_sound::StaticSoundHandle;
+use kira::{AudioManager, Decibels, PlaySoundError};
 
-use rodio::{decoder::DecoderError, mixer::Mixer, Decoder, Player};
+use crate::Sound;
 
-use crate::{Sound, SoundFormat};
-
-pub(crate) fn start(
-    mixer: &Mixer,
+pub(crate) fn start<B: Backend>(
+    manager: &mut AudioManager<B>,
     sound: &Sound,
     volume: f32,
     looped: bool,
-) -> Result<Player, DecoderError> {
-    let (player, source) = Player::new();
-    player.set_volume(volume);
-    let data = Cursor::new(sound.bytes().clone());
-    if looped {
-        // The decoder rewinds the file bytes instead of buffering decoded samples.
-        player.append(Decoder::new_looped(data)?);
+) -> Result<StaticSoundHandle, PlaySoundError<()>> {
+    let data = sound.data().volume(decibels(volume));
+    manager.play(if looped { data.loop_region(..) } else { data })
+}
+
+/// kira takes decibels and plays -60 dB or less as silence.
+fn decibels(volume: f32) -> Decibels {
+    if volume <= 0.001 {
+        Decibels::SILENCE
     } else {
-        let decoder = match sound.format() {
-            SoundFormat::Wav => Decoder::new_wav(data)?,
-            SoundFormat::Ogg => Decoder::new_vorbis(data)?,
-        };
-        player.append(decoder);
+        Decibels(20.0 * volume.log10())
     }
-    mixer.add(source);
-    Ok(player)
 }
 
 #[cfg(test)]

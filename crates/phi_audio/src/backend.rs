@@ -1,11 +1,14 @@
 use std::collections::BTreeMap;
 
+use kira::sound::static_sound::StaticSoundHandle;
+use kira::sound::PlaybackState;
+use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
 use thiserror::Error;
 
 use crate::{PlaySound, Sound, SoundId};
 
 pub struct AudioOutput {
-    stream: Option<rodio::MixerDeviceSink>,
+    manager: Option<AudioManager<DefaultBackend>>,
     playing: BTreeMap<SoundId, Playing>,
     start: OutputStart,
 }
@@ -16,15 +19,22 @@ enum OutputStart {
 }
 
 enum Playing {
-    Device(rodio::Player),
+    Device(StaticSoundHandle),
     SilentLoop,
 }
 
 impl Playing {
     fn is_playing(&self) -> bool {
         match self {
-            Self::Device(player) => !player.empty(),
+            Self::Device(handle) => handle.state() != PlaybackState::Stopped,
             Self::SilentLoop => true,
+        }
+    }
+
+    // A kira sound plays on after its handle drops.
+    fn stop(self) {
+        if let Self::Device(mut handle) = self {
+            handle.stop(Tween::default());
         }
     }
 }
@@ -34,7 +44,7 @@ pub(crate) enum PlaybackError {
     #[error("sound volume must be finite and nonnegative, got {0}")]
     InvalidVolume(f32),
     #[error(transparent)]
-    Decode(#[from] rodio::decoder::DecoderError),
+    Play(#[from] PlaySoundError<()>),
 }
 
 impl Default for AudioOutput {
@@ -49,7 +59,7 @@ impl AudioOutput {
             Self::waiting_for_gesture(false)
         } else {
             Self {
-                stream: if headless { None } else { open_stream() },
+                manager: if headless { None } else { open_manager() },
                 playing: BTreeMap::new(),
                 start: OutputStart::Started,
             }
@@ -58,7 +68,7 @@ impl AudioOutput {
 
     fn waiting_for_gesture(headless: bool) -> Self {
         Self {
-            stream: None,
+            manager: None,
             playing: BTreeMap::new(),
             start: OutputStart::WaitingForGesture { headless },
         }
@@ -68,7 +78,7 @@ impl AudioOutput {
     pub fn resume(&mut self) -> bool {
         if let OutputStart::WaitingForGesture { headless } = self.start {
             if !headless {
-                self.stream = open_stream();
+                self.manager = open_manager();
             }
             self.start = OutputStart::Started;
         }
@@ -80,7 +90,7 @@ impl AudioOutput {
     }
 
     pub fn is_available(&self) -> bool {
-        self.stream.is_some()
+        self.manager.is_some()
     }
 
     pub fn is_playing(&self, id: SoundId) -> bool {
@@ -96,22 +106,20 @@ impl AudioOutput {
             return Err(PlaybackError::InvalidVolume(event.volume));
         }
 
-        if let Some(stream) = &self.stream {
-            let player = crate::player::start(stream.mixer(), sound, event.volume, event.looped)?;
-            self.playing.insert(event.id, Playing::Device(player));
-            return Ok(());
-        }
-
-        if event.looped {
+        self.stop(event.id);
+        if let Some(manager) = &mut self.manager {
+            let handle = crate::player::start(manager, sound, event.volume, event.looped)?;
+            self.playing.insert(event.id, Playing::Device(handle));
+        } else if event.looped {
             self.playing.insert(event.id, Playing::SilentLoop);
-        } else {
-            self.playing.remove(&event.id);
         }
         Ok(())
     }
 
     pub(crate) fn stop(&mut self, id: SoundId) {
-        self.playing.remove(&id);
+        if let Some(playing) = self.playing.remove(&id) {
+            playing.stop();
+        }
     }
 
     pub(crate) fn prune_finished(&mut self) {
@@ -119,12 +127,12 @@ impl AudioOutput {
     }
 }
 
-fn open_stream() -> Option<rodio::MixerDeviceSink> {
-    // rodio opens and starts the cpal stream in this call.
-    match rodio::DeviceSinkBuilder::open_default_sink() {
-        Ok(stream) => {
-            tracing::info!("Audio output initialized (rodio/cpal)");
-            Some(stream)
+fn open_manager() -> Option<AudioManager<DefaultBackend>> {
+    // kira opens and starts the cpal stream in this call.
+    match AudioManager::new(AudioManagerSettings::default()) {
+        Ok(manager) => {
+            tracing::info!("Audio output initialized (kira/cpal)");
+            Some(manager)
         }
         Err(error) => {
             tracing::debug!(%error, "No audio output device available; running headless audio");

@@ -2748,7 +2748,6 @@ dependencies = [
  "lewton",
  "phi_asset",
  "phi_core",
- "rodio",
  "serde",
  "thiserror 2.0.21",
  "tracing",
@@ -3423,20 +3422,6 @@ name = "robust"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
-
-[[package]]
-name = "rodio"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36e3ee0a5ca418bac59a15d5506e498ab138359edbb67257a6b8a3b93d411f39"
-dependencies = [
- "cpal",
- "dasp_sample",
- "hound",
- "lewton",
- "num-rational",
- "thiserror 2.0.21",
-]
 
 [[package]]
 name = "roxmltree"

@@ -27,6 +27,10 @@ impl Sound {
     pub fn format(&self) -> SoundFormat {
         self.format
     }
+
+    pub(crate) fn data(&self) -> &StaticSoundData {
+        &self.data
+    }
 }
 
 pub(crate) struct SoundLoader;
