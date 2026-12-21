@@ -145,6 +145,7 @@ mod texture_link;
 mod tonemap;
 mod transform_2d_override;
 mod transform_3d_override;
+mod unique_keys_json;
 mod view_layer;
 mod view_layer_names;
 mod view_layer_selection;

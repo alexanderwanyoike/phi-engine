@@ -108,9 +108,9 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
     assert_eq!(renderer.ui_status().text_error(), None);
 }
 
-const EXO_2: &str = "fonts/Exo2-Variable.ttf";
+const BANGERS: &str = "fonts/Bangers-Regular.ttf";
 
-/// Draws `GAME OVER` in white Exo 2 on black, with `outline` under the letters.
+/// Draws `GAME OVER` in white Bangers on black, with `outline` under the letters.
 fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
     let mut world = World::new();
     world.insert_resource(Camera2D {
@@ -134,14 +134,14 @@ fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
         texts: vec![area],
     }];
     let mut fonts = UiFonts::with_fonts([(
-        EXO_2,
-        include_bytes!("../../phi_ui/tests/fonts/Exo2-Variable.ttf").as_slice(),
+        BANGERS,
+        include_bytes!("../../phi_ui/tests/fonts/Bangers-Regular.ttf").as_slice(),
     )])
-    .expect("Exo 2");
+    .expect("Bangers");
     let mut buffer = fonts.text_buffer(
         &TextProps {
             emissive: 1.0,
-            font: Some(FontPath::new(EXO_2)),
+            font: Some(FontPath::new(BANGERS)),
             content: "GAME OVER".to_owned(),
             size: TextSize::Token(SizeToken::Title),
             color: white,

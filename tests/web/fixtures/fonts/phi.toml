@@ -8,4 +8,4 @@ width = 640
 height = 400
 
 [ui]
-fonts = ["fonts/Exo2-Regular.ttf", "fonts/CapFromH-Regular.ttf"]
+fonts = ["fonts/Bangers-Regular.ttf", "fonts/CapFromH-Regular.ttf"]
