@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use phi_render::FrameDesc;
 use phi_ui::UiFonts;
 
@@ -109,7 +111,57 @@ impl UiPass {
         );
         let prepared = pass.prepare_text(device, queue, set, fonts, target.size);
         let drawn = pass.draw(device, queue, encoder, set, target, &self.images);
+        pass.finish_text();
         prepared.and(drawn)
+    }
+
+    /// Records the draw of `set` into the target with the text that `prepare_text` made ready
+    /// at the site of the target. The set is the prepared set or its first layers.
+    pub(crate) fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        set: &UiDrawSet<'_>,
+        target: UiTarget<'_>,
+    ) -> Result<(), UiTextError> {
+        let pass = &mut self.sites[target.site.index()];
+        debug_assert_eq!(
+            pass.format, target.format,
+            "the site draws into {:?}, not {:?}",
+            pass.format, target.format
+        );
+        pass.draw(device, queue, encoder, set, target, &self.images)
+    }
+
+    /// Shapes and uploads the glyphs of `set` at `site` for a target of this size, for the
+    /// draws of `draw` and `draw_text`. Without the fonts, text in the set is an error.
+    pub(crate) fn prepare_text(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        site: UiSite,
+        set: &UiDrawSet<'_>,
+        fonts: Option<&mut UiFonts>,
+        size: (u32, u32),
+    ) -> Result<(), UiTextError> {
+        self.sites[site.index()].prepare_text(device, queue, set, fonts, size)
+    }
+
+    /// Draws the text of these layers of the set that `site` prepared into `rpass`, whose target
+    /// has the format of the site.
+    pub(crate) fn draw_text(
+        &mut self,
+        site: UiSite,
+        layers: Range<usize>,
+        rpass: &mut wgpu::RenderPass<'_>,
+    ) -> Result<(), UiTextError> {
+        self.sites[site.index()].draw_text(layers, rpass)
+    }
+
+    /// Ends the text draws of `site` in this frame.
+    pub(crate) fn finish_text(&mut self, site: UiSite) {
+        self.sites[site.index()].finish_text();
     }
 }
 

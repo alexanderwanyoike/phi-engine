@@ -87,11 +87,12 @@ The output has the Full (WebGPU), Standard (WebGL2) and Basic (CPU) engines. The
 | `game/phi.toml`, `game/scenes/`              | The project file and all the scenes                          |
 | `game/prefabs/`                              | The prefab files, with their project paths                   |
 | `game/scripts.js`, `game/shim.js`            | The script bundle and the CommonJS globals that it needs     |
-| `game/fonts/OFL.txt`                         | The license of the fonts that are in the engine              |
+| `game/fonts/`                                | The font files of `[ui] fonts` and their license files       |
+| `engine/fonts/HankenGrotesk-OFL.txt`         | The license of the fonts that are in the engine              |
 | `licenses/`                                  | The licenses for the PBR Neutral and TonyMcMapface tone maps |
 | `files.json`                                 | The name and size of each file                               |
 
-If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`. The web game cannot use them yet.
+If `phi.toml` lists font files in its `[ui]` table, the build copies them to the same paths in `game/`, and the loader downloads them before the game starts. Put the license of a font next to it as `<family>-OFL.txt` or `<family>-LICENSE.txt`, where the family is the file name up to the first `-`, such as `fonts/Bangers-OFL.txt` for `fonts/Bangers-Regular.ttf`. The build copies it with the font.
 
 The command replaces an earlier web build in the output folder. It does not write to a folder that has other files.
 

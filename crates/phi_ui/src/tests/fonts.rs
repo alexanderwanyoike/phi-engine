@@ -276,6 +276,7 @@ fn drawn_families(fonts: &[(&str, &[u8])], content: &str) -> Vec<String> {
         size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xffffff),
         outline: None,
+        emissive: 1.0,
     };
     let mut buffer = fonts.text_buffer(&text, &UiViewport::default());
     shaped_families(fonts.system_mut(), &mut buffer)

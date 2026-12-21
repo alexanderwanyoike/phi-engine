@@ -1,6 +1,6 @@
-use super::support::{child, layer, tree_of};
+use super::support::{child, layer, text, tree_of};
 use crate::{
-    ContainerProps, Element, ElementId, ElementKind, ElementProps, LayerProps, OwnerId,
+    ContainerProps, Element, ElementId, ElementKind, ElementProps, LayerProps, OwnerId, SizeToken,
     SpacerProps, UiTree, UiTreeError,
 };
 
@@ -279,4 +279,31 @@ fn the_tree_refuses_a_child_of_an_element_that_another_owner_made() {
         })
     );
     assert!(tree.get(ElementId(2)).is_none());
+}
+
+#[test]
+fn the_tree_refuses_a_text_whose_emissive_value_is_below_0_or_not_finite() {
+    let emissive_text = |emissive: f32| {
+        let ElementProps::Text(props) = text("Path Found", SizeToken::Title) else {
+            unreachable!("the support helper makes a text")
+        };
+        ElementProps::Text(crate::TextProps { emissive, ..props })
+    };
+    let mut tree = tree_of(vec![layer(LayerProps::default())]);
+    for emissive in [-0.5, f32::NAN, f32::INFINITY] {
+        let error = tree
+            .insert(ElementId(2), child(1, emissive_text(emissive)))
+            .expect_err("a wrong emissive value");
+        assert!(
+            error
+                .to_string()
+                .contains("emissive needs a finite value of 0 or more, such as 4"),
+            "{emissive}: {error}"
+        );
+    }
+    for emissive in [0.0, 1.0, 4.0] {
+        tree.insert(ElementId(2), child(1, emissive_text(emissive)))
+            .expect("a good emissive value");
+        tree.remove(ElementId(2)).expect("the text is in the tree");
+    }
 }

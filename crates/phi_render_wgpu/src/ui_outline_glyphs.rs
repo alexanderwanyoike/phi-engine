@@ -44,22 +44,28 @@ impl OutlineGlyphs {
         }
     }
 
-    /// The custom glyphs of the outline of a text area, placed in the area.
+    /// The custom glyphs of the outline of a text area, placed in the area. The masks are at the
+    /// size of the glyph images of the text, which is its size divided by the divisor.
     pub(crate) fn area(
         &mut self,
         system: &mut FontSystem,
         buffer: &Buffer,
         area: &UiTextArea,
+        divisor: u32,
     ) -> Result<Vec<CustomGlyph>, IdsUsed> {
         let Some(outline) = area.outline else {
             return Ok(Vec::new());
         };
         let color = glyph_color(outline.color);
+        let scale = 1.0 / divisor as f32;
+        // Glyphon multiplies the place and size of a custom glyph by the scale of its area.
+        let unscale = divisor as f32;
+        let (left, top) = (area.rect.x * scale, area.rect.y * scale);
         let mut glyphs = Vec::new();
         for run in buffer.layout_runs() {
             for glyph in run.glyphs {
-                let physical = glyph.physical((area.rect.x, area.rect.y + run.line_y), 1.0);
-                let key = OutlineKey::new(physical.cache_key, outline.width);
+                let physical = glyph.physical((left, (area.rect.y + run.line_y) * scale), scale);
+                let key = OutlineKey::new(physical.cache_key, outline.width * scale);
                 let Some(mask) = self.outlines.mask(system, key) else {
                     continue;
                 };
@@ -74,11 +80,11 @@ impl OutlineGlyphs {
                 };
                 glyphs.push(CustomGlyph {
                     id,
-                    left: (physical.x + mask.left) as f32 - area.rect.x,
-                    top: (physical.y - mask.top) as f32 - area.rect.y,
+                    left: ((physical.x + mask.left) as f32 - left) * unscale,
+                    top: ((physical.y - mask.top) as f32 - top) * unscale,
                     // Glyphon asks for an image of this size and panics if the bytes do not fill it.
-                    width: mask.width as f32,
-                    height: mask.height as f32,
+                    width: mask.width as f32 * unscale,
+                    height: mask.height as f32 * unscale,
                     color: Some(color),
                     snap_to_physical_pixel: true,
                     metadata: 0,
@@ -126,6 +132,7 @@ mod tests {
     fn buffer(fonts: &mut UiFonts, content: &str) -> Buffer {
         let mut buffer = fonts.text_buffer(
             &TextProps {
+                emissive: 1.0,
                 font: None,
                 content: content.to_owned(),
                 size: TextSize::Token(SizeToken::Title),
@@ -154,6 +161,7 @@ mod tests {
         let mut fonts = UiFonts::new();
         let mut glyphs = OutlineGlyphs::new();
         let area = UiTextArea {
+            emissive: 1.0,
             element: phi_ui::ElementId(1),
             rect: UiRect::new(0.0, 0.0, 200.0, 100.0),
             color: UiColor::hex(0xffffff),
@@ -166,10 +174,10 @@ mod tests {
         let second = buffer(&mut fonts, "O");
 
         let h = glyphs
-            .area(fonts.system_mut(), &first, &area)
+            .area(fonts.system_mut(), &first, &area, 1)
             .expect("an id for H");
         glyphs
-            .area(fonts.system_mut(), &second, &area)
+            .area(fonts.system_mut(), &second, &area, 1)
             .expect("an id for O");
         assert!(
             glyphs.rasterize(request(&h[0])).is_some(),

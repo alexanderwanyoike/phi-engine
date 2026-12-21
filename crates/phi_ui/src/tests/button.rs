@@ -49,6 +49,7 @@ fn the_contrast_report_checks_a_label_against_its_button() {
             size: TextSize::Token(SizeToken::Body),
             color,
             outline: None,
+            emissive: 1.0,
         })
     };
     let tree = tree_of(vec![

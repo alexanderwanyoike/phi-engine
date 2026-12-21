@@ -42,6 +42,7 @@ fn text_app(width: u32, height: u32, tokens: &[SizeToken]) -> App {
             size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
             outline: None,
+            emissive: 1.0,
         });
         tree.insert(ElementId(index as u32 + 2), element(Some(1), text))
             .expect("a text is valid");
@@ -190,6 +191,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
                 rect: UiRect::new(10.0, 10.0, 50.0, 20.0),
                 color: UiColor::hex(CHALK),
                 outline: None,
+                emissive: 1.0,
             }],
         }],
     });
@@ -216,6 +218,7 @@ fn with_unknown_text(app: &App) -> UiDrawList {
         rect: UiRect::new(300.0, 100.0, 50.0, 20.0),
         color: UiColor::hex(CHALK),
         outline: None,
+        emissive: 1.0,
     });
     draw_list
 }
@@ -334,6 +337,7 @@ fn exo_app(width: u32, height: u32, content: &str) -> App {
             size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
             outline: None,
+            emissive: 1.0,
         });
         tree.update(ElementId(index as u32 + 2), text)
             .expect("the text exists");
@@ -363,6 +367,7 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
         size: TextSize::Token(TOKENS[title]),
         color: UiColor::hex(CHALK),
         outline: None,
+        emissive: 1.0,
     };
     let fonts = app.world.get_resource_mut::<UiFonts>().expect("the fonts");
     let line_height = fonts.text_buffer(&props, &viewport).metrics().line_height;
@@ -405,6 +410,7 @@ fn outlined_text_app(width: u32, height: u32, content: &str, outline: Option<Tex
     let mut app = text_app(width, height, &[SizeToken::Title]);
     let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
     let text = ElementProps::Text(TextProps {
+        emissive: 1.0,
         content: content.to_owned(),
         font: None,
         size: TextSize::Token(SizeToken::Title),
@@ -605,4 +611,43 @@ fn full_standard_and_basic_draw_the_same_outline() {
             );
         }
     }
+}
+
+/// A bloom layer draws into the scene with the text of its own draw site, so its outline needs
+/// the outline masks of that site.
+#[test]
+fn an_outlined_letter_in_a_bloom_layer_on_full_has_outline_coloured_pixels_around_it() {
+    let size = (320, 180);
+    let mut app = outlined_app(
+        size.0,
+        size.1,
+        Some(TextOutline {
+            width: 4.0,
+            color: RED,
+        }),
+    );
+    let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
+    let layer = ElementProps::Layer(LayerProps {
+        bloom: true,
+        ..LayerProps::default()
+    });
+    tree.update(ElementId(1), layer).expect("the layer exists");
+    app.tick(1.0 / 60.0);
+    let bloom_layers = with_current_frame(&mut app.world, |frame, _| {
+        frame
+            .ui
+            .draw_list
+            .layers
+            .iter()
+            .filter(|layer| layer.bloom)
+            .count()
+    });
+    assert_eq!(bloom_layers, 1, "the text is in a bloom layer");
+
+    let picture = render_at(&mut app, size, RenderLevel::Full);
+    let red = picture.pixels.chunks(4).filter(|p| is_red(p)).count();
+    assert!(
+        red > 400,
+        "the outline is a ring around each letter, got {red} red pixels"
+    );
 }

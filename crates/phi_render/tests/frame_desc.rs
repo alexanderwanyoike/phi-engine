@@ -310,6 +310,7 @@ fn the_frame_has_the_draw_list_and_shares_the_shaped_text_of_the_layout() {
         size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xF2EEE6),
         outline: None,
+        emissive: 1.0,
     });
     tree.insert(ElementId(2), element(Some(1), text))
         .expect("a text is valid");

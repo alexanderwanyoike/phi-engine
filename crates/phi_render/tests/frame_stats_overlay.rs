@@ -42,6 +42,7 @@ fn the_stats_overlay_is_hidden_until_toggled_and_keeps_game_layers() {
                 size: Default::default(),
                 color: UiColor::hex(0xffffff),
                 outline: None,
+                emissive: 1.0,
             }),
         },
     )

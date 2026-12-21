@@ -197,10 +197,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         [
             "basic/phi_web.js",
             "basic/phi_web_bg.wasm",
+            "engine/fonts/HankenGrotesk-OFL.txt",
             "files.json",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
-            "game/fonts/OFL.txt",
             "game/phi.toml",
             "game/prefabs/props/marker.pfb",
             "game/scenes/main.scn",
@@ -243,10 +243,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     );
 
     assert_eq!(
-        fs::read_to_string(out.join("game/fonts/OFL.txt")).expect("OFL.txt"),
+        fs::read_to_string(out.join("engine/fonts/HankenGrotesk-OFL.txt")).expect("the license"),
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/OFL.txt"))
             .expect("the license of the bundled fonts"),
-        "OFL.txt is not the license of the bundled fonts"
+        "engine/fonts/HankenGrotesk-OFL.txt is not the license of the bundled fonts"
     );
 
     for (packaged, source) in [
@@ -496,6 +496,16 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
         fs::read(out.join("game/fonts/Title.ttf")).ok() == Some(font),
         "game/fonts/Title.ttf is missing or is not the font of the project"
     );
+    let list: Value =
+        serde_json::from_str(&fs::read_to_string(out.join("files.json")).expect("the file list"))
+            .expect("the file list is JSON");
+    let title = list["files"]
+        .as_array()
+        .expect("the files")
+        .iter()
+        .find(|file| file["path"] == "game/fonts/Title.ttf")
+        .expect("the file list names the font");
+    assert_eq!(title["kind"], "font");
 }
 
 #[test]

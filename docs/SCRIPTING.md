@@ -1317,6 +1317,41 @@ const size = new Choice("Text size", ["100%", "150%"], () => {}, { font: "fonts/
 - A size outside 18 to 160, or a `font` that is not a `.ttf` or `.otf` path, gives a `RangeError` at the script line, such as `Text.size needs a letter height from 18 to 160 UI units, such as 24. It got 12.`
 - Rust checks that `phi.toml` lists the path, before the element changes. An unknown path gives a script error with the paths of `phi.toml` and the nearest path, such as `text 41: phi.toml has no font fonts/Bangrs-Regular.ttf. It has fonts/Bangers-Regular.ttf. Did you mean fonts/Bangers-Regular.ttf?` Phi reads `phi.toml` at start, so restart the game after you add a font.
 
+### Text Outlines
+
+```ts
+import { Color } from "phi-engine/math";
+import { Text } from "phi-engine/ui";
+
+const INK = new Color(0.05, 0.06, 0.1);
+const clock = new Text("02:41", { size: 64, outline: { width: 4, color: INK } });
+clock.outline = { width: 6, color: Color.DANGER_RED }; // A wider red outline.
+clock.outline = null; // No outline.
+```
+
+- The `outline` of a `Text` is a `TextOutline`, a stroke of the letter shapes under the letters, or `null` for none. The default is `null`. The `width` is in UI units, above 0 and up to 16, and grows with the letters. The outline does not change the layout.
+- `text.outline` gives a frozen copy. The text keeps its own copy of the colour, so a later change to the given colour does not change the outline. Set a new outline to change it.
+- A width that is not a number in the range, or a `null` colour, gives a `RangeError` at the script line, such as `Text.outline width needs a value above 0 and up to 16 UI units, such as 4. It got 17.` Rust also refuses it.
+- `contrast_report()` checks a text with an outline against its outline colour, and not against the background, because the outline is next to each letter. When the text has a background, the report checks it against the outline colour drawn with its alpha over that background, because a semi-transparent outline blends with the background next to the letters.
+
+### Glow
+
+A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow with the bloom of the scene. The `emissive` of a `Text` in such a layer multiplies its colour, so a value above 1 makes the text glow more and a value below 1 makes it darker.
+
+```ts
+import { Layer, Text } from "phi-engine/ui";
+
+const title = new Text("GAME OVER", { size: "title", emissive: 4 });
+const hud = this.ui.add(new Layer({ anchor: "center", bloom: true }, [title]));
+title.emissive = 1; // The text has its own colour again.
+hud.bloom = false; // The layer draws over the scene again.
+```
+
+- A bloom layer draws under all layers without bloom. Basic has no bloom, so it draws a bloom layer as a normal layer and ignores `emissive`.
+- `emissive` has no effect in a layer without bloom. It is 1 by default.
+- `emissive` needs a finite number of 0 or more. Other values give a `RangeError` at the script line, such as `Text.emissive needs a finite number of 0 or more, such as 4. It got -1.`
+- `bloom` and `emissive` can change at any time. See [Rendering](RENDERING.md) for the bloom layers and the emissive steps.
+
 ### Interface Commands
 
 | Direction | Message | Content |

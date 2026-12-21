@@ -188,3 +188,17 @@ const title = new Text('GAME OVER', { font: 'fonts/Bangers-Regular.ttf', size: 6
 ```
 
 A size outside 18 to 160 gives a `RangeError` at the script line. A font path that `phi.toml` does not list gives a script error with the nearest path.
+
+The `outline` of a text is a stroke under its letters, with a width above 0 and up to 16 UI units, or `null` for none. The getter gives a frozen copy. The contrast report checks a text with an outline against its outline colour, drawn with its alpha over the background of the text:
+
+```ts
+const clock = new Text('02:41', { size: 64, outline: { width: 4, color: INK } });
+clock.outline = { width: 6, color: Color.DANGER_RED };
+```
+
+A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow. The `emissive` of a text in that layer multiplies its colour, so a value above 1 glows more and a value below 1 is darker. Basic has no bloom and draws the layer as a normal layer:
+
+```ts
+const title = new Text('GAME OVER', { size: 'title', emissive: 4 });
+this.ui.add(new Layer({ anchor: 'center', bloom: true }, [title]));
+```

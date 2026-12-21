@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use js_sys::Promise;
@@ -30,6 +29,8 @@ export interface GameFiles {
   scenes: Record<string, string>;
   /** The text of each prefab by project path. */
   prefabs: Record<string, string>;
+  /** The bytes of each font file of `[ui] fonts` by project path. */
+  fonts: Record<string, Uint8Array>;
   /** The asset paths in the web build. */
   assets: string[];
 }
@@ -91,7 +92,7 @@ async fn start_game(
         &files.manifest,
         files.scenes,
         files.prefabs,
-        BTreeMap::new(),
+        files.fonts,
         ScriptSource::Page,
     )?;
     project.check_assets(&files.assets)?;

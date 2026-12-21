@@ -10,6 +10,7 @@ const COLOR_FONT: &str = "fonts/ColorGlyph-Regular.ttf";
 fn first_glyph(fonts: &mut UiFonts, font: Option<&str>, text: &str) -> CacheKey {
     let mut buffer = fonts.text_buffer(
         &TextProps {
+            emissive: 1.0,
             content: text.to_owned(),
             font: font.map(FontPath::new),
             size: TextSize::Token(SizeToken::Title),
