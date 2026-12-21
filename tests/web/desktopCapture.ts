@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { captureCanvas, decodePng, sample, type Pixels } from './pngPixels';
@@ -33,6 +33,8 @@ export const captureWithDesktop = async (
   await expect(page.locator('#error')).toBeHidden();
   const image = await captureCanvas(page);
   await test.info().attach(level, { body: image, contentType: 'image/png' });
+  // The CI artifact keeps the output folder of a failed test, and not the attachments.
+  await writeFile(test.info().outputPath(`${level}-browser.png`), image);
   const browser = await decodePng(page, image);
   const desktop = await decodePng(page, await readFile(reference));
   expect([browser.width, browser.height]).toEqual([desktop.width, desktop.height]);

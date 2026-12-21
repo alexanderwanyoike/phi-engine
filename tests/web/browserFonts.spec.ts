@@ -1,3 +1,4 @@
+import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { captureWithDesktop, hasContext } from './desktopCapture';
 import { expect, test } from './fixtures';
@@ -30,11 +31,9 @@ const inkShare = ({ data }: Pixels): number => {
 
 test('Standard WebGL2 draws the project fonts as the desktop does', async ({ page }) => {
   await page.goto(`${build}?play&level=standard`);
-  const { browser, desktop } = await captureWithDesktop(
-    page,
-    join(fixture, 'reference-2.png'),
-    'Standard',
-  );
+  const reference = join(fixture, 'reference-2.png');
+  await copyFile(reference, test.info().outputPath('Standard-desktop.png'));
+  const { browser, desktop } = await captureWithDesktop(page, reference, 'Standard');
   // Three lines of text, so a picture with no text does not match by chance.
   expect(inkShare(desktop)).toBeGreaterThan(0.01);
   expect(differentShare(browser, desktop)).toBeLessThan(0.005);
