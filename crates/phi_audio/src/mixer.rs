@@ -198,6 +198,7 @@ mod tests {
     use phi_asset::{AssetServer, Handle, MemoryReader};
 
     use super::*;
+    use crate::sound_event::{EndReason, SoundEvent};
 
     const FRAME: f32 = 1.0 / 60.0;
 
@@ -290,6 +291,80 @@ mod tests {
         }
         assert_eq!(mixer.sound_state(old), None);
         assert_near(mixer.output_volume(new), 1.0);
+    }
+
+    fn started(id: SoundId) -> SoundEvent {
+        SoundEvent::Started { id, sound: sound() }
+    }
+
+    fn ended(id: SoundId, reason: EndReason) -> SoundEvent {
+        SoundEvent::Ended {
+            id,
+            sound: sound(),
+            reason,
+        }
+    }
+
+    #[test]
+    fn the_mixer_gives_the_start_and_the_end_of_a_one_shot() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
+        assert_eq!(mixer.take_events(), []);
+        step(&mut mixer, 1);
+        assert_eq!(mixer.take_events(), [started(id)]);
+        step(&mut mixer, 118);
+        assert_eq!(mixer.take_events(), []);
+        step(&mut mixer, 1);
+        assert_eq!(mixer.take_events(), [ended(id, EndReason::Finished)]);
+    }
+
+    #[test]
+    fn a_stop_ends_a_sound_for_the_stopped_reason() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let (at_once, faded, waiting) = (SoundId::new(1), SoundId::new(2), SoundId::new(3));
+        for id in [at_once, faded] {
+            mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        }
+        step(&mut mixer, 1);
+        mixer.take_events();
+        mixer.play(waiting, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        mixer.stop(at_once, FadeSeconds::ZERO);
+        mixer.stop(faded, seconds(1.0));
+        mixer.stop(waiting, FadeSeconds::ZERO);
+        assert_eq!(
+            mixer.take_events(),
+            [
+                ended(at_once, EndReason::Stopped),
+                ended(waiting, EndReason::Stopped)
+            ]
+        );
+        step(&mut mixer, 60);
+        assert_eq!(mixer.take_events(), [ended(faded, EndReason::Stopped)]);
+    }
+
+    #[test]
+    fn a_new_play_with_the_same_id_stops_the_old_sound() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        step(&mut mixer, 1);
+        mixer.take_events();
+        mixer.play(id, sound(), None, volume(0.5), true, FadeSeconds::ZERO);
+        step(&mut mixer, 1);
+        assert_eq!(
+            mixer.take_events(),
+            [ended(id, EndReason::Stopped), started(id)]
+        );
+    }
+
+    #[test]
+    fn a_load_error_ends_a_sound_for_the_failed_reason() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        mixer.update(FRAME, true, |_| SoundFile::Failed);
+        assert_eq!(mixer.take_events(), [ended(id, EndReason::Failed)]);
     }
 
     #[test]
