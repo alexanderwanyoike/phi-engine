@@ -33,11 +33,7 @@ impl GameShaderSource {
             #[cfg(not(target_arch = "wasm32"))]
             source: source.to_owned(),
             #[cfg(target_arch = "wasm32")]
-            variants: serde_json::from_slice(bytes).map_err(|cause| AssetError::Parse {
-                path: path.to_string(),
-                kind: AssetKind::Shader,
-                cause: cause.to_string(),
-            })?,
+            variants: read_variants(path, bytes)?,
         })
     }
 
@@ -54,4 +50,17 @@ impl GameShaderSource {
     pub fn source(&self) -> &str {
         &self.source
     }
+}
+
+/// The browser variants of a shader, by name, which the web build writes as one JSON file.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn read_variants(
+    path: &AssetPath,
+    bytes: &[u8],
+) -> Result<std::collections::BTreeMap<String, serde_json::Value>, AssetError> {
+    serde_json::from_slice(bytes).map_err(|cause| AssetError::Parse {
+        path: path.to_string(),
+        kind: AssetKind::Shader,
+        cause: cause.to_string(),
+    })
 }
