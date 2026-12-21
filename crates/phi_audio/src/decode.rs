@@ -86,6 +86,13 @@ mod tests {
     }
 
     #[test]
+    fn a_wav_with_three_channels_plays_its_first_two() {
+        let data = wav(&wav_samples(3, &[4096, -8192, 16384, 0, 4096, -8192])).unwrap();
+        let frames: Vec<_> = data.frames.iter().map(|f| (f.left, f.right)).collect();
+        assert_eq!(frames, [(0.125, -0.25), (0.0, 0.125)]);
+    }
+
+    #[test]
     fn an_ogg_decodes_to_the_frame_count_of_its_last_page() {
         let data = ogg(include_bytes!("../tests/fixtures/tone.ogg")).unwrap();
         assert_eq!(data.sample_rate, 22050);
