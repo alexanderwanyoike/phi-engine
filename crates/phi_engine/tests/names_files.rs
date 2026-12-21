@@ -1,5 +1,5 @@
-//! Each example, template and test fixture that the tests run in place commits a
-//! phi-names.d.ts that has the names of the project now.
+//! Each example, template and test fixture commits a phi-names.d.ts that has the names of the
+//! project now.
 
 use std::path::{Path, PathBuf};
 
