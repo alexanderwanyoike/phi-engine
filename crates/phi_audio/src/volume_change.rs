@@ -1,3 +1,59 @@
+use std::collections::BTreeMap;
+
+use crate::{BusName, SoundId};
+
+/// A kira track or sound whose volume the output sets.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Target {
+    Main,
+    Bus(BusName),
+    Sound(SoundId),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct VolumeChange {
+    pub(crate) target: Target,
+    pub(crate) decibels: f32,
+}
+
+/// The last volume that kira got for each target, so that only changes go to kira.
+#[derive(Debug, Default)]
+pub(crate) struct SentVolumes(BTreeMap<Target, f32>);
+
+impl SentVolumes {
+    /// Keeps the new volumes, and forgets the targets that are not in `targets`.
+    pub(crate) fn changes(
+        &mut self,
+        targets: impl IntoIterator<Item = (Target, f32)>,
+    ) -> Vec<VolumeChange> {
+        let mut changes = Vec::new();
+        let sent = targets
+            .into_iter()
+            .map(|(target, volume)| {
+                let decibels = decibels(volume);
+                if self.0.get(&target) != Some(&decibels) {
+                    changes.push(VolumeChange {
+                        target: target.clone(),
+                        decibels,
+                    });
+                }
+                (target, decibels)
+            })
+            .collect();
+        self.0 = sent;
+        changes
+    }
+}
+
+/// kira takes decibels and plays -60 dB or less as silence.
+pub(crate) fn decibels(volume: f32) -> f32 {
+    if volume <= 0.001 {
+        kira::Decibels::SILENCE.0
+    } else {
+        20.0 * volume.log10()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use phi_asset::{AssetServer, MemoryReader};

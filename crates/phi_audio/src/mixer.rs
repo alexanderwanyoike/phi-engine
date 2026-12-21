@@ -6,6 +6,7 @@ use crate::level::Level;
 use crate::mixer_bus::MixerBus;
 use crate::mixer_sound::MixerSound;
 use crate::sound_file::SoundFile;
+use crate::volume_change::Target;
 use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
@@ -157,6 +158,23 @@ impl AudioMixer {
         };
         bus.muted = muted;
         true
+    }
+
+    /// The volume of each kira target: the master volume on the main track, the volume of each
+    /// bus on its track (0 when muted), and the level of each sound that plays.
+    pub(crate) fn output_targets(&self) -> impl Iterator<Item = (Target, f32)> + '_ {
+        let buses = self
+            .buses
+            .iter()
+            .map(|(name, bus)| (Target::Bus(name.clone()), bus.output()));
+        let sounds = self
+            .sounds
+            .iter()
+            .filter(|(_, sound)| sound.state != SoundState::Waiting)
+            .map(|(&id, sound)| (Target::Sound(id), sound.level.value()));
+        std::iter::once((Target::Main, self.volume))
+            .chain(buses)
+            .chain(sounds)
     }
 
     /// Advances one frame: the fades (also of the sounds that wait), the starts, the end of

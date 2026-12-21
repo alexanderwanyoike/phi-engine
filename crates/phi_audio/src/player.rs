@@ -12,6 +12,7 @@ use crate::backend::PlaybackError;
 use crate::ogg_decoder::OggDecoder;
 use crate::sound::SoundData;
 use crate::sound_handle::SoundHandle;
+use crate::volume_change::decibels;
 use crate::Sound;
 
 /// The main track and a bus track both play sounds, and kira has no trait for that.
@@ -37,7 +38,7 @@ pub(crate) fn start(
     volume: f32,
     looped: bool,
 ) -> Result<SoundHandle, PlaybackError> {
-    let volume = decibels(volume);
+    let volume = Decibels(decibels(volume));
     match sound.data() {
         SoundData::Static(data) => {
             let data = data.volume(volume);
@@ -52,15 +53,6 @@ pub(crate) fn start(
             let data = if looped { data.loop_region(..) } else { data };
             Ok(SoundHandle::Stream(track.play(data)?))
         }
-    }
-}
-
-/// kira takes decibels and plays -60 dB or less as silence.
-fn decibels(volume: f32) -> Decibels {
-    if volume <= 0.001 {
-        Decibels::SILENCE
-    } else {
-        Decibels(20.0 * volume.log10())
     }
 }
 
