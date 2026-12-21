@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::time::Duration;
 
 use kira::sound::static_sound::StaticSoundData;
 use phi_asset::{AssetError, AssetKind, AssetLoader, DependencyBytes, LoadContext};
@@ -11,17 +11,16 @@ pub enum SoundFormat {
     Ogg,
 }
 
-/// Encoded source bytes stay available for streaming and repeated playback.
+/// The loader decodes the whole file. A playing sound shares the frames, so a reload does not change it.
 #[derive(Debug)]
 pub struct Sound {
-    bytes: Arc<[u8]>,
     format: SoundFormat,
     data: StaticSoundData,
 }
 
 impl Sound {
-    pub fn bytes(&self) -> &Arc<[u8]> {
-        &self.bytes
+    pub fn duration(&self) -> Duration {
+        self.data.duration()
     }
 
     pub fn format(&self) -> SoundFormat {
@@ -56,11 +55,7 @@ impl AssetLoader for SoundLoader {
         } else {
             (SoundFormat::Ogg, decode::ogg(bytes).map_err(error)?)
         };
-        context.set_asset(Sound {
-            bytes: Arc::from(bytes),
-            format,
-            data,
-        });
+        context.set_asset(Sound { format, data });
         Ok(())
     }
 }
