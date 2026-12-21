@@ -49,3 +49,55 @@ fn phi_run_refuses_an_unknown_flag_with_the_nearest_flag() {
         ),
     ]);
 }
+
+/// The folders and files do not exist, and phi rpc checks its arguments before it looks for a
+/// game, so no case makes or changes a file.
+#[test]
+fn each_other_command_refuses_an_unknown_flag_with_the_nearest_flag() {
+    assert_unknown_flag(&[
+        (
+            &["new", "no-such-project", "--templat", "2d"],
+            "unknown flag \"--templat\". Did you mean \"--template\"?\n",
+        ),
+        (
+            &["types", "no-such-project", "--chek"],
+            "unknown flag \"--chek\". Did you mean \"--check\"?\n",
+        ),
+        (
+            &["build", "--web", "no-such-project", "--outt", "dist"],
+            "unknown flag \"--outt\". Did you mean \"--out\"?\n",
+        ),
+        (
+            &["asset", "inspect", "no-such-model.glb", "--jsno"],
+            "unknown flag \"--jsno\". Did you mean \"--json\"?\n",
+        ),
+        (
+            &["rpc", "--projct", "no-such-project", "state"],
+            "unknown flag \"--projct\". Did you mean \"--project\"?\n",
+        ),
+        (
+            &["rpc", "play-clip", "1", "walk", "--lop"],
+            "unknown flag \"--lop\". Did you mean \"--loop\"?\n",
+        ),
+        (
+            &["rpc", "particles-set", "1", "--plya"],
+            "unknown flag \"--plya\". Did you mean \"--play\"?\n",
+        ),
+        (
+            &["rpc", "capture", "--render-textur", "minimap"],
+            "unknown flag \"--render-textur\". Did you mean \"--render-texture\"?\n",
+        ),
+        (
+            &["rpc", "sky", "skies/dusk.mat", "--param", "{}"],
+            "unknown flag \"--param\". Did you mean \"--params\"?\n",
+        ),
+        (
+            &["rpc", "stop-layer", "1", "upper", "--crosfade", "0.2"],
+            "unknown flag \"--crosfade\". Did you mean \"--crossfade\"?\n",
+        ),
+        (
+            &["rpc", "state", "--json"],
+            "unknown flag \"--json\". Run phi --help to see the commands.\n",
+        ),
+    ]);
+}
