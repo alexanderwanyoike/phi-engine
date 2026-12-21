@@ -234,17 +234,15 @@ impl UiText {
                 reduced.push((divisor, vec![area]));
             }
         }
-        let mut prepared = self.renderers[index]
-            .prepare(
-                device,
-                queue,
-                fonts.system_mut(),
-                &mut self.atlas,
-                &self.viewport,
-                areas,
-                &mut self.swash,
-            )
-            .map_err(UiTextError::from);
+        self.renderers[index].prepare(
+            device,
+            queue,
+            fonts.system_mut(),
+            &mut self.atlas,
+            &self.viewport,
+            areas,
+            &mut self.swash,
+        )?;
         for (divisor, part) in reduced {
             let viewport = match self
                 .reduced_viewports
@@ -272,21 +270,17 @@ impl UiText {
                 divisor,
                 renderer,
             });
-            prepared = prepared.and(
-                self.reduced_renderers[renderer]
-                    .prepare(
-                        device,
-                        queue,
-                        fonts.system_mut(),
-                        &mut self.atlas,
-                        viewport,
-                        part,
-                        &mut self.swash,
-                    )
-                    .map_err(UiTextError::from),
-            );
+            self.reduced_renderers[renderer].prepare(
+                device,
+                queue,
+                fonts.system_mut(),
+                &mut self.atlas,
+                viewport,
+                part,
+                &mut self.swash,
+            )?;
         }
-        prepared
+        Ok(())
     }
 
     pub(crate) fn invalidate(&mut self) {
