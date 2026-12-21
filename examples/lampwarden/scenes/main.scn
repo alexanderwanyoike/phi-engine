@@ -2756,7 +2756,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Log2",
@@ -2775,7 +2776,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Log3",
@@ -2794,7 +2796,8 @@
           "emissive_strength": 0.0
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "Hearth",
@@ -2845,7 +2848,8 @@
           "emissive_strength": 1.7
         },
         "visible": true
-      }
+      },
+      "not_shadow_caster": true
     },
     {
       "name": "LampBase1",
