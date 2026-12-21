@@ -2,6 +2,7 @@ use thiserror::Error;
 
 use serde::de::DeserializeOwned;
 
+use crate::unique_keys_json::duplicate_key;
 use crate::{PrefabDocument, SceneDocument};
 
 /// A scene or prefab JSON error with its original parser error and the field path, when known.
@@ -32,6 +33,14 @@ pub fn parse_prefab_json(bytes: &[u8]) -> Result<PrefabDocument, SceneJsonError>
 }
 
 fn parse_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, SceneJsonError> {
+    // The typed parse reads a `Value` that keeps only the last of two equal keys, so the whole
+    // file is checked first. Its error has the path and the line of the file.
+    if let Some(source) = duplicate_key(bytes) {
+        return Err(SceneJsonError {
+            location: String::new(),
+            source,
+        });
+    }
     let mut parser = serde_json::Deserializer::from_slice(bytes);
     let scene = serde_path_to_error::deserialize(&mut parser).map_err(|error| {
         let path = error.path();
