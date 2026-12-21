@@ -84,6 +84,7 @@ fn each_level_draws_the_project_fonts_of_its_capture() {
         )
         .unwrap();
         if let Ok(folder) = std::env::var("PHI_SCREENSHOT_DIR") {
+            fs::create_dir_all(&folder).unwrap();
             actual.save(Path::new(&folder).join(&file)).unwrap();
         }
         let path = fixture().join("captures").join(&file);
