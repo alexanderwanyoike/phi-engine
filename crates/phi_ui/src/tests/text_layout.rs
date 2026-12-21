@@ -181,10 +181,11 @@ fn a_text_with_an_unknown_font_uses_the_engine_font_and_logs_one_error_for_the_p
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
 const EXO_PATH: &str = "fonts/Exo2-Regular.ttf";
 
-/// Bangers (SIL OFL 1.1), a display face with wide glyphs. Its OS/2 cap height is 721 units in an
-/// em of 1000.
+/// Bangers (SIL OFL 1.1), a display face with wide glyphs.
 const BANGERS: &[u8] = include_bytes!("../../tests/fonts/Bangers-Regular.ttf");
 const BANGERS_PATH: &str = "fonts/Bangers-Regular.ttf";
+/// The OS/2 cap height of Bangers: 721 units in an em of 1000.
+const BANGERS_CAP_HEIGHT: f32 = 0.721;
 
 #[test]
 fn bangers_and_the_engine_font_have_18_pixel_capitals_at_1080p() {
@@ -197,7 +198,7 @@ fn bangers_and_the_engine_font_have_18_pixel_capitals_at_1080p() {
     );
     let bangers_id = face_id(&mut fonts, "Bangers");
     assert!(glyph_faces(&bangers).iter().all(|&face| face == bangers_id));
-    let capitals = bangers.metrics().font_size * 0.721;
+    let capitals = bangers.metrics().font_size * BANGERS_CAP_HEIGHT;
     assert!(
         (capitals - 18.0).abs() < 0.01,
         "Bangers capitals are {capitals} px"
