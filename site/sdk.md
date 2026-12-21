@@ -188,3 +188,10 @@ const title = new Text('GAME OVER', { font: 'fonts/Bangers-Regular.ttf', size: 6
 ```
 
 A size outside 18 to 160 gives a `RangeError` at the script line. A font path that `phi.toml` does not list gives a script error with the nearest path.
+
+A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow. The `emissive` of a text in that layer multiplies its colour, so a value above 1 glows more and a value below 1 is darker. Basic has no bloom and draws the layer as a normal layer:
+
+```ts
+const title = new Text('GAME OVER', { size: 'title', emissive: 4 });
+this.ui.add(new Layer({ anchor: 'center', bloom: true }, [title]));
+```
