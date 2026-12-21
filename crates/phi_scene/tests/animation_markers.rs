@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetServer, LoadState, MemoryReader, ProjectPath};
 use phi_core::{Entity, World};
 use phi_scene::{
-    descendants, export_scene, load_scene_into_world, spawn_model, spawn_prefab, AnimatorMarkers,
-    GltfLoader, MarkerEvent, MarkerEvents, MarkerFile, Model, ModelInstanceNode, ModelPath,
-    PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
+    descendants, export_scene, load_scene_into_world, parse_prefab_json, spawn_model, spawn_prefab,
+    AnimatorMarkers, GltfLoader, MarkerEvent, MarkerEvents, MarkerFile, Model, ModelInstanceNode,
+    ModelPath, PrefabDocument, PrefabInstanceNode, PrefabLibrary, SceneDocument,
 };
 use serde_json::{json, Value};
 
@@ -363,9 +363,12 @@ fn scene_export_keeps_the_markers_of_each_model_placement() {
 #[test]
 fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path() {
     let error = |animator: &str| {
-        let error = serde_json::from_str::<PrefabDocument>(&format!(
-            r#"{{ "version": 23, "root": {{ "model": "{HARROW}", "animator": {animator} }} }}"#
-        ))
+        let error = parse_prefab_json(
+            format!(
+                r#"{{ "version": 23, "root": {{ "model": "{HARROW}", "animator": {animator} }} }}"#
+            )
+            .as_bytes(),
+        )
         .unwrap_err()
         .to_string();
         // A file error also gives its line and column.
@@ -373,23 +376,25 @@ fn a_name_two_times_in_the_animator_field_of_a_prefab_is_an_error_with_its_path(
     };
     assert_eq!(
         error(r#"{ "markers": { "Walk": { "step": 0.1, "step": 0.5 } } }"#),
-        "root.animator.markers.Walk: has the name step two times."
+        "root.animator.markers.Walk.step: the object has the key \"step\" two times"
     );
     assert_eq!(
         error(r#"{ "markers": { "Walk": {}, "Walk": {} } }"#),
-        "root.animator.markers: has the name Walk two times."
+        "root.animator.markers.Walk: the object has the key \"Walk\" two times"
     );
     assert_eq!(
         error(&format!(
             r#"{{ "clip_files": {{ "{MOVES}": {{}}, "{MOVES}": {{}} }} }}"#
         )),
-        format!("root.animator.clip_files: has the name {MOVES} two times.")
+        format!(
+            "root.animator.clip_files[\"{MOVES}\"]: the object has the key \"{MOVES}\" two times"
+        )
     );
     assert_eq!(
         error(&format!(
             r#"{{ "clip_files": {{ "{MOVES}": {{ "Crusher": {{ "hit": 0.1, "hit": 0.2 }} }} }} }}"#
         )),
-        format!("root.animator.clip_files.{MOVES}.Crusher: has the name hit two times.")
+        format!("root.animator.clip_files[\"{MOVES}\"].Crusher.hit: the object has the key \"hit\" two times")
     );
 }
 

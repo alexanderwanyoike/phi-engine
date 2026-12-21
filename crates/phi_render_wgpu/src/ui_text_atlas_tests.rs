@@ -39,12 +39,22 @@ fn large_texture_device() -> (wgpu::Device, wgpu::Queue) {
     })
 }
 
+const BANGERS_PATH: &str = "fonts/Bangers-Regular.ttf";
+/// Bangers (SIL OFL 1.1), a display face with wide glyphs, which project titles use.
+const BANGERS: &[u8] = include_bytes!("../../phi_ui/tests/fonts/Bangers-Regular.ttf");
+
 #[test]
 fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
-    use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
+    for font in [None, Some(BANGERS_PATH)] {
+        largest_title_fits_the_atlas_of_webgl2(font);
+    }
+}
+
+fn largest_title_fits_the_atlas_of_webgl2(font: Option<&str>) {
+    use phi_ui::{FontPath, TextProps, TextSize, UiRect, UiViewport};
 
     let (device, queue) = webgl2_device();
-    let mut fonts = UiFonts::new();
+    let mut fonts = UiFonts::with_fonts([(BANGERS_PATH, BANGERS)]).expect("Bangers loads");
     let mut text = UiText::new(
         &device,
         &queue,
@@ -57,10 +67,10 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
         ..UiViewport::new(size.0, size.1, 1.0)
     };
     let color = UiColor::hex(0xffffff);
-    // Two title lines with 16 glyphs in the engine font, which fit the atlas at this size.
+    // Two title lines with 16 glyphs, which fit the atlas at this size.
     let mut buffer = fonts.text_buffer(
         &TextProps {
-            font: None,
+            font: font.map(FontPath::new),
             content: "GAME OVER\nLampwarden".to_owned(),
             size: TextSize::Height(160.0),
             color,
@@ -91,23 +101,29 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
     });
 
     text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
-        .expect("the glyphs fit the atlas");
+        .unwrap_or_else(|error| panic!("the glyphs of {font:?} do not fit the atlas: {error}"));
 }
 
 #[test]
 fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
-    use phi_ui::{TextProps, TextSize, UiViewport};
+    // Hanken Grotesk SemiBold, which engine text of this size uses, and Bangers have the widest
+    // W and @ of the committed faces.
+    for font in [None, Some(BANGERS_PATH)] {
+        widest_glyphs_are_images_below_1000_pixels(font);
+    }
+}
 
-    // Hanken Grotesk SemiBold, which text of this size uses, has the widest W and @ of the
-    // committed faces.
-    let mut fonts = UiFonts::new();
+fn widest_glyphs_are_images_below_1000_pixels(font: Option<&str>) {
+    use phi_ui::{FontPath, TextProps, TextSize, UiViewport};
+
+    let mut fonts = UiFonts::with_fonts([(BANGERS_PATH, BANGERS)]).expect("Bangers loads");
     let viewport = UiViewport {
         text_scale: 2.0,
         ..UiViewport::new(3840, 2160, 1.0)
     };
     let mut buffer = fonts.text_buffer(
         &TextProps {
-            font: None,
+            font: font.map(FontPath::new),
             content: "W@".to_owned(),
             size: TextSize::Height(160.0),
             color: UiColor::hex(0xffffff),
@@ -136,7 +152,7 @@ fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
         let (width, height) = (image.placement.width, image.placement.height);
         assert!(
             width < 1000 && height < 1000,
-            "a glyph image of {width} by {height} pixels"
+            "a glyph image of {width} by {height} pixels in {font:?}"
         );
         assert!(width < limit && height < limit);
     }

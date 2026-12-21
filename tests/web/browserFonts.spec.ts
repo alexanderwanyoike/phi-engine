@@ -10,7 +10,7 @@ const fixture = join(import.meta.dirname, 'fixtures/fonts');
 const buildFolder = join(import.meta.dirname, 'page/fonts-build');
 const build = '/fonts-build/index.html';
 const scene = 'scenes/main.scn';
-const fonts = ['fonts/Exo2-Regular.ttf', 'fonts/CapFromH-Regular.ttf'];
+const fonts = ['fonts/Bangers-Regular.ttf', 'fonts/CapFromH-Regular.ttf'];
 
 test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
 
@@ -106,17 +106,17 @@ test('Standard WebGL2 draws the project fonts as the desktop does', async ({ pag
   expect(differentShare(browser, desktop)).toBeLessThan(0.005);
 });
 
-/** Points in the stems of G, M, E, O and R of the Exo 2 title, and in the four Cap From H boxes. */
+/** Points in the stems of G, M, E, O and R of the Bangers title, and in the four Cap From H boxes. */
 const letterPoints: readonly Point[] = [
-  [0.2211, 0.3688],
-  [0.3586, 0.3688],
-  [0.4539, 0.3688],
-  [0.5367, 0.3688],
-  [0.7383, 0.3688],
-  [0.4211, 0.6012],
-  [0.4742, 0.6012],
-  [0.5258, 0.6012],
-  [0.5789, 0.6012],
+  [0.318, 0.3812],
+  [0.4367, 0.3812],
+  [0.4805, 0.3812],
+  [0.5352, 0.3812],
+  [0.6617, 0.3812],
+  [0.4219, 0.5762],
+  [0.475, 0.5762],
+  [0.5266, 0.5762],
+  [0.5797, 0.5762],
 ];
 const backgroundPoint: Point = [0.5, 0.9];
 

@@ -49,6 +49,8 @@ impl<'de> Visitor<'de> for PrefabObject {
     }
 }
 
+/// A prefab file is read with `parse_prefab_json`, which first refuses a key two times in an
+/// object. This parse reads the root as a `Value`, which keeps only the last of two equal keys.
 impl<'de> Deserialize<'de> for PrefabDocument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let PrefabInput { version, root } = deserializer.deserialize_map(PrefabObject)?;
@@ -62,13 +64,12 @@ impl<'de> Deserialize<'de> for PrefabDocument {
                 "the prefab has version {version}, but this version of Phi reads prefabs up to version {SCENE_VERSION}"
             )));
         }
-        // The first parse checks the nesting limit and selects node types. The typed
-        // parse of each raw node still reports duplicate fields.
+        // The first parse checks the nesting limit and selects node types.
         let mut value: Value = serde_json::from_str(root.get()).map_err(D::Error::custom)?;
         if version < ANIMATOR_SCENE_VERSION {
             check_prefab_animators(&value).map_err(D::Error::custom)?;
         }
-        // The raw root stays when nothing changes, so the typed parse still finds duplicates.
+        // The raw root stays when nothing changes, so a typed error gives its line and column.
         let root = if upgrade_prefab_root(version, &mut value) {
             to_raw_value(&value).map_err(D::Error::custom)?
         } else {

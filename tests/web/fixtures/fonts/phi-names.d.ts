@@ -32,8 +32,8 @@ declare module "phi-engine/game" {
     materials: Record<never, never>;
     cubeMaps: never;
     fonts:
-      | "fonts/CapFromH-Regular.ttf"
-      | "fonts/Exo2-Regular.ttf";
+      | "fonts/Bangers-Regular.ttf"
+      | "fonts/CapFromH-Regular.ttf";
     audioBuses: never;
   }
 }
