@@ -106,7 +106,10 @@ impl kira::sound::streaming::Decoder for OggDecoder {
         self.next_frames()
     }
 
-    /// kira accepts an earlier frame than the one it asks for, and decodes on from there.
+    /// kira accepts an earlier frame than the one it asks for, and decodes on from there. Phi seeks
+    /// only to frame 0 (the start and each loop), so a new reader is exact. A seek far into a long
+    /// file decodes from the start and is silent until then, so a game seek needs a page seek.
+    /// `seek_absgp_pg(0)` goes to byte 0, the header page, so it cannot do the seek to the start.
     fn seek(&mut self, _index: usize) -> Result<usize, Self::Error> {
         self.rewind()?;
         Ok(0)
