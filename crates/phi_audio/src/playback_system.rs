@@ -27,7 +27,7 @@ pub(crate) fn update_audio(world: &mut World) {
         .filter(|event| !stops.contains(&event.id))
         .filter_map(|event| {
             let volume =
-                checked_volume(world.get_resource::<AssetServer>(), &event, &mut warnings)?;
+                checked_play(world.get_resource::<AssetServer>(), &event, &mut warnings)?;
             Some((event, volume))
         })
         .collect();
@@ -52,7 +52,7 @@ pub(crate) fn update_audio(world: &mut World) {
 
 /// Refuses a play with an unknown sound or a bad volume, and warns once for each path when the
 /// file is not ready.
-fn checked_volume(
+fn checked_play(
     server: Option<&AssetServer>,
     event: &PlaySound,
     warnings: &mut SoundWarnings,
