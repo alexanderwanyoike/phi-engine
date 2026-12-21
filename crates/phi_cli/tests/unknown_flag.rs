@@ -153,3 +153,18 @@ fn an_unknown_rpc_command_with_a_flag_gets_the_command_hint() {
         "unknown rpc command \"stat\". Did you mean \"state\"?\n",
     )]);
 }
+
+/// An empty value is not a path, a size or a folder.
+#[test]
+fn a_value_flag_refuses_an_empty_value() {
+    assert_unknown_flag(&[
+        (
+            &["run", "no-such-project", "--screenshot="],
+            "flag \"--screenshot\" needs a value.\n",
+        ),
+        (
+            &["rpc", "--project=", "state"],
+            "--project needs a folder\n",
+        ),
+    ]);
+}
