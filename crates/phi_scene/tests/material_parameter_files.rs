@@ -12,21 +12,6 @@ use serde_json::{json, Value};
 const MATERIAL: &str = "assets/materials/paint.mat";
 const SHADER: &str = "assets/shaders/paint.wesl";
 const PREFAB: &str = "prefabs/paint.pfb";
-#[test]
-fn a_material_file_refuses_a_key_two_times_with_its_json_path() {
-    let text = format!(
-        "{{\"kind\": \"mesh\", \"shader\": \"{SHADER}\",\n \"params\": {{\"tint\": [1, 0, 0, 1], \"tint\": [0, 1, 0, 1]}}}}"
-    );
-    let error = material_kind_of(text.as_bytes(), &AssetPath::new(MATERIAL).unwrap())
-        .expect_err("a key two times is an error")
-        .to_string();
-    assert!(
-        error.contains(MATERIAL)
-            && error.contains("params.tint: the object has the key \"tint\" two times at line 2"),
-        "{error}"
-    );
-}
-
 const TEXTURE: &str = "assets/images/paint.png";
 
 fn app(material: Value) -> App {
@@ -146,4 +131,19 @@ fn per_mesh_parameters_round_trip_through_scenes_and_prefabs() {
     for entity in entities {
         assert_eq!(entity["mesh3d"]["material"]["params"], values);
     }
+}
+
+#[test]
+fn a_material_file_refuses_a_key_two_times_with_its_json_path() {
+    let text = format!(
+        "{{\"kind\": \"mesh\", \"shader\": \"{SHADER}\",\n \"params\": {{\"tint\": [1, 0, 0, 1], \"tint\": [0, 1, 0, 1]}}}}"
+    );
+    let error = material_kind_of(text.as_bytes(), &AssetPath::new(MATERIAL).unwrap())
+        .expect_err("a key two times is an error")
+        .to_string();
+    assert!(
+        error.contains(MATERIAL)
+            && error.contains("params.tint: the object has the key \"tint\" two times at line 2"),
+        "{error}"
+    );
 }
