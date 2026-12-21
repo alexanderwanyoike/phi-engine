@@ -669,18 +669,33 @@ fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
 #[cfg(not(target_arch = "wasm32"))]
 impl LoadedProject {
     /// Builds the app of a game window, with the settings file of the player.
-    pub(crate) fn build_desktop_app(
+    pub(crate) fn build_window_app(
         &self,
-        headless_audio: bool,
         level: Option<phi_render::RenderPreference>,
     ) -> Result<App, ProjectError> {
-        let mut app = self.build_app(headless_audio)?;
+        let mut app = self.build_app(false)?;
         crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
-        let settings = app.world.resource_or_default::<RenderSettings>();
-        if let Some(level) = level {
-            settings.level = level;
-        }
+        override_render_level(&mut app, level);
         Ok(app)
+    }
+
+    /// Builds the app of a run with no window. It does not look for the settings file of the
+    /// player, so a test or an agent gets the same game on each computer.
+    pub(crate) fn build_headless_app(
+        &self,
+        level: Option<phi_render::RenderPreference>,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.build_app(true)?;
+        override_render_level(&mut app, level);
+        Ok(app)
+    }
+}
+
+/// Applies the render level of the command line, which is for one run.
+#[cfg(not(target_arch = "wasm32"))]
+fn override_render_level(app: &mut App, level: Option<phi_render::RenderPreference>) {
+    if let Some(level) = level {
+        app.world.resource_or_default::<RenderSettings>().level = level;
     }
 }
 
@@ -810,7 +825,7 @@ mod tests {
         )
         .unwrap();
         let app = project
-            .build_desktop_app(true, Some(RenderPreference::Basic))
+            .build_headless_app(Some(RenderPreference::Basic))
             .expect("Basic is a desktop rendering level");
         assert_eq!(
             app.world

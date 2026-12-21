@@ -76,7 +76,7 @@ pub fn run_project_with_level(
             } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
             let (width, height) = headless_capture_size(width, height);
-            let mut app = project.build_desktop_app(true, level)?;
+            let mut app = project.build_headless_app(level)?;
             // The scripts lay out their interface for the size of the picture.
             app.world
                 .resource_or_default::<UiViewport>()
@@ -133,7 +133,7 @@ pub fn run_project_with_level(
             );
         }
         RunMode::Windowed => {
-            let app = project.build_desktop_app(false, level)?;
+            let app = project.build_window_app(level)?;
             run_windowed(app, project.window_config())?;
         }
         #[cfg(feature = "live_tools")]
