@@ -16,16 +16,18 @@ pub(crate) fn sync_output(world: &mut World) {
     let mut warnings = world.remove_resource::<SoundWarnings>().unwrap_or_default();
     let mut stats = world.remove_resource::<AudioStats>().unwrap_or_default();
     if let Some(server) = world.get_resource::<AssetServer>() {
-        output.sync_output(&events, &mixer, server, delta);
+        let synced = output.sync_output(&events, &mixer, server, delta);
+        for &sound in &synced.played {
+            count_play(&mut stats, server, sound);
+        }
         for event in &events {
-            match *event {
-                SoundEvent::Started { sound, .. } => count_play(&mut stats, server, sound),
-                SoundEvent::Ended {
-                    sound,
-                    reason: EndReason::Failed,
-                    ..
-                } => warn_failed(&mut warnings, server, sound),
-                SoundEvent::Ended { .. } => {}
+            if let SoundEvent::Ended {
+                sound,
+                reason: EndReason::Failed,
+                ..
+            } = *event
+            {
+                warn_failed(&mut warnings, server, sound);
             }
         }
     }

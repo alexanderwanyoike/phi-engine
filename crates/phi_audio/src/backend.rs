@@ -12,7 +12,7 @@ use thiserror::Error;
 use crate::ogg_decoder::OggStreamError;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_handle::SoundHandle;
-use crate::volume_change::{decibels, SentVolumes, Target};
+use crate::volume_change::{decibels, SentVolumes, Target, VolumeChange};
 use crate::{AudioMixer, BusName, Sound, SoundId};
 
 /// Tests give the output a kira backend that renders frames on request.
@@ -25,6 +25,17 @@ pub struct AudioOutput<B: Backend = DefaultBackend> {
     /// The paths that have a warning for a kira error.
     warned: BTreeSet<String>,
     start: OutputStart,
+}
+
+/// What one sync sent to kira. With no device, a play counts when the output keeps it.
+#[derive(Debug, Default)]
+pub(crate) struct Synced {
+    pub(crate) played: Vec<Handle<Sound>>,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "tests check the changes of a frame with no device")
+    )]
+    pub(crate) changes: Vec<VolumeChange>,
 }
 
 /// The master track is a sub-track of the kira main track, because kira makes a sub-track at its
@@ -150,9 +161,10 @@ impl<B: Backend> AudioOutput<B> {
         mixer: &AudioMixer,
         server: &AssetServer,
         delta: f32,
-    ) {
+    ) -> Synced {
         self.prune_finished();
         self.open_tracks(mixer);
+        let mut played = Vec::new();
         for event in events {
             match event {
                 SoundEvent::Started {
@@ -161,7 +173,11 @@ impl<B: Backend> AudioOutput<B> {
                     bus,
                     volume,
                     looped,
-                } => self.start_sound(*id, *sound, bus.as_ref(), *volume, *looped, server),
+                } => {
+                    if self.start_sound(*id, *sound, bus.as_ref(), *volume, *looped, server) {
+                        played.push(*sound);
+                    }
+                }
                 SoundEvent::Ended {
                     id,
                     reason: EndReason::Stopped,
@@ -174,7 +190,8 @@ impl<B: Backend> AudioOutput<B> {
                 }
             }
         }
-        self.send_changes(mixer, delta);
+        let changes = self.send_changes(mixer, delta);
+        Synced { played, changes }
     }
 
     /// Makes the master and bus tracks at their current volumes, so that no sound ramps from
@@ -229,12 +246,12 @@ impl<B: Backend> AudioOutput<B> {
         volume: f32,
         looped: bool,
         server: &AssetServer,
-    ) {
+    ) -> bool {
         let (Some(path), Some(sound)) = (server.path(handle), server.get(handle)) else {
-            return;
+            return false;
         };
-        self.play(id, &sound, &path.to_string(), bus, volume, looped);
         self.sent.insert(Target::Sound(id), volume);
+        self.play(id, &sound, &path.to_string(), bus, volume, looped)
     }
 
     fn play(
@@ -245,21 +262,21 @@ impl<B: Backend> AudioOutput<B> {
         bus: Option<&BusName>,
         volume: f32,
         looped: bool,
-    ) {
+    ) -> bool {
         if self.manager.is_none() {
             if looped {
                 self.playing.insert(id, Playing::SilentLoop);
             }
-            return;
+            return true;
         }
         let Some(tracks) = &mut self.tracks else {
-            return;
+            return false;
         };
         // A bus with no track is refused, so that its volume and mute are never skipped.
         let track = match bus {
             Some(bus) => match tracks.buses.get_mut(bus) {
                 Some(track) => track,
-                None => return,
+                None => return false,
             },
             None => &mut tracks.master,
         };
@@ -269,39 +286,43 @@ impl<B: Backend> AudioOutput<B> {
                 let handle = Box::new(handle);
                 let path = path.to_owned();
                 self.playing.insert(id, Playing::Device { handle, path });
+                true
             }
             Err(error) => {
                 if self.warned.insert(path.to_owned()) {
                     tracing::warn!(%path, %error, "Cannot play sound");
                 }
+                false
             }
         }
     }
 
-    fn send_changes(&mut self, mixer: &AudioMixer, delta: f32) {
+    fn send_changes(&mut self, mixer: &AudioMixer, delta: f32) -> Vec<VolumeChange> {
         let Some(tracks) = &mut self.tracks else {
-            return;
+            return Vec::new();
         };
         let tween = Tween {
             duration: Duration::from_secs_f32(delta),
             ..Tween::default()
         };
-        for change in self.sent.changes(mixer.output_targets()) {
+        let changes = self.sent.changes(mixer.output_targets());
+        for change in &changes {
             let volume = Decibels(change.decibels);
-            match change.target {
+            match &change.target {
                 Target::Main => tracks.master.set_volume(volume, tween),
                 Target::Bus(name) => {
-                    if let Some(track) = tracks.buses.get_mut(&name) {
+                    if let Some(track) = tracks.buses.get_mut(name) {
                         track.set_volume(volume, tween);
                     }
                 }
                 Target::Sound(id) => {
-                    if let Some(Playing::Device { handle, .. }) = self.playing.get_mut(&id) {
+                    if let Some(Playing::Device { handle, .. }) = self.playing.get_mut(id) {
                         handle.set_volume(volume, tween);
                     }
                 }
             }
         }
+        changes
     }
 
     fn stop(&mut self, id: SoundId) {
