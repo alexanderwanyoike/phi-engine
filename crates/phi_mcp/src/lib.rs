@@ -79,8 +79,14 @@ where
 /// The message of one line of stdin, or the error reply to the line, if the line gets one. The
 /// stdio server keeps reading after an error.
 fn read_message(line: &str) -> Result<Value, Option<Value>> {
-    phi_json::parse(line.as_bytes())
-        .map_err(|error| Some(json!(phi_rpc::refusal(line.as_bytes(), &error).into_reply())))
+    phi_json::parse(line.as_bytes()).map_err(|error| {
+        match phi_rpc::refusal(line.as_bytes(), &error) {
+            phi_rpc::Refusal::Params {
+                notification: true, ..
+            } => None,
+            refusal => Some(json!(refusal.into_reply())),
+        }
+    })
 }
 
 fn run_stdio_loop<F>(mut on_message: F) -> io::Result<()>

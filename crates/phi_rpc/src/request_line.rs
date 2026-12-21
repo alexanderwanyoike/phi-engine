@@ -27,7 +27,8 @@ pub(crate) fn read_request_line(line: &[u8]) -> RequestLine {
         Ok(request) if request.jsonrpc == "2.0" => RequestLine::Call(request),
         Ok(_) => RequestLine::Close(wrong_version()),
         Err(error) => match refusal(line, &error) {
-            Refusal::Params(reply) => RequestLine::Refuse(reply),
+            // The port replies to each request, as it does after a call with no id.
+            Refusal::Params { reply, .. } => RequestLine::Refuse(reply),
             Refusal::Request(reply) => RequestLine::Close(reply),
         },
     }
@@ -35,8 +36,12 @@ pub(crate) fn read_request_line(line: &[u8]) -> RequestLine {
 
 /// The JSON-RPC reply to a line that the checked JSON parse refuses.
 pub enum Refusal {
-    /// `-32602` with the id of the request: the request is valid, but its params are not.
-    Params(RpcResponse),
+    /// `-32602` with the id of the request: the request is valid, but its params are not. A
+    /// request with no `id` is a notification, and a JSON-RPC 2.0 server gives it no reply.
+    Params {
+        reply: RpcResponse,
+        notification: bool,
+    },
     /// `-32600` or `-32700` with no id: the line is not a valid request.
     Request(RpcResponse),
 }
@@ -45,7 +50,7 @@ impl Refusal {
     #[must_use]
     pub fn into_reply(self) -> RpcResponse {
         match self {
-            Self::Params(reply) | Self::Request(reply) => reply,
+            Self::Params { reply, .. } | Self::Request(reply) => reply,
         }
     }
 }
@@ -57,11 +62,14 @@ pub fn refusal(line: &[u8], error: &JsonError) -> Refusal {
         // The check found no repeated key before the one in params, so the request fields are
         // as the client sent them. A derived struct refuses a repeated field itself.
         return match serde_json::from_slice::<RequestHead>(line) {
-            Ok(head) if head.jsonrpc == "2.0" => Refusal::Params(RpcResponse::err(
-                head.id.unwrap_or(Value::Null),
-                INVALID_PARAMS,
-                format!("invalid params: {error}"),
-            )),
+            Ok(head) if head.jsonrpc == "2.0" => Refusal::Params {
+                notification: head.id.is_none(),
+                reply: RpcResponse::err(
+                    head.id.unwrap_or(Value::Null),
+                    INVALID_PARAMS,
+                    format!("invalid params: {error}"),
+                ),
+            },
             Ok(_) => Refusal::Request(wrong_version()),
             Err(head_error) => {
                 Refusal::Request(invalid_request(&head_error, head_error.classify()))
