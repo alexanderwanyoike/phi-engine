@@ -18,13 +18,20 @@ use crate::{AudioMixer, BusName, Sound, SoundId};
 /// Tests give the output a kira backend that renders frames on request.
 pub struct AudioOutput<B: Backend = DefaultBackend> {
     manager: Option<AudioManager<B>>,
-    /// The kira track of each bus, made at the first sync after the manager starts.
-    tracks: Option<BTreeMap<BusName, TrackHandle>>,
+    /// Made at the first sync after the manager starts.
+    tracks: Option<Tracks>,
     playing: BTreeMap<SoundId, Playing>,
     sent: SentVolumes,
     /// The paths that have a warning for a kira error.
     warned: BTreeSet<String>,
     start: OutputStart,
+}
+
+/// The master track is a sub-track of the kira main track, because kira makes a sub-track at its
+/// volume with no ramp, and it moves the main track volume from 0 dB across a render block.
+struct Tracks {
+    master: TrackHandle,
+    buses: BTreeMap<BusName, TrackHandle>,
 }
 
 enum OutputStart {
@@ -170,8 +177,8 @@ impl<B: Backend> AudioOutput<B> {
         self.send_changes(mixer, delta);
     }
 
-    /// Makes the bus tracks at their current volumes, so that the sound does not ramp from the
-    /// kira default of 0 dB.
+    /// Makes the master and bus tracks at their current volumes, so that no sound ramps from
+    /// the kira default of 0 dB.
     fn open_tracks(&mut self, mixer: &AudioMixer) {
         let Some(manager) = &mut self.manager else {
             return;
@@ -180,29 +187,38 @@ impl<B: Backend> AudioOutput<B> {
             return;
         }
         let targets: Vec<_> = mixer.output_targets().collect();
-        let mut tracks = BTreeMap::new();
-        for (target, volume) in &targets {
-            let volume = Decibels(decibels(*volume));
-            match target {
-                Target::Main => manager.main_track().set_volume(volume, at_once()),
-                Target::Bus(name) => {
-                    let builder = TrackBuilder::new()
-                        .volume(volume)
-                        .sound_capacity(SOUND_CAPACITY);
-                    match manager.add_sub_track(builder) {
-                        Ok(track) => {
-                            tracks.insert(name.clone(), track);
-                        }
-                        Err(error) => {
-                            tracing::warn!(bus = name.as_str(), %error, "Cannot make the track of the bus");
-                        }
-                    }
-                }
-                Target::Sound(_) => {}
+        let track = |volume: f32| {
+            TrackBuilder::new()
+                .volume(Decibels(decibels(volume)))
+                .sound_capacity(SOUND_CAPACITY)
+        };
+        let buses: Vec<_> = targets
+            .iter()
+            .filter_map(|(target, volume)| match target {
+                Target::Bus(name) => Some((name.clone(), *volume)),
+                _ => None,
+            })
+            .collect();
+        let master = track(mixer.volume()).sub_track_capacity(buses.len());
+        let mut master = match manager.add_sub_track(master) {
+            Ok(master) => master,
+            Err(error) => {
+                tracing::warn!(%error, "Cannot make the master track");
+                return;
             }
-        }
+        };
+        let buses = buses
+            .into_iter()
+            .filter_map(|(name, volume)| match master.add_sub_track(track(volume)) {
+                Ok(track) => Some((name, track)),
+                Err(error) => {
+                    tracing::warn!(bus = name.as_str(), %error, "Cannot make the track of the bus");
+                    None
+                }
+            })
+            .collect();
         self.sent.changes(targets);
-        self.tracks = Some(tracks);
+        self.tracks = Some(Tracks { master, buses });
     }
 
     fn start_sound(
@@ -230,17 +246,24 @@ impl<B: Backend> AudioOutput<B> {
         volume: f32,
         looped: bool,
     ) {
-        let Some(manager) = &mut self.manager else {
+        if self.manager.is_none() {
             if looped {
                 self.playing.insert(id, Playing::SilentLoop);
             }
             return;
+        }
+        let Some(tracks) = &mut self.tracks else {
+            return;
         };
-        let track = bus.and_then(|bus| self.tracks.as_mut()?.get_mut(bus));
-        let started = match track {
-            Some(track) => crate::player::start(track, sound, volume, looped),
-            None => crate::player::start(manager.main_track(), sound, volume, looped),
+        // A bus with no track is refused, so that its volume and mute are never skipped.
+        let track = match bus {
+            Some(bus) => match tracks.buses.get_mut(bus) {
+                Some(track) => track,
+                None => return,
+            },
+            None => &mut tracks.master,
         };
+        let started = crate::player::start(track, sound, volume, looped);
         match started {
             Ok(handle) => {
                 let handle = Box::new(handle);
@@ -256,7 +279,7 @@ impl<B: Backend> AudioOutput<B> {
     }
 
     fn send_changes(&mut self, mixer: &AudioMixer, delta: f32) {
-        let Some(manager) = &mut self.manager else {
+        let Some(tracks) = &mut self.tracks else {
             return;
         };
         let tween = Tween {
@@ -266,13 +289,9 @@ impl<B: Backend> AudioOutput<B> {
         for change in self.sent.changes(mixer.output_targets()) {
             let volume = Decibels(change.decibels);
             match change.target {
-                Target::Main => manager.main_track().set_volume(volume, tween),
+                Target::Main => tracks.master.set_volume(volume, tween),
                 Target::Bus(name) => {
-                    if let Some(track) = self
-                        .tracks
-                        .as_mut()
-                        .and_then(|tracks| tracks.get_mut(&name))
-                    {
+                    if let Some(track) = tracks.buses.get_mut(&name) {
                         track.set_volume(volume, tween);
                     }
                 }
@@ -300,13 +319,6 @@ impl<B: Backend> AudioOutput<B> {
             }
             playing
         });
-    }
-}
-
-fn at_once() -> Tween {
-    Tween {
-        duration: Duration::ZERO,
-        ..Tween::default()
     }
 }
 
@@ -417,6 +429,7 @@ mod tests {
         let path = "assets/sounds/tone.wav";
         let sound = load(path, wav(16384));
         let mut output = AudioOutput::started(capture(8000));
+        output.open_tracks(&music_mixer(1.0));
         for id in 1..=200 {
             output.play(SoundId::new(id), &sound, path, None, 1.0, false);
         }
@@ -638,6 +651,7 @@ mod tests {
 
         let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone-ends-early.ogg"));
         let mut output = AudioOutput::started(capture(22050));
+        output.open_tracks(&music_mixer(1.0));
         let id = SoundId::new(1);
         output.play(id, &sound, path, None, 1.0, false);
         let deadline = Instant::now() + Duration::from_secs(5);

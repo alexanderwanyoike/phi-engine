@@ -54,6 +54,10 @@ impl AudioMixer {
         Some(sound.level.value() * bus * self.volume)
     }
 
+    pub(crate) fn volume(&self) -> f32 {
+        self.volume
+    }
+
     /// The current volume of a bus, with no mute.
     pub fn bus_volume(&self, bus: &BusName) -> Option<f32> {
         self.buses.get(bus).map(|bus| bus.level.value())
