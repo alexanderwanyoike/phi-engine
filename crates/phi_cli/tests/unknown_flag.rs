@@ -129,3 +129,18 @@ fn a_negative_number_is_a_value() {
     );
     assert_eq!(output.status.code(), Some(1));
 }
+
+/// A value after `=` belongs to its flag, so a flag that takes no value refuses it.
+#[test]
+fn a_switch_refuses_a_value_after_an_equals_sign() {
+    assert_unknown_flag(&[
+        (
+            &["run", "no-such-project", "--mcp=false"],
+            "flag \"--mcp\" takes no value.\n",
+        ),
+        (
+            &["types", "no-such-project", "--check=x"],
+            "flag \"--check\" takes no value.\n",
+        ),
+    ]);
+}
