@@ -152,10 +152,11 @@ impl AudioMixer {
         expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
     )]
     pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) -> bool {
-        self.buses
-            .get_mut(bus)
-            .map(|bus| bus.muted = muted)
-            .is_some()
+        let Some(bus) = self.buses.get_mut(bus) else {
+            return false;
+        };
+        bus.muted = muted;
+        true
     }
 
     /// Advances one frame: the fades (also of the sounds that wait), the starts, the end of
