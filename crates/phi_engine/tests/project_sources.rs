@@ -182,6 +182,41 @@ fn a_bad_prefab_names_its_file_when_the_project_loads() {
 }
 
 #[test]
+fn a_scene_or_prefab_file_with_a_key_two_times_names_the_file_and_the_key() {
+    let manifest = format!("{MANIFEST}scripts_entry = 'scripts/index.js'\n");
+    let scene_project = project("duplicate-key-scene", &manifest, &[]);
+    fs::write(
+        scene_project.join("scenes/main.scn"),
+        r#"{"version":23,"entities":[{"name":"a","name":"b"}]}"#,
+    )
+    .unwrap();
+    let error = phi_engine::LoadedProject::load(&scene_project)
+        .expect_err("a key two times stops startup")
+        .to_string();
+    assert!(error.contains("scenes/main.scn"), "{error}");
+    assert!(
+        error.contains("entities[0].name: the object has the key \"name\" two times"),
+        "{error}"
+    );
+
+    let prefab_project = project("duplicate-key-prefab", &manifest, &["scenes/main.scn"]);
+    fs::create_dir(prefab_project.join("prefabs")).unwrap();
+    fs::write(
+        prefab_project.join("prefabs/lamp.pfb"),
+        r#"{"version":23,"root":{"name":"a","name":"b"}}"#,
+    )
+    .unwrap();
+    let error = phi_engine::LoadedProject::load(&prefab_project)
+        .expect_err("a key two times stops startup")
+        .to_string();
+    assert!(error.contains("prefabs/lamp.pfb"), "{error}");
+    assert!(
+        error.contains("root.name: the object has the key \"name\" two times"),
+        "{error}"
+    );
+}
+
+#[test]
 fn the_names_read_the_prefab_files_for_their_markers() {
     let project = project("prefab-markers", MANIFEST, &["scenes/main.scn"]);
     fs::create_dir(project.join("prefabs")).unwrap();
