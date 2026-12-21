@@ -26,6 +26,11 @@ impl fmt::Display for JsonPath<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Root => Ok(()),
+            // A key such as "b.c" would read as more than one key, so it gets quotes.
+            Self::Key(parent, key) if key.is_empty() || key.contains(['.', '[', ']', '"']) => {
+                let quoted = serde_json::to_string(key).map_err(|_| fmt::Error)?;
+                write!(formatter, "{parent}[{quoted}]")
+            }
             Self::Key(JsonPath::Root, key) => formatter.write_str(key),
             Self::Key(parent, key) => write!(formatter, "{parent}.{key}"),
             Self::Index(parent, index) => write!(formatter, "{parent}[{index}]"),
