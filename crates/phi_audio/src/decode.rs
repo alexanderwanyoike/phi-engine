@@ -45,6 +45,13 @@ pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
     {
         samples.extend(packet.into_iter().map(|sample| f32::from(sample) / 32768.0));
     }
+    // The last packet is padded. The granule position of the last page gives the real end.
+    if let Some(end) = reader.get_last_absgp() {
+        let end = usize::try_from(end)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(usize::from(channels));
+        samples.truncate(end);
+    }
     sound_data(&samples, channels, sample_rate)
 }
 
