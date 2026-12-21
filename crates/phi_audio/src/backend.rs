@@ -154,7 +154,7 @@ mod tests {
 
     use super::*;
     use crate::capture_backend::{capture, CaptureBackend};
-    use crate::test_files::wav;
+    use crate::test_files::{load, wav};
     use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
 
     #[test]
@@ -216,6 +216,34 @@ mod tests {
         assert!(output.is_playing(repeated));
         assert!(!output.is_playing(once));
         assert!(!output.is_playing(cancelled));
+    }
+
+    #[test]
+    fn two_hundred_one_shots_at_once_all_start() {
+        let path = "assets/sounds/tone.wav";
+        let sound = load(path, wav(16384));
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(8000)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let handle = AssetServer::new(MemoryReader::default())
+            .load::<Sound>(path)
+            .unwrap();
+        for id in 1..=200 {
+            output
+                .play_file(
+                    PlaySound {
+                        id: SoundId::new(id),
+                        sound: handle,
+                        volume: 1.0,
+                        looped: false,
+                    },
+                    &sound,
+                )
+                .unwrap_or_else(|error| panic!("one-shot {id}: {error}"));
+        }
+        assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
     }
 
     #[test]
