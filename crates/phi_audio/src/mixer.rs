@@ -565,6 +565,27 @@ mod tests {
     }
 
     #[test]
+    fn the_mixer_gives_the_master_volume_the_buses_and_the_volume_of_a_sound() {
+        let mut mixer = AudioMixer::new(&settings());
+        let music = music().unwrap();
+        let effects = BusName::new("effects").unwrap();
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(0.8), true, FadeSeconds::ZERO);
+        mixer.set_volume(volume(0.9));
+        mixer.set_bus_muted(&music, true);
+        assert_eq!(mixer.volume(), 0.9);
+        assert_eq!(
+            mixer.bus_names().map(BusName::as_str).collect::<Vec<_>>(),
+            ["effects", "music"]
+        );
+        assert_eq!(mixer.bus_muted(&music), Some(true));
+        assert_eq!(mixer.bus_muted(&effects), Some(false));
+        assert_eq!(mixer.bus_muted(&BusName::new("voice").unwrap()), None);
+        assert_eq!(mixer.sound_volume(id), Some(0.8));
+        assert_eq!(mixer.sound_volume(SoundId::new(2)), None);
+    }
+
+    #[test]
     fn a_stop_with_no_fade_ends_the_sound_at_once() {
         let mut mixer = AudioMixer::new(&AudioSettings::default());
         let id = SoundId::new(1);
