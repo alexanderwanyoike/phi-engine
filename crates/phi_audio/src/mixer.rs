@@ -86,6 +86,7 @@ impl AudioMixer {
             looped,
             state: SoundState::Waiting,
             elapsed: 0.0,
+            duration: 0.0,
         };
         self.sounds.insert(id, sound);
         true

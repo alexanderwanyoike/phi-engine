@@ -10,8 +10,10 @@ pub(crate) struct MixerSound {
     pub(crate) level: Level,
     pub(crate) looped: bool,
     pub(crate) state: SoundState,
-    /// Seconds of play on the frame clock. One-shots end at the duration of the file.
+    /// Seconds of play on the frame clock.
     pub(crate) elapsed: f64,
+    /// The duration of the file at the start. A reload during the play does not change it.
+    pub(crate) duration: f64,
 }
 
 impl MixerSound {
@@ -28,7 +30,10 @@ impl MixerSound {
                 SoundFile::Loading => return true,
                 SoundFile::Failed => return false,
                 SoundFile::Ready { .. } if !started => return true,
-                SoundFile::Ready { .. } => self.state = SoundState::Playing,
+                SoundFile::Ready { seconds } => {
+                    self.state = SoundState::Playing;
+                    self.duration = seconds;
+                }
             }
         }
         match self.state {
@@ -36,11 +41,7 @@ impl MixerSound {
             SoundState::Playing => {
                 // A sound that starts in this frame plays during this frame too.
                 self.elapsed += f64::from(delta);
-                self.looped
-                    || match file(self.sound) {
-                        SoundFile::Ready { seconds } => self.elapsed < seconds,
-                        SoundFile::Loading | SoundFile::Failed => true,
-                    }
+                self.looped || self.elapsed < self.duration
             }
             SoundState::Stopping => self.level.is_fading(),
         }
