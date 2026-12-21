@@ -260,9 +260,7 @@ mod tests {
         mixer.stop(old, seconds(2.0));
         mixer.play(new, sound(), None, volume(1.0), true, seconds(2.0));
         for frame in 1..=120 {
-            if frame < 120 {
-                assert_eq!(mixer.sound_state(old), Some(SoundState::Stopping));
-            }
+            assert_eq!(mixer.sound_state(old), Some(SoundState::Stopping));
             step(&mut mixer, 1);
             let power = |id| mixer.output_volume(id).unwrap_or(0.0).powi(2);
             assert!(
