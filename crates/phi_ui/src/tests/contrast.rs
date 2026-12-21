@@ -15,14 +15,18 @@ fn text(size: SizeToken, color: UiColor) -> ElementProps {
 }
 
 fn text_of_size(size: TextSize, color: UiColor) -> ElementProps {
-    ElementProps::Text(TextProps {
+    ElementProps::Text(text_props(size, color))
+}
+
+fn text_props(size: TextSize, color: UiColor) -> TextProps {
+    TextProps {
         font: None,
         content: "Night 1 of 3".to_string(),
         size,
         color,
         outline: None,
         emissive: 1.0,
-    })
+    }
 }
 
 fn bar(fill: UiColor, track: UiColor) -> ElementProps {
@@ -129,10 +133,7 @@ fn a_text_with_an_outline_is_checked_against_its_outline_colour() {
     let outlined = |color: UiColor| {
         ElementProps::Text(TextProps {
             outline: Some(crate::TextOutline { width: 4.0, color }),
-            ..match text(SizeToken::Body, CREAM) {
-                ElementProps::Text(props) => props,
-                _ => unreachable!("a text"),
-            }
+            ..text_props(TextSize::Token(SizeToken::Body), CREAM)
         })
     };
     let tree = tree_of(vec![
