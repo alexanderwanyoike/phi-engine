@@ -314,3 +314,31 @@ fn a_request_with_a_key_two_times_gets_the_invalid_request_code_and_the_path() {
         "{replies}"
     );
 }
+
+/// The last reply of the server to a line after the login.
+fn reply_to(line: &'static str) -> String {
+    let (_, replies) = exchange_with_server(|session| format!("{}\n{line}\n", login(session)));
+    replies.lines().last().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_syntax_error_in_params_gets_the_parse_error_code() {
+    for line in [
+        r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","params":{"x":tru}}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","params":{"x":1"#,
+    ] {
+        let reply = reply_to(line);
+        assert!(reply.contains("-32700"), "{line}: {reply}");
+    }
+}
+
+#[test]
+fn an_id_two_times_after_params_with_a_key_two_times_gives_the_id_error() {
+    let reply = reply_to(
+        r#"{"jsonrpc":"2.0","method":"scene.spawn","params":{"a":1,"a":2},"id":2,"id":3}"#,
+    );
+    assert!(
+        reply.contains("-32600") && reply.contains("duplicate field `id`"),
+        "{reply}"
+    );
+}

@@ -212,6 +212,17 @@ mod tests {
     }
 
     #[test]
+    fn a_line_that_is_not_json_gets_the_parse_error_code() {
+        for line in [
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"x":tru}}"#,
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"x":1"#,
+        ] {
+            let reply = read_message(line).expect_err("the line is not JSON");
+            assert_eq!(reply["error"]["code"], -32700, "{line}: {reply}");
+        }
+    }
+
+    #[test]
     fn an_unknown_step_argument_does_not_advance_the_game() {
         let mut app = App::new();
         let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
