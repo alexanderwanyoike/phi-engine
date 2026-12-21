@@ -19,7 +19,7 @@ pub struct AudioSettings {
 pub enum AudioSettingsError {
     #[error("[audio.buses]: {0}")]
     BusName(#[from] BusNameError),
-    #[error("[audio.buses] has {0} buses. Phi allows 32.")]
+    #[error("[audio.buses] has {0} buses. Phi allows {MAX_BUSES}.")]
     BusCount(usize),
     #[error("[audio.buses] {}: {source}", .bus.as_str())]
     Volume { bus: BusName, source: VolumeError },
