@@ -145,6 +145,24 @@ fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
     }
 }
 
+/// The light of the hearth is 0.5 m above its rim, so as casters the base, the rim and the
+/// coals would put a dark band on the ground around the hearth.
+#[test]
+fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
+    let game = Game::start_without_glooms();
+    for name in ["HearthBase", "HearthRim", "Coals"] {
+        assert!(!casts_shadow(&game, name), "{name} casts a shadow");
+    }
+}
+
+fn casts_shadow(game: &Game, name: &str) -> bool {
+    let entity = game.entity(name);
+    game.app
+        .world
+        .get_component::<NotShadowCaster>(entity)
+        .is_none()
+}
+
 #[test]
 fn a_burning_lamp_shows_sparks_from_its_effect_file() {
     const LAMP_SPARKS: &str = "assets/effects/lamp-sparks.vfx";
