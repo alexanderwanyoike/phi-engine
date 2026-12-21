@@ -1,5 +1,4 @@
 use std::io::Cursor;
-use std::sync::Arc;
 
 use kira::sound::static_sound::{StaticSoundData, StaticSoundSettings};
 use kira::Frame;
@@ -31,37 +30,24 @@ pub(crate) fn wav(bytes: &[u8]) -> Result<StaticSoundData, String> {
 }
 
 pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
-    let mut reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes))
-        .map_err(|cause| cause.to_string())?;
-    let channels = u16::from(reader.ident_hdr.audio_channels);
-    let sample_rate = reader.ident_hdr.audio_sample_rate;
-    if channels == 0 || sample_rate == 0 {
-        return Err("an Ogg needs channels and a positive sample rate".into());
+    use crate::ogg_decoder::OggDecoder;
+    use std::sync::Arc;
+
+    let mut decoder = OggDecoder::new(Arc::from(bytes)).map_err(|cause| cause.to_string())?;
+    let mut frames = Vec::with_capacity(decoder.length());
+    while !decoder.finished() {
+        frames.extend(decoder.next_frames().map_err(|cause| cause.to_string())?);
     }
-    let mut samples = Vec::new();
-    while let Some(packet) = reader
-        .read_dec_packet_itl()
-        .map_err(|cause| cause.to_string())?
-    {
-        samples.extend(packet.into_iter().map(|sample| f32::from(sample) / 32768.0));
-    }
-    // The last packet is padded. The granule position of the last page gives the real end.
-    if let Some(end) = reader.get_last_absgp() {
-        let end = usize::try_from(end)
-            .unwrap_or(usize::MAX)
-            .saturating_mul(usize::from(channels));
-        samples.truncate(end);
-    }
-    Ok(sound_data(
-        &samples,
-        channels,
-        ogg_front_right(channels),
-        sample_rate,
-    ))
+    Ok(StaticSoundData {
+        sample_rate: decoder.sample_rate(),
+        frames: frames.into(),
+        settings: StaticSoundSettings::default(),
+        slice: None,
+    })
 }
 
 /// Vorbis I (section 4.3.9) puts the centre between left and right in files with 3, 5, 6, 7 or 8 channels.
-fn ogg_front_right(channels: u16) -> usize {
+pub(crate) fn ogg_front_right(channels: u16) -> usize {
     if matches!(channels, 3 | 5..=8) {
         2
     } else {
@@ -75,20 +61,23 @@ fn sound_data(
     front_right: usize,
     sample_rate: u32,
 ) -> StaticSoundData {
-    // kira mixes stereo frames.
-    let frames: Arc<[Frame]> = if channels == 1 {
+    StaticSoundData {
+        sample_rate,
+        frames: frames(samples, channels, front_right).into(),
+        settings: StaticSoundSettings::default(),
+        slice: None,
+    }
+}
+
+/// Interleaved samples as stereo frames, because kira mixes stereo frames.
+pub(crate) fn frames(samples: &[f32], channels: u16, front_right: usize) -> Vec<Frame> {
+    if channels == 1 {
         samples.iter().copied().map(Frame::from_mono).collect()
     } else {
         samples
             .chunks_exact(usize::from(channels))
             .map(|frame| Frame::new(frame[0], frame[front_right]))
             .collect()
-    };
-    StaticSoundData {
-        sample_rate,
-        frames,
-        settings: StaticSoundSettings::default(),
-        slice: None,
     }
 }
 

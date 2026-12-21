@@ -15,10 +15,13 @@ mod mixer;
 mod mixer_bus;
 mod mixer_sound;
 mod mixer_system;
+mod ogg_decoder;
+mod ogg_length;
 mod playback_system;
 mod player;
 mod sound;
 mod sound_file;
+mod sound_handle;
 mod sound_state;
 #[cfg(test)]
 mod test_files;
@@ -45,6 +48,8 @@ pub struct AudioStats {
     pub hardware_available: bool,
     pub total_played: u64,
     pub last_sound: Option<String>,
+    /// The length of the last sound file, from its frames or the last page of its Ogg.
+    pub last_sound_seconds: Option<f64>,
 }
 
 #[derive(Default)]
@@ -68,6 +73,7 @@ impl Plugin for AudioPlugin {
             hardware_available: output.is_available(),
             total_played: 0,
             last_sound: None,
+            last_sound_seconds: None,
         });
         app.insert_resource(output);
         app.add_system(Stage::PostUpdate, playback_system::update_audio);

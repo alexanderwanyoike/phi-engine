@@ -20,6 +20,7 @@
 /tests/web/page/layers-build/
 /tests/web/page/markers-build/
 /tests/web/page/material-maps-build/
+/tests/web/page/music-build/
 /tests/web/fixtures/animation/phi-names.d.ts
 /tests/web/fixtures/portal/phi-names.d.ts
 /tests/web/fixtures/shaders/phi-names.d.ts
@@ -33,6 +34,7 @@
 /tests/web/fixtures/meshy/phi-names.d.ts
 /tests/web/fixtures/sky-light-file/phi-names.d.ts
 /tests/web/fixtures/fonts/phi-names.d.ts
+/tests/web/fixtures/music/phi-names.d.ts
 /tests/web/page/hooks/
 !/crates/
 /crates/*
