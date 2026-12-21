@@ -11,6 +11,7 @@ fn text_of_size(size: TextSize) -> ElementProps {
         font: None,
         size,
         color: UiColor::hex(0xF2EEE6),
+        outline: None,
         emissive: 1.0,
     })
 }

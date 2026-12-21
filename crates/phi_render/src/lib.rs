@@ -14,6 +14,7 @@ mod frame_presentation;
 mod frame_renderer;
 mod frame_stats;
 mod frame_stats_overlay;
+mod glyph_outline;
 mod graphics_patch;
 mod graphics_settings;
 mod light_list;
@@ -69,6 +70,7 @@ pub use frame_renderer::{
 };
 pub use frame_stats::FrameStats;
 pub use frame_stats_overlay::FrameStatsOverlay;
+pub use glyph_outline::{GlyphOutlines, OutlineKey, OutlineMask};
 pub use graphics_patch::GraphicsPatch;
 pub use graphics_settings::{AmbientOcclusion, GraphicsSettings, ShadowQuality};
 pub use image::RgbaImage;

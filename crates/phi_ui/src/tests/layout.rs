@@ -478,3 +478,29 @@ fn layout_runs_after_a_choice_gets_another_font() {
         "another font can change the size of the options"
     );
 }
+
+#[test]
+fn layout_does_not_run_after_a_text_gets_an_outline() {
+    let mut tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, text("GAME OVER", SizeToken::Title)),
+    ]);
+    let mut layout = UiLayout::default();
+    let window = UiViewport::default();
+    let mut fonts = UiFonts::new();
+    assert!(layout.update(&tree, &window, &mut fonts), "the first frame");
+
+    let mut outlined = text("GAME OVER", SizeToken::Title);
+    if let ElementProps::Text(props) = &mut outlined {
+        props.outline = Some(crate::TextOutline {
+            width: 4.0,
+            color: UiColor::hex(0x15_191b),
+        });
+    }
+    tree.update(ElementId(2), outlined)
+        .expect("the text exists");
+    assert!(
+        !layout.update(&tree, &window, &mut fonts),
+        "an outline changes only the draw list"
+    );
+}

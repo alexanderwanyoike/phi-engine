@@ -2860,6 +2860,7 @@ dependencies = [
  "phi_ui",
  "serde",
  "serde_json",
+ "swash",
  "thiserror 2.0.21",
  "tracing",
 ]

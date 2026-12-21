@@ -48,6 +48,7 @@ fn the_contrast_report_checks_a_label_against_its_button() {
             content: "Resume".to_owned(),
             size: TextSize::Token(SizeToken::Body),
             color,
+            outline: None,
             emissive: 1.0,
         })
     };
