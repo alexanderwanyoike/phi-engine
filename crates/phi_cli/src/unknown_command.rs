@@ -28,3 +28,9 @@ pub fn unknown_name_line(kind: &str, name: &str, known: &[&str]) -> String {
         None => format!("unknown {kind} \"{name}\". Run phi --help to see the commands."),
     }
 }
+
+/// The one line for a flag that is not in `known`, the flags of its command, with the nearest
+/// flag as a hint.
+pub fn unknown_flag_line(flag: &str, known: &[&str]) -> String {
+    unknown_name_line("flag", flag, known)
+}

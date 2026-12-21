@@ -18,6 +18,7 @@ mod particle_rpc;
 mod rpc_args;
 mod rpc_params;
 mod rpc_request_error;
+mod run_flags;
 mod screenshot_size;
 mod templates;
 mod types_args;
@@ -34,6 +35,7 @@ use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
 use rpc_args::{rpc_command, split_project};
 use rpc_request_error::RpcRequestError;
+use run_flags::check_run_flags;
 use screenshot_size::parse_screenshot_size;
 use types_args::TypesArgs;
 use unknown_command::unknown_command_line;
@@ -88,6 +90,10 @@ fn handle_run(args: &[String]) {
         std::process::exit(1);
     };
 
+    if let Err(line) = check_run_flags(&args[1..]) {
+        eprintln!("{line}");
+        std::process::exit(1);
+    }
     let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
         eprintln!("{err}");
         std::process::exit(1);
