@@ -27,7 +27,7 @@ pub(crate) fn wav(bytes: &[u8]) -> Result<StaticSoundData, String> {
         }
     };
     let samples = samples.map_err(|cause| cause.to_string())?;
-    Ok(sound_data(&samples, spec.channels, spec.sample_rate))
+    Ok(sound_data(&samples, spec.channels, 1, spec.sample_rate))
 }
 
 pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
@@ -52,17 +52,31 @@ pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
             .saturating_mul(usize::from(channels));
         samples.truncate(end);
     }
-    Ok(sound_data(&samples, channels, sample_rate))
+    Ok(sound_data(
+        &samples,
+        channels,
+        ogg_front_right(channels),
+        sample_rate,
+    ))
 }
 
-fn sound_data(samples: &[f32], channels: u16, sample_rate: u32) -> StaticSoundData {
-    // kira mixes stereo frames. A mono file plays on both sides, and a file with more channels plays its first two.
+/// Vorbis I (section 4.3.9) puts the centre between left and right in files with 3, 5, 6, 7 or 8 channels.
+fn ogg_front_right(channels: u16) -> usize {
+    if matches!(channels, 3 | 5..=8) {
+        2
+    } else {
+        1
+    }
+}
+
+fn sound_data(samples: &[f32], channels: u16, right: usize, sample_rate: u32) -> StaticSoundData {
+    // kira mixes stereo frames. A mono file plays on both sides, and a file with more channels plays its front left and front right.
     let frames: Arc<[Frame]> = if channels == 1 {
         samples.iter().copied().map(Frame::from_mono).collect()
     } else {
         samples
             .chunks_exact(usize::from(channels))
-            .map(|frame| Frame::new(frame[0], frame[1]))
+            .map(|frame| Frame::new(frame[0], frame[right]))
             .collect()
     };
     StaticSoundData {
