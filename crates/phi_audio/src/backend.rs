@@ -267,6 +267,69 @@ mod tests {
         assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_stream_that_stops_at_a_decode_error_logs_its_path() {
+        use std::sync::{Arc, Mutex};
+        use std::time::Instant;
+
+        use tracing::field::{Field, Visit};
+        use tracing::{Event, Level, Subscriber};
+        use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+
+        struct Warnings(Arc<Mutex<Vec<String>>>);
+        struct PathField(Option<String>);
+        impl Visit for PathField {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "path" {
+                    self.0 = Some(format!("{value:?}"));
+                }
+            }
+        }
+        impl<S: Subscriber> Layer<S> for Warnings {
+            fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
+                if event.metadata().level() == &Level::WARN {
+                    let mut path = PathField(None);
+                    event.record(&mut path);
+                    self.0.lock().unwrap().extend(path.0);
+                }
+            }
+        }
+
+        let path = "assets/music/ends-early.ogg";
+        let sound = load(
+            path,
+            include_bytes!("../tests/fixtures/tone-ends-early.ogg").to_vec(),
+        );
+        let handle = AssetServer::new(MemoryReader::default())
+            .load::<Sound>(path)
+            .unwrap();
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(22050)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let id = SoundId::new(1);
+        let event = PlaySound {
+            id,
+            sound: handle,
+            volume: 1.0,
+            looped: false,
+        };
+        output.play_file(event, &sound, path).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while output.is_playing(id) {
+            assert!(Instant::now() < deadline, "the stream does not stop");
+            output.manager.as_mut().unwrap().backend_mut().frames(64);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+
+        let warnings = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
+        tracing::subscriber::with_default(subscriber, || output.prune_finished());
+        assert_eq!(*warnings.lock().unwrap(), [path]);
+    }
+
     #[test]
     fn a_stop_and_a_new_play_with_the_same_id_end_the_old_sound() {
         let path = "assets/sounds/tone.wav";
