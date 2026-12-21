@@ -147,7 +147,7 @@ const PICTURE: (u32, u32) = (SIZE_4K.0 / 2, SIZE_4K.1 / 2);
 /// One text of a layer to draw: its content, its font, its letter height in UI units and the
 /// top left corner of its box in pixels.
 struct LayerText {
-    content: &'static str,
+    content: String,
     font: Option<&'static str>,
     height: f32,
     corner: (f32, f32),
@@ -181,7 +181,7 @@ fn draw_texts(
         let mut buffer = fonts.text_buffer(
             &TextProps {
                 font: layer_text.font.map(FontPath::new),
-                content: layer_text.content.to_owned(),
+                content: layer_text.content.clone(),
                 size: TextSize::Height(layer_text.height),
                 color,
             },
@@ -305,7 +305,7 @@ fn a_title_at_the_largest_size_at_4k_and_text_scale_2_draws_each_glyph_with_the_
     // Exo 2 has wide capitals, and these two titles fill the atlas of WebGL2 at this size.
     for content in ["WORLD MAP", "@WMQ"] {
         let title = LayerText {
-            content,
+            content: content.to_owned(),
             font: Some(EXO_PATH),
             height: 160.0,
             corner: (0.0, 0.0),
@@ -346,7 +346,7 @@ fn ink_box(pixels: &[u8]) -> ([u32; 4], usize) {
 #[test]
 fn a_title_with_smaller_glyph_images_covers_the_same_pixels_as_with_glyph_images_at_its_size() {
     let title = || LayerText {
-        content: "WORLD MAP",
+        content: "WORLD MAP".to_owned(),
         font: Some(EXO_PATH),
         height: 160.0,
         corner: (300.0, 200.0),
@@ -368,5 +368,35 @@ fn a_title_with_smaller_glyph_images_covers_the_same_pixels_as_with_glyph_images
     assert!(
         difference < 0.05,
         "{reduced_ink} pixels have ink with smaller glyph images and {full_ink} at the size"
+    );
+}
+
+#[test]
+fn a_layer_whose_glyphs_fill_the_atlas_does_not_stop_the_next_layer_from_drawing() {
+    let full = LayerText {
+        content: ('!'..='~').chain('À'..='ſ').collect(),
+        font: Some(EXO_PATH),
+        height: 40.0,
+        corner: (0.0, 0.0),
+    };
+    let label = LayerText {
+        content: "Ready".to_owned(),
+        font: None,
+        height: 60.0,
+        corner: (0.0, 1400.0),
+    };
+    let (layers, pixels, prepared) =
+        draw_texts(webgl2_device(), &[full, label], viewport_4k_text_scale_2());
+    assert!(
+        prepared.is_err(),
+        "the first layer has more glyphs than the atlas holds"
+    );
+
+    let missing = glyphs_without_ink(&layers[1], &pixels);
+    assert_eq!(
+        missing,
+        0,
+        "{missing} of {} glyphs of the next layer have no ink",
+        layers[1].glyphs.len()
     );
 }
