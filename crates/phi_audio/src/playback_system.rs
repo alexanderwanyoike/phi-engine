@@ -61,7 +61,7 @@ fn play(world: &mut World, mixer: &mut AudioMixer, args: PlaySoundArgs) -> Resul
     if let Some(bus) = &args.bus {
         mixer.check_bus(bus)?;
     }
-    let Some((path, state)) = sound_path(world.get_resource::<AssetServer>(), args.sound) else {
+    let Some((path, state)) = known_sound(world.get_resource::<AssetServer>(), args.sound) else {
         return Ok(());
     };
     warn_late(&path, &state, world.resource_or_default::<SoundWarnings>());
@@ -77,7 +77,7 @@ fn play(world: &mut World, mixer: &mut AudioMixer, args: PlaySoundArgs) -> Resul
 }
 
 /// The path and the load state of a sound, or a warning for an unknown handle.
-fn sound_path(server: Option<&AssetServer>, sound: Handle<Sound>) -> Option<(String, LoadState)> {
+fn known_sound(server: Option<&AssetServer>, sound: Handle<Sound>) -> Option<(String, LoadState)> {
     let found = server
         .and_then(|server| Some((server.path(sound)?.to_string(), server.handle_state(sound)?)));
     if found.is_none() {
