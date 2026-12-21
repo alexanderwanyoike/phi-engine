@@ -208,7 +208,7 @@ Warnings show a local or inherited skeleton root scale other than 1, multiple sk
 
 ## Error Codes of the TCP Port
 
-These codes come from the port of `phi run --rpc`. The stdio MCP server keeps the connection open after an error.
+These codes come from the port of `phi run --rpc`. The stdio MCP server gives the same codes for a line that is not JSON or that has a key two times, and it keeps the connection open after an error.
 
 | Code | Meaning |
 | :--- | :--- |
