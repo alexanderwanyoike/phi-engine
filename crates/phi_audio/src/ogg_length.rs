@@ -40,6 +40,16 @@ mod tests {
     }
 
     #[test]
+    fn the_length_of_a_file_with_many_pages_comes_from_the_page_at_the_end() {
+        let music = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/web/fixtures/music/assets/sounds/cool-adventure.ogg"
+        ))
+        .unwrap();
+        assert_eq!(ogg_length(&music).unwrap(), 4_779_871);
+    }
+
+    #[test]
     fn bytes_with_no_ogg_page_at_the_end_are_an_error() {
         assert!(ogg_length(&wav_samples(1, &[0])).is_err());
         let mut cut = include_bytes!("../tests/fixtures/tone.ogg").to_vec();
