@@ -542,6 +542,26 @@ mod tests {
     }
 
     #[test]
+    fn a_game_with_no_buses_plays_on_the_master_track() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = crate::AudioMixer::new(&crate::AudioSettings::default());
+        mixer.set_volume(crate::Volume::new(0.5).unwrap());
+        let mut output = AudioOutput::started(capture(8000));
+        mixer.play(
+            SoundId::new(1),
+            sound,
+            None,
+            full(),
+            true,
+            crate::FadeSeconds::ZERO,
+        );
+        frame(&mut output, &mut mixer, &server, 1.0);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.25), "{frames:?}");
+    }
+
+    #[test]
     fn the_master_volume_applies_from_the_first_frame() {
         let path = "assets/sounds/tone.wav";
         let (server, sound) = sound_server(path, wav(16384));
