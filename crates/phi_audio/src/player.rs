@@ -31,6 +31,11 @@ pub(crate) fn start(
         }
         #[cfg(not(target_arch = "wasm32"))]
         SoundData::Stream { bytes, .. } => {
+            // kira starts the decoder thread before it checks the room of the track, and the
+            // thread of a refused stream does not stop.
+            if track.num_sounds() >= track.sound_capacity() {
+                return Err(PlaybackError::Stream(PlaySoundError::SoundLimitReached));
+            }
             let decoder =
                 OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
             let data = StreamingSoundData::from_decoder(decoder).volume(volume);
