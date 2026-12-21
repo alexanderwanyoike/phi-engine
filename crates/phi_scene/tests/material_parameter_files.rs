@@ -147,3 +147,15 @@ fn a_material_file_refuses_a_key_two_times_with_its_json_path() {
         "{error}"
     );
 }
+
+#[test]
+fn a_material_file_refuses_text_after_the_material() {
+    let text = format!("{{\"kind\": \"mesh\", \"shader\": \"{SHADER}\"}} x");
+    let error = material_kind_of(text.as_bytes(), &AssetPath::new(MATERIAL).unwrap())
+        .expect_err("text after the material is an error")
+        .to_string();
+    assert!(
+        error.contains(MATERIAL) && error.contains("trailing characters"),
+        "{error}"
+    );
+}
