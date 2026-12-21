@@ -181,16 +181,26 @@ fn a_text_with_an_unknown_font_uses_the_engine_font_and_logs_one_error_for_the_p
 const EXO_2: &[u8] = include_bytes!("../../tests/fonts/Exo2-Variable.ttf");
 const EXO_PATH: &str = "fonts/Exo2-Regular.ttf";
 
+/// Bangers (SIL OFL 1.1), a display face with wide glyphs. Its OS/2 cap height is 721 units in an
+/// em of 1000.
+const BANGERS: &[u8] = include_bytes!("../../tests/fonts/Bangers-Regular.ttf");
+const BANGERS_PATH: &str = "fonts/Bangers-Regular.ttf";
+
 #[test]
-fn exo_2_and_the_engine_font_have_18_pixel_capitals_at_1080p() {
-    let mut fonts = UiFonts::with_fonts([(EXO_PATH, EXO_2)]).expect("Exo 2 loads");
-    let exo = shaped_text(&mut fonts, "Night", Some(EXO_PATH), UiViewport::default());
-    let exo_id = face_id(&mut fonts, "Exo 2");
-    assert!(glyph_faces(&exo).iter().all(|&face| face == exo_id));
-    let capitals = exo.metrics().font_size * 0.69;
+fn bangers_and_the_engine_font_have_18_pixel_capitals_at_1080p() {
+    let mut fonts = UiFonts::with_fonts([(BANGERS_PATH, BANGERS)]).expect("Bangers loads");
+    let bangers = shaped_text(
+        &mut fonts,
+        "Night",
+        Some(BANGERS_PATH),
+        UiViewport::default(),
+    );
+    let bangers_id = face_id(&mut fonts, "Bangers");
+    assert!(glyph_faces(&bangers).iter().all(|&face| face == bangers_id));
+    let capitals = bangers.metrics().font_size * 0.721;
     assert!(
         (capitals - 18.0).abs() < 0.01,
-        "Exo 2 capitals are {capitals} px"
+        "Bangers capitals are {capitals} px"
     );
 
     let engine = shaped_text(&mut fonts, "Night", None, UiViewport::default());
