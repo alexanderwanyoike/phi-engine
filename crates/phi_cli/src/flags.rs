@@ -113,6 +113,10 @@ impl Flags {
             let Word::Flag(flag) = word else {
                 continue;
             };
+            // phi gives no arguments to another program, so `--` can only be a mistake.
+            if flag == "--" {
+                return Err("phi takes no \"--\" separator.".to_owned());
+            }
             if self.values.contains(&flag) {
                 if rest.value() == Some("") {
                     return Err(format!("flag \"{flag}\" needs a value."));
