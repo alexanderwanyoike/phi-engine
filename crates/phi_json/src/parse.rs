@@ -13,6 +13,21 @@ pub struct JsonError {
     source: serde_json::Error,
 }
 
+impl JsonError {
+    /// The JSON path of the field of the error, such as `params.name`, or an empty text when the
+    /// error has no known field.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The kind of the error: syntax, data or the end of the text.
+    #[must_use]
+    pub fn classify(&self) -> serde_json::error::Category {
+        self.source.classify()
+    }
+}
+
 /// Reads one JSON file of the project, such as a scene, a prefab or an effect, or one JSON
 /// message. It refuses a key
 /// that an object has two times, and an error gives the JSON path of the field and the line.
