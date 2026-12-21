@@ -237,6 +237,8 @@ pub struct ProjectManifest {
     pub graphics: GraphicsSettings,
     #[serde(default)]
     pub physics: PhysicsSettings,
+    #[serde(default)]
+    pub audio: phi_audio::AudioSettings,
 }
 
 /// The manifest, scenes, prefabs, fonts and script source of a project in memory.
