@@ -153,6 +153,8 @@ mod tests {
     use phi_core::App;
 
     use super::*;
+    use crate::capture_backend::{capture, CaptureBackend};
+    use crate::test_files::wav;
     use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
 
     #[test]
@@ -214,5 +216,52 @@ mod tests {
         assert!(output.is_playing(repeated));
         assert!(!output.is_playing(once));
         assert!(!output.is_playing(cancelled));
+    }
+
+    #[test]
+    fn a_stop_and_a_new_play_with_the_same_id_end_the_old_sound() {
+        let path = "assets/sounds/tone.wav";
+        let reader = MemoryReader::default();
+        reader.insert(path, wav(16384)).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let handle = server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        let sound = server.assets::<Sound>().get(handle).unwrap().clone();
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(8000)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let id = SoundId::new(1);
+        let play = |volume| PlaySound {
+            id,
+            sound: handle,
+            volume,
+            looped: true,
+        };
+        let frames = |output: &mut AudioOutput<CaptureBackend>, count| {
+            output.manager.as_mut().unwrap().backend_mut().frames(count)
+        };
+
+        output.play_file(play(1.0), &sound).unwrap();
+        assert!(frames(&mut output, 16).iter().all(|frame| frame.0 > 0.49));
+        output.play_file(play(0.5), &sound).unwrap();
+        // The old sound fades out over the 80 frames of the 10 ms stop tween.
+        frames(&mut output, 80);
+        assert!(frames(&mut output, 16)
+            .iter()
+            .all(|frame| (frame.0 - 0.25).abs() < 1e-6));
+
+        output.stop(id);
+        frames(&mut output, 80);
+        assert!(frames(&mut output, 16)
+            .iter()
+            .all(|&frame| frame == (0.0, 0.0)));
+        assert!(!output.is_playing(id));
     }
 }
