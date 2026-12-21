@@ -314,7 +314,7 @@ impl<B: Backend> AudioOutput<B> {
         for change in &changes {
             let volume = Decibels(change.decibels);
             match &change.target {
-                Target::Main => tracks.master.set_volume(volume, tween),
+                Target::Master => tracks.master.set_volume(volume, tween),
                 Target::Bus(name) => {
                     if let Some(track) = tracks.buses.get_mut(name) {
                         track.set_volume(volume, tween);

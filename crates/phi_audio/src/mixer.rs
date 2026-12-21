@@ -184,7 +184,7 @@ impl AudioMixer {
             .iter()
             .filter(|(_, sound)| sound.state != SoundState::Waiting)
             .map(|(&id, sound)| (Target::Sound(id), sound.level.value()));
-        std::iter::once((Target::Main, self.volume))
+        std::iter::once((Target::Master, self.volume))
             .chain(buses)
             .chain(sounds)
     }

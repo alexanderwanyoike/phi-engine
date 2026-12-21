@@ -5,7 +5,7 @@ use crate::{BusName, SoundId};
 /// A kira track or sound whose volume the output sets.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Target {
-    Main,
+    Master,
     Bus(BusName),
     Sound(SoundId),
 }
@@ -99,7 +99,7 @@ mod tests {
         let mixer = mixer();
         let changes = SentVolumes::default().changes(mixer.output_targets());
         assert_eq!(changes.len(), 2, "{changes:?}");
-        assert_change(&changes[0], &Target::Main, 0.0);
+        assert_change(&changes[0], &Target::Master, 0.0);
         assert_change(&changes[1], &Target::Bus(music()), 0.0);
     }
 
@@ -126,7 +126,7 @@ mod tests {
 
         let changes = sent.changes(mixer.output_targets());
         assert_eq!(changes.len(), 2, "{changes:?}");
-        assert_change(&changes[0], &Target::Main, -60.0);
+        assert_change(&changes[0], &Target::Master, -60.0);
         assert_change(&changes[1], &Target::Bus(music()), -60.0);
     }
 
