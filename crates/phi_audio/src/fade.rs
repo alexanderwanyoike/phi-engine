@@ -1,5 +1,9 @@
 use std::f64::consts::FRAC_PI_2;
 
+/// An `f32` frame time can round down (1/50 s does), so the sum of a whole number of frames can
+/// be just below the time of a fade or a file.
+pub(crate) const CLOCK_TOLERANCE: f64 = 1e-6;
+
 /// A change of volume over a time on the frame clock.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Fade {
@@ -20,9 +24,7 @@ impl Fade {
         }
     }
 
-    /// The equal power curve, in the power form of the Firewheel `EqualPower3dB` curve. A fade
-    /// out from a volume and a fade in to the same volume over the same time keep the sum of
-    /// their powers constant, so a crossfade has no dip in the middle.
+    /// The equal power curve, in the power form of the Firewheel `EqualPower3dB` curve.
     pub(crate) fn value(&self) -> f32 {
         let progress = (self.elapsed / self.seconds).clamp(0.0, 1.0);
         let share = (FRAC_PI_2 * progress).sin().powi(2);
@@ -36,6 +38,6 @@ impl Fade {
     }
 
     pub(crate) fn is_done(&self) -> bool {
-        self.elapsed >= self.seconds
+        self.elapsed + CLOCK_TOLERANCE >= self.seconds
     }
 }

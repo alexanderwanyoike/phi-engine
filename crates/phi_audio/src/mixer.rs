@@ -94,8 +94,8 @@ impl AudioMixer {
         true
     }
 
-    /// A stop of a sound that waits, or a stop with no fade, ends the sound at once. A stop
-    /// fade keeps going when a second stop comes.
+    /// A stop of a sound that waits, or a stop with no fade, ends the sound at once, also during
+    /// a stop fade. A second stop with a fade does not change a stop fade.
     pub(crate) fn stop(&mut self, id: SoundId, fade: FadeSeconds) {
         let Some(sound) = self.sounds.get_mut(&id) else {
             return;
@@ -152,10 +152,11 @@ impl AudioMixer {
         expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
     )]
     pub(crate) fn set_bus_muted(&mut self, bus: &BusName, muted: bool) -> bool {
-        self.buses
-            .get_mut(bus)
-            .map(|bus| bus.muted = muted)
-            .is_some()
+        let Some(bus) = self.buses.get_mut(bus) else {
+            return false;
+        };
+        bus.muted = muted;
+        true
     }
 
     /// Advances one frame: the fades (also of the sounds that wait), the starts, the end of
@@ -282,6 +283,30 @@ mod tests {
         assert_eq!(mixer.sound_state(id), Some(SoundState::Playing));
         step(&mut mixer, 1);
         assert_eq!(mixer.sound_state(id), None);
+    }
+
+    #[test]
+    fn a_two_second_sound_ends_on_frame_100_at_50_frames_a_second() {
+        const FRAME_50: f32 = 1.0 / 50.0;
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let one_shot = SoundId::new(1);
+        let stopped = SoundId::new(2);
+        mixer.play(
+            one_shot,
+            sound(),
+            None,
+            volume(1.0),
+            false,
+            FadeSeconds::ZERO,
+        );
+        mixer.play(stopped, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        mixer.update(0.0, true, |_| SoundFile::Ready { seconds: 2.0 });
+        mixer.stop(stopped, seconds(2.0));
+        for _ in 0..100 {
+            mixer.update(FRAME_50, true, |_| SoundFile::Ready { seconds: 2.0 });
+        }
+        assert_eq!(mixer.sound_state(one_shot), None);
+        assert_eq!(mixer.sound_state(stopped), None);
     }
 
     #[test]

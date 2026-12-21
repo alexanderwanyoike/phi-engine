@@ -34,3 +34,40 @@ fn sound_file(server: Option<&AssetServer>, sound: Handle<Sound>) -> SoundFile {
         Some(LoadState::Failed(_)) | None => SoundFile::Failed,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::FRAC_1_SQRT_2;
+
+    use phi_core::PauseReason;
+
+    use super::*;
+    use crate::{AudioSettings, BusName, FadeSeconds, Volume};
+
+    #[test]
+    fn a_bus_fade_runs_while_the_game_is_paused() {
+        let music = BusName::new("music").unwrap();
+        let settings: AudioSettings = toml::from_str("[buses]\nmusic = { volume = 0.0 }").unwrap();
+        let mut mixer = AudioMixer::new(&settings);
+        mixer.set_bus_volume(
+            &music,
+            Volume::new(1.0).unwrap(),
+            FadeSeconds::new(1.0).unwrap(),
+        );
+        let mut world = World::new();
+        world.insert_resource(mixer);
+        let time = world.resource_or_default::<Time>();
+        time.delta = 1.0 / 60.0;
+        time.paused = Some(PauseReason::Game);
+
+        for _ in 0..30 {
+            update_mixer(&mut world);
+        }
+        let volume = world
+            .get_resource::<AudioMixer>()
+            .unwrap()
+            .bus_volume(&music)
+            .unwrap();
+        assert!((volume - FRAC_1_SQRT_2).abs() < 1e-4, "{volume}");
+    }
+}
