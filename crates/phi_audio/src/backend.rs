@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use kira::backend::Backend;
 use kira::sound::static_sound::StaticSoundHandle;
 use kira::sound::PlaybackState;
 use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
@@ -7,8 +8,9 @@ use thiserror::Error;
 
 use crate::{PlaySound, Sound, SoundId};
 
-pub struct AudioOutput {
-    manager: Option<AudioManager<DefaultBackend>>,
+/// Tests give the output a kira backend that renders frames on request.
+pub struct AudioOutput<B: Backend = DefaultBackend> {
+    manager: Option<AudioManager<B>>,
     playing: BTreeMap<SoundId, Playing>,
     start: OutputStart,
 }
@@ -84,7 +86,9 @@ impl AudioOutput {
         }
         self.is_available()
     }
+}
 
+impl<B: Backend> AudioOutput<B> {
     pub(crate) fn is_started(&self) -> bool {
         matches!(self.start, OutputStart::Started)
     }
