@@ -473,13 +473,13 @@ mod tests {
         mixer: &mut crate::AudioMixer,
         server: &AssetServer,
         seconds: f64,
-    ) {
+    ) -> Synced {
         let started = output.is_started();
         mixer.update(FRAME, started, |_| crate::sound_file::SoundFile::Ready {
             seconds,
         });
         let events = mixer.take_events();
-        output.sync_output(&events, mixer, server, FRAME);
+        output.sync_output(&events, mixer, server, FRAME)
     }
 
     fn render(output: &mut AudioOutput<CaptureBackend>, count: usize) -> Vec<(f32, f32)> {
@@ -569,6 +569,51 @@ mod tests {
     }
 
     #[test]
+    fn a_sound_gets_no_volume_change_in_the_frame_of_its_start() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(0.5);
+        let mut output = AudioOutput::started(capture(8000));
+        frame(&mut output, &mut mixer, &server, 1.0);
+        let volume = crate::Volume::new(0.8).unwrap();
+        mixer.play(
+            SoundId::new(1),
+            sound,
+            music(),
+            volume,
+            true,
+            crate::FadeSeconds::ZERO,
+        );
+        let synced = frame(&mut output, &mut mixer, &server, 1.0);
+        assert_eq!(synced.played, [sound]);
+        assert_eq!(synced.changes, []);
+    }
+
+    #[test]
+    fn the_first_sync_after_the_press_sends_no_change() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(0.5);
+        mixer.set_volume(crate::Volume::new(0.5).unwrap());
+        let mut output = AudioOutput::<CaptureBackend>::waiting_for_gesture(false);
+        mixer.play(
+            SoundId::new(1),
+            sound,
+            music(),
+            full(),
+            true,
+            crate::FadeSeconds::ZERO,
+        );
+        frame(&mut output, &mut mixer, &server, 1.0);
+
+        output.manager = Some(capture(8000));
+        output.start = OutputStart::Started;
+        let synced = frame(&mut output, &mut mixer, &server, 1.0);
+        assert_eq!(synced.played, [sound]);
+        assert_eq!(synced.changes, []);
+    }
+
+    #[test]
     fn a_stop_in_the_mixer_stops_the_sound() {
         let path = "assets/sounds/tone.wav";
         let (server, sound) = sound_server(path, wav(16384));
@@ -648,9 +693,13 @@ mod tests {
                 crate::FadeSeconds::ZERO,
             );
         }
-        let warnings = warning_paths(|| frame(&mut output, &mut mixer, &server, 1.0));
+        let mut synced = None;
+        let warnings =
+            warning_paths(|| synced = Some(frame(&mut output, &mut mixer, &server, 1.0)));
         assert_eq!(warnings, [path]);
         assert!(mixer.is_active(SoundId::new(count)));
+        // A play that kira refuses does not count in AudioStats.
+        assert_eq!(synced.unwrap().played.len(), SOUND_CAPACITY);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
