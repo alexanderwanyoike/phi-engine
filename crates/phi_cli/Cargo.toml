@@ -18,6 +18,7 @@ prebuilt-web-engine = []
 [dependencies]
 flate2.workspace = true
 phi_engine.workspace = true
+phi_json.workspace = true
 phi_mcp.workspace = true
 phi_rpc.workspace = true
 # preserve_order keeps the key order of a template package.json in the new project.
