@@ -71,5 +71,8 @@ declare module "phi-engine/game" {
     fonts:
       | "fonts/Bangers-Regular.ttf"
       | "fonts/Exo2-Regular.ttf";
+    audioBuses:
+      | "effects"
+      | "music";
   }
 }

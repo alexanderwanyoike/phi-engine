@@ -1,6 +1,9 @@
 //! Sound file playback plugin with headless fallback.
 
+mod audio_settings;
 mod backend;
+mod bus_name;
+mod bus_settings;
 #[cfg(test)]
 mod capture_backend;
 mod decode;
@@ -13,11 +16,16 @@ mod sound;
 mod sound_handle;
 #[cfg(test)]
 mod test_files;
+mod volume;
 
+pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
+pub use bus_name::{BusName, BusNameError};
+pub use bus_settings::BusSettings;
 pub use events::{PlaySound, SoundId, SoundIds, StopSound};
 pub use playback_system::is_sound_active;
 pub use sound::{Sound, SoundFormat};
+pub use volume::{Volume, VolumeError};
 
 use phi_core::{App, Plugin, Stage};
 use serde::{Deserialize, Serialize};

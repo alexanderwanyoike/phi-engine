@@ -18,7 +18,7 @@ use std::collections::{HashMap, HashSet};
 use phi_core::{Name, Vec2, Vec3};
 use phi_engine::LoadedProject;
 use phi_input::{GamepadAxis, GamepadButton, InputState, KeyCode};
-use phi_scene::Camera3D;
+use phi_scene::{Camera3D, NotShadowCaster};
 
 use game::{Device, Game, FRAME, LAMPS, SCENE_CHANGE};
 use project::{project_dir, set_property};
@@ -122,6 +122,55 @@ fn a_lamp_becomes_dim_and_then_goes_out() {
 
     game.run(40.0);
     assert_eq!(game.brightness("Lamp2"), 0.0);
+}
+
+/// The tray and the post are just below the shadowed light of the lamp, so as casters they
+/// would put a wide dark disc on the ground under a lit lamp.
+#[test]
+fn the_tray_and_the_post_of_each_lamp_cast_no_shadow() {
+    let game = Game::start_without_glooms();
+    for lamp in LAMPS {
+        let number = lamp.trim_start_matches("Lamp");
+        for part in ["LampTray", "LampPost"] {
+            let name = format!("{part}{number}");
+            let entity = game.entity(&name);
+            assert!(
+                game.app
+                    .world
+                    .get_component::<NotShadowCaster>(entity)
+                    .is_some(),
+                "{name} casts a shadow"
+            );
+        }
+    }
+}
+
+/// The light of the hearth is 0.5 m above its rim, so as casters the base, the rim and the
+/// coals would put a dark band on the ground around the hearth.
+#[test]
+fn the_base_the_rim_and_the_coals_of_the_hearth_cast_no_shadow() {
+    let game = Game::start_without_glooms();
+    for name in ["HearthBase", "HearthRim", "Coals"] {
+        assert!(!casts_shadow(&game, name), "{name} casts a shadow");
+    }
+}
+
+/// The logs and the flame are just below or around the light of the hearth, so as casters they
+/// would put dark spokes on the paving.
+#[test]
+fn the_logs_and_the_flame_of_the_hearth_cast_no_shadow() {
+    let game = Game::start_without_glooms();
+    for name in ["Log1", "Log2", "Log3", "FlameCore"] {
+        assert!(!casts_shadow(&game, name), "{name} casts a shadow");
+    }
+}
+
+fn casts_shadow(game: &Game, name: &str) -> bool {
+    let entity = game.entity(name);
+    game.app
+        .world
+        .get_component::<NotShadowCaster>(entity)
+        .is_none()
 }
 
 #[test]
