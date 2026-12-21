@@ -48,6 +48,7 @@ function checkedRange(range: Range): Range {
 const OptionFields = Object.keys({
   background: true,
   color: true,
+  font: true,
   min: true,
   max: true,
   step: true,

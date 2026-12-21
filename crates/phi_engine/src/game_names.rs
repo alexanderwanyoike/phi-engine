@@ -42,6 +42,8 @@ pub struct GameNames {
     materials: BTreeMap<String, String>,
     /// The `.ktx2` sky light cube files.
     cube_maps: BTreeSet<String>,
+    /// The font files of `[ui] fonts`.
+    fonts: BTreeSet<String>,
 }
 
 impl GameNames {
@@ -106,6 +108,7 @@ impl GameNames {
             emitters: BTreeMap::new(),
             materials: BTreeMap::new(),
             cube_maps: BTreeSet::new(),
+            fonts: manifest.ui.fonts.iter().cloned().collect(),
         };
         for path in assets {
             let Ok(asset) = AssetPath::new(&path) else {
@@ -204,6 +207,7 @@ impl GameNames {
             .map(|(material, kind)| (material, std::iter::once(kind)));
         push_name_map(&mut text, "materials", materials);
         push_name_union(&mut text, "cubeMaps", &self.cube_maps);
+        push_name_union(&mut text, "fonts", &self.fonts);
         text.push_str(FOOTER);
         text
     }
@@ -531,6 +535,25 @@ mod tests {
     }
 
     #[test]
+    fn game_names_list_the_fonts_of_phi_toml_sorted_after_the_cube_maps() {
+        let manifest = concat!(
+            "[project]\nname = 'Game'\n",
+            "[ui]\nfonts = ['fonts/Exo2-Regular.ttf', 'fonts/Bangers-Regular.ttf']\n",
+        );
+        let first = names(manifest, &[]);
+        assert!(
+            first.contains(concat!(
+                "    cubeMaps: never;\n",
+                "    fonts:\n",
+                "      | \"fonts/Bangers-Regular.ttf\"\n",
+                "      | \"fonts/Exo2-Regular.ttf\";\n",
+            )),
+            "{first}"
+        );
+        assert_eq!(names(manifest, &[]), first);
+    }
+
+    #[test]
     fn a_project_with_no_materials_has_an_empty_material_map() {
         let text = file_names(&[]).unwrap();
         assert!(
@@ -660,6 +683,7 @@ declare module "phi-engine/game" {
     emitters: Record<never, never>;
     materials: Record<never, never>;
     cubeMaps: never;
+    fonts: never;
   }
 }
 "#

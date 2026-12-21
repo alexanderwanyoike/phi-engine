@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use phi_asset::AssetServer;
 use phi_core::World;
 use phi_scene::{RenderTextures, TextureFileLink};
-use phi_ui::{Element, ElementFileProps, ElementId, ElementProps, UiTree, UiTreeError};
+use phi_ui::{Element, ElementFileProps, ElementId, ElementProps, UiFonts, UiTree, UiTreeError};
 use serde_json::{json, Map, Value};
 
 use crate::ui_command_error::UiCommandError;
@@ -118,6 +118,16 @@ fn resolve_props(
     props
         .check()
         .map_err(|reason| UiTreeError::InvalidProps { id, reason })?;
+    if let Some(path) = props.font() {
+        world
+            .resource_or_default::<UiFonts>()
+            .check(path)
+            .map_err(|source| UiCommandError::UnknownFont {
+                id,
+                kind: props.kind(),
+                source,
+            })?;
+    }
     props
         .try_map_source(|source| source.load(world))
         .map_err(|source| UiCommandError::Image {
