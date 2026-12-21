@@ -202,7 +202,7 @@ mod tests {
 
     use super::*;
     use crate::capture_backend::{capture, CaptureBackend};
-    use crate::test_files::{load, wav};
+    use crate::test_files::{load, wav, wav_samples};
     use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
 
     #[test]
@@ -295,6 +295,163 @@ mod tests {
         assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
     }
 
+    const FRAME: f32 = 1.0 / 60.0;
+
+    /// A server with the sound at `path` loaded.
+    fn sound_server(path: &str, bytes: Vec<u8>) -> (AssetServer, phi_asset::Handle<Sound>) {
+        let reader = MemoryReader::default();
+        reader.insert(path, bytes).unwrap();
+        let mut server = AssetServer::new(reader);
+        server.add_loader(crate::sound::SoundLoader);
+        let handle = server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        (server, handle)
+    }
+
+    fn music_mixer(volume: f32) -> crate::AudioMixer {
+        let settings: crate::AudioSettings =
+            toml::from_str(&format!("[buses]\nmusic = {{ volume = {volume} }}")).unwrap();
+        crate::AudioMixer::new(&settings)
+    }
+
+    fn music() -> Option<crate::BusName> {
+        Some(crate::BusName::new("music").unwrap())
+    }
+
+    fn full() -> crate::Volume {
+        crate::Volume::FULL
+    }
+
+    /// One frame of the mixer and of the output, with the file at the given length.
+    fn frame(
+        output: &mut AudioOutput<CaptureBackend>,
+        mixer: &mut crate::AudioMixer,
+        server: &AssetServer,
+        seconds: f64,
+    ) {
+        let started = output.is_started();
+        mixer.update(FRAME, started, |_| crate::sound_file::SoundFile::Ready {
+            seconds,
+        });
+        let events = mixer.take_events();
+        output.sync_output(&events, mixer, server, FRAME);
+    }
+
+    fn render(output: &mut AudioOutput<CaptureBackend>, count: usize) -> Vec<(f32, f32)> {
+        output.manager.as_mut().unwrap().backend_mut().frames(count)
+    }
+
+    fn all_near(frames: &[(f32, f32)], value: f32) -> bool {
+        frames
+            .iter()
+            .all(|&(left, right)| (left - value).abs() < 1e-4 && left == right)
+    }
+
+    #[test]
+    fn a_sound_plays_on_the_track_of_its_bus_and_follows_the_bus_volume() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(0.5);
+        let mut output = AudioOutput::started(capture(8000));
+        let id = SoundId::new(1);
+        mixer.play(id, sound, music(), full(), true, crate::FadeSeconds::ZERO);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.25), "{frames:?}");
+
+        mixer.set_bus_volume(
+            &music().unwrap(),
+            crate::Volume::new(1.0).unwrap(),
+            crate::FadeSeconds::ZERO,
+        );
+        frame(&mut output, &mut mixer, &server, 1.0);
+        // The change goes to kira with a tween of one frame, 134 frames at 8 kHz.
+        render(&mut output, 140);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.5), "{frames:?}");
+    }
+
+    #[test]
+    fn the_master_volume_is_on_the_main_track() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        mixer.set_volume(crate::Volume::new(0.5).unwrap());
+        let mut output = AudioOutput::started(capture(8000));
+        mixer.play(
+            SoundId::new(1),
+            sound,
+            None,
+            full(),
+            true,
+            crate::FadeSeconds::ZERO,
+        );
+        frame(&mut output, &mut mixer, &server, 1.0);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.25), "{frames:?}");
+    }
+
+    #[test]
+    fn the_end_of_a_one_shot_on_the_frame_clock_does_not_cut_its_sound() {
+        let path = "assets/sounds/long.wav";
+        let (server, sound) = sound_server(path, wav_samples(1, &[16384; 8000]));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::started(capture(8000));
+        let id = SoundId::new(1);
+        mixer.play(id, sound, None, full(), false, crate::FadeSeconds::ZERO);
+        // The mixer gets a short length, so it ends the one-shot before kira does.
+        frame(&mut output, &mut mixer, &server, 0.02);
+        frame(&mut output, &mut mixer, &server, 0.02);
+        assert!(!mixer.is_active(id));
+        render(&mut output, 100);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.5), "{frames:?}");
+    }
+
+    #[test]
+    fn a_stop_in_the_mixer_stops_the_sound() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::started(capture(8000));
+        let id = SoundId::new(1);
+        mixer.play(id, sound, None, full(), true, crate::FadeSeconds::ZERO);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        mixer.stop(id, crate::FadeSeconds::ZERO);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        // The stop fades out over the 80 frames of the 10 ms kira tween.
+        render(&mut output, 80);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.0), "{frames:?}");
+        assert!(!output.is_playing(id));
+    }
+
+    #[test]
+    fn the_start_of_the_output_uses_the_current_volumes_and_plays_the_waiting_loops() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::<CaptureBackend>::waiting_for_gesture(false);
+        let id = SoundId::new(1);
+        mixer.play(id, sound, music(), full(), true, crate::FadeSeconds::ZERO);
+        mixer.set_bus_volume(
+            &music().unwrap(),
+            crate::Volume::new(0.5).unwrap(),
+            crate::FadeSeconds::ZERO,
+        );
+        frame(&mut output, &mut mixer, &server, 1.0);
+        assert_eq!(mixer.sound_state(id), Some(crate::SoundState::Waiting));
+
+        output.manager = Some(capture(8000));
+        output.start = OutputStart::Started;
+        frame(&mut output, &mut mixer, &server, 1.0);
+        // No ramp from the kira default of 0 dB: the first frames are at the bus volume.
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.25), "{frames:?}");
+    }
+
     /// The `path` fields of the warnings that `run` logs.
     #[cfg(not(target_arch = "wasm32"))]
     fn warning_paths(run: impl FnOnce()) -> Vec<String> {
@@ -360,6 +517,29 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         (output, id)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_kira_error_logs_one_warning_for_each_path_and_the_mixer_keeps_the_sound() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::started(capture(8000));
+        let count = SOUND_CAPACITY as u64 + 2;
+        for id in 1..=count {
+            mixer.play(
+                SoundId::new(id),
+                sound,
+                None,
+                full(),
+                true,
+                crate::FadeSeconds::ZERO,
+            );
+        }
+        let warnings = warning_paths(|| frame(&mut output, &mut mixer, &server, 1.0));
+        assert_eq!(warnings, [path]);
+        assert!(mixer.is_active(SoundId::new(count)));
     }
 
     #[cfg(not(target_arch = "wasm32"))]
