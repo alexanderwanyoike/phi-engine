@@ -612,3 +612,42 @@ fn full_standard_and_basic_draw_the_same_outline() {
         }
     }
 }
+
+/// A bloom layer draws into the scene with the text of its own draw site, so its outline needs
+/// the outline masks of that site.
+#[test]
+fn an_outlined_letter_in_a_bloom_layer_on_full_has_outline_coloured_pixels_around_it() {
+    let size = (320, 180);
+    let mut app = outlined_app(
+        size.0,
+        size.1,
+        Some(TextOutline {
+            width: 4.0,
+            color: RED,
+        }),
+    );
+    let tree = app.world.get_resource_mut::<UiTree>().expect("the tree");
+    let layer = ElementProps::Layer(LayerProps {
+        bloom: true,
+        ..LayerProps::default()
+    });
+    tree.update(ElementId(1), layer).expect("the layer exists");
+    app.tick(1.0 / 60.0);
+    let bloom_layers = with_current_frame(&mut app.world, |frame, _| {
+        frame
+            .ui
+            .draw_list
+            .layers
+            .iter()
+            .filter(|layer| layer.bloom)
+            .count()
+    });
+    assert_eq!(bloom_layers, 1, "the text is in a bloom layer");
+
+    let picture = render_at(&mut app, size, RenderLevel::Full);
+    let red = picture.pixels.chunks(4).filter(|p| is_red(p)).count();
+    assert!(
+        red > 400,
+        "the outline is a ring around each letter, got {red} red pixels"
+    );
+}
