@@ -295,6 +295,7 @@ mod tests {
     }
 
     /// The `path` fields of the warnings that `run` logs.
+    #[cfg(not(target_arch = "wasm32"))]
     fn warning_paths(run: impl FnOnce()) -> Vec<String> {
         use std::sync::{Arc, Mutex};
 
