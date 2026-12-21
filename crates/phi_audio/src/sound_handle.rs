@@ -2,7 +2,7 @@ use kira::sound::static_sound::StaticSoundHandle;
 #[cfg(not(target_arch = "wasm32"))]
 use kira::sound::streaming::StreamingSoundHandle;
 use kira::sound::PlaybackState;
-use kira::Tween;
+use kira::{Decibels, Tween};
 
 use crate::ogg_decoder::OggStreamError;
 
@@ -27,6 +27,14 @@ impl SoundHandle {
             Self::Static(handle) => handle.stop(tween),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stream(handle) => handle.stop(tween),
+        }
+    }
+
+    pub(crate) fn set_volume(&mut self, volume: Decibels, tween: Tween) {
+        match self {
+            Self::Static(handle) => handle.set_volume(volume, tween),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Stream(handle) => handle.set_volume(volume, tween),
         }
     }
 

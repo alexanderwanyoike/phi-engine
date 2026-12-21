@@ -63,6 +63,10 @@ impl AudioMixer {
         self.sounds.get(&id).map(|sound| sound.state)
     }
 
+    pub(crate) fn sound(&self, id: SoundId) -> Option<&MixerSound> {
+        self.sounds.get(&id)
+    }
+
     /// True while the sound waits, plays or stops with a fade.
     pub fn is_active(&self, id: SoundId) -> bool {
         self.sounds.contains_key(&id)

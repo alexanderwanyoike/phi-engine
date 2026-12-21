@@ -1,20 +1,29 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 use kira::backend::Backend;
 use kira::sound::PlaybackState;
-use kira::track::MainTrackBuilder;
-use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
+use kira::track::{MainTrackBuilder, TrackBuilder, TrackHandle};
+use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, PlaySoundError, Tween};
+use phi_asset::{AssetServer, Handle};
 use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ogg_decoder::OggStreamError;
+use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_handle::SoundHandle;
-use crate::{PlaySound, Sound, SoundId};
+use crate::volume_change::{decibels, SentVolumes, Target};
+use crate::{AudioMixer, BusName, Sound, SoundId};
 
 /// Tests give the output a kira backend that renders frames on request.
 pub struct AudioOutput<B: Backend = DefaultBackend> {
     manager: Option<AudioManager<B>>,
+    /// The kira track of each bus, made at the first sync after the manager starts.
+    tracks: Option<BTreeMap<BusName, TrackHandle>>,
     playing: BTreeMap<SoundId, Playing>,
+    sent: SentVolumes,
+    /// The paths that have a warning for a kira error.
+    warned: BTreeSet<String>,
     start: OutputStart,
 }
 
@@ -58,8 +67,6 @@ impl Playing {
 
 #[derive(Debug, Error)]
 pub(crate) enum PlaybackError {
-    #[error("sound volume must be finite and nonnegative, got {0}")]
-    InvalidVolume(f32),
     #[error(transparent)]
     Play(#[from] PlaySoundError<()>),
     #[cfg(not(target_arch = "wasm32"))]
@@ -78,19 +85,8 @@ impl AudioOutput {
         if cfg!(target_arch = "wasm32") && !headless {
             Self::waiting_for_gesture(false)
         } else {
-            Self {
-                manager: if headless { None } else { open_manager() },
-                playing: BTreeMap::new(),
-                start: OutputStart::Started,
-            }
-        }
-    }
-
-    fn waiting_for_gesture(headless: bool) -> Self {
-        Self {
-            manager: None,
-            playing: BTreeMap::new(),
-            start: OutputStart::WaitingForGesture { headless },
+            let manager = if headless { None } else { open_manager() };
+            Self::new(manager, OutputStart::Started)
         }
     }
 
@@ -107,6 +103,26 @@ impl AudioOutput {
 }
 
 impl<B: Backend> AudioOutput<B> {
+    fn new(manager: Option<AudioManager<B>>, start: OutputStart) -> Self {
+        Self {
+            manager,
+            tracks: None,
+            playing: BTreeMap::new(),
+            sent: SentVolumes::default(),
+            warned: BTreeSet::new(),
+            start,
+        }
+    }
+
+    fn waiting_for_gesture(headless: bool) -> Self {
+        Self::new(None, OutputStart::WaitingForGesture { headless })
+    }
+
+    #[cfg(test)]
+    fn started(manager: AudioManager<B>) -> Self {
+        Self::new(Some(manager), OutputStart::Started)
+    }
+
     pub(crate) fn is_started(&self) -> bool {
         matches!(self.start, OutputStart::Started)
     }
@@ -119,41 +135,168 @@ impl<B: Backend> AudioOutput<B> {
         self.playing.get(&id).is_some_and(Playing::is_playing)
     }
 
-    pub(crate) fn play_file(
+    /// Plays the sounds that start, stops the sounds that stop, and sends kira the volumes that
+    /// changed with a tween of one frame.
+    pub(crate) fn sync_output(
         &mut self,
-        event: PlaySound,
-        sound: &Sound,
-        path: &str,
-    ) -> Result<(), PlaybackError> {
-        if !event.volume.is_finite() || event.volume < 0.0 {
-            return Err(PlaybackError::InvalidVolume(event.volume));
+        events: &[SoundEvent],
+        mixer: &AudioMixer,
+        server: &AssetServer,
+        delta: f32,
+    ) {
+        self.prune_finished();
+        self.open_tracks(mixer);
+        for event in events {
+            match *event {
+                SoundEvent::Started { id, sound } => self.start_sound(id, sound, mixer, server),
+                SoundEvent::Ended {
+                    id,
+                    reason: EndReason::Stopped,
+                    ..
+                } => self.stop(id),
+                // kira plays the rest of the sound, because the frame clock can end a one-shot
+                // a little before the device does.
+                SoundEvent::Ended { id, .. } => {
+                    if let Some(mut playing) = self.playing.remove(&id) {
+                        playing.log_stream_error();
+                    }
+                }
+            }
         }
-
-        self.stop(event.id);
-        if let Some(manager) = &mut self.manager {
-            let handle =
-                crate::player::start(manager.main_track(), sound, event.volume, event.looped)?;
-            self.playing.insert(
-                event.id,
-                Playing::Device {
-                    handle: Box::new(handle),
-                    path: path.to_owned(),
-                },
-            );
-        } else if event.looped {
-            self.playing.insert(event.id, Playing::SilentLoop);
-        }
-        Ok(())
+        self.send_changes(mixer, delta);
     }
 
-    pub(crate) fn stop(&mut self, id: SoundId) {
+    /// Makes the bus tracks at their current volumes, so that the sound does not ramp from the
+    /// kira default of 0 dB.
+    fn open_tracks(&mut self, mixer: &AudioMixer) {
+        let Some(manager) = &mut self.manager else {
+            return;
+        };
+        if self.tracks.is_some() {
+            return;
+        }
+        let targets: Vec<_> = mixer.output_targets().collect();
+        let mut tracks = BTreeMap::new();
+        for (target, volume) in &targets {
+            let volume = Decibels(decibels(*volume));
+            match target {
+                Target::Main => manager.main_track().set_volume(volume, at_once()),
+                Target::Bus(name) => {
+                    let builder = TrackBuilder::new()
+                        .volume(volume)
+                        .sound_capacity(SOUND_CAPACITY);
+                    match manager.add_sub_track(builder) {
+                        Ok(track) => {
+                            tracks.insert(name.clone(), track);
+                        }
+                        Err(error) => {
+                            tracing::warn!(bus = name.as_str(), %error, "Cannot make the track of the bus");
+                        }
+                    }
+                }
+                Target::Sound(_) => {}
+            }
+        }
+        self.sent.changes(targets);
+        self.tracks = Some(tracks);
+    }
+
+    fn start_sound(
+        &mut self,
+        id: SoundId,
+        handle: Handle<Sound>,
+        mixer: &AudioMixer,
+        server: &AssetServer,
+    ) {
+        let (Some(path), Some(sound), Some(mixed)) =
+            (server.path(handle), server.get(handle), mixer.sound(id))
+        else {
+            return;
+        };
+        let volume = mixed.level.value();
+        self.play(
+            id,
+            &sound,
+            &path.to_string(),
+            mixed.bus.as_ref(),
+            volume,
+            mixed.looped,
+        );
+        self.sent.insert(Target::Sound(id), volume);
+    }
+
+    fn play(
+        &mut self,
+        id: SoundId,
+        sound: &Sound,
+        path: &str,
+        bus: Option<&BusName>,
+        volume: f32,
+        looped: bool,
+    ) {
+        let Some(manager) = &mut self.manager else {
+            if looped {
+                self.playing.insert(id, Playing::SilentLoop);
+            }
+            return;
+        };
+        let track = bus.and_then(|bus| self.tracks.as_mut()?.get_mut(bus));
+        let started = match track {
+            Some(track) => crate::player::start(track, sound, volume, looped),
+            None => crate::player::start(manager.main_track(), sound, volume, looped),
+        };
+        match started {
+            Ok(handle) => {
+                let handle = Box::new(handle);
+                let path = path.to_owned();
+                self.playing.insert(id, Playing::Device { handle, path });
+            }
+            Err(error) => {
+                if self.warned.insert(path.to_owned()) {
+                    tracing::warn!(%path, %error, "Cannot play sound");
+                }
+            }
+        }
+    }
+
+    fn send_changes(&mut self, mixer: &AudioMixer, delta: f32) {
+        let Some(manager) = &mut self.manager else {
+            return;
+        };
+        let tween = Tween {
+            duration: Duration::from_secs_f32(delta),
+            ..Tween::default()
+        };
+        for change in self.sent.changes(mixer.output_targets()) {
+            let volume = Decibels(change.decibels);
+            match change.target {
+                Target::Main => manager.main_track().set_volume(volume, tween),
+                Target::Bus(name) => {
+                    if let Some(track) = self
+                        .tracks
+                        .as_mut()
+                        .and_then(|tracks| tracks.get_mut(&name))
+                    {
+                        track.set_volume(volume, tween);
+                    }
+                }
+                Target::Sound(id) => {
+                    if let Some(Playing::Device { handle, .. }) = self.playing.get_mut(&id) {
+                        handle.set_volume(volume, tween);
+                    }
+                }
+            }
+        }
+    }
+
+    fn stop(&mut self, id: SoundId) {
         if let Some(mut playing) = self.playing.remove(&id) {
             playing.log_stream_error();
             playing.stop();
         }
     }
 
-    pub(crate) fn prune_finished(&mut self) {
+    fn prune_finished(&mut self) {
         self.playing.retain(|_, player| {
             let playing = player.is_playing();
             if !playing {
@@ -161,6 +304,13 @@ impl<B: Backend> AudioOutput<B> {
             }
             playing
         });
+    }
+}
+
+fn at_once() -> Tween {
+    Tween {
+        duration: Duration::ZERO,
+        ..Tween::default()
     }
 }
 
@@ -203,7 +353,7 @@ mod tests {
     use super::*;
     use crate::capture_backend::{capture, CaptureBackend};
     use crate::test_files::{load, wav, wav_samples};
-    use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
+    use crate::{is_sound_active, AudioPlugin, AudioStats, PlaySound, StopSound};
 
     #[test]
     fn before_the_gesture_one_shots_are_dropped_and_loops_wait() {
@@ -218,7 +368,7 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(AssetServer::new(reader))
             .add_plugin(AudioPlugin { headless: true });
-        app.insert_resource(AudioOutput::waiting_for_gesture(true));
+        app.insert_resource(AudioOutput::<DefaultBackend>::waiting_for_gesture(true));
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
         let sound = server.load::<Sound>(path).unwrap();
         server
@@ -270,27 +420,9 @@ mod tests {
     fn two_hundred_one_shots_at_once_all_start() {
         let path = "assets/sounds/tone.wav";
         let sound = load(path, wav(16384));
-        let mut output = AudioOutput::<CaptureBackend> {
-            manager: Some(capture(8000)),
-            playing: BTreeMap::new(),
-            start: OutputStart::Started,
-        };
-        let handle = AssetServer::new(MemoryReader::default())
-            .load::<Sound>(path)
-            .unwrap();
+        let mut output = AudioOutput::started(capture(8000));
         for id in 1..=200 {
-            output
-                .play_file(
-                    PlaySound {
-                        id: SoundId::new(id),
-                        sound: handle,
-                        volume: 1.0,
-                        looped: false,
-                    },
-                    &sound,
-                    path,
-                )
-                .unwrap_or_else(|error| panic!("one-shot {id}: {error}"));
+            output.play(SoundId::new(id), &sound, path, None, 1.0, false);
         }
         assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
     }
@@ -389,6 +521,8 @@ mod tests {
             crate::FadeSeconds::ZERO,
         );
         frame(&mut output, &mut mixer, &server, 1.0);
+        // kira moves a track volume across the first block that it renders.
+        render(&mut output, 16);
         let frames = render(&mut output, 16);
         assert!(all_near(&frames, 0.25), "{frames:?}");
     }
@@ -494,22 +628,9 @@ mod tests {
         use std::time::Instant;
 
         let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone-ends-early.ogg"));
-        let handle = AssetServer::new(MemoryReader::default())
-            .load::<Sound>(path)
-            .unwrap();
-        let mut output = AudioOutput::<CaptureBackend> {
-            manager: Some(capture(22050)),
-            playing: BTreeMap::new(),
-            start: OutputStart::Started,
-        };
+        let mut output = AudioOutput::started(capture(22050));
         let id = SoundId::new(1);
-        let event = PlaySound {
-            id,
-            sound: handle,
-            volume: 1.0,
-            looped: false,
-        };
-        output.play_file(event, &sound, path).unwrap();
+        output.play(id, &sound, path, None, 1.0, false);
         let deadline = Instant::now() + Duration::from_secs(5);
         while output.is_playing(id) {
             assert!(Instant::now() < deadline, "the stream does not stop");
@@ -561,45 +682,29 @@ mod tests {
     #[test]
     fn a_stop_and_a_new_play_with_the_same_id_end_the_old_sound() {
         let path = "assets/sounds/tone.wav";
-        let reader = MemoryReader::default();
-        reader.insert(path, wav(16384)).unwrap();
-        let mut app = App::new();
-        app.insert_resource(AssetServer::new(reader))
-            .add_plugin(AudioPlugin { headless: true });
-        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-        let handle = server.load::<Sound>(path).unwrap();
-        server
-            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
-            .unwrap();
-        let sound = server.assets::<Sound>().get(handle).unwrap().clone();
-        let mut output = AudioOutput::<CaptureBackend> {
-            manager: Some(capture(8000)),
-            playing: BTreeMap::new(),
-            start: OutputStart::Started,
-        };
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = music_mixer(1.0);
+        let mut output = AudioOutput::started(capture(8000));
         let id = SoundId::new(1);
-        let play = |volume| PlaySound {
-            id,
-            sound: handle,
-            volume,
-            looped: true,
-        };
-        let frames = |output: &mut AudioOutput<CaptureBackend>, count| {
-            output.manager.as_mut().unwrap().backend_mut().frames(count)
+        let play = |mixer: &mut crate::AudioMixer, volume| {
+            let volume = crate::Volume::new(volume).unwrap();
+            mixer.play(id, sound, None, volume, true, crate::FadeSeconds::ZERO);
         };
 
-        output.play_file(play(1.0), &sound, path).unwrap();
-        assert!(frames(&mut output, 16).iter().all(|frame| frame.0 > 0.49));
-        output.play_file(play(0.5), &sound, path).unwrap();
+        play(&mut mixer, 1.0);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        assert!(render(&mut output, 16).iter().all(|frame| frame.0 > 0.49));
+        play(&mut mixer, 0.5);
+        frame(&mut output, &mut mixer, &server, 1.0);
         // The old sound fades out over the 80 frames of the 10 ms stop tween.
-        frames(&mut output, 80);
-        assert!(frames(&mut output, 16)
-            .iter()
-            .all(|frame| (frame.0 - 0.25).abs() < 1e-6));
+        render(&mut output, 80);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.25), "{frames:?}");
 
-        output.stop(id);
-        frames(&mut output, 80);
-        assert!(frames(&mut output, 16)
+        mixer.stop(id, crate::FadeSeconds::ZERO);
+        frame(&mut output, &mut mixer, &server, 1.0);
+        render(&mut output, 80);
+        assert!(render(&mut output, 16)
             .iter()
             .all(|&frame| frame == (0.0, 0.0)));
         assert!(!output.is_playing(id));

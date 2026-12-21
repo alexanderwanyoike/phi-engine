@@ -17,6 +17,7 @@ mod mixer_sound;
 mod mixer_system;
 mod ogg_decoder;
 mod ogg_length;
+mod output_system;
 mod playback_system;
 mod player;
 mod sound;
@@ -24,6 +25,7 @@ mod sound_event;
 mod sound_file;
 mod sound_handle;
 mod sound_state;
+mod sound_warnings;
 #[cfg(test)]
 mod test_files;
 mod volume;
@@ -80,5 +82,6 @@ impl Plugin for AudioPlugin {
         app.insert_resource(output);
         app.add_system(Stage::PostUpdate, playback_system::update_audio);
         app.add_system(Stage::PostUpdate, mixer_system::update_mixer);
+        app.add_system(Stage::PostUpdate, output_system::sync_output);
     }
 }

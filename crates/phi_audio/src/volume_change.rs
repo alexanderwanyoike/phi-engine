@@ -43,6 +43,11 @@ impl SentVolumes {
         self.0 = sent;
         changes
     }
+
+    /// A sound that starts plays at its current volume, so it needs no change.
+    pub(crate) fn insert(&mut self, target: Target, volume: f32) {
+        self.0.insert(target, decibels(volume));
+    }
 }
 
 /// kira takes decibels and plays -60 dB or less as silence.
