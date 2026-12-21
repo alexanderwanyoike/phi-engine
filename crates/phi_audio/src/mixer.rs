@@ -290,9 +290,11 @@ mod tests {
         let id = SoundId::new(1);
         mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
         step(&mut mixer, 1);
-        for _ in 1..120 {
+        for _ in 1..119 {
             mixer.update(FRAME, true, |_| SoundFile::Failed);
         }
+        assert_eq!(mixer.sound_state(id), Some(SoundState::Playing));
+        mixer.update(FRAME, true, |_| SoundFile::Failed);
         assert_eq!(mixer.sound_state(id), None);
     }
 
@@ -327,6 +329,18 @@ mod tests {
         mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
         mixer.update(FRAME, true, |_| SoundFile::Failed);
         assert_eq!(mixer.sound_state(id), None);
+
+        let before_the_output = SoundId::new(2);
+        mixer.play(
+            before_the_output,
+            sound(),
+            None,
+            volume(1.0),
+            true,
+            FadeSeconds::ZERO,
+        );
+        mixer.update(FRAME, false, |_| SoundFile::Failed);
+        assert_eq!(mixer.sound_state(before_the_output), None);
     }
 
     #[test]
