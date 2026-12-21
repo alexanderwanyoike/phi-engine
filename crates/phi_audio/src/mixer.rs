@@ -364,6 +364,18 @@ mod tests {
     }
 
     #[test]
+    fn a_one_shot_shorter_than_a_frame_starts_and_ends_in_one_update() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
+        mixer.update(FRAME, true, |_| SoundFile::Ready { seconds: 0.002 });
+        assert_eq!(
+            mixer.take_events(),
+            [started(id, 1.0, false), ended(id, EndReason::Finished)]
+        );
+    }
+
+    #[test]
     fn a_stop_ends_a_sound_for_the_stopped_reason() {
         let mut mixer = AudioMixer::new(&AudioSettings::default());
         let (at_once, faded, waiting) = (SoundId::new(1), SoundId::new(2), SoundId::new(3));
