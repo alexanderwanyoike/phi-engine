@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cosmic_text::{CacheKey, SwashCache};
 use phi_render::{GlyphOutlines, OutlineMask};
-use phi_ui::{FontPath, TextProps, TextSize, UiColor, UiFonts, UiViewport};
+use phi_ui::{FontPath, SizeToken, TextProps, TextSize, UiColor, UiFonts, UiViewport};
 
 const COLOR_FONT: &str = "fonts/ColorGlyph-Regular.ttf";
 
@@ -12,7 +12,7 @@ fn first_glyph(fonts: &mut UiFonts, font: Option<&str>, text: &str) -> CacheKey 
         &TextProps {
             content: text.to_owned(),
             font: font.map(FontPath::new),
-            size: TextSize::Title,
+            size: TextSize::Token(SizeToken::Title),
             color: UiColor::hex(0xff_ffff),
             outline: None,
         },

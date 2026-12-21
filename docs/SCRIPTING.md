@@ -733,7 +733,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
-| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `TextSize` and `Viewport` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
 
@@ -953,6 +953,9 @@ declare module "phi-engine/game" {
     cubeMaps:
       | "assets/sky/storm-diffuse.ktx2"
       | "assets/sky/storm-specular.ktx2";
+    fonts:
+      | "fonts/Bangers-Regular.ttf"
+      | "fonts/Exo2-Regular.ttf";
   }
 }
 ```
@@ -963,7 +966,7 @@ phi types my-game    # write the file of the project in my-game
 phi types --check    # write nothing, and exit with 1 if the file is missing or out of date
 ```
 
-The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
+The name lists are in sorted order, one name on each line, so a diff shows each added or removed name. A list with no names is `never`. The clip map has one line per model and uses an empty record if the project has no models. The bone map has one line per model with an Animator and uses an empty record if no model has one. The `clips` map reads names from glTF JSON without loading animation buffers. It uses the same names as playback, including `Animation0` for the first unnamed animation. Clip names are sorted and a model with no clips maps to `never`. The `bones` map has the node names of each model with a skin or a clip, each non-empty name one time, in depth-first order from the default scene. A node with no name is `Node` and its index, as in the model loader. A model file change updates the maps. An invalid model JSON keeps the last valid names file. The `emitters` map has one line per effect, with the emitter names in sorted order, and uses an empty record if the project has no effects. Phi parses each effect as the effect loader does, but does not load its images, so a saved `.vfx` with a new emitter updates the map. An effect file that does not parse keeps the last valid names file, and the error gives the file and the JSON path. The `cubeMaps` list has each `.ktx2` file of the assets folder. A new or removed cube file updates the list while the game runs. The `markers` map has one entry per placed model with markers. Each marker name maps to the clips that have it, from the `markers` and `clip_files` of the `animator` field of all scene and prefab placements of the model. It uses an empty record if no placement has markers. A scene or prefab file that does not parse stops `phi types` with the file and the JSON path, and the names watch logs one warning and keeps the last names file. When two placements give one marker of a clip other times, `phi types` writes the file and gives a warning, such as `assets/models/characters/harrow.glb: Right_Hook contact is 0.4 in prefabs/harrow.pfb and 0.41 in scenes/arena.scn.` The `fonts` list has each path of `[ui] fonts` in `phi.toml`, in sorted order, also before the file is there. A change to `phi.toml` updates the list while the game runs. Prettier does not check the file. A project whose scripts entry is a JavaScript file gets no file, because it has no type check.
 
 The SDK calls take these names as types, so TypeScript finds a wrong name before the game runs:
 
@@ -1294,6 +1297,26 @@ export class SettingsMenu extends Component {
 
 `Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
 
+### Fonts
+
+A text uses the engine font, Hanken Grotesk, or a font file of `[ui] fonts` in `phi.toml`. `font` is a `FontPath`, a path from the `fonts` list of `phi-names.d.ts`, or `null` for the engine font. A misspelt font path is a TypeScript error. With no names file, no font path is valid.
+
+```ts
+import { Button, Choice, Text, Theme } from "phi-engine/ui";
+
+Theme.font = "fonts/Exo2-Regular.ttf"; // New texts, button labels and controls use Exo 2.
+const title = new Text("GAME OVER", { font: "fonts/Bangers-Regular.ttf", size: 64 });
+const version = new Text("v1.2", { font: null }); // The engine font.
+const resume = new Button("Resume", () => {}, { font: null });
+const size = new Choice("Text size", ["100%", "150%"], () => {}, { font: "fonts/Bangers-Regular.ttf" });
+```
+
+- `Theme.font` is the default `font` of a new `Text`, of the label of a `Button`, and of the label of a `Toggle`, a `Slider` or a `Choice`. It is `null` at the start. A change to `Theme.font` does not change the elements that exist.
+- The `font` option of a control sets the font of its label. The `font` of a choice also sets the font of its options. `font` can change at any time.
+- The `size` of a `Text` is `body`, `heading`, `title` or a letter height in UI units from 18 to 160, such as `64` for a title screen. The letter height is the height of a capital letter, so the capitals of each face have the same height.
+- A size outside 18 to 160, or a `font` that is not a `.ttf` or `.otf` path, gives a `RangeError` at the script line, such as `Text.size needs a letter height from 18 to 160 UI units, such as 24. It got 12.`
+- Rust checks that `phi.toml` lists the path, before the element changes. An unknown path gives a script error with the paths of `phi.toml` and the nearest path, such as `text 41: phi.toml has no font fonts/Bangrs-Regular.ttf. It has fonts/Bangers-Regular.ttf. Did you mean fonts/Bangers-Regular.ttf?` Phi reads `phi.toml` at start, so restart the game after you add a font.
+
 ### Interface Commands
 
 | Direction | Message | Content |
@@ -1312,9 +1335,9 @@ export class SettingsMenu extends Component {
 | Rust to script | The `end_scene` phase | The first step of the frame after a frame with a `change_scene` command. The scripts destroy all entities and run no other hook |
 | Rust to script | `last_device` in the input snapshot | `keyboard`, `mouse` or `gamepad` |
 
-The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]`, an offset is `[x, y]` and the options of a choice are a list of strings.
+The scripts give positive element IDs from a counter. They are separate from entity IDs. The owner is a number for each component interface. The `props` names are the snake_case names of the properties, such as `corner_radius`. A colour is `[r, g, b, a]`, an offset is `[x, y]` and the options of a choice are a list of strings. The `font` of a text or a choice is a path of `[ui] fonts` or `null`, and the `size` of a text is a token or a number.
 
-Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, a slider with a wrong range or value, a choice with no options or a wrong selection, an unknown parent, a parent of another owner, the limit of 4,096 elements and a text scale outside 1 to 2 each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
+Rust checks each interface command. A wrong kind, a property that does not exist, a missing property, a wrong value, a slider with a wrong range or value, a choice with no options or a wrong selection, a text size outside 18 to 160, a font that `phi.toml` does not list, an unknown parent, a parent of another owner, the limit of 4,096 elements and a text scale outside 1 to 2 each give an error. Rust puts the error in the script error and in the log. The other commands of the step still apply.
 
 ## Desktop vs. WebAssembly Execution
 

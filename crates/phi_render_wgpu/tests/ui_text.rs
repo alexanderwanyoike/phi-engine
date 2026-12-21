@@ -7,16 +7,16 @@ use phi_core::App;
 use phi_render::with_current_frame;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_ui::{
-    DrawLayer, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, TextProps,
-    TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea, UiTree,
-    UiViewport,
+    DrawLayer, Element, ElementId, ElementProps, FontPath, LayerProps, OwnerId, SizeToken,
+    TextProps, TextSize, UiColor, UiDrawList, UiFonts, UiLayout, UiPlugin, UiRect, UiTextArea,
+    UiTree, UiViewport,
 };
 
 const CHALK: u32 = 0xF2EEE6;
-const TOKENS: [TextSize; 3] = [TextSize::Body, TextSize::Heading, TextSize::Title];
+const TOKENS: [SizeToken; 3] = [SizeToken::Body, SizeToken::Heading, SizeToken::Title];
 
 /// An app with one layer at the top left that holds the text "HH" at each size token, laid out in a window of this size.
-fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
+fn text_app(width: u32, height: u32, tokens: &[SizeToken]) -> App {
     let mut app = App::new();
     app.add_plugin(UiPlugin);
     app.world
@@ -39,7 +39,7 @@ fn text_app(width: u32, height: u32, tokens: &[TextSize]) -> App {
         let text = ElementProps::Text(TextProps {
             font: None,
             content: "HH".to_owned(),
-            size,
+            size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
             outline: None,
         });
@@ -118,7 +118,7 @@ fn body_letters_are_36_pixels_high_at_4k() {
     let (width, height) = (3840, 2160);
     let mut scene_app = text_app(width, height, &[]);
     let scene = render(&mut scene_app, width, height);
-    let mut app = text_app(width, height, &[TextSize::Body]);
+    let mut app = text_app(width, height, &[SizeToken::Body]);
     let picture = render(&mut app, width, height);
 
     let measured = letter_height(&picture, &scene, text_rect(&app, 0));
@@ -183,6 +183,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
         layers: vec![DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
                 element: ElementId(99),
@@ -224,7 +225,7 @@ fn the_other_texts_of_a_layer_still_draw_when_one_text_area_has_no_shaped_text()
     let (width, height) = (640, 360);
     let mut scene_app = text_app(width, height, &[]);
     let scene = render(&mut scene_app, width, height);
-    let mut app = text_app(width, height, &[TextSize::Body]);
+    let mut app = text_app(width, height, &[SizeToken::Body]);
     let draw_list = with_unknown_text(&app);
     app.world.insert_resource(draw_list);
 
@@ -244,7 +245,7 @@ fn text_error(renderer: &HeadlessRenderer) -> Option<String> {
 #[test]
 fn a_frame_that_draws_all_its_text_clears_the_text_error() {
     let (width, height) = (320, 180);
-    let mut app = text_app(width, height, &[TextSize::Body]);
+    let mut app = text_app(width, height, &[SizeToken::Body]);
     let good = app
         .world
         .get_resource::<UiDrawList>()
@@ -267,7 +268,7 @@ fn a_frame_that_draws_all_its_text_clears_the_text_error() {
 #[test]
 fn text_with_no_fonts_is_a_text_error_of_the_renderer() {
     let (width, height) = (320, 180);
-    let mut app = text_app(width, height, &[TextSize::Body]);
+    let mut app = text_app(width, height, &[SizeToken::Body]);
     app.world.remove_resource::<UiFonts>();
 
     let mut renderer = HeadlessRenderer::new(width, height).expect("headless renderer");
@@ -330,7 +331,7 @@ fn exo_app(width: u32, height: u32, content: &str) -> App {
         let text = ElementProps::Text(TextProps {
             content: content.to_owned(),
             font: Some(FontPath::new(EXO_PATH)),
-            size,
+            size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
             outline: None,
         });
@@ -359,7 +360,7 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
     let props = TextProps {
         content: content.to_owned(),
         font: Some(FontPath::new(EXO_PATH)),
-        size: TOKENS[title],
+        size: TextSize::Token(TOKENS[title]),
         color: UiColor::hex(CHALK),
         outline: None,
     };

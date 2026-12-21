@@ -10,7 +10,7 @@ use super::support::{
     tree_of, MARK,
 };
 use crate::{
-    ChoiceProps, Element, ElementId, ElementProps, FontPath, LayerProps, ShapeKind, TextSize,
+    ChoiceProps, Element, ElementId, ElementProps, FontPath, LayerProps, ShapeKind, SizeToken,
     UiColor, UiDrawList, UiEvent, UiEventKind, UiFonts, UiLayout, UiTree, UiValue, UiViewport,
 };
 
@@ -25,7 +25,7 @@ fn text_size_menu(selected: usize) -> Vec<Element> {
         }),
         child(1, stretched_column()),
         child(2, choice(&SIZES, selected)),
-        child(3, text("Text size", TextSize::Body)),
+        child(3, text("Text size", SizeToken::Body)),
         child(2, button(false)),
         child(5, bar(200.0, 20.0)),
     ]

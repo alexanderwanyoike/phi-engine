@@ -56,6 +56,7 @@ pub fn frame(msaa: Msaa) -> FrameDesc {
         layers: vec![DrawLayer {
             layer: ElementId(1),
             order: 0,
+            bloom: false,
             graphics: vec![UiShape {
                 kind: ShapeKind::Rect,
                 rect: UiRect::new(8.0, 8.0, 72.0, 20.0),

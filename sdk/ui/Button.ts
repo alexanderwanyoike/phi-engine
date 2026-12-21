@@ -1,8 +1,10 @@
 import { Element } from './Element';
+import { checkFontPath } from './checkFontPath';
 import { Text } from './Text';
 import { Theme } from './Theme';
 import { finiteColor } from './finiteColor';
 import type { Color } from '../math/Color';
+import type { TextFont } from './FontPath';
 import type { WireValue } from './WireValue';
 import { checkOptions } from '../runtime/checkOptions';
 
@@ -11,11 +13,14 @@ export interface ButtonOptions {
   disabled?: boolean;
   /** The default is `Theme.buttonBackground`. */
   background?: Color;
+  /** The font of the label. The default is `Theme.font`. */
+  font?: TextFont;
 }
 
 const OptionFields = Object.keys({
   disabled: true,
   background: true,
+  font: true,
 } satisfies Record<keyof ButtonOptions, true>);
 
 /**
@@ -46,7 +51,10 @@ export class Button extends Element {
       'Button.background',
       options.background ?? Theme.buttonBackground,
     );
-    this.labelText = new Text(label, { color: this.labelColor() });
+    this.labelText = new Text(label, {
+      color: this.labelColor(),
+      font: checkFontPath('Button.font', options.font === undefined ? Theme.font : options.font),
+    });
     this.labelText.setParent(this);
     this.items.push(this.labelText);
   }
@@ -57,6 +65,15 @@ export class Button extends Element {
 
   set label(value: string) {
     this.labelText.text = value;
+  }
+
+  /** The font of the label: a font file of `[ui] fonts`, or null for the engine font. */
+  get font(): TextFont {
+    return this.labelText.font;
+  }
+
+  set font(value: TextFont) {
+    this.labelText.font = checkFontPath('Button.font', value);
   }
 
   get disabled(): boolean {

@@ -1,7 +1,7 @@
 use super::support::{child, layer, layout_of, text, tree_of};
 use crate::{
     Anchor, BarProps, ContainerProps, DrawLayer, ElementId, ElementProps, IconProps, IconShape,
-    LayerProps, ShapeKind, TextSize, UiColor, UiDrawList, UiRect, UiShape, UiTextArea,
+    LayerProps, ShapeKind, SizeToken, UiColor, UiDrawList, UiRect, UiShape, UiTextArea,
 };
 
 const PANEL: UiColor = UiColor::hex(0x15191B);
@@ -76,6 +76,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
             DrawLayer {
                 layer: ElementId(5),
                 order: -1,
+                bloom: false,
                 graphics: vec![shape(
                     ShapeKind::Circle,
                     UiRect::new(3736.0, 2056.0, 40.0, 40.0),
@@ -87,6 +88,7 @@ fn the_draw_list_has_the_shapes_of_each_visible_layer_in_physical_pixels_and_dra
             DrawLayer {
                 layer: ElementId(1),
                 order: 1,
+                bloom: false,
                 graphics: vec![
                     shape(
                         ShapeKind::Rect,
@@ -150,7 +152,7 @@ fn a_bar_fills_whole_pixels_and_shows_no_fill_for_a_value_that_is_not_a_number()
 fn the_draw_list_has_the_text_area_of_each_text_element_with_its_shaped_text() {
     let tree = tree_of(vec![
         layer(LayerProps::default()),
-        child(1, text("Night 1 of 3", TextSize::Body)),
+        child(1, text("Night 1 of 3", SizeToken::Body)),
     ]);
     let layout = layout_of(&tree, 1920, 1080);
 
@@ -222,7 +224,7 @@ fn an_image_keeps_its_box_source_and_place_in_the_graphic_order() {
 #[test]
 fn a_text_area_has_the_outline_of_its_text_in_physical_pixels_with_the_text_scale() {
     let ink = UiColor::hex(0x15_191b);
-    let mut outlined = text("GAME OVER", TextSize::Title);
+    let mut outlined = text("GAME OVER", SizeToken::Title);
     if let ElementProps::Text(props) = &mut outlined {
         props.outline = Some(crate::TextOutline {
             width: 4.0,
@@ -232,7 +234,7 @@ fn a_text_area_has_the_outline_of_its_text_in_physical_pixels_with_the_text_scal
     let tree = tree_of(vec![
         layer(LayerProps::default()),
         child(1, outlined),
-        child(1, text("Night 1", TextSize::Body)),
+        child(1, text("Night 1", SizeToken::Body)),
     ]);
     // Two physical pixels for each UI unit, and the largest text scale.
     let mut viewport = crate::UiViewport::new(3840, 2160, 1.0);

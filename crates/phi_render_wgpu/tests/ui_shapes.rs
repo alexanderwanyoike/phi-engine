@@ -31,6 +31,7 @@ fn layer(id: u32, shapes: Vec<UiShape>) -> DrawLayer {
     DrawLayer {
         layer: ElementId(id),
         order: id as i32,
+        bloom: false,
         graphics: shapes.into_iter().map(Into::into).collect(),
         texts: Vec::new(),
     }

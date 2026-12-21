@@ -486,6 +486,7 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
     let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
     manifest.push_str("\n[ui]\nfonts = [\"fonts/Title.ttf\"]\n");
     fs::write(project.join("phi.toml"), manifest).expect("the font in phi.toml");
+    write_names(&project);
     let out = work.join("web");
 
     let output = build_web(&project, &out);

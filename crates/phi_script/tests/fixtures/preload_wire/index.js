@@ -1,4 +1,4 @@
-globalThis.__phiProtocolVersion = 39;
+globalThis.__phiProtocolVersion = 40;
 let requested = false;
 globalThis.__phiStep = (json) => {
   const payload = JSON.parse(json);
