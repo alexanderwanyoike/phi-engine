@@ -1332,7 +1332,7 @@ clock.outline = null; // No outline.
 - The `outline` of a `Text` is a `TextOutline`, a stroke of the letter shapes under the letters, or `null` for none. The default is `null`. The `width` is in UI units, above 0 and up to 16, and grows with the letters. The outline does not change the layout.
 - `text.outline` gives a frozen copy. The text keeps its own copy of the colour, so a later change to the given colour does not change the outline. Set a new outline to change it.
 - A width that is not a number in the range, or a `null` colour, gives a `RangeError` at the script line, such as `Text.outline width needs a value above 0 and up to 16 UI units, such as 4. It got 17.` Rust also refuses it.
-- `contrast_report()` checks a text with an outline against its outline colour, and not against the background, because the outline is next to each letter. When the alpha of the outline colour is below 1, the background shows through the outline, so the report also checks the text against its background, if it has one.
+- `contrast_report()` checks a text with an outline against its outline colour, and not against the background, because the outline is next to each letter. When the text has a background, the report checks it against the outline colour drawn with its alpha over that background, because a semi-transparent outline blends with the background next to the letters.
 
 ### Glow
 
