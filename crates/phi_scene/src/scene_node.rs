@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
+use crate::json_path::path_text;
 use crate::script_props::{check_entity_props, check_prefab_instance_props, ScriptPropError};
 use crate::{EntityNode, ModelInstance, ModelInstanceNode, PrefabInstanceNode, SceneError};
 use phi_core::{Entity, World};
@@ -103,7 +104,7 @@ pub(crate) fn read_at<'de, T: Deserialize<'de>>(
     prefix: &str,
 ) -> Result<T, NodeJsonError> {
     serde_path_to_error::deserialize(value).map_err(|error| NodeJsonError::Json {
-        path: field_path(prefix, &error.path().to_string()),
+        path: field_path(prefix, &path_text(error.path())),
         source: error.into_inner(),
     })
 }
@@ -122,7 +123,7 @@ pub(crate) fn check_particles(entity: &Value, path: &str) -> Result<(), NodeJson
 pub(crate) fn field_path(prefix: &str, field: &str) -> String {
     if prefix.is_empty() {
         field.to_owned()
-    } else if field == "." {
+    } else if field.is_empty() {
         prefix.to_owned()
     } else if field.starts_with('[') {
         format!("{prefix}{field}")

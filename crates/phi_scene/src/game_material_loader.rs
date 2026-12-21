@@ -7,8 +7,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    GameMaterial, GameShaderSource, MaterialKind, MaterialParams, MaterialPass, PassCull,
-    TextureFileLink,
+    parse_json_file, GameMaterial, GameShaderSource, MaterialKind, MaterialParams, MaterialPass,
+    PassCull, TextureFileLink,
 };
 
 pub struct GameMaterialLoader;
@@ -63,15 +63,8 @@ pub(crate) fn material_source(
         kind: AssetKind::Material,
         cause,
     };
-    let mut parser = serde_json::Deserializer::from_slice(bytes);
     let fields: MaterialFields =
-        serde_path_to_error::deserialize(&mut parser).map_err(|cause| {
-            if cause.path().iter().next().is_none() {
-                return error(cause.into_inner().to_string());
-            }
-            let path = cause.path().to_string();
-            error(format!("{path}: {}", cause.into_inner()))
-        })?;
+        parse_json_file(bytes).map_err(|cause| error(cause.to_string()))?;
     let kind = match fields.kind {
         KindField::Mesh | KindField::Sky if fields.stage.is_some() => {
             return Err(error("only a screen material can set stage".into()))

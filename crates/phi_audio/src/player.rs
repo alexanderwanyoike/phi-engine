@@ -31,6 +31,11 @@ pub(crate) fn start(
         }
         #[cfg(not(target_arch = "wasm32"))]
         SoundData::Stream { bytes, .. } => {
+            // kira starts the decoder thread before it checks the room of the track, and the
+            // thread of a refused stream does not stop.
+            if track.num_sounds() >= track.sound_capacity() {
+                return Err(PlaybackError::Stream(PlaySoundError::SoundLimitReached));
+            }
             let decoder =
                 OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
             let data = StreamingSoundData::from_decoder(decoder).volume(volume);
@@ -126,6 +131,31 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(handle.state(), PlaybackState::Playing);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_full_track_refuses_a_stream_before_its_decoder_starts() {
+        let one_shot = load("assets/sounds/tone.wav", wav(16384));
+        let stream = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone.ogg"));
+        let mut manager = capture(22050);
+        let mut track = manager
+            .add_sub_track(TrackBuilder::new().sound_capacity(1))
+            .unwrap();
+        let _playing = start(&mut track, &one_shot, 1.0, true).unwrap();
+        let refused = start(&mut track, &stream, 1.0, true).err();
+        assert!(
+            matches!(
+                refused,
+                Some(PlaybackError::Stream(PlaySoundError::SoundLimitReached))
+            ),
+            "{refused:?}"
+        );
+        let SoundData::Stream { bytes, .. } = stream.data() else {
+            panic!("a long Ogg streams");
+        };
+        // The decoder holds a clone of the file bytes while its thread runs.
+        assert_eq!(Arc::strong_count(bytes), 1);
     }
 
     #[test]

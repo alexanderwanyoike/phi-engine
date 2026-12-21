@@ -73,14 +73,14 @@ test('Full bindings that arrive late cannot change the Standard download progres
   });
 
   const { files } = (await (await request.get('/build/files.json')).json()) as {
-    files: { path: string; size: number }[];
+    files: { path: string; size: number; kind?: string }[];
   };
   const loadedBytes = files
     .filter(
-      ({ path }) =>
+      ({ path, kind }) =>
         path === 'phi_web.js' ||
         ['game/phi.toml', 'game/shim.js', 'game/scripts.js'].includes(path) ||
-        (path.startsWith('game/') && path.endsWith('.scn')),
+        kind !== undefined,
     )
     .reduce((total, { size }) => total + size, 0);
 
