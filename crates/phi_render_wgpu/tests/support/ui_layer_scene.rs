@@ -22,6 +22,7 @@ pub fn text(color: u32) -> ElementProps {
         size: TextSize::Token(SizeToken::Title),
         color: UiColor::hex(color),
         outline: None,
+        emissive: 1.0,
     })
 }
 

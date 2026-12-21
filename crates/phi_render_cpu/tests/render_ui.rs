@@ -23,6 +23,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
         rect: UiRect::new(4.0, 26.0, 40.0, 32.0),
         color: white,
         outline: None,
+        emissive: 1.0,
     };
     frame.ui.draw_list.layers = vec![
         DrawLayer {
@@ -63,6 +64,7 @@ fn unavailable_text_leaves_other_interface_elements_visible() {
             size: TextSize::Token(SizeToken::Body),
             color: white,
             outline: None,
+            emissive: 1.0,
         },
         &UiViewport::default(),
     );
@@ -118,6 +120,7 @@ fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
     let mut frame = FrameDesc::extract(&world);
     let white = UiColor::hex(0xff_ffff);
     let area = UiTextArea {
+        emissive: 1.0,
         element: ElementId(2),
         rect: UiRect::new(20.0, 20.0, 360.0, 80.0),
         color: white,
@@ -137,6 +140,7 @@ fn game_over(outline: Option<AreaOutline>) -> Vec<u8> {
     .expect("Exo 2");
     let mut buffer = fonts.text_buffer(
         &TextProps {
+            emissive: 1.0,
             font: Some(FontPath::new(EXO_2)),
             content: "GAME OVER".to_owned(),
             size: TextSize::Token(SizeToken::Title),

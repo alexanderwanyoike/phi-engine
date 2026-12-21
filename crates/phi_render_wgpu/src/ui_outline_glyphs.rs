@@ -132,6 +132,7 @@ mod tests {
     fn buffer(fonts: &mut UiFonts, content: &str) -> Buffer {
         let mut buffer = fonts.text_buffer(
             &TextProps {
+                emissive: 1.0,
                 font: None,
                 content: content.to_owned(),
                 size: TextSize::Token(SizeToken::Title),
@@ -160,6 +161,7 @@ mod tests {
         let mut fonts = UiFonts::new();
         let mut glyphs = OutlineGlyphs::new();
         let area = UiTextArea {
+            emissive: 1.0,
             element: phi_ui::ElementId(1),
             rect: UiRect::new(0.0, 0.0, 200.0, 100.0),
             color: UiColor::hex(0xffffff),

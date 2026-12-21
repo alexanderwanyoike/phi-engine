@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use phi_ui::UiFonts;
 
 use crate::engine_shaders::EngineShaders;
@@ -158,11 +160,31 @@ impl UiSitePass {
         images: &UiImages,
     ) -> Result<(), UiTextError> {
         let drawn = self.record(device, queue, encoder, set, target, images);
-        self.text.finish_frame();
         if drawn.is_err() {
             self.text.invalidate();
         }
         drawn.map_err(UiTextError::from)
+    }
+
+    /// Draws only the text of these layers of the set that `prepare_text` made ready.
+    pub(crate) fn draw_text(
+        &mut self,
+        layers: Range<usize>,
+        rpass: &mut wgpu::RenderPass<'_>,
+    ) -> Result<(), UiTextError> {
+        let mut drawn = Ok(());
+        for layer in layers {
+            drawn = drawn.and(self.text.render(layer, rpass));
+        }
+        if drawn.is_err() {
+            self.text.invalidate();
+        }
+        drawn.map_err(UiTextError::from)
+    }
+
+    /// Ends the text draws of this frame, after the last `draw` or `draw_text`.
+    pub(crate) fn finish_text(&mut self) {
+        self.text.finish_frame();
     }
 
     fn record(

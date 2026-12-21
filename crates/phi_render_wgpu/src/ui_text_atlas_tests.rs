@@ -65,6 +65,7 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
             size: TextSize::Height(160.0),
             color,
             outline: None,
+            emissive: 1.0,
         },
         &viewport,
     );
@@ -85,6 +86,7 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
             rect: UiRect::new(0.0, 0.0, size.0 as f32, size.1 as f32),
             color,
             outline: None,
+            emissive: 1.0,
         }],
     });
 
@@ -110,6 +112,7 @@ fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
             size: TextSize::Height(160.0),
             color: UiColor::hex(0xffffff),
             outline: None,
+            emissive: 1.0,
         },
         &viewport,
     );
@@ -188,6 +191,7 @@ fn draw_texts(
                 size: TextSize::Height(layer_text.height),
                 color,
                 outline: None,
+                emissive: 1.0,
             },
             &viewport,
         );
@@ -227,6 +231,7 @@ fn draw_texts(
                 ),
                 color,
                 outline: layer_text.outline,
+                emissive: 1.0,
             }],
         });
     }
@@ -470,6 +475,7 @@ fn a_title_at_the_largest_size_divides_its_glyph_images_by_the_smallest_whole_nu
             size: TextSize::Height(160.0),
             color: UiColor::hex(0xffffff),
             outline: None,
+            emissive: 1.0,
         },
         &viewport_4k_text_scale_2(),
     );

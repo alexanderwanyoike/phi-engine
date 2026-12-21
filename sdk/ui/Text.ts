@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { checkEmissive } from './checkEmissive';
 import { checkFontPath } from './checkFontPath';
 import { checkTextSize } from './checkTextSize';
 import { finiteColor } from './finiteColor';
@@ -16,12 +17,18 @@ export interface TextOptions {
   size?: TextSize | number;
   /** The default is `Theme.text`. */
   color?: Color;
+  /**
+   * In a layer with bloom, the text draws with its colour times this value, so a value above 1
+   * glows and a value below 1 is darker. A finite number of 0 or more. The default is 1.
+   */
+  emissive?: number;
 }
 
 const OptionFields = Object.keys({
   font: true,
   size: true,
   color: true,
+  emissive: true,
 } satisfies Record<keyof TextOptions, true>);
 
 /** Text, such as a label or the night number. `\n` starts a new line. */
@@ -34,6 +41,8 @@ export class Text extends Element {
 
   private colorValue: Color;
 
+  private emissiveValue: number;
+
   constructor(text: string, options: TextOptions = {}) {
     super('text');
     checkOptions('Text', options, OptionFields, "{ size: 'title' }");
@@ -44,6 +53,7 @@ export class Text extends Element {
     );
     this.sizeValue = checkTextSize('Text.size', options.size ?? 'body');
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
+    this.emissiveValue = checkEmissive('Text.emissive', options.emissive ?? 1);
   }
 
   get text(): string {
@@ -84,6 +94,16 @@ export class Text extends Element {
     this.changed();
   }
 
+  /** The glow of the text in a layer with bloom. 1 draws the text with its own colour. */
+  get emissive(): number {
+    return this.emissiveValue;
+  }
+
+  set emissive(value: number) {
+    this.emissiveValue = checkEmissive('Text.emissive', value);
+    this.changed();
+  }
+
   /** @internal */
   wireProps(): Record<string, WireValue> {
     return {
@@ -91,6 +111,7 @@ export class Text extends Element {
       font: this.fontValue,
       size: this.sizeValue,
       color: this.colorValue.toArray(),
+      emissive: this.emissiveValue,
     };
   }
 }
