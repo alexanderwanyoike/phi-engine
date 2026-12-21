@@ -12,7 +12,10 @@ const INSTALL_WINDOWS: &str = "powershell -c \"irm bun.sh/install.ps1|iex\"";
 
 #[path = "support/fixture_files.rs"]
 mod fixture_files;
-use fixture_files::{copy_fixture, fixture, remove_old};
+use fixture_files::{fixture, remove_old};
+#[path = "support/fixture_copy.rs"]
+mod fixture_copy;
+use fixture_copy::fresh_copy;
 
 /// An empty folder for one test, for the programs on PATH and the output.
 fn work_folder(name: &str) -> PathBuf {
@@ -43,10 +46,12 @@ fn phi(work: &Path, args: &[&str]) -> Output {
         .expect("the phi binary runs")
 }
 
-/// A run writes the names file of its project, so it runs a copy of the fixture.
 fn run(work: &Path) -> Output {
-    let project = work.join("project");
-    copy_fixture("screenshot_ok", &project);
+    let name = work
+        .file_name()
+        .expect("a work folder name")
+        .to_string_lossy();
+    let project = fresh_copy("screenshot_ok", &name);
     phi(
         work,
         &[
