@@ -1,5 +1,5 @@
 use phi_render::UiFrameDesc;
-use phi_ui::UiFonts;
+use phi_ui::{UiFonts, UiRect};
 
 use crate::engine_shaders::EngineShaders;
 use crate::ui_draw_set::UiDrawSet;
@@ -11,13 +11,16 @@ const FIRST_CAPACITY: usize = 4;
 /// Gives the text of the bloom layers its emissive value. Glyphon draws each glyph with an 8-bit
 /// colour, so it cannot write a value above 1. For each emissive value other than 1, the pass
 /// draws the texts with that value into the emissive picture, then adds the picture to the
-/// scene `emissive - 1` times, or subtracts it `1 - emissive` times.
+/// scene `emissive - 1` times, or subtracts it `1 - emissive` times. Both steps clear and draw
+/// only inside the bounds of the texts with that value.
 pub(crate) struct UiEmissivePass {
     site: UiSite,
     format: wgpu::TextureFormat,
     layout: wgpu::BindGroupLayout,
     add: wgpu::RenderPipeline,
     subtract: wgpu::RenderPipeline,
+    /// Clears the emissive picture inside a scissor rectangle, which a load operation cannot.
+    clear: wgpu::RenderPipeline,
     factors: wgpu::Buffer,
     picture: Option<EmissivePicture>,
 }
@@ -69,10 +72,18 @@ impl UiEmissivePass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = |operation| {
+        let clear_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("phi_ui_emissive_clear_layout"),
+            bind_group_layouts: &[],
+            immediate_size: 0,
+        });
+        let pipeline = |layout: &wgpu::PipelineLayout,
+                        entry_point: &str,
+                        blend: Option<wgpu::BlendState>,
+                        write_mask: wgpu::ColorWrites| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("phi_ui_emissive_pipeline"),
-                layout: Some(&pipeline_layout),
+                layout: Some(layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
                     entry_point: Some("vs_main"),
@@ -85,22 +96,11 @@ impl UiEmissivePass {
                 },
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
-                    entry_point: Some("fs_main"),
+                    entry_point: Some(entry_point),
                     targets: &[Some(wgpu::ColorTargetState {
                         format,
-                        blend: Some(wgpu::BlendState {
-                            color: wgpu::BlendComponent {
-                                src_factor: wgpu::BlendFactor::One,
-                                dst_factor: wgpu::BlendFactor::One,
-                                operation,
-                            },
-                            alpha: wgpu::BlendComponent {
-                                src_factor: wgpu::BlendFactor::Zero,
-                                dst_factor: wgpu::BlendFactor::One,
-                                operation: wgpu::BlendOperation::Add,
-                            },
-                        }),
-                        write_mask: wgpu::ColorWrites::COLOR,
+                        blend,
+                        write_mask,
                     })],
                     compilation_options: Default::default(),
                 }),
@@ -111,11 +111,37 @@ impl UiEmissivePass {
                 cache: None,
             })
         };
+        let add_to_colour = |operation| {
+            Some(wgpu::BlendState {
+                color: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation,
+                },
+                alpha: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::Zero,
+                    dst_factor: wgpu::BlendFactor::One,
+                    operation: wgpu::BlendOperation::Add,
+                },
+            })
+        };
+        let colour = wgpu::ColorWrites::COLOR;
         Self {
             site,
             format,
-            add: pipeline(wgpu::BlendOperation::Add),
-            subtract: pipeline(wgpu::BlendOperation::ReverseSubtract),
+            add: pipeline(
+                &pipeline_layout,
+                "fs_main",
+                add_to_colour(wgpu::BlendOperation::Add),
+                colour,
+            ),
+            subtract: pipeline(
+                &pipeline_layout,
+                "fs_main",
+                add_to_colour(wgpu::BlendOperation::ReverseSubtract),
+                colour,
+            ),
+            clear: pipeline(&clear_layout, "fs_clear", None, wgpu::ColorWrites::ALL),
             layout,
             factors: Self::create_factors(device, FIRST_CAPACITY),
             picture: None,
@@ -176,28 +202,20 @@ impl UiEmissivePass {
         let picture = self.picture.as_ref().expect("the picture of this size");
         let mut drawn = Ok(());
         for (index, group) in groups.iter().enumerate() {
-            drawn = drawn.and(ui_pass.draw_text(
-                encoder,
-                self.site,
-                group.layers.clone(),
-                &picture.view,
-            ));
-            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("phi_ui_emissive_pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: scene,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            let Some(scissor) = Scissor::of(group.bounds, size) else {
+                continue;
+            };
+            let instance = index as u32;
+            {
+                let mut rpass = load_pass(encoder, "phi_ui_emissive_text_pass", &picture.view);
+                scissor.set(&mut rpass);
+                rpass.set_pipeline(&self.clear);
+                rpass.set_vertex_buffer(0, self.factors.slice(..));
+                rpass.draw(0..3, instance..instance + 1);
+                drawn = drawn.and(ui_pass.draw_text(self.site, group.layers.clone(), &mut rpass));
+            }
+            let mut rpass = load_pass(encoder, "phi_ui_emissive_pass", scene);
+            scissor.set(&mut rpass);
             rpass.set_pipeline(if group.emissive > 1.0 {
                 &self.add
             } else {
@@ -205,7 +223,6 @@ impl UiEmissivePass {
             });
             rpass.set_bind_group(0, &picture.bind_group, &[]);
             rpass.set_vertex_buffer(0, self.factors.slice(..));
-            let instance = index as u32;
             rpass.draw(0..3, instance..instance + 1);
         }
         ui_pass.finish_text(self.site);
@@ -248,5 +265,57 @@ impl EmissivePicture {
             view,
             bind_group,
         }
+    }
+}
+
+fn load_pass<'a>(
+    encoder: &'a mut wgpu::CommandEncoder,
+    label: &str,
+    view: &wgpu::TextureView,
+) -> wgpu::RenderPass<'a> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
+/// The whole pixels of the target that a rectangle covers.
+#[derive(Clone, Copy)]
+struct Scissor {
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+}
+
+impl Scissor {
+    /// The pixels of `rect` in a target of this size, or none if it is outside the target.
+    fn of(rect: UiRect, (width, height): (u32, u32)) -> Option<Self> {
+        let clamp = |value: f32, max: u32| value.clamp(0.0, max as f32) as u32;
+        let (left, top) = (clamp(rect.x.floor(), width), clamp(rect.y.floor(), height));
+        let right = clamp((rect.x + rect.width).ceil(), width);
+        let bottom = clamp((rect.y + rect.height).ceil(), height);
+        (right > left && bottom > top).then_some(Self {
+            x: left,
+            y: top,
+            width: right - left,
+            height: bottom - top,
+        })
+    }
+
+    fn set(self, rpass: &mut wgpu::RenderPass<'_>) {
+        rpass.set_scissor_rect(self.x, self.y, self.width, self.height);
     }
 }

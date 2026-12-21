@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use phi_render::UiFrameDesc;
-use phi_ui::{DrawLayer, ElementId, TextProps, UiGraphic, UiTextArea};
+use phi_ui::{DrawLayer, ElementId, TextProps, UiGraphic, UiRect, UiTextArea};
 
 /// The layers that one draw of the interface pass draws, in draw order.
 pub(crate) struct UiDrawSet<'a> {
@@ -56,6 +56,7 @@ impl<'a> UiDrawSet<'a> {
         let mut groups = Vec::with_capacity(values.len());
         for emissive in values {
             let start = layers.len();
+            let mut bounds: Option<UiRect> = None;
             for layer in &bloom.layers {
                 let texts: Vec<UiTextArea> = layer
                     .texts
@@ -63,6 +64,14 @@ impl<'a> UiDrawSet<'a> {
                     .filter(|text| text.emissive == emissive)
                     .copied()
                     .collect();
+                for text in &texts {
+                    let margin = layer
+                        .buffers
+                        .get(&text.element)
+                        .map_or(0.0, |buffer| buffer.metrics().line_height);
+                    let grown = grow(text.rect, margin);
+                    bounds = Some(bounds.map_or(grown, |bounds| union(bounds, grown)));
+                }
                 if !texts.is_empty() {
                     layers.push(UiSetLayer {
                         graphics: &[],
@@ -74,6 +83,7 @@ impl<'a> UiDrawSet<'a> {
             groups.push(UiEmissiveGroup {
                 emissive,
                 layers: start..layers.len(),
+                bounds: bounds.expect("a value comes from a text"),
             });
         }
         (Self { layers }, groups)
@@ -102,4 +112,25 @@ impl<'a> UiDrawSet<'a> {
 pub(crate) struct UiEmissiveGroup {
     pub(crate) emissive: f32,
     pub(crate) layers: Range<usize>,
+    /// The part of the target where these texts can draw: their boxes, each grown by one line
+    /// height. A glyph can draw outside its box, such as the hook of an italic letter, and an
+    /// outline adds at most 16 UI units, which is less than the line height of the smallest
+    /// text.
+    pub(crate) bounds: UiRect,
+}
+
+fn grow(rect: UiRect, margin: f32) -> UiRect {
+    UiRect::new(
+        rect.x - margin,
+        rect.y - margin,
+        rect.width + 2.0 * margin,
+        rect.height + 2.0 * margin,
+    )
+}
+
+fn union(a: UiRect, b: UiRect) -> UiRect {
+    let (left, top) = (a.x.min(b.x), a.y.min(b.y));
+    let right = (a.x + a.width).max(b.x + b.width);
+    let bottom = (a.y + a.height).max(b.y + b.height);
+    UiRect::new(left, top, right - left, bottom - top)
 }

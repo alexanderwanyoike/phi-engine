@@ -128,16 +128,15 @@ impl UiPass {
         self.sites[site.index()].prepare_text(device, queue, set, fonts, size)
     }
 
-    /// Records a draw that clears `view` to transparent black and draws the text of these
-    /// layers of the set that `site` prepared. `view` has the format of the site.
+    /// Draws the text of these layers of the set that `site` prepared into `rpass`, whose target
+    /// has the format of the site.
     pub(crate) fn draw_text(
         &mut self,
-        encoder: &mut wgpu::CommandEncoder,
         site: UiSite,
         layers: Range<usize>,
-        view: &wgpu::TextureView,
+        rpass: &mut wgpu::RenderPass<'_>,
     ) -> Result<(), UiTextError> {
-        self.sites[site.index()].draw_text(encoder, layers, view)
+        self.sites[site.index()].draw_text(layers, rpass)
     }
 
     /// Ends the text draws of `site` in this frame.

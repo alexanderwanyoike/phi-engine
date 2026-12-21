@@ -167,33 +167,15 @@ impl UiSitePass {
         drawn.map_err(UiTextError::from)
     }
 
-    /// Records a draw that clears `view` to transparent black and draws only the text of these
-    /// layers of the set that `prepare_text` made ready.
+    /// Draws only the text of these layers of the set that `prepare_text` made ready.
     pub(crate) fn draw_text(
         &mut self,
-        encoder: &mut wgpu::CommandEncoder,
         layers: Range<usize>,
-        view: &wgpu::TextureView,
+        rpass: &mut wgpu::RenderPass<'_>,
     ) -> Result<(), UiTextError> {
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("phi_ui_text_pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
         let mut drawn = Ok(());
         for layer in layers {
-            drawn = drawn.and(self.text.render(layer, &mut rpass));
+            drawn = drawn.and(self.text.render(layer, rpass));
         }
         if drawn.is_err() {
             self.text.invalidate();
