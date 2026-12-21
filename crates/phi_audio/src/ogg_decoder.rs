@@ -1,3 +1,103 @@
+use std::io::Cursor;
+use std::sync::Arc;
+
+use kira::Frame;
+use lewton::inside_ogg::OggStreamReader;
+use thiserror::Error;
+
+use crate::decode::{frames, ogg_front_right};
+use crate::ogg_length::ogg_length;
+
+/// Decodes the packets of an Ogg Vorbis file in memory, one packet at a time, and stops at the
+/// length of the last page.
+pub(crate) struct OggDecoder {
+    bytes: Arc<[u8]>,
+    reader: OggStreamReader<Cursor<Arc<[u8]>>>,
+    channels: u16,
+    length: usize,
+    position: usize,
+}
+
+#[derive(Debug, Error)]
+pub(crate) enum OggStreamError {
+    #[error(transparent)]
+    Vorbis(#[from] lewton::VorbisError),
+    #[error("the Ogg ends before the frame count of its last page")]
+    EndedEarly,
+}
+
+impl OggDecoder {
+    pub(crate) fn new(bytes: Arc<[u8]>) -> Result<Self, String> {
+        let length = ogg_length(&bytes)?;
+        let reader = OggStreamReader::new(Cursor::new(Arc::clone(&bytes)))
+            .map_err(|cause| cause.to_string())?;
+        let channels = u16::from(reader.ident_hdr.audio_channels);
+        if channels == 0 || reader.ident_hdr.audio_sample_rate == 0 {
+            return Err("an Ogg needs channels and a positive sample rate".into());
+        }
+        Ok(Self {
+            bytes,
+            reader,
+            channels,
+            length,
+            position: 0,
+        })
+    }
+
+    pub(crate) fn sample_rate(&self) -> u32 {
+        self.reader.ident_hdr.audio_sample_rate
+    }
+
+    /// The frames of the next packet. After the last frame, the frames are empty.
+    pub(crate) fn next_frames(&mut self) -> Result<Vec<Frame>, OggStreamError> {
+        if self.position >= self.length {
+            return Ok(Vec::new());
+        }
+        let packet = self
+            .reader
+            .read_dec_packet_itl()?
+            .ok_or(OggStreamError::EndedEarly)?;
+        let samples: Vec<f32> = packet
+            .into_iter()
+            .map(|sample| f32::from(sample) / 32768.0)
+            .collect();
+        let mut frames = frames(&samples, self.channels, ogg_front_right(self.channels));
+        frames.truncate(self.length - self.position);
+        self.position += frames.len();
+        Ok(frames)
+    }
+
+    /// Starts again at the first frame. A new reader gives the same frames as the first decode.
+    pub(crate) fn rewind(&mut self) -> Result<(), OggStreamError> {
+        self.reader = OggStreamReader::new(Cursor::new(Arc::clone(&self.bytes)))?;
+        self.position = 0;
+        Ok(())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl kira::sound::streaming::Decoder for OggDecoder {
+    type Error = OggStreamError;
+
+    fn sample_rate(&self) -> u32 {
+        OggDecoder::sample_rate(self)
+    }
+
+    fn num_frames(&self) -> usize {
+        self.length
+    }
+
+    fn decode(&mut self) -> Result<Vec<Frame>, Self::Error> {
+        self.next_frames()
+    }
+
+    /// kira accepts an earlier frame than the one it asks for, and decodes on from there.
+    fn seek(&mut self, _index: usize) -> Result<usize, Self::Error> {
+        self.rewind()?;
+        Ok(0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

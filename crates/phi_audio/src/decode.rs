@@ -60,7 +60,7 @@ pub(crate) fn ogg(bytes: &[u8]) -> Result<StaticSoundData, String> {
 }
 
 /// Vorbis I (section 4.3.9) puts the centre between left and right in files with 3, 5, 6, 7 or 8 channels.
-fn ogg_front_right(channels: u16) -> usize {
+pub(crate) fn ogg_front_right(channels: u16) -> usize {
     if matches!(channels, 3 | 5..=8) {
         2
     } else {
