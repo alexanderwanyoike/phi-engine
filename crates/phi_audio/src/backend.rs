@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use kira::backend::Backend;
 use kira::sound::static_sound::StaticSoundHandle;
 use kira::sound::PlaybackState;
+use kira::track::MainTrackBuilder;
 use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
 use thiserror::Error;
 
@@ -131,9 +132,24 @@ impl<B: Backend> AudioOutput<B> {
     }
 }
 
+/// kira gives a track room for 128 sounds by default, and a busy game (many bullets or footsteps)
+/// plays more at the same time.
+const SOUND_CAPACITY: usize = 1024;
+
+pub(crate) fn manager_settings<B: Backend>(backend_settings: B::Settings) -> AudioManagerSettings<B>
+where
+    B::Settings: Default,
+{
+    AudioManagerSettings {
+        main_track_builder: MainTrackBuilder::new().sound_capacity(SOUND_CAPACITY),
+        backend_settings,
+        ..AudioManagerSettings::default()
+    }
+}
+
 fn open_manager() -> Option<AudioManager<DefaultBackend>> {
     // kira opens and starts the cpal stream in this call.
-    match AudioManager::new(AudioManagerSettings::default()) {
+    match AudioManager::new(manager_settings(Default::default())) {
         Ok(manager) => {
             tracing::info!("Audio output initialized (kira/cpal)");
             Some(manager)
