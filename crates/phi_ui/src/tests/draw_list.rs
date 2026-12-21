@@ -165,6 +165,7 @@ fn the_draw_list_has_the_text_area_of_each_text_element_with_its_shaped_text() {
             element: ElementId(2),
             rect,
             color: LIGHT,
+            outline: None,
         }]
     );
     let shaped = layout
@@ -218,4 +219,44 @@ fn an_image_keeps_its_box_source_and_place_in_the_graphic_order() {
         })
     );
     assert!(matches!(graphics[2], UiGraphic::Shape(_)));
+}
+
+#[test]
+fn a_text_area_has_the_outline_of_its_text_in_physical_pixels_with_the_text_scale() {
+    let ink = UiColor::hex(0x15_191b);
+    let mut outlined = text("GAME OVER", SizeToken::Title);
+    if let ElementProps::Text(props) = &mut outlined {
+        props.outline = Some(crate::TextOutline {
+            width: 4.0,
+            color: ink,
+        });
+    }
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(1, outlined),
+        child(1, text("Night 1", SizeToken::Body)),
+    ]);
+    // Two physical pixels for each UI unit, and the largest text scale.
+    let mut viewport = crate::UiViewport::new(3840, 2160, 1.0);
+    viewport.set_text_scale(2.0).unwrap();
+    let mut layout = crate::UiLayout::default();
+    layout.update(&tree, &viewport, &mut crate::UiFonts::new());
+
+    let draw_list = UiDrawList::build(&tree, &layout, None);
+
+    let outlines: Vec<_> = draw_list.layers[0]
+        .texts
+        .iter()
+        .map(|area| area.outline)
+        .collect();
+    assert_eq!(
+        outlines,
+        [
+            Some(crate::AreaOutline {
+                width: 16.0,
+                color: ink,
+            }),
+            None,
+        ]
+    );
 }

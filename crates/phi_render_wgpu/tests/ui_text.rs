@@ -41,6 +41,7 @@ fn text_app(width: u32, height: u32, tokens: &[SizeToken]) -> App {
             content: "HH".to_owned(),
             size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
+            outline: None,
         });
         tree.insert(ElementId(index as u32 + 2), element(Some(1), text))
             .expect("a text is valid");
@@ -188,6 +189,7 @@ fn a_text_area_with_no_shaped_text_is_a_text_error_of_the_renderer() {
                 element: ElementId(99),
                 rect: UiRect::new(10.0, 10.0, 50.0, 20.0),
                 color: UiColor::hex(CHALK),
+                outline: None,
             }],
         }],
     });
@@ -213,6 +215,7 @@ fn with_unknown_text(app: &App) -> UiDrawList {
         element: ElementId(99),
         rect: UiRect::new(300.0, 100.0, 50.0, 20.0),
         color: UiColor::hex(CHALK),
+        outline: None,
     });
     draw_list
 }
@@ -330,6 +333,7 @@ fn exo_app(width: u32, height: u32, content: &str) -> App {
             font: Some(FontPath::new(EXO_PATH)),
             size: TextSize::Token(size),
             color: UiColor::hex(CHALK),
+            outline: None,
         });
         tree.update(ElementId(index as u32 + 2), text)
             .expect("the text exists");
@@ -358,6 +362,7 @@ fn the_descenders_of_a_project_font_draw_in_full_below_a_line_box_of_the_face_me
         font: Some(FontPath::new(EXO_PATH)),
         size: TextSize::Token(TOKENS[title]),
         color: UiColor::hex(CHALK),
+        outline: None,
     };
     let fonts = app.world.get_resource_mut::<UiFonts>().expect("the fonts");
     let line_height = fonts.text_buffer(&props, &viewport).metrics().line_height;
