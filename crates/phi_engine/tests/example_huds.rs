@@ -57,6 +57,20 @@ fn the_neon_survivors_score_is_in_the_project_font_with_an_outline() {
 }
 
 #[test]
+fn a_level_up_shows_a_glowing_callout() {
+    let mut app = app_after_one_second("neon_survivors");
+    let mut seconds = 1;
+    while !Screen::read(&app, None).shows("Level 2") {
+        assert!(seconds < 60, "no level up in {seconds} seconds");
+        app.step_frames(60, 1.0 / 60.0);
+        seconds += 1;
+    }
+    let (callout, layer) = styled_text(&app, "Level 2!").expect("the level up callout");
+    assert!(layer.bloom, "{layer:?}");
+    assert!(callout.emissive > 1.0, "{callout:?}");
+}
+
+#[test]
 fn the_crystal_runner_hud_shows_the_hull_the_boost_the_level_and_the_score() {
     let screen = screen_after_one_second("crystal_runner_3d");
     for part in ["Hull 4/4", "Boost", "Level 1", "Score 0"] {
