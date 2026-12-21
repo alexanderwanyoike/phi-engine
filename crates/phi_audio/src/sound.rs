@@ -35,17 +35,23 @@ pub(crate) enum SoundData {
     },
 }
 
-impl Sound {
-    pub fn duration(&self) -> Duration {
-        match &self.data {
-            SoundData::Static(data) => data.duration(),
+impl SoundData {
+    fn seconds(&self) -> f64 {
+        match self {
+            Self::Static(data) => data.duration().as_secs_f64(),
             #[cfg(not(target_arch = "wasm32"))]
-            SoundData::Stream {
+            Self::Stream {
                 frames,
                 sample_rate,
                 ..
-            } => Duration::from_secs_f64(*frames as f64 / f64::from(*sample_rate)),
+            } => *frames as f64 / f64::from(*sample_rate),
         }
+    }
+}
+
+impl Sound {
+    pub fn duration(&self) -> Duration {
+        Duration::from_secs_f64(self.data.seconds())
     }
 
     pub fn format(&self) -> SoundFormat {
