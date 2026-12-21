@@ -279,3 +279,33 @@ fn a_bus_stop_of_an_unknown_bus_gives_an_error() {
     .unwrap_err();
     assert!(matches!(error, AudioError::UnknownBus { .. }));
 }
+
+#[test]
+fn a_volume_change_after_a_stop_and_a_stop_of_an_ended_sound_do_nothing() {
+    let (mut app, sound) = app(buses());
+    let id = SoundId::new(1);
+    let quiet = AudioCommand::SetSoundVolume {
+        id,
+        volume: Volume::new(0.2).unwrap(),
+        seconds: FadeSeconds::ZERO,
+    };
+    play_on(&mut app, id, sound, None);
+    app.tick(FRAME);
+    command(
+        &mut app,
+        AudioCommand::Stop {
+            id,
+            fade: FadeSeconds::new(1.0).unwrap(),
+        },
+    );
+    command(&mut app, quiet.clone());
+    assert_eq!(output_volume(&app, id), Some(1.0));
+    let stop = AudioCommand::Stop {
+        id,
+        fade: FadeSeconds::ZERO,
+    };
+    command(&mut app, stop.clone());
+    command(&mut app, stop);
+    command(&mut app, quiet);
+    assert_eq!(state(&app, id), None);
+}
