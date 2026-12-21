@@ -189,7 +189,7 @@ const title = new Text('GAME OVER', { font: 'fonts/Bangers-Regular.ttf', size: 6
 
 A size outside 18 to 160 gives a `RangeError` at the script line. A font path that `phi.toml` does not list gives a script error with the nearest path.
 
-The `outline` of a text is a stroke under its letters, with a width above 0 and up to 16 UI units, or `null` for none. The getter gives a frozen copy. The contrast report checks a text with an outline against its outline colour:
+The `outline` of a text is a stroke under its letters, with a width above 0 and up to 16 UI units, or `null` for none. The getter gives a frozen copy. The contrast report checks a text with an outline against its outline colour, and also against its background when the outline is not opaque:
 
 ```ts
 const clock = new Text('02:41', { size: 64, outline: { width: 4, color: INK } });
