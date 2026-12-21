@@ -124,6 +124,16 @@ jobs:
         run: cargo clippy -p phi_engine --no-default-features --all-targets --locked -- -D warnings
       - name: Run workspace tests
         run: cargo test --workspace --locked
+      # A test that writes a tracked file, such as a load that writes a stale names file, would
+      # hide the stale file from the test that checks it.
+      - name: Check that the tests changed no tracked file
+        run: |
+          if ! git diff --exit-code --quiet; then
+            echo "::error::The workspace tests changed tracked files. Commit the new files, or make the test write a copy."
+            git status --short
+            git diff
+            exit 1
+          fi
       - name: Run each template headless
         if: needs.changes.outputs.full == 'true'
         run: |
