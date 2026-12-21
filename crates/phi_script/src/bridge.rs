@@ -387,6 +387,13 @@ pub fn apply_runtime_commands(
                 errors.extend(sounds.play(world, &command).err().map(CommandError::from));
             }
             RuntimeCommand::StopSound { id } => sounds.stop(world, id),
+            RuntimeCommand::SetBus(command) => {
+                errors.extend(
+                    crate::audio_commands::set_bus(world, &command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
             RuntimeCommand::SetPaused { paused } => {
                 let time = world.resource_or_default::<Time>();
                 if paused {

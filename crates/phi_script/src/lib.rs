@@ -10,6 +10,7 @@ mod animation_layer_commands;
 mod asset_preload;
 mod asset_revisions;
 mod asset_states;
+mod audio_commands;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;

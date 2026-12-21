@@ -1,5 +1,6 @@
 use crate::script_phase::ScriptPhase;
 use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
+use crate::wire_audio::WireAudio;
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
@@ -70,6 +71,9 @@ pub struct StepPayload<'a> {
     /// The current project sound paths until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound_paths: Option<&'a BTreeSet<String>>,
+    /// The master volume and the buses, in the first step and after a change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) audio: Option<&'a WireAudio>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub image_sizes: Cow<'a, BTreeMap<String, [u32; 2]>>,

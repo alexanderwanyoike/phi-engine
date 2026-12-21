@@ -342,6 +342,7 @@ export class PhiRuntime {
     assetBridge.sync(payload.asset_states);
     assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
+    if (payload.audio) runtimeAudio.sync(payload.audio);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
     this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);

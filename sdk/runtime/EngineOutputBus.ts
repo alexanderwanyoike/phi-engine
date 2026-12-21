@@ -10,7 +10,7 @@ import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import type { SoundPath } from '../assets/SoundPath';
+import type { PlaySoundWire, SetBusWire } from './AudioWire';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
@@ -28,8 +28,9 @@ export interface EngineOutputBus {
   clearParticles(args: ClearParticlesWire): void;
   setParticleEmitter(args: SetParticleEmitterWire): void;
   burstParticles(args: BurstParticlesWire): void;
-  playSound(path: SoundPath, volume: number, looped: boolean): number;
+  playSound(sound: PlaySoundWire): number;
   stopSound(id: number): void;
+  setBus(change: SetBusWire): void;
   preloadAssets(paths: readonly string[]): void;
   intersectRay(
     from: Vector3,

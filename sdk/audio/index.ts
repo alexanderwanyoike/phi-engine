@@ -1,4 +1,5 @@
 export { Audio } from './Audio';
+export type { AudioBus } from './AudioBus';
 export type { AudioBusName } from './AudioBusName';
 export type { AudioService } from './AudioService';
 export type { PlayingSound } from './PlayingSound';
