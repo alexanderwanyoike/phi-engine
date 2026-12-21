@@ -64,3 +64,20 @@ fn read_variants(
         cause: cause.to_string(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_variants_file_refuses_a_key_two_times_with_its_json_path() {
+        let path = AssetPath::new("assets/shaders/stone.wesl").unwrap();
+        let error = read_variants(&path, b"{\"full\": {},\n \"full\": {}}")
+            .expect_err("a key two times is an error")
+            .to_string();
+        assert!(
+            error.contains("full: the object has the key \"full\" two times at line 2"),
+            "{error}"
+        );
+    }
+}
