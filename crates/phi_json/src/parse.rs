@@ -29,8 +29,8 @@ impl JsonError {
 }
 
 /// Reads one JSON file of the project, such as a scene, a prefab or an effect, or one JSON
-/// message. It refuses a key
-/// that an object has two times, and an error gives the JSON path of the field and the line.
+/// message. It refuses a key that an object has two times, and an error gives the JSON path of
+/// the field and the line.
 ///
 /// # Errors
 ///
