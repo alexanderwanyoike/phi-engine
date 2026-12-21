@@ -138,10 +138,30 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    fn an_ogg_on_the_desktop_keeps_its_file_bytes_and_the_length_of_its_last_page() {
-        let file = include_bytes!("../tests/fixtures/tone.ogg");
-        let sound = load("assets/sounds/tone.ogg", file.to_vec());
+    fn a_short_ogg_on_the_desktop_plays_from_its_decoded_frames() {
+        let sound = load(
+            "assets/sounds/tone.ogg",
+            include_bytes!("../tests/fixtures/tone.ogg").to_vec(),
+        );
+        let SoundData::Static(data) = &sound.data else {
+            panic!("a short Ogg is static");
+        };
+        assert_eq!(data.frames.len(), 1103);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_long_ogg_on_the_desktop_keeps_its_file_bytes_and_the_length_of_its_last_page() {
+        let file = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/web/fixtures/music/assets/sounds/cool-adventure.ogg"
+        ))
+        .unwrap();
+        let sound = load("assets/sounds/cool-adventure.ogg", file.clone());
         assert!(matches!(&sound.data, SoundData::Stream { bytes, .. } if bytes[..] == file[..]));
-        assert_eq!(sound.duration(), Duration::from_secs_f64(1103.0 / 22050.0));
+        assert_eq!(
+            sound.duration(),
+            Duration::from_secs_f64(4_779_871.0 / 44_100.0)
+        );
     }
 }
