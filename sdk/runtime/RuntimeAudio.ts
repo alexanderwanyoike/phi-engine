@@ -36,6 +36,8 @@ export class RuntimeAudio implements AudioService {
 
   private soundPaths: ReadonlySet<string> | null = null;
 
+  private volumeValue = 1;
+
   /** The buses of the last step data, by name. */
   private busStates = new Map<string, AudioBusWire>();
 
@@ -60,6 +62,7 @@ export class RuntimeAudio implements AudioService {
 
   /** Takes the audio state of the step, so the getters give it until a set changes a value. */
   sync(audio: AudioWire): void {
+    this.volumeValue = audio.volume;
     this.busStates = new Map(audio.buses.map((bus) => [bus.name, bus]));
     for (const [name, bus] of this.buses) {
       const state = this.busStates.get(name);
@@ -70,6 +73,15 @@ export class RuntimeAudio implements AudioService {
       sound.sync(sounds.get(id));
       if (!sound.playing) this.sounds.delete(id);
     }
+  }
+
+  get volume(): number {
+    return this.volumeValue;
+  }
+
+  set volume(volume: number) {
+    this.commands.setAudioVolume(volume);
+    this.volumeValue = volume;
   }
 
   bus(name: AudioBusName): AudioBus {

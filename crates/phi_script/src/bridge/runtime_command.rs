@@ -1,4 +1,4 @@
-use crate::wire_audio::{PlaySoundCommand, SetBusCommand};
+use crate::wire_audio::{PlaySoundCommand, SetBusCommand, StopBusCommand};
 use crate::wire_prefab::SpawnPrefabCommand;
 use crate::wire_render_data::WireRenderData;
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
@@ -112,7 +112,11 @@ pub enum RuntimeCommand {
         id: u64,
         fade_seconds: f32,
     },
+    SetAudioVolume {
+        volume: f32,
+    },
     SetBus(SetBusCommand),
+    StopBus(StopBusCommand),
     Preload {
         paths: Vec<String>,
     },

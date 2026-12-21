@@ -5,7 +5,7 @@ use phi_audio::{apply_audio_command, AudioCommand, BusName, FadeSeconds, SetBusA
 use phi_core::World;
 
 use crate::script_sounds::SoundCommandError;
-use crate::wire_audio::SetBusCommand;
+use crate::wire_audio::{SetBusCommand, StopBusCommand};
 
 pub(crate) fn set_bus(world: &mut World, command: &SetBusCommand) -> Result<(), SoundCommandError> {
     let args = SetBusArgs {
@@ -15,5 +15,21 @@ pub(crate) fn set_bus(world: &mut World, command: &SetBusCommand) -> Result<(), 
         seconds: FadeSeconds::new(command.seconds)?,
     };
     apply_audio_command(world, AudioCommand::SetBus(args))?;
+    Ok(())
+}
+
+pub(crate) fn set_volume(world: &mut World, volume: f32) -> Result<(), SoundCommandError> {
+    let volume = Volume::new(volume)?;
+    apply_audio_command(world, AudioCommand::SetVolume { volume })?;
+    Ok(())
+}
+
+pub(crate) fn stop_bus(
+    world: &mut World,
+    command: &StopBusCommand,
+) -> Result<(), SoundCommandError> {
+    let bus = BusName::new(&command.bus)?;
+    let fade = FadeSeconds::new(command.fade_seconds)?;
+    apply_audio_command(world, AudioCommand::StopBus { bus, fade })?;
     Ok(())
 }

@@ -30,7 +30,9 @@ export interface EngineOutputBus {
   burstParticles(args: BurstParticlesWire): void;
   playSound(sound: PlaySoundWire): number;
   stopSound(id: number, fadeSeconds: number): void;
+  setAudioVolume(volume: number): void;
   setBus(change: SetBusWire): void;
+  stopBus(bus: string, fadeSeconds: number): void;
   preloadAssets(paths: readonly string[]): void;
   intersectRay(
     from: Vector3,

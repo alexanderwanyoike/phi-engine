@@ -25,6 +25,13 @@ pub struct SetBusCommand {
     pub(crate) seconds: f32,
 }
 
+/// The `stop_bus` command.
+#[derive(Debug, Deserialize)]
+pub struct StopBusCommand {
+    pub(crate) bus: String,
+    pub(crate) fade_seconds: f32,
+}
+
 /// The `audio` step data: the master volume and the buses of the mixer, and the sounds of the
 /// scripts.
 #[derive(Debug, Clone, PartialEq, Serialize)]

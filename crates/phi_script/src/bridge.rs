@@ -394,6 +394,20 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
+            RuntimeCommand::SetAudioVolume { volume } => {
+                errors.extend(
+                    crate::audio_commands::set_volume(world, volume)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::StopBus(command) => {
+                errors.extend(
+                    crate::audio_commands::stop_bus(world, &command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
             RuntimeCommand::SetBus(command) => {
                 errors.extend(
                     crate::audio_commands::set_bus(world, &command)

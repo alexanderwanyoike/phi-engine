@@ -133,8 +133,16 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'stop_sound', id, fade_seconds: fadeSeconds });
   }
 
+  setAudioVolume(volume: number): void {
+    this.pendingCommands.push({ op: 'set_audio_volume', volume });
+  }
+
   setBus(change: SetBusWire): void {
     this.pendingCommands.push({ op: 'set_bus', ...change });
+  }
+
+  stopBus(bus: string, fadeSeconds: number): void {
+    this.pendingCommands.push({ op: 'stop_bus', bus, fade_seconds: fadeSeconds });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void {

@@ -9,4 +9,6 @@ export interface AudioService {
   play(sound: SoundPath, options?: SoundOptions): PlayingSound;
   /** A bus of `[audio.buses]`. Each call with the same name gives the same object. */
   bus(name: AudioBusName): AudioBus;
+  /** The master volume of all output. The default is 1. */
+  volume: number;
 }
