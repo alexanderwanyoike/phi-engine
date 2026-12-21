@@ -1,4 +1,5 @@
 import { Element } from './Element';
+import { checkEmissive } from './checkEmissive';
 import { checkFontPath } from './checkFontPath';
 import { checkOutline } from './checkOutline';
 import { checkTextSize } from './checkTextSize';
@@ -20,6 +21,11 @@ export interface TextOptions {
   color?: Color;
   /** A stroke under the letters, or null for none. The default is null. */
   outline?: TextOutline | null;
+  /**
+   * In a layer with bloom, the text draws with its colour times this value, so a value above 1
+   * glows and a value below 1 is darker. A finite number of 0 or more. The default is 1.
+   */
+  emissive?: number;
 }
 
 const OptionFields = Object.keys({
@@ -27,6 +33,7 @@ const OptionFields = Object.keys({
   size: true,
   color: true,
   outline: true,
+  emissive: true,
 } satisfies Record<keyof TextOptions, true>);
 
 /** Text, such as a label or the night number. `\n` starts a new line. */
@@ -41,6 +48,8 @@ export class Text extends Element {
 
   private outlineValue: TextOutline | null;
 
+  private emissiveValue: number;
+
   constructor(text: string, options: TextOptions = {}) {
     super('text');
     checkOptions('Text', options, OptionFields, "{ size: 'title' }");
@@ -52,6 +61,7 @@ export class Text extends Element {
     this.sizeValue = checkTextSize('Text.size', options.size ?? 'body');
     this.colorValue = finiteColor('Text.color', options.color ?? Theme.text);
     this.outlineValue = checkOutline('Text.outline', options.outline ?? null);
+    this.emissiveValue = checkEmissive('Text.emissive', options.emissive ?? 1);
   }
 
   get text(): string {
@@ -106,6 +116,16 @@ export class Text extends Element {
     this.changed();
   }
 
+  /** The glow of the text in a layer with bloom. 1 draws the text with its own colour. */
+  get emissive(): number {
+    return this.emissiveValue;
+  }
+
+  set emissive(value: number) {
+    this.emissiveValue = checkEmissive('Text.emissive', value);
+    this.changed();
+  }
+
   /** @internal */
   wireProps(): Record<string, WireValue> {
     return {
@@ -117,6 +137,7 @@ export class Text extends Element {
         this.outlineValue === null
           ? null
           : { width: this.outlineValue.width, color: this.outlineValue.color.toArray() },
+      emissive: this.emissiveValue,
     };
   }
 }

@@ -405,6 +405,7 @@ mod tests {
                 size: TextSize::Height(160.0),
                 color,
                 outline: None,
+                emissive: 1.0,
             },
             &viewport,
         );
@@ -425,6 +426,7 @@ mod tests {
                 rect: UiRect::new(0.0, 0.0, size.0 as f32, size.1 as f32),
                 color,
                 outline: None,
+                emissive: 1.0,
             }],
         });
 
@@ -450,6 +452,7 @@ mod tests {
                 size: TextSize::Height(160.0),
                 color: UiColor::hex(0xffffff),
                 outline: None,
+                emissive: 1.0,
             },
             &viewport,
         );
@@ -501,6 +504,7 @@ mod tests {
             bloom: false,
             graphics: Vec::new(),
             texts: vec![UiTextArea {
+                emissive: 1.0,
                 element: label,
                 rect: UiRect::new(10.0, 10.0, 150.0, 50.0),
                 color: white,
@@ -513,6 +517,7 @@ mod tests {
         let mut show = |text: &mut UiText, content: &str| {
             let mut buffer = fonts.text_buffer(
                 &TextProps {
+                    emissive: 1.0,
                     font: None,
                     content: content.to_owned(),
                     size: TextSize::Token(SizeToken::Body),
@@ -564,6 +569,7 @@ mod tests {
             let label = ElementId(layer + 1);
             let mut buffer = fonts.text_buffer(
                 &TextProps {
+                    emissive: 1.0,
                     font: None,
                     content: content.to_owned(),
                     size: TextSize::Token(SizeToken::Body),
@@ -580,6 +586,7 @@ mod tests {
                 bloom: false,
                 graphics: Vec::new(),
                 texts: vec![UiTextArea {
+                    emissive: 1.0,
                     element: label,
                     rect: UiRect::new(10.0, 10.0, 150.0, 50.0),
                     color: white,
@@ -627,6 +634,7 @@ mod tests {
                 rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
                 color,
                 outline: None,
+                emissive: 1.0,
             }],
         });
         let size = (160, 100);
@@ -638,6 +646,7 @@ mod tests {
                     size: TextSize::Token(SizeToken::Body),
                     color,
                     outline: None,
+                    emissive: 1.0,
                 },
                 &UiViewport::default(),
             );
@@ -717,6 +726,7 @@ mod tests {
                     size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xffffff),
                     outline: None,
+                    emissive: 1.0,
                 }),
             },
         )

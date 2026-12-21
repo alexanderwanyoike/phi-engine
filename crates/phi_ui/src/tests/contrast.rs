@@ -21,6 +21,7 @@ fn text_of_size(size: TextSize, color: UiColor) -> ElementProps {
         size,
         color,
         outline: None,
+        emissive: 1.0,
     })
 }
 

@@ -1334,6 +1334,24 @@ clock.outline = null; // No outline.
 - A width outside the range gives a `RangeError` at the script line, such as `Text.outline width needs a value above 0 and up to 16, such as 4. It got 17.` Rust also refuses it.
 - `contrast_report()` checks a text with an outline against its outline colour, and not against the background, because the outline is next to each letter.
 
+### Glow
+
+A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow with the bloom of the scene. The `emissive` of a `Text` in such a layer multiplies its colour, so a value above 1 makes the text glow more and a value below 1 makes it darker.
+
+```ts
+import { Layer, Text } from "phi-engine/ui";
+
+const title = new Text("GAME OVER", { size: "title", emissive: 4 });
+const hud = this.ui.add(new Layer({ anchor: "center", bloom: true }, [title]));
+title.emissive = 1; // The text has its own colour again.
+hud.bloom = false; // The layer draws over the scene again.
+```
+
+- A bloom layer draws under all layers without bloom. Basic has no bloom, so it draws a bloom layer as a normal layer and ignores `emissive`.
+- `emissive` has no effect in a layer without bloom. It is 1 by default.
+- `emissive` needs a finite number of 0 or more. Other values give a `RangeError` at the script line, such as `Text.emissive needs a finite number of 0 or more, such as 4. It got -1.`
+- `bloom` and `emissive` can change at any time. See [Rendering](RENDERING.md) for the bloom layers and the emissive steps.
+
 ### Interface Commands
 
 | Direction | Message | Content |

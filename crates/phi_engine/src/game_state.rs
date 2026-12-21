@@ -101,6 +101,7 @@ mod tests {
             size: TextSize::Token(SizeToken::Body),
             color: UiColor::hex(0xFFFFFF),
             outline: None,
+            emissive: TextProps::DEFAULT_EMISSIVE,
         })
     }
 

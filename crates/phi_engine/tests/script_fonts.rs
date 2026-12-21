@@ -236,6 +236,7 @@ fn the_sdk_and_the_tree_take_the_same_letter_heights() {
                 size: TextSize::Height(height),
                 color: UiColor::hex(0xF2EEE6),
                 outline: None,
+                emissive: TextProps::DEFAULT_EMISSIVE,
             }),
         };
         assert_eq!(

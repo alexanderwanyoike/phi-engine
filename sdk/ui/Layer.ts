@@ -20,6 +20,11 @@ export interface LayerOptions {
   modal?: boolean;
   /** The default is true. */
   visible?: boolean;
+  /**
+   * The layer draws into the scene before bloom, so its bright pixels glow. It draws under all
+   * layers without bloom. Basic draws it as a normal layer. The default is false.
+   */
+  bloom?: boolean;
 }
 
 const OptionFields = Object.keys({
@@ -28,6 +33,7 @@ const OptionFields = Object.keys({
   order: true,
   modal: true,
   visible: true,
+  bloom: true,
 } satisfies Record<keyof LayerOptions, true>);
 
 /** The root of a tree of elements. Add it to the screen with `this.ui.add()` in a component. */
@@ -42,6 +48,8 @@ export class Layer extends Container {
 
   private visibleValue: boolean;
 
+  private bloomValue: boolean;
+
   constructor(options: LayerOptions = {}, children: readonly Element[] = []) {
     checkOptions('Layer', options, OptionFields, "{ anchor: 'center' }");
     super('layer', children);
@@ -50,6 +58,7 @@ export class Layer extends Container {
     this.orderValue = wholeNumber('Layer.order', options.order ?? 0);
     this.modalValue = options.modal ?? false;
     this.visibleValue = options.visible ?? true;
+    this.bloomValue = options.bloom ?? false;
   }
 
   get anchor(): Anchor {
@@ -98,6 +107,15 @@ export class Layer extends Container {
     this.changed();
   }
 
+  get bloom(): boolean {
+    return this.bloomValue;
+  }
+
+  set bloom(value: boolean) {
+    this.bloomValue = value;
+    this.changed();
+  }
+
   private static finiteOffset([x, y]: [number, number]): [number, number] {
     return [finiteNumber('Layer.offset x', x), finiteNumber('Layer.offset y', y)];
   }
@@ -110,6 +128,7 @@ export class Layer extends Container {
       order: this.orderValue,
       modal: this.modalValue,
       visible: this.visibleValue,
+      bloom: this.bloomValue,
     };
   }
 }

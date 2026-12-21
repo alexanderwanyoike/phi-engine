@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -14,6 +16,8 @@ const MARKER: &str = "phi_web_build";
 /// The folder that a web build writes to.
 pub struct OutputFolder {
     root: PathBuf,
+    /// The paths that the build wrote, so that no file replaces another.
+    written: RefCell<BTreeSet<String>>,
 }
 
 impl OutputFolder {
@@ -31,6 +35,7 @@ impl OutputFolder {
         fs::create_dir_all(root).map_err(WebBuildError::io(root))?;
         let folder = Self {
             root: root.to_path_buf(),
+            written: RefCell::default(),
         };
         // An empty list marks the folder at once, so that a build that fails later does not
         // stop the next build.
@@ -38,23 +43,34 @@ impl OutputFolder {
         Ok(folder)
     }
 
+    /// Writes the file list. The build writes it at the start and again at the end.
     pub fn write_file_list(&self, files: Vec<Value>) -> Result<(), WebBuildError> {
-        self.write(FILE_LIST, json!({ MARKER: 1, "files": files }).to_string())
+        self.write_at(FILE_LIST, json!({ MARKER: 1, "files": files }).to_string())
     }
 
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// Writes a file at a relative path with `/` between the parts, and makes its folders.
+    /// Writes a file at a relative path with `/` between the parts, and makes its folders. Each
+    /// path takes one write.
     pub fn write(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
-        let relative = Path::new(path);
-        if !relative
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
-        {
-            return Err(WebBuildError::PathOutsideOutput(relative.to_path_buf()));
+        let relative = inside(path)?;
+        if !self.written.borrow_mut().insert(path.to_owned()) {
+            return Err(WebBuildError::SameOutputPath(path.to_owned()));
         }
+        self.write_inside(relative, contents)
+    }
+
+    fn write_at(&self, path: &str, contents: impl AsRef<[u8]>) -> Result<(), WebBuildError> {
+        self.write_inside(inside(path)?, contents)
+    }
+
+    fn write_inside(
+        &self,
+        relative: &Path,
+        contents: impl AsRef<[u8]>,
+    ) -> Result<(), WebBuildError> {
         let file = self.root.join(relative);
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder).map_err(WebBuildError::io(folder))?;
@@ -90,6 +106,19 @@ impl OutputFolder {
     }
 }
 
+/// A path with only normal parts, so the file stays in the folder.
+fn inside(path: &str) -> Result<&Path, WebBuildError> {
+    let relative = Path::new(path);
+    if relative
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)))
+    {
+        Ok(relative)
+    } else {
+        Err(WebBuildError::PathOutsideOutput(relative.to_path_buf()))
+    }
+}
+
 /// A file list that is missing or that another program wrote does not mark a web build.
 /// Other errors, such as no permission to read, stop the build.
 fn is_web_build(root: &Path) -> Result<bool, WebBuildError> {
@@ -120,6 +149,42 @@ mod tests {
         }
         folder.write("game/inside.txt", "x").unwrap();
         assert_eq!(folder.files().unwrap(), [FILE_LIST, "game/inside.txt"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_second_write_to_one_path_is_an_error_and_keeps_the_first_file() {
+        let root = std::env::temp_dir().join(format!("phi-output-twice-{}", std::process::id()));
+        let folder = OutputFolder::prepare(&root).unwrap();
+        folder.write("game/fonts/Exo2-OFL.txt", "first").unwrap();
+
+        let error = folder
+            .write("game/fonts/Exo2-OFL.txt", "second")
+            .expect_err("the second write is refused");
+        assert_eq!(
+            error.to_string(),
+            "the web build writes game/fonts/Exo2-OFL.txt two times. Each output file needs its \
+             own path."
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("game/fonts/Exo2-OFL.txt")).unwrap(),
+            "first"
+        );
+        // The file list is written at the start and again at the end, by design.
+        folder.write_file_list(Vec::new()).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_refused_path_outside_the_folder_is_refused_again_for_the_same_reason() {
+        let root = std::env::temp_dir().join(format!("phi-output-refused-{}", std::process::id()));
+        let folder = OutputFolder::prepare(&root).unwrap();
+        for _ in 0..2 {
+            assert!(matches!(
+                folder.write("../escape.txt", "x"),
+                Err(WebBuildError::PathOutsideOutput(_))
+            ));
+        }
         fs::remove_dir_all(&root).unwrap();
     }
 }

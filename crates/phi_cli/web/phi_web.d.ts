@@ -8,6 +8,8 @@ export interface GameFiles {
   scenes: Record<string, string>;
   /** The text of each prefab by project path. */
   prefabs: Record<string, string>;
+  /** The bytes of each font file of `[ui] fonts` by project path. */
+  fonts: Record<string, Uint8Array>;
   assets: string[];
 }
 
