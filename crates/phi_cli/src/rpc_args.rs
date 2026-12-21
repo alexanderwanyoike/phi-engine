@@ -16,7 +16,9 @@ pub(crate) fn split_project<'a>(args: &[Word<'a>]) -> Result<(&'a Path, Vec<Word
     else {
         return Ok((Path::new("."), rest));
     };
-    let Some(&(Word::Value(dir) | Word::Attached(dir))) = rest.get(index + 1) else {
+    let Some(&(Word::Value(dir) | Word::Attached(dir))) =
+        rest.get(index + 1).filter(|word| !word.text().is_empty())
+    else {
         return Err("--project needs a folder".to_string());
     };
     rest.drain(index..=index + 1);

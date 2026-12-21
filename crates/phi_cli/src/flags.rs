@@ -114,7 +114,9 @@ impl Flags {
                 continue;
             };
             if self.values.contains(&flag) {
-                rest.value();
+                if rest.value() == Some("") {
+                    return Err(format!("flag \"{flag}\" needs a value."));
+                }
             } else if self.switches.contains(&flag) {
                 if rest.attached().is_some() {
                     return Err(format!("flag \"{flag}\" takes no value."));
@@ -195,6 +197,16 @@ mod tests {
             Err("flag \"--rpc\" takes no value.".to_owned())
         );
         assert_eq!(RUN.check("run", &split_words(&["--rpc", "game"])), Ok(()));
+    }
+
+    #[test]
+    fn a_value_flag_refuses_an_empty_value() {
+        for args in [&["--frames="][..], &["--frames", ""]] {
+            assert_eq!(
+                RUN.check("run", &split_words(args)),
+                Err("flag \"--frames\" needs a value.".to_owned())
+            );
+        }
     }
 
     #[test]
