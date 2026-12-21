@@ -34,6 +34,9 @@ impl fmt::Display for JsonPath<'_> {
 }
 
 /// Visits each value of a document and refuses the second of two equal keys in an object.
+/// The visitor follows the `ValueVisitor` of serde_json 1.0 (MIT or Apache 2.0), which accepts
+/// each kind of JSON value:
+/// https://github.com/serde-rs/json/blob/v1.0.154/src/value/de.rs
 struct KeysAt<'a>(&'a JsonPath<'a>);
 
 impl<'de> DeserializeSeed<'de> for KeysAt<'_> {
