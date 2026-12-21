@@ -21,8 +21,8 @@ pub enum AudioSettingsError {
     BusName(#[from] BusNameError),
     #[error("[audio.buses] has {0} buses. Phi allows 32.")]
     BusCount(usize),
-    #[error("[audio.buses] {bus}: {source}")]
-    Volume { bus: String, source: VolumeError },
+    #[error("[audio.buses] {}: {source}", .bus.as_str())]
+    Volume { bus: BusName, source: VolumeError },
 }
 
 impl AudioSettings {
@@ -56,17 +56,17 @@ impl TryFrom<AudioTable> for AudioSettings {
             .buses
             .into_iter()
             .map(|(name, bus)| {
+                let name = BusName::new(&name)?;
                 let volume = match bus.volume {
                     None => Volume::FULL,
-                    Some(value) => {
-                        Volume::new(value).map_err(|source| AudioSettingsError::Volume {
-                            bus: name.clone(),
-                            source,
-                        })?
-                    }
+                    Some(value) => match Volume::new(value) {
+                        Ok(volume) => volume,
+                        Err(source) => {
+                            return Err(AudioSettingsError::Volume { bus: name, source });
+                        }
+                    },
                 };
-                let name = BusName::new(&name)?;
-                Ok::<_, AudioSettingsError>((name, BusSettings { volume }))
+                Ok((name, BusSettings { volume }))
             })
             .collect::<Result<_, _>>()?;
         Ok(Self { buses })
