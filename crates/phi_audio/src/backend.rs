@@ -154,8 +154,6 @@ impl<B: Backend> AudioOutput<B> {
                     reason: EndReason::Stopped,
                     ..
                 } => self.stop(id),
-                // kira plays the rest of the sound, because the frame clock can end a one-shot
-                // a little before the device does.
                 SoundEvent::Ended { id, .. } => {
                     if let Some(mut playing) = self.playing.remove(&id) {
                         playing.log_stream_error();
@@ -581,7 +579,7 @@ mod tests {
         output.manager = Some(capture(8000));
         output.start = OutputStart::Started;
         frame(&mut output, &mut mixer, &server, 1.0);
-        // No ramp from the kira default of 0 dB: the first frames are at the bus volume.
+        // kira makes the bus track at the bus volume, so the first frames have no ramp.
         let frames = render(&mut output, 16);
         assert!(all_near(&frames, 0.25), "{frames:?}");
     }

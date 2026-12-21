@@ -26,8 +26,7 @@ pub(crate) fn update_audio(world: &mut World) {
         .into_iter()
         .filter(|event| !stops.contains(&event.id))
         .filter_map(|event| {
-            let volume =
-                checked_play(world.get_resource::<AssetServer>(), &event, &mut warnings)?;
+            let volume = checked_play(world.get_resource::<AssetServer>(), &event, &mut warnings)?;
             Some((event, volume))
         })
         .collect();
