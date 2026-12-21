@@ -10,21 +10,14 @@ use std::process::{Command, Output};
 const INSTALL_LINUX_MACOS: &str = "curl -fsSL https://bun.com/install | bash";
 const INSTALL_WINDOWS: &str = "powershell -c \"irm bun.sh/install.ps1|iex\"";
 
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(name)
-}
+#[path = "support/fixture_files.rs"]
+mod fixture_files;
+use fixture_files::{copy_fixture, fixture, remove_old};
 
 /// An empty folder for one test, for the programs on PATH and the output.
 fn work_folder(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("bun_{name}"));
-    match fs::remove_dir_all(&folder) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            panic!("cannot remove {}: {err}", folder.display())
-        }
-        _ => {}
-    }
+    remove_old(&folder);
     fs::create_dir_all(folder.join("bin")).expect("the tools folder");
     folder
 }
@@ -50,8 +43,10 @@ fn phi(work: &Path, args: &[&str]) -> Output {
         .expect("the phi binary runs")
 }
 
+/// A run writes the names file of its project, so it runs a copy of the fixture.
 fn run(work: &Path) -> Output {
-    let project = fixture("screenshot_ok");
+    let project = work.join("project");
+    copy_fixture("screenshot_ok", &project);
     phi(
         work,
         &[

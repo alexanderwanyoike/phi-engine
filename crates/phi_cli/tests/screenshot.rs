@@ -3,10 +3,21 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(name)
+#[path = "support/fixture_files.rs"]
+mod fixture_files;
+use fixture_files::{copy_fixture, remove_old};
+
+/// The copy of a fixture for the test `name`. A run writes the names file of its project, so a
+/// run in place would hide a stale names file from `names_files.rs` of phi_engine.
+fn project_folder(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("screenshot_{name}"))
+}
+
+fn project_copy(fixture: &str, name: &str) -> PathBuf {
+    let project = project_folder(name);
+    remove_old(&project);
+    copy_fixture(fixture, &project);
+    project
 }
 
 fn run_screenshot(project: &str) -> (Output, PathBuf) {
@@ -19,7 +30,7 @@ fn run_screenshot_with(project: &str, name: &str, options: &[&str]) -> (Output, 
     let _ = std::fs::remove_file(&picture);
     let output = Command::new(env!("CARGO_BIN_EXE_phi"))
         .arg("run")
-        .arg(fixture(project))
+        .arg(project_copy(project, name))
         .arg("--screenshot")
         .arg(&picture)
         .arg("--frames")
@@ -106,7 +117,7 @@ fn a_missing_font_in_the_project_stops_the_run_with_its_path_and_the_cause() {
     let (output, picture) = run_screenshot("missing_font");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
-    let font = fixture("missing_font").join("fonts/Missing.ttf");
+    let font = project_folder("missing_font").join("fonts/Missing.ttf");
     assert!(
         stderr.contains(&font.display().to_string()),
         "no font path in stderr: {stderr}"
@@ -170,11 +181,12 @@ fn a_hud_from_a_script_shows_its_text_and_bars_at_the_scale_of_the_size_option()
 #[test]
 fn a_value_after_an_equals_sign_sets_the_flag() {
     let picture = Path::new(env!("CARGO_TARGET_TMPDIR")).join("equals_form.png");
+    let project = project_copy("screenshot_frame_count", "equals_form");
     let run = |options: &[&str]| {
         let _ = std::fs::remove_file(&picture);
         Command::new(env!("CARGO_BIN_EXE_phi"))
             .arg("run")
-            .arg(fixture("screenshot_frame_count"))
+            .arg(&project)
             // The two-word form, so that a phi that ignores `=` opens no window.
             .arg("--screenshot")
             .arg(&picture)
