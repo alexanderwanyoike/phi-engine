@@ -30,10 +30,11 @@ Always keep these docs in sync when changing architecture or APIs:
 
 ```text
 phi_core         (no internal deps: ECS, math, Plugin trait)
+phi_json         (no internal deps: the checked JSON parse, no plugin)
 phi_asset        phi_core
 phi_input        phi_core
 phi_net          phi_core
-phi_scene        phi_core, phi_asset
+phi_scene        phi_core, phi_asset, phi_json
 phi_audio        phi_core, phi_asset
 phi_animation    phi_core, phi_asset, phi_scene
 phi_physics      phi_core, phi_scene

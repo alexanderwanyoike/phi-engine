@@ -10,10 +10,10 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 
 | Crate | Engine crates that it uses |
 | :--- | :--- |
-| `phi_core` | None |
+| `phi_core`, `phi_json` | None |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
 | `phi_audio` | `phi_core`, `phi_asset` |
-| `phi_scene` | `phi_core`, `phi_asset` |
+| `phi_scene` | `phi_core`, `phi_asset`, `phi_json` |
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
@@ -349,7 +349,7 @@ The browser opens the kira manager, which starts the cpal stream, during the fir
 
 ### JSON files of the project
 
-Each JSON file of a project goes through `phi_scene::parse_json_file`: scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
+Each JSON file of a project goes through `phi_scene::parse_json_file`, which is `phi_json::parse`. `phi_json` is a small crate with no engine dependencies and no plugin, so each crate that reads JSON can use it. The files are scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
 
 `LoadedProject::from_sources(manifest, scenes, prefabs, fonts, scripts)` reads the manifest, scenes and prefabs as text. It takes fonts as bytes and scripts as a `ScriptSource`. The source maps use project paths as keys. A missing entry scene gives `ProjectError::MissingScene` with its path. A missing prefab gives `ProjectError::MissingPrefab` with the scene and prefab paths. A missing font from the `[ui]` table gives `ProjectError::MissingFont` with its path. The web build lists each prefab by project path in `files.json`. The browser fetches these files before the game starts and supplies them to the same project loader. `ProjectSources.assets` lists project asset paths without reading their bytes.
 
