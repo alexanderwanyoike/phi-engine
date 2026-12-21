@@ -4,6 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use phi_engine::scene::parse_json_file;
 use phi_engine::{ProjectSources, NAMES_FILE};
 use rust_embed::RustEmbed;
 use serde_json::Value;
@@ -146,8 +147,11 @@ fn template_text(template: &str, file: &str) -> Result<String, NewProjectError> 
 }
 
 fn read_package_json(template: &str) -> Result<Value, NewProjectError> {
-    let text = template_text(template, "package.json")?;
-    serde_json::from_str(&text)
+    parse_package_json(template, &template_text(template, "package.json")?)
+}
+
+fn parse_package_json(template: &str, text: &str) -> Result<Value, NewProjectError> {
+    parse_json_file(text.as_bytes())
         .map_err(|err| invalid_template(template, format!("package.json: {err}")))
 }
 
@@ -207,12 +211,25 @@ fn invalid_template(template: &str, reason: String) -> NewProjectError {
 
 #[cfg(test)]
 mod tests {
-    use super::{list, template_names, TemplateFiles, DEFAULT_TEMPLATE};
+    use super::{list, parse_package_json, template_names, TemplateFiles, DEFAULT_TEMPLATE};
 
     #[test]
     fn the_default_template_is_in_the_binary() {
         let templates = list().expect("valid templates");
         assert!(templates.iter().any(|info| info.name == DEFAULT_TEMPLATE));
+    }
+
+    #[test]
+    fn a_package_json_refuses_a_key_two_times_with_its_json_path() {
+        let error = parse_package_json("2d", "{\"name\": \"a\",\n \"name\": \"b\"}")
+            .expect_err("a key two times is an error")
+            .to_string();
+        assert!(
+            error.contains(
+                "package.json: name: the object has the key \"name\" two times at line 2"
+            ),
+            "{error}"
+        );
     }
 
     #[test]

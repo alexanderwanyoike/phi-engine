@@ -100,7 +100,7 @@ pub enum ProjectError {
     PrefabJson {
         path: String,
         #[source]
-        source: phi_scene::SceneJsonError,
+        source: phi_scene::JsonFileError,
     },
     #[error("invalid prefab physics in {path}: {source}")]
     PrefabPhysics {

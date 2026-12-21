@@ -4,8 +4,8 @@ use std::io::Cursor;
 use phi_asset::{AssetPath, AssetServer, LoadState, MemoryReader};
 use phi_core::App;
 use phi_scene::{
-    export_scene, load_scene_into_world, GameMaterial, MaterialFile, MaterialParamValue,
-    PrefabDocument, PrefabLibrary, SceneDocument, ScenePlugin,
+    export_scene, load_scene_into_world, material_kind_of, GameMaterial, MaterialFile,
+    MaterialParamValue, PrefabDocument, PrefabLibrary, SceneDocument, ScenePlugin,
 };
 use serde_json::{json, Value};
 
@@ -131,4 +131,31 @@ fn per_mesh_parameters_round_trip_through_scenes_and_prefabs() {
     for entity in entities {
         assert_eq!(entity["mesh3d"]["material"]["params"], values);
     }
+}
+
+#[test]
+fn a_material_file_refuses_a_key_two_times_with_its_json_path() {
+    let text = format!(
+        "{{\"kind\": \"mesh\", \"shader\": \"{SHADER}\",\n \"params\": {{\"tint\": [1, 0, 0, 1], \"tint\": [0, 1, 0, 1]}}}}"
+    );
+    let error = material_kind_of(text.as_bytes(), &AssetPath::new(MATERIAL).unwrap())
+        .expect_err("a key two times is an error")
+        .to_string();
+    assert!(
+        error.contains(MATERIAL)
+            && error.contains("params.tint: the object has the key \"tint\" two times at line 2"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_material_file_refuses_text_after_the_material() {
+    let text = format!("{{\"kind\": \"mesh\", \"shader\": \"{SHADER}\"}} x");
+    let error = material_kind_of(text.as_bytes(), &AssetPath::new(MATERIAL).unwrap())
+        .expect_err("text after the material is an error")
+        .to_string();
+    assert!(
+        error.contains(MATERIAL) && error.contains("trailing characters"),
+        "{error}"
+    );
 }

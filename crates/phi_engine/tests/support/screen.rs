@@ -1,7 +1,9 @@
 use std::fmt;
 
 use phi_core::App;
-use phi_engine::ui::{Anchor, ElementId, ElementProps, UiColor, UiTree};
+use phi_engine::ui::{Anchor, ElementProps, UiColor};
+
+use super::visible_elements::visible_elements;
 
 /// The texts, bars and icons that the visible layers show, in the order of the interface tree.
 #[derive(Debug, Default)]
@@ -15,27 +17,16 @@ pub struct Screen {
 impl Screen {
     /// Reads the visible layers at this anchor, or at each anchor when it is `None`.
     pub fn read(app: &App, anchor: Option<Anchor>) -> Self {
-        let tree = app
-            .world
-            .get_resource::<UiTree>()
-            .expect("the app has an interface tree");
         let mut screen = Self::default();
-        tree.layers()
-            .filter(|(_, layer)| layer.visible && anchor.is_none_or(|a| a == layer.anchor))
-            .for_each(|(id, _)| screen.add(tree, id));
+        for element in visible_elements(app, anchor).flat_map(|(_, elements)| elements) {
+            match element {
+                ElementProps::Text(text) => screen.texts.push(text.content.clone()),
+                ElementProps::Bar(bar) => screen.bars.push(bar.value),
+                ElementProps::Icon(icon) => screen.icons.push(icon.color),
+                _ => {}
+            }
+        }
         screen
-    }
-
-    fn add(&mut self, tree: &UiTree, id: ElementId) {
-        match &tree.get(id).expect("each child is in the tree").props {
-            ElementProps::Text(text) => self.texts.push(text.content.clone()),
-            ElementProps::Bar(bar) => self.bars.push(bar.value),
-            ElementProps::Icon(icon) => self.icons.push(icon.color),
-            _ => {}
-        }
-        for &child in tree.children(id) {
-            self.add(tree, child);
-        }
     }
 
     /// True when a text on the screen has this part.

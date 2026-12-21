@@ -38,8 +38,10 @@ pub(crate) struct Synced {
     pub(crate) changes: Vec<VolumeChange>,
 }
 
-/// The master track is a sub-track of the kira main track, because kira makes a sub-track at its
-/// volume with no ramp, and it moves the main track volume from 0 dB across a render block.
+/// The master track is a sub-track of the kira main track. kira makes each track at its builder
+/// volume with no ramp, but the main track is made when the manager opens, and the output has no
+/// mixer volume then. A later `set_volume` would move it across a render block, so a waiting
+/// loop would start too loud for a moment. `open_tracks` makes the master track from the mixer.
 struct Tracks {
     master: TrackHandle,
     buses: BTreeMap<BusName, TrackHandle>,
@@ -535,6 +537,26 @@ mod tests {
         render(&mut output, 140);
         let frames = render(&mut output, 16);
         assert!(all_near(&frames, 0.5), "{frames:?}");
+    }
+
+    #[test]
+    fn a_game_with_no_buses_plays_on_the_master_track() {
+        let path = "assets/sounds/tone.wav";
+        let (server, sound) = sound_server(path, wav(16384));
+        let mut mixer = crate::AudioMixer::new(&crate::AudioSettings::default());
+        mixer.set_volume(crate::Volume::new(0.5).unwrap());
+        let mut output = AudioOutput::started(capture(8000));
+        mixer.play(
+            SoundId::new(1),
+            sound,
+            None,
+            full(),
+            true,
+            crate::FadeSeconds::ZERO,
+        );
+        frame(&mut output, &mut mixer, &server, 1.0);
+        let frames = render(&mut output, 16);
+        assert!(all_near(&frames, 0.25), "{frames:?}");
     }
 
     #[test]

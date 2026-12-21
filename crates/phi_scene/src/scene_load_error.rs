@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
-use crate::{SceneJsonError, ScenePhysicsError};
+use crate::{JsonFileError, ScenePhysicsError};
 
 #[derive(Debug, Error)]
 pub enum SceneLoadError {
@@ -10,7 +10,7 @@ pub enum SceneLoadError {
     Json {
         path: PathBuf,
         #[source]
-        source: SceneJsonError,
+        source: JsonFileError,
     },
     #[error("invalid scene physics in {path}: {source}")]
     Physics {

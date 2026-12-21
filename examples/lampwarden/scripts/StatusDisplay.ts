@@ -1,6 +1,7 @@
 import { Color } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
 import { Bar, Column, type ContainerOptions, Icon, Layer, Row, Text, Theme } from 'phi-engine/ui';
+import { DISPLAY_FONT } from './displayFont';
 import { findComponent } from './findComponent';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
@@ -38,7 +39,7 @@ export class StatusDisplay extends Component {
     this.oil = new Bar();
     this.lampIcons = this.lamps.map(() => new Icon('circle', { color: DARK_LAMP }));
     this.burningLampsText = new Text('');
-    this.nightText = new Text('', { size: 'heading' });
+    this.nightText = new Text('', { font: DISPLAY_FONT, size: 'heading' });
     this.ui.add(
       new Layer({ anchor: 'top-left' }, [
         new Column({ padding: 16, gap: 12, background: Theme.panel }, [

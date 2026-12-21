@@ -81,3 +81,22 @@ fn a_prefab_error_gives_the_line_in_the_file() {
         "root.name: the object has the key \"name\" two times at line 5 column 10"
     );
 }
+
+#[test]
+fn a_typed_error_and_a_key_two_times_give_one_path_form() {
+    let file = "assets/models/characters/harrow-moves.glb";
+    let scene = |contact: &str| {
+        format!(
+            r#"{{"version":23,"entities":[{{"model":"assets/models/characters/harrow.glb","animator":{{"clip_files":{{"{file}":{{"Crush":{{"contact":{contact}}}}}}}}}}}]}}"#
+        )
+    };
+    let path = format!("entities[0].animator.clip_files[\"{file}\"].Crush.contact");
+    let typed = parse_scene_json(scene("\"x\"").as_bytes())
+        .expect_err("a contact time is a number")
+        .to_string();
+    assert!(typed.starts_with(&format!("{path}: ")), "{typed}");
+    let twice = parse_scene_json(scene("0.4, \"contact\": 0.5").as_bytes())
+        .expect_err("a key two times is an error")
+        .to_string();
+    assert_second_key(&twice, &path, "contact");
+}
