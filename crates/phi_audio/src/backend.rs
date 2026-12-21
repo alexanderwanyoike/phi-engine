@@ -293,11 +293,9 @@ mod tests {
         assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    #[test]
-    fn a_stream_that_stops_at_a_decode_error_logs_its_path() {
+    /// The `path` fields of the warnings that `run` logs.
+    fn warning_paths(run: impl FnOnce()) -> Vec<String> {
         use std::sync::{Arc, Mutex};
-        use std::time::Instant;
 
         use tracing::field::{Field, Visit};
         use tracing::{Event, Level, Subscriber};
@@ -322,7 +320,19 @@ mod tests {
             }
         }
 
-        let path = "assets/music/ends-early.ogg";
+        let warnings = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
+        tracing::subscriber::with_default(subscriber, run);
+        let paths = warnings.lock().unwrap().clone();
+        paths
+    }
+
+    /// A stream of an Ogg that ends before the length of its last page, after kira stops it at
+    /// the decode error.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn stream_stopped_at_a_decode_error(path: &str) -> (AudioOutput<CaptureBackend>, SoundId) {
+        use std::time::Instant;
+
         let sound = load(
             path,
             include_bytes!("../tests/fixtures/tone-ends-early.ogg").to_vec(),
@@ -349,11 +359,15 @@ mod tests {
             output.manager.as_mut().unwrap().backend_mut().frames(64);
             std::thread::sleep(Duration::from_millis(1));
         }
+        (output, id)
+    }
 
-        let warnings = Arc::new(Mutex::new(Vec::new()));
-        let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
-        tracing::subscriber::with_default(subscriber, || output.prune_finished());
-        assert_eq!(*warnings.lock().unwrap(), [path]);
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_stream_that_stops_at_a_decode_error_logs_its_path() {
+        let path = "assets/music/ends-early.ogg";
+        let (mut output, _) = stream_stopped_at_a_decode_error(path);
+        assert_eq!(warning_paths(|| output.prune_finished()), [path]);
     }
 
     #[test]
