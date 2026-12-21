@@ -3,7 +3,7 @@ use std::fmt;
 
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 
-use crate::json_path::write_key;
+use crate::path::write_key;
 
 /// The error of the first key that an object of the JSON file `json` has two times, with its
 /// JSON path, line and column. A `serde_json::Value` keeps the last value of such a key, and

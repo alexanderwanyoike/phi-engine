@@ -4,7 +4,7 @@ use serde::de;
 use serde_path_to_error::Path;
 
 use super::nearest_name::nearest_name;
-use crate::json_path::segments_text;
+use phi_json::segments_text;
 
 /// A bad value in an effect file, with the JSON path of the value.
 #[derive(Debug, Clone, PartialEq, Eq)]

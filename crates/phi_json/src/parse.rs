@@ -1,29 +1,30 @@
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
-use crate::json_path::path_text;
-use crate::unique_keys_json::duplicate_key;
+use crate::path::path_text;
+use crate::unique_keys::duplicate_key;
 
-/// A JSON file error with its original parser error and the field path, when known.
+/// A JSON error with its original parser error and the field path, when known.
 #[derive(Debug, Error)]
 #[error("{location}{source}")]
-pub struct JsonFileError {
+pub struct JsonError {
     location: String,
     #[source]
     source: serde_json::Error,
 }
 
-/// Reads one JSON file of the project, such as a scene, a prefab or an effect. It refuses a key
+/// Reads one JSON file of the project, such as a scene, a prefab or an effect, or one JSON
+/// message. It refuses a key
 /// that an object has two times, and an error gives the JSON path of the field and the line.
 ///
 /// # Errors
 ///
 /// Returns the original JSON parser error as the source, with the path of the field.
-pub fn parse_json_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonFileError> {
+pub fn parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
     // A typed parse can read a `Value`, which keeps only the last of two equal keys, so the
     // whole file is checked first. Its error has the path and the line of the file.
     if let Some(source) = duplicate_key(bytes) {
-        return Err(JsonFileError {
+        return Err(JsonError {
             location: String::new(),
             source,
         });
@@ -36,12 +37,12 @@ pub fn parse_json_file<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonFileE
         } else {
             format!("{path}: ")
         };
-        JsonFileError {
+        JsonError {
             location,
             source: error.into_inner(),
         }
     })?;
-    parser.end().map_err(|source| JsonFileError {
+    parser.end().map_err(|source| JsonError {
         location: String::new(),
         source,
     })?;
@@ -55,7 +56,7 @@ mod tests {
     use super::*;
 
     fn typed_error(json: &str) -> String {
-        parse_json_file::<BTreeMap<String, Vec<u32>>>(json.as_bytes())
+        parse::<BTreeMap<String, Vec<u32>>>(json.as_bytes())
             .expect_err("a string is not a number")
             .to_string()
     }
