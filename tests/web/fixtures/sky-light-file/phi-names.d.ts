@@ -34,5 +34,6 @@ declare module "phi-engine/game" {
       | "assets/sky/light-diffuse.ktx2"
       | "assets/sky/light-specular.ktx2";
     fonts: never;
+    audioBuses: never;
   }
 }
