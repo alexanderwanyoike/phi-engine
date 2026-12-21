@@ -53,6 +53,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tphi --version | phi -V              Show the version of phi\n\
      \tphi --help | phi -h                 Show this help\n\
      \n\
+     A flag with a value also takes the form --flag=value, such as --frames=3.\n\
+     \n\
      Run Options:\n\
      \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
      \t--frames <N>                        Simulation frames before screenshot (default: 100).\n\
