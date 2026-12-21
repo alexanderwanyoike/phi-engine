@@ -21,6 +21,7 @@ export type { SettingsService } from './SettingsService';
 export { Slider, type SliderOptions } from './Slider';
 export { Spacer, type SpacerOptions } from './Spacer';
 export { Text, type TextOptions } from './Text';
+export type { TextOutline } from './TextOutline';
 export type { TextSize } from './TextSize';
 export { Theme } from './Theme';
 export type { ThemeValues } from './ThemeValues';

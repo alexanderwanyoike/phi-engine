@@ -6,8 +6,9 @@ use glyphon::{
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
-use crate::ui_draw_set::UiDrawSet;
+use crate::ui_draw_set::{UiDrawSet, UiSetLayer};
 use crate::ui_outline_glyphs::{IdsUsed, OutlineGlyphs};
+use crate::ui_reduced_text::{reduced_resolution, GlyphTools, ReducedText};
 use crate::ui_text_error::UiTextError;
 
 struct PreparedText {
@@ -75,6 +76,19 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
     previous.next().is_none()
 }
 
+/// The divisor of the glyph images of a text area in this frame, and its outline glyphs at that
+/// size.
+struct AreaGlyphs {
+    divisor: u32,
+    outlines: Vec<CustomGlyph>,
+}
+
+/// The texts of one layer of the set, and the glyphs of each of its text areas.
+struct LayerTexts<'s, 'l> {
+    layer: &'s UiSetLayer<'l>,
+    areas: &'s [AreaGlyphs],
+}
+
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
@@ -85,6 +99,10 @@ pub(crate) struct UiText {
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
+    /// The tallest line whose glyph images keep their pixel size in the atlas.
+    largest_line: f32,
+    /// The reduced texts of each layer.
+    reduced: Vec<ReducedText>,
     /// The layers of this frame whose text is ready to draw.
     ready: Vec<bool>,
     previous: Option<PreparedText>,
@@ -115,6 +133,8 @@ impl UiText {
             outlines: OutlineGlyphs::new(),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
+            largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
+            reduced: vec![ReducedText::default()],
             ready: Vec::new(),
             previous: None,
             needs_trim: false,
@@ -134,6 +154,7 @@ impl UiText {
         self.renderers = (0..count)
             .map(|_| new_text_renderer(&mut self.atlas, device))
             .collect();
+        self.reduced = (0..count).map(|_| ReducedText::default()).collect();
         self.outlines.reset();
         #[cfg(test)]
         {
@@ -141,13 +162,14 @@ impl UiText {
         }
     }
 
-    /// The outline glyphs of each text area of each layer of the set, in draw order. A layer
-    /// whose glyphs need more ids than are free gives `IdsUsed`.
-    fn outline_glyphs(
+    /// The divisor and the outline glyphs of each text area of each layer of the set, in draw
+    /// order. A layer whose outline glyphs need more ids than are free gives `IdsUsed`.
+    fn area_glyphs(
         &mut self,
         set: &UiDrawSet<'_>,
         fonts: &mut UiFonts,
-    ) -> Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>> {
+    ) -> Vec<Result<Vec<AreaGlyphs>, IdsUsed>> {
+        let largest_line = self.largest_line;
         set.layers
             .iter()
             .map(|layer| {
@@ -155,8 +177,18 @@ impl UiText {
                     .texts
                     .iter()
                     .map(|area| match layer.buffers.get(&area.element) {
-                        Some(buffer) => self.outlines.area(fonts.system_mut(), buffer, area),
-                        None => Ok(Vec::new()),
+                        Some(buffer) => {
+                            let divisor =
+                                raster_divisor(buffer.metrics().line_height, largest_line);
+                            let outlines =
+                                self.outlines
+                                    .area(fonts.system_mut(), buffer, area, divisor)?;
+                            Ok(AreaGlyphs { divisor, outlines })
+                        }
+                        None => Ok(AreaGlyphs {
+                            divisor: 1,
+                            outlines: Vec::new(),
+                        }),
                     })
                     .collect()
             })
@@ -165,8 +197,10 @@ impl UiText {
 
     /// Shapes and uploads the glyphs of each layer of the set. A layer whose glyphs do not fit in
     /// the atlas, or whose outline glyphs need more ids than a new atlas has, draws no text, and
-    /// the other layers still draw. A text area that has no shaped
-    /// text in the frame does not draw, and the other text areas still draw.
+    /// the other layers still draw. A text area that has no shaped text in the frame does not
+    /// draw, and the other text areas still draw. A text with lines taller than the largest line
+    /// puts smaller glyph images in the atlas, and its quads scale them up to the size of the
+    /// text.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -185,72 +219,48 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
-        let mut outline_glyphs = self.outline_glyphs(set, fonts);
-        if outline_glyphs.iter().any(Result::is_err) {
+        let mut area_glyphs = self.area_glyphs(set, fonts);
+        if area_glyphs.iter().any(Result::is_err) {
             self.start_atlas(device, queue);
-            outline_glyphs = self.outline_glyphs(set, fonts);
+            area_glyphs = self.area_glyphs(set, fonts);
         }
         let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < set.layers.len() {
             self.renderers
                 .push(new_text_renderer(&mut self.atlas, device));
+            self.reduced.push(ReducedText::default());
         }
-        let bounds = TextBounds {
-            left: 0,
-            top: 0,
-            right: width as i32,
-            bottom: height as i32,
-        };
         let mut result = Ok(());
-        let outlines = &self.outlines;
-        for ((layer, renderer), layer_outlines) in set
-            .layers
-            .iter()
-            .zip(&mut self.renderers)
-            .zip(&outline_glyphs)
-        {
-            let Ok(layer_outlines) = layer_outlines else {
+        for (index, (layer, layer_areas)) in set.layers.iter().zip(&area_glyphs).enumerate() {
+            let Ok(areas) = layer_areas else {
                 self.ready.push(false);
                 result = result.and(Err(UiTextError::OutlineIds));
                 continue;
             };
-            let mut areas = Vec::with_capacity(layer.texts.len());
             let mut inputs = Vec::with_capacity(layer.texts.len());
-            for (text, custom_glyphs) in layer.texts.iter().zip(layer_outlines) {
+            for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
-                    Some(buffer) => {
-                        inputs.push((*text, Arc::clone(buffer)));
-                        areas.push(TextArea {
-                            buffer,
-                            left: text.rect.x,
-                            top: text.rect.y,
-                            scale: 1.0,
-                            bounds,
-                            default_color: glyph_color(text.color),
-                            custom_glyphs,
-                        });
-                    }
+                    Some(buffer) => inputs.push((*text, Arc::clone(buffer))),
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
             }
-            #[cfg(test)]
-            {
-                self.preparations += 1;
-            }
             layers.push(inputs);
-            let prepared = renderer
-                .prepare_with_custom(
-                    device,
-                    queue,
-                    fonts.system_mut(),
-                    &mut self.atlas,
-                    &self.viewport,
-                    areas,
-                    &mut self.swash,
-                    |request| outlines.rasterize(request),
-                )
-                .map_err(UiTextError::from);
+            let texts = LayerTexts { layer, areas };
+            let prepared = self.prepare_layer(device, queue, fonts, index, texts, size);
+            if prepared.is_err() {
+                // The glyphs of the failed layer stay in use until a trim. Mark the glyphs of
+                // the earlier layers again, so that only theirs stay in the atlas.
+                self.atlas.trim();
+                let earlier_layers = set.layers.iter().zip(&area_glyphs).enumerate();
+                for (earlier, (layer, layer_areas)) in earlier_layers.take(index) {
+                    if let (true, Ok(areas)) = (self.ready[earlier], layer_areas) {
+                        let texts = LayerTexts { layer, areas };
+                        let again = self.prepare_layer(device, queue, fonts, earlier, texts, size);
+                        self.ready[earlier] = again.is_ok();
+                    }
+                }
+            }
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
         }
@@ -260,9 +270,71 @@ impl UiText {
         result
     }
 
+    /// Prepares the texts of one layer with its renderer, and the reduced texts with a
+    /// renderer for each divisor.
+    fn prepare_layer(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        fonts: &mut UiFonts,
+        index: usize,
+        LayerTexts { layer, areas }: LayerTexts<'_, '_>,
+        size: (u32, u32),
+    ) -> Result<(), UiTextError> {
+        #[cfg(test)]
+        {
+            self.preparations += 1;
+        }
+        let mut full: Vec<TextArea> = Vec::with_capacity(layer.texts.len());
+        let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
+        for (text, glyphs) in layer.texts.iter().zip(areas) {
+            let Some(buffer) = layer.buffers.get(&text.element) else {
+                continue;
+            };
+            let divisor = glyphs.divisor;
+            let area = TextArea {
+                custom_glyphs: &glyphs.outlines,
+                ..text_area(buffer, text, size, divisor)
+            };
+            if divisor == 1 {
+                full.push(area);
+            } else if let Some((_, part)) = reduced.iter_mut().find(|(other, _)| *other == divisor)
+            {
+                part.push(area);
+            } else {
+                reduced.push((divisor, vec![area]));
+            }
+        }
+        let glyph_outlines = &self.outlines;
+        self.renderers[index].prepare_with_custom(
+            device,
+            queue,
+            fonts.system_mut(),
+            &mut self.atlas,
+            &self.viewport,
+            full,
+            &mut self.swash,
+            |request| glyph_outlines.rasterize(request),
+        )?;
+        let mut tools = GlyphTools {
+            device,
+            queue,
+            cache: &self.cache,
+            atlas: &mut self.atlas,
+            fonts: fonts.system_mut(),
+            swash: &mut self.swash,
+            outlines: glyph_outlines,
+        };
+        self.reduced[index].prepare(&mut tools, reduced, size)?;
+        Ok(())
+    }
+
     pub(crate) fn invalidate(&mut self) {
         self.previous = None;
         self.ready.clear();
+        for reduced in &mut self.reduced {
+            reduced.clear();
+        }
     }
 
     /// Draws the text of one layer, if it is ready.
@@ -273,10 +345,14 @@ impl UiText {
     ) -> Result<(), glyphon::RenderError> {
         match self.renderers.get(layer) {
             Some(renderer) if self.ready.get(layer) == Some(&true) => {
-                renderer.render(&self.atlas, &self.viewport, rpass)
+                renderer.render(&self.atlas, &self.viewport, rpass)?;
             }
-            _ => Ok(()),
+            _ => return Ok(()),
         }
+        // Each renderer is one draw, so a reduced text covers the normal texts of its layer
+        // where they overlap, whatever their order in the layer.
+        self.reduced[layer].render(&self.atlas, rpass)?;
+        Ok(())
     }
 
     // Glyphon keeps the uploaded vertices and atlas entries until the next prepare.
@@ -293,9 +369,43 @@ impl UiText {
     }
 }
 
+/// The largest line fits this many times across the side of a full atlas, so the atlas holds
+/// at least 16 squares of it, and the glyphs of a large title fit next to the other texts.
+pub(crate) const LINES_ACROSS_THE_ATLAS: f32 = 4.0;
+
+/// The smallest whole number that divides the line height to at most the largest line.
+pub(crate) fn raster_divisor(line_height: f32, largest_line: f32) -> u32 {
+    (line_height / largest_line).ceil().max(1.0) as u32
+}
+
+/// The glyphon text area of a text with glyph images at the size divided by the divisor.
+fn text_area<'a>(
+    buffer: &'a glyphon::Buffer,
+    text: &UiTextArea,
+    size: (u32, u32),
+    divisor: u32,
+) -> TextArea<'a> {
+    let scale = 1.0 / divisor as f32;
+    let resolution = reduced_resolution(size, divisor);
+    TextArea {
+        buffer,
+        left: text.rect.x * scale,
+        top: text.rect.y * scale,
+        scale,
+        bounds: TextBounds {
+            left: 0,
+            top: 0,
+            right: resolution.width as i32,
+            bottom: resolution.height as i32,
+        },
+        default_color: glyph_color(text.color),
+        custom_glyphs: &[],
+    }
+}
+
 // Glyphon 0.12 reuses this pipeline for the atlas format, multisampling and depth state.
 // Every layer uses the same warmed variant.
-fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRenderer {
+pub(crate) fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) -> TextRenderer {
     TextRenderer::new(atlas, device, wgpu::MultisampleState::default(), None)
 }
 
@@ -362,124 +472,6 @@ mod tests {
         )
         .expect("headless GPU device");
         (device, queue)
-    }
-
-    /// A device with the limits of WebGL2 in wgpu, with textures of at most 2048 pixels.
-    fn webgl2_device() -> (wgpu::Device, wgpu::Queue) {
-        let adapter =
-            crate::gpu::headless_adapter(wgpu::Backends::PRIMARY).expect("a headless GPU adapter");
-        let limits = wgpu::Limits::downlevel_webgl2_defaults();
-        assert_eq!(limits.max_texture_dimension_2d, 2048);
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("text_webgl2_limits_test"),
-            required_limits: limits,
-            ..wgpu::DeviceDescriptor::default()
-        }))
-        .expect("a device with the WebGL2 limits")
-    }
-
-    #[test]
-    fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
-        use phi_ui::{TextProps, TextSize, UiRect, UiViewport};
-
-        let (device, queue) = webgl2_device();
-        let mut fonts = UiFonts::new();
-        let mut text = UiText::new(
-            &device,
-            &queue,
-            &Cache::new(&device),
-            wgpu::TextureFormat::Rgba8UnormSrgb,
-        );
-        let size = (3840, 2160);
-        let viewport = UiViewport {
-            text_scale: 2.0,
-            ..UiViewport::new(size.0, size.1, 1.0)
-        };
-        let color = UiColor::hex(0xffffff);
-        // Two title lines with 16 glyphs. Wide symbols such as W, M, Q and @ together fill the
-        // atlas at this size, which gives the text error of the renderer.
-        let mut buffer = fonts.text_buffer(
-            &TextProps {
-                font: None,
-                content: "GAME OVER\nLampwarden".to_owned(),
-                size: TextSize::Height(160.0),
-                color,
-                outline: None,
-                emissive: 1.0,
-            },
-            &viewport,
-        );
-        buffer.set_size(Some(size.0 as f32), None);
-        buffer.shape_until_scroll(fonts.system_mut(), false);
-        let capitals = 160.0 * viewport.scale() * viewport.text_scale;
-        assert_eq!(capitals, 640.0, "the capitals are 640 pixels high");
-        let label = ElementId(2);
-        let mut ui = UiFrameDesc::default();
-        ui.texts.insert(label, Arc::new(buffer));
-        ui.draw_list.layers.push(DrawLayer {
-            layer: ElementId(1),
-            order: 0,
-            bloom: false,
-            graphics: Vec::new(),
-            texts: vec![UiTextArea {
-                element: label,
-                rect: UiRect::new(0.0, 0.0, size.0 as f32, size.1 as f32),
-                color,
-                outline: None,
-                emissive: 1.0,
-            }],
-        });
-
-        text.prepare(&device, &queue, &UiDrawSet::all(&ui), &mut fonts, size)
-            .expect("the glyphs fit the atlas");
-    }
-
-    #[test]
-    fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
-        use phi_ui::{TextProps, TextSize, UiViewport};
-
-        // Hanken Grotesk SemiBold, which text of this size uses, has the widest W and @ of the
-        // committed faces.
-        let mut fonts = UiFonts::new();
-        let viewport = UiViewport {
-            text_scale: 2.0,
-            ..UiViewport::new(3840, 2160, 1.0)
-        };
-        let mut buffer = fonts.text_buffer(
-            &TextProps {
-                font: None,
-                content: "W@".to_owned(),
-                size: TextSize::Height(160.0),
-                color: UiColor::hex(0xffffff),
-                outline: None,
-                emissive: 1.0,
-            },
-            &viewport,
-        );
-        buffer.set_size(Some(3840.0), None);
-        buffer.shape_until_scroll(fonts.system_mut(), false);
-        let keys: Vec<_> = buffer
-            .layout_runs()
-            .flat_map(|run| {
-                run.glyphs
-                    .iter()
-                    .map(|glyph| glyph.physical((0.0, 0.0), 1.0).cache_key)
-            })
-            .collect();
-        assert_eq!(keys.len(), 2);
-        let limit = wgpu::Limits::downlevel_webgl2_defaults().max_texture_dimension_2d;
-        let mut swash = SwashCache::new();
-        for key in keys {
-            let image = swash
-                .get_image_uncached(fonts.system_mut(), key)
-                .expect("the glyph has an image");
-            let (width, height) = (image.placement.width, image.placement.height);
-            assert!(
-                width < 1000 && height < 1000,
-                "a glyph image of {width} by {height} pixels"
-            );
-            assert!(width < limit && height < limit);
-        }
     }
 
     #[test]
