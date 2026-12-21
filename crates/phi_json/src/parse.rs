@@ -1,14 +1,14 @@
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
-use crate::path::location;
+use crate::path::known_path;
 use crate::unique_keys::duplicate_key;
 
 /// A JSON error with its original parser error and the field path, when known.
 #[derive(Debug, Error)]
-#[error("{location}{source}")]
+#[error("{}{source}", if path.is_empty() { String::new() } else { format!("{path}: ") })]
 pub struct JsonError {
-    location: String,
+    path: String,
     #[source]
     source: serde_json::Error,
 }
@@ -23,19 +23,16 @@ pub struct JsonError {
 pub fn parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
     // A typed parse can read a `Value`, which keeps only the last of two equal keys, so the
     // whole file is checked first. Its error has the path and the line of the file.
-    if let Some(source) = duplicate_key(bytes) {
-        return Err(JsonError {
-            location: String::new(),
-            source,
-        });
+    if let Some((path, source)) = duplicate_key(bytes) {
+        return Err(JsonError { path, source });
     }
     let mut parser = serde_json::Deserializer::from_slice(bytes);
     let value = serde_path_to_error::deserialize(&mut parser).map_err(|error| JsonError {
-        location: location(error.path()),
+        path: known_path(error.path()),
         source: error.into_inner(),
     })?;
     parser.end().map_err(|source| JsonError {
-        location: String::new(),
+        path: String::new(),
         source,
     })?;
     Ok(value)
