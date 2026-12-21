@@ -185,3 +185,38 @@ fn a_large_text_with_an_outline_needs_3_to_1_against_its_outline_colour() {
         .collect();
     assert_eq!(found, vec![(ElementId(3), 4.5)]);
 }
+
+#[test]
+fn a_text_with_a_semi_transparent_outline_is_also_checked_against_its_background() {
+    const CREAM: UiColor = UiColor::hex(0xFFF2CF);
+    let faint_ink = UiColor {
+        a: 0.1,
+        ..UiColor::hex(0x0D0F1A)
+    };
+    let outlined = |color: UiColor| {
+        ElementProps::Text(TextProps {
+            outline: Some(crate::TextOutline { width: 4.0, color }),
+            ..text_props(TextSize::Token(SizeToken::Body), CREAM)
+        })
+    };
+    let tree = tree_of(vec![
+        layer(LayerProps::default()),
+        child(
+            1,
+            ElementProps::Column(ContainerProps {
+                background: Some(CREAM),
+                ..ContainerProps::default()
+            }),
+        ),
+        child(2, outlined(faint_ink)),
+        // With no background, the interface knows only the outline under the letters.
+        child(1, outlined(faint_ink)),
+    ]);
+
+    let found: Vec<(ElementId, f32)> = tree
+        .contrast_report()
+        .iter()
+        .map(|issue| (issue.element, issue.minimum))
+        .collect();
+    assert_eq!(found, vec![(ElementId(3), 4.5)]);
+}
