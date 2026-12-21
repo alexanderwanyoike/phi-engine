@@ -97,7 +97,8 @@ impl Serialize for SceneDocument {
 impl<'de> Deserialize<'de> for SceneDocument {
     /// Each way in (a scene file, the web start and RPC) goes through here, so each one gets
     /// the upgrade of an older scene. A `Value` has no lines, so an error gives the path of the
-    /// value in the scene in place of the line.
+    /// value in the scene in place of the line. A scene file is read with `parse_scene_json`,
+    /// which first refuses a key two times in an object, as a `Value` keeps only the last one.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut scene = Value::deserialize(deserializer)?;
         upgrade_scene(&mut scene).map_err(D::Error::custom)?;
