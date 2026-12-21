@@ -13,6 +13,9 @@ use super::HeadlessRenderer;
 use crate::gpu::HeadlessGpu;
 use phi_scene::Tonemap;
 
+#[path = "../tests/support/image_comparison.rs"]
+mod image_comparison;
+use image_comparison::compare_images;
 #[path = "../tests/support/tonemap_scene.rs"]
 mod tonemap_scene;
 
@@ -38,9 +41,6 @@ mod sky_screenshots;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 144;
-const MEAN_RGB_LIMIT: f64 = 1.0;
-const LARGE_CHANNEL_DELTA: u8 = 16;
-const CHANGED_PIXEL_FRACTION_LIMIT: f64 = 0.01;
 
 #[test]
 fn basic_matches_reference_images() {
@@ -242,34 +242,6 @@ fn the_shared_reference_is_used_without_a_platform_file() {
 
     assert_eq!(other_file, root.join("standard-b.png"));
     assert_eq!(no_platform, root.join("standard-a.png"));
-}
-
-fn compare_images(
-    file: &str,
-    actual: &RgbaImage,
-    reference: &RgbaImage,
-    failures: &mut Vec<String>,
-) {
-    assert_eq!(actual.dimensions(), reference.dimensions(), "{file}");
-    let mut rgb_delta = 0u64;
-    let mut changed_pixels = 0u64;
-    for (actual, reference) in actual.pixels().zip(reference.pixels()) {
-        let delta = [0, 1, 2].map(|channel| actual[channel].abs_diff(reference[channel]));
-        rgb_delta += delta.into_iter().map(u64::from).sum::<u64>();
-        if delta.into_iter().any(|value| value > LARGE_CHANNEL_DELTA) {
-            changed_pixels += 1;
-        }
-    }
-    let pixel_count = f64::from(WIDTH * HEIGHT);
-    let mean_delta = rgb_delta as f64 / (pixel_count * 3.0);
-    let changed_fraction = changed_pixels as f64 / pixel_count;
-    if mean_delta > MEAN_RGB_LIMIT || changed_fraction > CHANGED_PIXEL_FRACTION_LIMIT {
-        failures.push(format!(
-            "{file}: mean RGB delta {mean_delta:.2} (limit {MEAN_RGB_LIMIT:.2}); pixels with a channel delta above {LARGE_CHANNEL_DELTA}: {:.2}% (limit {:.2}%)",
-            changed_fraction * 100.0,
-            CHANGED_PIXEL_FRACTION_LIMIT * 100.0,
-        ));
-    }
 }
 
 #[test]
