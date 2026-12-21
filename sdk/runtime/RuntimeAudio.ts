@@ -123,15 +123,18 @@ export class RuntimeAudio implements AudioService {
     }
     const bus = options.bus ?? null;
     if (bus !== null && !this.busStates.has(bus)) throw this.unknownBus('Audio.play', bus);
+    const fadeInSeconds = options.fadeInSeconds ?? 0;
     const { commands } = this;
     const id = commands.playSound({
       path: sound,
       volume,
       loop: options.loop ?? false,
       bus,
-      fade_in_seconds: options.fadeInSeconds ?? 0,
+      fade_in_seconds: fadeInSeconds,
     });
-    const playing = new RuntimePlayingSound(id, commands);
+    // A fade-in starts from silence.
+    const start = fadeInSeconds === 0 ? volume : 0;
+    const playing = new RuntimePlayingSound(id, bus, start, commands);
     this.sounds.set(id, playing);
     return playing;
   }

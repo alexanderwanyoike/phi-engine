@@ -105,7 +105,7 @@ impl ScriptSounds {
 
     /// A stop of a sound that ended does nothing.
     pub fn stop(
-        &mut self,
+        &self,
         world: &mut World,
         local_id: u64,
         fade_seconds: f32,
@@ -113,6 +113,27 @@ impl ScriptSounds {
         let fade = FadeSeconds::new(fade_seconds)?;
         if let Some(id) = self.mixer_id(local_id) {
             stop(world, id, fade);
+        }
+        Ok(())
+    }
+
+    /// A volume change of a sound that ended does nothing.
+    pub fn set_volume(
+        &self,
+        world: &mut World,
+        local_id: u64,
+        volume: f32,
+        seconds: f32,
+    ) -> Result<(), SoundCommandError> {
+        let volume = Volume::new(volume)?;
+        let seconds = FadeSeconds::new(seconds)?;
+        if let Some(id) = self.mixer_id(local_id) {
+            let command = AudioCommand::SetSoundVolume {
+                id,
+                volume,
+                seconds,
+            };
+            apply_audio_command(world, command)?;
         }
         Ok(())
     }

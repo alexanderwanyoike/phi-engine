@@ -133,6 +133,10 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'stop_sound', id, fade_seconds: fadeSeconds });
   }
 
+  setSoundVolume(id: number, volume: number, seconds: number): void {
+    this.pendingCommands.push({ op: 'set_sound_volume', id, volume, seconds });
+  }
+
   setAudioVolume(volume: number): void {
     this.pendingCommands.push({ op: 'set_audio_volume', volume });
   }

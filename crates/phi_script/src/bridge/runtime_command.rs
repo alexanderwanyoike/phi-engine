@@ -112,6 +112,11 @@ pub enum RuntimeCommand {
         id: u64,
         fade_seconds: f32,
     },
+    SetSoundVolume {
+        id: u64,
+        volume: f32,
+        seconds: f32,
+    },
     SetAudioVolume {
         volume: f32,
     },
