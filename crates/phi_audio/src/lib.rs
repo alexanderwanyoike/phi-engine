@@ -8,6 +8,7 @@ mod bus_settings;
 mod capture_backend;
 mod decode;
 mod events;
+mod mixer;
 mod playback_system;
 mod player;
 mod sound;
