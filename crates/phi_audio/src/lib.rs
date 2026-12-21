@@ -26,6 +26,7 @@ mod sound_state;
 #[cfg(test)]
 mod test_files;
 mod volume;
+mod volume_change;
 
 pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
