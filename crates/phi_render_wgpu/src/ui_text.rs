@@ -76,10 +76,17 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
     previous.next().is_none()
 }
 
-/// The texts of one layer of the set, and the outline glyphs of each of its text areas.
+/// The divisor of the glyph images of a text area in this frame, and its outline glyphs at that
+/// size.
+struct AreaGlyphs {
+    divisor: u32,
+    outlines: Vec<CustomGlyph>,
+}
+
+/// The texts of one layer of the set, and the glyphs of each of its text areas.
 struct LayerTexts<'s, 'l> {
     layer: &'s UiSetLayer<'l>,
-    outlines: &'s [Vec<CustomGlyph>],
+    areas: &'s [AreaGlyphs],
 }
 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
@@ -155,13 +162,13 @@ impl UiText {
         }
     }
 
-    /// The outline glyphs of each text area of each layer of the set, in draw order. A layer
-    /// whose glyphs need more ids than are free gives `IdsUsed`.
-    fn outline_glyphs(
+    /// The divisor and the outline glyphs of each text area of each layer of the set, in draw
+    /// order. A layer whose outline glyphs need more ids than are free gives `IdsUsed`.
+    fn area_glyphs(
         &mut self,
         set: &UiDrawSet<'_>,
         fonts: &mut UiFonts,
-    ) -> Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>> {
+    ) -> Vec<Result<Vec<AreaGlyphs>, IdsUsed>> {
         let largest_line = self.largest_line;
         set.layers
             .iter()
@@ -173,10 +180,15 @@ impl UiText {
                         Some(buffer) => {
                             let divisor =
                                 raster_divisor(buffer.metrics().line_height, largest_line);
-                            self.outlines
-                                .area(fonts.system_mut(), buffer, area, divisor)
+                            let outlines =
+                                self.outlines
+                                    .area(fonts.system_mut(), buffer, area, divisor)?;
+                            Ok(AreaGlyphs { divisor, outlines })
                         }
-                        None => Ok(Vec::new()),
+                        None => Ok(AreaGlyphs {
+                            divisor: 1,
+                            outlines: Vec::new(),
+                        }),
                     })
                     .collect()
             })
@@ -207,10 +219,10 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
-        let mut outline_glyphs = self.outline_glyphs(set, fonts);
-        if outline_glyphs.iter().any(Result::is_err) {
+        let mut area_glyphs = self.area_glyphs(set, fonts);
+        if area_glyphs.iter().any(Result::is_err) {
             self.start_atlas(device, queue);
-            outline_glyphs = self.outline_glyphs(set, fonts);
+            area_glyphs = self.area_glyphs(set, fonts);
         }
         let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
@@ -220,8 +232,8 @@ impl UiText {
             self.reduced.push(ReducedText::default());
         }
         let mut result = Ok(());
-        for (index, (layer, layer_outlines)) in set.layers.iter().zip(&outline_glyphs).enumerate() {
-            let Ok(outlines) = layer_outlines else {
+        for (index, (layer, layer_areas)) in set.layers.iter().zip(&area_glyphs).enumerate() {
+            let Ok(areas) = layer_areas else {
                 self.ready.push(false);
                 result = result.and(Err(UiTextError::OutlineIds));
                 continue;
@@ -234,16 +246,16 @@ impl UiText {
                 }
             }
             layers.push(inputs);
-            let texts = LayerTexts { layer, outlines };
+            let texts = LayerTexts { layer, areas };
             let prepared = self.prepare_layer(device, queue, fonts, index, texts, size);
             if prepared.is_err() {
                 // The glyphs of the failed layer stay in use until a trim. Mark the glyphs of
                 // the earlier layers again, so that only theirs stay in the atlas.
                 self.atlas.trim();
-                let earlier_layers = set.layers.iter().zip(&outline_glyphs).enumerate();
-                for (earlier, (layer, layer_outlines)) in earlier_layers.take(index) {
-                    if let (true, Ok(outlines)) = (self.ready[earlier], layer_outlines) {
-                        let texts = LayerTexts { layer, outlines };
+                let earlier_layers = set.layers.iter().zip(&area_glyphs).enumerate();
+                for (earlier, (layer, layer_areas)) in earlier_layers.take(index) {
+                    if let (true, Ok(areas)) = (self.ready[earlier], layer_areas) {
+                        let texts = LayerTexts { layer, areas };
                         let again = self.prepare_layer(device, queue, fonts, earlier, texts, size);
                         self.ready[earlier] = again.is_ok();
                     }
@@ -266,26 +278,26 @@ impl UiText {
         queue: &wgpu::Queue,
         fonts: &mut UiFonts,
         index: usize,
-        LayerTexts { layer, outlines }: LayerTexts<'_, '_>,
+        LayerTexts { layer, areas }: LayerTexts<'_, '_>,
         size: (u32, u32),
     ) -> Result<(), UiTextError> {
         #[cfg(test)]
         {
             self.preparations += 1;
         }
-        let mut areas = Vec::with_capacity(layer.texts.len());
+        let mut full: Vec<TextArea> = Vec::with_capacity(layer.texts.len());
         let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
-        for (text, custom_glyphs) in layer.texts.iter().zip(outlines) {
+        for (text, glyphs) in layer.texts.iter().zip(areas) {
             let Some(buffer) = layer.buffers.get(&text.element) else {
                 continue;
             };
-            let divisor = raster_divisor(buffer.metrics().line_height, self.largest_line);
+            let divisor = glyphs.divisor;
             let area = TextArea {
-                custom_glyphs,
+                custom_glyphs: &glyphs.outlines,
                 ..text_area(buffer, text, size, divisor)
             };
             if divisor == 1 {
-                areas.push(area);
+                full.push(area);
             } else if let Some((_, part)) = reduced.iter_mut().find(|(other, _)| *other == divisor)
             {
                 part.push(area);
@@ -300,7 +312,7 @@ impl UiText {
             fonts.system_mut(),
             &mut self.atlas,
             &self.viewport,
-            areas,
+            full,
             &mut self.swash,
             |request| glyph_outlines.rasterize(request),
         )?;
