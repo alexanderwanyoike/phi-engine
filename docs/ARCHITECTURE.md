@@ -79,6 +79,7 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 * **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**. Its maps use the fast hashers of `EntityHashMap` and `TypeIdMap`, from Bevy.
 * **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.
+* **`nearest_name`** and **`known_names_hint`**: The name a user most likely meant, and the text that lists the known names. They use `strsim`. They are in the kernel because the errors of all crates use them, and crates such as `phi_audio` do not depend on `phi_scene`.
 
 ## Game Assets (`phi_asset`)
 
