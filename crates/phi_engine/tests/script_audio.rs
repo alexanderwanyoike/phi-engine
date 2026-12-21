@@ -161,7 +161,7 @@ fn the_master_volume_and_bus_getters_give_a_set_at_once_and_the_step_data_after_
     assert_eq!(script_error(&app), None);
 
     let set = report(&app, "set");
-    assert_near(&set["volume"], f64::from(0.9_f32));
+    assert_near(&set["volume"], 0.9);
     assert_near(&set["music"], 0.5);
     assert_eq!(set["muted"], true);
     assert_near(&set["effects"], 1.0);
@@ -173,12 +173,12 @@ fn the_master_volume_and_bus_getters_give_a_set_at_once_and_the_step_data_after_
         next,
         json!({ "volume": next["volume"], "music": 0.5, "muted": true, "effects": 1 })
     );
-    assert_near(&next["volume"], f64::from(0.9_f32));
+    assert_near(&next["volume"], 0.9);
     let fading = report(&app, "fading")["effects"].as_f64().unwrap();
     assert!(fading > 0.2 && fading < 1.0, "{fading} is not in the fade");
 
     let faded = report(&app, "faded");
-    assert_near(&faded["effects"], f64::from(0.2_f32));
+    assert_near(&faded["effects"], 0.2);
     assert_eq!(report(&app, "stopping"), json!({ "playing": true }));
     assert_eq!(report(&app, "stopped"), json!({ "playing": false }));
     assert!(!is_sound_active(&app.world, FIRST));
