@@ -137,6 +137,24 @@ mod tests {
     }
 
     #[test]
+    fn a_key_with_a_dot_or_a_bracket_is_quoted_in_the_path() {
+        assert_eq!(
+            check(r#"{"a": {"b.c": 1, "b.c": 2}}"#),
+            Some(
+                "a[\"b.c\"]: the object has the key \"b.c\" two times at line 1 column 22"
+                    .to_owned()
+            )
+        );
+        assert_eq!(
+            check(r#"{"x[0]": 1, "x[0]": 2}"#),
+            Some(
+                "[\"x[0]\"]: the object has the key \"x[0]\" two times at line 1 column 18"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
     fn a_syntax_error_is_left_to_the_typed_parse() {
         assert_eq!(check(r#"{"a": tru}"#), None);
         assert_eq!(check(r#"{"a": 1,}"#), None);
