@@ -89,7 +89,7 @@ test('the browser starts a 108 s Ogg loop and gives its decode time and memory',
   ];
   test.info().annotations.push(...report.map((description) => ({ type: 'ogg', description })));
   // The job log keeps the numbers, because only a signed-in user can read the step summary.
-  console.log(report.join('\n'));
+  process.stdout.write(`${report.join('\n')}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, `${report.join('\n')}\n`);
   }
