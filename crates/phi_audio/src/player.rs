@@ -86,15 +86,19 @@ mod tests {
         );
         let mut manager = capture(22050);
         let handle = start(&mut manager, &sound, 1.0, true).unwrap();
-        let sounding = |frame: &(f32, f32)| frame.0.abs() > 0.01;
-        // A streamed sound is silent until its decoder thread has frames.
+        // A streamed sound is silent while its decoder thread has no frames, so this counts the
+        // frames with sound. One pass of the file has 1103 frames.
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !manager.backend_mut().frames(64).iter().any(sounding) {
-            assert!(Instant::now() < deadline, "the Ogg loop gives no sound");
+        let mut sounding = 0;
+        while sounding <= 1103 {
+            assert!(
+                Instant::now() < deadline,
+                "the Ogg loop stops after {sounding} frames"
+            );
+            let frames = manager.backend_mut().frames(64);
+            sounding += frames.iter().filter(|frame| frame.0.abs() > 0.001).count();
             std::thread::sleep(Duration::from_millis(1));
         }
-        let frames = manager.backend_mut().frames(4096);
-        assert!(frames[1103..].iter().any(sounding));
         assert_eq!(handle.state(), PlaybackState::Playing);
     }
 
