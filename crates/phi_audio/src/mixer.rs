@@ -52,13 +52,28 @@ impl AudioMixer {
         Some(sound.level.value() * bus * self.volume)
     }
 
-    pub(crate) fn volume(&self) -> f32 {
+    /// The master volume.
+    pub fn volume(&self) -> f32 {
         self.volume
+    }
+
+    /// The buses of `phi.toml`, in name order.
+    pub fn bus_names(&self) -> impl Iterator<Item = &BusName> {
+        self.buses.keys()
     }
 
     /// The current volume of a bus, with no mute.
     pub fn bus_volume(&self, bus: &BusName) -> Option<f32> {
         self.buses.get(bus).map(|bus| bus.level.value())
+    }
+
+    pub fn bus_muted(&self, bus: &BusName) -> Option<bool> {
+        self.buses.get(bus).map(|bus| bus.muted)
+    }
+
+    /// The current volume of a sound, with no bus and no master volume.
+    pub fn sound_volume(&self, id: SoundId) -> Option<f32> {
+        self.sounds.get(&id).map(|sound| sound.level.value())
     }
 
     pub fn sound_state(&self, id: SoundId) -> Option<SoundState> {
