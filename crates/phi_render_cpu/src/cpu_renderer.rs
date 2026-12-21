@@ -4,7 +4,9 @@ use std::{io::Cursor, path::Path};
 
 use cosmic_text::SwashCache;
 use phi_asset::AssetPath;
-use phi_render::{CaptureCallback, FrameDesc, FrameStats, RenderInfo, RenderLevel, RgbaImage};
+use phi_render::{
+    CaptureCallback, FrameDesc, FrameStats, GlyphOutlines, RenderInfo, RenderLevel, RgbaImage,
+};
 use phi_ui::{UiFonts, UiStatus};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
@@ -20,6 +22,7 @@ pub struct CpuRenderer {
     images: CpuImages,
     picture: Pixmap,
     cache: SwashCache,
+    outlines: GlyphOutlines,
     stats: FrameStats,
     ui_status: UiStatus,
     reported_materials: BTreeSet<AssetPath>,
@@ -35,6 +38,7 @@ impl CpuRenderer {
             scene_3d: Scene3d::default(),
             images: CpuImages::default(),
             cache: SwashCache::new(),
+            outlines: GlyphOutlines::new(),
             stats: FrameStats::new(RenderInfo {
                 level: RenderLevel::Basic,
                 adapter: "CPU".to_owned(),
@@ -118,14 +122,17 @@ impl CpuRenderer {
             scale,
             None,
         );
-        match ui_pass::draw(
+        let drawn = ui_pass::draw(
             &mut self.picture,
             &frame.ui,
             fonts,
             &mut self.cache,
+            &mut self.outlines,
             &frame.assets.images,
             &mut self.images,
-        ) {
+        );
+        self.outlines.trim();
+        match drawn {
             Ok(()) => self.ui_status.clear_text_error(),
             Err(error @ (CpuRenderError::NoFonts | CpuRenderError::MissingText(_))) => {
                 let error = error.to_string();

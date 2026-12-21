@@ -183,6 +183,19 @@ fn an_unavailable_font_does_not_block_a_name_change() {
     wait_for_names(&mut app, &project, "dash");
 }
 
+#[test]
+fn the_running_game_writes_a_new_font_of_phi_toml_in_the_names_file() {
+    let project = project("new_font");
+    let mut app = start(&project);
+    // The font file is not there yet, as when a designer adds the line first.
+    fs::write(
+        project.join(MANIFEST_FILE),
+        format!("{MANIFEST}\n[ui]\nfonts = [\"fonts/Bangers-Regular.ttf\"]\n"),
+    )
+    .expect("a new font in phi.toml");
+    wait_for_names(&mut app, &project, "fonts/Bangers-Regular.ttf");
+}
+
 struct NamesWarnings(Arc<AtomicUsize>);
 
 impl<S: Subscriber> Layer<S> for NamesWarnings {

@@ -9,6 +9,7 @@ export type { Control, ControlOptions } from './Control';
 export type { Container } from './Container';
 export type { ContainerOptions } from './ContainerOptions';
 export type { Element } from './Element';
+export type { FontPath, TextFont } from './FontPath';
 export type { Group } from './Group';
 export { Icon, type IconOptions } from './Icon';
 export type { IconShape } from './IconShape';

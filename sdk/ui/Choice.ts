@@ -20,6 +20,7 @@ function checkedSelection(options: readonly string[], selected: number): number 
 const OptionFields = Object.keys({
   background: true,
   color: true,
+  font: true,
   selected: true,
 } satisfies Record<keyof ChoiceOptions, true>);
 
@@ -81,6 +82,11 @@ export class Choice extends Control {
 
   /** @internal */
   wireProps(): Record<string, WireValue> {
-    return { options: this.optionList, selected: this.selectedIndex, ...this.lookProps() };
+    return {
+      options: this.optionList,
+      selected: this.selectedIndex,
+      font: this.font,
+      ...this.lookProps(),
+    };
   }
 }

@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
 use glyphon::{
-    Cache, Color, Resolution, SwashCache, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport,
+    Cache, Color, CustomGlyph, Resolution, SwashCache, TextArea, TextAtlas, TextBounds,
+    TextRenderer, Viewport,
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
 use crate::ui_draw_set::{UiDrawSet, UiSetLayer};
+use crate::ui_outline_glyphs::{IdsUsed, OutlineGlyphs};
 use crate::ui_reduced_text::{reduced_resolution, GlyphTools, ReducedText};
 use crate::ui_text_error::UiTextError;
 
@@ -77,8 +79,10 @@ fn same_glyphs(old: &glyphon::Buffer, new: &glyphon::Buffer, area: &UiTextArea) 
 /// Draws the text of the interface layers with `glyphon`. Each layer has its own text renderer,
 /// so that the shapes of a later layer draw over the text of an earlier layer.
 pub(crate) struct UiText {
-    atlas: TextAtlas,
     cache: Cache,
+    format: wgpu::TextureFormat,
+    atlas: TextAtlas,
+    outlines: OutlineGlyphs,
     viewport: Viewport,
     swash: SwashCache,
     renderers: Vec<TextRenderer>,
@@ -94,6 +98,8 @@ pub(crate) struct UiText {
     preparations: usize,
     #[cfg(test)]
     trims: usize,
+    #[cfg(test)]
+    atlas_starts: usize,
 }
 
 impl UiText {
@@ -107,9 +113,11 @@ impl UiText {
         // Glyphon creates its pipeline lazily. Prime its cache before the first frame.
         let first_renderer = new_text_renderer(&mut atlas, device);
         Self {
-            atlas,
-            cache: cache.clone(),
             viewport: Viewport::new(device, cache),
+            cache: cache.clone(),
+            format: output_format,
+            atlas,
+            outlines: OutlineGlyphs::new(),
             swash: SwashCache::new(),
             renderers: vec![first_renderer],
             largest_line: device.limits().max_texture_dimension_2d as f32 / LINES_ACROSS_THE_ATLAS,
@@ -121,14 +129,54 @@ impl UiText {
             preparations: 0,
             #[cfg(test)]
             trims: 0,
+            #[cfg(test)]
+            atlas_starts: 0,
         }
     }
 
-    /// Shapes and uploads the glyphs of each layer of the set. A layer whose glyphs do not fit in the
-    /// atlas draws no text, and the other layers still draw. A text area that has no shaped
-    /// text in the frame does not draw, and the other text areas still draw. A text with lines
-    /// taller than the largest line puts smaller glyph images in the atlas, and its quads
-    /// scale them up to the size of the text.
+    /// A new atlas and new renderers, so that the outline glyph ids can name new masks.
+    fn start_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.atlas = TextAtlas::new(device, queue, &self.cache, self.format);
+        let count = self.renderers.len();
+        self.renderers = (0..count)
+            .map(|_| new_text_renderer(&mut self.atlas, device))
+            .collect();
+        self.reduced = (0..count).map(|_| ReducedText::default()).collect();
+        self.outlines.reset();
+        #[cfg(test)]
+        {
+            self.atlas_starts += 1;
+        }
+    }
+
+    /// The outline glyphs of each text area of each layer of the set, in draw order. A layer
+    /// whose glyphs need more ids than are free gives `IdsUsed`.
+    fn outline_glyphs(
+        &mut self,
+        set: &UiDrawSet<'_>,
+        fonts: &mut UiFonts,
+    ) -> Vec<Result<Vec<Vec<CustomGlyph>>, IdsUsed>> {
+        set.layers
+            .iter()
+            .map(|layer| {
+                layer
+                    .texts
+                    .iter()
+                    .map(|area| match layer.buffers.get(&area.element) {
+                        Some(buffer) => self.outlines.area(fonts.system_mut(), buffer, area),
+                        None => Ok(Vec::new()),
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Shapes and uploads the glyphs of each layer of the set. A layer whose glyphs do not fit in
+    /// the atlas, or whose outline glyphs need more ids than a new atlas has, draws no text, and
+    /// the other layers still draw. A text area that has no shaped text in the frame does not
+    /// draw, and the other text areas still draw. A text with lines taller than the largest line
+    /// puts smaller glyph images in the atlas, and its quads scale them up to the size of the
+    /// text.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -147,6 +195,11 @@ impl UiText {
         }
         self.invalidate();
         self.needs_trim = true;
+        let mut outline_glyphs = self.outline_glyphs(set, fonts);
+        if outline_glyphs.iter().any(Result::is_err) {
+            self.start_atlas(device, queue);
+            outline_glyphs = self.outline_glyphs(set, fonts);
+        }
         let mut layers = Vec::with_capacity(set.layers.len());
         self.viewport.update(queue, Resolution { width, height });
         while self.renderers.len() < set.layers.len() {
@@ -155,7 +208,12 @@ impl UiText {
             self.reduced.push(ReducedText::default());
         }
         let mut result = Ok(());
-        for (index, layer) in set.layers.iter().enumerate() {
+        for (index, (layer, layer_outlines)) in set.layers.iter().zip(&outline_glyphs).enumerate() {
+            let Ok(layer_outlines) = layer_outlines else {
+                self.ready.push(false);
+                result = result.and(Err(UiTextError::OutlineIds));
+                continue;
+            };
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
@@ -164,19 +222,21 @@ impl UiText {
                 }
             }
             layers.push(inputs);
-            let prepared = self.prepare_layer(device, queue, fonts, index, layer, size);
+            let prepared =
+                self.prepare_layer(device, queue, fonts, index, layer, layer_outlines, size);
             if prepared.is_err() {
                 // The glyphs of the failed layer stay in use until a trim. Mark the glyphs of
                 // the earlier layers again, so that only theirs stay in the atlas.
                 self.atlas.trim();
                 for earlier in 0..index {
-                    if self.ready[earlier] {
+                    if let (true, Ok(outlines)) = (self.ready[earlier], &outline_glyphs[earlier]) {
                         let again = self.prepare_layer(
                             device,
                             queue,
                             fonts,
                             earlier,
                             &set.layers[earlier],
+                            outlines,
                             size,
                         );
                         self.ready[earlier] = again.is_ok();
@@ -201,6 +261,7 @@ impl UiText {
         fonts: &mut UiFonts,
         index: usize,
         layer: &UiSetLayer<'_>,
+        outlines: &[Vec<CustomGlyph>],
         size: (u32, u32),
     ) -> Result<(), UiTextError> {
         #[cfg(test)]
@@ -209,14 +270,17 @@ impl UiText {
         }
         let mut areas = Vec::with_capacity(layer.texts.len());
         let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
-        for text in layer.texts.iter() {
+        for (text, custom_glyphs) in layer.texts.iter().zip(outlines) {
             let Some(buffer) = layer.buffers.get(&text.element) else {
                 continue;
             };
             let divisor = raster_divisor(buffer.metrics().line_height, self.largest_line);
             let area = text_area(buffer, text, size, divisor);
             if divisor == 1 {
-                areas.push(area);
+                areas.push(TextArea {
+                    custom_glyphs,
+                    ..area
+                });
             } else if let Some((_, part)) = reduced.iter_mut().find(|(other, _)| *other == divisor)
             {
                 part.push(area);
@@ -224,7 +288,8 @@ impl UiText {
                 reduced.push((divisor, vec![area]));
             }
         }
-        self.renderers[index].prepare(
+        let glyph_outlines = &self.outlines;
+        self.renderers[index].prepare_with_custom(
             device,
             queue,
             fonts.system_mut(),
@@ -232,6 +297,7 @@ impl UiText {
             &self.viewport,
             areas,
             &mut self.swash,
+            |request| glyph_outlines.rasterize(request),
         )?;
         let mut tools = GlyphTools {
             device,
@@ -281,6 +347,7 @@ impl UiText {
             self.trims += 1;
         }
         self.atlas.trim();
+        self.outlines.trim();
     }
 }
 
@@ -325,7 +392,7 @@ pub(crate) fn new_text_renderer(atlas: &mut TextAtlas, device: &wgpu::Device) ->
 }
 
 /// `glyphon` takes sRGB bytes, and changes them to linear values for the sRGB output.
-fn glyph_color(color: UiColor) -> Color {
+pub(crate) fn glyph_color(color: UiColor) -> Color {
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color::rgba(byte(color.r), byte(color.g), byte(color.b), byte(color.a))
 }
@@ -390,6 +457,129 @@ mod tests {
     }
 
     #[test]
+    fn the_atlas_starts_again_when_all_outline_glyph_ids_are_used() {
+        use phi_ui::{AreaOutline, SizeToken, TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        text.outlines = OutlineGlyphs::with_limit(2);
+        let label = ElementId(2);
+        let white = UiColor::hex(0xffffff);
+        let mut ui = UiFrameDesc::default();
+        ui.draw_list.layers.push(DrawLayer {
+            layer: ElementId(1),
+            order: 0,
+            bloom: false,
+            graphics: Vec::new(),
+            texts: vec![UiTextArea {
+                element: label,
+                rect: UiRect::new(10.0, 10.0, 150.0, 50.0),
+                color: white,
+                outline: Some(AreaOutline {
+                    width: 2.0,
+                    color: UiColor::hex(0xff0000),
+                }),
+            }],
+        });
+        let mut show = |text: &mut UiText, content: &str| {
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    font: None,
+                    content: content.to_owned(),
+                    size: TextSize::Token(SizeToken::Body),
+                    color: white,
+                    outline: None,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            let prepared = text.prepare(
+                &device,
+                &queue,
+                &UiDrawSet::all(&ui),
+                &mut fonts,
+                (160, 100),
+            );
+            text.finish_frame();
+            prepared
+        };
+
+        show(&mut text, "HO").expect("two outline glyphs take the two ids");
+        assert_eq!(text.atlas_starts, 0);
+        show(&mut text, "OX").expect("a new atlas gives an id to the X");
+        assert_eq!(text.atlas_starts, 1);
+        assert_eq!(text.ready, [true]);
+        assert!(matches!(
+            show(&mut text, "HOX"),
+            Err(UiTextError::OutlineIds)
+        ));
+    }
+
+    #[test]
+    fn only_the_layer_whose_outline_glyphs_need_more_ids_than_a_new_atlas_has_draws_no_text() {
+        use phi_ui::{AreaOutline, SizeToken, TextProps, TextSize, UiRect, UiViewport};
+
+        let (device, queue) = device();
+        let mut fonts = UiFonts::new();
+        let mut text = UiText::new(
+            &device,
+            &queue,
+            &Cache::new(&device),
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        text.outlines = OutlineGlyphs::with_limit(2);
+        let white = UiColor::hex(0xffffff);
+        let mut ui = UiFrameDesc::default();
+        for (layer, content) in [(1, "HO"), (3, "HOX")] {
+            let label = ElementId(layer + 1);
+            let mut buffer = fonts.text_buffer(
+                &TextProps {
+                    font: None,
+                    content: content.to_owned(),
+                    size: TextSize::Token(SizeToken::Body),
+                    color: white,
+                    outline: None,
+                },
+                &UiViewport::default(),
+            );
+            buffer.shape_until_scroll(fonts.system_mut(), false);
+            ui.texts.insert(label, Arc::new(buffer));
+            ui.draw_list.layers.push(DrawLayer {
+                layer: ElementId(layer),
+                order: layer as i32,
+                bloom: false,
+                graphics: Vec::new(),
+                texts: vec![UiTextArea {
+                    element: label,
+                    rect: UiRect::new(10.0, 10.0, 150.0, 50.0),
+                    color: white,
+                    outline: Some(AreaOutline {
+                        width: 2.0,
+                        color: UiColor::hex(0xff0000),
+                    }),
+                }],
+            });
+        }
+
+        let prepared = text.prepare(
+            &device,
+            &queue,
+            &UiDrawSet::all(&ui),
+            &mut fonts,
+            (160, 100),
+        );
+        assert!(matches!(prepared, Err(UiTextError::OutlineIds)));
+        assert_eq!(text.ready, [true, false]);
+    }
+
+    #[test]
     fn text_reuses_the_atlas_only_while_the_draw_input_stays_the_same() {
         use phi_ui::{SizeToken, TextProps, TextSize, UiRect, UiViewport};
 
@@ -413,6 +603,7 @@ mod tests {
                 element: label,
                 rect: UiRect::new(0.0, 0.0, 150.0, 50.0),
                 color,
+                outline: None,
             }],
         });
         let size = (160, 100);
@@ -423,6 +614,7 @@ mod tests {
                     content: content.to_owned(),
                     size: TextSize::Token(SizeToken::Body),
                     color,
+                    outline: None,
                 },
                 &UiViewport::default(),
             );
@@ -501,6 +693,7 @@ mod tests {
                     content: "Ready".to_owned(),
                     size: TextSize::Token(SizeToken::Body),
                     color: UiColor::hex(0xffffff),
+                    outline: None,
                 }),
             },
         )

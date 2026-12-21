@@ -9,6 +9,7 @@ export interface ToggleOptions extends ControlOptions {
 const OptionFields = Object.keys({
   background: true,
   color: true,
+  font: true,
   value: true,
 } satisfies Record<keyof ToggleOptions, true>);
 

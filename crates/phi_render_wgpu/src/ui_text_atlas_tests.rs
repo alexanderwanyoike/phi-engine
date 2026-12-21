@@ -64,6 +64,7 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
             content: "GAME OVER\nLampwarden".to_owned(),
             size: TextSize::Height(160.0),
             color,
+            outline: None,
         },
         &viewport,
     );
@@ -83,6 +84,7 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
             element: label,
             rect: UiRect::new(0.0, 0.0, size.0 as f32, size.1 as f32),
             color,
+            outline: None,
         }],
     });
 
@@ -107,6 +109,7 @@ fn each_widest_glyph_at_the_largest_text_size_is_an_image_below_1000_pixels() {
             content: "W@".to_owned(),
             size: TextSize::Height(160.0),
             color: UiColor::hex(0xffffff),
+            outline: None,
         },
         &viewport,
     );
@@ -183,6 +186,7 @@ fn draw_texts(
                 content: layer_text.content.clone(),
                 size: TextSize::Height(layer_text.height),
                 color,
+                outline: None,
             },
             &viewport,
         );
@@ -221,6 +225,7 @@ fn draw_texts(
                     SIZE_4K.1 as f32,
                 ),
                 color,
+                outline: None,
             }],
         });
     }
@@ -456,6 +461,7 @@ fn a_title_at_the_largest_size_divides_its_glyph_images_by_the_smallest_whole_nu
             content: "WORLD MAP".to_owned(),
             size: TextSize::Height(160.0),
             color: UiColor::hex(0xffffff),
+            outline: None,
         },
         &viewport_4k_text_scale_2(),
     );

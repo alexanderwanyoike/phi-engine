@@ -4,6 +4,9 @@ Phi copies designs and code only from projects with a permissive license. Each e
 
 | Source | License | What Phi uses | Phi files |
 | :--- | :--- | :--- | :--- |
+| [glyphon 0.12](https://github.com/grovesNL/glyphon/blob/v0.12.0/src/custom_glyph.rs) custom glyphs | MIT, Apache 2.0 or Zlib | Outline masks in the glyph atlas, drawn before the letters of the same text area | `crates/phi_render_wgpu/src/ui_outline_glyphs.rs` |
+| [cosmic-text 0.19](https://github.com/pop-os/cosmic-text/blob/v0.19.0/src/swash.rs) `swash_image` | MIT or Apache 2.0 | The scaler settings of a glyph image, so the outline follows the fill | `crates/phi_render/src/glyph_outline.rs` |
+| [swash 0.2](https://github.com/dfrg/swash) and [zeno 0.3](https://github.com/dfrg/zeno) | MIT or Apache 2.0 | The stroke of the glyph curves with round joins and caps | `crates/phi_render/src/glyph_outline.rs` |
 | [cosmic-text 0.19](https://github.com/pop-os/cosmic-text/blob/v0.19.0/src/font/fallback/mod.rs) `Fallback` and `PlatformFallback` | MIT or Apache 2.0 | The shape of a fallback list: common families first, then all faces | `crates/phi_ui/src/font_fallback.rs` |
 | [Bevy Camera](https://docs.rs/bevy_camera/latest/src/bevy_camera/primitives.rs.html) | MIT or Apache 2.0 | Per-view frustum tests with the projected radius of a transformed box. Phi tests the final projection and keeps shadow visibility separate. | `crates/phi_render_wgpu/src/frustum.rs` |
 | [Bevy 0.17.3](https://github.com/bevyengine/bevy/blob/v0.17.3/crates/bevy_pbr/src/render/fog.wgsl) `DistanceFog` (`bevy_pbr`) | MIT or Apache 2.0 | The exponential distance fog, and the alpha of the fog colour as the part of the colour that the fog gives at a very large distance | `crates/phi_scene/src/environment.rs`, `crates/phi_render_wgpu/src/shaders/material/forward.wesl`, `crates/phi_render_cpu/src/lighting.rs` |

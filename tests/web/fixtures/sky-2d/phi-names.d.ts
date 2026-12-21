@@ -33,5 +33,6 @@ declare module "phi-engine/game" {
       "assets/sky.mat": "sky";
     };
     cubeMaps: never;
+    fonts: never;
   }
 }
