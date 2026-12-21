@@ -79,6 +79,15 @@ mod tests {
     }
 
     #[test]
+    fn an_ogg_decodes_to_the_frame_count_of_its_last_page() {
+        let data = ogg(include_bytes!("../tests/fixtures/tone.ogg")).unwrap();
+        assert_eq!(data.sample_rate, 22050);
+        assert_eq!(data.frames.len(), 1103);
+        assert!(data.frames.iter().all(|f| f.left == f.right));
+        assert!(data.frames.iter().any(|f| f.left.abs() > 0.01));
+    }
+
+    #[test]
     fn wav_bytes_in_an_ogg_file_are_an_error() {
         assert!(ogg(&wav_samples(1, &[0])).is_err());
     }
