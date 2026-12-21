@@ -131,7 +131,8 @@ impl<B: Backend> AudioOutput<B> {
 
         self.stop(event.id);
         if let Some(manager) = &mut self.manager {
-            let handle = crate::player::start(manager, sound, event.volume, event.looped)?;
+            let handle =
+                crate::player::start(manager.main_track(), sound, event.volume, event.looped)?;
             self.playing.insert(
                 event.id,
                 Playing::Device {

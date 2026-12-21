@@ -1,12 +1,11 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
-use kira::backend::Backend;
 #[cfg(not(target_arch = "wasm32"))]
 use kira::sound::streaming::StreamingSoundData;
-#[cfg(not(target_arch = "wasm32"))]
-use kira::PlaySoundError;
-use kira::{AudioManager, Decibels};
+use kira::sound::SoundData as KiraSoundData;
+use kira::track::{MainTrackHandle, TrackHandle};
+use kira::{Decibels, PlaySoundError};
 
 use crate::backend::PlaybackError;
 #[cfg(not(target_arch = "wasm32"))]
@@ -15,8 +14,25 @@ use crate::sound::SoundData;
 use crate::sound_handle::SoundHandle;
 use crate::Sound;
 
-pub(crate) fn start<B: Backend>(
-    manager: &mut AudioManager<B>,
+/// The main track and a bus track both play sounds, and kira has no trait for that.
+pub(crate) trait SoundTrack {
+    fn play<D: KiraSoundData>(&mut self, data: D) -> Result<D::Handle, PlaySoundError<D::Error>>;
+}
+
+impl SoundTrack for MainTrackHandle {
+    fn play<D: KiraSoundData>(&mut self, data: D) -> Result<D::Handle, PlaySoundError<D::Error>> {
+        MainTrackHandle::play(self, data)
+    }
+}
+
+impl SoundTrack for TrackHandle {
+    fn play<D: KiraSoundData>(&mut self, data: D) -> Result<D::Handle, PlaySoundError<D::Error>> {
+        TrackHandle::play(self, data)
+    }
+}
+
+pub(crate) fn start(
+    track: &mut impl SoundTrack,
     sound: &Sound,
     volume: f32,
     looped: bool,
@@ -26,7 +42,7 @@ pub(crate) fn start<B: Backend>(
         SoundData::Static(data) => {
             let data = data.volume(volume);
             let data = if looped { data.loop_region(..) } else { data };
-            Ok(SoundHandle::Static(manager.play(data)?))
+            Ok(SoundHandle::Static(track.play(data)?))
         }
         #[cfg(not(target_arch = "wasm32"))]
         SoundData::Stream { bytes, .. } => {
@@ -34,7 +50,7 @@ pub(crate) fn start<B: Backend>(
                 OggDecoder::new(Arc::clone(bytes)).map_err(PlaySoundError::IntoSoundError)?;
             let data = StreamingSoundData::from_decoder(decoder).volume(volume);
             let data = if looped { data.loop_region(..) } else { data };
-            Ok(SoundHandle::Stream(manager.play(data)?))
+            Ok(SoundHandle::Stream(track.play(data)?))
         }
     }
 }
@@ -66,7 +82,7 @@ mod tests {
     fn the_player_loops_at_the_requested_volume_until_a_stop() {
         let sound = load("assets/sounds/tone.wav", wav(16384));
         let mut manager = capture(8000);
-        let mut handle = start(&mut manager, &sound, 0.5, true).unwrap();
+        let mut handle = start(manager.main_track(), &sound, 0.5, true).unwrap();
         let frames = manager.backend_mut().frames(64);
         // The volume goes through decibels, so it is 0.25 within a rounding error.
         assert!(
@@ -89,7 +105,7 @@ mod tests {
     fn a_one_shot_ends_after_its_frames() {
         let sound = load("assets/sounds/tone.wav", wav(16384));
         let mut manager = capture(8000);
-        let handle = start(&mut manager, &sound, 1.0, false).unwrap();
+        let handle = start(manager.main_track(), &sound, 1.0, false).unwrap();
         let frames = manager.backend_mut().frames(32);
         assert!(
             frames[..16].iter().all(|&frame| frame == (0.5, 0.5)),
@@ -108,7 +124,7 @@ mod tests {
     fn an_ogg_loop_plays_on_after_its_last_frame() {
         let sound = Sound::ogg_stream(include_bytes!("../tests/fixtures/tone.ogg"));
         let mut manager = capture(22050);
-        let handle = start(&mut manager, &sound, 1.0, true).unwrap();
+        let handle = start(manager.main_track(), &sound, 1.0, true).unwrap();
         // A streamed sound is silent while its decoder thread has no frames, so this counts the
         // frames with sound. One pass of the file has 1103 frames.
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -139,7 +155,7 @@ mod tests {
 
         let old = server.assets::<Sound>();
         let mut manager = capture(8000);
-        let _old_sound = start(&mut manager, old.get(handle).unwrap(), 1.0, true).unwrap();
+        let _old_sound = start(manager.main_track(), old.get(handle).unwrap(), 1.0, true).unwrap();
         assert!(manager
             .backend_mut()
             .frames(32)
@@ -158,7 +174,13 @@ mod tests {
             .all(|&frame| frame == (0.125, 0.125)));
 
         let mut new_manager = capture(8000);
-        let _new_sound = start(&mut new_manager, new.get(handle).unwrap(), 1.0, true).unwrap();
+        let _new_sound = start(
+            new_manager.main_track(),
+            new.get(handle).unwrap(),
+            1.0,
+            true,
+        )
+        .unwrap();
         assert!(new_manager
             .backend_mut()
             .frames(32)
