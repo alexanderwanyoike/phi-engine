@@ -41,6 +41,7 @@ struct AudioTable {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(expecting = "a bus table such as { volume = 0.8 }")]
 struct BusTable {
     volume: Option<f32>,
 }
