@@ -1,11 +1,17 @@
 use std::collections::BTreeMap;
 
+use kira::backend::Backend;
+use kira::sound::static_sound::StaticSoundHandle;
+use kira::sound::PlaybackState;
+use kira::track::MainTrackBuilder;
+use kira::{AudioManager, AudioManagerSettings, DefaultBackend, PlaySoundError, Tween};
 use thiserror::Error;
 
 use crate::{PlaySound, Sound, SoundId};
 
-pub struct AudioOutput {
-    stream: Option<rodio::MixerDeviceSink>,
+/// Tests give the output a kira backend that renders frames on request.
+pub struct AudioOutput<B: Backend = DefaultBackend> {
+    manager: Option<AudioManager<B>>,
     playing: BTreeMap<SoundId, Playing>,
     start: OutputStart,
 }
@@ -16,15 +22,22 @@ enum OutputStart {
 }
 
 enum Playing {
-    Device(rodio::Player),
+    Device(StaticSoundHandle),
     SilentLoop,
 }
 
 impl Playing {
     fn is_playing(&self) -> bool {
         match self {
-            Self::Device(player) => !player.empty(),
+            Self::Device(handle) => handle.state() != PlaybackState::Stopped,
             Self::SilentLoop => true,
+        }
+    }
+
+    // A kira sound plays on after its handle drops.
+    fn stop(self) {
+        if let Self::Device(mut handle) = self {
+            handle.stop(Tween::default());
         }
     }
 }
@@ -34,7 +47,7 @@ pub(crate) enum PlaybackError {
     #[error("sound volume must be finite and nonnegative, got {0}")]
     InvalidVolume(f32),
     #[error(transparent)]
-    Decode(#[from] rodio::decoder::DecoderError),
+    Play(#[from] PlaySoundError<()>),
 }
 
 impl Default for AudioOutput {
@@ -49,7 +62,7 @@ impl AudioOutput {
             Self::waiting_for_gesture(false)
         } else {
             Self {
-                stream: if headless { None } else { open_stream() },
+                manager: if headless { None } else { open_manager() },
                 playing: BTreeMap::new(),
                 start: OutputStart::Started,
             }
@@ -58,7 +71,7 @@ impl AudioOutput {
 
     fn waiting_for_gesture(headless: bool) -> Self {
         Self {
-            stream: None,
+            manager: None,
             playing: BTreeMap::new(),
             start: OutputStart::WaitingForGesture { headless },
         }
@@ -68,19 +81,21 @@ impl AudioOutput {
     pub fn resume(&mut self) -> bool {
         if let OutputStart::WaitingForGesture { headless } = self.start {
             if !headless {
-                self.stream = open_stream();
+                self.manager = open_manager();
             }
             self.start = OutputStart::Started;
         }
         self.is_available()
     }
+}
 
+impl<B: Backend> AudioOutput<B> {
     pub(crate) fn is_started(&self) -> bool {
         matches!(self.start, OutputStart::Started)
     }
 
     pub fn is_available(&self) -> bool {
-        self.stream.is_some()
+        self.manager.is_some()
     }
 
     pub fn is_playing(&self, id: SoundId) -> bool {
@@ -96,22 +111,20 @@ impl AudioOutput {
             return Err(PlaybackError::InvalidVolume(event.volume));
         }
 
-        if let Some(stream) = &self.stream {
-            let player = crate::player::start(stream.mixer(), sound, event.volume, event.looped)?;
-            self.playing.insert(event.id, Playing::Device(player));
-            return Ok(());
-        }
-
-        if event.looped {
+        self.stop(event.id);
+        if let Some(manager) = &mut self.manager {
+            let handle = crate::player::start(manager, sound, event.volume, event.looped)?;
+            self.playing.insert(event.id, Playing::Device(handle));
+        } else if event.looped {
             self.playing.insert(event.id, Playing::SilentLoop);
-        } else {
-            self.playing.remove(&event.id);
         }
         Ok(())
     }
 
     pub(crate) fn stop(&mut self, id: SoundId) {
-        self.playing.remove(&id);
+        if let Some(playing) = self.playing.remove(&id) {
+            playing.stop();
+        }
     }
 
     pub(crate) fn prune_finished(&mut self) {
@@ -119,12 +132,27 @@ impl AudioOutput {
     }
 }
 
-fn open_stream() -> Option<rodio::MixerDeviceSink> {
-    // rodio opens and starts the cpal stream in this call.
-    match rodio::DeviceSinkBuilder::open_default_sink() {
-        Ok(stream) => {
-            tracing::info!("Audio output initialized (rodio/cpal)");
-            Some(stream)
+/// kira gives a track room for 128 sounds by default, and a busy game (many bullets or footsteps)
+/// plays more at the same time.
+const SOUND_CAPACITY: usize = 1024;
+
+pub(crate) fn manager_settings<B: Backend>(backend_settings: B::Settings) -> AudioManagerSettings<B>
+where
+    B::Settings: Default,
+{
+    AudioManagerSettings {
+        main_track_builder: MainTrackBuilder::new().sound_capacity(SOUND_CAPACITY),
+        backend_settings,
+        ..AudioManagerSettings::default()
+    }
+}
+
+fn open_manager() -> Option<AudioManager<DefaultBackend>> {
+    // kira opens and starts the cpal stream in this call.
+    match AudioManager::new(manager_settings(Default::default())) {
+        Ok(manager) => {
+            tracing::info!("Audio output initialized (kira/cpal)");
+            Some(manager)
         }
         Err(error) => {
             tracing::debug!(%error, "No audio output device available; running headless audio");
@@ -141,6 +169,8 @@ mod tests {
     use phi_core::App;
 
     use super::*;
+    use crate::capture_backend::{capture, CaptureBackend};
+    use crate::test_files::{load, wav};
     use crate::{is_sound_active, AudioPlugin, AudioStats, StopSound};
 
     #[test]
@@ -202,5 +232,80 @@ mod tests {
         assert!(output.is_playing(repeated));
         assert!(!output.is_playing(once));
         assert!(!output.is_playing(cancelled));
+    }
+
+    #[test]
+    fn two_hundred_one_shots_at_once_all_start() {
+        let path = "assets/sounds/tone.wav";
+        let sound = load(path, wav(16384));
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(8000)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let handle = AssetServer::new(MemoryReader::default())
+            .load::<Sound>(path)
+            .unwrap();
+        for id in 1..=200 {
+            output
+                .play_file(
+                    PlaySound {
+                        id: SoundId::new(id),
+                        sound: handle,
+                        volume: 1.0,
+                        looped: false,
+                    },
+                    &sound,
+                )
+                .unwrap_or_else(|error| panic!("one-shot {id}: {error}"));
+        }
+        assert!((1..=200).all(|id| output.is_playing(SoundId::new(id))));
+    }
+
+    #[test]
+    fn a_stop_and_a_new_play_with_the_same_id_end_the_old_sound() {
+        let path = "assets/sounds/tone.wav";
+        let reader = MemoryReader::default();
+        reader.insert(path, wav(16384)).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let handle = server.load::<Sound>(path).unwrap();
+        server
+            .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
+            .unwrap();
+        let sound = server.assets::<Sound>().get(handle).unwrap().clone();
+        let mut output = AudioOutput::<CaptureBackend> {
+            manager: Some(capture(8000)),
+            playing: BTreeMap::new(),
+            start: OutputStart::Started,
+        };
+        let id = SoundId::new(1);
+        let play = |volume| PlaySound {
+            id,
+            sound: handle,
+            volume,
+            looped: true,
+        };
+        let frames = |output: &mut AudioOutput<CaptureBackend>, count| {
+            output.manager.as_mut().unwrap().backend_mut().frames(count)
+        };
+
+        output.play_file(play(1.0), &sound).unwrap();
+        assert!(frames(&mut output, 16).iter().all(|frame| frame.0 > 0.49));
+        output.play_file(play(0.5), &sound).unwrap();
+        // The old sound fades out over the 80 frames of the 10 ms stop tween.
+        frames(&mut output, 80);
+        assert!(frames(&mut output, 16)
+            .iter()
+            .all(|frame| (frame.0 - 0.25).abs() < 1e-6));
+
+        output.stop(id);
+        frames(&mut output, 80);
+        assert!(frames(&mut output, 16)
+            .iter()
+            .all(|&frame| frame == (0.0, 0.0)));
+        assert!(!output.is_playing(id));
     }
 }

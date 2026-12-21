@@ -1,10 +1,15 @@
 //! Sound file playback plugin with headless fallback.
 
 mod backend;
+#[cfg(test)]
+mod capture_backend;
+mod decode;
 mod events;
 mod playback_system;
 mod player;
 mod sound;
+#[cfg(test)]
+mod test_files;
 
 pub use backend::AudioOutput;
 pub use events::{PlaySound, SoundId, SoundIds, StopSound};

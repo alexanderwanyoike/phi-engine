@@ -116,7 +116,7 @@ phi-engine/
 │   ├── phi_asset/        # Asset store, typed handles and file loaders
 │   ├── phi_scene/        # Declarative 2D/3D .scn loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
-│   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with rodio. Works headless with no audio device
+│   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with kira. Works headless with no audio device
 │   ├── phi_animation/    # glTF clip playback, crossfades and layers
 │   ├── phi_physics/      # 3D physics with Rapier
 │   ├── phi_ui/           # Game interface: layout, text, focus and HUD

@@ -341,7 +341,7 @@ fn a_saved_model_has_new_node_data_and_reports_the_next_scene_load_once() {
 }
 
 #[test]
-fn a_sound_save_replaces_the_encoded_data_and_preserves_an_old_sound_view() {
+fn a_sound_save_replaces_the_decoded_data_and_preserves_an_old_sound_view() {
     use phi_audio::Sound;
 
     const PATH: &str = "assets/sounds/step.wav";
@@ -361,15 +361,18 @@ fn a_sound_save_replaces_the_encoded_data_and_preserves_an_old_sound_view() {
     wait_for(&mut app, "the sound file did not reload", |app| {
         version(app, handle) > initial
     });
-    assert_eq!(old.get(handle).unwrap().bytes().as_ref(), QUIET);
+    // quiet.wav has 16 frames and loud.wav has 32, at 8 kHz.
+    assert_eq!(
+        old.get(handle).unwrap().duration(),
+        Duration::from_millis(2)
+    );
     assert_eq!(
         server(&app)
             .assets::<Sound>()
             .get(handle)
             .unwrap()
-            .bytes()
-            .as_ref(),
-        LOUD
+            .duration(),
+        Duration::from_millis(4)
     );
 }
 
