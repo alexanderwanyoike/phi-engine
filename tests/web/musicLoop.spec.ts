@@ -16,7 +16,9 @@ const musicFrames = 4_779_871;
 
 test.use({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
 
-test('the browser plays a 108 s Ogg loop and gives its decode time', async ({ page }) => {
+test('the browser starts a 108 s Ogg loop and gives its decode time and memory', async ({
+  page,
+}) => {
   const files: GameFiles = {
     manifest: await readFile(join(build, 'game/phi.toml'), 'utf8'),
     assets: [music],
@@ -42,6 +44,7 @@ test('the browser plays a 108 s Ogg loop and gives its decode time', async ({ pa
 
   const run = await page.evaluate(async (path) => {
     const game = window.musicGame;
+    const memoryBefore = window.phi.memory.buffer.byteLength;
     const steps: number[] = [];
     const step = async (): Promise<void> => {
       const start = performance.now();
@@ -56,11 +59,12 @@ test('the browser plays a 108 s Ogg loop and gives its decode time', async ({ pa
     };
     await stepUntilPlayed();
     const played = steps.length;
+    const memoryGrowth = window.phi.memory.buffer.byteLength - memoryBefore;
     await Array.from({ length: 30 }).reduce<Promise<void>>(async (previous) => {
       await previous;
       await step();
     }, Promise.resolve());
-    return { steps, played, audio: (await game.state()).audio };
+    return { steps, played, memoryGrowth, audio: (await game.state()).audio };
   }, music);
 
   expect(run.played).toBeLessThan(600);
@@ -71,12 +75,15 @@ test('the browser plays a 108 s Ogg loop and gives its decode time', async ({ pa
 
   const sorted = [...run.steps].sort((a, b) => a - b);
   const typicalStep = sorted[Math.floor(sorted.length / 2)];
-  const decodeMs = Math.max(...run.steps.slice(0, run.played)) - typicalStep;
+  // The asset poll and the play of the decoded sound are in the same step.
+  const decodeMs = run.steps[run.played - 1] - typicalStep;
   const minutes = musicFrames / 44_100 / 60;
+  const megabytes = run.memoryGrowth / 2 ** 20;
   const report = [
     `Browser Ogg decode of ${music} (${(minutes * 60).toFixed(1)} s): ${decodeMs.toFixed(0)} ms`,
     `Decode time per minute of music: ${(decodeMs / minutes).toFixed(0)} ms`,
     `Projected decode time for 3 minutes: ${((decodeMs / minutes) * 3).toFixed(0)} ms`,
+    `Engine memory growth during the load and the decode: ${megabytes.toFixed(1)} MB (${(megabytes / minutes).toFixed(1)} MB per minute of music)`,
   ];
   test.info().annotations.push(...report.map((description) => ({ type: 'ogg', description })));
   if (process.env.GITHUB_STEP_SUMMARY) {

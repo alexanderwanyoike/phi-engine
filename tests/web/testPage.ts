@@ -60,6 +60,8 @@ export interface TestPage {
   steppedGame(files: GameFiles): Promise<HookedGame>;
   canvas: HTMLCanvasElement;
   lampwarden(): Promise<GameFiles>;
+  /** The memory of the engine. It grows and never shrinks. */
+  memory: WebAssembly.Memory;
 }
 
 declare global {
