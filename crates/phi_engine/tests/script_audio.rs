@@ -167,17 +167,15 @@ fn the_master_volume_and_bus_getters_give_a_set_at_once_and_the_step_data_after_
     assert_near(&set["effects"], 1.0);
     assert_eq!(set["same"], true);
 
+    // The first update is in the frame of onStart, before the mixer advances the fade.
     let next = report(&app, "next");
     assert_eq!(
         next,
-        json!({ "volume": next["volume"], "music": 0.5, "muted": true, "effects": next["effects"] })
+        json!({ "volume": next["volume"], "music": 0.5, "muted": true, "effects": 1 })
     );
     assert_near(&next["volume"], f64::from(0.9_f32));
-    let effects = next["effects"].as_f64().unwrap();
-    assert!(
-        effects > 0.2 && effects < 1.0,
-        "{effects} is not in the fade"
-    );
+    let fading = report(&app, "fading")["effects"].as_f64().unwrap();
+    assert!(fading > 0.2 && fading < 1.0, "{fading} is not in the fade");
 
     let faded = report(&app, "faded");
     assert_near(&faded["effects"], f64::from(0.2_f32));
