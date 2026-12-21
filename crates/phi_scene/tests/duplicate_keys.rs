@@ -68,3 +68,16 @@ fn a_scene_error_gives_the_path_one_time() {
         "entities[0].name: the object has the key \"name\" two times at line 1 column 44"
     );
 }
+
+#[test]
+fn a_prefab_error_gives_the_line_in_the_file() {
+    let prefab =
+        "{\n  \"version\": 23,\n  \"root\": {\n    \"name\": \"a\",\n    \"name\": \"b\"\n  }\n}\n";
+    let error = parse_prefab_json(prefab.as_bytes())
+        .expect_err("a key two times is an error")
+        .to_string();
+    assert_eq!(
+        error,
+        "root.name: the object has the key \"name\" two times at line 5 column 10"
+    );
+}
