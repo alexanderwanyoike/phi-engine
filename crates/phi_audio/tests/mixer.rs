@@ -312,3 +312,30 @@ fn a_volume_change_after_a_stop_and_a_stop_of_an_ended_sound_do_nothing() {
     command(&mut app, quiet);
     assert_eq!(state(&app, id), None);
 }
+
+#[test]
+fn a_stop_and_a_volume_change_of_a_one_shot_that_ended_do_nothing() {
+    let (mut app, sound) = app(buses());
+    let id = SoundId::new(1);
+    play(&mut app, id, sound);
+    for _ in 0..60 {
+        app.tick(FRAME);
+    }
+    assert_eq!(state(&app, id), None);
+    command(
+        &mut app,
+        AudioCommand::SetSoundVolume {
+            id,
+            volume: Volume::new(0.2).unwrap(),
+            seconds: FadeSeconds::ZERO,
+        },
+    );
+    command(
+        &mut app,
+        AudioCommand::Stop {
+            id,
+            fade: FadeSeconds::new(1.0).unwrap(),
+        },
+    );
+    assert_eq!(state(&app, id), None);
+}
