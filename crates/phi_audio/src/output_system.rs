@@ -55,3 +55,43 @@ fn warn_failed(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle
         _ => tracing::warn!(%path, "Cannot play sound. The sound data is not available."),
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use std::time::Duration;
+
+    use phi_asset::{AssetPath, MemoryReader};
+    use phi_core::App;
+
+    use super::*;
+    use crate::test_files::warning_paths;
+    use crate::{AudioPlugin, PlaySound, SoundId};
+
+    #[test]
+    fn a_load_error_logs_one_warning_for_each_path() {
+        let path = "assets/sounds/broken.wav";
+        let reader = MemoryReader::default();
+        reader.insert(path, vec![1, 2, 3]).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let sound = server.load::<Sound>(path).unwrap();
+        let wait = server.wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2));
+        assert!(wait.is_err());
+
+        let warnings = warning_paths(|| {
+            for id in 1..=3 {
+                app.world.send_event(PlaySound {
+                    id: SoundId::new(id),
+                    sound,
+                    volume: 1.0,
+                    looped: true,
+                });
+                app.tick(1.0 / 60.0);
+            }
+        });
+        assert_eq!(warnings, [path]);
+        assert!(!crate::is_sound_active(&app.world, SoundId::new(3)));
+    }
+}
