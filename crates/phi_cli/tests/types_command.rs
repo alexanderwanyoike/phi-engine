@@ -163,7 +163,7 @@ fn a_names_error_with_a_relative_project_path_warns_once() {
     let project = project("relative_names_error");
     fs::create_dir(project.join(NAMES_FILE)).expect("a directory at the names file path");
     let output = Command::new(env!("CARGO_BIN_EXE_phi"))
-        .args(["run", ".", "--mcp", "--level", "basic"])
+        .args(["run", ".", "--mcp", "--render-level", "basic"])
         .current_dir(&project)
         .stdin(Stdio::null())
         .output()

@@ -165,3 +165,35 @@ fn a_hud_from_a_script_shows_its_text_and_bars_at_the_scale_of_the_size_option()
         assert!(text > 100, "{size}: no text above the bar");
     }
 }
+
+/// Each value flag also takes its value after `=`, such as `--frames=3`.
+#[test]
+fn a_value_after_an_equals_sign_sets_the_flag() {
+    let picture = Path::new(env!("CARGO_TARGET_TMPDIR")).join("equals_form.png");
+    let run = |options: &[&str]| {
+        let _ = std::fs::remove_file(&picture);
+        Command::new(env!("CARGO_BIN_EXE_phi"))
+            .arg("run")
+            .arg(fixture("screenshot_frame_count"))
+            // The two-word form, so that a phi that ignores `=` opens no window.
+            .arg("--screenshot")
+            .arg(&picture)
+            .args(options)
+            .output()
+            .expect("the phi binary runs")
+    };
+    // The script fails in its eighth update, so a run of 20 frames fails and 3 frames do not.
+    let output = run(&["--frames", "20"]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let output = run(&["--frames=3", "--size=96x48", "--render-level=basic"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    assert_eq!(png_size(&picture), (96, 48));
+    // A run prints no level, so a level that does not exist shows that phi reads the value.
+    let output = run(&["--frames=3", "--render-level=fastest"]);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "render level must be auto, full, standard or basic\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}

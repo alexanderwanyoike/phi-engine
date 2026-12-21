@@ -1,27 +1,23 @@
 use serde_json::{json, Value};
 
+use crate::flags::{Word, Words};
 use crate::rpc_request_error::RpcRequestError;
 
-pub(crate) fn request(args: &[&str]) -> Result<(&'static str, Value), RpcRequestError> {
+pub(crate) fn request(args: &[Word]) -> Result<(&'static str, Value), RpcRequestError> {
     use RpcRequestError::InvalidArguments;
     let mut params = json!({});
-    let mut args = args.iter().copied();
-    while let Some(arg) = args.next() {
-        let (field, value) = if arg == "--render-texture" {
-            let name = args
-                .next()
-                .filter(|name| !name.is_empty() && !name.starts_with("--"))
-                .ok_or(InvalidArguments)?;
-            ("render_texture", name)
-        } else if let Some(name) = arg.strip_prefix("--render-texture=") {
-            if name.is_empty() {
-                return Err(InvalidArguments);
+    let mut args = Words::new(args);
+    while let Some(word) = args.next() {
+        let (field, value) = match word {
+            Word::Flag("--render-texture") => {
+                let name = args
+                    .value()
+                    .filter(|name| !name.is_empty())
+                    .ok_or(InvalidArguments)?;
+                ("render_texture", name)
             }
-            ("render_texture", name)
-        } else if !arg.starts_with("--") {
-            ("file_name", arg)
-        } else {
-            return Err(InvalidArguments);
+            Word::Value(name) => ("file_name", name),
+            Word::Flag(_) | Word::Attached(_) => return Err(InvalidArguments),
         };
         if params.get(field).is_some() {
             return Err(InvalidArguments);
