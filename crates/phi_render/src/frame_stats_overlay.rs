@@ -140,5 +140,6 @@ fn text(content: String) -> ElementProps {
         size: TextSize::Token(SizeToken::Body),
         color: UiColor::hex(0xf2eee6),
         outline: None,
+        emissive: TextProps::DEFAULT_EMISSIVE,
     })
 }

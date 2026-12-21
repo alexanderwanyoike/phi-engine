@@ -6,6 +6,7 @@ const INK: UiColor = UiColor::hex(0x15_191b);
 
 fn outlined(width: f32, color: UiColor) -> ElementProps {
     ElementProps::Text(TextProps {
+        emissive: 1.0,
         content: "GAME OVER".to_owned(),
         font: None,
         size: TextSize::Token(SizeToken::Title),
