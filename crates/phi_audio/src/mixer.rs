@@ -286,6 +286,30 @@ mod tests {
     }
 
     #[test]
+    fn a_two_second_sound_ends_on_frame_100_at_50_frames_a_second() {
+        const FRAME_50: f32 = 1.0 / 50.0;
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let one_shot = SoundId::new(1);
+        let stopped = SoundId::new(2);
+        mixer.play(
+            one_shot,
+            sound(),
+            None,
+            volume(1.0),
+            false,
+            FadeSeconds::ZERO,
+        );
+        mixer.play(stopped, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        mixer.update(0.0, true, |_| SoundFile::Ready { seconds: 2.0 });
+        mixer.stop(stopped, seconds(2.0));
+        for _ in 0..100 {
+            mixer.update(FRAME_50, true, |_| SoundFile::Ready { seconds: 2.0 });
+        }
+        assert_eq!(mixer.sound_state(one_shot), None);
+        assert_eq!(mixer.sound_state(stopped), None);
+    }
+
+    #[test]
     fn a_one_shot_keeps_the_duration_of_its_file_at_its_start() {
         let mut mixer = AudioMixer::new(&AudioSettings::default());
         let id = SoundId::new(1);
