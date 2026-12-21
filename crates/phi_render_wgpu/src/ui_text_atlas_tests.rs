@@ -57,8 +57,7 @@ fn the_largest_text_size_at_4k_and_text_scale_2_fits_the_atlas_of_webgl2() {
         ..UiViewport::new(size.0, size.1, 1.0)
     };
     let color = UiColor::hex(0xffffff);
-    // Two title lines with 16 glyphs. Wide symbols such as W, M, Q and @ together fill the
-    // atlas at this size, which gives the text error of the renderer.
+    // Two title lines with 16 glyphs in the engine font, which fit the atlas at this size.
     let mut buffer = fonts.text_buffer(
         &TextProps {
             font: None,

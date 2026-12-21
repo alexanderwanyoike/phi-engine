@@ -332,8 +332,8 @@ impl UiText {
     }
 }
 
-/// A full atlas holds at least this many squares of the largest line, so the glyphs of a
-/// large title fit next to the other texts of the frame.
+/// The largest line fits this many times across the side of a full atlas, so the atlas holds
+/// at least 16 squares of it, and the glyphs of a large title fit next to the other texts.
 pub(crate) const LINES_ACROSS_THE_ATLAS: f32 = 4.0;
 
 /// The smallest whole number that divides the line height to at most the largest line.
