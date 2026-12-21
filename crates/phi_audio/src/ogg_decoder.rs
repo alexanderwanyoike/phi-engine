@@ -24,16 +24,19 @@ pub(crate) enum OggStreamError {
     Vorbis(#[from] lewton::VorbisError),
     #[error("the Ogg ends before the frame count of its last page")]
     EndedEarly,
+    #[error("{0}")]
+    Header(String),
 }
 
 impl OggDecoder {
-    pub(crate) fn new(bytes: Arc<[u8]>) -> Result<Self, String> {
-        let length = ogg_length(&bytes)?;
-        let reader = OggStreamReader::new(Cursor::new(Arc::clone(&bytes)))
-            .map_err(|cause| cause.to_string())?;
+    pub(crate) fn new(bytes: Arc<[u8]>) -> Result<Self, OggStreamError> {
+        let length = ogg_length(&bytes).map_err(OggStreamError::Header)?;
+        let reader = OggStreamReader::new(Cursor::new(Arc::clone(&bytes)))?;
         let channels = u16::from(reader.ident_hdr.audio_channels);
         if channels == 0 || reader.ident_hdr.audio_sample_rate == 0 {
-            return Err("an Ogg needs channels and a positive sample rate".into());
+            return Err(OggStreamError::Header(
+                "an Ogg needs channels and a positive sample rate".into(),
+            ));
         }
         Ok(Self {
             bytes,
@@ -48,9 +51,13 @@ impl OggDecoder {
         self.reader.ident_hdr.audio_sample_rate
     }
 
+    pub(crate) fn finished(&self) -> bool {
+        self.position >= self.length
+    }
+
     /// The frames of the next packet. After the last frame, the frames are empty.
     pub(crate) fn next_frames(&mut self) -> Result<Vec<Frame>, OggStreamError> {
-        if self.position >= self.length {
+        if self.finished() {
             return Ok(Vec::new());
         }
         let packet = self
