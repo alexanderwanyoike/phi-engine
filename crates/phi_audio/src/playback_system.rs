@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use phi_asset::{AssetServer, LoadState};
+use phi_asset::{AssetServer, Handle, LoadState};
 use phi_core::World;
 
 use crate::sound_warnings::SoundWarnings;
 use crate::{
-    AudioCommand, AudioError, AudioMixer, FadeSeconds, PlaySound, SoundId, StopSound, Volume,
+    AudioCommand, AudioError, AudioMixer, FadeSeconds, PlaySound, Sound, SoundId, StopSound, Volume,
 };
 
 /// True while the sound waits, plays or stops with a fade in the mixer.
@@ -71,27 +71,33 @@ pub(crate) fn update_audio(world: &mut World) {
     }
 }
 
-/// Refuses a play with an unknown sound or a bad volume, and warns once for each path when the
-/// file is not ready.
+/// Refuses a play with an unknown sound or a bad volume.
 fn checked_play(
     server: Option<&AssetServer>,
     event: &PlaySound,
     warnings: &mut SoundWarnings,
 ) -> Option<Volume> {
-    let Some((path, state)) = server.and_then(|server| {
-        Some((
-            server.path(event.sound)?.to_string(),
-            server.handle_state(event.sound)?,
-        ))
-    }) else {
-        tracing::warn!(sound = event.sound.id(), "Unknown sound handle");
-        return None;
-    };
+    let (path, state) = sound_path(server, event.sound)?;
     let volume = Volume::new(event.volume)
         .inspect_err(|error| tracing::warn!(%path, %error, "Cannot play sound"))
         .ok()?;
-    if state == LoadState::Loading && warnings.first_late(&path) {
+    warn_late(&path, &state, warnings);
+    Some(volume)
+}
+
+/// The path and the load state of a sound, or a warning for an unknown handle.
+fn sound_path(server: Option<&AssetServer>, sound: Handle<Sound>) -> Option<(String, LoadState)> {
+    let found = server
+        .and_then(|server| Some((server.path(sound)?.to_string(), server.handle_state(sound)?)));
+    if found.is_none() {
+        tracing::warn!(sound = sound.id(), "Unknown sound handle");
+    }
+    found
+}
+
+/// Warns once for each path when the file is not ready.
+fn warn_late(path: &str, state: &LoadState, warnings: &mut SoundWarnings) {
+    if *state == LoadState::Loading && warnings.first_late(path) {
         tracing::warn!(%path, "Sound is not ready. Call Assets.preload() before play.");
     }
-    Some(volume)
 }
