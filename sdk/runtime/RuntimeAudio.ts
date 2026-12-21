@@ -107,16 +107,7 @@ export class RuntimeAudio implements AudioService {
 
   play(sound: SoundPath, options: SoundOptions = {}): PlayingSound {
     const volume = options.volume ?? 1;
-    if (!Number.isFinite(volume) || volume < 0) {
-      throw new RangeError(
-        `Audio.play needs a volume of 0 or more, such as 0.5. It got ${volume}.`,
-      );
-    }
-    if (!Number.isFinite(Math.fround(volume))) {
-      throw new RangeError(
-        `Audio.play needs a volume that fits in a 32-bit float, such as 0.5. It got ${volume}.`,
-      );
-    }
+    checkVolume('Audio.play', volume, 0.5);
     checkSoundPath(sound);
     if (this.soundPaths && !this.soundPaths.has(sound)) {
       throw new Error(
