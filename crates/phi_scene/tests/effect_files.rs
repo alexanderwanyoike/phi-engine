@@ -19,8 +19,12 @@ mod image_links;
 const SPARKS: &str = "assets/effects/rift-sparks.vfx";
 
 fn load_effect(path: &str, file: &Value) -> Result<Arc<ParticleEffect>, AssetError> {
+    load_effect_text(path, &file.to_string())
+}
+
+fn load_effect_text(path: &str, text: &str) -> Result<Arc<ParticleEffect>, AssetError> {
     let reader = MemoryReader::default();
-    reader.insert(path, file.to_string().into_bytes()).unwrap();
+    reader.insert(path, text.as_bytes().to_vec()).unwrap();
     let mut app = App::new();
     app.insert_resource(AssetServer::new(reader))
         .add_plugin(ScenePlugin);
@@ -51,7 +55,11 @@ fn load_emitter(fields: Value) -> EmitterDesc {
 
 /// Gives the message that the user sees for the parse error of an effect.
 fn effect_error(path: &str, file: &Value) -> String {
-    match load_effect(path, file) {
+    effect_text_error(path, &file.to_string())
+}
+
+fn effect_text_error(path: &str, text: &str) -> String {
+    match load_effect_text(path, text) {
         Ok(_) => panic!("{path} must not load"),
         Err(
             error @ AssetError::Parse {
@@ -61,6 +69,21 @@ fn effect_error(path: &str, file: &Value) -> String {
         ) => error.to_string(),
         Err(error) => panic!("{path} must give a parse error of an effect: {error:?}"),
     }
+}
+
+#[test]
+fn effect_file_refuses_a_key_two_times_with_its_json_path() {
+    let error = effect_text_error(
+        SPARKS,
+        "{\"emitters\": [{\"name\": \"sparks\",\n \"lifetime\": 1, \"lifetime\": 2}]}",
+    );
+    assert!(
+        error.starts_with(
+            "assets/effects/rift-sparks.vfx: the file is not a valid Effect: emitters[0].lifetime: \
+             the object has the key \"lifetime\" two times at line 2"
+        ),
+        "{error}"
+    );
 }
 
 #[test]

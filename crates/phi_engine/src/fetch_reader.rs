@@ -79,7 +79,7 @@ async fn read_shaders(paths: &BTreeSet<String>, file: &str) -> Result<Vec<u8>, R
     }
     let data = fetch(&metadata).await?;
     let mut uses: std::collections::BTreeMap<String, serde_json::Map<String, serde_json::Value>> =
-        serde_json::from_slice(&data)
+        phi_scene::parse_json_file(&data)
             .map_err(|cause| ReadError::Io(format!("{metadata}: {cause}")))?;
     for (usage, symbols) in &mut uses {
         let path = crate::web_shader::source_path(file, usage, level);

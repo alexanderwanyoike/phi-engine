@@ -5,7 +5,7 @@ use phi_asset::{
 };
 use serde_json::Value;
 
-use crate::ParticleEffect;
+use crate::{parse_json_file, ParticleEffect};
 
 pub struct EffectLoader;
 
@@ -15,7 +15,7 @@ pub(crate) fn read_effect(bytes: &[u8], path: &AssetPath) -> Result<ParticleEffe
         kind: AssetKind::Effect,
         cause,
     };
-    let value: Value = serde_json::from_slice(bytes).map_err(|cause| error(cause.to_string()))?;
+    let value: Value = parse_json_file(bytes).map_err(|cause| error(cause.to_string()))?;
     ParticleEffect::from_json(&value).map_err(|cause| error(cause.to_string()))
 }
 
