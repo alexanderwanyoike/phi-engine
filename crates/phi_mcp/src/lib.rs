@@ -210,6 +210,15 @@ mod tests {
     }
 
     #[test]
+    fn a_notification_with_a_key_two_times_in_params_gets_no_reply() {
+        let reply = read_message(
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized","params":{"a":1,"a":2}}"#,
+        )
+        .expect_err("a key two times in params is an error");
+        assert_eq!(reply, None);
+    }
+
+    #[test]
     fn a_line_that_is_not_json_gets_the_parse_error_code() {
         for line in [
             r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"x":tru}}"#,
