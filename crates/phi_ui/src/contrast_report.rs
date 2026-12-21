@@ -10,6 +10,7 @@ impl UiTree {
     /// WCAG requires.
     /// Text is checked against the nearest background of a row or a column. Text with no such
     /// background is on the game picture, which the interface does not know, so it is not checked.
+    /// Text with an outline is checked against its outline colour, which is next to each letter.
     pub fn contrast_report(&self) -> Vec<ContrastIssue> {
         let mut report = Vec::new();
         for (layer, _) in self.layers() {
@@ -51,7 +52,10 @@ impl UiTree {
                 background = Some(choice.background);
                 vec![(choice.color, choice.background, TEXT_MINIMUM)]
             }
-            ElementProps::Text(text) => background
+            ElementProps::Text(text) => text
+                .outline
+                .map(|outline| outline.color)
+                .or(background)
                 .map(|back| (text.color, back, text_minimum(text.size)))
                 .into_iter()
                 .collect(),
