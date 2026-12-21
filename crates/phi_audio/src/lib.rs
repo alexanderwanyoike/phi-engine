@@ -17,7 +17,7 @@ mod volume;
 
 pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
-pub use bus_name::BusName;
+pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
 pub use events::{PlaySound, SoundId, SoundIds, StopSound};
 pub use playback_system::is_sound_active;
