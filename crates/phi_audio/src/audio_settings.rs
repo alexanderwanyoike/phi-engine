@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::{BusName, BusNameError, BusSettings, Volume};
+use crate::{BusName, BusNameError, BusSettings, Volume, VolumeError};
 
 /// A guard against a wrong file. kira itself allows 128 sub-tracks.
 const MAX_BUSES: usize = 32;
@@ -21,8 +21,8 @@ pub enum AudioSettingsError {
     BusName(#[from] BusNameError),
     #[error("[audio.buses] has {0} buses. Phi allows 32.")]
     BusCount(usize),
-    #[error("[audio.buses] {bus}: volume needs a finite value of 0 or more, such as 0.8. It got {value}.")]
-    Volume { bus: String, value: f32 },
+    #[error("[audio.buses] {bus}: {source}")]
+    Volume { bus: String, source: VolumeError },
 }
 
 impl AudioSettings {
@@ -59,9 +59,9 @@ impl TryFrom<AudioTable> for AudioSettings {
                 let volume = match bus.volume {
                     None => Volume::FULL,
                     Some(value) => {
-                        Volume::new(value).ok_or_else(|| AudioSettingsError::Volume {
+                        Volume::new(value).map_err(|source| AudioSettingsError::Volume {
                             bus: name.clone(),
-                            value,
+                            source,
                         })?
                     }
                 };

@@ -22,7 +22,7 @@ pub use bus_settings::BusSettings;
 pub use events::{PlaySound, SoundId, SoundIds, StopSound};
 pub use playback_system::is_sound_active;
 pub use sound::{Sound, SoundFormat};
-pub use volume::Volume;
+pub use volume::{Volume, VolumeError};
 
 use phi_core::{App, Plugin, Stage};
 use serde::{Deserialize, Serialize};
