@@ -1,5 +1,4 @@
 use std::io::Cursor;
-use std::sync::Arc;
 
 use kira::sound::static_sound::{StaticSoundData, StaticSoundSettings};
 use kira::Frame;
@@ -75,20 +74,23 @@ fn sound_data(
     front_right: usize,
     sample_rate: u32,
 ) -> StaticSoundData {
-    // kira mixes stereo frames.
-    let frames: Arc<[Frame]> = if channels == 1 {
+    StaticSoundData {
+        sample_rate,
+        frames: frames(samples, channels, front_right).into(),
+        settings: StaticSoundSettings::default(),
+        slice: None,
+    }
+}
+
+/// Interleaved samples as stereo frames, because kira mixes stereo frames.
+pub(crate) fn frames(samples: &[f32], channels: u16, front_right: usize) -> Vec<Frame> {
+    if channels == 1 {
         samples.iter().copied().map(Frame::from_mono).collect()
     } else {
         samples
             .chunks_exact(usize::from(channels))
             .map(|frame| Frame::new(frame[0], frame[front_right]))
             .collect()
-    };
-    StaticSoundData {
-        sample_rate,
-        frames,
-        settings: StaticSoundSettings::default(),
-        slice: None,
     }
 }
 
