@@ -1,6 +1,6 @@
 use cosmic_text::{Buffer, Color, FontSystem, SwashCache};
 use phi_asset::Assets;
-use phi_render::{GlyphOutlines, UiFrameDesc};
+use phi_render::{GlyphOutlines, OutlineKey, UiFrameDesc};
 use phi_scene::{Image, TextureLink};
 use phi_ui::{AreaOutline, ShapeKind, UiColor, UiFonts, UiGraphic, UiRect, UiShape};
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
@@ -104,7 +104,8 @@ fn draw_outline(
     for run in buffer.layout_runs() {
         for glyph in run.glyphs {
             let physical = glyph.physical((rect.x, rect.y + run.line_y), 1.0);
-            let Some(mask) = outlines.mask(system, physical.cache_key, outline.width) else {
+            let key = OutlineKey::new(physical.cache_key, outline.width);
+            let Some(mask) = outlines.mask(system, key) else {
                 continue;
             };
             let width = mask.width as usize;

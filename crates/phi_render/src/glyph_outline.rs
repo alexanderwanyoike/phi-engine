@@ -17,10 +17,21 @@ pub struct OutlineMask {
     pub data: Vec<u8>,
 }
 
+/// A glyph and an outline width in steps of 1/4 pixel. Each key has one outline mask.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct OutlineKey {
+pub struct OutlineKey {
     glyph: CacheKey,
     quarter_pixels: u32,
+}
+
+impl OutlineKey {
+    /// The width snaps to steps of 1/4 pixel.
+    pub fn new(glyph: CacheKey, width: f32) -> Self {
+        Self {
+            glyph,
+            quarter_pixels: (width * 4.0).round() as u32,
+        }
+    }
 }
 
 /// The outline masks of glyphs, by glyph key and outline width.
@@ -39,19 +50,10 @@ impl GlyphOutlines {
         }
     }
 
-    /// The outline of `glyph` that shows `width` pixels outside the letter. The width snaps to
-    /// steps of 1/4 pixel. A glyph with no curves, such as a space or a bitmap glyph, has no
-    /// outline. A colour glyph has none either, also when it has curves under its colours.
-    pub fn mask(
-        &mut self,
-        system: &mut FontSystem,
-        glyph: CacheKey,
-        width: f32,
-    ) -> Option<Arc<OutlineMask>> {
-        let key = OutlineKey {
-            glyph,
-            quarter_pixels: (width * 4.0).round() as u32,
-        };
+    /// The outline of the glyph of `key` that shows the width of `key` in pixels outside the
+    /// letter. A glyph with no curves, such as a space or a bitmap glyph, has no outline. A
+    /// colour glyph has none either, also when it has curves under its colours.
+    pub fn mask(&mut self, system: &mut FontSystem, key: OutlineKey) -> Option<Arc<OutlineMask>> {
         if key.quarter_pixels == 0 {
             return None;
         }
