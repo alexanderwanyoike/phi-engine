@@ -115,3 +115,11 @@ fn a_bad_bus_name_comes_before_a_bad_volume_of_that_bus() {
         "[audio.buses]: \"Music Bus\" needs",
     );
 }
+
+#[test]
+fn a_bus_is_a_table() {
+    error(
+        "[audio.buses]\nmusic = 0.8\n",
+        "expected a bus table such as { volume = 0.8 }",
+    );
+}
