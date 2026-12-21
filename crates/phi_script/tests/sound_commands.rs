@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use phi_asset::{AssetPath, AssetPlugin, AssetServer, Handle, MemoryReader};
 use phi_audio::{is_sound_active, AudioMixer, AudioPlugin, AudioStats, Sound, SoundId};
-use phi_core::App;
+use phi_core::{App, Stage};
 use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
 use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource, SoundPaths};
 
@@ -232,4 +232,44 @@ fn a_changed_sound_inventory_reaches_the_next_script_step() {
             .last_error(),
         None
     );
+}
+
+/// The output volume of the first sound in the `Update` of the script step.
+struct SeenInTheStep(Option<f32>);
+
+#[test]
+fn a_script_play_is_in_the_mixer_in_the_frame_of_its_step() {
+    use std::fs;
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sound_in_the_step");
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(
+        &entry,
+        r#"globalThis.__phiProtocolVersion = 40;
+let started = false;
+globalThis.__phiStep = () => {
+  if (started) return '[]';
+  started = true;
+  return JSON.stringify([
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.25, loop: true }
+  ]);
+};"#,
+    )
+    .unwrap();
+    let (mut app, _) = app_with_sound(entry);
+    app.add_system(Stage::Update, |world| {
+        let volume = world
+            .get_resource::<AudioMixer>()
+            .unwrap()
+            .output_volume(FIRST);
+        world.insert_resource(SeenInTheStep(volume));
+    });
+    app.tick(1.0 / 60.0);
+    assert_eq!(
+        app.world.get_resource::<SeenInTheStep>().unwrap().0,
+        Some(0.25)
+    );
+    app.step_frames(120, 1.0 / 60.0);
+    assert!(is_sound_active(&app.world, FIRST));
 }
