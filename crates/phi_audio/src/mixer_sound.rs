@@ -27,9 +27,10 @@ impl MixerSound {
         self.level.advance(delta);
         if self.state == SoundState::Waiting {
             match file(self.sound) {
-                SoundFile::Loading => return true,
                 SoundFile::Failed => return false,
-                SoundFile::Ready { .. } if !started => return true,
+                // The browser drops a one-shot that comes before the first press.
+                _ if !started => return self.looped,
+                SoundFile::Loading => return true,
                 SoundFile::Ready { seconds } => {
                     self.state = SoundState::Playing;
                     self.duration = seconds;
