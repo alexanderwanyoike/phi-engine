@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::Duration;
 
-use phi_asset::{AssetServer, MemoryReader};
-use phi_audio::{is_sound_active, AudioMixer, SoundId, SoundIds};
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
+use phi_audio::{is_sound_active, AudioMixer, Sound, SoundId, SoundIds};
 use phi_core::{App, Name};
 use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
@@ -63,6 +64,11 @@ fn start_scenes(scenes: &[(&str, String)]) -> App {
     .unwrap()
     .build_app_with_assets(true, AssetServer::new(reader))
     .unwrap();
+    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+    server.load::<Sound>(THEME).unwrap();
+    server
+        .wait_ready(&[AssetPath::new(THEME).unwrap()], Duration::from_secs(2))
+        .unwrap();
     app.startup();
     app.tick(DT);
     app
@@ -79,6 +85,21 @@ fn names(app: &App) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// The values that a script reported in the name of an entity, after `label`.
+fn report(app: &App, label: &str) -> Value {
+    let prefix = format!("{label} ");
+    let json = names(app)
+        .into_iter()
+        .find_map(|name| name.strip_prefix(&prefix).map(str::to_owned))
+        .unwrap_or_else(|| panic!("no report {label} in {:?}", names(app)));
+    serde_json::from_str(&json).unwrap()
+}
+
+fn assert_near(value: &Value, expected: f64) {
+    let value = value.as_f64().expect("a number");
+    assert!((value - expected).abs() < 1e-6, "{value} is not {expected}");
 }
 
 fn script_error(app: &App) -> Option<String> {
@@ -129,4 +150,38 @@ fn a_return_to_the_first_scene_starts_no_second_music_loop() {
         Some(SoundId::new(2)),
         "the music module started a second loop"
     );
+}
+
+#[test]
+fn the_master_volume_and_bus_getters_give_a_set_at_once_and_the_step_data_after_a_fade() {
+    let mut app = start("BusGetters");
+    for _ in 0..70 {
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+
+    let set = report(&app, "set");
+    assert_near(&set["volume"], f64::from(0.9_f32));
+    assert_near(&set["music"], 0.5);
+    assert_eq!(set["muted"], true);
+    assert_near(&set["effects"], 1.0);
+    assert_eq!(set["same"], true);
+
+    let next = report(&app, "next");
+    assert_eq!(
+        next,
+        json!({ "volume": next["volume"], "music": 0.5, "muted": true, "effects": next["effects"] })
+    );
+    assert_near(&next["volume"], f64::from(0.9_f32));
+    let effects = next["effects"].as_f64().unwrap();
+    assert!(
+        effects > 0.2 && effects < 1.0,
+        "{effects} is not in the fade"
+    );
+
+    let faded = report(&app, "faded");
+    assert_near(&faded["effects"], f64::from(0.2_f32));
+    assert_eq!(report(&app, "stopping"), json!({ "playing": true }));
+    assert_eq!(report(&app, "stopped"), json!({ "playing": false }));
+    assert!(!is_sound_active(&app.world, FIRST));
 }
