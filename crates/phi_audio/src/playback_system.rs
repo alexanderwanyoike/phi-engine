@@ -5,7 +5,8 @@ use phi_core::World;
 
 use crate::sound_warnings::SoundWarnings;
 use crate::{
-    AudioCommand, AudioError, AudioMixer, FadeSeconds, PlaySound, Sound, SoundId, StopSound, Volume,
+    AudioCommand, AudioError, AudioMixer, FadeSeconds, PlaySound, PlaySoundArgs, Sound, SoundId,
+    StopSound, Volume,
 };
 
 /// True while the sound waits, plays or stops with a fade in the mixer.
@@ -18,10 +19,30 @@ pub fn is_sound_active(world: &World, id: SoundId) -> bool {
 /// Changes the mixer at once, so a getter after the command gives the new value. An app with no
 /// `AudioPlugin` has no mixer, so a command does nothing there.
 pub fn apply_audio_command(world: &mut World, command: AudioCommand) -> Result<(), AudioError> {
-    let Some(mixer) = world.get_resource_mut::<AudioMixer>() else {
+    let Some(mut mixer) = world.remove_resource::<AudioMixer>() else {
         return Ok(());
     };
+    let result = apply(world, &mut mixer, command);
+    world.insert_resource(mixer);
+    result
+}
+
+fn apply(
+    world: &mut World,
+    mixer: &mut AudioMixer,
+    command: AudioCommand,
+) -> Result<(), AudioError> {
     match command {
+        AudioCommand::Play(args) => play(world, mixer, args)?,
+        AudioCommand::Stop { id, fade } => mixer.stop(id, fade),
+        AudioCommand::SetSoundVolume {
+            id,
+            volume,
+            seconds,
+        } => {
+            mixer.set_sound_volume(id, volume, seconds);
+        }
+        AudioCommand::SetVolume { volume } => mixer.set_volume(volume),
         AudioCommand::SetBus(args) => {
             mixer.check_bus(&args.bus)?;
             if let Some(volume) = args.volume {
@@ -31,7 +52,32 @@ pub fn apply_audio_command(world: &mut World, command: AudioCommand) -> Result<(
                 mixer.set_bus_muted(&args.bus, muted);
             }
         }
+        AudioCommand::StopBus { bus, fade } => {
+            mixer.check_bus(&bus)?;
+            mixer.stop_bus(&bus, fade);
+        }
     }
+    Ok(())
+}
+
+/// The caller makes the handle with the asset server, so an unknown handle is a fault of the engine,
+/// not of the game. Such a sound does not play, and it gives a warning.
+fn play(world: &mut World, mixer: &mut AudioMixer, args: PlaySoundArgs) -> Result<(), AudioError> {
+    if let Some(bus) = &args.bus {
+        mixer.check_bus(bus)?;
+    }
+    let Some((path, state)) = sound_path(world.get_resource::<AssetServer>(), args.sound) else {
+        return Ok(());
+    };
+    warn_late(&path, &state, world.resource_or_default::<SoundWarnings>());
+    mixer.play(
+        args.id,
+        args.sound,
+        args.bus,
+        args.volume,
+        args.looped,
+        args.fade_in,
+    );
     Ok(())
 }
 

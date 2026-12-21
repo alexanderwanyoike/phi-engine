@@ -131,11 +131,20 @@ impl AudioMixer {
         }
     }
 
+    /// Stops each sound of the bus, as `stop` does.
+    pub(crate) fn stop_bus(&mut self, bus: &BusName, fade: FadeSeconds) {
+        let ids: Vec<SoundId> = self
+            .sounds
+            .iter()
+            .filter(|(_, sound)| sound.bus.as_ref() == Some(bus))
+            .map(|(&id, _)| id)
+            .collect();
+        for id in ids {
+            self.stop(id, fade);
+        }
+    }
+
     /// The stop fade of a stopping sound has priority over a volume change.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
     pub(crate) fn set_sound_volume(&mut self, id: SoundId, volume: Volume, seconds: FadeSeconds) {
         if let Some(sound) = self.sounds.get_mut(&id) {
             if sound.state != SoundState::Stopping {
@@ -144,10 +153,6 @@ impl AudioMixer {
         }
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "apply_audio_command (Audio buses 6) calls it")
-    )]
     pub(crate) fn set_volume(&mut self, volume: Volume) {
         self.volume = volume.get();
     }

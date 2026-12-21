@@ -33,7 +33,7 @@ mod test_files;
 mod volume;
 mod volume_change;
 
-pub use audio_command::{AudioCommand, SetBusArgs};
+pub use audio_command::{AudioCommand, PlaySoundArgs, SetBusArgs};
 pub use audio_error::AudioError;
 pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;

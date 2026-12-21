@@ -1,10 +1,40 @@
-use crate::{BusName, FadeSeconds, Volume};
+use phi_asset::Handle;
 
-/// A change of the mixer. Scripts, the wire and the agent tools all use it, so they get the same
+use crate::{BusName, FadeSeconds, Sound, SoundId, Volume};
+
+/// A change of the mixer. It is the one path that changes the mixer, so all callers get the same
 /// checks.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AudioCommand {
+    Play(PlaySoundArgs),
+    Stop {
+        id: SoundId,
+        fade: FadeSeconds,
+    },
+    SetSoundVolume {
+        id: SoundId,
+        volume: Volume,
+        seconds: FadeSeconds,
+    },
+    SetVolume {
+        volume: Volume,
+    },
     SetBus(SetBusArgs),
+    StopBus {
+        bus: BusName,
+        fade: FadeSeconds,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaySoundArgs {
+    /// From `SoundIds`.
+    pub id: SoundId,
+    pub sound: Handle<Sound>,
+    pub bus: Option<BusName>,
+    pub volume: Volume,
+    pub looped: bool,
+    pub fade_in: FadeSeconds,
 }
 
 #[derive(Debug, Clone, PartialEq)]
