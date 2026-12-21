@@ -44,6 +44,10 @@ fn phi_run_refuses_an_unknown_flag_with_the_nearest_flag() {
             "unknown flag \"--frame\". Did you mean \"--frames\"?\n",
         ),
         (
+            &["run", "no-such-project", "--screenshot", "--frams", "3"],
+            "unknown flag \"--frams\". Did you mean \"--frames\"?\n",
+        ),
+        (
             &["run", "no-such-project", "--fast"],
             "unknown flag \"--fast\". Run phi --help to see the commands.\n",
         ),

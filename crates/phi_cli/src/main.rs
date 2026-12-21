@@ -444,6 +444,21 @@ mod tests {
     }
 
     #[test]
+    fn a_value_flag_does_not_take_a_flag_as_its_value() {
+        let args = ["--screenshot", "--frames", "3"].map(String::from);
+        let RunMode::Screenshot {
+            output_path,
+            frames,
+            ..
+        } = run_mode(&args).unwrap()
+        else {
+            panic!("not a screenshot run");
+        };
+        assert_eq!(output_path, PathBuf::from("phi_frame.png"));
+        assert_eq!(frames, 3);
+    }
+
+    #[test]
     fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
         let mode = run_mode(&["--rpc".to_owned()]).unwrap();
         assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
