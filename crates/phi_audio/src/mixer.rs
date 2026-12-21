@@ -11,6 +11,7 @@ use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Vol
 /// The master volume, the buses and the sounds: the one truth that the output, the script getters
 /// and the tests read. Scripts and tools change it only through `apply_audio_command`, so the
 /// changes are crate private. It has no `Default`, so the master volume cannot start at 0.
+#[derive(Debug)]
 pub struct AudioMixer {
     volume: f32,
     buses: BTreeMap<BusName, MixerBus>,

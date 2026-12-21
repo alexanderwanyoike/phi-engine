@@ -1,5 +1,6 @@
 use crate::level::Level;
 
+#[derive(Debug)]
 pub(crate) struct MixerBus {
     pub(crate) level: Level,
     pub(crate) muted: bool,

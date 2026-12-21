@@ -4,6 +4,7 @@ use crate::level::Level;
 use crate::sound_file::SoundFile;
 use crate::{BusName, Sound, SoundState};
 
+#[derive(Debug)]
 pub(crate) struct MixerSound {
     pub(crate) sound: Handle<Sound>,
     pub(crate) bus: Option<BusName>,
