@@ -200,6 +200,8 @@ mod sprite_batch_tests;
 mod sun_cascade_tests;
 #[cfg(test)]
 mod sun_projection_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ui_text_atlas_tests;
 
 #[cfg(test)]
 mod point_shadow_tests;
