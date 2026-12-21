@@ -225,7 +225,8 @@ impl<B: Backend> AudioOutput<B> {
         let mut master = match manager.add_sub_track(master) {
             Ok(master) => master,
             Err(error) => {
-                tracing::warn!(%error, "Cannot make the master track");
+                tracing::warn!(%error, "Cannot make the master track. Audio plays with no device.");
+                self.manager = None;
                 return;
             }
         };
