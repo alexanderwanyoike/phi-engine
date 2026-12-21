@@ -1,66 +1,78 @@
 use phi_engine::scene::ModelPath;
 use serde_json::{json, Value};
 
+use crate::flags::{Word, Words};
 use crate::rpc_params::{entity_id, set_once};
 use crate::rpc_request_error::RpcRequestError;
 
 pub(crate) fn request(
     command: &str,
-    args: &[&str],
+    args: &[Word],
 ) -> Result<(&'static str, Value), RpcRequestError> {
     use RpcRequestError::InvalidArguments;
     match (command, args) {
-        ("clip-state", [id]) => Ok(("animation.state", json!({ "id": entity_id(id)? }))),
-        ("play-clip", [id, clip, options @ ..]) if !clip.is_empty() => {
+        ("clip-state", [Word::Value(id)]) => {
+            Ok(("animation.state", json!({ "id": entity_id(id)? })))
+        }
+        ("play-clip", [Word::Value(id), Word::Value(clip), options @ ..]) if !clip.is_empty() => {
             let mut params = json!({ "id": entity_id(id)?, "clip": clip });
-            let mut options = options.iter().copied();
+            let mut options = Words::new(options);
             while let Some(option) = options.next() {
                 let (field, value) = match option {
-                    "--loop" => ("loop", json!(true)),
-                    "--from" => ("from", model_file(options.next())?),
-                    "--time" => ("time", number(options.next())?),
-                    "--speed" => ("speed", number(options.next())?),
-                    "--crossfade" => ("crossfade", number(options.next())?),
-                    "--layer" => ("layer", json!(options.next().ok_or(InvalidArguments)?)),
+                    Word::Flag("--loop") => ("loop", json!(true)),
+                    Word::Flag("--from") => ("from", model_file(options.value())?),
+                    Word::Flag("--time") => ("time", number(options.value())?),
+                    Word::Flag("--speed") => ("speed", number(options.value())?),
+                    Word::Flag("--crossfade") => ("crossfade", number(options.value())?),
+                    Word::Flag("--layer") => {
+                        ("layer", json!(options.value().ok_or(InvalidArguments)?))
+                    }
                     _ => return Err(InvalidArguments),
                 };
                 set_once(&mut params, field, value)?;
             }
             Ok(("animation.play", params))
         }
-        ("set-layer", [id, layer, options @ ..]) => {
+        ("set-layer", [Word::Value(id), Word::Value(layer), options @ ..]) => {
             let mut params = layer_params(id, layer)?;
-            let mut options = options.iter().copied();
+            let mut options = Words::new(options);
             while let Some(option) = options.next() {
                 let (field, value) = match option {
-                    "--bones" => ("bones", bones(options.next())?),
-                    "--weight" => ("weight", number(options.next())?),
+                    Word::Flag("--bones") => ("bones", bones(options.value())?),
+                    Word::Flag("--weight") => ("weight", number(options.value())?),
                     _ => return Err(InvalidArguments),
                 };
                 set_once(&mut params, field, value)?;
             }
             Ok(("animation.set_layer", params))
         }
-        ("stop-layer", [id, layer, options @ ..]) => {
+        ("stop-layer", [Word::Value(id), Word::Value(layer), options @ ..]) => {
             let mut params = layer_params(id, layer)?;
             match options {
                 [] => {}
-                ["--crossfade", seconds] => params["crossfade"] = number(Some(seconds))?,
+                [Word::Flag("--crossfade"), Word::Value(seconds)] => {
+                    params["crossfade"] = number(Some(seconds))?;
+                }
                 _ => return Err(InvalidArguments),
             }
             Ok(("animation.stop", params))
         }
-        ("markers", [id]) => Ok(("animation.markers", json!({ "id": entity_id(id)? }))),
-        ("set-markers", [id, clip, markers, options @ ..]) if !clip.is_empty() => {
+        ("markers", [Word::Value(id)]) => {
+            Ok(("animation.markers", json!({ "id": entity_id(id)? })))
+        }
+        (
+            "set-markers",
+            [Word::Value(id), Word::Value(clip), Word::Value(markers), options @ ..],
+        ) if !clip.is_empty() => {
             let markers: Value = serde_json::from_str(markers).map_err(|_| InvalidArguments)?;
             if !markers.is_object() {
                 return Err(InvalidArguments);
             }
             let mut params = json!({ "id": entity_id(id)?, "clip": clip, "markers": markers });
-            let mut options = options.iter().copied();
+            let mut options = Words::new(options);
             while let Some(option) = options.next() {
                 let (field, value) = match option {
-                    "--from" => ("from", model_file(options.next())?),
+                    Word::Flag("--from") => ("from", model_file(options.value())?),
                     _ => return Err(InvalidArguments),
                 };
                 set_once(&mut params, field, value)?;

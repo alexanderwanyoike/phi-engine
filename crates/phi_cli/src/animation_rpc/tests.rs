@@ -1,4 +1,10 @@
 use super::*;
+use crate::flags::split_words;
+
+/// `request` with the arguments split as `phi rpc` splits them.
+fn request(command: &str, args: &[&str]) -> Result<(&'static str, Value), RpcRequestError> {
+    super::request(command, &split_words(args))
+}
 
 #[test]
 fn animation_cli_sends_the_exact_rpc_fields() {

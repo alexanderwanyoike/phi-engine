@@ -6,7 +6,7 @@ use phi_engine::scene::inspect_gltf_with_reader;
 use thiserror::Error;
 
 use crate::asset_report_text::report_text;
-use crate::flags::Flags;
+use crate::flags::{Flags, Word};
 
 #[derive(Debug, Error)]
 pub enum AssetInspectError {
@@ -32,10 +32,10 @@ pub const FLAGS: Flags = Flags {
     switches: &["--json"],
 };
 
-pub fn run(args: &[String]) -> Result<(), AssetInspectError> {
-    let (file, json) = match args {
-        [command, file] if command == "inspect" => (file, false),
-        [command, file, option] if command == "inspect" && option == "--json" => (file, true),
+pub fn run(args: &[Word]) -> Result<(), AssetInspectError> {
+    let (file, json) = match *args {
+        [Word::Value("inspect"), Word::Value(file)] => (file, false),
+        [Word::Value("inspect"), Word::Value(file), Word::Flag("--json")] => (file, true),
         _ => return Err(AssetInspectError::Arguments),
     };
     let (folder, path) = model_source(file)?;
@@ -43,7 +43,7 @@ pub fn run(args: &[String]) -> Result<(), AssetInspectError> {
     let mut report = inspect_gltf_with_reader(&bytes, &path, |dependency| {
         read_folder_asset(&folder, dependency)
     })?;
-    report.path.clone_from(file);
+    file.clone_into(&mut report.path);
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
