@@ -8,9 +8,10 @@ use crate::mixer_sound::MixerSound;
 use crate::sound_file::SoundFile;
 use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
-/// The master volume, the buses and the sounds: the one truth that the output, the script getters
-/// and the tests read. Scripts and tools change it only through `apply_audio_command`, so the
-/// changes are crate private. It has no `Default`, so the master volume cannot start at 0.
+/// The master volume, the buses and the sounds. It is the one truth that the output, the script
+/// getters and the tests read. The changes are crate private, because only the play and stop
+/// events and then `apply_audio_command` may change it. It has no `Default`, so the master
+/// volume cannot start at 0.
 #[derive(Debug)]
 pub struct AudioMixer {
     volume: f32,

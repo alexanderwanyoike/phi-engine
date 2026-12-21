@@ -6,7 +6,7 @@ pub(crate) struct Fade {
     from: f32,
     to: f32,
     seconds: f64,
-    /// f64, so that 120 frames of 1/60 s add up to 2 s and not to a value just below it.
+    /// f64, so that the sum of many frame times has no drift over a long fade.
     elapsed: f64,
 }
 
@@ -20,8 +20,9 @@ impl Fade {
         }
     }
 
-    /// The equal power curve: the power form of the Firewheel `EqualPower3dB` curve. Two fades
-    /// that cross keep the sum of their powers at 1, so a crossfade has no dip in the middle.
+    /// The equal power curve, in the power form of the Firewheel `EqualPower3dB` curve. A fade
+    /// out from a volume and a fade in to the same volume over the same time keep the sum of
+    /// their powers constant, so a crossfade has no dip in the middle.
     pub(crate) fn value(&self) -> f32 {
         let progress = (self.elapsed / self.seconds).clamp(0.0, 1.0);
         let share = (FRAC_PI_2 * progress).sin().powi(2);
