@@ -96,8 +96,9 @@ impl Flags {
         switches: &[],
     };
 
-    /// Gives the one line for the first flag that is not in this list, with the nearest flag.
-    pub fn check(&self, words: &[Word]) -> Result<(), String> {
+    /// Gives the one line for the first flag of `command` that is not in this list, with the
+    /// nearest flag.
+    pub fn check(&self, command: &str, words: &[Word]) -> Result<(), String> {
         let mut rest = Words::new(words);
         while let Some(word) = rest.next() {
             let Word::Flag(flag) = word else {
@@ -107,7 +108,7 @@ impl Flags {
                 rest.value();
             } else if !self.switches.contains(&flag) {
                 let known: Vec<&str> = self.values.iter().chain(self.switches).copied().collect();
-                return Err(unknown_flag_line(flag, &known));
+                return Err(unknown_flag_line(command, flag, &known));
             }
         }
         Ok(())
@@ -159,13 +160,13 @@ mod tests {
             "--rpc",
             "-0.5",
         ]);
-        assert_eq!(RUN.check(&words), Ok(()));
+        assert_eq!(RUN.check("run", &words), Ok(()));
     }
 
     #[test]
     fn a_value_flag_does_not_take_a_flag_as_its_value() {
         assert_eq!(
-            RUN.check(&split_words(&["--screenshot", "--frams", "3"])),
+            RUN.check("run", &split_words(&["--screenshot", "--frams", "3"])),
             Err("unknown flag \"--frams\". Did you mean \"--frames\"?".to_owned())
         );
         let words = split_words(&["--screenshot", "--frames", "3"]);
@@ -177,12 +178,16 @@ mod tests {
     #[test]
     fn an_unknown_long_or_short_flag_is_refused() {
         assert_eq!(
-            RUN.check(&split_words(&["--screenshoot"])),
+            RUN.check("run", &split_words(&["--screenshoot"])),
             Err("unknown flag \"--screenshoot\". Did you mean \"--screenshot\"?".to_owned())
         );
         assert_eq!(
-            RUN.check(&split_words(&["-s"])),
-            Err("unknown flag \"-s\". Run phi --help to see the commands.".to_owned())
+            RUN.check("run", &split_words(&["-s"])),
+            Err("unknown flag \"-s\". Run phi --help to see the flags of phi run.".to_owned())
+        );
+        assert_eq!(
+            Flags::NONE.check("rpc state", &split_words(&["-s"])),
+            Err("unknown flag \"-s\". phi rpc state takes no flags.".to_owned())
         );
     }
 }

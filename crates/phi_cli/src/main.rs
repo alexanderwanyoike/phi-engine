@@ -108,7 +108,7 @@ fn handle_run(args: &[Word]) {
         std::process::exit(1);
     };
 
-    refuse_unknown_flags(RUN_FLAGS.check(&args[1..]));
+    refuse_unknown_flags(RUN_FLAGS.check("run", &args[1..]));
     let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
         eprintln!("{err}");
         std::process::exit(1);
@@ -162,7 +162,7 @@ fn run_mode(args: &[Word]) -> Result<RunMode, String> {
 }
 
 fn handle_new(args: &[Word]) {
-    refuse_unknown_flags(NEW_FLAGS.check(args));
+    refuse_unknown_flags(NEW_FLAGS.check("new", args));
     if args.contains(&Word::Flag("--list")) {
         if args.len() > 1 {
             eprintln!("--list takes no other arguments\nUsage: phi new --list");
@@ -316,7 +316,7 @@ fn handle_rpc(args: &[Word]) {
 }
 
 fn handle_build(args: &[Word]) {
-    refuse_unknown_flags(web_build::WebBuildArgs::FLAGS.check(args));
+    refuse_unknown_flags(web_build::WebBuildArgs::FLAGS.check("build", args));
     let args = web_build::WebBuildArgs::parse(args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
         std::process::exit(1);
@@ -328,7 +328,7 @@ fn handle_build(args: &[Word]) {
 }
 
 fn handle_types(args: &[Word]) {
-    refuse_unknown_flags(TypesArgs::FLAGS.check(args));
+    refuse_unknown_flags(TypesArgs::FLAGS.check("types", args));
     let args = TypesArgs::parse(args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
         std::process::exit(1);
@@ -364,7 +364,7 @@ fn handle_types(args: &[Word]) {
 }
 
 fn handle_build_web_engine(args: &[Word]) {
-    refuse_unknown_flags(Flags::NONE.check(args));
+    refuse_unknown_flags(Flags::NONE.check("build-web-engine", args));
     let [Word::Value(out)] = *args else {
         eprintln!("Usage: phi build-web-engine <dir>");
         std::process::exit(1);
@@ -390,7 +390,7 @@ fn main() {
         "build" => handle_build(&words),
         "types" => handle_types(&words),
         "asset" => {
-            refuse_unknown_flags(asset_inspect::FLAGS.check(&words));
+            refuse_unknown_flags(asset_inspect::FLAGS.check("asset inspect", &words));
             if let Err(error) = asset_inspect::run(&words) {
                 eprintln!("{error}");
                 std::process::exit(1);
