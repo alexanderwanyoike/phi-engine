@@ -370,6 +370,14 @@ mod tests {
         assert_eq!(warning_paths(|| output.prune_finished()), [path]);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_stop_of_a_stream_that_stopped_at_a_decode_error_logs_its_path() {
+        let path = "assets/music/ends-early.ogg";
+        let (mut output, id) = stream_stopped_at_a_decode_error(path);
+        assert_eq!(warning_paths(|| output.stop(id)), [path]);
+    }
+
     #[test]
     fn a_stop_and_a_new_play_with_the_same_id_end_the_old_sound() {
         let path = "assets/sounds/tone.wav";
