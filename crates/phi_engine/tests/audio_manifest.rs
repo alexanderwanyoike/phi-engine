@@ -107,3 +107,11 @@ fn a_bus_takes_only_a_volume() {
         "unknown field `busses`, expected `buses`",
     );
 }
+
+#[test]
+fn a_bad_bus_name_comes_before_a_bad_volume_of_that_bus() {
+    error(
+        "[audio.buses]\n\"Music Bus\" = { volume = -1 }\n",
+        "[audio.buses]: \"Music Bus\" needs",
+    );
+}
