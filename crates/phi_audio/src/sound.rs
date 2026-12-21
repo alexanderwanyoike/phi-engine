@@ -81,3 +81,18 @@ impl AssetLoader for SoundLoader {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::test_files::{load, wav};
+
+    #[test]
+    fn a_mono_wav_decodes_into_the_same_left_and_right_frames() {
+        let sound = load("assets/sounds/tone.wav", wav(4096));
+        assert_eq!(sound.data.sample_rate, 8000);
+        assert_eq!(sound.data.frames.len(), 16);
+        for frame in sound.data.frames.iter() {
+            assert_eq!((frame.left, frame.right), (0.125, 0.125));
+        }
+    }
+}
