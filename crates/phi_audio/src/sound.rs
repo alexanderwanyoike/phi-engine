@@ -25,7 +25,7 @@ pub struct Sound {
 #[derive(Debug)]
 pub(crate) enum SoundData {
     /// The frames that the loader decodes: a WAV, and an Ogg in the browser.
-    Static(StaticSoundData),
+    Static(Box<StaticSoundData>),
     /// An Ogg on the desktop. kira decodes the bytes on its own thread while the sound plays.
     #[cfg(not(target_arch = "wasm32"))]
     Stream {
@@ -77,7 +77,7 @@ impl AssetLoader for SoundLoader {
         };
         let (format, data) = if context.path().extension().eq_ignore_ascii_case("wav") {
             let data = decode::wav(bytes).map_err(error)?;
-            (SoundFormat::Wav, SoundData::Static(data))
+            (SoundFormat::Wav, SoundData::Static(Box::new(data)))
         } else {
             (SoundFormat::Ogg, ogg_data(bytes).map_err(error)?)
         };
@@ -88,7 +88,7 @@ impl AssetLoader for SoundLoader {
 
 #[cfg(target_arch = "wasm32")]
 fn ogg_data(bytes: &[u8]) -> Result<SoundData, String> {
-    decode::ogg(bytes).map(SoundData::Static)
+    decode::ogg(bytes).map(|data| SoundData::Static(Box::new(data)))
 }
 
 /// The header and the last page are read now, so a bad file is still a load error.
