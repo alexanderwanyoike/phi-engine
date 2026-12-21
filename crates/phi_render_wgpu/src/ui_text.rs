@@ -5,7 +5,7 @@ use glyphon::{
 };
 use phi_ui::{UiColor, UiFonts, UiTextArea};
 
-use crate::ui_draw_set::UiDrawSet;
+use crate::ui_draw_set::{UiDrawSet, UiSetLayer};
 use crate::ui_text_error::UiTextError;
 
 struct PreparedText {
@@ -164,84 +164,33 @@ impl UiText {
                 .push(new_text_renderer(&mut self.atlas, device));
         }
         let mut result = Ok(());
-        for (index, (layer, renderer)) in set.layers.iter().zip(&mut self.renderers).enumerate() {
-            let mut areas = Vec::with_capacity(layer.texts.len());
-            let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
+        for (index, layer) in set.layers.iter().enumerate() {
             let mut inputs = Vec::with_capacity(layer.texts.len());
             for text in layer.texts.iter() {
                 match layer.buffers.get(&text.element) {
-                    Some(buffer) => {
-                        inputs.push((*text, Arc::clone(buffer)));
-                        let divisor =
-                            raster_divisor(buffer.metrics().line_height, self.largest_line);
-                        let area = text_area(buffer, text, size, divisor);
-                        if divisor == 1 {
-                            areas.push(area);
-                        } else if let Some((_, part)) =
-                            reduced.iter_mut().find(|(other, _)| *other == divisor)
-                        {
-                            part.push(area);
-                        } else {
-                            reduced.push((divisor, vec![area]));
-                        }
-                    }
+                    Some(buffer) => inputs.push((*text, Arc::clone(buffer))),
                     None => result = result.and(Err(UiTextError::MissingText(text.element))),
                 }
             }
-            #[cfg(test)]
-            {
-                self.preparations += 1;
-            }
             layers.push(inputs);
-            let mut prepared = renderer
-                .prepare(
-                    device,
-                    queue,
-                    fonts.system_mut(),
-                    &mut self.atlas,
-                    &self.viewport,
-                    areas,
-                    &mut self.swash,
-                )
-                .map_err(UiTextError::from);
-            for (divisor, part) in reduced {
-                let viewport = match self
-                    .reduced_viewports
-                    .iter()
-                    .position(|(other, _)| *other == divisor)
-                {
-                    Some(position) => position,
-                    None => {
-                        self.reduced_viewports
-                            .push((divisor, Viewport::new(device, &self.cache)));
-                        self.reduced_viewports.len() - 1
-                    }
-                };
-                let viewport = &mut self.reduced_viewports[viewport].1;
-                viewport.update(queue, reduced_resolution(size, divisor));
-                if self.reduced.len() == self.reduced_renderers.len() {
-                    self.reduced_renderers
-                        .push(new_text_renderer(&mut self.atlas, device));
-                }
-                let renderer = self.reduced.len();
-                self.reduced.push(ReducedPart {
-                    layer: index,
-                    divisor,
-                    renderer,
-                });
-                prepared = prepared.and(
-                    self.reduced_renderers[renderer]
-                        .prepare(
+            let prepared = self.prepare_layer(device, queue, fonts, index, layer, size);
+            if prepared.is_err() {
+                // The glyphs of the failed layer stay in use until a trim. Mark the glyphs of
+                // the earlier layers again, so that only theirs stay in the atlas.
+                self.atlas.trim();
+                for earlier in 0..index {
+                    if self.ready[earlier] {
+                        let again = self.prepare_layer(
                             device,
                             queue,
-                            fonts.system_mut(),
-                            &mut self.atlas,
-                            viewport,
-                            part,
-                            &mut self.swash,
-                        )
-                        .map_err(UiTextError::from),
-                );
+                            fonts,
+                            earlier,
+                            &set.layers[earlier],
+                            size,
+                        );
+                        self.ready[earlier] = again.is_ok();
+                    }
+                }
             }
             self.ready.push(prepared.is_ok());
             result = result.and(prepared);
@@ -250,6 +199,94 @@ impl UiText {
             self.previous = Some(PreparedText { size, layers });
         }
         result
+    }
+
+    /// Prepares the texts of one layer with its renderer, and the reduced texts with a
+    /// renderer for each divisor.
+    fn prepare_layer(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        fonts: &mut UiFonts,
+        index: usize,
+        layer: &UiSetLayer<'_>,
+        size: (u32, u32),
+    ) -> Result<(), UiTextError> {
+        #[cfg(test)]
+        {
+            self.preparations += 1;
+        }
+        self.reduced.retain(|part| part.layer != index);
+        let mut areas = Vec::with_capacity(layer.texts.len());
+        let mut reduced: Vec<(u32, Vec<TextArea>)> = Vec::new();
+        for text in layer.texts.iter() {
+            let Some(buffer) = layer.buffers.get(&text.element) else {
+                continue;
+            };
+            let divisor = raster_divisor(buffer.metrics().line_height, self.largest_line);
+            let area = text_area(buffer, text, size, divisor);
+            if divisor == 1 {
+                areas.push(area);
+            } else if let Some((_, part)) = reduced.iter_mut().find(|(other, _)| *other == divisor)
+            {
+                part.push(area);
+            } else {
+                reduced.push((divisor, vec![area]));
+            }
+        }
+        let mut prepared = self.renderers[index]
+            .prepare(
+                device,
+                queue,
+                fonts.system_mut(),
+                &mut self.atlas,
+                &self.viewport,
+                areas,
+                &mut self.swash,
+            )
+            .map_err(UiTextError::from);
+        for (divisor, part) in reduced {
+            let viewport = match self
+                .reduced_viewports
+                .iter()
+                .position(|(other, _)| *other == divisor)
+            {
+                Some(position) => position,
+                None => {
+                    self.reduced_viewports
+                        .push((divisor, Viewport::new(device, &self.cache)));
+                    self.reduced_viewports.len() - 1
+                }
+            };
+            let viewport = &mut self.reduced_viewports[viewport].1;
+            viewport.update(queue, reduced_resolution(size, divisor));
+            let renderer = (0..)
+                .find(|free| !self.reduced.iter().any(|part| part.renderer == *free))
+                .expect("a free renderer index");
+            if renderer == self.reduced_renderers.len() {
+                self.reduced_renderers
+                    .push(new_text_renderer(&mut self.atlas, device));
+            }
+            self.reduced.push(ReducedPart {
+                layer: index,
+                divisor,
+                renderer,
+            });
+            prepared = prepared.and(
+                self.reduced_renderers[renderer]
+                    .prepare(
+                        device,
+                        queue,
+                        fonts.system_mut(),
+                        &mut self.atlas,
+                        viewport,
+                        part,
+                        &mut self.swash,
+                    )
+                    .map_err(UiTextError::from),
+            );
+        }
+        prepared
     }
 
     pub(crate) fn invalidate(&mut self) {
