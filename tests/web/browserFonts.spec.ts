@@ -1,13 +1,17 @@
-import { copyFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { captureWithDesktop, hasContext } from './desktopCapture';
-import { expect, test } from './fixtures';
-import type { Pixels } from './pngPixels';
+import type { Page } from '@playwright/test';
+import { expect, openTestPage, test } from './fixtures';
+import { decodePng, type Pixels } from './pngPixels';
+import type { GameFiles } from './testPage';
 
 const fixture = join(import.meta.dirname, 'fixtures/fonts');
+const buildFolder = join(import.meta.dirname, 'page/fonts-build');
 const build = '/fonts-build/index.html';
+const scene = 'scenes/main.scn';
+const fonts = ['fonts/Exo2-Regular.ttf', 'fonts/CapFromH-Regular.ttf'];
 
-test.use({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
+test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
 
 /** The share of pixels with a channel that differs by more than 48 between the two pictures. */
 const differentShare = (browser: Pixels, desktop: Pixels): number => {
@@ -29,15 +33,76 @@ const inkShare = ({ data }: Pixels): number => {
   return ink / (data.length / 4);
 };
 
+/**
+ * Starts the built fixture on the Standard test page, steps it two times as the desktop
+ * reference does, and gives the frame from the renderer. The frame has only what the game draws.
+ */
+const captureFrame = async (page: Page): Promise<Buffer> => {
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ path: join(buildFolder, 'game/scripts.js'), contentType: 'text/javascript' }),
+  );
+  const files: Omit<GameFiles, 'fonts'> = {
+    manifest: await readFile(join(buildFolder, 'game/phi.toml'), 'utf8'),
+    scenes: { [scene]: await readFile(join(buildFolder, 'game', scene), 'utf8') },
+    prefabs: {},
+    assets: [],
+  };
+  const fontBytes: Record<string, number[]> = Object.fromEntries(
+    await Promise.all(
+      fonts.map(async (path): Promise<[string, number[]]> => [
+        path,
+        Array.from(await readFile(join(buildFolder, 'game', path))),
+      ]),
+    ),
+  );
+  await openTestPage(page, { hooks: true, backend: 'standard' });
+  const { webgl2, png } = await page.evaluate(
+    async ({ gameFiles, fontFiles }) => {
+      const { canvas } = window.phi;
+      const game = await window.phi.startStepped(
+        canvas,
+        {
+          ...gameFiles,
+          fonts: Object.fromEntries(
+            Object.entries(fontFiles).map(([path, bytes]) => [path, Uint8Array.from(bytes)]),
+          ),
+        },
+        {
+          onError: (error) => {
+            throw error;
+          },
+        },
+      );
+      try {
+        await game.stepFixed({});
+        await game.stepFixed({});
+        return {
+          webgl2: canvas.getContext('webgl2') !== null,
+          png: Array.from(await game.capture()),
+        };
+      } finally {
+        game.stop();
+      }
+    },
+    { gameFiles: files, fontFiles: fontBytes },
+  );
+  expect(webgl2).toBe(true);
+  return Buffer.from(png);
+};
+
 test('Standard WebGL2 draws the project fonts as the desktop does', async ({ page }) => {
-  await page.goto(`${build}?play&level=standard`);
-  const reference = join(fixture, 'reference-2.png');
-  await copyFile(reference, test.info().outputPath('Standard-desktop.png'));
-  const { browser, desktop } = await captureWithDesktop(page, reference, 'Standard');
+  const frame = await captureFrame(page);
+  const reference = await readFile(join(fixture, 'reference-2.png'));
+  // The CI artifact keeps the output folder of a failed test.
+  await writeFile(test.info().outputPath('Standard-browser.png'), frame);
+  await writeFile(test.info().outputPath('Standard-desktop.png'), reference);
+  const browser = await decodePng(page, frame);
+  const desktop = await decodePng(page, reference);
+  expect([browser.width, browser.height]).toEqual([640, 400]);
+  expect([desktop.width, desktop.height]).toEqual([640, 400]);
   // Three lines of text, so a picture with no text does not match by chance.
   expect(inkShare(desktop)).toBeGreaterThan(0.01);
   expect(differentShare(browser, desktop)).toBeLessThan(0.005);
-  expect(await hasContext(page, 'webgl2')).toBe(true);
 });
 
 test('a font file that the host does not give stops the game with missing-file', async ({

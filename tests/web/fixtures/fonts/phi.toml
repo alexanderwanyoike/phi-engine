@@ -5,7 +5,7 @@ scripts_entry = "scripts/index.ts"
 
 [window]
 width = 640
-height = 360
+height = 400
 
 [ui]
 fonts = ["fonts/Exo2-Regular.ttf", "fonts/CapFromH-Regular.ttf"]

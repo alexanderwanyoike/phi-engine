@@ -9,6 +9,8 @@ export interface GameFiles {
   manifest: string;
   scenes: Record<string, string>;
   prefabs: Record<string, string>;
+  /** The bytes of each font file of `[ui] fonts` by project path. */
+  fonts?: Record<string, Uint8Array>;
   assets: string[];
 }
 
