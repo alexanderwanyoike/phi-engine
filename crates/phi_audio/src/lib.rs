@@ -5,6 +5,7 @@ mod backend;
 mod capture_backend;
 mod decode;
 mod events;
+mod ogg_decoder;
 mod ogg_length;
 mod playback_system;
 mod player;
