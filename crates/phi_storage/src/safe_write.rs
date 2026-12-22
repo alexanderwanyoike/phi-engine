@@ -22,8 +22,15 @@ pub(crate) fn write_save(
     is_known: bool,
 ) -> Result<(), WriteError> {
     let new_file = write_new_file(folder, job)?;
-    keep_old_save(folder, job, is_known)?;
-    put_in_place(folder, &job.id, new_file)?;
+    let damaged_copy = keep_old_save(folder, job, is_known)?;
+    if let Err(error) = put_in_place(folder, &job.id, new_file) {
+        // The damaged file is still in its place. Without this, each later attempt leaves one
+        // more copy.
+        if let Some(copy) = damaged_copy {
+            remove_copy(&copy);
+        }
+        return Err(error);
+    }
     sync_folder(&folder.of_slot(&job.id));
     Ok(())
 }
@@ -43,8 +50,13 @@ fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, Write
 }
 
 /// Makes the old save the backup, or copies it to a new name if it is damaged. It reads the
-/// files again, because a different copy of the game can write them while this one runs.
-fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<(), WriteError> {
+/// files again, because a different copy of the game can write them while this one runs. It gives
+/// the path of the copy of a damaged save.
+fn keep_old_save(
+    folder: &SaveFolder,
+    job: &WriteJob,
+    is_known: bool,
+) -> Result<Option<PathBuf>, WriteError> {
     let id = || job.id.clone();
     let mut slot = folder.read_slot(&job.id);
     if let (StoredCopy::Good(main), Some(refused)) = (&slot.main, &job.refused) {
@@ -67,22 +79,24 @@ fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<
     }
     let main_file = folder.main_file(&job.id);
     match slot.main {
-        StoredCopy::Good(_) => LockedFileRetry::run(|| std::fs::rename(&main_file, folder.backup_file(&job.id)))
-            .map_err(|error| write_error(folder, &job.id, &error)),
+        StoredCopy::Good(_) => {
+            let backup_file = folder.backup_file(&job.id);
+            LockedFileRetry::run(|| std::fs::rename(&main_file, &backup_file))
+                .map_err(|error| write_error(folder, &job.id, &error))?;
+            Ok(None)
+        }
         StoredCopy::Damaged => {
             copy_to_free_name(&main_file, |number| folder.bad_file(&job.id, number))
-                .map_err(|error| {
-                    tracing::error!(path = %main_file.display(), %error, "Cannot copy the damaged save file");
-                    WriteError::KeepDamaged { id: id(), reason: error.kind() }
-                })
+                .map(Some)
+                .map_err(|error| copy_error(folder, &job.id, &error))
         }
-        StoredCopy::Absent | StoredCopy::NewerEnvelope | StoredCopy::Unreadable { .. } => Ok(()),
+        StoredCopy::Absent | StoredCopy::NewerEnvelope | StoredCopy::Unreadable { .. } => Ok(None),
     }
 }
 
 /// Copies a damaged file to the first free name. A rename is not safe here, because it
-/// replaces a file that has the new name.
-fn copy_to_free_name(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<()> {
+/// replaces a file that has the new name. It gives the path of the copy.
+fn copy_to_free_name(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<PathBuf> {
     let mut damaged = File::open(file)?;
     let mut number = 1;
     let (path, mut copy) = loop {
@@ -94,13 +108,18 @@ fn copy_to_free_name(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<(
         }
     };
     let copied = io::copy(&mut damaged, &mut copy).and_then(|_| copy.sync_all());
-    if copied.is_err() {
+    if let Err(error) = copied {
         // Without this, each later attempt on a full disk leaves one more part of the file.
-        if let Err(error) = std::fs::remove_file(&path) {
-            tracing::warn!(path = %path.display(), %error, "Cannot delete the part of a copy");
-        }
+        remove_copy(&path);
+        return Err(error);
     }
-    copied
+    Ok(path)
+}
+
+fn remove_copy(path: &Path) {
+    if let Err(error) = LockedFileRetry::run(|| std::fs::remove_file(path)) {
+        tracing::warn!(path = %path.display(), %error, "Cannot delete the copy of the damaged file");
+    }
 }
 
 fn create_new(path: &Path) -> io::Result<File> {
@@ -143,6 +162,15 @@ fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteErro
     let path = folder.main_file(id);
     tracing::error!(path = %path.display(), %error, "Cannot write the save file");
     WriteError::Write {
+        id: id.clone(),
+        reason: error.kind(),
+    }
+}
+
+fn copy_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteError {
+    let path = folder.main_file(id);
+    tracing::error!(path = %path.display(), %error, "Cannot copy the damaged save file");
+    WriteError::KeepDamaged {
         id: id.clone(),
         reason: error.kind(),
     }
