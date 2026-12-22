@@ -24,6 +24,18 @@ impl MissingValues {
         }
     }
 
+    pub(crate) fn log(&self) {
+        if let Some(monitor) = &self.monitor {
+            tracing::warn!(
+                monitor,
+                "The saved monitor is not there, so the window stays on its monitor"
+            );
+        }
+        if let Some(mode) = self.mode {
+            tracing::warn!(%mode, "The saved video mode is not there, so fullscreen uses the current mode");
+        }
+    }
+
     /// `None` is the monitor of the window and its current mode.
     pub(crate) fn remove_from(&self, values: &mut DisplayValues) {
         if values.fullscreen_mode == self.mode {

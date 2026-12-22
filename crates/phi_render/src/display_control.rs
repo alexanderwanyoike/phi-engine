@@ -34,6 +34,8 @@ pub struct DisplayControl {
     current: DisplayValues,
     kept: DisplayValues,
     missing: MissingValues,
+    /// The saved video mode can end the game, so a revert does not go back to it.
+    blocks_fullscreen: bool,
     /// The values from before the last change that was kept, for a system that refuses it later.
     older: Option<DisplayValues>,
     /// The time until the kept values come back, while a change waits.
@@ -60,6 +62,7 @@ impl DisplayControl {
             wanted: values.clone(),
             current: values.clone(),
             kept: values,
+            blocks_fullscreen: false,
             older: None,
             time_left: None,
             result: DisplayChange::None,
@@ -221,30 +224,36 @@ impl DisplayControl {
     /// Follows a window mode that the system or the player changed outside the game. It is
     /// also a kept value, unless a change waits.
     pub fn follow_window_mode(&mut self, window_mode: WindowMode) {
-        self.wanted.settings.window_mode = window_mode;
-        self.current.settings.window_mode = window_mode;
-        if self.time_left.is_none() {
-            self.kept.settings.window_mode = window_mode;
-        }
+        self.follow(|values| values.settings.window_mode = window_mode);
     }
 
     /// Takes the monitors and the modes that the system has at the start of the window. A saved
     /// monitor or mode that is not there stays a kept value, but the display does not use it.
     pub fn show_start_monitors(&mut self, lists: MonitorLists) {
+        self.missing = MissingValues::of(&self.wanted, &lists);
+        self.missing.log();
         self.show_monitors(lists);
+        self.current = self.usable(&self.wanted);
     }
 
     /// Follows a size that the player or the system gave the window. It is also a kept value,
     /// unless a change waits.
-    pub fn follow_window_size(&mut self, _size: WindowSize) {}
+    pub fn follow_window_size(&mut self, size: WindowSize) {
+        self.follow(|values| values.window_size = Some(size));
+    }
 
     /// Follows a move of the window to a different monitor. It is also a kept value, unless a
     /// change waits.
-    pub fn follow_monitor(&mut self, _id: &str) {}
+    pub fn follow_monitor(&mut self, id: &str) {
+        self.follow(|values| values.monitor = Some(id.to_owned()));
+    }
 
     /// Uses borderless fullscreen in place of a saved video mode that can end the game. The kept
     /// values stay, and a revert goes back to borderless until the player keeps fullscreen again.
-    pub fn block_saved_fullscreen(&mut self) {}
+    pub fn block_saved_fullscreen(&mut self) {
+        self.blocks_fullscreen = true;
+        self.current = self.usable_kept();
+    }
 
     /// Makes the headless display refuse a mode, as a driver can. It changes nothing for a
     /// window host.
@@ -267,6 +276,14 @@ impl DisplayControl {
         }
     }
 
+    fn follow(&mut self, change: impl Fn(&mut DisplayValues)) {
+        change(&mut self.wanted);
+        change(&mut self.current);
+        if self.time_left.is_none() {
+            change(&mut self.kept);
+        }
+    }
+
     /// Changes the values that need no confirm.
     fn apply_frame_values(&mut self, patch: &DisplayPatch) {
         let values = [&mut self.wanted, &mut self.current, &mut self.kept];
@@ -285,6 +302,16 @@ impl DisplayControl {
             *window_mode = WindowMode::Borderless;
         }
         self.missing.remove_from(&mut values);
+        values
+    }
+
+    /// The values that the display uses for the kept ones.
+    fn usable_kept(&self) -> DisplayValues {
+        let mut values = self.usable(&self.kept);
+        let window_mode = &mut values.settings.window_mode;
+        if self.blocks_fullscreen && *window_mode == WindowMode::Fullscreen {
+            *window_mode = WindowMode::Borderless;
+        }
         values
     }
 
@@ -321,6 +348,7 @@ impl DisplayControl {
 
     fn keep(&mut self) {
         self.older = Some(std::mem::replace(&mut self.kept, self.wanted.clone()));
+        self.blocks_fullscreen &= self.kept.settings.window_mode != WindowMode::Fullscreen;
         self.time_left = None;
         self.result = DisplayChange::Kept;
     }
@@ -333,7 +361,7 @@ impl DisplayControl {
 
     fn go_back(&mut self, reason: RevertReason) {
         self.wanted.clone_from(&self.kept);
-        self.current = self.usable(&self.kept);
+        self.current = self.usable_kept();
         self.time_left = None;
         self.result = DisplayChange::Reverted { reason };
     }
