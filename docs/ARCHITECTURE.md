@@ -382,7 +382,12 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 * `Memory` is the default. It writes no file, and the data goes away with the store.
 * `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
+* `NoUserFolder` is for a user with no home folder. The data is in memory, and each save gives the state `Failed` with this reason.
 * `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
+
+`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only two callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the data folder of the user, and `phi_web` opens `Browser`. So `phi run --screenshot`, `phi run --mcp` and a test cannot change the saves of a player.
+
+`Storage::revision` goes up with each change of a slot, and `changed_since` gives the slots that changed after a revision. The script session keeps the revision of the last step that did not fail and sends only later changes. Thus a step that fails gets the same changes again. `Storage::unseen` gives the saves that the store could not look for, so a script does not see a new player there.
 
 Each target has a type of its own (`memory_saves.rs`, `file_saves.rs` and `browser_saves.rs`) behind the trait `BackEnd`. `Storage` has the rules that are the same for all of them.
 
@@ -426,7 +431,7 @@ The folder of one save has these files:
 | `main.bak.json` | The last good save before it |
 | `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
 
-A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes.
+A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. CI has no virtual screen, so `crates/phi_cli/tests/window_exit.rs` runs only on request.
 
 The thread does these steps in this order (`safe_write.rs`):
 
