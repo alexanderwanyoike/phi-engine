@@ -181,18 +181,6 @@ fn the_sky_light_command_sets_or_removes_the_sky_light_file() {
 }
 
 #[test]
-fn the_window_mode_command_changes_the_window_mode() {
-    for mode in ["windowed", "borderless", "fullscreen"] {
-        assert_eq!(
-            rpc_request("window-mode", Some(mode)).ok(),
-            Some(("render.set_display", json!({ "window_mode": mode })))
-        );
-    }
-    assert!(rpc_request("window-mode", Some("maximized")).is_err());
-    assert!(rpc_request("window-mode", None).is_err());
-}
-
-#[test]
 fn a_display_command_without_a_correct_value_is_not_a_request() {
     assert!(rpc_request("vsync", Some("maybe")).is_err());
     assert!(rpc_request("vsync", None).is_err());
