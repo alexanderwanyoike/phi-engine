@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|audio-state|audio-play|audio-stop|audio-sound-volume|audio-volume|audio-bus|audio-stop-bus|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -10,6 +10,7 @@
 mod animation_rpc;
 mod asset_inspect;
 mod asset_report_text;
+mod audio_rpc;
 mod capture_rpc;
 mod display_rpc;
 mod flags;
@@ -85,7 +86,10 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tset-markers <id> <clip> '<json>' [--from <file>]\n\
      \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done] [--reset]\n\
      \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
-     \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects";
+     \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects\n\
+     \taudio-state | audio-play <path> [--bus <name>] [--volume <v>] [--loop] [--fade-in <s>]\n\
+     \taudio-stop <id> [--fade <s>] | audio-sound-volume <id> <v> [--seconds <s>] | audio-volume <v>\n\
+     \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]";
 
 const RUN_FLAGS: Flags = Flags {
     values: &["--screenshot", "--frames", "--size", "--render-level"],

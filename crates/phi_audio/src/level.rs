@@ -36,6 +36,15 @@ impl Level {
         }
     }
 
+    /// The volume at the end of the fade, or the current volume when there is no fade.
+    pub(crate) fn target(&self) -> f32 {
+        self.target
+    }
+
+    pub(crate) fn seconds_left(&self) -> Option<f32> {
+        self.fade.as_ref().map(Fade::seconds_left)
+    }
+
     pub(crate) fn is_fading(&self) -> bool {
         self.fade.is_some()
     }

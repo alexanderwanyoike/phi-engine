@@ -145,7 +145,8 @@ impl<B: Backend> AudioOutput<B> {
         Self::new(Some(manager), OutputStart::Started)
     }
 
-    pub(crate) fn is_started(&self) -> bool {
+    /// False while the browser waits for the first press.
+    pub fn is_started(&self) -> bool {
         matches!(self.start, OutputStart::Started)
     }
 

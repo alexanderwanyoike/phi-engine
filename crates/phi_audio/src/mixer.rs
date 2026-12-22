@@ -8,7 +8,10 @@ use crate::mixer_sound::MixerSound;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
 use crate::volume_change::Target;
-use crate::{AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
+use crate::{
+    AudioError, AudioSettings, BusFade, BusName, FadeSeconds, Sound, SoundEntry, SoundId,
+    SoundState, Volume,
+};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
 /// getters and the tests read. It has no `Default`, so the master volume cannot start at 0.
@@ -45,11 +48,14 @@ impl AudioMixer {
 
     /// The level of the sound times the level of its bus (0 when muted) times the master volume.
     pub fn output_volume(&self, id: SoundId) -> Option<f32> {
-        let sound = self.sounds.get(&id)?;
+        self.sounds.get(&id).map(|sound| self.output_of(sound))
+    }
+
+    fn output_of(&self, sound: &MixerSound) -> f32 {
         let bus = sound.bus.as_ref().map_or(1.0, |name| {
             self.buses.get(name).map_or(0.0, MixerBus::output)
         });
-        Some(sound.level.value() * bus * self.volume)
+        sound.level.value() * bus * self.volume
     }
 
     /// The master volume.
@@ -69,6 +75,16 @@ impl AudioMixer {
         self.buses.get(bus).map(|bus| bus.level.value())
     }
 
+    /// The fade of the volume of a bus. None when the bus does not fade or is not in the mixer.
+    pub fn bus_fade(&self, bus: &BusName) -> Option<BusFade> {
+        let level = &self.buses.get(bus)?.level;
+        let seconds_left = level.seconds_left()?;
+        Some(BusFade {
+            to: level.target(),
+            seconds_left,
+        })
+    }
+
     /// The current volume of a sound, with no bus and no master volume.
     pub fn sound_volume(&self, id: SoundId) -> Option<f32> {
         self.sounds.get(&id).map(|sound| sound.level.value())
@@ -76,6 +92,20 @@ impl AudioMixer {
 
     pub fn sound_state(&self, id: SoundId) -> Option<SoundState> {
         self.sounds.get(&id).map(|sound| sound.state)
+    }
+
+    /// Each sound that waits, plays or stops with a fade, in ID order.
+    pub fn sounds(&self) -> impl Iterator<Item = SoundEntry<'_>> {
+        self.sounds.iter().map(|(&id, sound)| SoundEntry {
+            id,
+            sound: sound.sound,
+            bus: sound.bus.as_ref(),
+            volume: sound.level.value(),
+            output_volume: self.output_of(sound),
+            state: sound.state,
+            looped: sound.looped,
+            seconds: sound.elapsed,
+        })
     }
 
     /// The files of the sounds that wait to start.
@@ -92,8 +122,8 @@ impl AudioMixer {
     }
 
     /// `play`, `set_bus_volume` and `set_bus_muted` need a bus that this check accepts. They do not
-    /// check it again.
-    pub(crate) fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
+    /// check it again. A tool can also check a bus before it does slow work, such as a file load.
+    pub fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
         if self.buses.contains_key(bus) {
             return Ok(());
         }
@@ -615,5 +645,66 @@ mod tests {
         mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
         mixer.stop(id, FadeSeconds::ZERO);
         assert_eq!(mixer.sound_state(id), None);
+    }
+
+    #[test]
+    fn the_mixer_gives_each_sound_with_its_file_bus_volumes_state_loop_and_seconds() {
+        let mut mixer = AudioMixer::new(&settings());
+        let (on_music, alone) = (SoundId::new(1), SoundId::new(2));
+        mixer.play(
+            on_music,
+            sound(),
+            music(),
+            volume(0.8),
+            true,
+            FadeSeconds::ZERO,
+        );
+        step(&mut mixer, 30);
+        mixer.play(alone, sound(), None, volume(0.6), false, FadeSeconds::ZERO);
+        let music = music().unwrap();
+        let mut sounds: Vec<SoundEntry> = mixer.sounds().collect();
+        assert!((sounds[0].seconds - 0.5).abs() < 1e-6, "{sounds:?}");
+        sounds[0].seconds = 0.5;
+        assert_eq!(
+            sounds,
+            [
+                SoundEntry {
+                    id: on_music,
+                    sound: sound(),
+                    bus: Some(&music),
+                    volume: 0.8,
+                    output_volume: 0.4,
+                    state: SoundState::Playing,
+                    looped: true,
+                    seconds: 0.5,
+                },
+                SoundEntry {
+                    id: alone,
+                    sound: sound(),
+                    bus: None,
+                    volume: 0.6,
+                    output_volume: 0.6,
+                    state: SoundState::Waiting,
+                    looped: false,
+                    seconds: 0.0,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_mixer_gives_the_target_and_the_seconds_left_of_a_bus_fade() {
+        let mut mixer = AudioMixer::new(&settings());
+        let music = music().unwrap();
+        let effects = BusName::new("effects").unwrap();
+        mixer.set_bus_volume(&music, volume(1.0), seconds(1.0));
+        step(&mut mixer, 15);
+        let fade = mixer.bus_fade(&music).expect("the music bus fades");
+        assert_eq!(fade.to, 1.0);
+        assert!((fade.seconds_left - 0.75).abs() < 1e-4, "{fade:?}");
+        assert_eq!(mixer.bus_fade(&effects), None);
+        assert_eq!(mixer.bus_fade(&BusName::new("voice").unwrap()), None);
+        step(&mut mixer, 45);
+        assert_eq!(mixer.bus_fade(&music), None);
     }
 }

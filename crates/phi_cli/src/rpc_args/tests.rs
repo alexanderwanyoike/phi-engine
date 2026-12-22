@@ -278,3 +278,18 @@ fn the_export_prefab_command_sends_the_path_and_the_instance_to_prefab_export() 
     }
     assert!(RPC_COMMANDS.contains(&"export-prefab"));
 }
+
+#[test]
+fn a_mistyped_audio_command_gets_a_hint() {
+    for (typed, nearest) in [
+        ("audio-stat", "audio-state"),
+        ("audio-buss", "audio-bus"),
+        ("audio-stopbus", "audio-stop-bus"),
+    ] {
+        let error = rpc_command(typed, &[]).unwrap_err().to_string();
+        assert!(
+            error.contains(&format!("Did you mean \"{nearest}\"?")),
+            "{typed}: {error}"
+        );
+    }
+}

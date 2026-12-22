@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::animation_tool_schemas::animation_tool_definitions;
+use crate::audio_tool_schemas::audio_tool_definitions;
 use crate::display_tool_schemas::display_tool_definitions;
 use crate::particle_tool_schemas::particle_tool_definitions;
 
@@ -364,6 +365,7 @@ pub(crate) fn raw_tool_definitions() -> Value {
         animation_tool_definitions()
             .into_iter()
             .chain(particle_tool_definitions())
+            .chain(audio_tool_definitions())
             .chain(display_tool_definitions()),
     );
     tools
