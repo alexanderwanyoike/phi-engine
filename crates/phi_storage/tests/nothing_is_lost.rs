@@ -35,7 +35,7 @@ fn save_text(version: u32, json: &str) -> String {
 
 /// What the game gets from the slot `progress/main`, as a short text.
 fn loaded(storage: &Storage) -> String {
-    match storage.load(&main_slot()) {
+    match storage.load(&main_slot()).unwrap() {
         LoadedSave::New => "new".to_owned(),
         LoadedSave::Good(save) => format!("{} {}", save.version, save.data),
         LoadedSave::Recovered => "recovered".to_owned(),

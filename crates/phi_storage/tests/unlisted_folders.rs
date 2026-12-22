@@ -140,7 +140,7 @@ fn a_store_that_cannot_list_a_save_keeps_its_backup_and_its_damaged_file() {
 
         // The game must not take the slot as new.
         for id in [slot("progress", "main"), slot("progress", "new")] {
-            let load = storage.load(&id);
+            let load = storage.load(&id).unwrap();
             let reason = ErrorKind::PermissionDenied;
             assert!(
                 matches!(load, LoadedSave::Failed { reason: r } if r == reason),

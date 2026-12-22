@@ -209,7 +209,12 @@ fn two_names_that_differ_only_in_case_are_an_error() {
         (slot("Progress", "pip"), "Progress", "progress"),
         (slot("PROGRESS", "main"), "PROGRESS", "progress"),
     ] {
-        for result in [storage.delete(&id), storage.write(id, data(1, "{}"))] {
+        let results = [
+            storage.load(&id).map(|_| ()),
+            storage.delete(&id),
+            storage.write(id, data(1, "{}")),
+        ];
+        for result in results {
             assert_eq!(
                 result.expect_err("the store accepted the name").to_string(),
                 format!(
