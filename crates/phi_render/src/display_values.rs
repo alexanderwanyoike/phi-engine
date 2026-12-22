@@ -31,8 +31,13 @@ impl DisplayValues {
         }
     }
 
-    /// The values after the changes of the patch that wait for a confirm.
-    pub(crate) fn with_window_values(&self, patch: &DisplayPatch) -> Self {
+    /// The values after the changes of the patch that wait for a confirm. `window_monitor` is
+    /// the id of the monitor that the window is on, if it is known.
+    pub(crate) fn with_window_values(
+        &self,
+        patch: &DisplayPatch,
+        window_monitor: Option<&str>,
+    ) -> Self {
         let mut next = self.clone();
         if let Some(window_mode) = patch.window_mode {
             next.settings.window_mode = window_mode;
@@ -45,7 +50,7 @@ impl DisplayValues {
             next.settings.window_mode = WindowMode::Windowed;
             next.window_size = Some(size);
         }
-        if patch.monitor.is_some() && patch.monitor != self.monitor {
+        if patch.monitor.is_some() && patch.monitor.as_deref() != window_monitor {
             next.monitor.clone_from(&patch.monitor);
             // The new monitor can have no mode of the old one.
             if patch.mode.is_none() && next.settings.window_mode == WindowMode::Fullscreen {

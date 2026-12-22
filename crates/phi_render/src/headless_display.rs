@@ -11,6 +11,9 @@ pub(crate) struct HeadlessDisplay {
 }
 
 impl HeadlessDisplay {
+    /// The id of the monitor that a window uses when nobody selected one.
+    pub(crate) const PRIMARY: &'static str = "headless-1";
+
     pub(crate) fn support() -> DisplaySupport {
         DisplaySupport {
             window_modes: vec![
@@ -27,14 +30,13 @@ impl HeadlessDisplay {
     }
 
     pub(crate) fn monitors() -> Vec<DisplayMonitor> {
-        ["headless-1", "headless-2"]
+        [Self::PRIMARY, "headless-2"]
             .into_iter()
-            .enumerate()
-            .map(|(index, id)| DisplayMonitor {
+            .map(|id| DisplayMonitor {
                 id: id.to_owned(),
                 width: 1920,
                 height: 1080,
-                primary: index == 0,
+                primary: id == Self::PRIMARY,
             })
             .collect()
     }

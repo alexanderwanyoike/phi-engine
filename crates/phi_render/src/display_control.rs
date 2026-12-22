@@ -107,7 +107,7 @@ impl DisplayControl {
         } else {
             &self.kept
         };
-        let next = start.with_window_values(patch);
+        let next = start.with_window_values(patch, self.window_monitor(start));
         if next == self.current && self.time_left.is_none() {
             return Ok(());
         }
@@ -196,6 +196,13 @@ impl DisplayControl {
             self.support.modes = false;
             self.modes.clear();
         }
+    }
+
+    /// The id of the monitor of a window with these values. A window host has no list of
+    /// monitors, so it does not know the monitor that the system selected.
+    fn window_monitor<'a>(&self, values: &'a DisplayValues) -> Option<&'a str> {
+        let system = self.headless.as_ref().map(|_| HeadlessDisplay::PRIMARY);
+        values.monitor.as_deref().or(system)
     }
 
     fn is_refused(&self, values: &DisplayValues) -> bool {
