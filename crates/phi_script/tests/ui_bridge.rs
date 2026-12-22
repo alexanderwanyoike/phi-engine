@@ -134,6 +134,19 @@ fn a_press_event_reaches_only_the_component_that_owns_the_button() {
 }
 
 #[test]
+fn half_of_an_emoji_in_a_log_line_and_a_text_does_not_stop_the_other_commands_of_the_step() {
+    let mut app = start("half_character");
+    let entity = add(&mut app, "HalfCharacter", serde_json::json!({}));
+
+    let log = phi_test_log::log_text(|| run(&mut app, 2));
+
+    let position = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(position.position.x, 1.0);
+    assert_eq!(texts(&app), ["Half \u{FFFD}"]);
+    assert!(log.contains("Half \u{FFFD}"), "{log}");
+}
+
+#[test]
 fn an_element_over_the_limit_is_a_script_error_and_the_other_commands_apply() {
     let mut app = start("ui_limit");
     let entity = add(&mut app, "TooManyElements", serde_json::json!({}));
