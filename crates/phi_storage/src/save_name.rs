@@ -15,6 +15,10 @@ impl SaveName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    pub(crate) fn differs_only_in_case(&self, other: &Self) -> bool {
+        self != other && self.0.eq_ignore_ascii_case(&other.0)
+    }
 }
 
 impl FromStr for SaveName {

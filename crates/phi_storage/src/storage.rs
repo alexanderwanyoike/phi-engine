@@ -33,6 +33,7 @@ impl Storage {
 
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
+        self.check_name_case(&id)?;
         self.check_stored_copy(&id, &data)?;
         let size = data.data.get().len();
         if size > SaveData::MAX_BYTES {
@@ -49,6 +50,24 @@ impl Storage {
         }
         let main = StoredCopy::Good(data);
         self.slots.insert(id, SaveSlot { main });
+        Ok(())
+    }
+
+    fn check_name_case(&self, id: &SlotId) -> Result<(), StorageError> {
+        for other in self.slots.keys() {
+            for (name, existing) in [(&id.file, &other.file), (&id.slot, &other.slot)] {
+                if name.differs_only_in_case(existing) {
+                    return Err(StorageError::NameCase {
+                        name: name.clone(),
+                        existing: existing.clone(),
+                    });
+                }
+                // Slots of two saves are in two folders.
+                if name != existing {
+                    break;
+                }
+            }
+        }
         Ok(())
     }
 

@@ -5,11 +5,18 @@ use phi_json::JsonError;
 use thiserror::Error;
 
 use crate::save_data::SaveData;
+use crate::save_name::SaveName;
 use crate::slot_id::SlotId;
 
 /// Why the store did not change a slot. The slot stays as it was.
 #[derive(Debug, Error)]
 pub enum StorageError {
+    /// Windows and macOS would use one file for the two names.
+    #[error(
+        "the save name '{name}' differs from '{existing}' only in upper and lower case. Use \
+         '{existing}' or a different name"
+    )]
+    NameCase { name: SaveName, existing: SaveName },
     #[error(
         "cannot save {id}: the data has {size} bytes, and a slot has at most {}",
         SaveData::MAX_BYTES
