@@ -34,14 +34,18 @@ impl FramePacer {
 
     /// Waits until the next frame can start. With no limit, it does not wait.
     pub(crate) fn wait(&mut self) {
-        let Some(interval) = self.interval else {
-            return;
-        };
         if let Some(start) = self.next_start {
             // docs/RENDERING.md (Display Settings) gives the reason for spin_sleep.
             spin_sleep::sleep_until(start);
         }
-        self.next_start = Some(next_start(self.next_start, Instant::now(), interval));
+        self.start_frame(Instant::now());
+    }
+
+    /// Plans the next frame after a frame that starts at `now`. With no limit, there is no plan.
+    fn start_frame(&mut self, now: Instant) {
+        self.next_start = self
+            .interval
+            .map(|interval| next_start(self.next_start, now, interval));
     }
 }
 
