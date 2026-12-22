@@ -242,6 +242,22 @@ fn a_change_that_needs_no_confirm_is_kept_at_once() {
 }
 
 #[test]
+fn a_change_that_needs_no_confirm_drops_the_values_that_wait() {
+    let mut control = DisplayControl::default();
+    let mut expected = control.kept().clone();
+    expected.settings.window_mode = WindowMode::Borderless;
+    let mode = control.modes()[2];
+    control.apply(&to_mode(mode), Confirm::default()).unwrap();
+
+    let patch = to_window_mode(WindowMode::Borderless);
+    control.apply(&patch, Confirm::NotNeeded).unwrap();
+
+    assert_eq!(control.kept(), &expected);
+    assert_eq!(control.current(), &expected);
+    assert_eq!(control.change(), DisplayChange::Kept);
+}
+
+#[test]
 fn a_value_that_the_display_has_now_needs_no_confirm() {
     let mut control = DisplayControl::default();
     let patch = to_window_mode(WindowMode::Windowed);
