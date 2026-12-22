@@ -134,7 +134,7 @@ fn a_press_event_reaches_only_the_component_that_owns_the_button() {
 }
 
 #[test]
-fn half_of_an_emoji_in_a_log_line_and_a_text_does_not_stop_the_other_commands_of_the_step() {
+fn half_of_an_emoji_in_a_log_line_a_text_and_a_key_does_not_stop_the_other_commands_of_the_step() {
     let mut app = start("half_character");
     let entity = add(&mut app, "HalfCharacter", serde_json::json!({}));
 
@@ -144,6 +144,7 @@ fn half_of_an_emoji_in_a_log_line_and_a_text_does_not_stop_the_other_commands_of
     assert_eq!(position.position.x, 1.0);
     assert_eq!(texts(&app), ["Half \u{FFFD}"]);
     assert!(log.contains("Half \u{FFFD}"), "{log}");
+    assert!(log.contains(r"Not half \ud83d"), "{log}");
 }
 
 #[test]
