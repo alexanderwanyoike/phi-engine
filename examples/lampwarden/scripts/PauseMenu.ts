@@ -4,9 +4,14 @@ import { Component, Scene } from 'phi-engine/scene';
 import { Button, type Layer, Text } from 'phi-engine/ui';
 import { findComponent } from './findComponent';
 import { menuLayer } from './menuLayer';
+import { fadeMusic } from './music';
 import { Night } from './Night';
 import { TITLE_SCENE } from './scenePaths';
 import { SettingsMenu } from './SettingsMenu';
+
+/** The volume of the music track while the menu is open. */
+const PAUSED_MUSIC = 0.3;
+const MUSIC_FADE_SECONDS = 0.4;
 
 /**
  * The menu of a game that the player paused. Escape or the Start button goes back, and then
@@ -43,21 +48,39 @@ export class PauseMenu extends Component {
     // The window host ends a pause for the focus by itself, so a menu would close with no
     // choice of the player.
     if (Game.pauseReason !== 'game') {
-      this.settings.close();
-      this.menu.visible = false;
+      if (this.isOpen) this.hide();
       return;
     }
     // The press that paused the game must not also close the menu, so a press goes back
     // only while the menu is already on the screen.
-    const isOpen = this.menu.visible || this.settings.isOpen;
-    if (!isOpen) {
-      this.menu.visible = true;
+    if (!this.isOpen) {
+      this.show();
     } else if (
       Input.action('ui_back', Press.WasPressed) ||
       Input.action('pause', Press.WasPressed)
     ) {
       this.back();
     }
+  }
+
+  // A scene change ends the pause with no last update, so the music must come back here.
+  override onDestroy(): void {
+    if (this.isOpen) fadeMusic(1, MUSIC_FADE_SECONDS);
+  }
+
+  private get isOpen(): boolean {
+    return this.menu.visible || this.settings.isOpen;
+  }
+
+  private show(): void {
+    this.menu.visible = true;
+    fadeMusic(PAUSED_MUSIC, MUSIC_FADE_SECONDS);
+  }
+
+  private hide(): void {
+    this.settings.close();
+    this.menu.visible = false;
+    fadeMusic(1, MUSIC_FADE_SECONDS);
   }
 
   private back(): void {

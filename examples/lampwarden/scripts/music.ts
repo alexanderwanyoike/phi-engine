@@ -12,3 +12,11 @@ export function playMusic(path: SoundPath, seconds = 2): void {
   current?.sound.stop({ fadeSeconds: seconds });
   current = { path, sound: Audio.play(path, { bus: 'music', loop: true, fadeInSeconds: seconds }) };
 }
+
+/**
+ * Fades the music track. The volume of the music bus belongs to the player, so the game fades
+ * the track.
+ */
+export function fadeMusic(volume: number, seconds: number): void {
+  current?.sound.fadeTo(volume, { seconds });
+}
