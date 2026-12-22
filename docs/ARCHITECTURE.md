@@ -477,7 +477,7 @@ A web build keeps each slot as one value of `localStorage`, with the same text a
 | `phi/<game>/saves/<save>/<slot>` | The last save |
 | `phi/<game>/saves/<save>/<slot>.bad`, `<slot>.bad-2` and so on | A save that the game could not use |
 
-`localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A save in the `pagehide` event of a page is still there at the next start.
+`localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A `write` in the `pagehide` event of a page is still there at the next start. But a script has no step in that event, so `SaveFile.save()` gives an error there.
 
 The rules are those of the files. Before each write, the store reads the value again. It writes nothing over a value that is newer, that it cannot read, or that it did not read at the start of the game. It copies a damaged value to the first free `.bad` key and then replaces it. After a failed write, the key still has the save from before it. If the game then marks the new data as damaged, the next save also copies that old save to a `.bad` key, because a page has no backup. A `.bad` copy of a value from a different program is not always exact, because the bridge to Rust changes half of an emoji to U+FFFD.
 

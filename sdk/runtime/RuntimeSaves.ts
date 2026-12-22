@@ -33,21 +33,24 @@ export class RuntimeSaves implements SaveFileService {
 
   private readonly definitions = new Map<string, SaveDefinition>();
 
-  /** False until the first step data, so that a call when a module loads does not see no saves. */
-  private synced = false;
+  /** Rust gets the saves of a step at its end, so a save at a different time would go away. */
+  private inStep = false;
 
   attach(output: EngineOutputBus): void {
     this.output = output;
   }
 
-  sync(saves: SavesWire | undefined): void {
-    this.synced = true;
+  beginStep(saves: SavesWire | undefined): void {
+    this.inStep = true;
     this.stepSlots.sync(saves);
   }
 
-  /** A save needs the step data and a runtime that runs the game steps. */
+  endStep(): void {
+    this.inStep = false;
+  }
+
   private checkStep(): EngineOutputBus {
-    if (!this.output || !this.synced) {
+    if (!this.output || !this.inStep) {
       throw new Error('Use SaveFile during a game step, such as in onStart().');
     }
     return this.output;

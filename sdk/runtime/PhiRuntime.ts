@@ -319,6 +319,8 @@ export class PhiRuntime {
       );
       if (!reports.length) throw error;
       throw withCleanupErrors(error, reports);
+    } finally {
+      runtimeSaves.endStep();
     }
   }
 
@@ -345,7 +347,7 @@ export class PhiRuntime {
     assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     if (payload.audio) runtimeAudio.sync(payload.audio);
-    runtimeSaves.sync(payload.saves);
+    runtimeSaves.beginStep(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
     this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
