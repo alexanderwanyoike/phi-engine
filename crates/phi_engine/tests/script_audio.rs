@@ -374,6 +374,7 @@ fn a_stop_that_rust_drops_with_a_failed_step_does_not_block_later_volume_changes
     assert_eq!(mixer.sound_volume(FIRST), Some(0.3));
 }
 
+#[cfg(feature = "live_tools")]
 #[test]
 fn a_tool_that_sets_a_bus_and_back_between_two_steps_leaves_the_getter_at_the_mixer_value() {
     use phi_engine::rpc::{ProjectFolder, RpcDispatcher};
