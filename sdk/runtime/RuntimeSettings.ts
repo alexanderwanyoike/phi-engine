@@ -23,7 +23,7 @@ export class RuntimeSettings implements SettingsService {
 
   private saveStateValue: SettingsSaveState = { state: 'none' };
 
-  /** Rust gets the commands of a step at its end, so a save at a different time would go away. */
+  /** Rust gets the commands of a step at its end, so a call at a different time would go away. */
   private inStep = false;
 
   attach(bus: EngineOutputBus): void {
@@ -58,8 +58,8 @@ export class RuntimeSettings implements SettingsService {
         `Settings.textScale must be from ${MIN_TEXT_SCALE} to ${MAX_TEXT_SCALE}, not ${value}.`,
       );
     }
+    this.stepBus('textScale').setTextScale(value);
     this.pendingTextScale = value;
-    this.bus?.setTextScale(value);
   }
 
   get saveState(): SettingsSaveState {

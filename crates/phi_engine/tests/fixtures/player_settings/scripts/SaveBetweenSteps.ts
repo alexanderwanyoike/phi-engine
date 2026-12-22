@@ -15,12 +15,21 @@ export class SaveBetweenSteps extends Component {
     bridge.__phiStep = (payload) => {
       bridge.__phiStep = step;
       const commands = step(payload);
-      this.errors = [errorOf(() => Settings.save()), errorOf(() => Settings.reset())];
+      this.errors = [
+        errorOf(() => {
+          Settings.textScale = 2;
+        }),
+        errorOf(() => Settings.save()),
+        errorOf(() => Settings.reset()),
+      ];
       return commands;
     };
   }
 
   override onUpdate(): void {
-    if (this.errors) report(this, 'between', { errors: this.errors, state: Settings.saveState });
+    if (this.errors) {
+      const { textScale, saveState } = Settings;
+      report(this, 'between', { errors: this.errors, textScale, state: saveState });
+    }
   }
 }
