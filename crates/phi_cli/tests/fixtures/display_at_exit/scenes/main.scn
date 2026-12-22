@@ -5,6 +5,11 @@
       "name": "Quit",
       "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
       "scripts": [{ "component": "QuitFromOutside", "props": {} }]
+    },
+    {
+      "name": "Menu",
+      "transform2d": { "position": [0.0, 0.0], "rotation": 0.0, "scale": [1.0, 1.0], "z": 0.0 },
+      "scripts": [{ "component": "ModeMenu", "props": {} }]
     }
   ]
 }

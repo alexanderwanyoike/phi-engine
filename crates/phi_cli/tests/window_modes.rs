@@ -1,6 +1,6 @@
 //! A desktop window goes to exclusive fullscreen at a listed video mode, and the desktop gets its
 //! own mode back. Each test starts a virtual X11 screen of its own and changes only that screen.
-//! The tests need Xvfb, xrandr, metacity, wmctrl and xmessage, so `cargo test` runs them only on
+//! The tests need Xvfb, xrandr, metacity, wmctrl, xmessage and xdotool, so `cargo test` runs them only on
 //! request. CI and a Linux computer run them with
 //! `cargo test --workspace --test window_modes -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
@@ -85,6 +85,12 @@ impl Window {
         let answer = self.screen.rpc(&self.project, request);
         let error = String::from_utf8_lossy(&answer.stderr);
         assert!(answer.status.success(), "{request:?} failed: {error}");
+    }
+
+    /// Runs a program on the virtual screen and tells if it succeeded.
+    fn run(&self, program: &str, arguments: &[&str]) -> bool {
+        let status = self.screen.command(program).args(arguments).status();
+        status.expect("the program runs").success()
     }
 
     /// Goes to the mode with no wait for a confirm.
@@ -231,6 +237,36 @@ fn the_close_button_gives_the_desktop_its_mode_back() {
     window.screen.close(GAME, &mut window.game);
 
     window.wait_for_end_in(DESKTOP);
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr, metacity, wmctrl and xdotool"]
+fn one_long_key_press_applies_a_mode_but_does_not_keep_it() {
+    let window = Window::open("modes_long_press");
+    // The window manager takes the focus from the window for a moment when the mode changes.
+    let _window_manager = window.screen.start_window_manager();
+    wait_until("the window manager knows the window", || {
+        window.run("wmctrl", &["-a", GAME])
+    });
+    let focus = ["search", "--name", GAME, "windowfocus", "--sync"];
+    assert!(window.run("xdotool", &focus));
+    assert!(window.run("xdotool", &["key", "Down"]));
+
+    assert!(window.run("xdotool", &["keydown", "Return"]));
+    window.wait_for_screen_mode(SMALL);
+    // The key repeats after about half a second.
+    sleep(Duration::from_secs(1));
+    assert!(window.run("xdotool", &["keyup", "Return"]));
+
+    let state = window.display().expect("the state of the display");
+    assert_eq!(state["change"], "waiting", "{state}");
+
+    assert!(window.run("xdotool", &["key", "Return"]));
+    wait_until("the new press keeps the mode", || {
+        window
+            .display()
+            .is_some_and(|state| state["change"] == "kept")
+    });
 }
 
 #[test]

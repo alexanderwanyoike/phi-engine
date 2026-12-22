@@ -111,7 +111,7 @@ cargo test -p phi_cli --locked --features prebuilt-web-engine
 rm -r crates/phi_cli/web-engine
 ```
 
-If the change affects the window host or the save store, also run the window tests, as CI does. On Linux, they need Xvfb, xrandr, xmessage, metacity, wmctrl and the Mesa OpenGL driver. Each test starts its own virtual screen:
+If the change affects the window host or the save store, also run the window tests, as CI does. On Linux, they need Xvfb, xrandr, xmessage, metacity, wmctrl, xdotool and the Mesa OpenGL driver. Each test starts its own virtual screen:
 
 ```bash
 cargo test --workspace --locked --test window_exit --test window_modes -- --ignored --test-threads=1
