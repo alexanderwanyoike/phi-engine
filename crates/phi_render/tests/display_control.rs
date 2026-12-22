@@ -16,6 +16,34 @@ fn game() -> App {
     app
 }
 
+fn to_window_mode(window_mode: WindowMode) -> DisplayPatch {
+    DisplayPatch {
+        window_mode: Some(window_mode),
+        ..DisplayPatch::default()
+    }
+}
+
+fn to_mode(mode: DisplayMode) -> DisplayPatch {
+    DisplayPatch {
+        mode: Some(mode),
+        ..DisplayPatch::default()
+    }
+}
+
+fn to_size(size: WindowSize) -> DisplayPatch {
+    DisplayPatch {
+        size: Some(size),
+        ..DisplayPatch::default()
+    }
+}
+
+fn to_monitor(id: &str) -> DisplayPatch {
+    DisplayPatch {
+        monitor: Some(id.to_owned()),
+        ..DisplayPatch::default()
+    }
+}
+
 fn display(app: &mut App) -> &mut DisplayControl {
     app.world.get_resource_mut().expect("the display control")
 }
@@ -32,10 +60,7 @@ fn a_mode_that_nobody_confirms_goes_back_after_15_seconds() {
     let control = display(&mut app);
     let before = control.current().clone();
     let mode = control.modes()[1];
-    let patch = DisplayPatch {
-        mode: Some(mode),
-        ..DisplayPatch::default()
-    };
+    let patch = to_mode(mode);
 
     control.apply(&patch, Confirm::default()).unwrap();
 
@@ -70,10 +95,7 @@ fn a_mode_that_nobody_confirms_goes_back_after_15_seconds() {
 /// A change that waits, on a game that starts in a window.
 fn waiting() -> DisplayControl {
     let mut control = DisplayControl::default();
-    let patch = DisplayPatch {
-        window_mode: Some(WindowMode::Borderless),
-        ..DisplayPatch::default()
-    };
+    let patch = to_window_mode(WindowMode::Borderless);
     control.apply(&patch, Confirm::default()).unwrap();
     control
 }
@@ -99,7 +121,8 @@ fn a_confirm_keeps_the_new_values() {
 
 #[test]
 fn each_way_back_gives_the_old_values_and_its_reason() {
-    let ways: [(fn(&mut DisplayControl), RevertReason); 3] = [
+    type WayBack = fn(&mut DisplayControl);
+    let ways: [(WayBack, RevertReason); 3] = [
         (DisplayControl::revert, RevertReason::Player),
         (DisplayControl::window_lost, RevertReason::WindowLost),
         (
@@ -123,10 +146,7 @@ fn a_mode_that_the_system_refuses_gives_the_old_values() {
         let mut control = DisplayControl::default();
         let mode = control.modes()[1];
         control.refuse_mode(mode);
-        let patch = DisplayPatch {
-            mode: Some(mode),
-            ..DisplayPatch::default()
-        };
+        let patch = to_mode(mode);
 
         control.apply(&patch, confirm).unwrap();
 
@@ -152,10 +172,7 @@ fn a_confirm_or_a_way_back_with_no_change_does_nothing() {
 fn a_second_change_starts_the_timer_again_and_goes_back_to_the_first_values() {
     let mut control = waiting();
     control.advance(Duration::from_secs(10));
-    let patch = DisplayPatch {
-        mode: Some(control.modes()[0]),
-        ..DisplayPatch::default()
-    };
+    let patch = to_mode(control.modes()[0]);
 
     control.apply(&patch, Confirm::default()).unwrap();
 
@@ -171,10 +188,7 @@ fn a_second_change_starts_the_timer_again_and_goes_back_to_the_first_values() {
 fn the_same_change_again_starts_the_timer_again() {
     let mut control = waiting();
     control.advance(Duration::from_secs(10));
-    let patch = DisplayPatch {
-        window_mode: Some(WindowMode::Borderless),
-        ..DisplayPatch::default()
-    };
+    let patch = to_window_mode(WindowMode::Borderless);
 
     control.apply(&patch, Confirm::default()).unwrap();
 
@@ -218,10 +232,7 @@ fn vsync_and_the_frame_limit_apply_and_stay_with_no_confirm() {
 
 #[test]
 fn a_change_that_needs_no_confirm_is_kept_at_once() {
-    let patch = DisplayPatch {
-        window_mode: Some(WindowMode::Borderless),
-        ..DisplayPatch::default()
-    };
+    let patch = to_window_mode(WindowMode::Borderless);
     for mut control in [DisplayControl::default(), waiting()] {
         control.apply(&patch, Confirm::NotNeeded).unwrap();
 
@@ -233,10 +244,7 @@ fn a_change_that_needs_no_confirm_is_kept_at_once() {
 #[test]
 fn a_value_that_the_display_has_now_needs_no_confirm() {
     let mut control = DisplayControl::default();
-    let patch = DisplayPatch {
-        window_mode: Some(WindowMode::Windowed),
-        ..DisplayPatch::default()
-    };
+    let patch = to_window_mode(WindowMode::Windowed);
 
     control.apply(&patch, Confirm::default()).unwrap();
 
@@ -268,26 +276,20 @@ fn a_mode_and_a_size_each_keep_the_value_of_the_other() {
         height: 540,
     };
 
-    let from_size = DisplayPatch {
-        size: Some(size),
-        ..DisplayPatch::default()
-    };
-    let from_mode = DisplayPatch {
-        mode: Some(mode),
-        ..DisplayPatch::default()
-    };
-    let window_mode = |window_mode| DisplayPatch {
-        window_mode: Some(window_mode),
-        ..DisplayPatch::default()
-    };
     // Each step gives the window mode after it. The size and the mode stay after they are set.
     for (patch, expected) in [
-        (from_mode.clone(), WindowMode::Fullscreen),
-        (from_size, WindowMode::Windowed),
-        (window_mode(WindowMode::Fullscreen), WindowMode::Fullscreen),
-        (window_mode(WindowMode::Borderless), WindowMode::Borderless),
-        (from_mode, WindowMode::Fullscreen),
-        (window_mode(WindowMode::Windowed), WindowMode::Windowed),
+        (to_mode(mode), WindowMode::Fullscreen),
+        (to_size(size), WindowMode::Windowed),
+        (
+            to_window_mode(WindowMode::Fullscreen),
+            WindowMode::Fullscreen,
+        ),
+        (
+            to_window_mode(WindowMode::Borderless),
+            WindowMode::Borderless,
+        ),
+        (to_mode(mode), WindowMode::Fullscreen),
+        (to_window_mode(WindowMode::Windowed), WindowMode::Windowed),
     ] {
         let first = control.current().fullscreen_mode.is_none();
         apply(&mut control, patch);
@@ -303,23 +305,16 @@ fn a_mode_and_a_size_each_keep_the_value_of_the_other() {
 fn a_new_monitor_uses_its_current_mode_in_exclusive_fullscreen() {
     let mut control = DisplayControl::default();
     let mode = control.modes()[2];
-    let to = |index: usize| DisplayPatch {
-        monitor: Some(DisplayControl::default().monitors()[index].id.clone()),
-        ..DisplayPatch::default()
-    };
-    apply(
-        &mut control,
-        DisplayPatch {
-            mode: Some(mode),
-            ..DisplayPatch::default()
-        },
-    );
+    let other = control.monitors()[1].id.clone();
+    apply(&mut control, to_mode(mode));
 
-    control.apply(&to(1), Confirm::default()).unwrap();
+    control
+        .apply(&to_monitor(&other), Confirm::default())
+        .unwrap();
 
     assert!(matches!(control.change(), DisplayChange::Waiting { .. }));
     let values = control.current();
-    assert_eq!(values.monitor.as_deref(), Some("headless-2"));
+    assert_eq!(values.monitor.as_deref(), Some(other.as_str()));
     assert_eq!(values.settings.window_mode, WindowMode::Fullscreen);
     assert_eq!(values.fullscreen_mode, None);
 
@@ -333,18 +328,9 @@ fn a_window_that_moves_to_another_monitor_keeps_its_fullscreen_mode() {
     let mut control = DisplayControl::default();
     let mode = control.modes()[2];
     for patch in [
-        DisplayPatch {
-            mode: Some(mode),
-            ..DisplayPatch::default()
-        },
-        DisplayPatch {
-            window_mode: Some(WindowMode::Windowed),
-            ..DisplayPatch::default()
-        },
-        DisplayPatch {
-            monitor: Some("headless-2".to_owned()),
-            ..DisplayPatch::default()
-        },
+        to_mode(mode),
+        to_window_mode(WindowMode::Windowed),
+        to_monitor("headless-2"),
     ] {
         apply(&mut control, patch);
     }
@@ -383,13 +369,7 @@ fn a_target_with_no_exclusive_fullscreen_refuses_it_with_its_window_modes() {
         "the display cannot use the window mode fullscreen here. It has windowed, borderless"
     );
 
-    let error = refusal(
-        control,
-        DisplayPatch {
-            mode: Some(mode),
-            ..DisplayPatch::default()
-        },
-    );
+    let error = refusal(control, to_mode(mode));
     assert_eq!(error, "the display cannot change mode here");
 }
 
@@ -406,25 +386,16 @@ fn a_value_that_the_display_does_not_have_is_an_error_with_the_values_that_it_ha
     };
     for (patch, expected) in [
         (
-            DisplayPatch {
-                mode: Some(unknown_mode),
-                ..DisplayPatch::default()
-            },
+            to_mode(unknown_mode),
             "the display has no mode 800 x 600 at 60 Hz. The list of modes starts with \
              1920 x 1080 at 144 Hz, 1920 x 1080 at 60 Hz, 1280 x 720 at 60 Hz",
         ),
         (
-            DisplayPatch {
-                monitor: Some("DP-9".to_owned()),
-                ..DisplayPatch::default()
-            },
+            to_monitor("DP-9"),
             "the display has no monitor \"DP-9\". It has headless-1, headless-2",
         ),
         (
-            DisplayPatch {
-                size: Some(empty),
-                ..DisplayPatch::default()
-            },
+            to_size(empty),
             "a window size must have a width and a height of 1 pixel or more",
         ),
     ] {
@@ -483,46 +454,24 @@ fn a_window_host_refuses_each_value_that_its_target_does_not_support() {
     });
     assert!(control.modes().is_empty() && control.monitors().is_empty());
 
-    let none = DisplayPatch::default;
+    let one_pixel = WindowSize {
+        width: 1,
+        height: 1,
+    };
+    let vsync = DisplayPatch {
+        vsync: Some(true),
+        ..DisplayPatch::default()
+    };
+    let frame_limit = DisplayPatch {
+        frame_limit: Some(FrameLimit::NONE),
+        ..DisplayPatch::default()
+    };
     for (value, patch) in [
-        (
-            "mode",
-            DisplayPatch {
-                mode: Some(mode),
-                ..none()
-            },
-        ),
-        (
-            "size",
-            DisplayPatch {
-                size: Some(WindowSize {
-                    width: 1,
-                    height: 1,
-                }),
-                ..none()
-            },
-        ),
-        (
-            "monitor",
-            DisplayPatch {
-                monitor: Some("headless-1".to_owned()),
-                ..none()
-            },
-        ),
-        (
-            "vsync",
-            DisplayPatch {
-                vsync: Some(true),
-                ..none()
-            },
-        ),
-        (
-            "frame_limit",
-            DisplayPatch {
-                frame_limit: Some(FrameLimit::NONE),
-                ..none()
-            },
-        ),
+        ("mode", to_mode(mode)),
+        ("size", to_size(one_pixel)),
+        ("monitor", to_monitor("headless-1")),
+        ("vsync", vsync),
+        ("frame_limit", frame_limit),
     ] {
         assert_eq!(
             refusal(control.clone(), patch),
@@ -533,10 +482,7 @@ fn a_window_host_refuses_each_value_that_its_target_does_not_support() {
 
 #[test]
 fn a_confirm_takes_from_5_to_60_seconds() {
-    let patch = DisplayPatch {
-        window_mode: Some(WindowMode::Borderless),
-        ..DisplayPatch::default()
-    };
+    let patch = to_window_mode(WindowMode::Borderless);
     for seconds in [5.0, 60.0] {
         let mut control = DisplayControl::default();
         control.apply(&patch, Confirm::Within { seconds }).unwrap();
@@ -565,10 +511,7 @@ fn a_window_host_advances_its_timer_and_the_steps_of_the_game_do_not() {
     let mut app = game();
     let control = display(&mut app);
     control.use_window_host(DisplayControl::default().support().clone());
-    let patch = DisplayPatch {
-        window_mode: Some(WindowMode::Borderless),
-        ..DisplayPatch::default()
-    };
+    let patch = to_window_mode(WindowMode::Borderless);
     control.apply(&patch, Confirm::default()).unwrap();
 
     step(&mut app, 20);
