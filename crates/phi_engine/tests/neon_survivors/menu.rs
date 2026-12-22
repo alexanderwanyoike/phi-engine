@@ -36,6 +36,21 @@ fn bus(app: &App, name: &str) -> f32 {
     mixer.bus_volume(&BusName::new(name).unwrap()).unwrap()
 }
 
+/// The volume of the one music track, with no bus and no master volume.
+fn track(app: &App) -> f32 {
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    let music = BusName::new("music").unwrap();
+    let tracks: Vec<f32> = mixer
+        .sounds()
+        .filter(|sound| sound.bus == Some(&music))
+        .map(|sound| sound.volume)
+        .collect();
+    match tracks.as_slice() {
+        [volume] => *volume,
+        _ => panic!("not one music track: {tracks:?}"),
+    }
+}
+
 /// Sets the bus as a tool or the settings of the player do.
 fn set_bus(app: &mut App, name: &str, volume: f32) {
     let command = AudioCommand::SetBus(SetBusArgs {
@@ -114,21 +129,6 @@ fn the_sliders_show_a_bus_volume_that_a_tool_set_while_the_menu_was_closed() {
     assert_eq!(focused_slider(&app), ("Music".to_owned(), 50.0));
     tap_key(&mut app, KeyCode::Left);
     assert_near(bus(&app, "music"), 0.4, "music");
-}
-
-/// The volume of the one music track, with no bus and no master volume.
-fn track(app: &App) -> f32 {
-    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
-    let music = BusName::new("music").unwrap();
-    let tracks: Vec<f32> = mixer
-        .sounds()
-        .filter(|sound| sound.bus == Some(&music))
-        .map(|sound| sound.volume)
-        .collect();
-    match tracks.as_slice() {
-        [volume] => *volume,
-        _ => panic!("not one music track: {tracks:?}"),
-    }
 }
 
 #[test]
