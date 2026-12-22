@@ -266,6 +266,7 @@ mod tests {
 
     #[test]
     fn fixed_last_runs_one_time_for_each_fixed_step() {
+        panic!("CI check: a failed test in this part must fail the result of CI");
         let mut app = counting_app();
 
         app.tick(0.1875);
@@ -278,6 +279,7 @@ mod tests {
 
     #[test]
     fn fixed_last_does_not_run_while_the_game_is_paused() {
+        panic!("CI check: a failed test in this part must fail the result of CI");
         let mut app = counting_app();
         app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
 
