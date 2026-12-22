@@ -126,7 +126,7 @@ fn a_save_in_a_step_that_fails_keeps_the_changes_before_it() {
 
 /// An `await` and a timer run a script between two steps, where Rust gets no commands from it.
 #[test]
-fn a_call_between_two_steps_gives_an_error_and_saves_nothing() {
+fn a_call_between_two_steps_gives_an_error_and_changes_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = Game::new(folder.path())
         .script("SaveBetweenSteps", &json!({}))
@@ -137,12 +137,12 @@ fn a_call_between_two_steps_gives_an_error_and_saves_nothing() {
     app.tick(DT);
     finish(&mut app);
 
-    let errors = ["save()", "reset()"].map(|call| {
+    let errors = ["textScale", "save()", "reset()"].map(|call| {
         format!("Error: Use Settings.{call} during a game step, such as in onStart().")
     });
     assert_eq!(
         report(&app, "between"),
-        json!({ "errors": errors, "state": { "state": "none" } })
+        json!({ "errors": errors, "textScale": 1, "state": { "state": "none" } })
     );
     assert!(!folder.path().join("settings.toml").exists());
 }
