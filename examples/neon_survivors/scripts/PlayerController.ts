@@ -5,6 +5,7 @@ import { Input, Press } from 'phi-engine/input';
 import { Color, Vector2 } from 'phi-engine/math';
 import { Camera } from 'phi-engine/render';
 import { Component, Sprite2D } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { HIT_BURST, spawnHitBurst } from './hitBurst';
 import { Projectile } from './Projectile';
 
@@ -54,7 +55,7 @@ export class PlayerController extends Component {
   }
 
   override onStart(): void {
-    Assets.preload([HIT_BURST]);
+    Assets.preload([HIT_BURST, ...Object.values(EFFECT_SOUNDS)]);
     this.hp = this.maxHp;
     this.log('Neon Survivors PlayerController initialized');
   }
@@ -75,7 +76,7 @@ export class PlayerController extends Component {
       this.level += 1;
       this.hp = Math.min(this.maxHp, this.hp + 1);
       this.shake = 0.35;
-      Audio.play('assets/sounds/level_up.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.levelUp, { bus: 'effects' });
       spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_LIME, 10);
       this.log(`Level up! Level ${this.level} (Score: ${this.score})`);
     }
@@ -86,7 +87,7 @@ export class PlayerController extends Component {
     this.hp -= amount;
     this.invulnTimer = 1.0;
     this.shake = 0.45;
-    Audio.play('assets/sounds/hit.wav', { bus: 'effects' });
+    Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
     spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.DANGER_RED, 8);
     if (this.hp <= 0) {
       this.log(`Shield depleted at Level ${this.level} (Score: ${this.score}) — recharging!`);
@@ -108,7 +109,7 @@ export class PlayerController extends Component {
           ? move.normalized()
           : Vector2.fromAngle(this.transform2d.rotation);
       this.shake = Math.max(this.shake, 0.25);
-      Audio.play('assets/sounds/dash.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.dash, { bus: 'effects' });
       spawnHitBurst(this.scene, this.transform2d.x, this.transform2d.y, Color.NEON_CYAN, 6);
     }
 
@@ -186,7 +187,7 @@ export class PlayerController extends Component {
           },
         ],
       });
-      Audio.play('assets/sounds/shoot.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.shoot, { bus: 'effects' });
     }
 
     // Smooth camera follow + shake

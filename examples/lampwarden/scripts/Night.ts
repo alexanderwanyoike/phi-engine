@@ -1,5 +1,7 @@
+import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Component } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
 import { Lamp } from './Lamp';
@@ -57,6 +59,7 @@ export class Night extends Component {
   }
 
   override onStart(): void {
+    Assets.preload(Object.values(EFFECT_SOUNDS));
     playMusic(THEME);
     this.playState = findComponent(this.scene, PlayState);
     this.gates = findComponent(this.scene, GloomGates);
@@ -97,11 +100,11 @@ export class Night extends Component {
   private checkResult(): void {
     if (this.lantern.level === 0) {
       this.enter('lost');
-      Audio.play('assets/sounds/explosion.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.explosion, { bus: 'effects' });
     } else if (this.lamps.every((lamp) => lamp.isBurning)) {
       this.enter(this.currentNight === this.nights ? 'won' : 'dawn');
       this.gates.removeAll();
-      Audio.play('assets/sounds/level_up.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.levelUp, { bus: 'effects' });
     }
   }
 

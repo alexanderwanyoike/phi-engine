@@ -155,6 +155,13 @@ mod tests {
         let (buttons, axes) = south();
         input.set_gamepad_state(buttons, axes);
         input.evaluate_frame();
-        assert!(input.is_action_pressed("light"));
+        assert!(!input.is_action_pressed("light"), "a held button");
+
+        input.set_gamepad_state(HashSet::new(), HashMap::new());
+        input.evaluate_frame();
+        let (buttons, axes) = south();
+        input.set_gamepad_state(buttons, axes);
+        input.evaluate_frame();
+        assert!(input.is_action_pressed("light"), "a new press");
     }
 }

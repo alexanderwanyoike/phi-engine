@@ -1,6 +1,6 @@
 use super::*;
 
-fn game(name: &str) -> (PathBuf, PathBuf) {
+pub(super) fn game(name: &str) -> (PathBuf, PathBuf) {
     let folder = work_folder(name);
     let project = folder.join("game");
     copy_project_with_sdk("web_two_scenes", &project);
@@ -21,52 +21,6 @@ fn game(name: &str) -> (PathBuf, PathBuf) {
     fs::write(assets.join("tone.wesl"), "import phi::screen::ScreenInput; fn screen(s: ScreenInput) -> vec4<f32> { return s.color; }").unwrap();
     write_names(&project);
     (project, folder.join("out"))
-}
-
-#[test]
-fn the_web_build_composes_every_use_and_lists_the_wgsl_files() {
-    let (project, out) = game("composed");
-    let output = build_web(&project, &out);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let index: Value = serde_json::from_slice(&fs::read(out.join("files.json")).unwrap()).unwrap();
-    let entries = index["files"].as_array().unwrap();
-    for level in ["full", "standard"] {
-        let index = out.join(format!("game/composed/assets/sub/game.wesl.{level}.json"));
-        let symbols: Value = serde_json::from_slice(&fs::read(index).unwrap()).unwrap();
-        for variant in symbols.as_object().unwrap().values() {
-            assert!(variant.get("material_layout").is_none());
-            assert!(variant.get("frame_inputs").is_none());
-            assert!(variant.get("active_textures").is_none());
-        }
-        let check = |file: &str, usage: &str, entry: &str| {
-            let path = format!("game/composed/assets/sub/{file}.wesl.{usage}.{level}.wgsl");
-            let source =
-                fs::read_to_string(out.join(&path)).unwrap_or_else(|e| panic!("{path}: {e}"));
-            assert!(
-                source.contains(entry) && !source.contains("import phi::"),
-                "{path}"
-            );
-            assert!(
-                entries
-                    .iter()
-                    .any(|v| v["path"] == path && v["size"] == source.len()),
-                "{path}"
-            );
-        };
-        check("tone", "screen", "fs_screen");
-        for suffix in ["", "-skinned"] {
-            for usage in ["forward", "pass", "shadow"] {
-                check("game", &format!("{usage}{suffix}"), "@vertex");
-            }
-            if level == "full" {
-                check("game", &format!("ao{suffix}"), "fs_ao_prepass");
-            }
-        }
-    }
 }
 
 #[test]
@@ -121,7 +75,7 @@ fn shadow_draws_must_use_the_forward_bindings() {
     );
 }
 
-fn add_sky(project: &Path, shader: &str) {
+pub(super) fn add_sky(project: &Path, shader: &str) {
     fs::write(
         project.join("assets/sub/sky.mat"),
         r#"{"kind":"sky","shader":"assets/sub/sky.wesl"}"#,
@@ -129,41 +83,6 @@ fn add_sky(project: &Path, shader: &str) {
     .unwrap();
     fs::write(project.join("assets/sub/sky.wesl"), shader).unwrap();
     write_names(project);
-}
-
-#[test]
-fn a_sky_material_gets_the_sky_variant_for_full_and_standard() {
-    let (project, out) = game("sky_variant");
-    add_sky(
-        &project,
-        "import phi::sky::SkyInput; fn sky(input: SkyInput) -> vec3<f32> { return input.ray; }",
-    );
-    let output = build_web(&project, &out);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let index: Value = serde_json::from_slice(&fs::read(out.join("files.json")).unwrap()).unwrap();
-    let entries = index["files"].as_array().unwrap();
-    for level in ["full", "standard"] {
-        let index = out.join(format!("game/composed/assets/sub/sky.wesl.{level}.json"));
-        let symbols: Value = serde_json::from_slice(&fs::read(&index).unwrap()).unwrap();
-        let usages: Vec<&String> = symbols.as_object().unwrap().keys().collect();
-        assert_eq!(usages, ["sky"], "{}", index.display());
-        let path = format!("game/composed/assets/sub/sky.wesl.sky.{level}.wgsl");
-        let source = fs::read_to_string(out.join(&path)).unwrap_or_else(|e| panic!("{path}: {e}"));
-        assert!(
-            source.contains("fs_sky") && !source.contains("import phi::"),
-            "{path}"
-        );
-        assert!(
-            entries
-                .iter()
-                .any(|v| v["path"] == path && v["size"] == source.len()),
-            "{path}"
-        );
-    }
 }
 
 #[test]

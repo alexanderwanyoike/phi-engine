@@ -101,7 +101,7 @@ yarn playwright install chromium
 yarn test:web
 ```
 
-If the change affects `phi build --web`, also check `phi` with the `prebuilt-web-engine` feature, as CI does. The tests use small fixture engine files. Remove them after the tests, so that a later build with the feature does not put them in `phi`:
+If the change affects `phi build --web`, also check `phi` with the `prebuilt-web-engine` feature, as CI does. The tests use small fixture engine files. Remove them after the tests, so that a later build with the feature does not put them in `phi`. Some tests of the web build, in `crates/phi_cli/tests/build_web/project_side.rs`, read only the files that `phi` makes from the project, so they run only with this feature. These commands also run them without `wasm-opt` and `wasm-bindgen`, because the feature needs only Bun:
 
 ```bash
 mkdir -p crates/phi_cli/web-engine
