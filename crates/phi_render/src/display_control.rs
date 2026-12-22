@@ -254,7 +254,7 @@ impl DisplayControl {
     }
 
     /// Uses borderless fullscreen in place of a saved video mode that can end the game. The kept
-    /// values stay, and a revert goes back to borderless until the player keeps fullscreen again.
+    /// values stay, and a revert goes back to borderless.
     pub fn block_saved_fullscreen(&mut self) {
         self.blocks_fullscreen = true;
         self.current = self.usable_kept();
@@ -262,7 +262,9 @@ impl DisplayControl {
 
     /// Ends the block of `block_saved_fullscreen`. The host calls it when the player kept an
     /// exclusive mode and the monitor has this mode.
-    pub fn allow_saved_fullscreen(&mut self) {}
+    pub fn allow_saved_fullscreen(&mut self) {
+        self.blocks_fullscreen = false;
+    }
 
     /// Makes the headless display refuse a mode, as a driver can. It changes nothing for a
     /// window host.
@@ -357,7 +359,6 @@ impl DisplayControl {
 
     fn keep(&mut self) {
         self.older = Some(std::mem::replace(&mut self.kept, self.wanted.clone()));
-        self.blocks_fullscreen &= self.kept.settings.window_mode != WindowMode::Fullscreen;
         self.time_left = None;
         self.result = DisplayChange::Kept;
     }

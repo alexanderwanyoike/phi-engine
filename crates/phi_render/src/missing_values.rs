@@ -28,11 +28,11 @@ impl MissingValues {
         if let Some(monitor) = &self.monitor {
             tracing::warn!(
                 monitor,
-                "The saved monitor is not there, so the window stays on its monitor"
+                "The display cannot use the saved monitor now, so the system selects the monitor"
             );
         }
         if let Some(mode) = self.mode {
-            tracing::warn!(%mode, "The saved video mode is not there, so fullscreen uses the current mode");
+            tracing::warn!(%mode, "The display cannot use the saved video mode now, so fullscreen uses the current mode");
         }
     }
 
