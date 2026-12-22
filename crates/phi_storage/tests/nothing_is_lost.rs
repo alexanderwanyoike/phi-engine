@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use phi_storage::{LoadedSave, SlotId, Storage, WriteState};
 
@@ -156,6 +157,7 @@ fn a_save_does_not_replace_a_backup_that_the_system_does_not_let_phi_read() {
 /// Saves data of version 2 in the slot `progress/main`.
 fn save(storage: &mut Storage, json: &str) {
     storage.write(main_slot(), data(2, json)).unwrap();
+    storage.finish();
 }
 
 #[test]
@@ -289,5 +291,43 @@ fn a_save_in_a_read_only_folder_fails_and_the_new_data_stays_in_memory() {
 
     // The game can save again.
     save(&mut storage, "[3]");
+    assert_eq!(write_state(&storage), WriteState::Saved);
+}
+
+#[test]
+fn a_store_shows_the_state_of_a_save_and_keeps_only_the_newest_of_many() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut storage = open(folder.path(), GAME);
+    for number in 0..100 {
+        let json = format!("[{number}]");
+        storage.write(main_slot(), data(2, &json)).unwrap();
+        assert_eq!(write_state(&storage), WriteState::Saving);
+        assert_eq!(loaded(&storage), format!("2 {json}"));
+    }
+    storage
+        .write(slot("score", "main"), data(1, "[7]"))
+        .unwrap();
+
+    storage.finish();
+
+    assert_eq!(write_state(&storage), WriteState::Saved);
+    let storage = open(folder.path(), GAME);
+    assert_eq!(loaded(&storage), "2 [99]");
+    assert_eq!(storage.slots().count(), 2);
+}
+
+#[test]
+fn poll_gives_the_result_of_a_save_with_no_wait() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut storage = open(folder.path(), GAME);
+    storage.write(main_slot(), data(2, "[1]")).unwrap();
+
+    let start = Instant::now();
+    while write_state(&storage) == WriteState::Saving {
+        assert!(start.elapsed() < Duration::from_secs(60), "no result");
+        storage.poll();
+        std::thread::yield_now();
+    }
+
     assert_eq!(write_state(&storage), WriteState::Saved);
 }

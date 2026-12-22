@@ -2,6 +2,7 @@
 //! reads or changes the real saves of the user.
 
 use std::fs;
+use std::path::Path;
 
 use phi_storage::{SaveData, SlotId, Storage, StorageTarget, StoredCopy};
 
@@ -17,15 +18,20 @@ fn saved(storage: &Storage, id: &SlotId) -> Option<(u32, String)> {
     }
 }
 
+/// A game that saves one slot and closes.
+fn save(folder: &Path, game: &str, id: &SlotId, data: SaveData) {
+    let mut storage = open(folder, game);
+    storage.write(id.clone(), data).unwrap();
+    storage.finish();
+}
+
 #[test]
 fn a_save_loads_again_from_a_new_store_on_the_same_folder() {
     let folder = tempfile::tempdir().unwrap();
     let main = slot("progress", "main");
     let json = r#"{ "highestLevel": 4, "bestSeconds": [81.2, 95.0] }"#;
 
-    open(folder.path(), GAME)
-        .write(main.clone(), data(2, json))
-        .unwrap();
+    save(folder.path(), GAME, &main, data(2, json));
 
     let storage = open(folder.path(), GAME);
     assert_eq!(saved(&storage, &main), Some((2, json.to_owned())));
@@ -39,6 +45,7 @@ fn refusal(id: &SlotId, refused: SaveData) -> String {
     storage
         .write(id.clone(), data(2, r#"{"level":4}"#))
         .unwrap();
+    storage.finish();
 
     let error = storage
         .write(id.clone(), refused)
@@ -79,9 +86,7 @@ fn a_slot_has_at_most_1_mebibyte_of_json() {
     let of_size = |size: usize| data(2, &format!("\"{}\"", "a".repeat(size - 2)));
     let folder = tempfile::tempdir().unwrap();
 
-    open(folder.path(), GAME)
-        .write(main.clone(), of_size(1_048_576))
-        .unwrap();
+    save(folder.path(), GAME, &main, of_size(1_048_576));
     let storage = open(folder.path(), GAME);
     let (_, text) = saved(&storage, &main).expect("the largest save");
     assert_eq!(text.len(), 1_048_576);
@@ -109,9 +114,7 @@ fn each_accepted_value_has_the_same_text_after_a_new_start() {
         "{ \"b\": 1,\n\t\"a\": [ 2 ] }",
         &deep,
     ] {
-        open(folder.path(), GAME)
-            .write(main.clone(), data(1, json))
-            .unwrap();
+        save(folder.path(), GAME, &main, data(1, json));
         let storage = open(folder.path(), GAME);
         assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
     }
@@ -275,6 +278,7 @@ fn files_with_names_that_differ_only_in_case_each_stay_a_slot() {
         let json = number.to_string();
         storage.write(id.clone(), data(1, &json)).unwrap();
     }
+    storage.finish();
     let mut storage = open(folder.path(), GAME);
     for (number, id) in ids.iter().enumerate() {
         assert_eq!(saved(&storage, id), Some((1, number.to_string())));
@@ -288,9 +292,7 @@ fn two_games_with_the_same_slot_names_do_not_share_data() {
     let folder = tempfile::tempdir().unwrap();
     let main = slot("progress", "main");
     for (game, json) in [(GAME, "1"), ("Lampwarden", "2")] {
-        open(folder.path(), game)
-            .write(main.clone(), data(1, json))
-            .unwrap();
+        save(folder.path(), game, &main, data(1, json));
     }
 
     for (game, json) in [(GAME, "1"), ("Lampwarden", "2")] {
