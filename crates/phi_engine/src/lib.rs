@@ -15,6 +15,8 @@ mod desktop_display;
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(not(target_arch = "wasm32"))]
+mod display_clock;
 #[cfg(target_arch = "wasm32")]
 mod fetch_reader;
 mod focus_pause;
