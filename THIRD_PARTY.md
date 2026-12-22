@@ -146,3 +146,4 @@ These files are part of the tests and the examples. CC0 needs no credit, but Phi
 | File | Title and author | License | Source |
 | --- | --- | --- | --- |
 | `tests/web/fixtures/music/assets/sounds/cool-adventure.ogg` | Cool Adventure, by MintoDog | CC0 1.0 | [OpenGameArt](https://opengameart.org/content/cool-adventure) |
+| `examples/lampwarden/assets/music/cool-adventure.ogg` | Cool Adventure, by MintoDog. `cool-adventure-LICENSE.txt` is next to the file. | CC0 1.0 | [OpenGameArt](https://opengameart.org/content/cool-adventure) |

@@ -4,6 +4,7 @@ import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
 import { Lamp } from './Lamp';
 import { Lantern } from './Lantern';
+import { playMusic, THEME } from './music';
 import { PlayState } from './PlayState';
 import { Warden } from './Warden';
 
@@ -56,6 +57,7 @@ export class Night extends Component {
   }
 
   override onStart(): void {
+    playMusic(THEME);
     this.playState = findComponent(this.scene, PlayState);
     this.gates = findComponent(this.scene, GloomGates);
     this.warden = findComponent(this.scene, Warden);
