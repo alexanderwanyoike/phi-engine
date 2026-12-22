@@ -235,6 +235,21 @@ fn a_save_after_a_step_that_throws_keeps_the_newest_save_with_a_bad_name() {
 }
 
 #[test]
+fn a_backup_that_a_step_refused_stays_after_two_saves() {
+    let backup = save(1, BEFORE);
+    let player = Player::with_files(&[("main.bak.json", &backup)]);
+
+    for state in ["recovered", "loaded"] {
+        let app = player.start(&json!({ "faulty": 2, "save": true }));
+        assert_eq!(report(&app, "journey")["state"]["state"], state);
+    }
+
+    let files = player.files();
+    assert_eq!(files[0], ("main.bad.json".to_owned(), backup));
+    assert_eq!(files.len(), 3);
+}
+
+#[test]
 fn a_script_error_after_a_step_that_throws_keeps_the_same_files() {
     let newest = save(1, NEWEST);
     let backup = save(3, BEFORE);
