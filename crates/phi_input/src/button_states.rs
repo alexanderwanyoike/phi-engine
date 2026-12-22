@@ -63,6 +63,7 @@ impl<T: Clone + Eq + Hash> ButtonStates<T> {
             .down
             .iter()
             .chain(self.waiting.keys())
+            .chain(&self.ignored)
             .chain(pressed)
             .cloned()
             .collect();
@@ -78,6 +79,11 @@ impl<T: Clone + Eq + Hash> ButtonStates<T> {
             Some(&pressed) => pressed,
             None => self.down.contains(button),
         }
+    }
+
+    /// Tells if the button changes when the player holds it now.
+    pub(crate) fn is_new_press(&self, button: &T) -> bool {
+        !self.latest(button) && !self.ignored.contains(button)
     }
 
     /// Bit n marks a press that appears after n + 1 frame ends.
