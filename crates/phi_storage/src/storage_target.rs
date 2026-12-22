@@ -8,4 +8,7 @@ pub enum StorageTarget {
     Memory,
     /// The folders of the user. Each game has a folder of its own in them.
     Folders { data: PathBuf },
+    /// `localStorage` of the page. Each key has the name of the game.
+    #[cfg(target_arch = "wasm32")]
+    Browser,
 }

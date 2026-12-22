@@ -15,7 +15,7 @@ impl TestStorage {
     #[wasm_bindgen(constructor)]
     pub fn new(game: &str) -> Self {
         Self {
-            storage: Storage::open(StorageTarget::default(), game),
+            storage: Storage::open(StorageTarget::Browser, game),
         }
     }
 

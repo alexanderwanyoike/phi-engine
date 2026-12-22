@@ -1,7 +1,8 @@
-//! The files of the player: the save slots of one game, in memory or in files.
+//! The files of the player: the save slots of one game, in memory, in files or in
+//! the storage of a page.
 
 mod back_end;
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 mod browser_saves;
 mod device_name;
 mod envelope;
@@ -9,16 +10,18 @@ mod envelope;
 mod fake_page;
 mod folder_sync;
 mod game_folder;
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 mod key_store;
 mod loaded_save;
 mod locked_file_retry;
 mod old_save;
+#[cfg(target_arch = "wasm32")]
+mod page_store;
 mod safe_write;
 mod save_data;
 mod save_folder;
 mod save_folders;
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 mod save_keys;
 mod save_name;
 mod save_name_error;

@@ -3079,6 +3079,8 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 use std::io::ErrorKind;
 
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 use crate::browser_saves::BrowserSaves;
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
+#[cfg(target_arch = "wasm32")]
+use crate::page_store::PageStore;
 use crate::save_folder::SaveFolder;
 use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
@@ -14,7 +16,7 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::write_end::WriteEnd;
-#[cfg(test)]
+#[cfg(any(target_arch = "wasm32", test))]
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
@@ -24,10 +26,10 @@ use crate::writer::Writer;
 #[derive(Debug)]
 pub(crate) enum BackEnd {
     Memory,
-    #[cfg(test)]
+    #[cfg(any(target_arch = "wasm32", test))]
     Browser(BrowserSaves),
     /// The browser does not let the page use its storage. The saves are only in memory.
-    #[cfg(test)]
+    #[cfg(any(target_arch = "wasm32", test))]
     Blocked {
         reason: ErrorKind,
     },
@@ -45,6 +47,8 @@ impl BackEnd {
     ) -> (Self, BTreeMap<SlotId, SaveSlot>, SaveFolders) {
         match target {
             StorageTarget::Memory => (Self::Memory, BTreeMap::new(), SaveFolders::default()),
+            #[cfg(target_arch = "wasm32")]
+            StorageTarget::Browser => Self::open_browser(Box::new(PageStore), game),
             StorageTarget::Folders { data } => {
                 let folder = SaveFolder::new(&data, game);
                 let (slots, folders) = folder.read_slots();
@@ -54,7 +58,7 @@ impl BackEnd {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn open_browser(
         store: Box<dyn KeyStore>,
         game: &str,
@@ -77,7 +81,7 @@ impl BackEnd {
     pub(crate) fn load_missing(&self) -> LoadedSave<'static> {
         match self {
             // The player can have a save that nobody saw.
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Blocked { reason } => LoadedSave::Failed { reason: *reason },
             _ => LoadedSave::New,
         }
@@ -86,13 +90,13 @@ impl BackEnd {
     pub(crate) fn write(&mut self, job: WriteJob) -> WriteState {
         match self {
             Self::Memory => WriteState::Saved,
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Blocked { reason } => {
                 let id = job.id.clone();
                 let reason = *reason;
                 WriteEnd::failed(job.id, WriteError::Blocked { id, reason }, None).state
             }
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Browser(saves) => match saves.write(&job) {
                 Ok(()) => WriteState::Saved,
                 Err(error) => WriteEnd::failed(job.id, error, None).state,
@@ -104,9 +108,9 @@ impl BackEnd {
     pub(crate) fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         match self {
             Self::Memory => Ok(()),
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Browser(saves) => saves.delete(id),
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Blocked { reason } => Err(StorageError::Delete {
                 id: id.clone(),
                 reason: *reason,
@@ -129,7 +133,7 @@ impl BackEnd {
     pub(crate) fn poll(&mut self) -> Vec<WriteEnd> {
         match self {
             Self::Memory => Vec::new(),
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Browser(_) | Self::Blocked { .. } => Vec::new(),
             Self::Files { writer, .. } => writer.poll(),
         }
@@ -138,7 +142,7 @@ impl BackEnd {
     pub(crate) fn finish(&mut self) -> Vec<WriteEnd> {
         match self {
             Self::Memory => Vec::new(),
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Browser(_) | Self::Blocked { .. } => Vec::new(),
             Self::Files { writer, .. } => writer.finish(),
         }
@@ -147,7 +151,7 @@ impl BackEnd {
     pub(crate) fn stop_slot(&mut self, id: &SlotId) -> (Vec<WriteEnd>, Option<WriteJob>) {
         match self {
             Self::Memory => (Vec::new(), None),
-            #[cfg(test)]
+            #[cfg(any(target_arch = "wasm32", test))]
             Self::Browser(_) | Self::Blocked { .. } => (Vec::new(), None),
             Self::Files { writer, .. } => writer.stop_slot(id),
         }
