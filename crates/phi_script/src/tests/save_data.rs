@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use phi_core::World;
 use phi_storage::{Storage, StorageTarget};
@@ -20,12 +20,16 @@ struct Game {
 
 impl Game {
     fn start(backup: &str) -> Self {
+        Self::start_with(|file| std::fs::write(file, backup).unwrap())
+    }
+
+    fn start_with(make_backup: impl FnOnce(&Path)) -> Self {
         let user_folder = tempfile::tempdir().unwrap();
         let data = user_folder.path().to_owned();
         let slot: PathBuf = data.join("phi/games/Game/saves/progress");
         std::fs::create_dir_all(&slot).unwrap();
         std::fs::write(slot.join("main.json"), MAIN).unwrap();
-        std::fs::write(slot.join("main.bak.json"), backup).unwrap();
+        make_backup(&slot.join("main.bak.json"));
         let mut world = World::new();
         world.insert_resource(Storage::open(StorageTarget::Folders { data }, "Game"));
         Self {
@@ -77,7 +81,7 @@ fn only_the_first_data_of_the_scripts_has_the_backup() {
 }
 
 #[test]
-fn the_backup_of_a_save_has_the_reason_why_phi_cannot_use_it() {
+fn the_first_data_has_no_backup_that_is_damaged_and_tells_if_it_is_newer() {
     let newer = r#"{ "phi_save": 2, "version": 1, "data": {} }"#;
     for (backup, expected) in [
         (newer, Some(json!({ "state": { "state": "newer" } }))),
@@ -86,6 +90,19 @@ fn the_backup_of_a_save_has_the_reason_why_phi_cannot_use_it() {
         let mut game = Game::start(backup);
         assert_eq!(game.next_slot().get("backup"), expected.as_ref());
     }
+}
+
+#[test]
+fn a_backup_that_phi_cannot_read_has_its_file_in_the_reason() {
+    let mut game = Game::start_with(|file| std::fs::create_dir(file).unwrap());
+
+    let first = game.next_slot()["backup"]["state"].clone();
+    assert_eq!(first["state"], json!("failed"));
+    let reason = first["reason"].as_str().unwrap();
+    assert!(reason.contains("main.bak.json"), "{reason}");
+
+    game.mark();
+    assert_eq!(game.next_slot()["state"], first);
 }
 
 #[test]
