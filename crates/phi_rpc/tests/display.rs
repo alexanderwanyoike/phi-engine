@@ -271,6 +271,37 @@ fn an_agent_can_change_the_time_of_the_wait() {
 }
 
 #[test]
+fn keep_and_a_time_need_a_value_that_waits() {
+    for (name, value) in [("keep", json!(true)), ("confirm_seconds", json!(60))] {
+        for vsync in [None, Some(false)] {
+            let mut params = json!({ name: value });
+            if let Some(vsync) = vsync {
+                params["vsync"] = json!(vsync);
+            }
+            let mut game = Game::new();
+            game.call("render.set_display", json!({ "window_mode": "borderless" }));
+
+            let error = game
+                .rpc
+                .dispatch(&mut game.app, "render.set_display", params)
+                .expect_err("the call must give an error");
+
+            assert_eq!(
+                error,
+                format!(
+                    "{name} needs a window_mode, mode, size or monitor. Call \
+                     render.confirm_display (in MCP render_confirm_display) to keep the change \
+                     that waits"
+                )
+            );
+            let state = game.call("render.display", json!({}));
+            assert_eq!(state["change"], "waiting", "{state}");
+            assert_eq!(state["current"]["vsync"], true, "{state}");
+        }
+    }
+}
+
+#[test]
 fn an_agent_confirms_or_reverts_a_change() {
     for (method, change, window_mode) in [
         (
