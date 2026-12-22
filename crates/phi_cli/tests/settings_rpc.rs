@@ -38,8 +38,8 @@ fn a_bad_settings_argument_gives_the_reason_before_a_connection() {
         ),
         (vec!["settings-set", "--text-scale"], invalid),
         (vec!["settings-set", "--text-scale="], "needs a value"),
-        (vec!["settings-set", "--text-size", "2"], "--text-scale"),
-        (vec!["settings-save", "--text-scale", "2"], "--text-scale"),
+        (vec!["settings-set", "--text-size", "2"], "unknown flag"),
+        (vec!["settings-save", "--text-scale", "2"], "unknown flag"),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .arg("rpc")
