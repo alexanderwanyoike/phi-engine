@@ -7,10 +7,11 @@ use phi_core::{App, Stage, World};
 use phi_engine::asset::AssetServer;
 use phi_input::InputState;
 
-use crate::{run_for, start_after_loads};
+use crate::{run_for, start_after_loads, FRAME};
 
 const MUSIC: &str = "assets/music/urban-shop.ogg";
 const SHOT: &str = "assets/sounds/shoot.wav";
+const DASH: &str = "assets/sounds/dash.wav";
 
 /// A sound in the mixer: its file, its bus and whether it loops.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -46,31 +47,40 @@ fn record_played(world: &mut World) {
     world.resource_or_default::<Played>().0.extend(sounds);
 }
 
-/// Shoots for `seconds` of game time, and gives the sounds that played.
-fn shoot_for(app: &mut App, seconds: f32) -> BTreeSet<MixedSound> {
+/// Dashes one time and shoots for `seconds` of game time, and gives the sounds that played.
+fn dash_and_shoot_for(app: &mut App, seconds: f32) -> BTreeSet<MixedSound> {
     app.add_system(Stage::Update, record_played);
-    app.world
-        .get_resource_mut::<InputState>()
-        .unwrap()
-        .set_synthetic_action("shoot", true);
+    let input = app.world.get_resource_mut::<InputState>().unwrap();
+    input.set_synthetic_action("dash", true);
+    input.set_synthetic_action("shoot", true);
+    run_for(app, FRAME);
+    let input = app.world.get_resource_mut::<InputState>().unwrap();
+    input.set_synthetic_action("dash", false);
     run_for(app, seconds);
     app.world.resource_or_default::<Played>().0.clone()
 }
 
 #[test]
-fn a_shot_plays_on_the_effects_bus_and_the_music_loop_plays_on_the_music_bus() {
+fn a_shot_and_a_dash_play_on_the_effects_bus_and_the_music_loop_plays_on_the_music_bus() {
     let mut app = start_after_loads();
-    let played = shoot_for(&mut app, 1.0);
+    let played = dash_and_shoot_for(&mut app, 1.0);
 
     let shot = MixedSound {
         path: SHOT.to_owned(),
         bus: Some("effects".to_owned()),
         looped: false,
     };
-    assert!(
-        played.contains(&shot),
-        "no shot on the effects bus: {played:?}"
-    );
+    let dash = MixedSound {
+        path: DASH.to_owned(),
+        ..shot.clone()
+    };
+    for effect in [&shot, &dash] {
+        assert!(
+            played.contains(effect),
+            "no {} on the effects bus: {played:?}",
+            effect.path
+        );
+    }
     let not_on_effects: Vec<_> = played
         .iter()
         .filter(|sound| sound.path != MUSIC && sound.bus.as_deref() != Some("effects"))
