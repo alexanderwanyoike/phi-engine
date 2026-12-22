@@ -119,8 +119,8 @@ impl AudioMixer {
     }
 
     /// `play`, `set_bus_volume` and `set_bus_muted` need a bus that this check accepts. They do not
-    /// check it again.
-    pub(crate) fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
+    /// check it again. A tool can also check a bus before it does slow work, such as a file load.
+    pub fn check_bus(&self, bus: &BusName) -> Result<(), AudioError> {
         if self.buses.contains_key(bus) {
             return Ok(());
         }
