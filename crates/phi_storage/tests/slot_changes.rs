@@ -3,7 +3,11 @@
 use phi_storage::{SlotId, Storage, WriteState};
 
 mod support;
-use support::{data, open, slot, GAME};
+use support::{data, slot, GAME};
+
+#[path = "support/user_folder.rs"]
+mod user_folder;
+use user_folder::open;
 
 fn names(storage: &Storage, revision: u64) -> Vec<String> {
     let changed = storage.changed_since(revision);

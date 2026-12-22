@@ -7,7 +7,15 @@ use std::path::Path;
 use phi_storage::{SaveData, SlotId, Storage, StorageTarget, StoredCopy};
 
 mod support;
-use support::{data, main_file, open, slot, GAME};
+use support::{data, slot, GAME};
+
+#[path = "support/main_file.rs"]
+mod main_file;
+use main_file::main_file;
+
+#[path = "support/user_folder.rs"]
+mod user_folder;
+use user_folder::open;
 
 /// The version and the JSON text of a slot, if its main copy is good.
 fn saved(storage: &Storage, id: &SlotId) -> Option<(u32, String)> {
