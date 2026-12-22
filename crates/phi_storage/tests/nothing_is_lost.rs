@@ -331,3 +331,56 @@ fn poll_gives_the_result_of_a_save_with_no_wait() {
 
     assert_eq!(write_state(&storage), WriteState::Saved);
 }
+
+#[test]
+fn a_file_that_the_store_never_read_stays() {
+    // For example, a different copy of the game made it, or its drive was not connected.
+    let other = save_text(2, "[9]");
+    for file in ["main.json", "main.bak.json"] {
+        for text in [&*other, DAMAGED] {
+            let folder = folder_with(&[]);
+            let mut storage = open(folder.path(), GAME);
+            fs::write(beside(folder.path(), file), text).unwrap();
+            let before = files(folder.path());
+
+            // The new data is in memory after the first save, but the file is still unknown.
+            for json in ["[1]", "[2]"] {
+                save(&mut storage, json);
+                let reason = "cannot save saves/progress/main.json: a file is there that this \
+                              game did not read at its start. Start the game again to use it"
+                    .to_owned();
+                assert_eq!(write_state(&storage), WriteState::Failed { reason });
+                assert_eq!(loaded(&storage), format!("2 {json}"));
+            }
+            let error = storage
+                .delete(&main_slot())
+                .expect_err("the store deleted it");
+            assert_eq!(
+                error.to_string(),
+                "cannot delete saves/progress/main.json: a file is there that this game did not \
+                 read at its start. Start the game again to use it"
+            );
+
+            assert_eq!(files(folder.path()), before);
+        }
+    }
+}
+
+#[test]
+fn a_slot_is_free_again_after_a_delete() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut storage = open(folder.path(), GAME);
+    for json in ["[1]", "[2]"] {
+        save(&mut storage, json);
+        save(&mut storage, json);
+        assert_eq!(write_state(&storage), WriteState::Saved);
+        storage.delete(&main_slot()).unwrap();
+        assert!(files(folder.path()).is_empty());
+    }
+    fs::write(main_file(folder.path()), save_text(1, "[9]")).unwrap();
+
+    save(&mut storage, "[3]");
+
+    assert!(matches!(write_state(&storage), WriteState::Failed { .. }));
+    assert_eq!(loaded(&open(folder.path(), GAME)), "1 [9]");
+}
