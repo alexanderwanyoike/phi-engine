@@ -52,3 +52,23 @@ impl WindowStart {
         attributes.with_position(middle(monitor.position(), monitor.size(), size))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use phi_render::{DisplayControl, DisplayValues};
+
+    use super::WindowStart;
+
+    #[test]
+    fn the_window_opens_on_the_saved_monitor_before_the_display_control_has_the_real_list() {
+        let monitor = Some("DP-2".to_owned());
+        let display = DisplayControl::new(DisplayValues {
+            monitor: monitor.clone(),
+            ..DisplayValues::default()
+        });
+
+        let start = WindowStart::of(&display);
+
+        assert_eq!(start.monitor, monitor);
+    }
+}
