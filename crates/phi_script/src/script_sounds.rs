@@ -71,10 +71,7 @@ impl ScriptSounds {
             .sounds
             .iter_mut()
             .map(|(&id, sound)| {
-                let volume = sound.id.and_then(|id| mixer?.sound_volume(id));
-                if let Some(volume) = volume {
-                    sound.volume = volume;
-                }
+                let volume = sound.keep_volume(mixer);
                 let state = sound.id.and_then(|id| mixer?.sound_state(id));
                 WireSound {
                     id,
