@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::thread::sleep;
+use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -62,8 +62,11 @@ impl Window {
         fs::write(&scene_file, scene.to_string()).expect("the changed scene");
 
         let (screen, display) = start_screen(screen);
+        let output = fs::File::create(user_folder.join("game.log")).expect("the output file");
         let mut game = Command::new(env!("CARGO_BIN_EXE_phi"));
         game.arg("run").arg(&project).args(options);
+        game.stdout(output.try_clone().expect("the output file"));
+        game.stderr(output);
         let game = start(&mut game, &display, &user_folder);
         Self {
             display,
@@ -109,9 +112,15 @@ impl Window {
             .collect()
     }
 
-    fn wait_for_saves(&self) {
+    fn wait_for_saves(&mut self) {
         let start = Instant::now();
-        while self.saved_frames().contains(&None) {
+        loop {
+            // A game can save and then end between the two checks.
+            let ended = self.has_ended();
+            if !self.saved_frames().contains(&None) {
+                return;
+            }
+            assert!(!ended, "the game ended before it saved");
             assert!(start.elapsed() < TIME_LIMIT, "the game saved nothing");
             sleep(Duration::from_millis(50));
         }
@@ -139,6 +148,15 @@ impl Window {
         let last = frames[0].expect("the first slot has a save");
         assert_eq!(frames, [Some(last); SLOTS.len()], "a slot has an old save");
         last
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            let output = fs::read_to_string(self.user_folder.join("game.log")).unwrap_or_default();
+            eprintln!("The output of the game:\n{output}");
+        }
     }
 }
 
@@ -249,10 +267,15 @@ fn a_graphics_failure_keeps_the_last_save() {
     // The software renderer cannot draw to a screen with 16 bits for each pixel.
     let mut window = Window::open_on("640x480x16", "exit_graphics", 0, &["--rpc"]);
     window.wait_for_saves();
+    let before = window.saved_frames()[0].expect("a save");
 
+    // On this screen the game takes no frames of its own. The saves of the 50 frames of the step
+    // keep the writes busy, so the last save of each slot waits. Only a frame or
+    // `finish_last_saves` starts a save that waits, and no frame comes before the failure.
+    window.rpc(&["step", "50"]);
     window.rpc(&["render-level", "basic"]);
 
     let end = window.wait_for_end();
     assert!(!end.success(), "the game reports the failure");
-    window.last_frame();
+    assert!(window.last_frame() >= before + 50);
 }
