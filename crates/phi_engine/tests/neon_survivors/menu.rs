@@ -119,3 +119,71 @@ fn the_sliders_show_a_bus_volume_that_a_tool_set_while_the_menu_was_closed() {
     tap_key(&mut app, KeyCode::Left);
     assert_near(bus(&app, "music"), 0.4, "music");
 }
+
+/// The volume of the music track while the pause menu is open.
+const PAUSED_MUSIC: f32 = 0.3;
+/// The time of the fades of the pause menu.
+const PAUSE_FADE: f32 = 0.4;
+/// The fade-in of the music is 2 s, with a margin of 0.1 s so that the fade is complete.
+const FADE_IN: f32 = 2.1;
+
+/// The volume of the one music track, with no bus and no master volume.
+fn track(app: &App) -> f32 {
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    let music = BusName::new("music").unwrap();
+    let tracks: Vec<f32> = mixer
+        .sounds()
+        .filter(|sound| sound.bus == Some(&music))
+        .map(|sound| sound.volume)
+        .collect();
+    match tracks.as_slice() {
+        [volume] => *volume,
+        _ => panic!("not one music track: {tracks:?}"),
+    }
+}
+
+fn run(app: &mut App, seconds: f32) {
+    app.step_frames((seconds / FRAME).round() as u32, FRAME);
+}
+
+#[test]
+fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_its_volume() {
+    let mut app = started();
+    set_bus(&mut app, "music", 0.2);
+    run(&mut app, FADE_IN);
+    assert_near(track(&app), 1.0, "after the fade-in");
+
+    tap_key(&mut app, KeyCode::Escape);
+    run(&mut app, PAUSE_FADE);
+    assert_eq!(pause_reason(&app), Some(PauseReason::Game));
+    assert_near(track(&app), PAUSED_MUSIC, "in the pause");
+    assert_near(bus(&app, "music"), 0.2, "the bus in the pause");
+
+    tap_key(&mut app, KeyCode::Escape);
+    run(&mut app, PAUSE_FADE);
+    assert_eq!(pause_reason(&app), None);
+    assert_near(track(&app), 1.0, "after the pause");
+    assert_near(bus(&app, "music"), 0.2, "the bus after the pause");
+}
+
+#[test]
+fn two_quick_opens_and_closes_of_the_pause_menu_end_the_track_at_1() {
+    let mut app = started();
+    run(&mut app, FADE_IN);
+
+    // Each tap takes two frames, so each action comes a few frames into the fade before it.
+    for round in 0..2 {
+        tap_key(&mut app, KeyCode::Escape);
+        assert_eq!(pause_reason(&app), Some(PauseReason::Game), "open {round}");
+        tap_key(&mut app, KeyCode::Escape);
+        app.step_frames(1, FRAME);
+        assert_eq!(pause_reason(&app), None, "close {round}");
+        let fading = track(&app);
+        assert!(
+            fading > PAUSED_MUSIC && fading < 1.0,
+            "close {round}: {fading} is not in a fade"
+        );
+    }
+    run(&mut app, PAUSE_FADE);
+    assert_near(track(&app), 1.0, "after the fades");
+}
