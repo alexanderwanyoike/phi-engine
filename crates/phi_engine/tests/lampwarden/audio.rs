@@ -205,6 +205,33 @@ fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_
 }
 
 #[test]
+fn two_opens_and_closes_of_the_pause_menu_in_its_fades_end_the_track_at_1_and_keep_the_bus() {
+    let mut game = Game::start_without_glooms();
+    set_music_bus(&mut game, 0.2);
+    game.run(FADE_IN);
+    let music = music_loop(&game, "the courtyard");
+
+    // Each tap takes two frames, so each action comes a few frames into the fade before it.
+    for round in 0..2 {
+        game.tap_key(KeyCode::Escape);
+        assert_eq!(game.pause_reason(), Some(PauseReason::Game), "open {round}");
+        game.tap_key(KeyCode::Escape);
+        game.run(FRAME);
+        assert_eq!(game.pause_reason(), None, "close {round}");
+        let fading = track(&game, music);
+        assert!(
+            fading > PAUSED_MUSIC && fading < 1.0,
+            "close {round}: {fading} is not in a fade"
+        );
+    }
+
+    game.run(PAUSE_FADE);
+    assert_eq!(music_loop(&game, "after the fades"), music);
+    assert_near(track(&game, music), 1.0, "after the fades");
+    assert_near(bus(&game, "music"), 0.2, "after the fades");
+}
+
+#[test]
 fn the_music_and_effects_sliders_change_the_volumes_of_their_buses() {
     let mut game = Game::from_title();
     game.press("Settings", Device::Keyboard);
