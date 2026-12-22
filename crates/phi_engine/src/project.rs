@@ -10,8 +10,6 @@ use phi_core::App;
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
-#[cfg(not(target_arch = "wasm32"))]
-use phi_render::RenderSettings;
 use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
@@ -745,7 +743,7 @@ fn check_font_path(font: &str) -> Result<(), ProjectError> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use phi_render::RenderPreference;
+    use phi_render::{RenderPreference, RenderSettings};
 
     #[test]
     fn a_slow_load_in_frame_steps_says_that_frames_wait_for_preloads() {
