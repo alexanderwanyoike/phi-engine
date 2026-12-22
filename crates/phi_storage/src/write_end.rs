@@ -29,6 +29,7 @@ impl WriteEnd {
     }
 
     /// The end of a write in a thread that stopped with a fault.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn stopped(id: SlotId) -> Self {
         Self {
             id,

@@ -19,7 +19,7 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "console"] }
 image = { workspace = true, features = ["png"], optional = true }
-serde_json = { workspace = true, optional = true }
+serde_json = { workspace = true, features = ["raw_value"], optional = true }
 
 [features]
 default = ["webgl"]

@@ -11,13 +11,14 @@ A player must not lose progress. A test or an agent must not read or change the 
 
 ## Decision
 
-A new crate, `phi_storage`, owns all files of the player. `Storage` keeps the save slots of one game, and the settings file comes in a later card of the feature. The crate depends on no crate that draws, plays sound or runs scripts, so `phi_script`, `phi_rpc` and `phi_engine` can all use it.
+A new crate, `phi_storage`, owns all files of the player. `Storage` keeps the save slots of one game, and the settings file comes in a later card of the feature. The crate also keeps the saves of a web build. It depends on no crate that draws, plays sound or runs scripts, so `phi_script`, `phi_rpc` and `phi_engine` can all use it.
 
 - **Memory is the default.** `StorageTarget::Memory` writes no file. A caller must ask for real folders, and gives them.
 - **Rust owns the bytes and the script owns the meaning.** A save file is JSON with the version of its form (`phi_save`), the version of the game data (`version`) and the data. Rust checks this envelope and does not change the text of the data. The steps that upgrade old data run in TypeScript, because only the game knows its data.
 - **Phi writes only what it can read.** The parse that opens a save at the next start (`phi_json::parse`) checks the complete file before the write.
 - **Phi never writes over data that it cannot use.** It keeps a damaged file with a new name. It refuses a save over a file from a newer version, a file that it cannot read, and a file that it did not read at the start of the game. If Phi cannot list a folder of saves, it does not know which data is there, so it refuses each write and each delete in that folder.
-- **A save does not stop the game and a crash does not lose it.** A thread writes a temporary file and syncs it. Then it renames the old save to the backup and the new file to its place.
+- **A save does not stop the game and a crash does not lose it.** On the desktop, a thread writes a temporary file and syncs it. Then it renames the old save to the backup and the new file to its place.
+- **A page uses `localStorage`.** One key has one slot, and the name of the game is in the key. The browser replaces a value completely or not at all, so a page needs no thread and no backup. The other rules are the same as for the files. If the browser blocks the storage, the game runs and each save tells the reason.
 - **The confirm timer of a display change is not in this crate and not in a script.** `DisplayControl` of `phi_render` has it, because a script error or a pause must not stop the return to the old mode.
 
 ## Consequences

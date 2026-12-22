@@ -25,7 +25,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
-| `phi_engine` | All of the crates above. `phi_storage` only on the desktop. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
+| `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
@@ -375,12 +375,15 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 ## Files of the Player (`phi_storage`)
 
-`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` uses the store yet, and a web build does not have the crate.
+`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` and no web build uses the store yet.
 
 `Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
 
 * `Memory` is the default. It writes no file, and the data goes away with the store.
-* `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder.
+* `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
+* `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
+
+Each target has a type of its own (`memory_saves.rs`, `file_saves.rs` and `browser_saves.rs`) behind the trait `BackEnd`. `Storage` has the rules that are the same for all of them.
 
 ### The folder of a game
 
@@ -459,6 +462,27 @@ A file over the size limit counts as a file that Phi cannot read, because a late
 
 A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write. If a write fails before it changes a file, `main.json` still has the save from before it. After a mark on the new save, `load` uses the backup and not that file, although the file is newer. No file is lost, because the next save makes that file the backup.
 
+### The saves of a page
+
+A web build keeps each slot as one value of `localStorage`, with the same text as the file of a slot. `<game>` in the key is the folder name of the game, because all games on one web origin share the storage.
+
+| Key | Meaning |
+| :--- | :--- |
+| `phi/<game>/saves/<save>/<slot>` | The last save |
+| `phi/<game>/saves/<save>/<slot>.bad`, `<slot>.bad-2` and so on | A save that the game could not use |
+
+`localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A save in the `pagehide` event of a page is still there at the next start.
+
+The rules are those of the files. Before each write, the store reads the value again. It writes nothing over a value that is newer, that it cannot read, or that it did not read at the start of the game. It copies a damaged value to the first free `.bad` key and then replaces it. After a failed write, the key still has the save from before it. If the game then marks the new data as damaged, the next save also copies that old save to a `.bad` key, because a page has no backup. A `.bad` copy of a value from a different program is not always exact, because the bridge to Rust changes half of an emoji to U+FFFD.
+
+* **Two tabs of one game** each read the saves at their start, and the last save wins. If one tab makes a new slot, the other tab does not know it. A save there then gives `Failed`, and the save of the first tab stays.
+* **A full storage** gives `Failed`, and the old value stays. If a damaged value has no space for its copy, it stays in its key. Each later save tries the copy again first. A browser gives one origin about 5 MiB for all of its games.
+* **A storage that the browser blocks**, such as in an iframe with no access to it, does not stop the game. `load` gives `Failed` with the reason and not `New`, because the player can have a save there. A save gives `Failed` and stays in memory, so the game can load it until the page closes. A `delete` is an error. If the browser starts to block the storage while the game runs, a save and a delete give the same reason.
+* **A private window** keeps the saves until the player closes it. A page cannot find this out.
+* **A loss of power** just after a save can lose it, because the browser writes to the disk later. The page cannot start a sync.
+
+`tests/web/saves.spec.ts` checks these rules in Chrome. The rules with a storage in memory are in `browser_saves/tests.rs`.
+
 ## Window Host
 
 One window host (`windowed_host.rs`) runs the game on the desktop and in a browser. Only the start is different:
@@ -510,6 +534,7 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks`, Basic with hooks at `?backend=basic&hooks` and Full with hooks at `?backend=full&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
+* `new TestStorage(game)` opens the saves of a game in the page, with no start of a game. `load` and `save` use one slot of them.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. An uncaught script error rejects the promise. A recoverable destroy hook error does not. `ReplayInput` can carry `mouse_delta`, two pixel values that count once in both phases. A zero movement is absent from the recording.
 * `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers.
 * `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.

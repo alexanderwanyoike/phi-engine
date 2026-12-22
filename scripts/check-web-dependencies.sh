@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails if the web build (phi_web) depends on a crate that must not be in a browser.
-# The live tools and QuickJS are desktop only. The Basic build has no GPU backend.
+# The live tools, QuickJS and the save files are desktop only. The Basic build has no GPU backend.
 #
 # Usage: scripts/check-web-dependencies.sh
 set -euo pipefail
@@ -8,7 +8,7 @@ set -euo pipefail
 repository="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$repository"
 
-forbidden=(phi_rpc phi_mcp phi_net rquickjs wesl wgsl-parse rayon symphonia)
+forbidden=(phi_rpc phi_mcp phi_net rquickjs wesl wgsl-parse rayon symphonia tempfile)
 
 found=0
 desktop_audio="$(cargo tree --locked -p phi_audio -e normal --prefix none --format '{p}')"

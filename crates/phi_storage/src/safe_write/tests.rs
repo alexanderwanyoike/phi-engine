@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use super::*;
+use crate::loaded_save::LoadedSave;
 use crate::save_name::SaveName;
 use crate::storage::Storage;
 use crate::storage_target::StorageTarget;

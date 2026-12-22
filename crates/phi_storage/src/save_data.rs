@@ -14,6 +14,9 @@ impl SaveData {
     /// The largest JSON text of one slot.
     pub const MAX_BYTES: usize = 1024 * 1024;
 
+    /// The largest text of a complete save that Phi reads. A person can add some spaces to it.
+    pub(crate) const MAX_FILE_BYTES: usize = Self::MAX_BYTES + 4096;
+
     pub(crate) fn is_same(&self, other: &Self) -> bool {
         self.version == other.version && self.data.get() == other.data.get()
     }

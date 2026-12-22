@@ -2,8 +2,16 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::back_end::BackEnd;
+#[cfg(target_arch = "wasm32")]
+use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::file_saves::FileSaves;
 use crate::loaded_save::LoadedSave;
+use crate::memory_saves::MemorySaves;
+use crate::opened_saves::OpenedSaves;
+#[cfg(target_arch = "wasm32")]
+use crate::page_store::PageStore;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
@@ -18,10 +26,11 @@ use crate::write_state::WriteState;
 /// The save slots of one game.
 ///
 /// A thread writes the files. `poll` gives its results to the slots, and `finish` waits for
-/// all writes. A store that goes away with no `finish` can lose the saves that wait.
+/// all writes. A store that goes away with no `finish` can lose the saves that wait. In a page,
+/// each write ends at once.
 #[derive(Debug)]
 pub struct Storage {
-    back_end: BackEnd,
+    back_end: Box<dyn BackEnd>,
     slots: BTreeMap<SlotId, SaveSlot>,
     folders: SaveFolders,
     /// The saves that the game could not use and that a main file can have. A slot can have more
@@ -32,7 +41,21 @@ pub struct Storage {
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        let (back_end, slots, folders) = BackEnd::open(target, game);
+        Self::with_saves(match target {
+            StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
+            #[cfg(not(target_arch = "wasm32"))]
+            StorageTarget::Folders { data } => FileSaves::open(&data, game),
+            #[cfg(target_arch = "wasm32")]
+            StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
+        })
+    }
+
+    pub(crate) fn with_saves(saves: OpenedSaves) -> Self {
+        let OpenedSaves {
+            back_end,
+            slots,
+            folders,
+        } = saves;
         for (id, slot) in &slots {
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));
@@ -59,7 +82,10 @@ impl Storage {
         self.check_name_case(id)?;
         Ok(match self.folders.reason(id) {
             Some(reason) => LoadedSave::Failed { reason },
-            None => self.slots.get(id).map_or(LoadedSave::New, SaveSlot::load),
+            None => match self.slots.get(id) {
+                Some(slot) => slot.load(),
+                None => self.back_end.load_missing(),
+            },
         })
     }
 
@@ -67,6 +93,7 @@ impl Storage {
     /// `write` of the slot gives the result. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.folders.check(&id)?;
+        self.check_name_case(&id)?;
         self.check_replace(&id, &data)?;
         let size = data.data.get().len();
         if size > SaveData::MAX_BYTES {
@@ -87,7 +114,7 @@ impl Storage {
             refused: self.refused.get(&id).cloned().unwrap_or_default(),
         });
         if write == WriteState::Saved {
-            // A store in memory has no main file that can still have a refused save.
+            // The save is in its place already, so no refused save is there.
             self.refused.remove(&id);
         }
         let slot = self.slots.entry(id).or_default();
@@ -175,19 +202,13 @@ impl Storage {
         id.slot.check_case(slots)
     }
 
-    /// The file that stops the load of a slot. The backup can stop it only if Phi could read the
-    /// main file.
-    fn unreadable_file(&self, id: &SlotId) -> String {
-        match self.slots.get(id).map(|slot| &slot.main) {
-            Some(StoredCopy::Unreadable { .. }) => id.to_string(),
-            _ => id.backup_file(),
-        }
-    }
-
-    /// A save must not replace data that nobody can use now, or a slot with a different name.
+    /// A save must not replace data that nobody can use now.
     fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
+        let Some(slot) = self.slots.get(id) else {
+            return Ok(());
+        };
         let id = id.clone();
-        match self.load(&id)? {
+        match slot.load() {
             LoadedSave::Good(stored) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
                     id,
@@ -196,10 +217,7 @@ impl Storage {
                 })
             }
             LoadedSave::Newer => Err(StorageError::NewerEnvelope(id)),
-            LoadedSave::Failed { reason } => {
-                let file = self.unreadable_file(&id);
-                Err(StorageError::Unreadable { id, file, reason })
-            }
+            LoadedSave::Failed { reason } => Err(self.back_end.unreadable(id, slot, reason)),
             LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => Ok(()),
         }
     }
