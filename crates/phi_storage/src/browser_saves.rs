@@ -15,6 +15,7 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::stored_copy::StoredCopy;
 use crate::stored_settings::StoredSettings;
+use crate::value_replace::{replace_value, ReplaceError};
 use crate::write_end::WriteEnd;
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
@@ -66,23 +67,21 @@ impl BrowserSaves {
         // After a failed write, the value can be a good save and the refused data only in memory.
         // The game did not get that save again, and a page has no backup, so it gets a copy too.
         let needs_copy = matches!(old_save.main, StoredCopy::Damaged) || !job.refused.is_empty();
-        let old_copy = match old_text {
-            Ok(Some(text)) if needs_copy => Some(self.keep_copy(id, &text)?),
-            _ => None,
-        };
-        if let Err(reason) = self.store.set(&key, &job.text) {
-            // The old value is still in its place. Without this, each later attempt leaves one
-            // more copy.
-            if let Some(copy) = old_copy {
-                if let Err(reason) = self.store.remove(&copy) {
-                    tracing::warn!(key = copy, %reason, "Cannot delete the copy of the old save");
-                }
+        let old_text = old_text.ok().flatten().filter(|_| needs_copy);
+        replace_value(
+            &*self.store,
+            &key,
+            &job.text,
+            old_text.as_deref(),
+            |number| self.keys.damaged(id, number),
+        )
+        .map_err(|error| {
+            let id = id.clone();
+            match error {
+                ReplaceError::KeepOld(reason) => WriteError::KeepOld { id, reason },
+                ReplaceError::Write(reason) => WriteError::Write { id, reason },
             }
-            return Err(WriteError::Write {
-                id: id.clone(),
-                reason,
-            });
-        }
+        })?;
         self.known.insert(id.clone());
         Ok(())
     }
@@ -90,29 +89,6 @@ impl BrowserSaves {
     fn read_slot(&self, id: &SlotId) -> SaveSlot {
         let key = self.keys.save(id);
         slot(&key, &self.store.get(&key))
-    }
-
-    /// Copies a save that the new save replaces to the first free key, and gives the key.
-    fn keep_copy(&self, id: &SlotId, text: &str) -> Result<String, WriteError> {
-        let copied = self.free_key(id).and_then(|key| {
-            self.store.set(&key, text)?;
-            Ok(key)
-        });
-        copied.map_err(|reason| WriteError::KeepOld {
-            id: id.clone(),
-            reason,
-        })
-    }
-
-    fn free_key(&self, id: &SlotId) -> Result<String, ErrorKind> {
-        let mut number = 1;
-        loop {
-            let key = self.keys.damaged(id, number);
-            if self.store.get(&key)?.is_none() {
-                return Ok(key);
-            }
-            number += 1;
-        }
     }
 }
 

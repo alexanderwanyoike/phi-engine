@@ -69,6 +69,8 @@ mod storage_target;
 mod stored_copy;
 mod stored_settings;
 mod unseen_saves;
+#[cfg(any(target_arch = "wasm32", test))]
+mod value_replace;
 mod write_end;
 mod write_error;
 mod write_job;
