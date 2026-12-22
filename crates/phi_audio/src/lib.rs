@@ -3,6 +3,7 @@
 mod audio_command;
 mod audio_error;
 mod audio_settings;
+mod audio_state;
 mod backend;
 mod bus_fade;
 mod bus_name;
@@ -39,6 +40,7 @@ mod volume_change;
 pub use audio_command::{AudioCommand, PlaySoundArgs, SetBusArgs};
 pub use audio_error::AudioError;
 pub use audio_settings::AudioSettings;
+pub use audio_state::AudioState;
 pub use backend::AudioOutput;
 pub use bus_fade::BusFade;
 pub use bus_name::{BusName, BusNameError};

@@ -5,6 +5,7 @@ import { Component, Scene } from 'phi-engine/scene';
 import { Button, Layer, Text } from 'phi-engine/ui';
 import { DISPLAY_FONT } from './displayFont';
 import { menuLayer } from './menuLayer';
+import { playMusic, THEME } from './music';
 import { GAME_SCENE } from './scenePaths';
 import { SettingsMenu } from './SettingsMenu';
 
@@ -21,6 +22,7 @@ export class TitleMenu extends Component {
   private settings!: SettingsMenu;
 
   override onStart(): void {
+    playMusic(THEME);
     this.ui.add(
       new Layer({ anchor: 'top', offset: [0, 48], bloom: true }, [
         new Text('Lampwarden', {

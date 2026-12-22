@@ -1,10 +1,13 @@
 use phi_asset::AssetServer;
-use phi_audio::{AudioMixer, AudioOutput, BusFade, SoundEntry, SoundState, Volume};
 use phi_core::World;
 use serde::Serialize;
 
+use crate::{AudioMixer, AudioOutput, BusFade, SoundEntry, SoundState, Volume};
+
+/// The state of the output, the master volume, the buses and the sounds, in the form of the
+/// `audio.state` tool.
 #[derive(Serialize)]
-pub(crate) struct AudioState {
+pub struct AudioState {
     output: Output,
     volume: f32,
     buses: Vec<Bus>,
@@ -43,7 +46,7 @@ struct Sound {
 impl AudioState {
     /// A game with no mixer has the master volume of a new mixer, no buses and no sounds, as a
     /// script reads it.
-    pub(crate) fn read(world: &World) -> Self {
+    pub fn read(world: &World) -> Self {
         let output = output(world.get_resource::<AudioOutput>());
         let Some(mixer) = world.get_resource::<AudioMixer>() else {
             return Self {

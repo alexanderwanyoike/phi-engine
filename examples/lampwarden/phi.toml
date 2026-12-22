@@ -10,6 +10,10 @@ height = 800
 [ui]
 fonts = ["fonts/Bangers-Regular.ttf"]
 
+[audio.buses]
+music = {}
+effects = {}
+
 [input.actions]
 light = [
   { device = "key", code = "Space" },

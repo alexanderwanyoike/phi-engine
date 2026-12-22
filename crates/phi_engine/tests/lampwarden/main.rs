@@ -2,6 +2,7 @@
 
 #[cfg(feature = "live_tools")]
 mod agent;
+mod audio;
 mod game;
 mod hud;
 mod journey;
