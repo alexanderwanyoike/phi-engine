@@ -73,7 +73,9 @@ impl Default for Storage {
 impl Storage {
     /// Reads the settings and all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        Self::with_saves(match target {
+        #[cfg(not(target_arch = "wasm32"))]
+        let settings_folder = target.settings_folder(game);
+        let saves = match target {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::Folders { config, data } => FileSaves::open(
@@ -88,7 +90,12 @@ impl Storage {
             StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
             StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
-        })
+        };
+        Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            settings_folder,
+            ..Self::with_saves(saves)
+        }
     }
 
     pub(crate) fn with_saves(saves: OpenedSaves) -> Self {
