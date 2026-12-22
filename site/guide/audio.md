@@ -78,6 +78,35 @@ The pause menu fades the music track to 0.3 over 0.4 seconds when it opens. It f
 
 For more about this menu, see [Add a pause menu](./pause-menu).
 
+## Mistakes that Phi refuses
+
+TypeScript finds these mistakes before the game runs:
+
+```ts
+Audio.play('assets/sounds/hit.wav', { bus: 'sfx' });
+// Type '"sfx"' is not assignable to type '"effects" | "music" | undefined'.
+Audio.bus('music').fadeTo(0.3, 0.4);
+// Argument of type 'number' is not assignable to parameter of type 'FadeOptions'.
+sound.playing = false;
+// Cannot assign to 'playing' because it is a read-only property.
+```
+
+These mistakes give an error at the call while the game runs:
+
+```ts
+Audio.bus('music').volume = -0.5;
+// RangeError: AudioBus.volume needs a volume of 0 or more, such as 0.5. It got -0.5.
+Audio.bus('music').fadeTo(0.3, { seconds: -1 });
+// RangeError: AudioBus.fadeTo needs a time of 0 seconds or more, such as 0.5. It got -1.
+```
+
+A JavaScript game has no type check, so a wrong bus name gives an error at the call. The message names the buses of `phi.toml`:
+
+```js
+Audio.bus('musik');
+// Error: Audio.bus needs a bus of [audio.buses] in phi.toml, such as music. It got musik. The buses are effects, music.
+```
+
 ## Read and change the audio with the agent tools
 
 An agent, a CLI command and a script change the audio with the same commands and the same checks. Start the game with `--rpc` (or `--mcp` for an MCP client):
