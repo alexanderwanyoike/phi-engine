@@ -273,3 +273,44 @@ fn a_save_that_the_game_cannot_use_gets_a_free_key() {
     assert_eq!(save(&mut storage, "[3]"), WriteState::Saved);
     assert_eq!(page.values().len(), 2);
 }
+
+const BLOCKED: &str = "cannot save saves/progress/main.json: the browser blocks the storage of \
+                       this page (permission denied). Permit site data for this page in the \
+                       browser, then load the page again";
+
+#[test]
+fn a_blocked_storage_keeps_the_save_only_in_memory() {
+    let page = FakePage::new();
+    page.block();
+    let mut storage = open(&page, GAME);
+    // The game must not take the player as new.
+    assert_eq!(load(&storage), "Failed { reason: PermissionDenied }");
+
+    for json in ["[1]", "[2]"] {
+        assert_eq!(save(&mut storage, json), failed(BLOCKED));
+        assert_eq!(load(&storage), json);
+    }
+
+    let error = storage.delete(&main_slot());
+    assert!(
+        matches!(error, Err(StorageError::Delete { .. })),
+        "{error:?}"
+    );
+    assert_eq!(load(&storage), "[2]");
+    assert!(page.values().is_empty());
+}
+
+#[test]
+fn a_storage_that_the_browser_blocks_later_keeps_the_old_save() {
+    let page = FakePage::new();
+    let mut storage = open(&page, GAME);
+    save(&mut storage, "[1]");
+    let old_values = page.values();
+    page.block();
+
+    let state = save(&mut storage, "[2]");
+
+    assert!(matches!(state, WriteState::Failed { .. }), "{state:?}");
+    assert_eq!(load(&storage), "[2]");
+    assert_eq!(page.values(), old_values);
+}
