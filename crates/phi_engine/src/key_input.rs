@@ -124,6 +124,23 @@ mod tests {
     }
 
     #[test]
+    fn a_held_key_is_not_a_press_when_its_synthetic_press_comes_before_the_focus() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(false);
+
+        // Windows sends the events in this order.
+        key_input(&mut app.world, WinitKey::Enter, true, false, true);
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(true);
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(!input.is_key_down(KeyCode::Enter));
+    }
+
+    #[test]
     fn a_repeat_is_not_a_press() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default());
