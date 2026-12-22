@@ -1,3 +1,7 @@
+#[cfg(test)]
+pub(crate) mod test_mode;
+
+use phi_render::DisplayMode;
 use winit::dpi::PhysicalSize;
 use winit::monitor::VideoModeHandle;
 
@@ -22,6 +26,15 @@ impl VideoMode for VideoModeHandle {
     }
 }
 
+/// The mode for the player, with the refresh rate in whole hertz.
+pub(crate) fn display_mode(size: PhysicalSize<u32>, refresh_rate_millihertz: u32) -> DisplayMode {
+    DisplayMode {
+        width: size.width,
+        height: size.height,
+        refresh_rate: refresh_rate_millihertz.saturating_add(500) / 1000,
+    }
+}
+
 /// The video mode for exclusive fullscreen is the mode with the size and the refresh rate that
 /// the display uses now, so the display does not change its mode. Of those modes, it is the
 /// mode with the most bits for each pixel. `None` if the display has no such mode.
@@ -42,38 +55,8 @@ pub(crate) fn current_video_mode<M: VideoMode>(
 mod tests {
     use winit::dpi::PhysicalSize;
 
-    use super::{current_video_mode, VideoMode};
-
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    struct Mode {
-        width: u32,
-        height: u32,
-        millihertz: u32,
-        bits: u16,
-    }
-
-    impl VideoMode for Mode {
-        fn size(&self) -> PhysicalSize<u32> {
-            PhysicalSize::new(self.width, self.height)
-        }
-
-        fn refresh_rate_millihertz(&self) -> u32 {
-            self.millihertz
-        }
-
-        fn bit_depth(&self) -> u16 {
-            self.bits
-        }
-    }
-
-    const fn mode(width: u32, height: u32, millihertz: u32, bits: u16) -> Mode {
-        Mode {
-            width,
-            height,
-            millihertz,
-            bits,
-        }
-    }
+    use super::current_video_mode;
+    use super::test_mode::{mode, Mode};
 
     const LAPTOP: [Mode; 5] = [
         mode(1920, 1080, 60_010, 32),

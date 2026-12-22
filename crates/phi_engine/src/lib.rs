@@ -25,8 +25,6 @@ mod font_files;
 #[cfg(not(target_arch = "wasm32"))]
 mod frame_pacer;
 mod frame_requests;
-#[cfg(not(target_arch = "wasm32"))]
-mod fullscreen;
 #[cfg(target_arch = "wasm32")]
 mod game_control;
 #[cfg(not(target_arch = "wasm32"))]
@@ -104,6 +102,8 @@ mod window;
 mod window_metrics;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_mode_now;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_modes;
 mod windowed_host;
 
 pub use phi_animation as animation;

@@ -126,10 +126,10 @@ jobs:
         run: cargo test --workspace --locked
       # The tests start their own virtual screens. With --workspace, the features are the same as in
       # the step above, so the step uses the programs that it built.
-      - name: Run the window exit tests in a virtual screen
+      - name: Run the window tests in a virtual screen
         run: |
-          sudo apt-get install -y xvfb metacity wmctrl libgl1-mesa-dri libegl1 libxkbcommon-x11-0
-          cargo test --workspace --locked --test window_exit -- --ignored --test-threads=1
+          sudo apt-get install -y xvfb metacity wmctrl xdotool x11-utils x11-xserver-utils libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+          cargo test --workspace --locked --test window_exit --test window_modes -- --ignored --test-threads=1
       - name: Run each template headless
         if: needs.changes.outputs.full == 'true'
         run: |

@@ -315,7 +315,7 @@ The answer tells the agent what to do next:
 - **Two values that cannot go together** give an error and change nothing. These are `keep: true` with `confirm_seconds`, and `mode` with `size`.
 - **A late confirm** changes nothing. The answer then has `reverted` with the reason `timeout`.
 - **A game with no window**, such as `phi run --mcp`, has a test display with two monitors and three modes. The steps of `playtest_step_frames` advance its wait. In a game with a window, the wait uses the real time.
-- **A game with a window** can change only the window mode, vsync and the frame limit now. `supports` tells this, and the lists are empty.
+- **A game with a window** can change the window mode, the mode of exclusive fullscreen, vsync and the frame limit now. `supports` tells this. `modes` is empty where the system has no exclusive fullscreen.
 
 From the CLI, `--keep` skips the wait. `display-mode`, `window-size` and `monitor` are for a target that supports them:
 
