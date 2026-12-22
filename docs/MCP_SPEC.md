@@ -4,7 +4,7 @@ Phi Engine is built to be **first-class controllable by AI agents** via the **Mo
 
 ## Core Principle
 
-Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio action maps to a `phi_audio::AudioCommand`. `phi_mcp` exposes those exact commands as MCP tools, plus visual inspection (`render_capture_viewport`) and deterministic playtesting (`playtest_inject_input`, `playtest_step_frames`).
+Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio action maps to a `phi_audio::AudioCommand`. The save tools use the `phi_storage::Storage` of the game. `phi_mcp` exposes those exact commands as MCP tools, plus visual inspection (`render_capture_viewport`) and deterministic playtesting (`playtest_inject_input`, `playtest_step_frames`).
 
 ## Available MCP Tools (v0.1)
 
@@ -32,6 +32,10 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio acti
 | `audio_set_volume` | Sets the master volume (RPC method `audio.set_volume`, `AudioCommand::SetVolume`). Give `volume`. Gives the new audio state. |
 | `audio_set_bus` | Changes a bus (RPC method `audio.set_bus`, `AudioCommand::SetBus`). Give `bus`. Optional: `volume`, `muted` and `seconds`, the fade time of `volume` (0 sets it at once). A mute keeps the volume of the bus. A value that is not given keeps its value. Give `volume`, `muted` or both, and give `seconds` only with `volume`. Else the call changes nothing and gives `-32602`, such as `audio.set_bus (in MCP audio_set_bus) needs volume or muted, such as {"bus": "music", "volume": 0.5}.` Gives the new audio state. |
 | `audio_stop_bus` | Stops all sounds of a bus, also the sounds of scripts (RPC method `audio.stop_bus`, `AudioCommand::StopBus`). Give `bus`. Optional: `fade_seconds`. Each sound stops as with `audio_stop`, so a sound that did not start yet ends at once. Gives the new audio state. |
+| `saves_list` | Lists the saves of the player (RPC method `saves.list`, `phi_storage::Storage`). Takes no parameters. Gives `saves` and `unlisted`. Each save gives `file`, `slot`, `version`, `size` (the bytes of the JSON text of its data) and `state`. The state is `new`, `loaded`, `recovered`, `newer`, `saving`, `saved` or `failed`, as in [SCRIPTING.md](SCRIPTING.md#save-the-data-of-the-player), and `failed` also gives a `reason`. `version` and `size` are `null` if the game cannot use the data. `unlisted` has each save folder that Phi could not list, as `file` and `reason`. There, a `file` of `null` means all saves of the game. CLI: `phi rpc saves-list`. |
+| `saves_read` | Reads one slot (RPC method `saves.read`). Give `file`. Optional: `slot` (`main` if not given). Gives the fields of `saves_list` and `data`. A slot that the game cannot use, or that has no data, gives `null` as its `data`. The data is as in the save, before the upgrade steps and the defaults of the game. CLI: `phi rpc saves-read <file> [--slot <slot>]`. |
+| `saves_write` | Replaces the data of one slot (RPC method `saves.write`). Give `file`, `version` and `data` (an object or an array). Optional: `slot`. A script loads the data in the next step of the game. The write has the checks of `SaveFile.save()`. Gives the fields of `saves_list`. CLI: `phi rpc saves-write <file> --version <n> --data '<json>' [--slot <slot>]`. |
+| `saves_delete` | Deletes the data of one slot with its backup (RPC method `saves.delete`). Give `file`. Optional: `slot`. A script sees an empty slot in the next step of the game. Gives the fields of `saves_list`. CLI: `phi rpc saves-delete <file> [--slot <slot>]`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
@@ -208,6 +212,32 @@ phi rpc audio-state
 `audio-play` also takes `--fade-in <s>`. `phi rpc audio-bus music --mute` or `--unmute` changes the mute, and `--seconds <s>` fades the volume, so it needs `--volume`. `phi rpc audio-sound-volume <id> <v> [--seconds <s>]` sets the volume of a sound, `phi rpc audio-volume <v>` sets the master volume, `phi rpc audio-stop <id> [--fade <s>]` stops a sound and `phi rpc audio-stop-bus <name> [--fade <s>]` stops the sounds of a bus.
 
 A bus that `phi.toml` does not name gives `-32602` with the buses of `phi.toml` and the nearest name, such as `phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi reads phi.toml at start, so restart the game after you add a bus.` A volume or a time below 0 gives `-32602`, such as `volume needs a finite value of 0 or more, such as 0.8. It got -1.` A stop or a volume change of a sound that ended gives `-32000` with `no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds.`
+
+## Test a save
+
+An agent can prepare a save and look at what the game does with it, for example with the data of an older version. Use a folder of its own for the saves, so that the test does not change the saves of the player:
+
+```sh
+phi run <project> --mcp --saves /tmp/test-saves
+```
+
+1. Call `saves_write` with `{"file":"progress","version":1,"data":{"level":7}}`.
+2. Call `playtest_step_frames`. The scripts get the new data in this step, and an old version goes through the upgrade steps of the game.
+3. Call `saves_read` with `{"file":"progress"}`. After the game saves, it gives the new form of the data.
+
+`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
+
+With files, the answer of `saves_write` has the state `saving`. A later `saves_read` gives `saved`, or `failed` with the reason.
+
+From the CLI, start the game with `phi run <project> --rpc --saves /tmp/test-saves`. In another terminal:
+
+```sh
+phi rpc saves-write progress --version 1 --data '{"level":7}'
+phi rpc saves-read progress
+phi rpc saves-list
+```
+
+A name that a save cannot have gives `-32602`, such as `'nul' is the name of a device on Windows, so a save cannot have this name`. A write that the store refuses gives `-32000` and changes nothing. This is a version lower than the version in the slot, data of more than 1 MiB, a slot whose data Phi cannot read, or a name that differs from an existing name only in upper and lower case. A key that an object has two times and half of an emoji make the JSON incorrect, so the call gives an error before the write.
 
 ## Change the display
 
