@@ -20,6 +20,7 @@ mod stored_copy;
 mod write_error;
 mod write_job;
 mod write_state;
+mod writer;
 
 pub use game_folder::game_folder;
 pub use loaded_save::LoadedSave;

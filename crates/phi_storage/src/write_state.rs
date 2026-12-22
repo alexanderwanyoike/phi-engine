@@ -4,6 +4,8 @@ pub enum WriteState {
     /// This run saved nothing in the slot.
     #[default]
     Idle,
+    /// The new data is in memory, and the writer has it.
+    Saving,
     Saved,
     /// The file is from a newer version of the game or of Phi, so the store wrote nothing.
     Newer,

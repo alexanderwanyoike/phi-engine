@@ -16,7 +16,7 @@ use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
 /// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct SaveFolder {
     path: PathBuf,
 }

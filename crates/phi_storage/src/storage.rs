@@ -11,8 +11,12 @@ use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
 use crate::write_job::WriteJob;
+use crate::write_state::WriteState;
 
 /// The save slots of one game.
+///
+/// A thread writes the files. `poll` gives its results to the slots, and `finish` waits for
+/// all writes. A store that goes away with no `finish` can lose the saves that wait.
 #[derive(Debug)]
 pub struct Storage {
     back_end: BackEnd,
@@ -54,8 +58,8 @@ impl Storage {
         })
     }
 
-    /// Replaces the data of a slot in memory and writes its file. The `write` of the slot gives
-    /// the result. An error changes nothing.
+    /// Replaces the data of a slot in memory at once and starts the write of its file. The
+    /// `write` of the slot gives the result. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.folders.check(&id)?;
         self.check_replace(&id, &data)?;
@@ -71,7 +75,7 @@ impl Storage {
         }
         // The folder can stay on the disk also after a write that fails.
         self.folders.saves.entry(id.file.clone()).or_default();
-        let write = self.back_end.write(&WriteJob {
+        let write = self.back_end.write(WriteJob {
             id: id.clone(),
             version: data.version,
             text,
@@ -82,17 +86,40 @@ impl Storage {
         Ok(())
     }
 
-    /// Removes the data of a slot, also data that this game cannot use. The damaged copies stay.
-    /// After an error the slot has its data, but the backup file can be gone.
+    /// Removes the data of a slot, also data that this game cannot use. The damaged copies
+    /// stay. It waits for a write of this slot that is in progress. After an error the slot has
+    /// its data, but the backup file can be gone.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         self.folders.check(id)?;
         self.check_name_case(id)?;
+        let progress = self.back_end.stop_slot(id);
+        self.show(progress);
         if let Err(reason) = self.back_end.delete(id) {
             let id = id.clone();
             return Err(StorageError::Delete { id, reason });
         }
         self.slots.remove(id);
         Ok(())
+    }
+
+    /// Gives the results of the writer to the slots, with no wait.
+    pub fn poll(&mut self) {
+        let progress = self.back_end.poll();
+        self.show(progress);
+    }
+
+    /// Waits until each write has ended.
+    pub fn finish(&mut self) {
+        let progress = self.back_end.finish();
+        self.show(progress);
+    }
+
+    fn show(&mut self, progress: Vec<(SlotId, WriteState)>) {
+        for (id, state) in progress {
+            if let Some(slot) = self.slots.get_mut(&id) {
+                slot.write = state;
+            }
+        }
     }
 
     /// Refuses a slot whose files can be the files of a different slot on Windows and macOS.
