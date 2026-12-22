@@ -4,11 +4,13 @@ use std::time::Duration;
 
 mod applied_window;
 mod display_window;
+mod fullscreen_start;
 mod mode_check;
 mod mode_list;
 mod monitor_now;
 mod screen_area;
 mod shown_window;
+mod start_guard;
 #[cfg(test)]
 mod tests;
 mod window_place;
@@ -34,6 +36,7 @@ pub(crate) use monitor_now::middle;
 use monitor_now::MonitorNow;
 use screen_area::ScreenArea;
 use shown_window::ShownWindow;
+pub(crate) use start_guard::StartGuard;
 use window_watch::WindowWatch;
 pub(crate) use winit_display::{find_monitor, window_size, WinitDisplay};
 
@@ -57,6 +60,7 @@ pub(crate) struct WindowModes<W: DisplayWindow> {
     area: ScreenArea,
     check: Option<ModeCheck>,
     watch: WindowWatch,
+    guard: StartGuard,
     /// The monitor that the system selected, for the time after a monitor of the player.
     system_monitor: Option<String>,
     /// The monitor of the last time that the window was not fullscreen. The system puts it there
@@ -67,7 +71,12 @@ pub(crate) struct WindowModes<W: DisplayWindow> {
 impl<W: DisplayWindow> WindowModes<W> {
     /// Takes a window that opened in this window mode, and gives the display control what the
     /// system supports.
-    pub(crate) fn new(window: W, window_mode: WindowMode, display: &mut DisplayControl) -> Self {
+    pub(crate) fn new(
+        window: W,
+        window_mode: WindowMode,
+        guard: StartGuard,
+        display: &mut DisplayControl,
+    ) -> Self {
         let mut modes = Self {
             window,
             applied: AppliedWindow {
@@ -81,6 +90,7 @@ impl<W: DisplayWindow> WindowModes<W> {
             area: ScreenArea::default(),
             check: None,
             watch: WindowWatch::default(),
+            guard,
             system_monitor: None,
             windowed_monitor: None,
         };
@@ -202,8 +212,13 @@ impl<W: DisplayWindow> WindowModes<W> {
         [timer, check].into_iter().flatten().min()
     }
 
+    /// Ends the use of the window in a normal way.
+    pub(crate) fn close(&mut self) {
+        self.leave_exclusive_fullscreen();
+    }
+
     /// Gives the desktop its video mode back. X11 does not do this when a program ends.
-    pub(crate) fn leave_exclusive_fullscreen(&mut self) {
+    fn leave_exclusive_fullscreen(&mut self) {
         if std::mem::take(&mut self.exclusive) {
             self.window.show(ShownWindow::Borderless, None);
         }

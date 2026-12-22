@@ -22,6 +22,8 @@ use phi_render_wgpu::RenderError;
 use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
+#[cfg(not(target_arch = "wasm32"))]
+use phi_storage::Storage;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -73,7 +75,7 @@ use crate::web_pointer_lock::WebPointerLock;
 use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::window_modes::{WindowModes, WinitDisplay};
+use crate::window_modes::{StartGuard, WindowModes, WinitDisplay};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_start::{start_attributes, start_window_mode};
 
@@ -252,6 +254,13 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .create_window(attributes)
                 .expect("failed to create OS window"),
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        let guard = StartGuard::new(
+            self.app
+                .world
+                .resource_or_default::<Storage>()
+                .side_file(StartGuard::FILE),
+        );
         let display = self.app.world.resource_or_default::<DisplayControl>();
         #[cfg(target_arch = "wasm32")]
         display.use_window_host(page_display());
@@ -261,6 +270,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             self.window_modes = Some(WindowModes::new(
                 window,
                 start_window_mode(&values),
+                guard,
                 display,
             ));
         }
@@ -302,7 +312,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         finish_last_saves(&mut self.app.world);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(modes) = &mut self.window_modes {
-            modes.leave_exclusive_fullscreen();
+            modes.close();
         }
     }
 

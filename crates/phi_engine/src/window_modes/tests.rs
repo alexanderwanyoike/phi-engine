@@ -1,4 +1,5 @@
 mod fake_display;
+mod start_guard;
 mod window_place;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -12,6 +13,7 @@ use web_time::Instant;
 
 use self::fake_display::{FakeDisplay, HD, QHD, UHD, VGA};
 use super::shown_window::ShownWindow;
+use super::start_guard::StartGuard;
 use super::WindowModes;
 use crate::video_mode::test_mode::Mode;
 use crate::video_mode::VideoMode;
@@ -53,8 +55,18 @@ impl Game {
     /// Starts with the values that the player saved. The window opened in the window mode
     /// `opened`.
     fn start_with(system: FakeDisplay, saved: DisplayValues, opened: WindowMode) -> Self {
+        // A guard with no file lets each mode start.
+        Self::start_guarded(system, saved, opened, StartGuard::default())
+    }
+
+    fn start_guarded(
+        system: FakeDisplay,
+        saved: DisplayValues,
+        opened: WindowMode,
+        guard: StartGuard,
+    ) -> Self {
         let mut display = DisplayControl::new(saved);
-        let window = WindowModes::new(system.clone(), opened, &mut display);
+        let window = WindowModes::new(system.clone(), opened, guard, &mut display);
         let mut game = Self {
             system,
             display,
@@ -357,7 +369,7 @@ fn each_monitor_gets_its_mode_back_when_the_game_goes_to_another_one() {
     game.keep(to_mode(VGA_ITEM));
     assert_eq!(game.system.sizes(), [QHD.size(), VGA.size()]);
 
-    game.window.leave_exclusive_fullscreen();
+    game.window.close();
     assert_eq!(game.system.sizes(), [QHD.size(), HD.size()]);
 }
 
@@ -410,7 +422,7 @@ fn the_desktop_gets_its_mode_back_at_the_end() {
     let mut game = Game::start(WindowMode::Windowed);
     game.keep(to_mode(HD_ITEM));
 
-    game.window.leave_exclusive_fullscreen();
+    game.window.close();
     assert!(game.is_at(QHD));
 
     let shown = game.system.system().shown.len();
