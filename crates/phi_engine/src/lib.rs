@@ -74,6 +74,8 @@ mod request_frame;
 #[cfg(feature = "live_tools")]
 mod rpc_requests;
 #[cfg(not(target_arch = "wasm32"))]
+mod run_options;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
@@ -164,7 +166,9 @@ pub use project_render_settings::ProjectRenderSettings;
 pub use project_sources::ProjectSources;
 pub use replay_input::{ReplayInput, ReplayStep};
 #[cfg(not(target_arch = "wasm32"))]
-pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
+pub use run_options::RunOptions;
+#[cfg(not(target_arch = "wasm32"))]
+pub use runner::{init_logging, run_project, run_project_with_options, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]

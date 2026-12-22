@@ -3,22 +3,23 @@
 use std::path::Path;
 
 use phi_mcp::McpServer;
-use phi_render::{headless_capture_size, RenderPreference};
+use phi_render::headless_capture_size;
 use phi_rpc::{GameLock, ProjectFolder, RpcDispatcher, RpcTcpServer};
 use phi_ui::UiViewport;
 
 use crate::desktop_start::run_windowed_with_rpc;
 use crate::project::{LoadedProject, ProjectError};
+use crate::run_options::RunOptions;
 use crate::window::WindowConfig;
 
 pub(crate) fn run_mcp_stdio(
     project: &LoadedProject,
     project_dir: &Path,
-    level: Option<RenderPreference>,
+    options: &RunOptions,
 ) -> Result<(), ProjectError> {
     let window = &project.manifest.window;
     let (width, height) = headless_capture_size(window.width, window.height);
-    let mut app = project.build_headless_app(level)?;
+    let mut app = project.build_headless_app(options)?;
     // MCP has no window to give the size, and its captures have the window size of the project.
     app.world
         .resource_or_default::<UiViewport>()
@@ -35,9 +36,9 @@ pub(crate) fn run_rpc_window(
     project: &LoadedProject,
     project_dir: &Path,
     config: WindowConfig,
-    level: Option<RenderPreference>,
+    options: &RunOptions,
 ) -> Result<(), ProjectError> {
-    let app = project.build_window_app(level)?;
+    let app = project.build_window_app(options)?;
     let (rpc_server, _lock) = start_rpc_server(project_dir, config.width, config.height)?;
     let session = rpc_server.session().clone();
     let result = run_windowed_with_rpc(app, config, rpc_server);

@@ -671,13 +671,13 @@ impl LoadedProject {
     /// Builds the app of a game window, with the settings file and the saves of the player.
     pub(crate) fn build_window_app(
         &self,
-        level: Option<phi_render::RenderPreference>,
+        options: &crate::RunOptions,
     ) -> Result<App, ProjectError> {
         let mut app = self.build_app(false)?;
         let name = &self.manifest.project.name;
         crate::player_settings::apply_player_settings(&mut app.world, name)?;
         crate::player_saves::open_player_saves(&mut app.world, name);
-        override_render_level(&mut app, level);
+        override_render_level(&mut app, options.level);
         Ok(app)
     }
 
@@ -685,10 +685,10 @@ impl LoadedProject {
     /// saves of the player, so a test or an agent gets the same game on each computer.
     pub(crate) fn build_headless_app(
         &self,
-        level: Option<phi_render::RenderPreference>,
+        options: &crate::RunOptions,
     ) -> Result<App, ProjectError> {
         let mut app = self.build_app(true)?;
-        override_render_level(&mut app, level);
+        override_render_level(&mut app, options.level);
         Ok(app)
     }
 }
@@ -827,7 +827,9 @@ mod tests {
         )
         .unwrap();
         let app = project
-            .build_headless_app(Some(RenderPreference::Basic))
+            .build_headless_app(&crate::RunOptions {
+                level: Some(RenderPreference::Basic),
+            })
             .expect("Basic is a desktop rendering level");
         assert_eq!(
             app.world

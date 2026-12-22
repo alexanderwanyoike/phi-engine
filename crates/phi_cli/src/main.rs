@@ -32,7 +32,8 @@ use std::path::{Path, PathBuf};
 use flags::{split_words, value_of, Flags, Word, Words};
 use phi_engine::render::RenderPreference;
 use phi_engine::{
-    check_names_file, run_project_with_level, write_names_file, NamesFileState, RunMode, NAMES_FILE,
+    check_names_file, run_project_with_options, write_names_file, NamesFileState, RunMode,
+    RunOptions, NAMES_FILE,
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
@@ -128,7 +129,8 @@ fn handle_run(args: &[Word]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    if let Err(err) = run_project_with_level(project_dir, mode, level) {
+    let options = RunOptions { level };
+    if let Err(err) = run_project_with_options(project_dir, mode, &options) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
