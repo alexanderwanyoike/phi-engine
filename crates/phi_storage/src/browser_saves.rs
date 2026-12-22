@@ -15,7 +15,7 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::stored_copy::StoredCopy;
 use crate::stored_settings::StoredSettings;
-use crate::value_replace::{replace_value, ReplaceError};
+use crate::value_replace::{replace_value, ReplaceError, UnusedText};
 use crate::write_end::WriteEnd;
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
@@ -68,14 +68,12 @@ impl BrowserSaves {
         // The game did not get that save again, and a page has no backup, so it gets a copy too.
         let needs_copy = matches!(old_save.main, StoredCopy::Damaged) || !job.refused.is_empty();
         let old_text = old_text.ok().flatten().filter(|_| needs_copy);
-        replace_value(
-            &*self.store,
-            &key,
-            &job.text,
-            old_text.as_deref(),
-            |number| self.keys.damaged(id, number),
-        )
-        .map_err(|error| {
+        let copy_key = |number| self.keys.damaged(id, number);
+        let unused = old_text.as_deref().map(|text| UnusedText {
+            text,
+            copy_key: &copy_key,
+        });
+        replace_value(&*self.store, &key, &job.text, unused.as_ref()).map_err(|error| {
             let id = id.clone();
             match error {
                 ReplaceError::KeepOld(reason) => WriteError::KeepOld { id, reason },

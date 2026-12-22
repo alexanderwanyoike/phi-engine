@@ -10,17 +10,23 @@ pub(crate) enum ReplaceError {
     Write(ErrorKind),
 }
 
-/// Replaces a value of a page. An `old` text that the game could not use first gets a copy under
-/// the first free key of `copy_key`, which counts from 1. Gives the key of that copy.
+/// The old text of a value that the game did not use.
+pub(crate) struct UnusedText<'a> {
+    pub(crate) text: &'a str,
+    /// The keys for a copy. The numbers start at 1.
+    pub(crate) copy_key: &'a dyn Fn(u32) -> String,
+}
+
+/// Replaces a value of a page. A text that the game did not use first gets a copy under the first
+/// free key. Gives the key of that copy.
 pub(crate) fn replace_value(
     store: &dyn KeyStore,
     key: &str,
     text: &str,
-    old: Option<&str>,
-    copy_key: impl Fn(u32) -> String,
+    unused: Option<&UnusedText>,
 ) -> Result<Option<String>, ReplaceError> {
-    let copy = old
-        .map(|old| keep_copy(store, old, copy_key))
+    let copy = unused
+        .map(|unused| keep_copy(store, unused))
         .transpose()
         .map_err(ReplaceError::KeepOld)?;
     if let Err(reason) = store.set(key, text) {
@@ -36,16 +42,12 @@ pub(crate) fn replace_value(
     Ok(copy)
 }
 
-fn keep_copy(
-    store: &dyn KeyStore,
-    text: &str,
-    copy_key: impl Fn(u32) -> String,
-) -> Result<String, ErrorKind> {
+fn keep_copy(store: &dyn KeyStore, unused: &UnusedText) -> Result<String, ErrorKind> {
     let mut number = 1;
     loop {
-        let key = copy_key(number);
+        let key = (unused.copy_key)(number);
         if store.get(&key)?.is_none() {
-            store.set(&key, text)?;
+            store.set(&key, unused.text)?;
             return Ok(key);
         }
         number += 1;
