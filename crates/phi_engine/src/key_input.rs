@@ -124,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn a_repeat_after_a_focus_change_is_not_a_press() {
+    fn a_repeat_is_not_a_press() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default());
 
