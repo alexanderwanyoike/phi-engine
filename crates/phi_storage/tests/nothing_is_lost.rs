@@ -273,7 +273,7 @@ fn a_file_that_becomes_newer_or_locked_while_the_store_is_open_stays() {
         panic!("the store wrote over a file that it cannot read");
     };
     assert!(
-        reason.starts_with("cannot save saves/progress/main.json: Phi cannot read the files"),
+        reason.starts_with("cannot save saves/progress/main: Phi cannot read the save there"),
         "{reason}"
     );
     assert_eq!(files(folder.path()).len(), 1);
@@ -300,7 +300,7 @@ fn a_save_in_a_read_only_folder_fails_and_the_new_data_stays_in_memory() {
     save(&mut storage, "[2]");
     set_mode(0o755);
 
-    let reason = "cannot write saves/progress/main.json: permission denied".to_owned();
+    let reason = "cannot write saves/progress/main: permission denied".to_owned();
     assert_eq!(write_state(&storage), WriteState::Failed { reason });
     assert_eq!(loaded(&storage), "2 [2]");
     assert_eq!(loaded(&open(folder.path(), GAME)), "2 [1]");
@@ -362,7 +362,7 @@ fn a_file_that_the_store_never_read_stays() {
             // The new data is in memory after the first save, but the file is still unknown.
             for json in ["[1]", "[2]"] {
                 save(&mut storage, json);
-                let reason = "cannot save saves/progress/main.json: a file is there that this \
+                let reason = "cannot save saves/progress/main: a save is there that this \
                               game did not read at its start. Start the game again to use it"
                     .to_owned();
                 assert_eq!(write_state(&storage), WriteState::Failed { reason });
@@ -373,7 +373,7 @@ fn a_file_that_the_store_never_read_stays() {
                 .expect_err("the store deleted it");
             assert_eq!(
                 error.to_string(),
-                "cannot delete saves/progress/main.json: a file is there that this game did not \
+                "cannot delete saves/progress/main: a save is there that this game did not \
                  read at its start. Start the game again to use it"
             );
 
@@ -416,7 +416,7 @@ fn child_that_has_no_space_for_the_damaged_file() {
     // Each save tries the copy first, so the slot stays blocked.
     for json in ["[1]", "[2]"] {
         save(&mut storage, json);
-        let reason = "cannot save saves/progress/main.json: Phi cannot copy the damaged file \
+        let reason = "cannot save saves/progress/main: Phi cannot copy the old save \
                       there (file too large)"
             .to_owned();
         assert_eq!(write_state(&storage), WriteState::Failed { reason });

@@ -91,7 +91,7 @@ test('a full storage keeps the old save', async ({ page }) => {
 
   const state = await save(page, `"${'x'.repeat(1000)}"`);
 
-  expect(state).toBe('failed: cannot write saves/progress/main.json: no storage space');
+  expect(state).toBe('failed: cannot write saves/progress/main: no storage space');
   await openTestPage(page, { hooks: true });
   expect(await load(page)).toBe('[1]');
 });

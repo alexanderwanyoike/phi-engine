@@ -126,7 +126,7 @@ fn a_full_storage_keeps_the_old_save() {
 
     let state = save(&mut storage, "[1, 2, 3]");
 
-    let no_space = failed("cannot write saves/progress/main.json: no storage space");
+    let no_space = failed("cannot write saves/progress/main: no storage space");
     assert_eq!(state, no_space);
     // The game goes on with the new data, and the next start has the old data.
     assert_eq!(load(&storage), "[1, 2, 3]");
@@ -160,7 +160,7 @@ fn a_damaged_save_with_no_space_for_its_copy_stays_in_its_key() {
     let mut storage = open(&page, GAME);
     page.set_free_bytes(1000);
 
-    let no_space = "cannot save saves/progress/main.json: Phi cannot copy the damaged file there \
+    let no_space = "cannot save saves/progress/main: Phi cannot copy the old save there \
                     (no storage space)";
     assert_eq!(save(&mut storage, "[1]"), failed(no_space));
     assert_eq!(page.values(), old_values);
@@ -193,7 +193,9 @@ fn a_save_from_a_newer_phi_stays_until_a_delete() {
     assert_eq!(load(&storage), "Newer");
 
     let error = storage.write(main_slot(), save_data(1, "[1]"));
-    assert!(matches!(error, Err(StorageError::NewerEnvelope(_))));
+    let newer = "cannot save saves/progress/main: a newer version of Phi wrote this save. Delete \
+                 the slot first";
+    assert_eq!(error.unwrap_err().to_string(), newer);
     assert_eq!(page.values()[MAIN_KEY], NEWER_FORM);
 
     storage.delete(&main_slot()).unwrap();
@@ -235,14 +237,20 @@ fn a_save_that_the_store_never_read_stays() {
     let mut second = open(&page, GAME);
     save(&mut second, "[2]");
 
-    let unknown = "cannot save saves/progress/main.json: a file is there that this game did not \
+    let unknown = "cannot save saves/progress/main: a save is there that this game did not \
                    read at its start. Start the game again to use it";
     assert_eq!(save(&mut first, "[1]"), failed(unknown));
-    let error = first.delete(&main_slot());
-    assert!(matches!(error, Err(StorageError::Unknown(_))), "{error:?}");
+    let error = first.delete(&main_slot()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        unknown.replace("save saves", "delete saves")
+    );
 
     assert_eq!(load(&open(&page, GAME)), "[2]");
 }
+
+const TOO_LARGE: &str = "cannot save saves/progress/main: the save there is too large for this \
+                         version of the game. Start a newer version of the game";
 
 #[test]
 fn a_save_that_is_too_large_stays() {
@@ -252,8 +260,20 @@ fn a_save_that_is_too_large_stays() {
     let mut storage = open(&page, GAME);
 
     assert_eq!(load(&storage), "Failed { reason: FileTooLarge }");
-    let error = storage.write(main_slot(), save_data(1, "[1]"));
-    assert!(matches!(error, Err(StorageError::Unreadable { .. })));
+    let error = storage.write(main_slot(), save_data(1, "[1]")).unwrap_err();
+    assert_eq!(error.to_string(), TOO_LARGE);
+    assert_eq!(page.values(), old_values);
+}
+
+#[test]
+fn a_save_of_a_different_tab_that_is_too_large_stays() {
+    let page = FakePage::new();
+    let mut storage = open(&page, GAME);
+    save(&mut storage, "[1]");
+    page.put(MAIN_KEY, &" ".repeat(SaveData::MAX_BYTES + 5000));
+    let old_values = page.values();
+
+    assert_eq!(save(&mut storage, "[2]"), failed(TOO_LARGE));
     assert_eq!(page.values(), old_values);
 }
 
@@ -322,7 +342,7 @@ fn a_delete_after_a_failed_save_that_the_game_cannot_use_leaves_nothing() {
     assert_eq!(page.values().len(), 1);
 }
 
-const BLOCKED: &str = "cannot save saves/progress/main.json: the browser blocks the storage of \
+const BLOCKED: &str = "saves/progress/main: the browser blocks the storage of \
                        this page (permission denied). Permit site data for this page in the \
                        browser, then load the page again";
 
@@ -335,15 +355,15 @@ fn a_blocked_storage_keeps_the_save_only_in_memory() {
     assert_eq!(load(&storage), "Failed { reason: PermissionDenied }");
 
     for json in ["[1]", "[2]"] {
-        assert_eq!(save(&mut storage, json), failed(BLOCKED));
+        assert_eq!(
+            save(&mut storage, json),
+            failed(&format!("cannot save {BLOCKED}"))
+        );
         assert_eq!(load(&storage), json);
     }
 
-    let error = storage.delete(&main_slot());
-    assert!(
-        matches!(error, Err(StorageError::Delete { .. })),
-        "{error:?}"
-    );
+    let error = storage.delete(&main_slot()).unwrap_err();
+    assert_eq!(error.to_string(), format!("cannot change {BLOCKED}"));
     assert_eq!(load(&storage), "[2]");
     assert!(page.values().is_empty());
 }
@@ -356,9 +376,13 @@ fn a_storage_that_the_browser_blocks_later_keeps_the_old_save() {
     let old_values = page.values();
     page.block();
 
-    let state = save(&mut storage, "[2]");
+    assert_eq!(
+        save(&mut storage, "[2]"),
+        failed(&format!("cannot save {BLOCKED}"))
+    );
+    let error = storage.delete(&main_slot()).unwrap_err();
+    assert_eq!(error.to_string(), format!("cannot change {BLOCKED}"));
 
-    assert!(matches!(state, WriteState::Failed { .. }), "{state:?}");
     assert_eq!(load(&storage), "[2]");
     assert_eq!(page.values(), old_values);
 }
