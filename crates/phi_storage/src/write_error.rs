@@ -18,6 +18,8 @@ pub(crate) enum WriteError {
          game again to use it"
     )]
     Unknown(SlotId),
+    #[error("cannot save {id}: Phi cannot copy the damaged file there ({reason})")]
+    KeepDamaged { id: SlotId, reason: ErrorKind },
     #[error("cannot write {id}: {reason}")]
     Write { id: SlotId, reason: ErrorKind },
 }

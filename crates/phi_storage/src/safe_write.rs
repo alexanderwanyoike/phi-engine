@@ -67,7 +67,10 @@ fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<
             .map_err(|error| write_error(folder, &job.id, &error)),
         StoredCopy::Damaged => {
             copy_to_free_name(&main_file, |number| folder.bad_file(&job.id, number))
-                .map_err(|error| write_error(folder, &job.id, &error))
+                .map_err(|error| {
+                    tracing::error!(path = %main_file.display(), %error, "Cannot copy the damaged save file");
+                    WriteError::KeepDamaged { id: id(), reason: error.kind() }
+                })
         }
         StoredCopy::Absent | StoredCopy::NewerEnvelope | StoredCopy::Unreadable { .. } => Ok(()),
     }
@@ -78,15 +81,22 @@ fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<
 fn copy_to_free_name(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<()> {
     let mut damaged = File::open(file)?;
     let mut number = 1;
-    let mut copy = loop {
-        match create_new(&name(number)) {
-            Ok(copy) => break copy,
+    let (path, mut copy) = loop {
+        let path = name(number);
+        match create_new(&path) {
+            Ok(copy) => break (path, copy),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
             Err(error) => return Err(error),
         }
     };
-    io::copy(&mut damaged, &mut copy)?;
-    copy.sync_all()
+    let copied = io::copy(&mut damaged, &mut copy).and_then(|_| copy.sync_all());
+    if copied.is_err() {
+        // Without this, each later attempt on a full disk leaves one more part of the file.
+        if let Err(error) = std::fs::remove_file(&path) {
+            tracing::warn!(path = %path.display(), %error, "Cannot delete the part of a copy");
+        }
+    }
+    copied
 }
 
 fn create_new(path: &Path) -> io::Result<File> {
