@@ -1,0 +1,127 @@
+use std::collections::HashMap;
+
+use phi_audio::{AudioMixer, AudioSettings, BusName};
+use phi_core::{EntityHashMap, World};
+use serde_json::{json, Value};
+
+use crate::bridge::{apply_runtime_commands, CommandEffects, RuntimeCommand};
+use crate::script_sounds::ScriptSounds;
+use crate::script_ui::ScriptUi;
+use crate::transform_sync::TransformSync;
+
+/// A world with a mixer with the buses `music` and `effects`.
+fn world() -> World {
+    let settings: AudioSettings =
+        serde_json::from_value(json!({ "buses": { "music": {}, "effects": {} } })).unwrap();
+    let mut world = World::new();
+    world.insert_resource(AudioMixer::new(&settings));
+    world
+}
+
+/// Applies the wire commands, and gives the texts of the errors.
+fn apply(world: &mut World, commands: Value) -> Vec<String> {
+    let commands: Vec<RuntimeCommand> = serde_json::from_value(commands).unwrap();
+    apply_runtime_commands(
+        world,
+        &mut HashMap::new(),
+        &mut EntityHashMap::default(),
+        &mut Vec::new(),
+        CommandEffects {
+            ui: &mut ScriptUi::default(),
+            transforms: &mut TransformSync::default(),
+            sounds: &mut ScriptSounds::default(),
+        },
+        commands,
+    )
+    .iter()
+    .map(ToString::to_string)
+    .collect()
+}
+
+#[test]
+fn rust_refuses_an_unknown_bus_a_bad_bus_name_and_a_bad_volume_from_the_wire() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "set_bus", "bus": "musik", "volume": 0.5, "seconds": 0 },
+            { "op": "set_bus", "bus": "Music Bus", "seconds": 0 },
+            { "op": "set_audio_volume", "volume": -1 },
+            { "op": "set_bus", "bus": "music", "volume": 0.5, "muted": true, "seconds": 0 },
+        ]),
+    );
+    assert_eq!(
+        errors,
+        [
+            "phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi \
+             reads phi.toml at start, so restart the game after you add a bus.",
+            "\"Music Bus\" needs 1 to 32 letters, digits, _ or -, starting with a letter, such as \
+             music.",
+            "volume needs a finite value of 0 or more, such as 0.8. It got -1.",
+        ]
+    );
+    let mixer = world.get_resource::<AudioMixer>().unwrap();
+    let effects = BusName::new("effects").unwrap();
+    let music = BusName::new("music").unwrap();
+    assert_eq!(mixer.volume(), 1.0);
+    assert_eq!(
+        mixer.buses().collect::<Vec<_>>(),
+        [(&effects, 1.0, false), (&music, 0.5, true)]
+    );
+}
+
+#[test]
+fn rust_refuses_a_bad_time_from_the_wire_with_the_seconds_error() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "set_bus", "bus": "music", "volume": 0.5, "seconds": -1 },
+            { "op": "stop_bus", "bus": "music", "fade_seconds": -2 },
+            { "op": "stop_sound", "id": 1, "fade_seconds": -3 },
+        ]),
+    );
+    let rule = "seconds needs a finite value of 0 or more, such as 0.5.";
+    assert_eq!(
+        errors,
+        [-1, -2, -3].map(|time| format!("{rule} It got {time}."))
+    );
+}
+
+#[test]
+fn rust_refuses_a_bad_play_volume_from_the_wire_with_the_volume_error() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "play_sound", "id": 1, "path": "assets/sounds/jump.wav", "volume": -1,
+              "loop": false, "bus": null, "fade_in_seconds": 0 },
+        ]),
+    );
+    assert_eq!(
+        errors,
+        ["volume needs a finite value of 0 or more, such as 0.8. It got -1."]
+    );
+}
+
+#[test]
+fn rust_refuses_a_bad_sound_volume_a_bad_sound_fade_time_and_a_bad_fade_in_from_the_wire() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "set_sound_volume", "id": 1, "volume": -1, "seconds": 0 },
+            { "op": "set_sound_volume", "id": 1, "volume": 0.5, "seconds": -2 },
+            { "op": "play_sound", "id": 2, "path": "assets/sounds/jump.wav", "volume": 1,
+              "loop": false, "bus": null, "fade_in_seconds": -3 },
+        ]),
+    );
+    assert_eq!(
+        errors,
+        [
+            "volume needs a finite value of 0 or more, such as 0.8. It got -1.",
+            "seconds needs a finite value of 0 or more, such as 0.5. It got -2.",
+            "seconds needs a finite value of 0 or more, such as 0.5. It got -3.",
+        ]
+    );
+}

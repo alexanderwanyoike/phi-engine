@@ -86,6 +86,7 @@ fn step(
         viewport: WireViewport::from(&UiViewport::default()),
         ui_events: Vec::new(),
         sound_paths: None,
+        audio: None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
         views: crate::wire_main_views::WireMainViews::from_world(&phi_core::World::new()).unwrap(),

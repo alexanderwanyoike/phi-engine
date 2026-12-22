@@ -10,6 +10,7 @@ mod animation_layer_commands;
 mod asset_preload;
 mod asset_revisions;
 mod asset_states;
+mod audio_commands;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
@@ -55,6 +56,7 @@ mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
 mod wire_animation;
+mod wire_audio;
 mod wire_body_pose;
 mod wire_interpolated_pose;
 mod wire_main_views;
