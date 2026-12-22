@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
-use phi_audio::{AudioMixer, AudioSettings, BusName, SoundId, SoundIds};
+use phi_audio::{
+    apply_audio_command, AudioCommand, AudioMixer, AudioSettings, BusName, FadeSeconds, SoundId,
+    SoundIds,
+};
 use phi_core::{EntityHashMap, World};
 use serde_json::{json, Value};
 
@@ -9,6 +12,7 @@ use crate::bridge::{apply_runtime_commands, CommandEffects, RuntimeCommand};
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
+use crate::wire_audio::PlaySoundCommand;
 
 /// A world with a mixer with the buses `music` and `effects`.
 fn world() -> World {
@@ -145,4 +149,51 @@ fn a_script_play_on_an_unknown_bus_loads_no_file_and_takes_no_sound_id() {
     assert_eq!(server.state(&path), None);
     let next = world.resource_or_default::<SoundIds>().allocate();
     assert_eq!(next, Some(SoundId::new(1)));
+}
+
+/// Plays the script sound 1 at `volume` and gives its mixer ID.
+fn play(world: &mut World, sounds: &mut ScriptSounds, volume: f32) -> SoundId {
+    world.insert_resource(AssetServer::new(MemoryReader::default()));
+    let command: PlaySoundCommand = serde_json::from_value(json!({
+        "id": 1, "path": "assets/sounds/jump.wav", "volume": volume, "loop": true,
+        "bus": null, "fade_in_seconds": 0
+    }))
+    .unwrap();
+    sounds.play(world, &command).unwrap();
+    SoundId::new(1)
+}
+
+/// A stop from a tool, which the scripts do not know.
+fn tool_stop(world: &mut World, id: SoundId) {
+    let stop = AudioCommand::Stop {
+        id,
+        fade: FadeSeconds::ZERO,
+    };
+    apply_audio_command(world, stop).unwrap();
+}
+
+/// The volume of the script sound 1 in the next step.
+fn step_volume(world: &World, sounds: &mut ScriptSounds) -> Value {
+    let audio = sounds.refresh(world, false).expect("a change to send");
+    serde_json::to_value(audio).unwrap()["sounds"][0]["volume"].clone()
+}
+
+#[test]
+fn a_tool_stop_before_the_next_step_leaves_the_play_volume_for_the_script() {
+    let mut world = world();
+    let mut sounds = ScriptSounds::default();
+    let id = play(&mut world, &mut sounds, 0.8);
+    tool_stop(&mut world, id);
+    assert_eq!(step_volume(&world, &mut sounds), json!(0.8_f32));
+}
+
+#[test]
+fn a_tool_stop_before_the_next_step_leaves_the_set_volume_for_the_script() {
+    let mut world = world();
+    let mut sounds = ScriptSounds::default();
+    let id = play(&mut world, &mut sounds, 0.8);
+    step_volume(&world, &mut sounds);
+    sounds.set_volume(&mut world, 1, 0.3, 0.0).unwrap();
+    tool_stop(&mut world, id);
+    assert_eq!(step_volume(&world, &mut sounds), json!(0.3_f32));
 }
