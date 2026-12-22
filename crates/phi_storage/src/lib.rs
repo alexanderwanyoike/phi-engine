@@ -1,10 +1,16 @@
 //! The files of the player: the save slots of one game, in memory or in files.
 
 mod back_end;
+#[cfg(test)]
+mod browser_saves;
 mod device_name;
 mod envelope;
+#[cfg(test)]
+mod fake_page;
 mod folder_sync;
 mod game_folder;
+#[cfg(test)]
+mod key_store;
 mod loaded_save;
 mod locked_file_retry;
 mod old_save;

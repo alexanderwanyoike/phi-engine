@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use crate::back_end::BackEnd;
 use crate::envelope::{read_envelope, write_envelope};
+#[cfg(test)]
+use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
@@ -32,7 +34,18 @@ pub struct Storage {
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        let (back_end, slots, folders) = BackEnd::open(target, game);
+        Self::with_back_end(BackEnd::open(target, game))
+    }
+
+    /// The saves of the game in the storage of a page.
+    #[cfg(test)]
+    pub(crate) fn open_browser(store: Box<dyn KeyStore>, game: &str) -> Self {
+        Self::with_back_end(BackEnd::open_browser(store, game))
+    }
+
+    fn with_back_end(
+        (back_end, slots, folders): (BackEnd, BTreeMap<SlotId, SaveSlot>, SaveFolders),
+    ) -> Self {
         for (id, slot) in &slots {
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));

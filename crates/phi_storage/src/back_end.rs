@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
 use crate::save_folder::SaveFolder;
 use crate::save_folders::SaveFolders;
@@ -34,6 +36,14 @@ impl BackEnd {
                 (Self::Files { folder, writer }, slots, folders)
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn open_browser(
+        _: Box<dyn KeyStore>,
+        _: &str,
+    ) -> (Self, BTreeMap<SlotId, SaveSlot>, SaveFolders) {
+        (Self::Memory, BTreeMap::new(), SaveFolders::default())
     }
 
     pub(crate) fn write(&mut self, job: WriteJob) -> WriteState {
