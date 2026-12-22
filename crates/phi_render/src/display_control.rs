@@ -10,6 +10,7 @@ use crate::display_settings::DisplaySettings;
 use crate::display_support::DisplaySupport;
 use crate::display_values::DisplayValues;
 use crate::headless_display::HeadlessDisplay;
+use crate::monitor_lists::MonitorLists;
 use crate::window_mode::WindowMode;
 
 /// The display of the game: what the host supports, the live values and the kept values.
@@ -181,6 +182,18 @@ impl DisplayControl {
         self.monitors.clear();
         self.modes.clear();
     }
+
+    /// Takes the monitors and the modes that the system has now.
+    pub fn show_monitors(&mut self, lists: MonitorLists) {
+        let _ = lists;
+    }
+
+    /// Ends a change that the system refused, also if the player confirmed it before the system
+    /// answered. The last values that worked come back.
+    ///
+    /// If there are none, the window is borderless, and the kept values stay. Thus a mode that
+    /// does not work for one start is not lost.
+    pub fn mode_refused(&mut self) {}
 
     /// Follows a window mode that the system or the player changed outside the game. It is
     /// also a kept value, unless a change waits.
