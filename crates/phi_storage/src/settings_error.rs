@@ -29,6 +29,10 @@ pub enum SettingsError {
     NoUserFolder,
     #[error("cannot save the settings: {}", page_reason::blocked(*reason))]
     Blocked { reason: ErrorKind },
-    #[error("cannot save the settings: the browser cannot read {key} ({reason})")]
-    UnreadableValue { key: String, reason: ErrorKind },
+    /// The value of a key in a page.
+    #[error(
+        "cannot save the settings: {}",
+        page_reason::unreadable("the value with the old settings", *reason)
+    )]
+    UnreadableValue { reason: ErrorKind },
 }

@@ -73,10 +73,7 @@ impl BrowserSettings {
     pub(crate) fn unreadable(&self, reason: ErrorKind) -> SettingsError {
         match reason {
             ErrorKind::PermissionDenied => SettingsError::Blocked { reason },
-            _ => SettingsError::UnreadableValue {
-                key: self.key.clone(),
-                reason,
-            },
+            _ => SettingsError::UnreadableValue { reason },
         }
     }
 
