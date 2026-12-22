@@ -3,7 +3,6 @@ use phi_core::World;
 use phi_input::Cursor;
 use phi_input::InputState;
 use phi_render::FrameStatsOverlay;
-use phi_scene::PostProcessSettings;
 use winit::keyboard::KeyCode as WinitKey;
 
 use crate::key_map::map_winit_key;
@@ -33,13 +32,6 @@ pub(crate) fn key_input(
             world.resource_or_default::<FrameStatsOverlay>().toggle();
         }
         return;
-    }
-    if pressed && (code == WinitKey::Equal || code == WinitKey::Minus) {
-        if let Some(pp) = world.get_resource_mut::<PostProcessSettings>() {
-            let delta = if code == WinitKey::Equal { 0.1 } else { -0.1 };
-            pp.bloom_intensity = (pp.bloom_intensity + delta).clamp(0.0, 2.0);
-            tracing::info!(bloom = pp.bloom_intensity, "Adjusted bloom intensity");
-        }
     }
     if let Some(mapped) = map_winit_key(code) {
         if let Some(input) = world.get_resource_mut::<InputState>() {
