@@ -4,10 +4,9 @@
 pub(crate) fn is_device_name(name: &str) -> bool {
     let name = name.to_ascii_uppercase();
     let is_port = |port: &str| {
-        matches!(
-            port,
-            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "\u{b9}" | "\u{b2}" | "\u{b3}"
-        )
+        let mut port = port.chars();
+        let number = port.next();
+        matches!(number, Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}')) && port.next().is_none()
     };
     matches!(name.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || ["COM", "LPT"]
