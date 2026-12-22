@@ -1285,6 +1285,7 @@ export function closePauseMenu(): void {
 ```
 
 - A fade uses an equal power curve on the frame clock. A fade of 0 seconds is a set. A set or a new fade ends the fade before it, and a new fade starts from the current value.
+- Audio needs the step data. Before the first step, such as in code at the top of a module, `Audio.bus()`, `Audio.play()` and a get or a set of `Audio.volume` give the error `Use Audio during a game step, such as in onStart().` So a set at the top of a module does not get lost with no error.
 - The getters give the state from the start of the script phase. A set or a `fadeTo()` with 0 seconds changes the getter at once. During a fade, the getter gives the value of the last step.
 - `playing` becomes false in the step after a sound ends. A `stop()` or a `stopAll()` of its bus with no fade makes it false at once. Stops from agents or tools reach the getters through the step data.
 - A volume change or a `fadeTo()` of a sound during its stop fade does nothing, because the stop fade has priority. A second stop with a fade also does nothing. A stop with no fade ends the sound at once, also during a stop fade.
