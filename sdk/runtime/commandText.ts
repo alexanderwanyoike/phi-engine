@@ -1,16 +1,15 @@
-import { replaceHalfCharacters } from './replaceHalfCharacters';
-
-/** JSON.stringify writes half of a character as an escape, such as \ud83d. */
-const HALF_CHARACTER_ESCAPE = /\\u[dD][89a-fA-F]/;
+/**
+ * One escape of the JSON text: half of a character, or a backslash and the character after it.
+ * JSON.stringify writes only half of a character as \udXXX, and a full pair as it is.
+ */
+const ESCAPE = /\\(?:u[dD][89a-fA-F][0-9a-fA-F]{2}|[^])/g;
 
 /**
  * Gives the JSON text of commands for Rust. Rust refuses the whole text for one half of a
- * character in it, so each half becomes U+FFFD.
+ * character in it, also in a key, so each half becomes U+FFFD.
  */
 export function commandText(commands: readonly unknown[]): string {
-  const text = JSON.stringify(commands);
-  if (!HALF_CHARACTER_ESCAPE.test(text)) return text;
-  return JSON.stringify(commands, (_key, value: unknown) =>
-    typeof value === 'string' ? replaceHalfCharacters(value) : value,
+  return JSON.stringify(commands).replace(ESCAPE, (escape) =>
+    escape.length > 2 ? '\uFFFD' : escape,
   );
 }
