@@ -19,7 +19,7 @@ pub(crate) fn desktop_display(exclusive_fullscreen: bool) -> DisplaySupport {
 
 #[cfg(test)]
 mod tests {
-    use phi_render::WindowMode;
+    use phi_render::{Confirm, DisplayControl, DisplayPatch, WindowMode};
 
     use super::desktop_display;
 
@@ -32,5 +32,20 @@ mod tests {
         assert!(desktop_display(true)
             .window_modes
             .contains(&WindowMode::Fullscreen));
+    }
+
+    #[test]
+    fn a_window_refuses_a_monitor_while_the_host_has_no_list_of_monitors() {
+        let mut control = DisplayControl::default();
+        let monitor = Some(control.monitors()[0].id.clone());
+        control.use_window_host(desktop_display(true));
+        let patch = DisplayPatch {
+            monitor,
+            ..DisplayPatch::default()
+        };
+
+        let error = control.apply(&patch, Confirm::default()).unwrap_err();
+
+        assert_eq!(error.to_string(), "the display cannot change monitor here");
     }
 }
