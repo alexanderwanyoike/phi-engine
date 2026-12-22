@@ -66,7 +66,7 @@ impl Game {
     }
 
     fn display(&mut self) -> &DisplayControl {
-        self.app.world.get_resource().expect("the display control")
+        self.app.world.resource_or_default::<DisplayControl>()
     }
 }
 
@@ -129,4 +129,79 @@ fn set_display_refuses_an_unknown_setting() {
         .unwrap_err();
 
     assert!(error.contains("vsnyc"), "{error}");
+}
+
+/// The values of `current` that the agent changed.
+fn changed(result: &Value) -> Value {
+    let mut current = result["current"].clone();
+    let values = current.as_object_mut().unwrap();
+    values.remove("vsync");
+    values.remove("frame_limit");
+    current
+}
+
+#[test]
+fn a_mode_a_size_and_a_monitor_wait_for_a_confirm() {
+    let mode = json!({ "width": 1280, "height": 720, "refresh_rate": 60 });
+    let size = json!({ "width": 800, "height": 600 });
+    for (params, expected) in [
+        (
+            json!({ "mode": mode }),
+            json!({ "window_mode": "fullscreen", "fullscreen_mode": mode }),
+        ),
+        (
+            json!({ "size": size }),
+            json!({ "window_mode": "windowed", "window_size": size }),
+        ),
+        (
+            json!({ "monitor": "headless-2" }),
+            json!({ "window_mode": "windowed", "monitor": "headless-2" }),
+        ),
+    ] {
+        let mut game = Game::new();
+
+        let result = game.call("render.set_display", params);
+        assert_eq!(result["change"], "waiting", "{result}");
+        assert_eq!(changed(&result), expected);
+
+        game.step(16);
+        let result = game.call("render.set_display", json!({}));
+        assert_eq!(changed(&result), json!({ "window_mode": "windowed" }));
+        assert_eq!(result["change"], "reverted");
+        assert_eq!(result["reason"], "timeout");
+        assert!(result.get("next").is_none(), "{result}");
+    }
+}
+
+/// The text of the error of a display change, which must change no value.
+fn refusal(params: Value) -> String {
+    let mut game = Game::new();
+    let error = game
+        .rpc
+        .dispatch(&mut game.app, "render.set_display", params)
+        .expect_err("the change must give an error");
+    assert_eq!(
+        game.display().current().settings,
+        DisplaySettings::default()
+    );
+    error
+}
+
+#[test]
+fn a_mode_with_a_size_and_a_mode_that_is_not_there_are_errors() {
+    let mode = json!({ "width": 1280, "height": 720, "refresh_rate": 60 });
+    let size = json!({ "width": 800, "height": 600 });
+
+    let error = refusal(json!({ "mode": mode, "size": size, "vsync": false }));
+    assert!(
+        error.contains("mode is for fullscreen and size is for a window"),
+        "{error}"
+    );
+
+    let error = refusal(json!({ "mode": { "width": 1280, "height": 720, "refresh_rate": 75 } }));
+    assert!(error.contains("1920 x 1080 at 144 Hz"), "{error}");
+    let error = refusal(json!({ "mode": { "width": 1280, "height": 720 } }));
+    assert!(error.contains("refresh_rate"), "{error}");
+    let error = refusal(json!({ "monitor": "headless-3" }));
+    assert!(error.contains("headless-1, headless-2"), "{error}");
 }
