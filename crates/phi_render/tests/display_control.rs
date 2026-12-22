@@ -268,6 +268,23 @@ fn a_value_that_the_display_has_now_needs_no_confirm() {
 }
 
 #[test]
+fn a_value_that_the_display_has_now_clears_the_result_of_the_last_change() {
+    let mut control = waiting();
+    control.advance(Duration::from_secs(15));
+    let vsync = DisplayPatch {
+        vsync: Some(false),
+        ..DisplayPatch::default()
+    };
+
+    control.apply(&vsync, Confirm::default()).unwrap();
+    assert_eq!(control.change(), reverted(RevertReason::Timeout));
+
+    let patch = to_window_mode(WindowMode::Windowed);
+    control.apply(&patch, Confirm::default()).unwrap();
+    assert_eq!(control.change(), DisplayChange::None);
+}
+
+#[test]
 fn the_timer_also_ends_in_a_paused_game() {
     let mut app = game();
     app.world.resource_or_default::<Time>().paused = Some(PauseReason::Game);
