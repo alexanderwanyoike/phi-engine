@@ -154,7 +154,7 @@ mod tests {
         pacer.start_frame(first);
         pacer.set_limit(NonZeroU32::new(500), None);
 
-        // The old limit plans the next frame 100 ms after the first.
+        // The new limit removes the plan of the old limit, 100 ms after the first frame.
         assert_eq!(pacer.next_start, None);
         let second = first + Duration::from_millis(1);
         pacer.start_frame(second);
