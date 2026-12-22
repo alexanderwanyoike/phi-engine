@@ -119,13 +119,14 @@ fn a_scene_change_keeps_a_sound_and_a_script_reload_stops_it() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 40;
+        r#"globalThis.__phiProtocolVersion = 41;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
   started = true;
   return JSON.stringify([
-    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5, loop: true },
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5, loop: true,
+      bus: null, fade_in_seconds: 0 },
     { op: 'change_scene', path: 'scenes/title.scn' }
   ]);
 };"#,
@@ -160,7 +161,7 @@ globalThis.__phiStep = () => {
 
     fs::write(
         &entry,
-        "globalThis.__phiProtocolVersion = 40; globalThis.__phiStep = () => '[]';",
+        "globalThis.__phiProtocolVersion = 41; globalThis.__phiStep = () => '[]';",
     )
     .unwrap();
     app.world.resource_or_default::<ScriptChanges>().record();
@@ -183,15 +184,18 @@ fn a_bad_sound_command_does_not_stop_the_other_commands() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 40;
+        r#"globalThis.__phiProtocolVersion = 41;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
   started = true;
   return JSON.stringify([
-    { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false },
-    { op: 'play_sound', id: 2, path: 'assets/sounds/missing.wav', volume: 1, loop: false },
-    { op: 'play_sound', id: 3, path: 'assets/sounds/jump.wav', volume: -1, loop: false },
+    { op: 'play_sound', id: 1, path: 'assets/images/hero.png', volume: 1, loop: false,
+      bus: null, fade_in_seconds: 0 },
+    { op: 'play_sound', id: 2, path: 'assets/sounds/missing.wav', volume: 1, loop: false,
+      bus: null, fade_in_seconds: 0 },
+    { op: 'play_sound', id: 3, path: 'assets/sounds/jump.wav', volume: -1, loop: false,
+      bus: null, fade_in_seconds: 0 },
     { op: 'spawn', local_id: -1, name: 'still running' }
   ]);
 };"#,
@@ -256,13 +260,14 @@ fn a_script_play_is_in_the_mixer_in_the_frame_of_its_step() {
     let entry = folder.join("index.js");
     fs::write(
         &entry,
-        r#"globalThis.__phiProtocolVersion = 40;
+        r#"globalThis.__phiProtocolVersion = 41;
 let started = false;
 globalThis.__phiStep = () => {
   if (started) return '[]';
   started = true;
   return JSON.stringify([
-    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.25, loop: true }
+    { op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.25, loop: true,
+      bus: null, fade_in_seconds: 0 }
   ]);
 };"#,
     )
@@ -282,4 +287,123 @@ globalThis.__phiStep = () => {
     );
     app.step_frames(120, 1.0 / 60.0);
     assert!(is_sound_active(&app.world, FIRST));
+}
+
+/// Runs a script that writes the `audio` step data of each step into the name of an entity, and
+/// gives the data of the steps that had it.
+fn audio_of_the_steps(folder: &str, script: &str, frames: u32) -> Vec<serde_json::Value> {
+    use std::fs;
+
+    use phi_core::Name;
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(folder);
+    fs::create_dir_all(&folder).unwrap();
+    let entry = folder.join("index.js");
+    fs::write(&entry, script).unwrap();
+    let (mut app, _) = app_with_sound(entry);
+    app.step_frames(frames, 1.0 / 60.0);
+    let mut steps: Vec<(u64, serde_json::Value)> = app
+        .world
+        .entities()
+        .iter()
+        .filter_map(|&entity| app.world.get_component::<Name>(entity))
+        .filter_map(|name| name.0.split_once(' '))
+        .map(|(step, audio)| (step.parse().unwrap(), serde_json::from_str(audio).unwrap()))
+        .collect();
+    steps.sort_by_key(|(step, _)| *step);
+    steps
+        .into_iter()
+        .map(|(_, audio)| audio)
+        .filter(|audio| !audio.is_null())
+        .collect()
+}
+
+#[test]
+fn the_step_data_has_the_audio_state_in_the_first_step_and_after_each_change() {
+    use serde_json::json;
+
+    let audio = audio_of_the_steps(
+        "audio_step_data",
+        r#"globalThis.__phiProtocolVersion = 41;
+let step = 0;
+globalThis.__phiStep = (json) => {
+  step += 1;
+  const audio = JSON.stringify(JSON.parse(json).audio ?? null);
+  const commands = [{ op: 'spawn', local_id: -step, name: `${step} ${audio}` }];
+  if (step === 1) {
+    commands.push({ op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 0.5,
+      loop: false, bus: null, fade_in_seconds: 0 });
+  }
+  return JSON.stringify(commands);
+};"#,
+        30,
+    );
+    assert_eq!(
+        audio,
+        [
+            json!({ "volume": 1, "buses": [], "sounds": [] }),
+            json!({ "volume": 1, "buses": [], "sounds": [
+                { "id": 1, "volume": 0.5, "playing": true, "stopping": false }
+            ] }),
+            json!({ "volume": 1, "buses": [], "sounds": [
+                { "id": 1, "volume": 0.5, "playing": false, "stopping": false }
+            ] }),
+        ]
+    );
+}
+
+#[test]
+fn a_failed_step_gets_the_audio_state_again() {
+    use serde_json::json;
+
+    let audio = audio_of_the_steps(
+        "audio_step_retry",
+        r#"globalThis.__phiProtocolVersion = 41;
+let step = 0;
+globalThis.__phiStep = (json) => {
+  step += 1;
+  if (step === 2) throw new Error('Reject the second step');
+  const audio = JSON.stringify(JSON.parse(json).audio ?? null);
+  return JSON.stringify([{ op: 'spawn', local_id: -step, name: `${step} ${audio}` }]);
+};"#,
+        4,
+    );
+    let state = json!({ "volume": 1, "buses": [], "sounds": [] });
+    assert_eq!(audio, [state.clone(), state]);
+}
+
+#[test]
+fn a_step_after_an_audio_command_has_the_audio_state_also_with_no_change() {
+    use serde_json::json;
+
+    let audio = audio_of_the_steps(
+        "audio_after_a_command",
+        r#"globalThis.__phiProtocolVersion = 41;
+let step = 0;
+globalThis.__phiStep = (json) => {
+  step += 1;
+  const audio = JSON.stringify(JSON.parse(json).audio ?? null);
+  const commands = [{ op: 'spawn', local_id: -step, name: `${step} ${audio}` }];
+  if (step === 1) {
+    commands.push({ op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 1,
+      loop: true, bus: null, fade_in_seconds: 0 });
+  }
+  if (step === 2) commands.push({ op: 'set_audio_volume', volume: 1 });
+  if (step === 3) commands.push({ op: 'set_sound_volume', id: 1, volume: 1, seconds: 0 });
+  return JSON.stringify(commands);
+};"#,
+        6,
+    );
+    let playing = json!({ "volume": 1, "buses": [], "sounds": [
+        { "id": 1, "volume": 1, "playing": true, "stopping": false }
+    ] });
+    assert_eq!(
+        audio,
+        [
+            json!({ "volume": 1, "buses": [], "sounds": [] }),
+            playing.clone(),
+            playing.clone(),
+            playing,
+        ]
+    );
 }

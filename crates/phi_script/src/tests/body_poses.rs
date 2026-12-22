@@ -43,6 +43,7 @@ fn step<'a>(
         parent_updates: &[],
         dead_ids: &[],
         sound_paths: None,
+        audio: None,
         asset_states: &[],
         animation_models: None,
         animator_updates: Vec::new(),

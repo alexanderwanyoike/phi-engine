@@ -729,7 +729,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions`, `MarkerClip`, `MarkerEvent`, `MarkerName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
-| `phi-engine/audio` | `Audio`, `AudioBusName`, `AudioService`, `PlayingSound`, `SoundOptions` |
+| `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
@@ -1174,6 +1174,16 @@ export class LevelMusic extends Component {
 
 `stop()` does nothing when a sound has ended. Sound playback continues across a scene change unless a script stops it. A script reload stops the sounds of the previous script session.
 
+`Audio.play()` also takes a `bus` (see "Audio buses in phi.toml" below) and `fadeInSeconds`. A sound with no bus goes to the master volume only. A fade-in starts from silence. `PlayingSound` gives:
+
+| Member | Use |
+| --- | --- |
+| `volume` | The linear volume of the sound. A new value takes effect at once. |
+| `playing` | Read-only. True while the sound waits for its file, plays, or fades out after `stop()`. |
+| `bus` | Read-only. The bus of the sound, or `null`. |
+| `fadeTo(volume, { seconds })` | Fades the volume from its current value. |
+| `stop({ fadeSeconds })` | Stops the sound, after a fade out when `fadeSeconds` is more than 0. |
+
 ### Audio buses in phi.toml
 
 A project names its audio buses in the `[audio.buses]` table of `phi.toml`. Each bus has a start `volume`, a linear volume where 1 is the level of the file. The default is 1.
@@ -1208,6 +1218,81 @@ The other causes are below. An unknown field and a bus that is not a table give 
 unknown field `muted`, expected `volume`
 invalid type: floating point `0.8`, expected a bus table such as { volume = 0.8 }
 ```
+
+### Buses, the master volume and fades in scripts
+
+`Audio.bus(name)` gives the `AudioBus` of a bus of `[audio.buses]`. Each call with the same name gives the same object. `Audio.volume` is the master volume of all output, and the default is 1. The output volume of a sound is the product of its volume, the volume of its bus and the master volume. A bus at 0.5 and a loop at 0.8 on it give 0.4.
+
+| `AudioBus` member | Use |
+| --- | --- |
+| `name` | Read-only. The bus name. |
+| `volume` | The linear volume of the bus. A new value takes effect at once. |
+| `muted` | A mute keeps the volume, so an unmute goes back to the same level. |
+| `fadeTo(volume, { seconds })` | Fades the volume of the bus from its current value. |
+| `stopAll({ fadeSeconds })` | Stops each sound on this bus, also the sounds of agents. |
+
+The volume of a bus belongs to the player. A game reads and sets bus volumes for the settings of the player, such as a volume slider, and does not change them for its own effects. For an effect, such as quiet music in a pause menu, change the volume of the sound. Then a player who set the music bus to 0.2 still hears it at 0.2 after the menu.
+
+```ts
+import { Audio, type AudioBusName } from "phi-engine/audio";
+import { Slider } from "phi-engine/ui";
+
+export function busSlider(label: string, name: AudioBusName): Slider {
+  const bus = Audio.bus(name);
+  return new Slider(label, (value) => { bus.volume = value / 100; }, {
+    min: 0, max: 100, step: 10, value: Math.round(Math.min(bus.volume, 1) * 100),
+  });
+}
+```
+
+A module can keep one music track over many scenes, because sounds continue across a scene change. A return to a scene with the same track starts no second loop:
+
+```ts
+// music.ts
+import type { SoundPath } from "phi-engine/assets";
+import { Audio, type PlayingSound } from "phi-engine/audio";
+
+let current: { path: SoundPath; sound: PlayingSound } | null = null;
+
+/** Plays one music loop. The same track plays on, and a new track crossfades in. */
+export function playMusic(path: SoundPath, seconds = 2): void {
+  if (current?.path === path && current.sound.playing) return;
+  current?.sound.stop({ fadeSeconds: seconds });
+  current = { path, sound: Audio.play(path, { bus: "music", loop: true, fadeInSeconds: seconds }) };
+}
+
+/** Fades the music track. The volume of the music bus stays the choice of the player. */
+export function fadeMusic(volume: number, seconds = 0.4): void {
+  current?.sound.fadeTo(volume, { seconds });
+}
+```
+
+The pause menu lowers the music track through this module, and gives it its full volume again when it closes:
+
+```ts
+import { Game } from "phi-engine/game";
+import { fadeMusic } from "./music";
+
+export function openPauseMenu(): void {
+  Game.pause();
+  fadeMusic(0.3);
+}
+
+export function closePauseMenu(): void {
+  fadeMusic(1);
+  Game.resume();
+}
+```
+
+- A fade uses an equal power curve on the frame clock. A fade of 0 seconds is a set. A set or a new fade ends the fade before it, and a new fade starts from the current value.
+- Audio needs the step data. Before the first step, such as in code at the top of a module, `Audio.bus()`, `Audio.play()` and a get or a set of `Audio.volume` give the error `Use Audio during a game step, such as in onStart().` So a set at the top of a module does not get lost with no error.
+- The getters give the state from the start of the script phase. A set or a `fadeTo()` with 0 seconds changes the getter at once. During a fade, the getter gives the value of the last step.
+- `playing` becomes false in the step after a sound ends. A `stop()` or a `stopAll()` of its bus with no fade makes it false at once. Stops from agents or tools reach the getters through the step data.
+- A volume change or a `fadeTo()` of a sound during its stop fade does nothing, because the stop fade has priority. A second stop with a fade also does nothing. A stop with no fade ends the sound at once, also during a stop fade.
+- Volumes and times are linear values and seconds, finite, 0 or more, and in the 32-bit float range. Other values give a `RangeError` at the call, for example `AudioBus.volume needs a volume of 0 or more, such as 0.5. It got -0.5.` or `PlayingSound.stop needs a fade time of 0 seconds or more, such as 1. It got Infinity.`
+- In a JavaScript game, options that are not an object, or a mute that is not true or false, give a `TypeError` at the call, for example `AudioBus.fadeTo needs the time in { seconds }, such as { seconds: 0.5 }. It got 0.4.`
+- A bus name that is not in `[audio.buses]` is a TypeScript error. In a JavaScript game it gives an `Error` at the call, for example `Audio.bus needs a bus of [audio.buses] in phi.toml, such as music. It got musik. The buses are effects, music.`
+- Rust checks each command again, because the wire is a public format. A bad command does not stop the other commands of the step.
 
 ## Interface Elements
 
