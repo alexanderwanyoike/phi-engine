@@ -123,3 +123,19 @@ fn a_store_that_cannot_list_one_save_changes_only_the_other_saves() {
     let score = slot("score", "main");
     assert_eq!(refusals(&mut storage, &score), ["no error", "no error"]);
 }
+
+#[test]
+fn a_link_to_a_folder_that_is_not_there_is_not_an_empty_save() {
+    let game = Game::new();
+    let link = game.path("cloud");
+    std::os::unix::fs::symlink(game.path("not-connected"), &link).unwrap();
+    let mut storage = game.open();
+
+    let expected = "cannot change saves/cloud/main.json: Phi cannot list the folder saves/cloud \
+                    (entity not found). Connect the drive that has the folder, then start the \
+                    game again";
+    assert_eq!(
+        refusals(&mut storage, &slot("cloud", "main")),
+        [expected; 2]
+    );
+}
