@@ -13,6 +13,8 @@ mod tests;
 #[cfg(windows)]
 mod windows_mode_test;
 mod winit_display;
+#[cfg(target_os = "linux")]
+mod x11_monitor_events;
 
 use phi_render::{
     DisplayChange, DisplayControl, DisplayMode, DisplayMonitor, DisplayValues, MonitorLists,

@@ -39,6 +39,9 @@ tempfile.workspace = true
 pollster.workspace = true
 spin_sleep.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+x11-dl.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 

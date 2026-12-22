@@ -61,6 +61,7 @@ etcetera = "0.11"
 notify-debouncer-mini = "0.8"
 tempfile = "3.27"
 spin_sleep = "1.3"
+x11-dl = "2.21"
 # The version that other crates already have in Cargo.lock.
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi"] }
 web-time = "1.1"

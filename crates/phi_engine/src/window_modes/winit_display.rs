@@ -11,12 +11,16 @@ use super::monitor_now::MonitorNow;
 use super::shown_window::ShownWindow;
 #[cfg(windows)]
 use super::windows_mode_test::windows_accepts;
+#[cfg(target_os = "linux")]
+use super::x11_monitor_events::receive_monitor_events;
 
 /// The window and the monitors of the real system.
 pub(crate) struct WinitDisplay(Arc<Window>);
 
 impl WinitDisplay {
     pub(crate) fn new(window: Arc<Window>) -> Self {
+        #[cfg(target_os = "linux")]
+        receive_monitor_events(&window);
         Self(window)
     }
 
