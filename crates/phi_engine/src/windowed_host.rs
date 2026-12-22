@@ -770,6 +770,9 @@ impl<L: HostListener> WindowedHost<L> {
     }
 
     /// Gives the time of the next update that a window with no frames needs.
+    ///
+    /// Only one call in each iteration of the event loop is correct. The check of a mode change
+    /// needs the events that come between two calls.
     fn update_window_modes(&mut self) -> Option<Instant> {
         let modes = self.window_modes.as_mut()?;
         let display = self.app.world.resource_or_default();
@@ -799,7 +802,7 @@ impl<L: HostListener> WindowedHost<L> {
         );
     }
 
-    /// Applies the display settings. Each part changes only for a new value.
+    /// Applies the settings of the frames. Each part changes only for a new value.
     fn apply_display_settings(&mut self) -> Result<(), HostError> {
         let display = self.app.world.resource_or_default::<DisplayControl>();
         let settings = display.current().settings;
@@ -823,7 +826,6 @@ impl<L: HostListener> WindowedHost<L> {
         };
         self.pacer
             .set_limit(settings.frame_limit.per_second(), software_refresh);
-        self.update_window_modes();
         Ok(())
     }
 }
