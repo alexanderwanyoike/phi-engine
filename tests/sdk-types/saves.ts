@@ -41,3 +41,27 @@ export const wrongState: SaveState = { state: 'done' };
 ProgressFile.state = { state: 'saved' };
 // @ts-expect-error A script cannot change the list of the slots.
 export type PushSlot = SaveFile<Progress>['slots']['push'];
+
+export const UpgradedFile = SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  upgrades: { 2: ({ stage, ...old }) => ({ ...old, level: stage }) },
+});
+SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  // @ts-expect-error The type of an old field is unknown.
+  upgrades: { 2: (old) => ({ ...old, level: old['stage'].number }) },
+});
+SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  // @ts-expect-error A step is a function.
+  upgrades: { 2: { level: 2 } },
+});
+SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  // @ts-expect-error The key of a step is the number of its version.
+  upgrades: { second: (old) => old },
+});
