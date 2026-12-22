@@ -1272,7 +1272,7 @@ A bad file does not stop the game:
 
 A person can correct a bad file while the game runs. The game does not have the new values, so the first save also keeps the corrected file, with the same name as in the table. The log has the path of each kept file.
 
-If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. No script and no tool can start a save yet, and a page does not save settings.
+If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). No tool can start a save yet, and a page does not save settings.
 
 ### Confirm or revert
 

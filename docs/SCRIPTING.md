@@ -1296,6 +1296,62 @@ export function closePauseMenu(): void {
 - A bus name that is not in `[audio.buses]` is a TypeScript error. In a JavaScript game it gives an `Error` at the call, for example `Audio.bus needs a bus of [audio.buses] in phi.toml, such as music. It got musik. The buses are effects, music.`
 - Rust checks each command again, because the wire is a public format. A bad command does not stop the other commands of the step.
 
+## Save the settings of the player
+
+`Settings` from `phi-engine/settings` keeps the choices of the player for the next start of the game. They are for all scenes and all save slots:
+
+```ts
+import { Component } from "phi-engine/scene";
+import { Settings } from "phi-engine/settings";
+import { Button, Choice, Column, Layer } from "phi-engine/ui";
+
+const TEXT_SCALES = [1, 1.5, 2];
+
+export class TextSizeMenu extends Component {
+  static runsWhenPaused = true;
+
+  override onStart(): void {
+    const size = new Choice(
+      "Text size",
+      ["100%", "150%", "200%"],
+      (selected) => {
+        Settings.textScale = TEXT_SCALES[selected] ?? 1;
+        Settings.save();
+      },
+      { selected: Math.max(0, TEXT_SCALES.indexOf(Settings.textScale)) },
+    );
+    const reset = new Button("Reset", () => {
+      Settings.reset();
+      size.selected = 0;
+    });
+    this.ui.add(new Layer({ anchor: "center" }, [new Column({}, [size, reset])]));
+  }
+}
+```
+
+| `Settings` member | Use |
+| :--- | :--- |
+| `textScale` | The text size that the player selects, from 1 to 2. See [Text Size](#text-size). |
+| `save()` | Saves all settings of the player, which are the text size, the display, the graphics and the render level. A change with no save is only for this run. |
+| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml` and the text size 1. It does not save them. |
+| `saveState` | Tells what happened to the last save in this run. |
+
+| `saveState.state` | The last save |
+| :--- | :--- |
+| `none` | The game saved no settings in this run. |
+| `saving` | The game saved, and the write did not end yet. |
+| `saved` | The settings are on the disk. |
+| `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
+
+- **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. No script can confirm yet, but the tools can.
+- **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
+- `save()` and `reset()` work only in a game step, which is a hook or a callback that Phi calls. At a different time they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
+- If a step fails, Phi keeps the changes of the text size, the resets and the saves that the scripts made in it before the error.
+- A page does not save settings yet, so the state is `failed` there. A run with no window keeps them only in memory, unless `--saves` gives a folder.
+- `phi-engine/ui` also exports `Settings` for older games. It is the same object, but use `phi-engine/settings` in new code.
+
+[RENDERING.md](RENDERING.md#the-settings-file) describes the file.
+
 ## Save the data of the player
 
 `SaveFile` from `phi-engine/save` keeps data between two starts of a game, such as the progress of a level game or the best score. Define each save one time, in a module of its own:
@@ -1574,7 +1630,7 @@ export class SettingsMenu extends Component {
 
 ### Text Size
 
-`Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
+`Settings.textScale` from `phi-engine/settings` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
 
 ### Fonts
 
