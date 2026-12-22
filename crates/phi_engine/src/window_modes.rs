@@ -30,6 +30,7 @@ use winit::dpi::PhysicalSize;
 
 use applied_window::AppliedWindow;
 use display_window::DisplayWindow;
+use fullscreen_start::FullscreenStart;
 use mode_check::{CheckReason, ModeCheck};
 use mode_list::{find_mode, mode_list};
 pub(crate) use monitor_now::middle;
@@ -103,7 +104,23 @@ impl<W: DisplayWindow> WindowModes<W> {
             ..AppliedWindow::from(display.current())
         };
         modes.watch = WindowWatch::new(modes.window.place());
+        modes.guard_start(display);
         modes
+    }
+
+    /// winit can end the game when the system refuses a mode, so a saved mode needs the guard.
+    fn guard_start(&mut self, display: &mut DisplayControl) {
+        let values = display.current();
+        if values.settings.window_mode != WindowMode::Fullscreen {
+            return;
+        }
+        let monitor = values.monitor.clone().or_else(|| self.window.monitor_id());
+        let Some((monitor, mode)) = monitor.zip(values.fullscreen_mode) else {
+            return;
+        };
+        if !self.guard.allows(&FullscreenStart { monitor, mode }) {
+            display.block_saved_fullscreen();
+        }
     }
 
     /// Gives the display control the monitors and the modes that the system has now.
@@ -163,6 +180,11 @@ impl<W: DisplayWindow> WindowModes<W> {
             }
         }
         self.follow_player(display, clock());
+        let waits = matches!(display.change(), DisplayChange::Waiting { .. });
+        if self.exclusive && self.check.is_none() && !waits {
+            self.guard.mode_works();
+            display.allow_saved_fullscreen();
+        }
     }
 
     /// Puts a size or a monitor that the player gave the window in the display control.
@@ -214,6 +236,7 @@ impl<W: DisplayWindow> WindowModes<W> {
 
     /// Ends the use of the window in a normal way.
     pub(crate) fn close(&mut self) {
+        self.guard.end();
         self.leave_exclusive_fullscreen();
     }
 
