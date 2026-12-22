@@ -9,19 +9,21 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::unlisted_folders::UnlistedFolders;
 
 /// The save slots of one game.
 #[derive(Debug)]
 pub struct Storage {
     back_end: BackEnd,
     slots: BTreeMap<SlotId, SaveSlot>,
+    unlisted: UnlistedFolders,
 }
 
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
         let back_end = BackEnd::new(target, game);
-        let slots = back_end.read_slots();
+        let (slots, unlisted) = back_end.read_slots();
         for (id, slot) in &slots {
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));
@@ -29,7 +31,11 @@ impl Storage {
                 tracing::warn!(file = %id, "The game uses the backup of this save");
             }
         }
-        Self { back_end, slots }
+        Self {
+            back_end,
+            slots,
+            unlisted,
+        }
     }
 
     /// The slots that have data, in the order of their names.
@@ -39,6 +45,7 @@ impl Storage {
 
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
+        self.unlisted.check(&id)?;
         self.check_name_case(&id)?;
         self.check_version(&id, &data)?;
         let size = data.data.get().len();
@@ -61,6 +68,8 @@ impl Storage {
     /// Removes the data of a slot, also data that this game cannot use. An error changes
     /// nothing.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
+        self.unlisted.check(id)?;
+        self.check_name_case(id)?;
         if let Err(reason) = self.back_end.delete(id) {
             let id = id.clone();
             return Err(StorageError::Delete { id, reason });
@@ -69,24 +78,16 @@ impl Storage {
         Ok(())
     }
 
+    /// Refuses a slot whose files can be the files of a different slot on Windows and macOS.
     fn check_name_case(&self, id: &SlotId) -> Result<(), StorageError> {
-        let conflict = self.slots.keys().find_map(|other| {
-            // Two saves have two folders, so only the slots of one save can have a conflict.
-            let (name, existing) = if id.file == other.file {
-                (&id.slot, &other.slot)
-            } else {
-                (&id.file, &other.file)
-            };
-            name.differs_only_in_case(existing)
-                .then_some((name, existing))
-        });
-        match conflict {
-            Some((name, existing)) => Err(StorageError::NameCase {
-                name: name.clone(),
-                existing: existing.clone(),
-            }),
-            None => Ok(()),
-        }
+        let saves = self.slots.keys().map(|other| &other.file);
+        let saves = saves.chain(self.unlisted.saves.keys());
+        // Two saves have two folders, so only the slots of one save can have a conflict.
+        let slots = self.slots.keys().filter(|other| other.file == id.file);
+        let slots = slots.map(|other| &other.slot);
+
+        id.file.check_case(saves)?;
+        id.slot.check_case(slots)
     }
 
     /// A save must not replace data that nobody can use now.
@@ -101,10 +102,7 @@ impl Storage {
                 })
             }
             Some(LoadedSave::Newer) => Err(StorageError::NewerEnvelope(id)),
-            Some(LoadedSave::Failed { reason }) => Err(StorageError::Unreadable {
-                id,
-                reason: reason.to_owned(),
-            }),
+            Some(LoadedSave::Failed { reason }) => Err(StorageError::Unreadable { id, reason }),
             None | Some(LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered) => Ok(()),
         }
     }

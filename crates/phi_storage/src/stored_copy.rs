@@ -1,3 +1,5 @@
+use std::io::ErrorKind;
+
 use crate::save_data::SaveData;
 
 /// What a copy of a save on the disk was at the start of the game.
@@ -12,6 +14,6 @@ pub enum StoredCopy {
     NewerEnvelope,
     /// Nobody saw the data, because the system did not let Phi read it or it is too large.
     Unreadable {
-        reason: String,
+        reason: ErrorKind,
     },
 }

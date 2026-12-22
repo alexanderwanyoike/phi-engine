@@ -1,3 +1,5 @@
+use std::io::ErrorKind;
+
 use crate::save_data::SaveData;
 
 /// What a game gets from a slot, from its last save or from the backup.
@@ -12,6 +14,6 @@ pub enum LoadedSave<'a> {
     Newer,
     /// Nobody saw the data, so the slot takes no save in this run.
     Failed {
-        reason: &'a str,
+        reason: ErrorKind,
     },
 }

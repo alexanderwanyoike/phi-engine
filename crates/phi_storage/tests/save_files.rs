@@ -157,7 +157,7 @@ fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
     assert_eq!(
         refusal_over(&large),
         "cannot save saves/progress/main.json: Phi cannot read the file there (file too large). \
-         Delete the slot first"
+         Start a newer version of the game. If it also cannot read the file, delete the slot"
     );
 }
 
@@ -174,6 +174,14 @@ fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
 
     assert!(
         error.starts_with("cannot save saves/progress/main.json: Phi cannot read the file there ("),
+        "{error}"
+    );
+    // The file can be good, so the text must not tell the user to delete it.
+    assert!(
+        error.ends_with(
+            "). Close other programs that use the file or correct its permissions, then start \
+             the game again"
+        ),
         "{error}"
     );
 }
@@ -201,20 +209,54 @@ fn two_names_that_differ_only_in_case_are_an_error() {
         (slot("Progress", "pip"), "Progress", "progress"),
         (slot("PROGRESS", "main"), "PROGRESS", "progress"),
     ] {
-        let error = storage
-            .write(id, data(1, "{}"))
-            .expect_err("the store accepted the name");
-        assert_eq!(
-            error.to_string(),
-            format!(
-                "the save name '{name}' differs from '{existing}' only in upper and lower case. \
-                 Use '{existing}' or a different name"
-            )
-        );
+        for result in [storage.delete(&id), storage.write(id, data(1, "{}"))] {
+            assert_eq!(
+                result.expect_err("the store accepted the name").to_string(),
+                format!(
+                    "the save name '{name}' differs from '{existing}' only in upper and lower \
+                     case. Use '{existing}' or a different name"
+                )
+            );
+        }
     }
 
     // The slots of two saves can have names that differ only in case.
     storage.write(slot("score", "PIP"), data(1, "{}")).unwrap();
+}
+
+// Only the usual file systems of Linux can have the two names.
+#[cfg(target_os = "linux")]
+#[test]
+fn files_with_names_that_differ_only_in_case_each_stay_a_slot() {
+    let ids = [
+        slot("progress", "Pip"),
+        slot("progress", "pip"),
+        slot("Progress", "pip"),
+    ];
+    let folder = tempfile::tempdir().unwrap();
+    // A person can copy such files into the folder.
+    let saves = main_file(folder.path())
+        .ancestors()
+        .nth(2)
+        .unwrap()
+        .to_owned();
+    for id in &ids {
+        let file = saves.join(format!("{}/{}.json", id.file, id.slot));
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, r#"{ "phi_save": 1, "version": 1, "data": 0 }"#).unwrap();
+    }
+
+    let mut storage = open(folder.path(), GAME);
+    for (number, id) in ids.iter().enumerate() {
+        let json = number.to_string();
+        storage.write(id.clone(), data(1, &json)).unwrap();
+    }
+    let mut storage = open(folder.path(), GAME);
+    for (number, id) in ids.iter().enumerate() {
+        assert_eq!(saved(&storage, id), Some((1, number.to_string())));
+        storage.delete(id).unwrap();
+        assert_eq!(open(folder.path(), GAME).slots().count(), 2 - number);
+    }
 }
 
 #[test]

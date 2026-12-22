@@ -17,11 +17,11 @@ impl SaveSlot {
         match &self.main {
             StoredCopy::Good(save) => LoadedSave::Good(save),
             StoredCopy::NewerEnvelope => LoadedSave::Newer,
-            StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason },
+            StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason: *reason },
             StoredCopy::Absent | StoredCopy::Damaged => match &self.backup {
                 StoredCopy::Good(save) => LoadedSave::Good(save),
                 StoredCopy::NewerEnvelope => LoadedSave::Newer,
-                StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason },
+                StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason: *reason },
                 StoredCopy::Absent if matches!(self.main, StoredCopy::Absent) => LoadedSave::New,
                 StoredCopy::Absent | StoredCopy::Damaged => LoadedSave::Recovered,
             },

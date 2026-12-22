@@ -16,6 +16,7 @@ mod storage;
 mod storage_error;
 mod storage_target;
 mod stored_copy;
+mod unlisted_folders;
 
 pub use game_folder::game_folder;
 pub use loaded_save::LoadedSave;

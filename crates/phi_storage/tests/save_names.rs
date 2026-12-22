@@ -41,10 +41,10 @@ fn the_name_of_a_windows_device_is_an_error() {
         refusal("con"),
         "'con' is the name of a device on Windows, so a save cannot have this name"
     );
-    for name in ["CON", "Prn", "aux", "nul", "com1", "LPT9"] {
+    for name in ["CON", "Prn", "aux", "nul", "com1", "LPT9", "COM0", "lpt0"] {
         assert!(refusal(name).contains("a device on Windows"), "{name}");
     }
-    for name in ["console", "com", "com0", "com10", "lpt"] {
+    for name in ["console", "com", "com10", "lpt"] {
         assert!(name.parse::<SaveName>().is_ok(), "{name}");
     }
 }
