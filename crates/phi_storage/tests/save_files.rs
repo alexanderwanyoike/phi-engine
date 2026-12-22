@@ -270,6 +270,25 @@ fn two_names_that_differ_only_in_case_are_an_error() {
     storage.write(slot("score", "PIP"), data(1, "{}")).unwrap();
 }
 
+#[test]
+fn a_save_folder_with_no_slots_keeps_its_name() {
+    // The folder stays on the disk, so Windows and macOS would write a different case into it.
+    let folder = tempfile::tempdir().unwrap();
+    let pip = slot("progress", "pip");
+    let mut storage = open(folder.path(), GAME);
+    storage.write(pip.clone(), data(1, "{}")).unwrap();
+    storage.delete(&pip).unwrap();
+
+    for mut storage in [storage, open(folder.path(), GAME)] {
+        let error = storage
+            .write(slot("Progress", "pip"), data(1, "{}"))
+            .expect_err("the store accepted the name");
+        assert!(error.to_string().contains("Use 'progress'"), "{error}");
+        storage.write(pip.clone(), data(1, "{}")).unwrap();
+        storage.delete(&pip).unwrap();
+    }
+}
+
 // Only the usual file systems of Linux can have the two names.
 #[cfg(target_os = "linux")]
 #[test]
