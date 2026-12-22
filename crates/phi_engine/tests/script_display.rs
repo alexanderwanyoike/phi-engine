@@ -572,14 +572,21 @@ fn a_2d_game_sets_its_window_to_a_multiple_of_its_picture() {
     assert_eq!(script_error(&app), None);
 }
 
-/// The display menu of docs/SCRIPTING.md.
+/// A settings menu with a prompt. One menu stays on the screen while the prompt shows, and the
+/// menu of docs/SCRIPTING.md hides.
 mod menu {
+    use phi_engine::ui::ElementProps;
+
+    use super::visible_elements::visible_elements;
     use super::*;
+
+    const DOCS_MENU: &str = "DocsDisplayMenu";
+    const MENUS: [&str; 2] = ["DisplayMenu", DOCS_MENU];
 
     const PROMPT: &str = "Keep these settings?";
 
-    fn menu(folder: &Path) -> App {
-        let mut app = with_settings_in(folder, build("DisplayMenu", &json!({})));
+    fn start(menu: &str, folder: &Path) -> App {
+        let mut app = with_settings_in(folder, build(menu, &json!({})));
         run(&mut app, 2);
         assert_eq!(script_error(&app), None);
         app
@@ -612,64 +619,104 @@ mod menu {
         assert_eq!(current(app).settings.window_mode, WindowMode::Borderless);
     }
 
-    #[test]
-    fn keep_keeps_and_saves_the_new_window_mode() {
-        let folder = tempfile::tempdir().unwrap();
-        let mut app = menu(folder.path());
-        assert_eq!(prompt(&app), None);
-
-        select_borderless(&mut app);
-        let text = prompt(&app).expect("the prompt shows");
-        assert_eq!(text, "Keep these settings? Revert in 15 s");
-        press(&mut app, KeyCode::Enter);
-
-        assert_eq!(prompt(&app), None);
-        assert_eq!(
-            display(&mut app).kept().settings.window_mode,
-            WindowMode::Borderless
-        );
-        let file = settings_file(&mut app, folder.path());
-        assert!(file.contains("window_mode = \"borderless\""), "{file}");
+    /// The option that each choice on the screen shows.
+    fn choices(app: &App) -> Vec<String> {
+        let elements = visible_elements(app, None).flat_map(|(_, elements)| elements);
+        elements
+            .filter_map(|element| match element {
+                ElementProps::Choice(choice) => Some(choice.options[choice.selected].clone()),
+                _ => None,
+            })
+            .collect()
     }
 
     #[test]
-    fn revert_and_the_end_of_the_time_put_the_old_window_mode_back() {
-        let ends: [fn(&mut App); 2] = [
-            |app| {
-                press(app, KeyCode::Down);
-                press(app, KeyCode::Enter);
-            },
-            |app| run(app, 15 * 60 + 2),
-        ];
-        for end in ends {
+    fn keep_keeps_and_saves_the_new_window_mode() {
+        for menu in MENUS {
             let folder = tempfile::tempdir().unwrap();
-            let mut app = menu(folder.path());
-            select_borderless(&mut app);
+            let mut app = start(menu, folder.path());
+            assert_eq!(prompt(&app), None);
 
-            end(&mut app);
+            select_borderless(&mut app);
+            let text = prompt(&app).expect("the prompt shows");
+            assert_eq!(text, "Keep these settings? Revert in 15 s");
+            press(&mut app, KeyCode::Enter);
 
             assert_eq!(prompt(&app), None);
-            assert_eq!(current(&mut app).settings.window_mode, WindowMode::Windowed);
-            assert!(!folder.path().join("settings.toml").exists());
+            assert_eq!(
+                display(&mut app).kept().settings.window_mode,
+                WindowMode::Borderless
+            );
+            let file = settings_file(&mut app, folder.path());
+            assert!(file.contains("window_mode = \"borderless\""), "{file}");
+        }
+    }
+
+    /// Ends the wait with the button Revert, and with no input.
+    const ENDS: [fn(&mut App); 2] = [
+        |app| {
+            press(app, KeyCode::Down);
+            press(app, KeyCode::Enter);
+        },
+        |app| run(app, 15 * 60 + 2),
+    ];
+
+    #[test]
+    fn revert_and_the_end_of_the_time_put_the_old_window_mode_back() {
+        for menu in MENUS {
+            for end in ENDS {
+                let folder = tempfile::tempdir().unwrap();
+                let mut app = start(menu, folder.path());
+                select_borderless(&mut app);
+
+                end(&mut app);
+
+                assert_eq!(prompt(&app), None);
+                assert_eq!(current(&mut app).settings.window_mode, WindowMode::Windowed);
+                assert!(!folder.path().join("settings.toml").exists());
+            }
+        }
+    }
+
+    #[test]
+    fn the_choices_of_the_docs_menu_show_the_display_after_the_way_back() {
+        let folder = tempfile::tempdir().unwrap();
+        for end in ENDS {
+            let mut app = start(DOCS_MENU, folder.path());
+            let before = choices(&app);
+            assert_eq!(before, ["windowed", "1920 x 1080 at 144 Hz"]);
+
+            // The second mode, in the second choice.
+            for key in [KeyCode::Down, KeyCode::Down, KeyCode::Right] {
+                press(&mut app, key);
+            }
+            let mode = current(&mut app).fullscreen_mode;
+            assert_eq!(mode.map(|mode| mode.refresh_rate), Some(60));
+            assert_eq!(choices(&app), Vec::<String>::new(), "the menu hides");
+            end(&mut app);
+
+            assert_eq!(choices(&app), before);
         }
     }
 
     #[test]
     fn the_prompt_works_while_the_game_is_paused() {
-        let folder = tempfile::tempdir().unwrap();
-        let mut app = menu(folder.path());
-        app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Game);
+        for menu in MENUS {
+            let folder = tempfile::tempdir().unwrap();
+            let mut app = start(menu, folder.path());
+            app.world.get_resource_mut::<Time>().unwrap().paused = Some(PauseReason::Game);
 
-        select_borderless(&mut app);
-        run(&mut app, 60);
-        let text = prompt(&app).expect("the prompt shows");
-        assert_eq!(text, "Keep these settings? Revert in 14 s");
-        press(&mut app, KeyCode::Enter);
+            select_borderless(&mut app);
+            run(&mut app, 60);
+            let text = prompt(&app).expect("the prompt shows");
+            assert_eq!(text, "Keep these settings? Revert in 14 s");
+            press(&mut app, KeyCode::Enter);
 
-        assert_eq!(prompt(&app), None);
-        assert_eq!(
-            display(&mut app).kept().settings.window_mode,
-            WindowMode::Borderless
-        );
+            assert_eq!(prompt(&app), None);
+            assert_eq!(
+                display(&mut app).kept().settings.window_mode,
+                WindowMode::Borderless
+            );
+        }
     }
 }
