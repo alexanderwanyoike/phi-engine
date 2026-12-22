@@ -32,7 +32,7 @@ export type SceneAttach = (typeof Scene)['attach'];
 // @ts-expect-error The runtime alone attaches the settings service.
 export type SettingsAttach = (typeof Settings)['attach'];
 // @ts-expect-error The runtime alone syncs the settings service.
-export type SettingsSync = (typeof Settings)['sync'];
+export type SettingsSync = (typeof Settings)['beginStep'];
 // @ts-expect-error Mouse position is the only public name.
 export type RemovedMouseNdc = (typeof Input)['mouseNdc'];
 
