@@ -1,5 +1,4 @@
-use phi_engine::asset::{AssetKind, AssetPath};
-use phi_engine::audio::{BusName, FadeSeconds, Volume};
+use phi_engine::audio::{BusName, FadeSeconds, SoundPath, Volume};
 use serde_json::{json, Value};
 
 use crate::flags::{Word, Words};
@@ -84,10 +83,7 @@ fn with_fade(mut params: Value, options: &[Word]) -> Result<Value, RpcRequestErr
 }
 
 fn sound_path(path: &str) -> Result<Value, RpcRequestError> {
-    let asset = AssetPath::new(path).map_err(|_| RpcRequestError::InvalidArguments)?;
-    if asset.kind().ok() != Some(AssetKind::Sound) || asset.label().is_some() {
-        return Err(RpcRequestError::InvalidArguments);
-    }
+    SoundPath::new(path).map_err(|_| RpcRequestError::InvalidArguments)?;
     Ok(json!(path))
 }
 
