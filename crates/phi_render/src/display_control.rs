@@ -77,7 +77,7 @@ impl DisplayControl {
         &self.current
     }
 
-    /// The values that the player kept. The settings file gets these.
+    /// The values that the player kept. They come back when nobody confirms a change.
     pub fn kept(&self) -> &DisplayValues {
         &self.kept
     }
