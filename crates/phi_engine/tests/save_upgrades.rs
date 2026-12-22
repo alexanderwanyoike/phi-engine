@@ -296,6 +296,21 @@ fn a_step_that_gives_nothing_or_uses_its_save_is_a_step_that_fails() {
 }
 
 #[test]
+fn a_step_that_fails_for_one_slot_leaves_the_other_slot() {
+    let pip = save(1, "pip");
+    let player = Player::with_files(&[("main.json", &save(1, NEWEST)), ("pip.json", &pip)]);
+
+    let mut app = start_in(player.user_folder.path(), "ReadTwoJourneys", &json!({}));
+    finish(&mut app);
+
+    assert_eq!(report(&app, "main"), journey("recovered", "start", 5));
+    assert_eq!(report(&app, "pip"), journey("upgraded", "pip 2 3", 9));
+    let names: Vec<_> = player.files().into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["main.bad.json", "main.json", "pip.json"]);
+    assert_eq!(player.files()[2].1, pip);
+}
+
+#[test]
 fn a_save_from_a_newer_game_stays_until_a_delete() {
     let newer = save(4, "newer");
     let player = Player::with_files(&[("main.json", &newer)]);

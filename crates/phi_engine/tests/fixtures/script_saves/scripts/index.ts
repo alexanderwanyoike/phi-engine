@@ -4,6 +4,7 @@ import { FailedStep } from './FailedStep';
 import { ReadJourney } from './ReadJourney';
 import { ReadRecords } from './ReadRecords';
 import { ReadSave } from './ReadSave';
+import { ReadTwoJourneys } from './ReadTwoJourneys';
 import { SameStep } from './SameStep';
 import { SaveBetweenSteps } from './SaveBetweenSteps';
 import { SaveLevel } from './SaveLevel';
@@ -18,6 +19,7 @@ registerComponents({
   ReadJourney,
   ReadRecords,
   ReadSave,
+  ReadTwoJourneys,
   SameStep,
   SaveBetweenSteps,
   SaveLevel,
