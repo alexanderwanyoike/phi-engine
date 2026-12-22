@@ -12,11 +12,13 @@ pub(crate) struct ScreenArea {
 
 impl ScreenArea {
     pub(crate) fn of(monitors: &[MonitorNow]) -> Self {
-        let _ = monitors;
-        Self {
-            right: i64::MAX,
-            bottom: i64::MAX,
-        }
+        let end = |position: i32, size: u32| i64::from(position) + i64::from(size);
+        monitors.iter().fold(Self::default(), |area, monitor| Self {
+            right: area.right.max(end(monitor.position.x, monitor.size.width)),
+            bottom: area
+                .bottom
+                .max(end(monitor.position.y, monitor.size.height)),
+        })
     }
 
     /// Whether the monitor can have this size at its position.
