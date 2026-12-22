@@ -4,12 +4,12 @@ use std::sync::Arc;
 use phi_asset::AssetServer;
 use phi_core::World;
 
-use crate::json_path::child_path;
 use crate::prepared_models::ready_handle;
 use crate::{
     AnimationClip, ClipMarkerTimes, MarkerFileError, MarkerProblem, MarkerTimes, Model,
     ModelInstanceNode, ModelPath, SceneError,
 };
+use phi_json::child_path;
 
 /// Checks the `animator` field of a placement at `path` against the ready clips. A clip file
 /// that is not ready gives `AssetNotReady`, so that a loader waits for it.

@@ -2,11 +2,11 @@ use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-use crate::json_path::{child_path, path_text};
 use crate::{
     Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, ParticlesFile, PointLight,
     SpotLight, SpriteAssetError, SpriteFile,
 };
+use phi_json::{child_path, path_text};
 
 pub(crate) enum PrefabComponentOverride {
     Sprite(SpriteFile),

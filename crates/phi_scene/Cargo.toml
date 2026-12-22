@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 phi_core.workspace = true
 phi_asset.workspace = true
+phi_json.workspace = true
 gltf = { version = "1.4.1", default-features = false, features = ["names", "utils", "KHR_materials_emissive_strength", "KHR_materials_unlit"] }
 base64 = "0.22"
 percent-encoding = "2.3"

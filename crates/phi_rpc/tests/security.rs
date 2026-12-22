@@ -261,3 +261,96 @@ fn json_that_is_not_a_request_gets_the_invalid_request_code() {
     let last = replies.lines().last().unwrap_or_default();
     assert!(last.contains("-32600"), "{replies}");
 }
+
+fn login(session: &RpcSession) -> String {
+    let token = serde_json::to_string(&session.token).unwrap();
+    format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":{token}}}}}"#
+    )
+}
+
+#[test]
+fn a_login_with_the_token_key_two_times_has_no_effect() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":"incorrect","token":{token}}}}}"#
+        );
+        format!("{login}\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 0);
+}
+
+#[test]
+fn params_with_a_key_two_times_get_the_invalid_params_code_and_the_path() {
+    let (app, replies) = exchange_with_server(|session| {
+        let spawn =
+            r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","params":{"name":"a","name":"b"}}"#;
+        format!("{}\n{spawn}\n{SPAWN}\n", login(session))
+    });
+    let lines: Vec<&str> = replies.lines().collect();
+    assert!(
+        lines.len() == 3
+            && lines[1].contains(r#""id":2"#)
+            && lines[1].contains("-32602")
+            && lines[1].contains(r#"params.name: the object has the key \"name\" two times"#),
+        "{replies}"
+    );
+    assert_eq!(app.world.entity_count(), 1, "the connection stays open");
+}
+
+#[test]
+fn a_request_with_a_key_two_times_gets_the_invalid_request_code_and_the_path() {
+    let (app, replies) = exchange_with_server(|session| {
+        let spawn =
+            r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","method":"scene.spawn","params":{}}"#;
+        format!("{}\n{spawn}\n", login(session))
+    });
+    assert_eq!(app.world.entity_count(), 0);
+    let last = replies.lines().last().unwrap_or_default();
+    assert!(
+        last.contains("-32600")
+            && last.contains(r#"method: the object has the key \"method\" two times"#),
+        "{replies}"
+    );
+}
+
+#[test]
+fn a_login_with_a_value_that_the_request_ignores_cannot_hide_a_token_two_times() {
+    let app = send_to_server_with(|session| {
+        let token = serde_json::to_string(&session.token).unwrap();
+        let login = format!(
+            r#"{{"z":1e999,"jsonrpc":"2.0","id":1,"method":"session.authenticate","params":{{"token":"incorrect","token":{token}}}}}"#
+        );
+        format!("{login}\n{SPAWN}\n")
+    });
+    assert_eq!(app.world.entity_count(), 0);
+}
+
+/// The last reply of the server to a line after the login.
+fn reply_to(line: &'static str) -> String {
+    let (_, replies) = exchange_with_server(|session| format!("{}\n{line}\n", login(session)));
+    replies.lines().last().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_syntax_error_in_params_gets_the_parse_error_code() {
+    for line in [
+        r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","params":{"x":tru}}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"scene.spawn","params":{"x":1"#,
+    ] {
+        let reply = reply_to(line);
+        assert!(reply.contains("-32700"), "{line}: {reply}");
+    }
+}
+
+#[test]
+fn an_id_two_times_after_params_with_a_key_two_times_gives_the_id_error() {
+    let reply = reply_to(
+        r#"{"jsonrpc":"2.0","method":"scene.spawn","params":{"a":1,"a":2},"id":2,"id":3}"#,
+    );
+    assert!(
+        reply.contains("-32600") && reply.contains("duplicate field `id`"),
+        "{reply}"
+    );
+}
