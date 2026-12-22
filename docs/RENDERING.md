@@ -1252,7 +1252,7 @@ The window size and the fullscreen mode are two values. Thus a player who leaves
 - **The timer** is in the engine, so a pause of the game or a script error cannot stop it. In a game with a window, the host gives it the real time (`display_clock.rs`). In a game with no window, it advances by the time of each step, so a test needs no real wait.
 - **The display of a game with no window** has two monitors and a fixed list of modes. A test can make it refuse a mode (`refuse_mode`) or remove exclusive fullscreen (`remove_fullscreen`).
 - **`phi.toml`** accepts only `vsync`, `frame_limit` and `window_mode`. A game cannot know the monitor of a player, so `fullscreen_mode`, `window_size` and `monitor` are errors there.
-- **What the window host changes now**: the window mode, vsync and the frame limit. Its `support` has no `modes`, `sizes` or `monitors`, so a patch with one of them is an error in a game with a window.
+- **What the window host changes now**: the window mode, vsync and the frame limit. Its `support` has no `modes`, `sizes` or `monitors`, so a patch with one of them is an error in a game with a window. A hidden window draws no frame, so there the wait ends when the window is visible again or when a tool sends a request.
 
 ## Sun Shadows
 
