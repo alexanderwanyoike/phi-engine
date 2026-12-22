@@ -25,13 +25,7 @@ struct Bus {
     name: String,
     volume: f32,
     muted: bool,
-    fade: Option<Fade>,
-}
-
-#[derive(Serialize)]
-struct Fade {
-    to: f32,
-    seconds_left: f32,
+    fade: Option<BusFade>,
 }
 
 #[derive(Serialize)]
@@ -67,7 +61,7 @@ impl AudioState {
                 name: name.as_str().to_owned(),
                 volume,
                 muted,
-                fade: mixer.bus_fade(name).map(Fade::from),
+                fade: mixer.bus_fade(name),
             })
             .collect();
         let sounds = mixer
@@ -88,15 +82,6 @@ fn output(output: Option<&AudioOutput>) -> Output {
         Some(output) if !output.is_started() => Output::WaitingForPress,
         Some(output) if output.is_available() => Output::Device,
         _ => Output::None,
-    }
-}
-
-impl From<BusFade> for Fade {
-    fn from(fade: BusFade) -> Self {
-        Self {
-            to: fade.to,
-            seconds_left: fade.seconds_left,
-        }
     }
 }
 
