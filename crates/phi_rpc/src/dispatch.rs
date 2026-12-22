@@ -210,6 +210,9 @@ impl RpcDispatcher {
             "particles.burst" => crate::particles::burst(&mut app.world, params),
             "particles.state" => crate::particles::state(&app.world, params),
             "particles.effects" => crate::particle_effects::effects(&app.world),
+            "audio.state" => crate::audio::state(&app.world),
+            "audio.play" => crate::audio::play(&mut app.world, params),
+            "audio.set_bus" => crate::audio::set_bus(&mut app.world, params),
             "ui.fonts" => crate::ui::fonts(&app.world),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self
