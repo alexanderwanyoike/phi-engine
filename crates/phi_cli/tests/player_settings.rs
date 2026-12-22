@@ -78,7 +78,9 @@ impl Run {
         (output, picture)
     }
 
-    /// The log of a run that cannot open its window, because it has no display.
+    /// The log of a run that cannot open its window, because it has no display. On macOS and
+    /// Windows the run opens a real window and waits for a person.
+    #[cfg(target_os = "linux")]
     fn window_error(&self, options: &[&str]) -> String {
         let output = self
             .command()
@@ -148,6 +150,7 @@ fn a_screenshot_run_ignores_a_bad_settings_file_of_the_player() {
     assert!(picture.is_file(), "no picture at {}", picture.display());
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_window_run_goes_on_with_a_bad_settings_file_and_logs_the_field_and_the_line() {
     let run = Run::new("player_settings_window", "[display]\nvsnyc = false\n");
@@ -177,9 +180,20 @@ fn a_run_with_a_saves_folder_uses_the_settings_file_there() {
     let options = ["--saves", folder.to_str().expect("a path in Unicode")];
 
     assert_eq!(run.mcp_level(&options), "basic");
+    assert_eq!(run.settings_text(), "[display\n");
+}
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_window_run_with_a_saves_folder_does_not_read_the_settings_of_the_player() {
+    let run = Run::new("player_settings_window_folder", "[display\n");
+    let folder = run.user_folder.join("saves of the agent");
+    fs::create_dir_all(&folder).expect("the folder of the agent");
+    let file = folder.join("settings.toml");
     fs::write(&file, "[render\n").expect("the bad settings file");
-    let stderr = run.window_error(&options);
+
+    let stderr = run.window_error(&["--saves", folder.to_str().expect("a path in Unicode")]);
+
     assert!(stderr.contains(&file.display().to_string()), "{stderr}");
     let player_file = run.settings_file.display().to_string();
     assert!(!stderr.contains(&player_file), "{stderr}");
