@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::back_end::BackEnd;
-use crate::envelope::write_envelope;
+use crate::envelope::{read_envelope, write_envelope};
 use crate::save_data::SaveData;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
@@ -33,7 +33,17 @@ impl Storage {
 
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
-        if let Err(source) = self.back_end.write(&id, &write_envelope(&data)) {
+        let size = data.data.get().len();
+        if size > SaveData::MAX_BYTES {
+            return Err(StorageError::TooLarge { id, size });
+        }
+        let text = write_envelope(&data);
+        // A `RawValue` accepts text that the checked parse refuses at the next start, such as
+        // half of an emoji.
+        if let Err(source) = read_envelope(text.as_bytes()) {
+            return Err(StorageError::Json { id, source });
+        }
+        if let Err(source) = self.back_end.write(&id, &text) {
             return Err(StorageError::Write { id, source });
         }
         let main = StoredCopy::Good(data);

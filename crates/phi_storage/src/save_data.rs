@@ -9,3 +9,8 @@ pub struct SaveData {
     /// The JSON text of the game, which Rust does not change.
     pub data: Box<RawValue>,
 }
+
+impl SaveData {
+    /// The largest JSON text of one slot.
+    pub const MAX_BYTES: usize = 1024 * 1024;
+}
