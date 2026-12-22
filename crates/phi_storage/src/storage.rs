@@ -72,7 +72,10 @@ impl Storage {
         self.check_name_case(id)?;
         Ok(match self.folders.reason(id) {
             Some(reason) => LoadedSave::Failed { reason },
-            None => self.slots.get(id).map_or(LoadedSave::New, SaveSlot::load),
+            None => match self.slots.get(id) {
+                Some(slot) => slot.load(),
+                None => self.back_end.load_missing(),
+            },
         })
     }
 
@@ -80,6 +83,7 @@ impl Storage {
     /// `write` of the slot gives the result. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.folders.check(&id)?;
+        self.check_name_case(&id)?;
         self.check_replace(&id, &data)?;
         let size = data.data.get().len();
         if size > SaveData::MAX_BYTES {
@@ -100,7 +104,7 @@ impl Storage {
             refused: self.refused.get(&id).cloned().unwrap_or_default(),
         });
         if write == WriteState::Saved {
-            // A store in memory has no main file that can still have a refused save.
+            // The save is in its place already, so no refused save is there.
             self.refused.remove(&id);
         }
         let slot = self.slots.entry(id).or_default();
@@ -197,10 +201,13 @@ impl Storage {
         }
     }
 
-    /// A save must not replace data that nobody can use now, or a slot with a different name.
+    /// A save must not replace data that nobody can use now.
     fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
+        let Some(slot) = self.slots.get(id) else {
+            return Ok(());
+        };
         let id = id.clone();
-        match self.load(&id)? {
+        match slot.load() {
             LoadedSave::Good(stored) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
                     id,

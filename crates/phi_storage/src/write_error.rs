@@ -20,6 +20,12 @@ pub(crate) enum WriteError {
     Unknown(SlotId),
     #[error("cannot save {id}: Phi cannot copy the damaged file there ({reason})")]
     KeepDamaged { id: SlotId, reason: ErrorKind },
+    #[cfg(test)]
+    #[error(
+        "cannot save {id}: the browser blocks the storage of this page ({reason}). Permit site \
+         data for this page in the browser, then load the page again"
+    )]
+    Blocked { id: SlotId, reason: ErrorKind },
     #[error("cannot write {id}: {reason}")]
     Write { id: SlotId, reason: ErrorKind },
 }

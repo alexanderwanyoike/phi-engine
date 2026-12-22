@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+#[cfg(test)]
+use std::io::ErrorKind;
 
 #[cfg(test)]
 use crate::browser_saves::BrowserSaves;
@@ -12,6 +14,8 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::write_end::WriteEnd;
+#[cfg(test)]
+use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 use crate::writer::Writer;
@@ -22,6 +26,11 @@ pub(crate) enum BackEnd {
     Memory,
     #[cfg(test)]
     Browser(BrowserSaves),
+    /// The browser does not let the page use its storage. The saves are only in memory.
+    #[cfg(test)]
+    Blocked {
+        reason: ErrorKind,
+    },
     Files {
         folder: SaveFolder,
         writer: Writer,
@@ -57,13 +66,32 @@ impl BackEnd {
                 folders.saves.extend(names);
                 (Self::Browser(saves), slots, folders)
             }
-            Err(_) => (Self::Memory, BTreeMap::new(), folders),
+            Err(reason) => {
+                tracing::warn!(%reason, "The browser blocks the storage of this page");
+                (Self::Blocked { reason }, BTreeMap::new(), folders)
+            }
+        }
+    }
+
+    /// What the game gets from a slot that the store does not have.
+    pub(crate) fn load_missing(&self) -> LoadedSave<'static> {
+        match self {
+            // The player can have a save that nobody saw.
+            #[cfg(test)]
+            Self::Blocked { reason } => LoadedSave::Failed { reason: *reason },
+            _ => LoadedSave::New,
         }
     }
 
     pub(crate) fn write(&mut self, job: WriteJob) -> WriteState {
         match self {
             Self::Memory => WriteState::Saved,
+            #[cfg(test)]
+            Self::Blocked { reason } => {
+                let id = job.id.clone();
+                let reason = *reason;
+                WriteEnd::failed(job.id, WriteError::Blocked { id, reason }, None).state
+            }
             #[cfg(test)]
             Self::Browser(saves) => match saves.write(&job) {
                 Ok(()) => WriteState::Saved,
@@ -78,6 +106,11 @@ impl BackEnd {
             Self::Memory => Ok(()),
             #[cfg(test)]
             Self::Browser(saves) => saves.delete(id),
+            #[cfg(test)]
+            Self::Blocked { reason } => Err(StorageError::Delete {
+                id: id.clone(),
+                reason: *reason,
+            }),
             Self::Files { folder, writer } => {
                 let is_empty = || matches!(folder.read_slot(id).load(), LoadedSave::New);
                 if !writer.knows(id) && !is_empty() {
@@ -97,7 +130,7 @@ impl BackEnd {
         match self {
             Self::Memory => Vec::new(),
             #[cfg(test)]
-            Self::Browser(_) => Vec::new(),
+            Self::Browser(_) | Self::Blocked { .. } => Vec::new(),
             Self::Files { writer, .. } => writer.poll(),
         }
     }
@@ -106,7 +139,7 @@ impl BackEnd {
         match self {
             Self::Memory => Vec::new(),
             #[cfg(test)]
-            Self::Browser(_) => Vec::new(),
+            Self::Browser(_) | Self::Blocked { .. } => Vec::new(),
             Self::Files { writer, .. } => writer.finish(),
         }
     }
@@ -115,7 +148,7 @@ impl BackEnd {
         match self {
             Self::Memory => (Vec::new(), None),
             #[cfg(test)]
-            Self::Browser(_) => (Vec::new(), None),
+            Self::Browser(_) | Self::Blocked { .. } => (Vec::new(), None),
             Self::Files { writer, .. } => writer.stop_slot(id),
         }
     }
