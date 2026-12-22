@@ -272,6 +272,21 @@ fn save_file_calls_before_the_first_step_give_an_error_and_save_nothing() {
     assert_eq!(report(&app, "level"), json!(1));
 }
 
+/// An `await` and a timer run a script between two steps, where Rust gets no commands from it.
+#[test]
+fn save_file_calls_between_two_steps_give_an_error_and_save_nothing() {
+    let mut app = start("SaveBetweenSteps");
+    app.tick(DT);
+    app.tick(DT);
+    assert_eq!(script_error(&app), None);
+
+    let error = "Error: Use SaveFile during a game step, such as in onStart().";
+    assert_eq!(
+        report(&app, "between"),
+        json!({ "errors": [error, error, error, error, error], "level": 1 })
+    );
+}
+
 #[test]
 fn a_script_gets_the_reason_why_phi_could_not_look_for_its_saves() {
     let user_folder = tempfile::tempdir().unwrap();
