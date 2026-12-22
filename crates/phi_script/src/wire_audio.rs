@@ -68,13 +68,11 @@ impl WireAudio {
             };
         };
         let buses = mixer
-            .bus_names()
-            .filter_map(|name| {
-                Some(WireAudioBus {
-                    name: name.as_str().to_owned(),
-                    volume: mixer.bus_volume(name)?,
-                    muted: mixer.bus_muted(name)?,
-                })
+            .buses()
+            .map(|(name, volume, muted)| WireAudioBus {
+                name: name.as_str().to_owned(),
+                volume,
+                muted,
             })
             .collect();
         Self {

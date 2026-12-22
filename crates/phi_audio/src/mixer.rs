@@ -57,11 +57,6 @@ impl AudioMixer {
         self.volume
     }
 
-    /// The buses of `phi.toml`, in name order.
-    pub fn bus_names(&self) -> impl Iterator<Item = &BusName> {
-        self.buses.keys()
-    }
-
     /// The name, the current volume and the mute of each bus of `phi.toml`, in name order.
     pub fn buses(&self) -> impl Iterator<Item = (&BusName, f32, bool)> {
         self.buses
@@ -596,10 +591,6 @@ mod tests {
         mixer.set_volume(volume(0.9));
         mixer.set_bus_muted(&music, true);
         assert_eq!(mixer.volume(), 0.9);
-        assert_eq!(
-            mixer.bus_names().map(BusName::as_str).collect::<Vec<_>>(),
-            ["effects", "music"]
-        );
         assert_eq!(mixer.bus_muted(&music), Some(true));
         assert_eq!(mixer.bus_muted(&effects), Some(false));
         assert_eq!(mixer.bus_muted(&BusName::new("voice").unwrap()), None);
