@@ -35,8 +35,10 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
 
   load(): T {
     const slot = this.findCurrent();
-    const text = slot?.save && !this.isNewer(slot) ? slot.save.data : this.definition.defaults;
-    return JSON.parse(text) as T;
+    const defaults = JSON.parse(this.definition.defaults) as T;
+    if (!slot?.save || this.isNewer(slot)) return defaults;
+    const data = JSON.parse(slot.save.data) as T;
+    return Array.isArray(data) ? data : { ...defaults, ...data };
   }
 
   save(value: T): void {
