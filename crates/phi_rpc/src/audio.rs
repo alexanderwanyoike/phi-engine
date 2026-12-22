@@ -1,7 +1,7 @@
 use phi_asset::AssetServer;
 use phi_audio::{
-    apply_audio_command, is_sound_active, AudioCommand, AudioError, BusName, FadeSeconds,
-    PlaySoundArgs, SetBusArgs, Sound, SoundId, SoundIds, SoundPath, Volume,
+    apply_audio_command, is_sound_active, AudioCommand, AudioError, AudioMixer, BusName,
+    FadeSeconds, PlaySoundArgs, SetBusArgs, Sound, SoundId, SoundIds, SoundPath, Volume,
 };
 use phi_core::World;
 use serde::Deserialize;
@@ -74,6 +74,10 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
     let bus = params.bus.as_deref().map(bus_name).transpose()?;
     let volume = volume(params.volume)?;
     let fade_in = seconds(params.fade_in_seconds)?;
+    // Before the file load and the ID, so a call that fails changes nothing.
+    if let (Some(bus), Some(mixer)) = (&bus, world.get_resource::<AudioMixer>()) {
+        mixer.check_bus(bus).map_err(audio_error)?;
+    }
     #[cfg(not(target_arch = "wasm32"))]
     wait_for_sound(world, &path).map_err(RpcErrorObject::server_error)?;
     let sound = world
