@@ -1,5 +1,5 @@
 use phi_asset::AssetServer;
-use phi_audio::{AudioMixer, AudioOutput, BusFade, SoundEntry, SoundState};
+use phi_audio::{AudioMixer, AudioOutput, BusFade, SoundEntry, SoundState, Volume};
 use phi_core::World;
 use serde::Serialize;
 
@@ -55,7 +55,7 @@ impl AudioState {
         let Some(mixer) = world.get_resource::<AudioMixer>() else {
             return Self {
                 output,
-                volume: 1.0,
+                volume: Volume::FULL.get(),
                 buses: Vec::new(),
                 sounds: Vec::new(),
             };
