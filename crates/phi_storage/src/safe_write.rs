@@ -8,10 +8,8 @@ use std::path::{Path, PathBuf};
 use tempfile::{NamedTempFile, TempPath};
 
 use crate::folder_sync::{make_folder, sync_folder};
-use crate::loaded_save::LoadedSave;
 use crate::locked_file_retry::LockedFileRetry;
 use crate::old_save::OldSave;
-use crate::save_data::SaveData;
 use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
@@ -67,25 +65,7 @@ fn keep_old_save(
     job: &WriteJob,
     is_known: bool,
 ) -> Result<OldSave, WriteError> {
-    let id = || job.id.clone();
-    let mut slot = folder.read_slot(&job.id);
-    let is_refused = |main: &SaveData| job.refused.iter().any(|refused| main.is_same(refused));
-    if matches!(&slot.main, StoredCopy::Good(main) if is_refused(main)) {
-        slot.main = StoredCopy::Damaged;
-    }
-    match slot.load() {
-        LoadedSave::Newer => return Err(WriteError::Newer(id())),
-        LoadedSave::Good(stored) if stored.version > job.version => {
-            return Err(WriteError::Newer(id()));
-        }
-        LoadedSave::Failed { reason } => {
-            return Err(WriteError::Read { id: id(), reason });
-        }
-        LoadedSave::Good(_) | LoadedSave::Recovered if !is_known => {
-            return Err(WriteError::Unknown(id()));
-        }
-        LoadedSave::New | LoadedSave::Good(_) | LoadedSave::Recovered => {}
-    }
+    let slot = job.check_old_save(folder.read_slot(&job.id), is_known)?;
     let main_file = folder.main_file(&job.id);
     let mut old_save = OldSave {
         backup: slot.backup,

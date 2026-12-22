@@ -10,6 +10,14 @@ pub struct SlotId {
 }
 
 impl SlotId {
+    /// The names for the damaged copies are `main.bad`, `main.bad-2` and so on.
+    pub(crate) fn damaged_name(&self, number: u32) -> String {
+        match number {
+            1 => format!("{}.bad", self.slot),
+            _ => format!("{}.bad-{number}", self.slot),
+        }
+    }
+
     /// The backup file inside the folder of the game, for an error text.
     pub(crate) fn backup_file(&self) -> String {
         format!("saves/{}/{}.bak.json", self.file, self.slot)
