@@ -4,7 +4,6 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::folder_sync::sync_folder;
-use crate::game_folder::game_folder;
 use crate::locked_file_retry::LockedFileRetry;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
@@ -21,9 +20,9 @@ pub(crate) struct SaveFolder {
 }
 
 impl SaveFolder {
-    pub(crate) fn new(user_folder: &Path, game: &str) -> Self {
+    pub(crate) fn new(game_folder: &Path) -> Self {
         Self {
-            path: game_folder(user_folder, game).join("saves"),
+            path: game_folder.join("saves"),
         }
     }
 

@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use super::*;
+use crate::game_folder::game_folder;
 use crate::loaded_save::LoadedSave;
 use crate::save_data::SaveData;
 use crate::save_name::SaveName;
@@ -54,7 +55,7 @@ fn child_that_ends_during_a_write() {
             std::process::abort();
         }
     };
-    let folder = SaveFolder::new(Path::new(&folder), GAME);
+    let folder = SaveFolder::new(&game_folder(Path::new(&folder), GAME));
     let job = WriteJob {
         id: main_slot(),
         version: std::num::NonZeroU32::MIN,
@@ -82,7 +83,7 @@ fn a_process_that_ends_during_a_write_leaves_the_last_good_save() {
         ("damaged", IN_PLACE, "[3]"),
     ] {
         let user_folder = tempfile::tempdir().unwrap();
-        let folder = SaveFolder::new(user_folder.path(), GAME);
+        let folder = SaveFolder::new(&game_folder(user_folder.path(), GAME));
         let id = main_slot();
         fs::create_dir_all(folder.of_slot(&id)).unwrap();
         fs::write(folder.main_file(&id), main).unwrap();
@@ -109,7 +110,7 @@ fn a_process_that_ends_during_a_write_leaves_the_last_good_save() {
 /// The names of the files after a write that made its copies and then failed.
 fn files_after_a_failed_write(files: &[(&str, &str)], refused: &[&str]) -> Vec<String> {
     let user_folder = tempfile::tempdir().unwrap();
-    let folder = SaveFolder::new(user_folder.path(), GAME);
+    let folder = SaveFolder::new(&game_folder(user_folder.path(), GAME));
     let id = main_slot();
     fs::create_dir_all(folder.of_slot(&id)).unwrap();
     for (name, json) in files {

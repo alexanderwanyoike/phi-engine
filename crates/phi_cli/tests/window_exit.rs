@@ -212,6 +212,23 @@ fn a_quit_in_a_frame_keeps_the_save_of_that_frame() {
 
 #[test]
 #[ignore = "needs Xvfb"]
+fn a_window_with_a_saves_folder_saves_only_there() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("exit_saves_folder_of_the_agent");
+    remove_old(&folder);
+    let path = folder.to_str().expect("a path in Unicode");
+    let options = ["--render-level", "basic", "--saves", path];
+    let mut window = Window::open("exit_saves_folder", 5, &options);
+
+    assert!(window.wait_for_end().success());
+    for slot in SLOTS {
+        let file = folder.join(format!("saves/progress/{slot}.json"));
+        assert!(file.is_file(), "no save at {}", file.display());
+    }
+    assert_eq!(window.saved_frames(), [None; SLOTS.len()]);
+}
+
+#[test]
+#[ignore = "needs Xvfb"]
 fn a_quit_in_an_rpc_step_keeps_the_last_save() {
     let quit_frame = 40;
     let options = ["--rpc", "--render-level", "basic"];

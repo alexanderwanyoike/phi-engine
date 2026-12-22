@@ -1,18 +1,18 @@
 use std::path::{Path, PathBuf};
 
 use phi_audio::AudioStats;
-use phi_render::{
-    headless_capture_size, with_current_frame, RenderLevel, RenderPreference, RenderSettings,
-};
+use phi_render::{headless_capture_size, with_current_frame, RenderLevel, RenderSettings};
 use phi_render_cpu::CpuRenderer;
 use phi_render_wgpu::HeadlessRenderer;
 use phi_script::ScriptRuntime;
 use phi_ui::UiViewport;
 
 use crate::desktop_start::run_windowed;
+use crate::last_saves::finish_last_saves;
 #[cfg(feature = "live_tools")]
 use crate::live_tools;
 use crate::project::{LoadedProject, ProjectError};
+use crate::run_options::RunOptions;
 use crate::window::WindowConfig;
 
 #[derive(Debug, Clone, Default)]
@@ -48,14 +48,14 @@ pub fn init_logging() {
 
 /// Loads and runs a Phi game project directory (`phi.toml` + `scenes/` + `scripts/`).
 pub fn run_project(project_dir: impl AsRef<Path>, mode: RunMode) -> Result<(), ProjectError> {
-    run_project_with_level(project_dir, mode, None)
+    run_project_with_options(project_dir, mode, &RunOptions::default())
 }
 
-/// Runs a project with a level preference that takes precedence over its settings.
-pub fn run_project_with_level(
+/// Runs a project with options that take precedence over its settings.
+pub fn run_project_with_options(
     project_dir: impl AsRef<Path>,
     mode: RunMode,
-    level: Option<RenderPreference>,
+    options: &RunOptions,
 ) -> Result<(), ProjectError> {
     init_logging();
     let project_dir = project_dir.as_ref();
@@ -63,7 +63,7 @@ pub fn run_project_with_level(
 
     match mode {
         #[cfg(feature = "live_tools")]
-        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir, level)?,
+        RunMode::McpStdio => live_tools::run_mcp_stdio(&project, project_dir, options)?,
         RunMode::Screenshot {
             output_path,
             frames,
@@ -76,14 +76,15 @@ pub fn run_project_with_level(
             } = project.window_config();
             let (width, height) = size.unwrap_or((width, height));
             let (width, height) = headless_capture_size(width, height);
-            let mut app = project.build_headless_app(level)?;
+            let mut app = project.build_headless_app(options)?;
             // The scripts lay out their interface for the size of the picture.
             app.world
                 .resource_or_default::<UiViewport>()
                 .resize(width, height, 1.0);
             app.startup();
-            phi_asset::step_frames_after_held_loads(&mut app, frames, 1.0 / 60.0)
-                .map_err(ProjectError::FrameLoadWait)?;
+            let stepped = phi_asset::step_frames_after_held_loads(&mut app, frames, 1.0 / 60.0);
+            finish_last_saves(&mut app.world);
+            stepped.map_err(ProjectError::FrameLoadWait)?;
             if let Some(error) = app
                 .world
                 .get_resource::<ScriptRuntime>()
@@ -133,12 +134,12 @@ pub fn run_project_with_level(
             );
         }
         RunMode::Windowed => {
-            let app = project.build_window_app(level)?;
+            let app = project.build_window_app(options)?;
             run_windowed(app, project.window_config())?;
         }
         #[cfg(feature = "live_tools")]
         RunMode::WindowedWithRpc => {
-            live_tools::run_rpc_window(&project, project_dir, project.window_config(), level)?;
+            live_tools::run_rpc_window(&project, project_dir, project.window_config(), options)?;
         }
     }
 

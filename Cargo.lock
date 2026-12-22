@@ -3009,6 +3009,7 @@ dependencies = [
  "phi_render_cpu",
  "phi_render_wgpu",
  "phi_scene",
+ "phi_storage",
  "phi_ui",
  "serde",
  "serde_json",

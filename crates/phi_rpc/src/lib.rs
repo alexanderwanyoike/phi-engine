@@ -26,6 +26,9 @@ mod prefab_export;
 mod project_folder;
 mod protocol;
 mod request_line;
+mod save_entry;
+mod save_tool_schemas;
+mod saves;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_assets;
 mod server;

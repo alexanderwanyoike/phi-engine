@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
@@ -10,6 +10,12 @@ pub(crate) fn open_player_saves(world: &mut World, game_name: &str) {
     let folders = etcetera::base_strategy::choose_native_strategy();
     let target = storage_target(folders.ok().map(|folders| folders.data_dir()));
     world.insert_resource(Storage::open(target, game_name));
+}
+
+/// Puts the save files of this folder in the world, which is not the folder of the player.
+pub(crate) fn open_saves_in(world: &mut World, folder: &Path, game_name: &str) {
+    let path = folder.to_owned();
+    world.insert_resource(Storage::open(StorageTarget::GameFolder { path }, game_name));
 }
 
 fn storage_target(data_folder: Option<PathBuf>) -> StorageTarget {

@@ -16,13 +16,13 @@ fn logged(run: impl FnOnce()) -> String {
 
 /// Waits for a write that the disk holds for `write_time`, and gives the log.
 fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
-    let user_folder = tempfile::tempdir().unwrap();
+    let game_folder = tempfile::tempdir().unwrap();
     let id = SlotId {
         file: "progress".parse().unwrap(),
         slot: "main".parse().unwrap(),
     };
     // A named pipe in the place of the file stops the writer until the pipe closes.
-    let saves = user_folder.path().join("phi/games/Game/saves");
+    let saves = game_folder.path().join("saves");
     let pipe = saves.join("progress/main.json");
     fs::create_dir_all(pipe.parent().unwrap()).unwrap();
     assert!(Command::new("mkfifo")
@@ -30,7 +30,7 @@ fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
         .status()
         .unwrap()
         .success());
-    let folder = SaveFolder::new(user_folder.path(), "Game");
+    let folder = SaveFolder::new(game_folder.path());
     let mut writer = Writer::new(folder, BTreeSet::new());
     writer.write(WriteJob {
         id,
