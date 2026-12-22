@@ -14,7 +14,7 @@ export class RuntimeAudioBus implements AudioBus {
   constructor(
     readonly name: AudioBusName,
     state: AudioBusWire,
-    private readonly commands: AudioCommands,
+    private readonly commands: Pick<AudioCommands, 'setBus' | 'stopBus'>,
   ) {
     this.#volume = state.volume;
     this.#muted = state.muted;

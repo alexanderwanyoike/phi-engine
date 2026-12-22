@@ -51,6 +51,11 @@ export class RuntimePlayingSound implements PlayingSound {
     checkSeconds('PlayingSound.stop', 'a fade time', fadeSeconds, 1);
     if (!this.#playing) return;
     this.commands.stopSound(this.id, fadeSeconds);
+    this.markStopped(fadeSeconds);
+  }
+
+  /** Takes a stop of this sound or of its bus. */
+  markStopped(fadeSeconds: number): void {
     if (fadeSeconds === 0) this.#playing = false;
     else this.#stopping = true;
   }
