@@ -141,7 +141,17 @@ impl Storage {
     /// Why the slot takes no save, because it has data that this version of Phi cannot use now.
     pub fn refusal(&self, id: &SlotId) -> Option<StorageError> {
         let slot = self.slots.get(id)?;
-        match slot.load() {
+        self.refuse(id, slot, slot.load())
+    }
+
+    /// Why the slot would take no save if the game could not use its main copy.
+    pub fn backup_refusal(&self, id: &SlotId) -> Option<StorageError> {
+        let slot = self.slots.get(id)?;
+        self.refuse(id, slot, slot.load_backup())
+    }
+
+    fn refuse(&self, id: &SlotId, slot: &SaveSlot, load: LoadedSave<'_>) -> Option<StorageError> {
+        match load {
             LoadedSave::Newer => Some(StorageError::NewerEnvelope(id.clone())),
             LoadedSave::Failed { reason } => {
                 Some(self.back_end.unreadable(id.clone(), slot, reason))
