@@ -20,7 +20,6 @@ export class RuntimeAudioBus implements AudioBus {
     this.#muted = state.muted;
   }
 
-  /** Takes the state of the step. */
   sync(state: AudioBusWire): void {
     this.#volume = state.volume;
     this.#muted = state.muted;
