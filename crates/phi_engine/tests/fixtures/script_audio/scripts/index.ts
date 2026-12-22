@@ -3,6 +3,7 @@ import { AudioMessages } from './AudioMessages';
 import { BadOptions } from './BadOptions';
 import { BusFadeBack } from './BusFadeBack';
 import { BusGetters } from './BusGetters';
+import { BusWatch } from './BusWatch';
 import { EarlyAudio } from './EarlyAudio';
 import { MusicAtHalf } from './MusicAtHalf';
 import { MusicScene } from './MusicScene';
@@ -16,6 +17,7 @@ registerComponents({
   BadOptions,
   BusFadeBack,
   BusGetters,
+  BusWatch,
   EarlyAudio,
   MusicAtHalf,
   MusicScene,
