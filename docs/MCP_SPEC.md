@@ -186,7 +186,7 @@ An agent can play a sound, change a bus and read the mix with no audio device. T
 
 1. Call `audio_play` with `{"path":"assets/sounds/theme.ogg","bus":"music","volume":0.8,"loop":true}`. It gives `{"id":1}`.
 2. Call `audio_set_bus` with `{"bus":"music","volume":0.5}`.
-3. Read `output_volume` of the sound in the result, or call `audio_state`. It is 0.4.
+3. Read `output_volume` of the sound in the result, or call `audio_state`. It is 0.4, with the rounding of an `f32` value (`0.4000000059604645`), as for the other numbers of the tools.
 
 From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
 
