@@ -386,7 +386,7 @@ A slot is the file `phi/games/<game>/saves/<save>/<slot>.json` in the folder of 
 
 Thus the games `a/b` and `a_b` share one folder, and also their saves and settings. The games `CON` and `CON_` also share one. On Windows and macOS, names that differ only in upper and lower case, such as `Pip` and `pip`, share one too. Each game needs a name of its own.
 
-A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and cannot be the name of a Windows device. A name that differs from an existing name only in upper and lower case is an error for `write` and for `delete`, because Windows and macOS would use one file for the two names. A person can copy two such files to a disk on Linux. Then each of them is a slot, and the store can save and delete it. These rules are the same on each system.
+A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and cannot be the name of a Windows device. A name that differs from an existing name only in upper and lower case is an error for `write` and for `delete`, because Windows and macOS would use one file for the two names. The store also knows the folders with no slot, because a delete does not remove the folder. A person can copy two such files to a disk on Linux. Then each of them is a slot, and the store can save and delete it. These rules are the same on each system.
 
 ### The file of a slot
 
@@ -403,7 +403,7 @@ A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and canno
 * **Phi writes only what it can read.** Before a write, the same parse checks the complete file. It refuses a key that an object has two times, half of an emoji, a number that is too large and data with too many levels (the parse stops at a depth of 128).
 * **The size limit** is 1 MiB of JSON for each slot (`SaveData::MAX_BYTES`).
 * **A save does not replace a file that Phi cannot use.** That is a damaged file, a file with a higher `phi_save`, or a file that Phi cannot read. A file over the size limit also counts as a file that Phi cannot read, because a later Phi can have a higher limit. A save with a lower `version` than the slot is also an error. `delete` makes the slot free.
-* **A folder that Phi cannot list at the start** can have good saves that the store does not know. If it is `saves`, each write and each delete is an error. If it is the folder of one save, this is so only for that save. A folder that does not exist is not an error.
+* **A folder that Phi cannot list at the start** can have good saves that the store does not know. If it is `saves`, each write and each delete is an error. If it is the folder of one save, this is so only for that save. A link to a drive that is not connected is also such a folder. If `saves` does not exist, the game has no saves yet.
 * **The texts of the errors** give the file inside the folder of the game. The log gives the full path, which can have the name of the user.
 
 ## Window Host

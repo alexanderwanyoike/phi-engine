@@ -7,11 +7,11 @@ use crate::envelope::{is_newer_form, read_envelope};
 use crate::game_folder::game_folder;
 use crate::safe_write::write_save;
 use crate::save_data::SaveData;
+use crate::save_folders::SaveFolders;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
-use crate::unlisted_folders::UnlistedFolders;
 
 /// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
 #[derive(Debug)]
@@ -26,32 +26,41 @@ impl SaveFolder {
         }
     }
 
-    pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, UnlistedFolders) {
+    pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, SaveFolders) {
         let mut slots = BTreeMap::new();
-        let mut unlisted = UnlistedFolders::default();
-        let folders = entries(&self.path).unwrap_or_else(|reason| {
-            unlisted.all_saves = Some(reason);
-            Vec::new()
-        });
-        for (name, folder) in folders {
+        let mut folders = SaveFolders::default();
+        let paths = match entries(&self.path) {
+            Ok(paths) => paths,
+            // The game has no saves yet.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => {
+                log_list_error(&self.path, &error);
+                folders.all_saves = Some(error.kind());
+                Vec::new()
+            }
+        };
+        for (name, folder) in paths {
             let Ok(file) = name.parse::<SaveName>() else {
                 continue;
             };
-            let files = match entries(&folder) {
-                Ok(files) => files,
-                Err(reason) => {
-                    unlisted.saves.insert(file, reason);
-                    continue;
-                }
-            };
-            for slot in files.iter().filter_map(|(name, _)| slot_name(name)) {
+            let files = entries(&folder);
+            if let Err(error) = &files {
+                log_list_error(&folder, error);
+            }
+            let reason = files.as_ref().err().map(io::Error::kind);
+            folders.saves.insert(file.clone(), reason);
+            for slot in files
+                .iter()
+                .flatten()
+                .filter_map(|(name, _)| slot_name(name))
+            {
                 let file = file.clone();
                 slots
                     .entry(SlotId { file, slot })
                     .or_insert_with_key(|id| self.read_slot(id));
             }
         }
-        (slots, unlisted)
+        (slots, folders)
     }
 
     pub(crate) fn read_slot(&self, id: &SlotId) -> SaveSlot {
@@ -152,23 +161,19 @@ fn read_text(path: &Path) -> io::Result<Vec<u8>> {
     Ok(text)
 }
 
-/// The names and the paths of the entries of a folder. A folder that does not exist has none. A
-/// name that is not Unicode cannot be a save.
-fn entries(folder: &Path) -> Result<Vec<(String, PathBuf)>, io::ErrorKind> {
-    let entries = std::fs::read_dir(folder).and_then(|entries| {
-        entries
-            .map(|entry| entry.map(|entry| (entry.file_name(), entry.path())))
-            .collect::<io::Result<Vec<_>>>()
-    });
-    match entries {
-        Ok(entries) => Ok(entries
-            .into_iter()
-            .filter_map(|(name, path)| Some((name.into_string().ok()?, path)))
-            .collect()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => {
-            tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
-            Err(error.kind())
+/// The names and the paths of the entries of a folder. A name that is not Unicode cannot be a
+/// save.
+fn entries(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut entries = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        if let Ok(name) = entry.file_name().into_string() {
+            entries.push((name, entry.path()));
         }
     }
+    Ok(entries)
+}
+
+fn log_list_error(folder: &Path, error: &io::Error) {
+    tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
 }

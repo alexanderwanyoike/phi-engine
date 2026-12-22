@@ -4,26 +4,26 @@ use crate::back_end::BackEnd;
 use crate::envelope::{read_envelope, write_envelope};
 use crate::loaded_save::LoadedSave;
 use crate::save_data::SaveData;
+use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
-use crate::unlisted_folders::UnlistedFolders;
 
 /// The save slots of one game.
 #[derive(Debug)]
 pub struct Storage {
     back_end: BackEnd,
     slots: BTreeMap<SlotId, SaveSlot>,
-    unlisted: UnlistedFolders,
+    folders: SaveFolders,
 }
 
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
         let back_end = BackEnd::new(target, game);
-        let (slots, unlisted) = back_end.read_slots();
+        let (slots, folders) = back_end.read_slots();
         for (id, slot) in &slots {
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));
@@ -34,7 +34,7 @@ impl Storage {
         Self {
             back_end,
             slots,
-            unlisted,
+            folders,
         }
     }
 
@@ -45,7 +45,7 @@ impl Storage {
 
     /// What the game gets from a slot, also from a slot with no data.
     pub fn load(&self, id: &SlotId) -> LoadedSave<'_> {
-        match self.unlisted.reason(id) {
+        match self.folders.reason(id) {
             Some(reason) => LoadedSave::Failed { reason },
             None => self.slots.get(id).map_or(LoadedSave::New, SaveSlot::load),
         }
@@ -53,7 +53,7 @@ impl Storage {
 
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
-        self.unlisted.check(&id)?;
+        self.folders.check(&id)?;
         self.check_name_case(&id)?;
         self.check_version(&id, &data)?;
         let size = data.data.get().len();
@@ -66,6 +66,8 @@ impl Storage {
         if let Err(source) = read_envelope(text.as_bytes()) {
             return Err(StorageError::Json { id, source });
         }
+        // The folder can stay on the disk also after a write that fails.
+        self.folders.saves.entry(id.file.clone()).or_default();
         if let Err(reason) = self.back_end.write(&id, &text) {
             return Err(StorageError::Write { id, reason });
         }
@@ -76,7 +78,7 @@ impl Storage {
     /// Removes the data of a slot, also data that this game cannot use. The damaged copies stay.
     /// After an error the slot has its data, but the backup file can be gone.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
-        self.unlisted.check(id)?;
+        self.folders.check(id)?;
         self.check_name_case(id)?;
         if let Err(reason) = self.back_end.delete(id) {
             let id = id.clone();
@@ -88,13 +90,11 @@ impl Storage {
 
     /// Refuses a slot whose files can be the files of a different slot on Windows and macOS.
     fn check_name_case(&self, id: &SlotId) -> Result<(), StorageError> {
-        let saves = self.slots.keys().map(|other| &other.file);
-        let saves = saves.chain(self.unlisted.saves.keys());
         // Two saves have two folders, so only the slots of one save can have a conflict.
         let slots = self.slots.keys().filter(|other| other.file == id.file);
         let slots = slots.map(|other| &other.slot);
 
-        id.file.check_case(saves)?;
+        id.file.check_case(self.folders.saves.keys())?;
         id.slot.check_case(slots)
     }
 

@@ -8,6 +8,7 @@ mod loaded_save;
 mod safe_write;
 mod save_data;
 mod save_folder;
+mod save_folders;
 mod save_name;
 mod save_name_error;
 mod save_slot;
@@ -16,7 +17,6 @@ mod storage;
 mod storage_error;
 mod storage_target;
 mod stored_copy;
-mod unlisted_folders;
 
 pub use game_folder::game_folder;
 pub use loaded_save::LoadedSave;
