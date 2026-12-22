@@ -734,7 +734,8 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
 | `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
-| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
+| `phi-engine/settings` | `Settings` and the type `SettingsService` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
 
@@ -1533,7 +1534,8 @@ The width and height must be finite and above 0. The tint is a `Color` and defau
 
 ```ts
 import { Component } from "phi-engine/scene";
-import { Button, Choice, Column, Layer, Settings, Slider, Toggle } from "phi-engine/ui";
+import { Settings } from "phi-engine/settings";
+import { Button, Choice, Column, Layer, Slider, Toggle } from "phi-engine/ui";
 
 const TEXT_SCALES = [1, 1.5, 2];
 

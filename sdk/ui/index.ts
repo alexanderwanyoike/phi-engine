@@ -16,8 +16,14 @@ export type { IconShape } from './IconShape';
 export { Image, type ImageOptions } from './Image';
 export { Layer, type LayerOptions } from './Layer';
 export { Row } from './Row';
-export { Settings } from './Settings';
-export type { SettingsService } from './SettingsService';
+export {
+  /** @deprecated Import `Settings` from `phi-engine/settings`. */
+  Settings,
+} from '../settings/Settings';
+export type {
+  /** @deprecated Import `SettingsService` from `phi-engine/settings`. */
+  SettingsService,
+} from '../settings/SettingsService';
 export { Slider, type SliderOptions } from './Slider';
 export { Spacer, type SpacerOptions } from './Spacer';
 export { Text, type TextOptions } from './Text';

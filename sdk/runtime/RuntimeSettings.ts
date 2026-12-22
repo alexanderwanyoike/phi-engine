@@ -1,4 +1,4 @@
-import type { SettingsService } from '../ui/SettingsService';
+import type { SettingsService } from '../settings/SettingsService';
 import type { EngineOutputBus } from './EngineOutputBus';
 
 /** The smallest text scale that the player can select. Rust makes the same check. */

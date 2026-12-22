@@ -25,6 +25,7 @@
     "./render": "./render/index.ts",
     "./save": "./save/index.ts",
     "./scene": "./scene/index.ts",
+    "./settings": "./settings/index.ts",
     "./ui": "./ui/index.ts"
   }
 }
