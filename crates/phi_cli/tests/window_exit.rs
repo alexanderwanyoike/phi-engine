@@ -1,7 +1,7 @@
 //! A game that saves in its last frame keeps the save on each way out of the window host. winit
-//! needs a display, so each test starts a virtual X11 screen of its own. The CI computers have no
-//! programs for such a screen, so CI does not run these tests. Run them on Linux with
-//! `cargo test -p phi_cli --test window_exit -- --ignored --test-threads=1`.
+//! needs a display, so each test starts a virtual X11 screen of its own. The tests need Xvfb,
+//! metacity and wmctrl, so `cargo test` runs them only on request. CI and a Linux computer run
+//! them with `cargo test --workspace --test window_exit -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
 
 use std::fs;

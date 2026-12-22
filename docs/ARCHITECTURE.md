@@ -431,7 +431,7 @@ The folder of one save has these files:
 | `main.bak.json` | The last good save before it |
 | `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
 
-A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. CI has no virtual screen, so `crates/phi_cli/tests/window_exit.rs` runs only on request.
+A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. `crates/phi_cli/tests/window_exit.rs` closes a game in each of these ways in a virtual X11 screen. CI runs it in the `check-and-test` job.
 
 The thread does these steps in this order (`safe_write.rs`):
 
