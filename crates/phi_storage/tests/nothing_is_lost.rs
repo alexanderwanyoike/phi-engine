@@ -219,3 +219,16 @@ fn the_store_keeps_each_form_of_a_damaged_file() {
         assert_eq!(loaded(&open(folder.path(), GAME)), "2 [1]");
     }
 }
+
+#[test]
+fn a_delete_removes_the_backup_first() {
+    let folder = folder_with(&[("main.bak.json", &save_text(2, "[1]"))]);
+    // The system does not delete a folder as a file, so the delete stops at the main file.
+    fs::create_dir(main_file(folder.path())).unwrap();
+
+    let result = open(folder.path(), GAME).delete(&main_slot());
+
+    assert!(result.is_err());
+    let names: Vec<String> = files(folder.path()).into_keys().collect();
+    assert_eq!(names, ["main.json"]);
+}
