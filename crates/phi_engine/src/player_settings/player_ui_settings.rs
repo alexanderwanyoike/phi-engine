@@ -11,7 +11,6 @@ pub(super) struct PlayerUiSettings {
 }
 
 impl PlayerUiSettings {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn apply(&self, viewport: &mut UiViewport) {
         if let Some(TextScale(scale)) = self.text_scale {
             viewport.text_scale = scale;

@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 
 use crate::back_end::BackEnd;
 use crate::blocked_saves::BlockedSaves;
+use crate::browser_settings::BrowserSettings;
 use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
 use crate::opened_saves::OpenedSaves;
@@ -14,18 +15,19 @@ use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::stored_copy::StoredCopy;
-use crate::stored_settings::StoredSettings;
+use crate::value_replace::{replace_value, ReplaceError, UnusedText};
 use crate::write_end::WriteEnd;
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
-/// The saves of one game in the storage of a page. A page replaces a value at once, and
-/// completely or not at all. So a save needs no backup and no writer thread.
+/// The saves and the settings of one game in the storage of a page. A page replaces a value at
+/// once, and completely or not at all. So a save needs no backup and no writer thread.
 #[derive(Debug)]
 pub(crate) struct BrowserSaves {
     store: Box<dyn KeyStore>,
     keys: SaveKeys,
+    settings: BrowserSettings,
     /// The slots that the store read or wrote. A different tab can write a different slot, and
     /// nothing must replace that save.
     known: BTreeSet<SlotId>,
@@ -42,7 +44,14 @@ impl BrowserSaves {
             }
         };
         let known = all_keys.iter().filter_map(|key| keys.slot(key)).collect();
-        let saves = Self { store, keys, known };
+        let settings = BrowserSettings::new(game);
+        let stored_settings = settings.load(&*store);
+        let saves = Self {
+            store,
+            keys,
+            settings,
+            known,
+        };
         let slots = saves.known.iter();
         let slots: BTreeMap<_, _> = slots.map(|id| (id.clone(), saves.read_slot(id))).collect();
         let mut folders = SaveFolders::default();
@@ -52,7 +61,7 @@ impl BrowserSaves {
             back_end: Box::new(saves),
             slots,
             folders,
-            settings: StoredSettings::Absent,
+            settings: stored_settings,
         }
     }
 
@@ -66,23 +75,19 @@ impl BrowserSaves {
         // After a failed write, the value can be a good save and the refused data only in memory.
         // The game did not get that save again, and a page has no backup, so it gets a copy too.
         let needs_copy = matches!(old_save.main, StoredCopy::Damaged) || !job.refused.is_empty();
-        let old_copy = match old_text {
-            Ok(Some(text)) if needs_copy => Some(self.keep_copy(id, &text)?),
-            _ => None,
-        };
-        if let Err(reason) = self.store.set(&key, &job.text) {
-            // The old value is still in its place. Without this, each later attempt leaves one
-            // more copy.
-            if let Some(copy) = old_copy {
-                if let Err(reason) = self.store.remove(&copy) {
-                    tracing::warn!(key = copy, %reason, "Cannot delete the copy of the old save");
-                }
+        let old_text = old_text.ok().flatten().filter(|_| needs_copy);
+        let copy_key = |number| self.keys.damaged(id, number);
+        let unused = old_text.as_deref().map(|text| UnusedText {
+            text,
+            copy_key: &copy_key,
+        });
+        replace_value(&*self.store, &key, &job.text, unused.as_ref()).map_err(|error| {
+            let id = id.clone();
+            match error {
+                ReplaceError::KeepOld(reason) => WriteError::KeepOld { id, reason },
+                ReplaceError::Write(reason) => WriteError::Write { id, reason },
             }
-            return Err(WriteError::Write {
-                id: id.clone(),
-                reason,
-            });
-        }
+        })?;
         self.known.insert(id.clone());
         Ok(())
     }
@@ -90,29 +95,6 @@ impl BrowserSaves {
     fn read_slot(&self, id: &SlotId) -> SaveSlot {
         let key = self.keys.save(id);
         slot(&key, &self.store.get(&key))
-    }
-
-    /// Copies a save that the new save replaces to the first free key, and gives the key.
-    fn keep_copy(&self, id: &SlotId, text: &str) -> Result<String, WriteError> {
-        let copied = self.free_key(id).and_then(|key| {
-            self.store.set(&key, text)?;
-            Ok(key)
-        });
-        copied.map_err(|reason| WriteError::KeepOld {
-            id: id.clone(),
-            reason,
-        })
-    }
-
-    fn free_key(&self, id: &SlotId) -> Result<String, ErrorKind> {
-        let mut number = 1;
-        loop {
-            let key = self.keys.damaged(id, number);
-            if self.store.get(&key)?.is_none() {
-                return Ok(key);
-            }
-            number += 1;
-        }
     }
 }
 
@@ -124,8 +106,11 @@ impl BackEnd for BrowserSaves {
         }
     }
 
-    fn write_settings(&mut self, _job: SettingsJob) -> WriteState {
-        SettingsError::Browser.into()
+    fn write_settings(&mut self, job: SettingsJob) -> WriteState {
+        match self.settings.save(&*self.store, &job) {
+            Ok(()) => WriteState::Saved,
+            Err(error) => error.into(),
+        }
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
@@ -149,6 +134,10 @@ impl BackEnd for BrowserSaves {
             ErrorKind::PermissionDenied => StorageError::Blocked { id, reason },
             _ => StorageError::UnreadableValue { id, reason },
         }
+    }
+
+    fn unreadable_settings(&self, reason: ErrorKind) -> SettingsError {
+        self.settings.unreadable(reason)
     }
 }
 

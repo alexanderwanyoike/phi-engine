@@ -27,7 +27,7 @@ pub(crate) enum WriteError {
     Blocked { id: SlotId, reason: ErrorKind },
     /// The value of a key in a page.
     #[cfg(any(target_arch = "wasm32", test))]
-    #[error("cannot save {id}: {}", page_reason::unreadable(*reason))]
+    #[error("cannot save {id}: {}", page_reason::unreadable("the save there", *reason))]
     ReadValue { id: SlotId, reason: ErrorKind },
     #[cfg(not(target_arch = "wasm32"))]
     #[error(

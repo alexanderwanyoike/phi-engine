@@ -21,7 +21,10 @@ fn replace(folder: &SettingsFolder, job: &SettingsJob) -> Result<(), SettingsErr
     let write_error = |error: io::Error| {
         let path = folder.file();
         tracing::error!(path = %path.display(), %error, "Cannot write the settings file");
-        SettingsError::Write(error.kind())
+        SettingsError::Write {
+            place: SettingsFolder::FILE.to_owned(),
+            reason: error.kind(),
+        }
     };
     let new_file = NewFile::write(folder.path(), &job.text).map_err(write_error)?;
     let old_file = keep_old_file(folder, job)?;
@@ -55,7 +58,10 @@ fn keep_old_file(
         .map(Some)
         .map_err(|error| {
             tracing::error!(path = %path.display(), %error, "Cannot copy the old settings file");
-            SettingsError::KeepOld(error.kind())
+            SettingsError::KeepOld {
+                place: SettingsFolder::FILE.to_owned(),
+                reason: error.kind(),
+            }
         })
 }
 

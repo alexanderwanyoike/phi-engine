@@ -24,9 +24,7 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::names_file::report_names_file_update;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::player_settings::use_player_settings;
-use crate::player_settings::{StartSettings, SETTINGS_ACTIONS};
+use crate::player_settings::{use_player_settings, StartSettings, SETTINGS_ACTIONS};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
@@ -702,6 +700,18 @@ impl LoadedProject {
         use_player_settings(&mut app.world);
         override_render_level(&mut app, options.level);
         Ok(app)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl LoadedProject {
+    /// Gives the app the saves and the settings that the player has in this page. Call it before
+    /// the window host starts, so that the first script step and the first frame have them.
+    pub fn use_page_storage(&self, app: &mut App) {
+        let target = phi_storage::StorageTarget::Browser;
+        let storage = phi_storage::Storage::open(target, &self.manifest.project.name);
+        app.insert_resource(storage);
+        use_player_settings(&mut app.world);
     }
 }
 

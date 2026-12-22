@@ -361,7 +361,7 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * On the desktop, `ProjectSources::read` reads the `.pfb` files under `prefabs/` and its subfolders. It skips symbolic links. If the folder is absent, the project has no prefabs. Each file is a JSON object with a `version` and one `root`. Prefab versions start at 4 and use the scene entity format. Prefab nodes cannot refer to another prefab. The physics fields need prefab version 7 or later. Each prefab node gets the same physics checks as a scene entity. The project checks the layer names of all prefabs, also prefabs that no scene places. A prefab parse error gives its project path. `build_app` puts the parsed files in `PrefabLibrary`. The library uses normalized paths and keeps the same files until the next start. Tools that need only the manifest, scenes and fonts use `ProjectSources::read_without_prefabs`.
 * The post-process table of `phi.toml` changes only the values it gives in each scene. The other scene values stay.
-* `build_app` puts a `DisplayControl` with the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player. A run with no window does not read it, unless `--saves` gives a folder (see [RENDERING.md](RENDERING.md#display-settings)).
+* `build_app` puts a `DisplayControl` with the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player, and a page applies its saved settings, which have no display values. A run with no window does not read it, unless `--saves` gives a folder (see [RENDERING.md](RENDERING.md#display-settings)).
 * On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`. `check_names_file(folder)` compares the file with that text. Both functions give a `NamesFileState` (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * `LoadedProject::load` writes the names file before the scripts load. On desktop, `build_app` adds one `ProjectWatch` system in `PreUpdate` that reads native file events from the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/). It watches the project and scene folders, so an editor can replace `phi.toml` when it saves. It also watches `assets/` and `prefabs/` and their subfolders. It also watches the folder of the script entry and its subfolders, and records each script change in `ScriptChanges`, a resource of `phi_script`. The script runtime loads the scripts again when the count of changes is new, so the scripts need no watcher of their own. The first watch reads the project again to catch changes made during startup. Each update reads the manifest and scene paths, including the prefab paths, collision layers and asset paths. For TypeScript projects, Phi replaces the declaration after it writes the full new text. The game keeps its input map and scenes until the next start. A desktop asset reload replaces data at the existing handle and a failed reload keeps old data.
 * `phi new` generates the names file from the copied project. The binary excludes the generated files from the templates.
@@ -391,7 +391,7 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 * `NoUserFolder` is for a user with no home folder. The data is in memory, and each save gives the state `Failed` with this reason.
 * `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
 
-`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only three callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the folders of the user, `phi_web` opens `Browser`, and `phi run --saves <dir>` opens `GameFolder` in each mode. So `phi run --screenshot` and `phi run --mcp` with no `--saves`, and a test, cannot change the files of a player. At their end, these two runs also wait for all writes.
+`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only three callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the folders of the user, `LoadedProject::use_page_storage` opens `Browser`, and `phi run --saves <dir>` opens `GameFolder` in each mode. So `phi run --screenshot` and `phi run --mcp` with no `--saves`, and a test, cannot change the files of a player. At their end, these two runs also wait for all writes.
 
 `Storage::revision` goes up with each change of a slot, and `changed_since` gives the slots that changed after a revision. The script session keeps the revision of the last step that did not fail and sends only later changes. Thus a step that fails gets the same changes again. `Storage::unseen` gives the saves that the store could not look for, so a script does not see a new player there.
 
@@ -490,6 +490,24 @@ The write has the steps of a safe write with two differences. There is no backup
 If Phi cannot read the file at the start, each save in this run is an error, also if Phi can read the file later. The player did not see the settings of the file, so a save could replace them with the values of `phi.toml`. A link to a drive that is not connected is also such a file. Before a write, the store checks the new text with the same parse, so the next start can use it.
 
 [RENDERING.md](RENDERING.md#the-settings-file) gives the names of the file and what the player sees.
+
+### The settings of a page
+
+A web build keeps the settings as one value of `localStorage`, with the same TOML text as the file. `<game>` is the folder name of the game, as for the saves.
+
+| Key | Meaning |
+| :--- | :--- |
+| `phi/<game>/settings` | The settings of the player |
+| `phi/<game>/settings.bad`, `settings.bad-2` and so on | Damaged settings that a save replaced |
+| `phi/<game>/settings.newer`, `settings.newer-2` and so on | Settings of a newer version that a save replaced |
+
+`LoadedProject::use_page_storage` opens the storage of the page and applies the settings. The page calls it before it starts the window host, so the first script step and the first frame have them.
+
+`browser_settings.rs` has the rules of the settings file, and `value_replace.rs` writes the settings and the saves of a page. A save ends at once, so the state is never `Saving`. A full or a blocked storage gives `Failed` with the reason, and the old value stays. Two tabs of one game each read the settings at their start, and the last save wins, as for two copies of a game on the desktop.
+
+`PlayerSettings::for_page` removes the tables `[render]` and `[display]` before a page applies or saves the settings. A page does not use the display settings, and its loader selects the render level. The graphics stay, because a save writes each value that the page uses.
+
+`tests/web/scriptSettings.spec.ts` checks these rules in Chrome. The rules with a storage in memory are in `browser_settings/tests.rs`.
 
 ### The saves of a page
 

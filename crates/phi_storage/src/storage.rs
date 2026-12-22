@@ -304,8 +304,8 @@ impl Storage {
         slot.revision = self.revision;
     }
 
-    /// The settings that the file had at the start of the game. It gives `None` with no file, and
-    /// for a file that the game cannot use. That file stays as it is until the first save.
+    /// The saved settings at the start of the game. It gives `None` with no settings, and for
+    /// settings that the game cannot use. Those stay as they are until the first save.
     pub fn load_settings<T>(
         &self,
         parse: impl FnOnce(&[u8]) -> Result<T, SettingsFault>,
@@ -315,32 +315,29 @@ impl Storage {
         };
         match parse(text) {
             Ok(settings) => {
-                tracing::info!(
-                    path = place,
-                    "The game uses the settings file of the player"
-                );
+                tracing::info!(place, "The game uses the saved settings of the player");
                 Some(settings)
             }
             Err(SettingsFault::Newer) => {
                 tracing::warn!(
-                    path = place,
-                    "A newer version of the game wrote the settings file, so the game does not \
-                     use it"
+                    place,
+                    "A newer version of the game wrote the saved settings, so the game does not \
+                     use them"
                 );
                 None
             }
             Err(SettingsFault::Damaged { reason }) => {
                 tracing::warn!(
-                    path = place,
+                    place,
                     reason,
-                    "The settings file is damaged, so the game does not use it"
+                    "The saved settings are damaged, so the game does not use them"
                 );
                 None
             }
         }
     }
 
-    /// Starts the write of the settings file. `settings_state` gives the result, and also each
+    /// Starts the write of the settings. `settings_state` gives the result, and also each
     /// error of this call.
     pub fn write_settings(
         &mut self,
@@ -370,7 +367,7 @@ impl Storage {
 
     fn check_settings(&self, text: &str, check: SettingsCheck) -> Result<(), SettingsError> {
         if let StoredSettings::Unreadable { reason } = self.settings {
-            return Err(SettingsError::Unreadable { reason });
+            return Err(self.back_end.unreadable_settings(reason));
         }
         check(text.as_bytes()).map_err(|fault| {
             SettingsError::Text(match fault {

@@ -4,6 +4,7 @@ use std::io::ErrorKind;
 use crate::file_end::FileEnd;
 use crate::loaded_save::LoadedSave;
 use crate::save_slot::SaveSlot;
+use crate::settings_error::SettingsError;
 use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
@@ -33,6 +34,11 @@ pub(crate) trait BackEnd: fmt::Debug {
             _ => id.backup_file(),
         };
         StorageError::Unreadable { id, file, reason }
+    }
+
+    /// The error for a save of settings that nobody saw.
+    fn unreadable_settings(&self, reason: ErrorKind) -> SettingsError {
+        SettingsError::Unreadable { reason }
     }
 
     /// The writes that ended since the last call.

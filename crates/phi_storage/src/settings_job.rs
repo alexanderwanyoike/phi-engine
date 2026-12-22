@@ -4,16 +4,12 @@ use crate::settings_fault::SettingsFault;
 /// not know the form of the settings.
 pub type SettingsCheck = fn(&[u8]) -> Result<(), SettingsFault>;
 
-/// Settings for the file.
+/// Settings for the file or for the page.
 #[derive(Debug)]
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(dead_code, reason = "a page does not keep settings yet")
-)]
 pub(crate) struct SettingsJob {
     pub(crate) text: String,
     pub(crate) check: SettingsCheck,
-    /// Why the game did not use the file at its start. A person can correct that file while the
+    /// Why the game did not use the old settings at its start. A person can correct them while the
     /// game runs, and the game does not know the new values.
     pub(crate) start_fault: Option<SettingsFault>,
 }

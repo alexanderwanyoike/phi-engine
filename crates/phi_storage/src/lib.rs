@@ -8,6 +8,8 @@ mod bad_copy;
 mod blocked_saves;
 #[cfg(any(target_arch = "wasm32", test))]
 mod browser_saves;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_settings;
 mod device_name;
 mod envelope;
 #[cfg(test)]
@@ -69,6 +71,8 @@ mod storage_target;
 mod stored_copy;
 mod stored_settings;
 mod unseen_saves;
+#[cfg(any(target_arch = "wasm32", test))]
+mod value_replace;
 mod write_end;
 mod write_error;
 mod write_job;

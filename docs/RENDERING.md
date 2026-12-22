@@ -1272,7 +1272,9 @@ A bad file does not stop the game:
 
 A person can correct a bad file while the game runs. The game does not have the new values, so the first save also keeps the corrected file, with the same name as in the table. The log has the path of each kept file.
 
-If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). The tools `settings_state`, `settings_set`, `settings_save` and `settings_reset` do the same for an agent (see [MCP_SPEC.md](MCP_SPEC.md#test-the-settings-of-the-player)). A page does not save settings yet.
+If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. A script saves and resets the settings with `Settings` of `phi-engine/settings` (see [SCRIPTING.md](SCRIPTING.md#save-the-settings-of-the-player)). The tools `settings_state`, `settings_set`, `settings_save` and `settings_reset` do the same for an agent (see [MCP_SPEC.md](MCP_SPEC.md#test-the-settings-of-the-player)).
+
+A web build keeps the same text in the storage of the page, under a key of the game (`phi/<game>/settings`). The rules for a bad and a newer text are those of the table, and the kept text gets the key `phi/<game>/settings.bad` or `phi/<game>/settings.newer`. But a page writes no log, so it shows no message for such a text. A page saves only `[graphics]` and `[ui]`. It does not write `[render]` and `[display]`, and it ignores them in the storage. If two tabs of one game save, the last save wins. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-of-a-page) gives the details.
 
 ### Confirm or revert
 
@@ -1355,7 +1357,7 @@ ambient_occlusion = "high"
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` (default) or `ultra`. Full only.
 
-The game sets its defaults in `phi.toml`. In a run with a window, the desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. The game does not use a player settings file with a bad value (see [The settings file](#the-settings-file)). A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
+The game sets its defaults in `phi.toml`. In a run with a window, the `[graphics]` table of the settings file of the player can override each value. A browser uses the graphics settings of `phi.toml`, and then the settings that the page saved. The game uses nothing of saved settings with a bad value (see [The settings file](#the-settings-file)). A page has no RPC. `render.set_graphics` writes no file, but the next save of the settings has its values.
 
 Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 
