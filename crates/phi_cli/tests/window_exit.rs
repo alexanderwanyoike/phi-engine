@@ -5,10 +5,9 @@
 #![cfg(target_os = "linux")]
 
 use std::fs;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::thread::{self, sleep};
+use std::process::ExitStatus;
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -17,31 +16,23 @@ use serde_json::{json, Value};
 mod fixture_copy;
 #[path = "support/fixture_files.rs"]
 mod fixture_files;
+#[path = "support/running.rs"]
+mod running;
+#[path = "support/virtual_screen.rs"]
+mod virtual_screen;
 use fixture_copy::fresh_copy;
 use fixture_files::remove_old;
+use running::{Running, TIME_LIMIT};
+use virtual_screen::VirtualScreen;
 
 const GAME: &str = "saves_at_exit";
 const SLOTS: [&str; 12] = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
-const TIME_LIMIT: Duration = Duration::from_secs(60);
-
-/// A program that ends with the test.
-struct Running(Child);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        // The program can end before the test does.
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 
 /// A game window on a virtual screen, with a user folder of its own.
 struct Window {
-    display: String,
-    user_folder: PathBuf,
     project: PathBuf,
     game: Running,
-    _screen: Running,
+    screen: VirtualScreen,
 }
 
 impl Window {
@@ -51,9 +42,6 @@ impl Window {
     }
 
     fn open_on(screen: &str, test: &str, quit_frame: u32, options: &[&str]) -> Self {
-        let user_folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test);
-        remove_old(&user_folder);
-        fs::create_dir_all(&user_folder).expect("the user folder");
         let project = fresh_copy(GAME, test);
         let scene_file = project.join("scenes/main.scn");
         let text = fs::read_to_string(&scene_file).expect("the scene");
@@ -61,46 +49,23 @@ impl Window {
         scene["entities"][0]["scripts"][0]["props"] = json!({ "quitFrame": quit_frame });
         fs::write(&scene_file, scene.to_string()).expect("the changed scene");
 
-        let (screen, display) = start_screen(screen);
-        let output = fs::File::create(user_folder.join("game.log")).expect("the output file");
-        let mut game = Command::new(env!("CARGO_BIN_EXE_phi"));
-        game.arg("run").arg(&project).args(options);
-        game.stdout(output.try_clone().expect("the output file"));
-        game.stderr(output);
-        let game = start(&mut game, &display, &user_folder);
+        let screen = VirtualScreen::start(test, screen);
+        let game = screen.start_game(&project, options);
         Self {
-            display,
-            user_folder,
             project,
             game,
-            _screen: screen,
+            screen,
         }
-    }
-
-    fn start_window_manager(&self) -> Running {
-        let mut window_manager = self.command("metacity");
-        window_manager.arg("--no-composite").stderr(Stdio::null());
-        Running(window_manager.spawn().expect("the window manager starts"))
-    }
-
-    fn command(&self, program: &str) -> Command {
-        let mut command = Command::new(program);
-        set_user(&mut command, &self.display, &self.user_folder);
-        command
     }
 
     /// The game can close before the answer arrives, so the result says nothing.
     fn rpc(&self, request: &[&str]) {
-        let mut rpc = self.command(env!("CARGO_BIN_EXE_phi"));
-        rpc.args(["rpc", "--project"])
-            .arg(&self.project)
-            .args(request);
-        rpc.output().expect("phi rpc runs");
+        self.screen.rpc(&self.project, request);
     }
 
     /// The frame in the file of each slot, or nothing for a slot with no file.
     fn saved_frames(&self) -> Vec<Option<u64>> {
-        let games = self.user_folder.join("data/phi/games");
+        let games = self.screen.user_folder.join("data/phi/games");
         let saves = games.join(GAME).join("saves/progress");
         SLOTS
             .iter()
@@ -116,7 +81,7 @@ impl Window {
         let start = Instant::now();
         loop {
             // A game can save and then end between the two checks.
-            let ended = self.has_ended();
+            let ended = self.game.has_ended();
             if !self.saved_frames().contains(&None) {
                 return;
             }
@@ -126,20 +91,8 @@ impl Window {
         }
     }
 
-    fn has_ended(&mut self) -> bool {
-        let state = self.game.0.try_wait().expect("the state of the game");
-        state.is_some()
-    }
-
     fn wait_for_end(&mut self) -> ExitStatus {
-        let start = Instant::now();
-        loop {
-            if let Some(status) = self.game.0.try_wait().expect("the state of the game") {
-                return status;
-            }
-            assert!(start.elapsed() < TIME_LIMIT, "the game did not close");
-            sleep(Duration::from_millis(20));
-        }
+        self.game.wait_for_end()
     }
 
     /// The last frame, which must be in each slot.
@@ -151,69 +104,14 @@ impl Window {
     }
 }
 
-impl Drop for Window {
-    fn drop(&mut self) {
-        if thread::panicking() {
-            let output = fs::read_to_string(self.user_folder.join("game.log")).unwrap_or_default();
-            eprintln!("The output of the game:\n{output}");
-        }
-    }
-}
-
-fn start_screen(size_and_depth: &str) -> (Running, String) {
-    let mut screen = Command::new("Xvfb");
-    screen
-        .args(["-displayfd", "1", "-screen", "0", size_and_depth])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut screen = Running(screen.spawn().expect("Xvfb starts"));
-    let output = screen.0.stdout.take().expect("the output of Xvfb");
-    let mut number = String::new();
-    BufReader::new(output)
-        .read_line(&mut number)
-        .expect("the number of the screen");
-    (screen, format!(":{}", number.trim()))
-}
-
-fn start(command: &mut Command, display: &str, user_folder: &Path) -> Running {
-    set_user(command, display, user_folder);
-    Running(command.spawn().expect("the program starts"))
-}
-
-/// Keeps the program away from the screen and the files of the user of this computer.
-fn set_user(command: &mut Command, display: &str, user_folder: &Path) {
-    command
-        .env("DISPLAY", display)
-        .env_remove("WAYLAND_DISPLAY")
-        .env("HOME", user_folder)
-        .env("XDG_CONFIG_HOME", user_folder.join("config"))
-        .env("XDG_DATA_HOME", user_folder.join("data"))
-        // The software driver of OpenGL draws, also on a computer with a GPU.
-        .env("WGPU_BACKEND", "gl")
-        // The programs find no sound server and no session bus. A session bus would start services
-        // that run on after the test.
-        .env("XDG_RUNTIME_DIR", user_folder)
-        .env("DBUS_SESSION_BUS_ADDRESS", "disabled:")
-        .env("NO_AT_BRIDGE", "1")
-        .env("GIO_USE_VFS", "local")
-        .env("GSETTINGS_BACKEND", "memory");
-}
-
 #[test]
 #[ignore = "needs Xvfb, metacity and wmctrl"]
 fn the_close_button_keeps_the_last_save() {
     let mut window = Window::open("exit_close_button", 0, &["--render-level", "basic"]);
-    let _window_manager = window.start_window_manager();
+    let _window_manager = window.screen.start_window_manager();
     window.wait_for_saves();
 
-    // The first request can come before the window manager knows the window.
-    let start = Instant::now();
-    while !window.has_ended() {
-        assert!(start.elapsed() < TIME_LIMIT, "the game did not close");
-        let close = window.command("wmctrl").args(["-c", GAME]).status();
-        close.expect("wmctrl runs");
-        sleep(Duration::from_millis(500));
-    }
+    window.screen.close(GAME, &mut window.game);
 
     assert!(window.wait_for_end().success());
     window.last_frame();
