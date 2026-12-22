@@ -210,3 +210,14 @@ fn a_refusal_does_not_go_back_to_the_blocked_mode() {
         WindowMode::Borderless
     );
 }
+
+#[test]
+fn a_monitor_that_was_not_there_at_the_start_is_there_when_the_player_moves_the_window_to_it() {
+    let mut control = start(WindowMode::Windowed, lists(&["DP-1"], &[QHD]));
+
+    control.show_monitors(both_monitors());
+    control.follow_monitor("DP-2");
+    apply(&mut control, &to_window_mode(WindowMode::Borderless));
+
+    assert_eq!(control.current().monitor.as_deref(), Some("DP-2"));
+}
