@@ -1,13 +1,14 @@
 //! A crash or a damaged file cannot lose a save. Each test has a temporary folder of its own,
 //! so no test reads or changes the real saves of the user.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use phi_storage::{LoadedSave, SlotId, Storage};
 
 mod support;
-use support::{main_file, open, slot, GAME};
+use support::{data, main_file, open, slot, GAME};
 
 fn main_slot() -> SlotId {
     slot("progress", "main")
@@ -107,5 +108,51 @@ fn a_copy_that_phi_cannot_read_stops_the_load() {
 
         let state = loaded(&open(folder.path(), GAME));
         assert!(state.starts_with("failed: "), "{locked}: {state}");
+    }
+}
+
+/// The files next to `main.json` with their text. An entry that is a folder has no text.
+fn files(folder: &Path) -> BTreeMap<String, String> {
+    fs::read_dir(main_file(folder).parent().unwrap())
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+            let text = fs::read_to_string(entry.path()).unwrap_or_default();
+            (entry.file_name().into_string().unwrap(), text)
+        })
+        .collect()
+}
+
+#[test]
+fn a_save_does_not_replace_a_backup_that_phi_cannot_use() {
+    let [older, newer] = [2, 3].map(|version| save_text(version, "[1]"));
+    for present in [
+        vec![("main.json", DAMAGED), ("main.bak.json", NEWER)],
+        vec![("main.bak.json", NEWER)],
+        vec![("main.json", NEWER), ("main.bak.json", &older)],
+        vec![("main.json", DAMAGED), ("main.bak.json", &newer)],
+        vec![("main.bak.json", &newer)],
+    ] {
+        let folder = folder_with(&present);
+        let before = files(folder.path());
+
+        let result = open(folder.path(), GAME).write(main_slot(), data(2, "[2]"));
+
+        assert!(result.is_err(), "{present:?}");
+        assert_eq!(files(folder.path()), before);
+    }
+}
+
+#[test]
+fn a_save_does_not_replace_a_backup_that_the_system_does_not_let_phi_read() {
+    for present in [vec![("main.json", DAMAGED)], vec![]] {
+        let folder = folder_with(&present);
+        fs::create_dir(beside(folder.path(), "main.bak.json")).unwrap();
+        let before = files(folder.path());
+
+        let result = open(folder.path(), GAME).write(main_slot(), data(2, "[2]"));
+
+        assert!(result.is_err(), "{present:?}");
+        assert_eq!(files(folder.path()), before);
     }
 }
