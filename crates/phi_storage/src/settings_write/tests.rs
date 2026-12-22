@@ -1,7 +1,8 @@
 use std::fs;
 
+use phi_test_log::log_text;
+
 use super::write_settings;
-use crate::logged::logged;
 use crate::settings_fault::SettingsFault;
 use crate::settings_folder::SettingsFolder;
 use crate::settings_job::SettingsJob;
@@ -23,7 +24,7 @@ fn the_log_has_the_path_of_the_copy_one_time() {
         start_fault: None,
     };
 
-    let log = logged(|| {
+    let log = log_text(|| {
         for _ in 0..2 {
             assert_eq!(write_settings(&folder, &job), WriteState::Saved);
         }

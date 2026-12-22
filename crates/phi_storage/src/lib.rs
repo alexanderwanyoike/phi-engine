@@ -30,8 +30,6 @@ mod key_store;
 mod loaded_save;
 #[cfg(not(target_arch = "wasm32"))]
 mod locked_file_retry;
-#[cfg(test)]
-mod logged;
 mod memory_saves;
 #[cfg(not(target_arch = "wasm32"))]
 mod new_file;

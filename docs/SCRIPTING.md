@@ -1153,7 +1153,7 @@ Both colliders must accept a layer of the other collider. Without a layer list, 
 
 Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. `Audio.play()` plays a sound file by its `SoundPath` on the desktop and in the browser.
 
-The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each path of a late one-shot. A late loop, such as music, gives no warning.
 
 In a browser, the first key or mouse press in the game starts audio output. Phi drops one-shot requests before that press. It keeps loop requests and starts them when the output and the file are ready.
 

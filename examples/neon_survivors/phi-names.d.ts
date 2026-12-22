@@ -33,6 +33,7 @@ declare module "phi-engine/game" {
       | "assets/effects/hit-diamond.png"
       | "assets/effects/hit-ring.png";
     sounds:
+      | "assets/music/urban-shop.ogg"
       | "assets/sounds/dash.wav"
       | "assets/sounds/explosion.wav"
       | "assets/sounds/hit.wav"
@@ -52,6 +53,8 @@ declare module "phi-engine/game" {
     fonts:
       | "fonts/Exo2-Bold.ttf"
       | "fonts/Exo2-Regular.ttf";
-    audioBuses: never;
+    audioBuses:
+      | "effects"
+      | "music";
   }
 }

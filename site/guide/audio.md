@@ -4,9 +4,9 @@ title: Add music and sound effects
 
 # Add music and sound effects
 
-A game plays sound files with `Audio.play()`. Buses put the sounds into groups, such as the music and the effects, so that the player can set the volume of each group. This page uses the music, the effects and the settings of Lampwarden.
+A game plays sound files with `Audio.play()`. Buses put the sounds into groups, such as the music and the effects, so that the player can set the volume of each group. This page uses the music, the effects and the settings of Lampwarden and Neon Survivors.
 
-The code on this page is the code of the game in `examples/lampwarden`. CI runs this game, its music, its pause menu and its sliders on the desktop and in Chrome, so CI checks this code on each change.
+The code on this page is the code of the games in `examples/lampwarden` and `examples/neon_survivors`. CI runs Lampwarden, its music, its pause menu and its sliders on the desktop and in Chrome, and Neon Survivors on the desktop, so CI checks this code on each change.
 
 ## Add the sound files
 
@@ -77,6 +77,15 @@ The pause menu fades the music track to 0.3 over 0.4 seconds when it opens. It f
 - Title changes the scene, so the pause menu gets no more updates. `onDestroy()` fades the music back to 1 in that case.
 
 For more about this menu, see [Add a pause menu](./pause-menu).
+
+## Do the same in a 2D game
+
+Buses, volumes and fades are the same in 2D and 3D games. Neon Survivors in `examples/neon_survivors` is a 2D game. Its effects play on `effects`, and its music loop plays on `music`. Its pause menu has a slider for each bus, and fades the music track as the menu of Lampwarden does:
+
+<<< ../../examples/neon_survivors/scripts/PauseMenu.ts
+
+- `show()` reads the volume of each bus each time that the menu opens, because a tool or a script can change a bus while the menu is closed.
+- The music loop plays in `Soundtrack.ts`, on the same entity, and `fadeTo()` of that component fades the track.
 
 ## Mistakes that Phi refuses
 

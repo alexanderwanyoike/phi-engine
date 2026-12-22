@@ -153,6 +153,27 @@ fn the_first_save_keeps_a_file_that_a_person_corrected_during_the_run() {
 }
 
 #[test]
+fn a_first_save_that_fails_does_not_end_the_protection_of_a_corrected_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.toml");
+    fs::write(&file, "damaged").unwrap();
+    let mut storage = open(folder.path());
+    // Phi cannot read a folder as a file on each system.
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    failure(save(&mut storage, "one"));
+    fs::remove_dir(&file).unwrap();
+    fs::write(&file, "corrected").unwrap();
+
+    assert_eq!(save(&mut storage, "two"), SettingsState::Saved);
+
+    assert_files(
+        folder.path(),
+        &[("settings.bad.toml", "corrected"), ("settings.toml", "two")],
+    );
+}
+
+#[test]
 fn a_file_that_phi_could_not_read_at_the_start_stays_for_the_complete_run() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("settings.toml");

@@ -79,8 +79,9 @@ impl BackEnd for FileSaves {
 
 #[cfg(test)]
 mod tests {
+    use phi_test_log::log_text;
+
     use super::FileSaves;
-    use crate::logged::logged;
     use crate::settings_folder::SettingsFolder;
 
     #[test]
@@ -89,7 +90,7 @@ mod tests {
         let settings = SettingsFolder::new(folder.path().to_owned());
         let file = settings.file().display().to_string();
 
-        let log = logged(|| {
+        let log = log_text(|| {
             FileSaves::open(folder.path(), settings);
         });
 
