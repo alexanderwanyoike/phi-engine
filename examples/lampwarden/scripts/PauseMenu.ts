@@ -9,8 +9,9 @@ import { Night } from './Night';
 import { TITLE_SCENE } from './scenePaths';
 import { SettingsMenu } from './SettingsMenu';
 
-/** The volume of the music track while the menu is open. */
+/** The volume of the music track while the menu is open, and while it is closed. */
 const PAUSED_MUSIC = 0.3;
+const FULL_MUSIC = 1;
 const MUSIC_FADE_SECONDS = 0.4;
 
 /**
@@ -65,7 +66,7 @@ export class PauseMenu extends Component {
 
   // A scene change ends the pause with no last update, so the music must come back here.
   override onDestroy(): void {
-    if (this.isOpen) fadeMusic(1, MUSIC_FADE_SECONDS);
+    if (this.isOpen) fadeMusic(FULL_MUSIC, MUSIC_FADE_SECONDS);
   }
 
   private get isOpen(): boolean {
@@ -80,7 +81,7 @@ export class PauseMenu extends Component {
   private hide(): void {
     this.settings.close();
     this.menu.visible = false;
-    fadeMusic(1, MUSIC_FADE_SECONDS);
+    fadeMusic(FULL_MUSIC, MUSIC_FADE_SECONDS);
   }
 
   private back(): void {
