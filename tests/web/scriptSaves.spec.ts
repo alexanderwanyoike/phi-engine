@@ -1,0 +1,97 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import type { Page } from '@playwright/test';
+import { expect, openTestPage, test } from './fixtures';
+import type { GameFiles } from './testPage';
+
+const FIXTURE = '../../crates/phi_engine/tests/fixtures/script_saves/scripts/index.ts';
+
+/** What the script `WatchState` reports after its second frame. */
+interface Report {
+  states: { state: string; reason?: string }[];
+  data: { level: number };
+  slots: string[];
+}
+
+/** A game that saves the level in its first frame, or saves nothing if the level is 0. */
+const gameFiles = (level: number): GameFiles => ({
+  manifest: '[project]\nname = "Script saves"\n',
+  prefabs: {},
+  assets: [],
+  scenes: {
+    'scenes/main.scn': JSON.stringify({
+      version: 8,
+      entities: [
+        {
+          name: 'Saves',
+          transform2d: { position: [0, 0], rotation: 0, scale: [1, 1], z: 0 },
+          scripts: [{ component: 'WatchState', props: { level } }],
+        },
+      ],
+    }),
+  },
+});
+
+/** Loads the page, runs two frames of the game, and gives the report of its script. */
+async function playTwoFrames(page: Page, level: number): Promise<Report> {
+  await openTestPage(page, { hooks: true });
+  const names = await page.evaluate(async (files) => {
+    const game = await window.phi.startStepped(window.phi.canvas, files, {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    await game.stepFixed({});
+    await game.stepFixed({});
+    return Object.keys((await game.state()).positions);
+  }, gameFiles(level));
+  const label = 'states 2 ';
+  const report = names.find((name) => name.startsWith(label));
+  if (report === undefined) throw new Error(`The script reported nothing: ${names.join()}`);
+  return JSON.parse(report.slice(label.length)) as Report;
+}
+
+test.beforeEach(async ({ page }) => {
+  const { stdout: bundle } = await promisify(execFile)('bun', [
+    'build',
+    join(import.meta.dirname, FIXTURE),
+    '--target=browser',
+    '--format=cjs',
+    '--minify',
+  ]);
+  await page.route('**/build/game/scripts.js', (route) =>
+    route.fulfill({ body: bundle, contentType: 'text/javascript' }),
+  );
+});
+
+test('a script loads the data that it saved before a reload of the page', async ({ page }) => {
+  const first = await playTwoFrames(page, 4);
+  expect(first.states.map(({ state }) => state)).toEqual(['new', 'saving', 'saved']);
+
+  const second = await playTwoFrames(page, 0);
+
+  expect(second.states.map(({ state }) => state)).toEqual(['loaded', 'loaded']);
+  expect(second.data.level).toBe(4);
+  expect(second.slots).toEqual(['main']);
+});
+
+test('a script saves and loads in a page where the browser blocks the storage', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        throw new DOMException('Access is denied for this document.', 'SecurityError');
+      },
+    });
+  });
+
+  const report = await playTwoFrames(page, 4);
+
+  expect(report.states.map(({ state }) => state)).toEqual(['failed', 'saving', 'failed']);
+  for (const { reason } of [report.states[0], report.states[2]]) {
+    expect(reason).toContain('the browser blocks the storage of this page');
+  }
+  expect(report.data.level).toBe(4);
+});
