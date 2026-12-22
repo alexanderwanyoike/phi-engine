@@ -1,12 +1,18 @@
-//! Scripts save the settings of the player.
+//! Scripts save and reset the settings of the player.
 
 use std::fs;
 
 use phi_core::App;
+use phi_render::RenderPreference;
 use phi_storage::Storage;
 use serde_json::json;
 
-use super::game::{report, script_error, settings_file, text_scale, Game, DT};
+use super::game::{
+    level, report, script_error, settings_file, text_scale, write_settings_file, Game, DT,
+};
+
+/// The settings file of a player that changed the text scale and the render level.
+const PLAYER: &str = "[render]\nlevel = 'basic'\n[ui]\ntext_scale = 2\n";
 
 fn finish(app: &mut App) {
     app.world.resource_or_default::<Storage>().finish();
@@ -57,10 +63,48 @@ fn a_script_gets_the_reason_of_a_failed_save() {
     assert_eq!(script_error(&app), None);
 }
 
+#[test]
+fn a_script_resets_the_settings_and_changes_no_file() {
+    let folder = tempfile::tempdir().unwrap();
+    write_settings_file(folder.path(), PLAYER);
+    let mut app = Game::new(folder.path())
+        .script("ResetSettings", &json!({}))
+        .start();
+
+    app.tick(DT);
+    finish(&mut app);
+
+    let state = json!({ "state": "none" });
+    assert_eq!(
+        report(&app, "reset"),
+        json!({ "before": 2, "after": 1, "state": state })
+    );
+    assert_eq!(text_scale(&app), 1.0);
+    assert_eq!(level(&app), RenderPreference::Auto);
+    assert_eq!(settings_file(folder.path()), PLAYER);
+}
+
+#[test]
+fn a_save_after_a_reset_writes_the_start_values() {
+    let folder = tempfile::tempdir().unwrap();
+    write_settings_file(folder.path(), PLAYER);
+    let mut app = Game::new(folder.path())
+        .script("ResetSettings", &json!({ "save": true }))
+        .start();
+
+    app.tick(DT);
+    finish(&mut app);
+
+    let text = settings_file(folder.path());
+    assert!(text.contains("text_scale = 1.0"), "{text}");
+    assert!(text.contains("level = \"auto\""), "{text}");
+}
+
 /// A page has no next step after a script error, so the choice of the player must not wait.
 #[test]
-fn a_save_in_a_step_that_fails_keeps_the_new_text_scale() {
+fn a_save_in_a_step_that_fails_keeps_the_changes_before_it() {
     let folder = tempfile::tempdir().unwrap();
+    write_settings_file(folder.path(), PLAYER);
     let mut app = Game::new(folder.path())
         .script("SaveInFailedStep", &json!({}))
         .start();
@@ -72,6 +116,7 @@ fn a_save_in_a_step_that_fails_keeps_the_new_text_scale() {
     assert!(error.contains("This step fails."), "{error}");
     let text = settings_file(folder.path());
     assert!(text.contains("text_scale = 1.5"), "{text}");
+    assert!(text.contains("level = \"auto\""), "{text}");
     app.tick(DT);
     assert_eq!(
         report(&app, "after a failed step"),
@@ -81,7 +126,7 @@ fn a_save_in_a_step_that_fails_keeps_the_new_text_scale() {
 
 /// An `await` and a timer run a script between two steps, where Rust gets no commands from it.
 #[test]
-fn a_save_between_two_steps_gives_an_error_and_saves_nothing() {
+fn a_call_between_two_steps_gives_an_error_and_saves_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = Game::new(folder.path())
         .script("SaveBetweenSteps", &json!({}))
@@ -92,10 +137,12 @@ fn a_save_between_two_steps_gives_an_error_and_saves_nothing() {
     app.tick(DT);
     finish(&mut app);
 
-    let error = "Error: Use Settings.save() during a game step, such as in onStart().";
+    let errors = ["save()", "reset()"].map(|call| {
+        format!("Error: Use Settings.{call} during a game step, such as in onStart().")
+    });
     assert_eq!(
         report(&app, "between"),
-        json!({ "errors": [error], "state": { "state": "none" } })
+        json!({ "errors": errors, "state": { "state": "none" } })
     );
     assert!(!folder.path().join("settings.toml").exists());
 }

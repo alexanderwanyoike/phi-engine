@@ -15,7 +15,7 @@ export class SaveBetweenSteps extends Component {
     bridge.__phiStep = (payload) => {
       bridge.__phiStep = step;
       const commands = step(payload);
-      this.errors = [errorOf(() => Settings.save())];
+      this.errors = [errorOf(() => Settings.save()), errorOf(() => Settings.reset())];
       return commands;
     };
   }
