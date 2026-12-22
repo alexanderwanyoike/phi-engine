@@ -108,7 +108,20 @@ mod tests {
     }
 
     #[test]
-    fn a_limit_of_200_gives_200_frames_in_each_second() {
+    fn a_limit_of_200_plans_each_frame_5_ms_after_the_last() {
+        let mut pacer = FramePacer::new(NonZeroU32::new(200));
+        let first = Instant::now();
+        pacer.start_frame(first);
+
+        for frame in 1..=40 {
+            let planned = pacer.next_start.expect("a limit plans the next frame");
+            assert_eq!(planned, first + Duration::from_millis(5) * frame);
+            pacer.start_frame(planned);
+        }
+    }
+
+    #[test]
+    fn a_limit_of_200_holds_40_frames_for_at_least_200_ms() {
         let mut pacer = FramePacer::new(NonZeroU32::new(200));
         pacer.wait();
         let start = Instant::now();
@@ -117,40 +130,35 @@ mod tests {
             pacer.wait();
         }
 
-        // 40 frames at 200 fps take 200 ms. A busy computer, such as a CI runner, can make the
-        // wait much longer, but never shorter.
+        // A busy computer can make the wait longer, but never shorter.
         let elapsed = start.elapsed();
         assert!(
             elapsed >= Duration::from_millis(195),
             "too fast: {elapsed:?}"
         );
-        assert!(elapsed < Duration::from_secs(1), "too slow: {elapsed:?}");
     }
 
     #[test]
-    fn no_limit_does_not_wait() {
+    fn no_limit_plans_no_wait() {
         let mut pacer = FramePacer::new(None);
-        let start = Instant::now();
 
-        for _ in 0..1000 {
-            pacer.wait();
-        }
+        pacer.start_frame(Instant::now());
 
-        assert!(start.elapsed() < Duration::from_millis(50));
+        assert_eq!(pacer.next_start, None);
     }
 
     #[test]
     fn a_new_limit_applies_to_the_next_frame() {
         let mut pacer = FramePacer::new(NonZeroU32::new(10));
-        pacer.wait();
+        let first = Instant::now();
+        pacer.start_frame(first);
         pacer.set_limit(NonZeroU32::new(500), None);
-        let start = Instant::now();
 
-        pacer.wait();
-        pacer.wait();
-
-        // The old limit holds the frame for 100 ms.
-        assert!(start.elapsed() < Duration::from_millis(20));
+        // The old limit plans the next frame 100 ms after the first.
+        assert_eq!(pacer.next_start, None);
+        let second = first + Duration::from_millis(1);
+        pacer.start_frame(second);
+        assert_eq!(pacer.next_start, Some(second + Duration::from_millis(2)));
     }
 
     #[test]
