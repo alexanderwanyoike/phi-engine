@@ -67,7 +67,7 @@ export interface HookedState extends GameState {
 export interface HookedGame extends GameHandle {
   readAsset(path: string): Promise<Uint8Array>;
   /** Holds the next load of this file of the game. It rejects for a file that is loaded already. */
-  holdTestAsset(path: string): Promise<void>;
+  holdAsset(path: string): Promise<void>;
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<HookedState>;
   audioState(): Promise<AudioState>;

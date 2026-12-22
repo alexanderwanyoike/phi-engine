@@ -80,8 +80,8 @@ impl GameHandle {
 
     /// Holds the next load of this file of the game, as a slow file does. A file that is loaded
     /// already gives no load to hold, so the promise rejects.
-    #[wasm_bindgen(js_name = holdTestAsset, unchecked_return_type = "Promise<void>")]
-    pub fn hold_test_asset(&self, path: String) -> Promise {
+    #[wasm_bindgen(js_name = holdAsset, unchecked_return_type = "Promise<void>")]
+    pub fn hold_asset(&self, path: String) -> Promise {
         self.run_hook(move |app, _, settle| {
             let path = match AssetPath::new(&path) {
                 Ok(path) => path,
