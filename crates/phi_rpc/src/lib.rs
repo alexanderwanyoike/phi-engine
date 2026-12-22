@@ -27,6 +27,9 @@ mod project_folder;
 mod protocol;
 mod request_line;
 #[cfg(not(target_arch = "wasm32"))]
+mod save_entry;
+mod save_tool_schemas;
+mod saves;
 mod scene_assets;
 mod server;
 mod session;
