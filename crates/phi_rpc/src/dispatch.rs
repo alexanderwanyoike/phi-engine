@@ -540,7 +540,7 @@ impl RpcDispatcher {
 #[cfg(test)]
 mod tests {
     use phi_core::App;
-    use phi_render::{DisplaySettings, FrameLimit, WindowMode};
+    use phi_render::{DisplayChange, DisplayControl, DisplaySettings, FrameLimit, WindowMode};
     use serde_json::json;
 
     use super::RpcDispatcher;
@@ -937,7 +937,7 @@ mod tests {
     #[test]
     fn set_display_changes_the_display_settings_of_the_running_game() {
         let mut app = App::new();
-        app.world.insert_resource(DisplaySettings::default());
+        app.world.insert_resource(DisplayControl::default());
 
         let result = dispatcher()
             .dispatch(
@@ -952,7 +952,8 @@ mod tests {
             frame_limit: FrameLimit::try_from(120).unwrap(),
             ..DisplaySettings::default()
         };
-        assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
+        let display = app.world.get_resource::<DisplayControl>().unwrap();
+        assert_eq!(display.current().settings, settings);
         assert_eq!(result, serde_json::to_value(settings).unwrap());
     }
 
@@ -968,8 +969,30 @@ mod tests {
             )
             .unwrap();
 
-        let settings = app.world.get_resource::<DisplaySettings>().unwrap();
-        assert_eq!(settings.window_mode, WindowMode::Borderless);
+        let display = app.world.get_resource::<DisplayControl>().unwrap();
+        assert_eq!(
+            display.current().settings.window_mode,
+            WindowMode::Borderless
+        );
+        assert_eq!(display.change(), DisplayChange::Kept);
+    }
+
+    #[test]
+    fn set_display_refuses_a_window_mode_that_the_target_does_not_have() {
+        let mut app = App::new();
+        app.world
+            .resource_or_default::<DisplayControl>()
+            .remove_fullscreen();
+
+        let error = dispatcher()
+            .dispatch(
+                &mut app,
+                "render.set_display",
+                json!({ "window_mode": "fullscreen" }),
+            )
+            .unwrap_err();
+
+        assert!(error.contains("windowed, borderless"), "{error}");
     }
 
     #[test]

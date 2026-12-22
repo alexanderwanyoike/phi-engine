@@ -112,7 +112,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use phi_core::World;
-    use phi_render::{DisplaySettings, FrameLimit, WindowMode};
+    use phi_render::{DisplayChange, DisplayControl, DisplaySettings, FrameLimit, WindowMode};
 
     use super::{player_settings_file, PlayerSettings};
     use crate::project::ProjectError;
@@ -127,8 +127,12 @@ mod tests {
 
     fn world_with(settings: DisplaySettings) -> World {
         let mut world = World::new();
-        world.insert_resource(settings);
+        world.insert_resource(DisplayControl::new(settings));
         world
+    }
+
+    fn display(world: &World) -> &DisplayControl {
+        world.get_resource().expect("the display control")
     }
 
     fn read(file: &Path, text: &str) -> Result<PlayerSettings, ProjectError> {
@@ -174,7 +178,7 @@ mod tests {
             .unwrap()
             .apply(&mut world);
 
-        assert_eq!(world.get_resource::<DisplaySettings>(), Some(&game));
+        assert_eq!(display(&world).current().settings, game);
         let _ = std::fs::remove_dir_all(&folder);
     }
 
@@ -194,7 +198,7 @@ mod tests {
         .unwrap()
         .apply(&mut world);
 
-        let settings = world.get_resource::<DisplaySettings>().unwrap();
+        let settings = display(&world).current().settings;
         assert!(!settings.vsync);
         assert_eq!(settings.frame_limit, FrameLimit::NONE);
         let _ = std::fs::remove_dir_all(&folder);
@@ -212,8 +216,10 @@ mod tests {
         .unwrap()
         .apply(&mut world);
 
-        let settings = world.get_resource::<DisplaySettings>().unwrap();
-        assert_eq!(settings.window_mode, WindowMode::Fullscreen);
+        let display = display(&world);
+        assert_eq!(display.kept().settings.window_mode, WindowMode::Fullscreen);
+        // The player kept this value before, so the start needs no confirm.
+        assert_eq!(display.change(), DisplayChange::None);
         let _ = std::fs::remove_dir_all(&folder);
     }
 
