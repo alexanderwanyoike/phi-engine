@@ -90,15 +90,25 @@ impl DisplayControl {
     }
 
     /// Changes the values of the patch. An error changes no value.
+    ///
+    /// A window change that needs no confirm ends a wait and starts from the kept values, so
+    /// that it cannot keep a value that nobody confirmed.
     pub fn apply(&mut self, patch: &DisplayPatch, confirm: Confirm) -> Result<(), DisplayError> {
         let wait = confirm.wait()?;
         self.check(patch)?;
         self.current.apply_frame_values(patch);
         self.kept.apply_frame_values(patch);
+        if !patch.has_window_values() {
+            return Ok(());
+        }
 
-        let next = self.current.with_window_values(patch);
-        let applies_again = self.time_left.is_some() && patch.has_window_values();
-        if next == self.current && !applies_again {
+        let start = if wait.is_some() {
+            &self.current
+        } else {
+            &self.kept
+        };
+        let next = start.with_window_values(patch);
+        if next == self.current && self.time_left.is_none() {
             return Ok(());
         }
         if self.is_refused(&next) {
