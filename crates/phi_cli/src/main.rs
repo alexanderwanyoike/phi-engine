@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--saves <dir>] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|audio-state|audio-play|audio-stop|audio-sound-volume|audio-volume|audio-bus|audio-stop-bus|saves-list|saves-read|saves-write|saves-delete|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|audio-state|audio-play|audio-stop|audio-sound-volume|audio-volume|audio-bus|audio-stop-bus|saves-list|saves-read|saves-write|saves-delete|settings-state|settings-set|settings-save|settings-reset|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -23,6 +23,7 @@ mod rpc_params;
 mod rpc_request_error;
 mod saves_rpc;
 mod screenshot_size;
+mod settings_rpc;
 mod templates;
 mod types_args;
 mod unknown_command;
@@ -96,7 +97,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \taudio-stop <id> [--fade <s>] | audio-sound-volume <id> <v> [--seconds <s>] | audio-volume <v>\n\
      \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]\n\
      \tsaves-list | saves-read <file> [--slot <slot>] | saves-delete <file> [--slot <slot>]\n\
-     \tsaves-write <file> --version <n> --data '<json>' [--slot <slot>]";
+     \tsaves-write <file> --version <n> --data '<json>' [--slot <slot>]\n\
+     \tsettings-state | settings-set --text-scale <1 to 2> | settings-save | settings-reset";
 
 const RUN_FLAGS: Flags = Flags {
     values: &[

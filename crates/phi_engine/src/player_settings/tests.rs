@@ -1,3 +1,5 @@
+#[cfg(feature = "live_tools")]
+mod agent;
 mod game;
 mod reset;
 mod script;

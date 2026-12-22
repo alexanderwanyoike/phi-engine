@@ -1,5 +1,5 @@
-//! Tests which runs of `phi run` read the settings file of the player. Each test gives phi a
-//! user folder of its own, so no test reads or changes the real files of the user.
+//! Tests which runs of `phi run` read and write the settings file of the player. Each test gives
+//! phi a user folder of its own, so no test reads or changes the real files of the user.
 
 use std::fs;
 use std::io::Write;
@@ -13,7 +13,7 @@ mod fixture_copy;
 #[path = "support/fixture_files.rs"]
 mod fixture_files;
 use fixture_copy::fresh_copy;
-use fixture_files::remove_old;
+use fixture_files::{files_in, remove_old};
 
 /// The project name in the `phi.toml` of the `screenshot_ok` fixture.
 const GAME: &str = "screenshot_ok";
@@ -98,8 +98,8 @@ impl Run {
         fs::read_to_string(&self.settings_file).expect("the settings file")
     }
 
-    /// The render level that an MCP run asks for.
-    fn mcp_level(&self, options: &[&str]) -> Value {
+    /// Starts an MCP run, calls the tools in their order and gives the result of each one.
+    fn mcp_results(&self, options: &[&str], calls: &[(&str, Value)]) -> Vec<Value> {
         let mut child = self
             .command()
             .arg("--mcp")
@@ -109,23 +109,36 @@ impl Run {
             .stderr(Stdio::piped())
             .spawn()
             .expect("the phi binary runs");
-        let request = json!({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": { "name": "render_level", "arguments": {} }
-        });
         let mut input = child.stdin.take().expect("the MCP input");
-        writeln!(input, "{request}").expect("the MCP request");
+        for (tool, arguments) in calls {
+            let request = json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": { "name": tool, "arguments": arguments }
+            });
+            writeln!(input, "{request}").expect("the MCP request");
+        }
         drop(input);
         let output = child.wait_with_output().expect("the end of the MCP run");
         assert!(output.status.success(), "stderr: {}", stderr(&output));
-        let reply: Value = serde_json::from_slice(&output.stdout).expect("one JSON reply");
-        let text = reply["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap_or_else(|| panic!("no result text in {reply}"));
-        let result: Value = serde_json::from_str(text).expect("a JSON result");
-        result["requested"].clone()
+        let replies = serde_json::Deserializer::from_slice(&output.stdout).into_iter::<Value>();
+        let results: Vec<_> = replies
+            .map(|reply| {
+                let reply = reply.expect("a JSON reply");
+                let text = reply["result"]["content"][0]["text"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("no result text in {reply}"));
+                serde_json::from_str(text).expect("a JSON result")
+            })
+            .collect();
+        assert_eq!(results.len(), calls.len(), "one reply for each call");
+        results
+    }
+
+    /// The render level that an MCP run asks for.
+    fn mcp_level(&self, options: &[&str]) -> Value {
+        self.mcp_results(options, &[("render_level", json!({}))])[0]["requested"].clone()
     }
 }
 
@@ -204,6 +217,56 @@ fn an_mcp_run_uses_the_render_level_of_the_game_and_not_of_the_player() {
     let run = Run::new("player_settings_mcp", "[render]\nlevel = \"basic\"\n");
     run.add_to_manifest("[render]\nlevel = \"standard\"");
     assert_eq!(run.mcp_level(&[]), "standard");
+}
+
+/// Each tool that can write a file of the player, with a change of the settings before the save.
+fn calls_that_save() -> Vec<(&'static str, Value)> {
+    let save = json!({ "file": "score", "version": 1, "data": { "best": 12 } });
+    vec![
+        ("settings_set", json!({ "text_scale": 1.5 })),
+        ("settings_save", json!({})),
+        ("saves_write", save),
+        ("saves_delete", json!({ "file": "score" })),
+        ("settings_reset", json!({})),
+        ("settings_save", json!({})),
+        ("settings_state", json!({})),
+    ]
+}
+
+#[test]
+fn an_mcp_run_that_saves_the_settings_changes_no_file_of_the_player() {
+    let settings = "[ui]\ntext_scale = 2\n";
+    let run = Run::new("player_settings_agent", settings);
+    let files = files_in(&run.user_folder);
+
+    let results = run.mcp_results(&[], &calls_that_save());
+
+    let last = results.last().expect("the state");
+    assert_eq!(last["save_state"], json!({ "state": "saved" }));
+    assert_eq!(files_in(&run.user_folder), files);
+    assert_eq!(run.settings_text(), settings);
+}
+
+#[test]
+fn an_mcp_run_with_a_saves_folder_saves_the_settings_there_for_the_next_run() {
+    let settings = "[ui]\ntext_scale = 2\n";
+    let run = Run::new("player_settings_agent_folder", settings);
+    let mut files = files_in(&run.user_folder);
+    let folder = run.user_folder.join("saves of the agent");
+    let options = ["--saves", folder.to_str().expect("a path in Unicode")];
+    let set = ("settings_set", json!({ "text_scale": 1.5 }));
+
+    run.mcp_results(&options, &[set, ("settings_save", json!({}))]);
+
+    let text = fs::read_to_string(folder.join("settings.toml")).expect("the settings");
+    assert!(text.contains("text_scale = 1.5"), "{text}");
+    let state = &run.mcp_results(&options, &[("settings_state", json!({}))])[0];
+    assert_eq!(state["settings"]["ui"]["text_scale"], 1.5);
+    assert_eq!(state["save_state"], json!({ "state": "none" }));
+    files.push("saves of the agent/settings.toml".to_owned());
+    files.sort();
+    assert_eq!(files_in(&run.user_folder), files);
+    assert_eq!(run.settings_text(), settings);
 }
 
 #[test]

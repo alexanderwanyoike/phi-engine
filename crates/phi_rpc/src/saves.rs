@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::value::to_raw_value;
 use serde_json::{json, Value};
 
+use crate::current_storage::current_storage;
 use crate::save_entry::SaveEntry;
 use crate::RpcErrorObject;
 
@@ -77,13 +78,6 @@ pub(crate) fn delete(world: &mut World, params: Value) -> Result<Value, RpcError
     let storage = current_storage(world);
     storage.delete(&id).map_err(RpcErrorObject::server_error)?;
     entry(storage, &id)
-}
-
-/// The store with the results of its writes, also when the game does not step.
-fn current_storage(world: &mut World) -> &mut Storage {
-    let storage = world.resource_or_default::<Storage>();
-    storage.poll();
-    storage
 }
 
 fn entry(storage: &Storage, id: &SlotId) -> Result<Value, RpcErrorObject> {
