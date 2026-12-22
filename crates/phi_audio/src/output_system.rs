@@ -135,6 +135,27 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_of_a_file_that_still_loads_logs_no_warning_and_starts_when_the_file_is_ready() {
+        let path = "assets/music/theme.wav";
+        let (mut app, sound) = loading_sound(path);
+        let music = SoundId::new(1);
+        let warnings = warning_paths(|| {
+            play(&mut app.world, music, sound, true);
+            app.tick(1.0 / 60.0);
+            let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+            let ready = [AssetPath::new(path).unwrap()];
+            server.wait_ready(&ready, Duration::from_secs(2)).unwrap();
+            app.tick(1.0 / 60.0);
+        });
+        assert_eq!(warnings, Vec::<String>::new());
+        assert!(app
+            .world
+            .get_resource::<AudioOutput>()
+            .unwrap()
+            .is_playing(music));
+    }
+
+    #[test]
     fn a_play_that_is_stopped_in_its_step_gives_no_warning() {
         let path = "assets/sounds/jump.wav";
         let (mut app, sound) = loading_sound(path);
