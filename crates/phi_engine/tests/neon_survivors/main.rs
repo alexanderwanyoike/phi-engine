@@ -6,7 +6,8 @@ mod menu;
 
 use std::path::Path;
 
-use phi_core::App;
+use phi_core::{App, Time};
+use phi_engine::asset::step_frames_after_held_loads;
 use phi_engine::LoadedProject;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -19,4 +20,24 @@ fn start() -> App {
         .expect("the scene loads");
     app.startup();
     app
+}
+
+/// Starts the game and waits until its files are ready, so the game time runs.
+fn start_after_loads() -> App {
+    let mut app = start();
+    // The player preloads an effect in its first frame, and the game time stands still until
+    // the file is ready, so the second frame waits for it.
+    step_frames_after_held_loads(&mut app, 2, FRAME).unwrap();
+    let paused = app.world.get_resource::<Time>().unwrap().paused;
+    assert_eq!(paused, None, "the game runs after its loads");
+    app
+}
+
+/// The frames of `seconds` of game time.
+fn frames(seconds: f32) -> u32 {
+    (seconds / FRAME).round() as u32
+}
+
+fn run_for(app: &mut App, seconds: f32) {
+    app.step_frames(frames(seconds), FRAME);
 }

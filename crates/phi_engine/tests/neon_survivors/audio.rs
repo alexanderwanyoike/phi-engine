@@ -4,10 +4,10 @@ use std::collections::BTreeSet;
 
 use phi_audio::AudioMixer;
 use phi_core::{App, Stage, World};
-use phi_engine::asset::{step_frames_after_held_loads, AssetServer};
+use phi_engine::asset::AssetServer;
 use phi_input::InputState;
 
-use crate::{start, FRAME};
+use crate::{run_for, start_after_loads};
 
 const MUSIC: &str = "assets/music/urban-shop.ogg";
 const SHOT: &str = "assets/sounds/shoot.wav";
@@ -53,14 +53,13 @@ fn shoot_for(app: &mut App, seconds: f32) -> BTreeSet<MixedSound> {
         .get_resource_mut::<InputState>()
         .unwrap()
         .set_synthetic_action("shoot", true);
-    // The player preloads an effect, and the game time stands still until the file is ready.
-    step_frames_after_held_loads(app, (seconds / FRAME) as u32, FRAME).unwrap();
+    run_for(app, seconds);
     app.world.resource_or_default::<Played>().0.clone()
 }
 
 #[test]
 fn a_shot_plays_on_the_effects_bus_and_the_music_loop_plays_on_the_music_bus() {
-    let mut app = start();
+    let mut app = start_after_loads();
     let played = shoot_for(&mut app, 1.0);
 
     let shot = MixedSound {
