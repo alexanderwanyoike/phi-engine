@@ -100,3 +100,25 @@ fn rust_refuses_a_bad_play_volume_from_the_wire_with_the_volume_error() {
         ["volume needs a finite value of 0 or more, such as 0.8. It got -1."]
     );
 }
+
+#[test]
+fn rust_refuses_a_bad_sound_volume_a_bad_sound_fade_time_and_a_bad_fade_in_from_the_wire() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "set_sound_volume", "id": 1, "volume": -1, "seconds": 0 },
+            { "op": "set_sound_volume", "id": 1, "volume": 0.5, "seconds": -2 },
+            { "op": "play_sound", "id": 2, "path": "assets/sounds/jump.wav", "volume": 1,
+              "loop": false, "bus": null, "fade_in_seconds": -3 },
+        ]),
+    );
+    assert_eq!(
+        errors,
+        [
+            "volume needs a finite value of 0 or more, such as 0.8. It got -1.",
+            "seconds needs a finite value of 0 or more, such as 0.5. It got -2.",
+            "seconds needs a finite value of 0 or more, such as 0.5. It got -3.",
+        ]
+    );
+}
