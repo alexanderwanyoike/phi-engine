@@ -296,6 +296,21 @@ fn a_step_that_gives_nothing_or_uses_its_save_is_a_step_that_fails() {
 }
 
 #[test]
+fn a_step_that_fails_with_half_an_emoji_does_not_stop_the_next_save() {
+    let newest = save(1, NEWEST);
+    let player = Player::with_files(&[("main.json", &newest)]);
+
+    player.start(&json!({ "faulty": 2, "fault": "cuts an emoji", "save": true }));
+
+    let files = player.files();
+    assert_eq!(files[0], ("main.bad.json".to_owned(), newest));
+    assert_eq!(
+        player.read_journey(&json!({})),
+        journey("loaded", "saved", 1)
+    );
+}
+
+#[test]
 fn a_step_that_fails_for_one_slot_leaves_the_other_slot() {
     let pip = save(1, "pip");
     let player = Player::with_files(&[("main.json", &save(1, NEWEST)), ("pip.json", &pip)]);

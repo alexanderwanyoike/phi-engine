@@ -18,6 +18,8 @@ function fail(): SavedFields {
       return undefined as unknown as SavedFields;
     case 'uses its save':
       return { ...JourneyFile.load() };
+    case 'cuts an emoji':
+      throw new Error(`No route for ${'🚀'.slice(0, 1)}.`);
     default:
       throw new Error('The route has no end.');
   }
