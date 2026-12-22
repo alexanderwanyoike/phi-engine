@@ -225,7 +225,11 @@ phi run <project> --mcp --saves /tmp/test-saves
 2. Call `playtest_step_frames`. The scripts get the new data in this step, and an old version goes through the upgrade steps of the game.
 3. Call `saves_read` with `{"file":"progress"}`. After the game saves, it gives the new form of the data.
 
-If an upgrade step throws, the game first gets the defaults and the state `recovered`. With files, it gets the backup of the save one or more steps later, if there is a good backup. With the saves in memory there is no backup, so the state stays `recovered`. At the start of a game, the scripts get the backup at once. To test that, write the old data, stop the game and start it again with the same folder.
+If an upgrade step throws, the game first gets the defaults and the state `recovered`. With files, it gets the backup of the save one or more steps later, if there is a good backup. With the saves in memory there is no backup, so the state stays `recovered`. At the start of a game, the scripts get the backup at once. To test that, make a save and its backup, because one write gives only a save:
+
+1. Call `saves_write` with old data that the step accepts.
+2. Call `saves_write` with old data that makes the step throw. Do not step the game between the two writes, because the game can also save in a step.
+3. Stop the game and start it again with the same folder. The scripts get the data of the first write, after its upgrade steps.
 
 The tool does not know the version of the game. If you write data of a higher version than the game has, the answer of the tool is `saving` or `saved`, but the game gets the state `newer`.
 
