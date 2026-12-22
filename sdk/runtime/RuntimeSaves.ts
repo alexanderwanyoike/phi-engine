@@ -4,6 +4,7 @@ import type { SaveFileService } from '../save/SaveFileService';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SaveDefinition } from './SaveDefinition';
 import type { SavesWire } from './SavesWire';
+import { checkRequiredOptions } from './checkOptions';
 import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
 import { describeOption } from './describeOption';
@@ -12,6 +13,8 @@ import { SaveSlots } from './SaveSlots';
 import { saveText } from './saveText';
 
 const MAIN_SLOT = 'main';
+const OPTIONS = ['version', 'defaults'] as const;
+const OPTIONS_EXAMPLE = '{ version: 1, defaults: { level: 1 } }';
 /** The version is a `u32` in Rust. */
 const MAX_VERSION = 0xffffffff;
 
@@ -76,6 +79,7 @@ export class RuntimeSaves implements SaveFileService {
 
   define<T extends object>(name: string, options: SaveFileOptions<T>): SaveFile<T> {
     checkSaveName('SaveFile.define', name, 'progress');
+    checkRequiredOptions('SaveFile.define', options, OPTIONS, OPTIONS_EXAMPLE);
     checkSaveNameCase(name, [...this.definitions.keys()]);
     const { version } = options;
     checkVersion(name, version);
