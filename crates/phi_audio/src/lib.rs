@@ -4,6 +4,7 @@ mod audio_command;
 mod audio_error;
 mod audio_settings;
 mod backend;
+mod bus_fade;
 mod bus_name;
 mod bus_settings;
 #[cfg(test)]
@@ -38,6 +39,7 @@ pub use audio_command::{AudioCommand, PlaySoundArgs, SetBusArgs};
 pub use audio_error::AudioError;
 pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
+pub use bus_fade::BusFade;
 pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
 pub use fade_seconds::{FadeSeconds, FadeSecondsError};

@@ -9,7 +9,8 @@ use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
 use crate::volume_change::Target;
 use crate::{
-    AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundEntry, SoundId, SoundState, Volume,
+    AudioError, AudioSettings, BusFade, BusName, FadeSeconds, Sound, SoundEntry, SoundId,
+    SoundState, Volume,
 };
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
@@ -69,6 +70,16 @@ impl AudioMixer {
     /// The current volume of a bus, with no mute.
     pub fn bus_volume(&self, bus: &BusName) -> Option<f32> {
         self.buses.get(bus).map(|bus| bus.level.value())
+    }
+
+    /// The fade of the volume of a bus. None when the bus does not fade or is not in the mixer.
+    pub fn bus_fade(&self, bus: &BusName) -> Option<BusFade> {
+        let level = &self.buses.get(bus)?.level;
+        let seconds_left = level.seconds_left()?;
+        Some(BusFade {
+            to: level.target(),
+            seconds_left,
+        })
     }
 
     /// True when the bus is muted. A mute keeps the volume of the bus.
