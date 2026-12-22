@@ -8,11 +8,11 @@ use tempfile::NamedTempFile;
 use crate::envelope::{is_newer_form, read_envelope};
 use crate::game_folder::game_folder;
 use crate::save_data::SaveData;
+use crate::save_folders::SaveFolders;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
-use crate::unlisted_folders::UnlistedFolders;
 
 /// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
 #[derive(Debug)]
@@ -27,32 +27,30 @@ impl SaveFolder {
         }
     }
 
-    pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, UnlistedFolders) {
+    pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, SaveFolders) {
         let mut slots = BTreeMap::new();
-        let mut unlisted = UnlistedFolders::default();
-        let folders = match entries(&self.path) {
-            Ok(folders) => folders,
+        let mut folders = SaveFolders::default();
+        let paths = match entries(&self.path) {
+            Ok(paths) => paths,
             // The game has no saves yet.
             Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
             Err(error) => {
                 log_list_error(&self.path, &error);
-                unlisted.all_saves = Some(error.kind());
+                folders.all_saves = Some(error.kind());
                 Vec::new()
             }
         };
-        for (name, folder) in folders {
+        for (name, folder) in paths {
             let Ok(file) = name.parse::<SaveName>() else {
                 continue;
             };
-            let files = match entries(&folder) {
-                Ok(files) => files,
-                Err(error) => {
-                    log_list_error(&folder, &error);
-                    unlisted.saves.insert(file, error.kind());
-                    continue;
-                }
-            };
-            for (name, path) in files {
+            let files = entries(&folder);
+            if let Err(error) = &files {
+                log_list_error(&folder, error);
+            }
+            let reason = files.as_ref().err().map(io::Error::kind);
+            folders.saves.insert(file.clone(), reason);
+            for (name, path) in files.unwrap_or_default() {
                 // A backup or a damaged copy has a dot in this part, so it is not a slot.
                 let Some(Ok(slot)) = name.strip_suffix(".json").map(str::parse) else {
                     continue;
@@ -62,7 +60,7 @@ impl SaveFolder {
                 slots.insert(SlotId { file, slot }, SaveSlot { main });
             }
         }
-        (slots, unlisted)
+        (slots, folders)
     }
 
     pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
