@@ -66,7 +66,7 @@ mod tests {
     use phi_core::App;
 
     use super::*;
-    use crate::test_files::{play, warning_paths};
+    use crate::test_files::{play, warning_paths, wav};
     use crate::{AudioPlugin, SoundId};
 
     #[test]
@@ -90,5 +90,30 @@ mod tests {
         });
         assert_eq!(warnings, [path]);
         assert!(!crate::is_sound_active(&app.world, SoundId::new(3)));
+    }
+
+    /// The app has no `AssetPlugin`, so no system polls the reader and the file stays loading.
+    fn loading_sound(path: &str) -> (App, Handle<Sound>) {
+        let reader = MemoryReader::default();
+        reader.insert(path, wav(1)).unwrap();
+        let mut app = App::new();
+        app.insert_resource(AssetServer::new(reader))
+            .add_plugin(AudioPlugin { headless: true });
+        let server = app.world.get_resource_mut::<AssetServer>().unwrap();
+        let sound = server.load::<Sound>(path).unwrap();
+        (app, sound)
+    }
+
+    #[test]
+    fn a_play_of_a_file_that_still_loads_warns_once_for_its_path() {
+        let path = "assets/sounds/jump.wav";
+        let (mut app, sound) = loading_sound(path);
+        let warnings = warning_paths(|| {
+            for id in 1..=2 {
+                play(&mut app.world, SoundId::new(id), sound, false);
+                app.tick(1.0 / 60.0);
+            }
+        });
+        assert_eq!(warnings, [path]);
     }
 }
