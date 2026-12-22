@@ -1,5 +1,6 @@
 //! Plays Neon Survivors without a window.
 
+mod audio;
 mod hits;
 
 use std::path::Path;
