@@ -42,9 +42,9 @@ pub(crate) fn display_tool_definitions() -> Vec<Value> {
                         "type": "number",
                         "minimum": Confirm::MIN_SECONDS,
                         "maximum": Confirm::MAX_SECONDS,
-                        "description": format!("The time of the wait. The default is {} seconds. Not together with keep.", Confirm::DEFAULT_SECONDS)
+                        "description": format!("The time of the wait. The default is {} seconds. Needs a window_mode, mode, size or monitor. Not together with keep.", Confirm::DEFAULT_SECONDS)
                     },
-                    "keep": { "type": "boolean", "description": "True keeps the change at once, with no wait. If a different change waits, its values go away." }
+                    "keep": { "type": "boolean", "description": "True keeps the change at once, with no wait. Needs a window_mode, mode, size or monitor. If a different change waits, its values go away. render.confirm_display keeps the change that waits." }
                 },
                 "additionalProperties": false
             }

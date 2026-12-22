@@ -206,7 +206,7 @@ The answer tells the agent what to do next:
 
 `current` has `window_size`, `fullscreen_mode` and `monitor` only after a change gave them a value.
 
-- **No wait**: `{ "window_mode": "borderless", "keep": true }` gives `kept` at once. If a different change waits, its values go away, because nobody confirmed them.
+- **No wait**: `{ "window_mode": "borderless", "keep": true }` gives `kept` at once. If a different change waits, its values go away, because nobody confirmed them. `keep: true` or `confirm_seconds` with no `window_mode`, `mode`, `size` or `monitor` is an error and changes nothing. To keep a change that waits, call `render_confirm_display`.
 - **Two values that cannot go together** give an error and change nothing. These are `keep: true` with `confirm_seconds`, and `mode` with `size`.
 - **A late confirm** changes nothing. The answer then has `reverted` with the reason `timeout`.
 - **A game with no window**, such as `phi run --mcp`, has a test display with two monitors and three modes. The steps of `playtest_step_frames` advance its wait. In a game with a window, the wait uses the real time.

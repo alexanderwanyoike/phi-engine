@@ -18,6 +18,17 @@ pub(crate) struct SetDisplayParams {
 
 impl SetDisplayParams {
     pub(crate) fn confirm(&self) -> Result<Confirm, String> {
+        let option = match (self.keep, self.confirm_seconds) {
+            (true, _) => Some("keep"),
+            (false, Some(_)) => Some("confirm_seconds"),
+            (false, None) => None,
+        };
+        if let Some(option) = option.filter(|_| !self.has_value_that_waits()) {
+            return Err(format!(
+                "{option} needs a window_mode, mode, size or monitor. Call render.confirm_display \
+                 (in MCP render_confirm_display) to keep the change that waits"
+            ));
+        }
         match (self.keep, self.confirm_seconds) {
             (true, Some(_)) => Err(
                 "keep skips the wait and confirm_seconds sets its time. Use one of them".to_owned(),
@@ -26,6 +37,13 @@ impl SetDisplayParams {
             (false, Some(seconds)) => Ok(Confirm::Within { seconds }),
             (false, None) => Ok(Confirm::default()),
         }
+    }
+
+    fn has_value_that_waits(&self) -> bool {
+        self.window_mode.is_some()
+            || self.mode.is_some()
+            || self.size.is_some()
+            || self.monitor.is_some()
     }
 }
 
