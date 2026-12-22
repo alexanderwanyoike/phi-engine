@@ -1265,6 +1265,7 @@ export function playMusic(path: SoundPath, seconds = 2): void {
 - A fade uses an equal power curve on the frame clock. A fade of 0 seconds is a set. A set or a new fade ends the fade before it, and a new fade starts from the current value.
 - The getters give the state from the start of the script phase. A set or a `fadeTo()` with 0 seconds changes the getter at once. During a fade, the getter gives the value of the last step.
 - `playing` becomes false in the step after a sound ends. A `stop()` or a `stopAll()` of its bus with no fade makes it false at once. Stops from agents or tools reach the getters through the step data.
+- A volume change or a `fadeTo()` of a sound during its stop fade does nothing, because the stop fade has priority. A second stop with a fade also does nothing. A stop with no fade ends the sound at once, also during a stop fade.
 - Volumes and times are linear values and seconds, finite, 0 or more, and in the 32-bit float range. Other values give a `RangeError` at the call, for example `AudioBus.volume needs a volume of 0 or more, such as 0.5. It got -0.5.` or `PlayingSound.stop needs a fade time of 0 seconds or more, such as 1. It got Infinity.`
 - A bus name that is not in `[audio.buses]` is a TypeScript error. In a JavaScript game it gives an `Error` at the call, for example `Audio.bus needs a bus of [audio.buses] in phi.toml, such as music. It got musik. The buses are effects, music.`
 - Rust checks each command again, because the wire is a public format. A bad command does not stop the other commands of the step.
