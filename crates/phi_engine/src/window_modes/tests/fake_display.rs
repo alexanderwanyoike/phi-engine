@@ -1,6 +1,8 @@
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
+use std::time::Duration;
 
+use web_time::Instant;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 
 use crate::video_mode::test_mode::{mode, Mode};
@@ -12,6 +14,7 @@ use crate::window_modes::shown_window::ShownWindow;
 pub(super) const UHD: Mode = mode(3840, 2160, 60_000, 32);
 pub(super) const QHD: Mode = mode(2560, 1440, 144_000, 32);
 pub(super) const HD: Mode = mode(1280, 720, 60_000, 32);
+pub(super) const VGA: Mode = mode(640, 480, 60_000, 32);
 
 /// A window system with two monitors, side by side. The window is on the first one.
 #[derive(Clone)]
@@ -28,7 +31,12 @@ pub(super) struct System {
     pub(super) ignores_changes: bool,
     /// The system answers that it cannot use this mode.
     pub(super) unusable: Option<Mode>,
-    desktop: Mode,
+    /// The monitor whose mode comes back after exclusive fullscreen, and this mode. As winit on
+    /// X11, the system keeps it only when the window enters exclusive fullscreen.
+    desktop: Option<(usize, Mode)>,
+    pub(super) now: Instant,
+    /// The time that the system needs to show a window.
+    pub(super) show_time: Duration,
 }
 
 impl FakeDisplay {
@@ -43,7 +51,9 @@ impl FakeDisplay {
             has_screen_limit: true,
             ignores_changes: false,
             unusable: None,
-            desktop: QHD,
+            desktop: None,
+            now: Instant::now(),
+            show_time: Duration::ZERO,
         })))
     }
 
@@ -57,6 +67,12 @@ impl FakeDisplay {
         system.monitors[system.window_monitor].size
     }
 
+    /// The size of each monitor.
+    pub(super) fn sizes(&self) -> Vec<PhysicalSize<u32>> {
+        let monitors = &self.read().monitors;
+        monitors.iter().map(|monitor| monitor.size).collect()
+    }
+
     pub(super) fn last_shown(&self) -> Option<ShownWindow<Mode>> {
         self.read().shown.last().copied()
     }
@@ -68,9 +84,20 @@ impl FakeDisplay {
 
 impl System {
     pub(super) fn use_mode(&mut self, mode: Mode) {
-        let monitor = &mut self.monitors[self.window_monitor];
+        self.set_mode(self.window_monitor, mode);
+    }
+
+    fn set_mode(&mut self, monitor: usize, mode: Mode) {
+        let monitor = &mut self.monitors[monitor];
         monitor.size = mode.size();
         monitor.refresh_rate_millihertz = Some(mode.refresh_rate_millihertz());
+    }
+
+    fn mode(&self, monitor: usize) -> Mode {
+        let monitor = &self.monitors[monitor];
+        let PhysicalSize { width, height } = monitor.size;
+        let refresh_rate = monitor.refresh_rate_millihertz.unwrap_or_default();
+        mode(width, height, refresh_rate, 32)
     }
 }
 
@@ -114,13 +141,22 @@ impl DisplayWindow for FakeDisplay {
 
     fn show(&self, window: ShownWindow<Mode>) {
         let mut system = self.system();
+        let was_exclusive = matches!(system.shown.last(), Some(ShownWindow::Exclusive(_)));
         system.shown.push(window);
-        let mode = match window {
-            ShownWindow::Exclusive(mode) => mode,
-            ShownWindow::Windowed | ShownWindow::Borderless => system.desktop,
+        let show_time = system.show_time;
+        system.now += show_time;
+        let monitor = system.window_monitor;
+        let change = match window {
+            ShownWindow::Exclusive(mode) => {
+                if !was_exclusive {
+                    system.desktop = Some((monitor, system.mode(monitor)));
+                }
+                Some((monitor, mode))
+            }
+            ShownWindow::Windowed | ShownWindow::Borderless => system.desktop.take(),
         };
-        if !system.ignores_changes {
-            system.use_mode(mode);
+        if let Some((monitor, mode)) = change.filter(|_| !system.ignores_changes) {
+            system.set_mode(monitor, mode);
         }
     }
 

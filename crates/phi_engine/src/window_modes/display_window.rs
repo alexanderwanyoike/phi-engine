@@ -10,7 +10,7 @@ pub(crate) trait DisplayWindow {
     /// Whether the system has exclusive fullscreen.
     fn has_exclusive_fullscreen(&self) -> bool;
 
-    /// Whether a mode must have room in the area of all monitors. A larger mode ends the game on
+    /// Whether a mode must have room in the area of all monitors. A larger mode stops winit on
     /// X11.
     fn has_screen_limit(&self) -> bool;
 

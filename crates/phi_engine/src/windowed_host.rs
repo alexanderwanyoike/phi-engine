@@ -275,8 +275,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     /// error.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
-        self.leave_window();
+        self.app
+            .world
+            .resource_or_default::<DisplayControl>()
+            .window_lost();
+        // winit panics if the system refuses the mode of the desktop, and a panic must not lose
+        // a save.
         finish_last_saves(&mut self.app.world);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(modes) = &mut self.window_modes {
+            modes.leave_exclusive_fullscreen();
+        }
     }
 
     /// A hidden window draws no frame, and its display change must end in time too.
@@ -770,19 +779,14 @@ impl<L: HostListener> WindowedHost<L> {
     }
 
     /// Gives the time of the next update that a window with no frames needs.
+    ///
+    /// Only one call in each iteration of the event loop is correct. The check of a mode change
+    /// needs the events that come between two calls.
     fn update_window_modes(&mut self) -> Option<Instant> {
         let modes = self.window_modes.as_mut()?;
         let display = self.app.world.resource_or_default();
-        modes.update(display, Instant::now());
+        modes.update(display, Instant::now);
         modes.next_update(display, Instant::now())
-    }
-
-    /// Goes back to the kept display values, and gives the desktop its video mode back.
-    fn leave_window(&mut self) {
-        self.with_window_modes(|modes, display| {
-            display.window_lost();
-            modes.leave_exclusive_fullscreen();
-        });
     }
 
     fn pace_frame(&mut self) -> Result<(), HostError> {
@@ -799,7 +803,7 @@ impl<L: HostListener> WindowedHost<L> {
         );
     }
 
-    /// Applies the display settings. Each part changes only for a new value.
+    /// Applies the settings of the frames. Each part changes only for a new value.
     fn apply_display_settings(&mut self) -> Result<(), HostError> {
         let display = self.app.world.resource_or_default::<DisplayControl>();
         let settings = display.current().settings;
@@ -823,7 +827,6 @@ impl<L: HostListener> WindowedHost<L> {
         };
         self.pacer
             .set_limit(settings.frame_limit.per_second(), software_refresh);
-        self.update_window_modes();
         Ok(())
     }
 }

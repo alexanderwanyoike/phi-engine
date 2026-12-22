@@ -121,15 +121,15 @@ impl<W: DisplayWindow> WindowModes<W> {
     }
 
     /// Applies a change of the display control, and checks the last change of the video mode.
-    pub(crate) fn update(&mut self, display: &mut DisplayControl, now: Instant) {
-        self.check_mode(display, now);
+    pub(crate) fn update(&mut self, display: &mut DisplayControl, clock: impl Fn() -> Instant) {
+        self.check_mode(display, clock());
         loop {
             let wanted = AppliedMode::from(display.current());
             if wanted == self.applied {
                 break;
             }
             self.read_monitors(display);
-            if self.apply(wanted, now) {
+            if self.apply(wanted, &clock) {
                 self.applied = wanted;
             } else {
                 display.mode_refused();
@@ -187,14 +187,14 @@ impl<W: DisplayWindow> WindowModes<W> {
     }
 
     /// Changes the window. Gives `false` and changes nothing if the monitor cannot use the mode.
-    fn apply(&mut self, wanted: AppliedMode, now: Instant) -> bool {
+    fn apply(&mut self, wanted: AppliedMode, clock: &impl Fn() -> Instant) -> bool {
         let shown = match wanted.window_mode {
             WindowMode::Windowed => ShownWindow::Windowed,
             WindowMode::Borderless => ShownWindow::Borderless,
             WindowMode::Fullscreen => match self.video_mode(wanted.fullscreen_mode) {
                 Some((monitor, mode)) => {
-                    self.enter(monitor, &mode, now);
-                    ShownWindow::Exclusive(mode)
+                    self.enter(monitor, mode, clock);
+                    return true;
                 }
                 None if wanted.fullscreen_mode.is_some() => return false,
                 None => {
@@ -203,10 +203,8 @@ impl<W: DisplayWindow> WindowModes<W> {
                 }
             },
         };
-        if !matches!(shown, ShownWindow::Exclusive(_)) {
-            self.leave(now);
-        }
         self.window.show(shown);
+        self.leave(clock());
         true
     }
 
@@ -230,15 +228,29 @@ impl<W: DisplayWindow> WindowModes<W> {
         self.window.accepts(&id, &mode).then_some((monitor, mode))
     }
 
-    fn enter(&mut self, monitor: MonitorNow, mode: &W::Mode, now: Instant) {
-        self.check = Some(ModeCheck {
-            monitor_id: monitor.id.clone(),
-            mode: display_mode(mode.size(), mode.refresh_rate_millihertz()),
-            end: now + ModeCheck::TIME,
-            reason: CheckReason::Enter,
-        });
+    fn enter(&mut self, monitor: MonitorNow, mode: W::Mode, clock: &impl Fn() -> Instant) {
+        let monitor_id = monitor.id.clone();
+        let wanted = display_mode(mode.size(), mode.refresh_rate_millihertz());
+        if self
+            .desktop
+            .as_ref()
+            .is_some_and(|desktop| desktop.id != monitor.id)
+        {
+            // winit on X11 keeps the desktop mode of one monitor, and only when the window goes
+            // from borderless or windowed to exclusive fullscreen.
+            self.leave_exclusive_fullscreen();
+            self.desktop = None;
+        }
         self.desktop.get_or_insert(monitor);
         self.exclusive = true;
+        self.window.show(ShownWindow::Exclusive(mode));
+        self.check = Some(ModeCheck {
+            monitor_id,
+            mode: wanted,
+            // A change can take longer than the check, and its events come after it.
+            end: clock() + ModeCheck::TIME,
+            reason: CheckReason::Enter,
+        });
     }
 
     fn leave(&mut self, now: Instant) {

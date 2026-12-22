@@ -125,7 +125,12 @@ impl DisplayControl {
             &self.kept
         };
         let monitor = start.monitor.as_deref().or(self.window_monitor());
-        let next = start.with_window_values(patch, monitor);
+        let mut next = start.with_window_values(patch, monitor);
+        if next.settings.window_mode == WindowMode::Fullscreen {
+            next.fullscreen_mode = next
+                .fullscreen_mode
+                .filter(|mode| self.modes().contains(mode));
+        }
         self.change_window(next, wait);
         Ok(())
     }
@@ -394,10 +399,14 @@ impl DisplayControl {
 
     fn check_support(&self, patch: &DisplayPatch) -> Result<(), DisplayError> {
         let support = &self.support;
+        let moves_window = patch
+            .monitor
+            .as_deref()
+            .is_some_and(|id| Some(id) != self.window_monitor());
         for (value, used, supported) in [
             ("mode", patch.mode.is_some(), support.modes),
             ("size", patch.size.is_some(), support.sizes),
-            ("monitor", patch.monitor.is_some(), support.monitors),
+            ("monitor", moves_window, support.monitors),
             ("vsync", patch.vsync.is_some(), support.vsync),
             (
                 "frame_limit",

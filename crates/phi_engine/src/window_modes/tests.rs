@@ -9,7 +9,7 @@ use phi_render::{
 };
 use web_time::Instant;
 
-use self::fake_display::{FakeDisplay, HD, QHD, UHD};
+use self::fake_display::{FakeDisplay, HD, QHD, UHD, VGA};
 use super::shown_window::ShownWindow;
 use super::WindowModes;
 use crate::video_mode::test_mode::Mode;
@@ -29,6 +29,7 @@ const fn item(width: u32, height: u32, refresh_rate: u32) -> DisplayMode {
 
 const QHD_ITEM: DisplayMode = item(2560, 1440, 144);
 const HD_ITEM: DisplayMode = item(1280, 720, 60);
+const VGA_ITEM: DisplayMode = item(640, 480, 60);
 /// The mode covers both monitors.
 const WIDE_ITEM: DisplayMode = item(5120, 1440, 60);
 
@@ -37,7 +38,6 @@ struct Game {
     system: FakeDisplay,
     display: DisplayControl,
     window: WindowModes<FakeDisplay>,
-    now: Instant,
 }
 
 impl Game {
@@ -55,7 +55,6 @@ impl Game {
             system,
             display,
             window,
-            now: Instant::now(),
         };
         game.wait(0);
         game
@@ -64,9 +63,14 @@ impl Game {
     /// Lets the time go on, as the host does between two frames.
     fn wait(&mut self, milliseconds: u64) {
         let time = Duration::from_millis(milliseconds);
-        self.now += time;
+        self.system.system().now += time;
         self.display.advance(time);
-        self.window.update(&mut self.display, self.now);
+        let clock = || self.system.system().now;
+        self.window.update(&mut self.display, clock);
+    }
+
+    fn now(&self) -> Instant {
+        self.system.system().now
     }
 
     fn apply(&mut self, patch: DisplayPatch) {
@@ -246,6 +250,25 @@ fn a_mode_that_the_driver_ignores_is_refused_after_a_second() {
     assert_eq!(game.system.last_shown(), Some(ShownWindow::Windowed));
 }
 
+/// The events with the new mode come only after the change.
+#[test]
+fn the_check_of_a_slow_change_starts_after_the_change() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.system.system().show_time = Duration::from_secs(2);
+    game.system.system().ignores_changes = true;
+    game.apply(to_mode(HD_ITEM));
+    game.wait(0);
+
+    game.system.system().use_mode(HD);
+    game.wait(1);
+
+    assert!(matches!(
+        game.display.change(),
+        DisplayChange::Waiting { .. }
+    ));
+    assert_eq!(game.window_mode(), WindowMode::Fullscreen);
+}
+
 /// The old mode can stop working too. Then the window must not try the two modes again and again.
 #[test]
 fn two_modes_that_the_driver_ignores_end_in_borderless() {
@@ -311,13 +334,48 @@ fn a_window_on_another_monitor_gives_the_modes_of_that_monitor() {
     assert_eq!(game.display.modes(), [HD_ITEM]);
 }
 
+/// winit keeps the mode of one monitor only, so the first one must get its mode back before.
+#[test]
+fn each_monitor_gets_its_mode_back_when_the_game_goes_to_another_one() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.system.system().modes.push(VGA);
+    game.keep(to_mode(HD_ITEM));
+    game.system.system().window_monitor = 1;
+    game.window.window_moved(&mut game.display);
+
+    game.keep(to_mode(VGA_ITEM));
+    assert_eq!(game.system.sizes(), [QHD.size(), VGA.size()]);
+
+    game.window.leave_exclusive_fullscreen();
+    assert_eq!(game.system.sizes(), [QHD.size(), HD.size()]);
+}
+
+/// The host cannot move the window yet, but the monitor of the window is a value of now.
+#[test]
+fn a_patch_with_the_monitor_of_the_window_changes_nothing() {
+    let mut game = Game::start(WindowMode::Windowed);
+    let mut to_monitor = |id: &str| {
+        let patch = DisplayPatch {
+            monitor: Some(id.to_owned()),
+            ..DisplayPatch::default()
+        };
+        game.display.apply(&patch, Confirm::default())
+    };
+
+    assert!(to_monitor("DP-2").is_err());
+    assert_eq!(to_monitor("DP-1"), Ok(()));
+
+    assert_eq!(game.display.change(), DisplayChange::None);
+}
+
 #[test]
 fn a_window_that_the_system_took_out_of_fullscreen_stays_a_window() {
     let mut game = Game::start(WindowMode::Windowed);
     game.keep(to_mode(HD_ITEM));
     game.system.system().shown.push(ShownWindow::Windowed);
 
-    game.window.follow_window(&mut game.display, game.now);
+    let now = game.now();
+    game.window.follow_window(&mut game.display, now);
     game.wait(0);
 
     assert_eq!(game.window_mode(), WindowMode::Windowed);
@@ -330,8 +388,8 @@ fn a_window_that_the_system_took_out_of_fullscreen_stays_a_window() {
 fn a_window_with_no_frames_needs_the_end_of_the_check_and_of_the_time() {
     let mut game = Game::start(WindowMode::Windowed);
     let next = |game: &Game| {
-        let next = game.window.next_update(&game.display, game.now)?;
-        Some(next.duration_since(game.now).as_millis())
+        let next = game.window.next_update(&game.display, game.now())?;
+        Some(next.duration_since(game.now()).as_millis())
     };
     assert_eq!(next(&game), None);
 

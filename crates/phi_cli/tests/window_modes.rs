@@ -77,6 +77,13 @@ impl Window {
         serde_json::from_slice(&answer.stdout).ok()
     }
 
+    /// The number of the last frame of the game. This question draws no frame.
+    fn frame(&self) -> Value {
+        let answer = self.screen.rpc(&self.project, &["state"]);
+        let state: Value = serde_json::from_slice(&answer.stdout).expect("the state of the game");
+        state["frame"].clone()
+    }
+
     fn modes(&self) -> Value {
         self.display().expect("the state of the display")["modes"].clone()
     }
@@ -229,8 +236,15 @@ fn the_old_mode_comes_back_after_the_time_while_the_window_is_hidden() {
     let mut cover = window.screen.command("xmessage");
     cover.args(["-geometry", "2560x1440+0+0", "A window that hides the game"]);
     let _cover = Running(cover.spawn().expect("xmessage starts"));
+    wait_until("the game draws no frames", || {
+        let frame = window.frame();
+        sleep(Duration::from_millis(500));
+        window.frame() == frame
+    });
+    let last_frame = window.frame();
 
     window.wait_for_screen_mode(DESKTOP);
+    assert_eq!(window.frame(), last_frame, "the window was not hidden");
     assert!(start.elapsed() > Duration::from_secs(10), "no wait");
     let state = window.display().expect("the state of the display");
     assert_eq!(state["reason"], "timeout", "{state}");

@@ -2,8 +2,9 @@ use winit::dpi::PhysicalSize;
 
 use super::monitor_now::MonitorNow;
 
-/// The area of all monitors together, from the origin of the X screen. The X server ends a
-/// program that sets a mode outside its screen, and winit does not give the size of the screen.
+/// The area of all monitors together, from the origin of the X screen. The X server gives an
+/// error for a mode outside its screen, and winit panics then. winit does not give the size of
+/// the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ScreenArea {
     right: i64,

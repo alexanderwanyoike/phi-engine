@@ -8,7 +8,8 @@ pub(crate) fn desktop_display(exclusive_fullscreen: bool) -> DisplaySupport {
     }
     DisplaySupport {
         window_modes,
-        // The window host has no list of modes or monitors, and does not set the window size.
+        // The host turns `modes` on when it has a list of modes. It cannot change the size or the
+        // monitor of the window.
         modes: false,
         sizes: false,
         monitors: false,
@@ -35,7 +36,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_refuses_a_monitor_while_the_host_has_no_list_of_monitors() {
+    fn a_window_refuses_a_monitor_because_the_host_cannot_move_it() {
         let mut control = DisplayControl::default();
         let monitor = Some(control.monitors()[0].id.clone());
         control.use_window_host(desktop_display(true));
