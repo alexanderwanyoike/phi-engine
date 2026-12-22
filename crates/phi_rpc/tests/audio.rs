@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use phi_asset::{AssetServer, MemoryReader};
+use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_audio::{AudioPlugin, AudioSettings};
 use phi_core::App;
 use phi_rpc::{ProjectFolder, RpcDispatcher, INVALID_PARAMS};
@@ -289,4 +289,17 @@ fn audio_play_gives_the_load_error_of_the_file() {
     assert_eq!(code, SERVER_ERROR);
     assert!(message.contains(MISSING), "{message}");
     assert_eq!(audio.call("audio.state", json!({}))["sounds"], json!([]));
+}
+
+#[test]
+fn audio_play_checks_the_bus_before_it_loads_the_file_or_takes_an_id() {
+    let mut audio = AudioRpc::new();
+    let (message, code) = audio.refuse("audio.play", json!({ "path": MISSING, "bus": "musik" }));
+    assert_eq!(code, INVALID_PARAMS);
+    assert!(message.contains("Did you mean music?"), "{message}");
+
+    audio.refuse("audio.play", json!({ "path": JUMP, "bus": "musik" }));
+    let server = audio.app.world.get_resource::<AssetServer>().unwrap();
+    assert_eq!(server.state(&AssetPath::new(JUMP).unwrap()), None);
+    assert_eq!(audio.play(json!({ "path": JUMP })), 1);
 }
