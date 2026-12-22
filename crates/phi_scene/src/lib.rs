@@ -250,8 +250,8 @@ pub use particles_file::ParticlesFile;
 pub use particles_state::ParticlesState;
 pub use passed_marker::{passed_markers, PassedMarker};
 pub use phi_asset::{ProjectPath, ProjectPathError};
-pub use phi_core::nearest_name;
 pub use phi_json::{parse as parse_json_file, JsonError as JsonFileError};
+pub use phi_names::nearest_name;
 pub use physics::validate_collider_shape_3d;
 pub use physics::{
     has_interpolated_body_3d, has_root_body_3d, Body, BodyImpulse3D, BodyImpulses3D, BodyKind,

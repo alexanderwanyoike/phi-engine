@@ -1,4 +1,4 @@
-use phi_core::known_names_hint;
+use phi_names::known_names_hint;
 use thiserror::Error;
 
 use crate::BusName;

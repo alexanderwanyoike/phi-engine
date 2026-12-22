@@ -4,7 +4,6 @@ mod app;
 mod entity;
 mod hash;
 mod math;
-mod nearest_name;
 mod world;
 
 pub use app::{App, Plugin, Stage};
@@ -14,7 +13,6 @@ pub use hash::{EntityHashMap, TypeIdMap};
 pub use math::{
     normalized_rotation, Color, Name, PauseReason, Tag, Time, Transform2D, Transform3D,
 };
-pub use nearest_name::{known_names_hint, nearest_name};
 pub use world::World;
 
 #[cfg(test)]
