@@ -1,8 +1,7 @@
 use phi_core::{App, Time, Vec2};
 use phi_input::{InputPhase, InputSnapshot, InputState};
 use phi_render::{
-    Confirm, DisplayControl, DisplaySettingsPatch, FrameStats, GraphicsPatch, GraphicsSettings,
-    RenderInfo, RenderPreference, RenderSettings,
+    FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo, RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
@@ -20,6 +19,7 @@ use crate::project_folder::ProjectFolder;
 use crate::{validate_rpc_params, RpcErrorObject};
 
 mod capture;
+mod display;
 mod render_textures;
 
 #[derive(Deserialize)]
@@ -425,14 +425,7 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
-            "render.set_display" => {
-                let patch: DisplaySettingsPatch = parse_settings_patch(params, "display")?;
-                let display = app.world.resource_or_default::<DisplayControl>();
-                display
-                    .apply(&patch.into(), Confirm::NotNeeded)
-                    .map_err(|error| error.to_string())?;
-                serde_json::to_value(display.current().settings).map_err(|e| e.to_string())
-            }
+            "render.set_display" => display::set_display(&mut app.world, params),
             "render.set_graphics" => {
                 let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
@@ -542,7 +535,6 @@ impl RpcDispatcher {
 #[cfg(test)]
 mod tests {
     use phi_core::App;
-    use phi_render::{DisplayChange, DisplayControl, DisplaySettings, FrameLimit, WindowMode};
     use serde_json::json;
 
     use super::RpcDispatcher;
@@ -934,86 +926,5 @@ mod tests {
             rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
             before
         );
-    }
-
-    #[test]
-    fn set_display_changes_the_display_settings_of_the_running_game() {
-        let mut app = App::new();
-        app.world.insert_resource(DisplayControl::default());
-
-        let result = dispatcher()
-            .dispatch(
-                &mut app,
-                "render.set_display",
-                json!({ "vsync": false, "frame_limit": 120 }),
-            )
-            .unwrap();
-
-        let settings = DisplaySettings {
-            vsync: false,
-            frame_limit: FrameLimit::try_from(120).unwrap(),
-            ..DisplaySettings::default()
-        };
-        let display = app.world.get_resource::<DisplayControl>().unwrap();
-        assert_eq!(display.current().settings, settings);
-        assert_eq!(result, serde_json::to_value(settings).unwrap());
-    }
-
-    #[test]
-    fn set_display_changes_the_window_mode() {
-        let mut app = App::new();
-
-        dispatcher()
-            .dispatch(
-                &mut app,
-                "render.set_display",
-                json!({ "window_mode": "borderless" }),
-            )
-            .unwrap();
-
-        let display = app.world.get_resource::<DisplayControl>().unwrap();
-        assert_eq!(
-            display.current().settings.window_mode,
-            WindowMode::Borderless
-        );
-        assert_eq!(display.change(), DisplayChange::Kept);
-    }
-
-    #[test]
-    fn set_display_refuses_a_window_mode_that_the_target_does_not_have() {
-        let mut app = App::new();
-        app.world
-            .resource_or_default::<DisplayControl>()
-            .remove_fullscreen();
-
-        let error = dispatcher()
-            .dispatch(
-                &mut app,
-                "render.set_display",
-                json!({ "window_mode": "fullscreen" }),
-            )
-            .unwrap_err();
-
-        assert!(error.contains("windowed, borderless"), "{error}");
-    }
-
-    #[test]
-    fn display_patch_rejects_null_fields_and_positional_parameters() {
-        let mut app = App::new();
-        let mut rpc = dispatcher();
-        for patch in [json!({"vsync": null}), json!([true, 0, "windowed"])] {
-            assert!(rpc.dispatch(&mut app, "render.set_display", patch).is_err());
-        }
-    }
-
-    #[test]
-    fn set_display_refuses_an_unknown_setting() {
-        let mut app = App::new();
-
-        let error = dispatcher()
-            .dispatch(&mut app, "render.set_display", json!({ "vsnyc": false }))
-            .unwrap_err();
-
-        assert!(error.contains("vsnyc"), "{error}");
     }
 }
