@@ -43,6 +43,13 @@ pub struct Storage {
     refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
 }
 
+impl Default for Storage {
+    /// A store in memory, so only a caller that asks for it uses the files of the player.
+    fn default() -> Self {
+        Self::with_saves(OpenedSaves::empty(MemorySaves))
+    }
+}
+
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
