@@ -17,67 +17,6 @@ declare global {
 
 test.use({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
 
-for (const gesture of ['mouse', 'key'] as const) {
-  test(`a ${gesture} press starts the browser audio and a lamp plays a sound`, async ({ page }) => {
-    const recording = await readLampwardenRecording();
-    await openTestPage(page, { hooks: true });
-    const before = await page.evaluate(async () => {
-      window.audioTestGame = await window.phi.steppedLampwarden();
-      return (await window.audioTestGame.state()).audio;
-    });
-    expect(before.hardware_available).toBe(false);
-    expect(before.total_played).toBe(0);
-
-    const canvas = page.locator('canvas');
-    if (gesture === 'mouse') {
-      await canvas.click({ position: { x: 1, y: 1 } });
-    } else {
-      await canvas.focus();
-      await page.keyboard.press('V');
-    }
-
-    await expect
-      .poll(() =>
-        page.evaluate(async () => (await window.audioTestGame.state()).audio.hardware_available),
-      )
-      .toBe(true);
-
-    const sound = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/game/assets/sounds/pickup.wav',
-    );
-    try {
-      await page.evaluate(
-        async (inputs) => {
-          const game = window.audioTestGame;
-          await inputs.reduce(async (previous, input) => {
-            await previous;
-            await game.stepFixed(input);
-          }, Promise.resolve());
-        },
-        recording.inputs.slice(0, 400),
-      );
-
-      const response = await sound;
-      expect(response.ok()).toBe(true);
-      expect(await response.finished()).toBeNull();
-      await expect
-        .poll(() =>
-          page.evaluate(async () => {
-            const game = window.audioTestGame;
-            await game.stepFixed({});
-            return (await game.state()).audio.total_played;
-          }),
-        )
-        .toBeGreaterThan(0);
-      const audio = await page.evaluate(async () => (await window.audioTestGame.state()).audio);
-      expect(audio.hardware_available).toBe(true);
-      expect(audio.last_sound).toBe('assets/sounds/pickup.wav');
-    } finally {
-      await page.evaluate(() => window.audioTestGame.stop());
-    }
-  });
-}
-
 const MUSIC = 'assets/music/cool-adventure.ogg';
 /**
  * The volume of the music track while the pause menu is open, and the volume of the music bus
@@ -139,6 +78,67 @@ const musicOf = (state: AudioState): { loop: AudioSoundState; bus: AudioBusState
   if (!bus) throw new Error(`no music bus in ${JSON.stringify(state.buses)}`);
   return { loop, bus };
 };
+
+for (const gesture of ['mouse', 'key'] as const) {
+  test(`a ${gesture} press starts the browser audio and a lamp plays a sound`, async ({ page }) => {
+    const recording = await readLampwardenRecording();
+    await openTestPage(page, { hooks: true });
+    const before = await page.evaluate(async () => {
+      window.audioTestGame = await window.phi.steppedLampwarden();
+      return (await window.audioTestGame.state()).audio;
+    });
+    expect(before.hardware_available).toBe(false);
+    expect(before.total_played).toBe(0);
+
+    const canvas = page.locator('canvas');
+    if (gesture === 'mouse') {
+      await canvas.click({ position: { x: 1, y: 1 } });
+    } else {
+      await canvas.focus();
+      await page.keyboard.press('V');
+    }
+
+    await expect
+      .poll(() =>
+        page.evaluate(async () => (await window.audioTestGame.state()).audio.hardware_available),
+      )
+      .toBe(true);
+
+    const sound = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/game/assets/sounds/pickup.wav',
+    );
+    try {
+      await page.evaluate(
+        async (inputs) => {
+          const game = window.audioTestGame;
+          await inputs.reduce(async (previous, input) => {
+            await previous;
+            await game.stepFixed(input);
+          }, Promise.resolve());
+        },
+        recording.inputs.slice(0, 400),
+      );
+
+      const response = await sound;
+      expect(response.ok()).toBe(true);
+      expect(await response.finished()).toBeNull();
+      await expect
+        .poll(() =>
+          page.evaluate(async () => {
+            const game = window.audioTestGame;
+            await game.stepFixed({});
+            return (await game.state()).audio.total_played;
+          }),
+        )
+        .toBeGreaterThan(0);
+      const audio = await page.evaluate(async () => (await window.audioTestGame.state()).audio);
+      expect(audio.hardware_available).toBe(true);
+      expect(audio.last_sound).toBe('assets/sounds/pickup.wav');
+    } finally {
+      await page.evaluate(() => window.audioTestGame.stop());
+    }
+  });
+}
 
 test('the pause menu of Lampwarden fades the music loop before the first press, and the loop starts at that volume', async ({
   page,
