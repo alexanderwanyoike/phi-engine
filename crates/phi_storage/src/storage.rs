@@ -20,6 +20,7 @@ use crate::save_folders::SaveFolders;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
+use crate::slot_state::SlotState;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
@@ -138,20 +139,57 @@ impl Storage {
         unseen
     }
 
+    /// The state of the last save, or of the load if this run saved nothing in the slot.
+    pub fn state(&self, id: &SlotId) -> SlotState {
+        if let Err(error) = self.folders.check(id) {
+            let reason = error.to_string();
+            return SlotState::Failed { reason };
+        }
+        let Some(slot) = self.slots.get(id) else {
+            return match self.back_end.load_missing() {
+                LoadedSave::Failed { reason } => SlotState::Failed {
+                    reason: page_reason::blocked(reason),
+                },
+                _ => SlotState::New,
+            };
+        };
+        match (&slot.main, &slot.write) {
+            (StoredCopy::Good(_), WriteState::Saving) => SlotState::Saving,
+            (StoredCopy::Good(_), WriteState::Saved) => SlotState::Saved,
+            (StoredCopy::Good(_), WriteState::Newer) => SlotState::Newer,
+            (StoredCopy::Good(_), WriteState::Failed { reason }) => SlotState::Failed {
+                reason: reason.clone(),
+            },
+            _ => self.load_state(id, slot, slot.load()),
+        }
+    }
+
+    /// The state that the slot would have if the game could not use its main copy.
+    pub fn backup_state(&self, id: &SlotId) -> SlotState {
+        self.slots.get(id).map_or(SlotState::New, |slot| {
+            self.load_state(id, slot, slot.load_backup())
+        })
+    }
+
+    fn load_state(&self, id: &SlotId, slot: &SaveSlot, load: LoadedSave<'_>) -> SlotState {
+        match load {
+            LoadedSave::New => SlotState::New,
+            LoadedSave::Good(_) => SlotState::Loaded,
+            LoadedSave::Recovered => SlotState::Recovered,
+            LoadedSave::Newer => SlotState::Newer,
+            LoadedSave::Failed { reason } => SlotState::Failed {
+                reason: self
+                    .back_end
+                    .unreadable(id.clone(), slot, reason)
+                    .to_string(),
+            },
+        }
+    }
+
     /// Why the slot takes no save, because it has data that this version of Phi cannot use now.
     pub fn refusal(&self, id: &SlotId) -> Option<StorageError> {
         let slot = self.slots.get(id)?;
-        self.refuse(id, slot, slot.load())
-    }
-
-    /// Why the slot would take no save if the game could not use its main copy.
-    pub fn backup_refusal(&self, id: &SlotId) -> Option<StorageError> {
-        let slot = self.slots.get(id)?;
-        self.refuse(id, slot, slot.load_backup())
-    }
-
-    fn refuse(&self, id: &SlotId, slot: &SaveSlot, load: LoadedSave<'_>) -> Option<StorageError> {
-        match load {
+        match slot.load() {
             LoadedSave::Newer => Some(StorageError::NewerEnvelope(id.clone())),
             LoadedSave::Failed { reason } => {
                 Some(self.back_end.unreadable(id.clone(), slot, reason))
