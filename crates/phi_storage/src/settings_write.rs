@@ -27,6 +27,8 @@ fn replace(folder: &SettingsFolder, job: &SettingsJob) -> Result<(), SettingsErr
     let old_file = keep_old_file(folder, job)?;
     new_file.put_in_place(&folder.file()).map_err(write_error)?;
     if let Some(copy) = old_file {
+        let path = copy.path().display();
+        tracing::warn!(%path, "The old settings file has a new name, because the game did not use it");
         copy.keep();
     }
     sync_folder(folder.path());

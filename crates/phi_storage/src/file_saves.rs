@@ -9,6 +9,7 @@ use crate::settings_folder::SettingsFolder;
 use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
+use crate::stored_settings::StoredSettings;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 use crate::writer::Writer;
@@ -24,6 +25,10 @@ impl FileSaves {
     pub(crate) fn open(game_folder: &Path, settings: SettingsFolder) -> OpenedSaves {
         let folder = SaveFolder::new(game_folder);
         let settings_at_start = settings.read();
+        if matches!(settings_at_start, StoredSettings::Absent) {
+            let path = settings.file();
+            tracing::info!(path = %path.display(), "The player has no settings file");
+        }
         let (slots, folders) = folder.read_slots();
         let writer = Writer::new(folder.clone(), settings, slots.keys().cloned().collect());
         OpenedSaves {

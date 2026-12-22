@@ -35,6 +35,10 @@ impl BadCopy {
         copied.map(|()| copy)
     }
 
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Keeps the copy, because the old file goes out of its place.
     pub(crate) fn keep(mut self) {
         self.is_kept = true;
