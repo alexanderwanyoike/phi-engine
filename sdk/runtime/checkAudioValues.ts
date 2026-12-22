@@ -73,7 +73,8 @@ export function checkFade(call: string, volume: unknown, options: unknown): numb
 export function checkStop(call: string, options: unknown): number {
   if (options === undefined) return 0;
   checkOptions(call, options, 'the fade time', 'fadeSeconds', 1);
-  const fadeSeconds = 'fadeSeconds' in options ? (options.fadeSeconds ?? 0) : 0;
+  const fadeSeconds = 'fadeSeconds' in options ? options.fadeSeconds : undefined;
+  if (fadeSeconds === undefined) return 0;
   checkSeconds(call, 'a fade time', fadeSeconds, 1);
   return fadeSeconds;
 }
