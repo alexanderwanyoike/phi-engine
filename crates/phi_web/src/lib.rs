@@ -42,8 +42,12 @@ mod start;
 mod test_asset;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 mod test_hooks;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+mod test_storage;
 
 #[cfg(target_arch = "wasm32")]
 pub use start::start;
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hooks::start_stepped;
+#[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
+pub use test_storage::TestStorage;

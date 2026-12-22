@@ -23,6 +23,7 @@
     "./particles": "./particles/index.ts",
     "./physics": "./physics/index.ts",
     "./render": "./render/index.ts",
+    "./save": "./save/index.ts",
     "./scene": "./scene/index.ts",
     "./ui": "./ui/index.ts"
   }

@@ -7,7 +7,15 @@ use std::path::Path;
 use phi_storage::{SaveData, SlotId, Storage, StorageTarget, StoredCopy};
 
 mod support;
-use support::{data, main_file, open, slot, GAME};
+use support::{data, slot, GAME};
+
+#[path = "support/main_file.rs"]
+mod main_file;
+use main_file::main_file;
+
+#[path = "support/user_folder.rs"]
+mod user_folder;
+use user_folder::open;
 
 /// The version and the JSON text of a slot, if its main copy is good.
 fn saved(storage: &Storage, id: &SlotId) -> Option<(u32, String)> {
@@ -73,7 +81,7 @@ fn data_that_phi_cannot_read_again_is_an_error_and_the_old_save_stays() {
     ] {
         let error = refusal(&main, data(2, json));
         assert!(
-            error.starts_with("cannot save saves/progress/main.json: "),
+            error.starts_with("cannot save saves/progress/main: "),
             "{error}"
         );
         assert!(error.contains(reason), "{error}");
@@ -93,7 +101,7 @@ fn a_slot_has_at_most_1_mebibyte_of_json() {
 
     assert_eq!(
         refusal(&main, of_size(1_048_577)),
-        "cannot save saves/progress/main.json: the data has 1048577 bytes, and a slot has at \
+        "cannot save saves/progress/main: the data has 1048577 bytes, and a slot has at \
          most 1048576"
     );
 }
@@ -144,7 +152,7 @@ fn a_save_does_not_replace_a_file_that_phi_cannot_use() {
     ] {
         assert_eq!(
             refusal_over(newer),
-            "cannot save saves/progress/main.json: a newer version of Phi wrote the file there. \
+            "cannot save saves/progress/main: a newer version of Phi wrote this save. \
              Delete the slot first",
             "{newer}"
         );
@@ -159,7 +167,7 @@ fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
     );
     assert_eq!(
         refusal_over(&large),
-        "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.json (file too \
+        "cannot save saves/progress/main: Phi cannot read saves/progress/main.json (file too \
          large). Start a newer version of the game. If it also cannot read the file, move the \
          file to a different folder, then start the game again"
     );
@@ -183,7 +191,7 @@ fn the_error_names_the_backup_if_the_backup_is_the_file_that_phi_cannot_read() {
 
         assert_eq!(
             error.to_string(),
-            "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.bak.json \
+            "cannot save saves/progress/main: Phi cannot read saves/progress/main.bak.json \
              (file too large). Start a newer version of the game. If it also cannot read the \
              file, move the file to a different folder, then start the game again"
         );
@@ -203,7 +211,7 @@ fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
 
     assert!(
         error.starts_with(
-            "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.json ("
+            "cannot save saves/progress/main: Phi cannot read saves/progress/main.json ("
         ),
         "{error}"
     );
@@ -221,7 +229,7 @@ fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
 fn a_save_with_a_lower_version_than_the_slot_is_an_error() {
     assert_eq!(
         refusal(&slot("progress", "main"), data(1, "{}")),
-        "cannot save saves/progress/main.json with version 1: the slot has data of version 2. \
+        "cannot save saves/progress/main with version 1: the slot has data of version 2. \
          Delete the slot first"
     );
 }
@@ -365,7 +373,7 @@ fn a_delete_that_fails_keeps_the_slot() {
     assert!(
         error
             .to_string()
-            .starts_with("cannot delete saves/progress/main.json: "),
+            .starts_with("cannot delete saves/progress/main: "),
         "{error}"
     );
     assert_eq!(storage.slots().count(), 1);

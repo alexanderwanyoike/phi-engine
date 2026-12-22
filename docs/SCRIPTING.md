@@ -733,6 +733,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
+| `phi-engine/save` | `SaveFile` and the types `SaveFileOptions`, `SaveFileService` and `SaveState` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
@@ -1294,6 +1295,106 @@ export function closePauseMenu(): void {
 - A bus name that is not in `[audio.buses]` is a TypeScript error. In a JavaScript game it gives an `Error` at the call, for example `Audio.bus needs a bus of [audio.buses] in phi.toml, such as music. It got musik. The buses are effects, music.`
 - Rust checks each command again, because the wire is a public format. A bad command does not stop the other commands of the step.
 
+## Save the data of the player
+
+`SaveFile` from `phi-engine/save` keeps data between two starts of a game, such as the progress of a level game or the best score. Define each save one time, in a module of its own:
+
+```ts
+// scripts/save/progressFile.ts
+import { SaveFile } from "phi-engine/save";
+
+export interface Progress {
+  highestLevel: number;
+  bestSeconds: number[];
+}
+
+export const ProgressFile = SaveFile.define<Progress>("progress", {
+  version: 1,
+  defaults: { highestLevel: 1, bestSeconds: [] },
+});
+```
+
+Then load and save the data in a component:
+
+```ts
+import { Component, type Entity } from "phi-engine/scene";
+import { ProgressFile } from "@/save/progressFile";
+
+export class LevelGoal extends Component {
+  level = 1;
+
+  override onTriggerEnter(other: Entity): void {
+    if (other.name !== "Player") return;
+    const progress = ProgressFile.load();
+    progress.highestLevel = Math.max(progress.highestLevel, this.level + 1);
+    ProgressFile.save(progress);
+  }
+}
+```
+
+A small game can let TypeScript find the type of the data from the defaults:
+
+```ts
+const ScoreFile = SaveFile.define("score", { version: 1, defaults: { best: 0 } });
+
+/** Saves only a new record, so the game does not write in each frame. */
+export function reportScore(score: number): void {
+  if (score > ScoreFile.load().best) ScoreFile.save({ best: score });
+}
+```
+
+| `SaveFile` member | Use |
+| :--- | :--- |
+| `load()` | Gives a new copy of the data, or of the defaults when the slot has no data. A change of the copy does not change the save. |
+| `save(value)` | Replaces the data of the slot. `load()` gives the new data at once, also in the same step. The game does not wait for the disk. |
+| `delete()` | Removes the data of the slot. |
+| `state` | Tells what happened to the data. See the table below. |
+| `slot(name)` | A different slot of the same save, such as the profile of a second player. The first slot is `main`. |
+| `slots` | The names of the slots that have data, in alphabetical order. |
+| `name`, `slotName` | The name of the save and of the slot. |
+
+Slots keep the data of more than one player:
+
+```ts
+const pip = ProgressFile.slot("pip");
+if (pip.state.state === "recovered") this.showNotice("Your save was damaged. A new one starts.");
+pip.save({ ...pip.load(), highestLevel: 2 });
+const names = ProgressFile.slots; // ["main", "pip"]
+```
+
+| `state.state` | The data of the slot |
+| :--- | :--- |
+| `new` | The slot has no data, so `load()` gives the defaults. |
+| `loaded` | The data comes from an earlier start of the game. |
+| `saving` | The game saved, and the write did not end yet. |
+| `saved` | The last save is on the disk, or in the storage of the page. |
+| `recovered` | The file is damaged and has no good backup, so `load()` gives the defaults. The next save keeps the damaged file with a `.bad` name. |
+| `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. |
+| `failed` | Phi could not read or write the save. `state.reason` tells why, for the log or a notice. |
+
+After a failed write, the new data stays in memory until the game closes, so the player can play on and the game can save again. If Phi could not read a save, then `load()` gives the defaults, and a save changes nothing. In both cases the log has the reason. A page with a blocked storage is different. It has no old data to protect, so a save stays in memory until the page closes. There, `delete()` changes nothing, and the log has the reason.
+
+### Rules for the data
+
+- The data is a plain object that JSON can keep, with numbers, texts, booleans, `null`, arrays and plain objects. A value such as `NaN`, `undefined`, a function, a `Date`, a `Map` or a `Vector2` is an error at the call of `save()`, for example `SaveFile 'progress' slot 'main' cannot save level. NaN is not JSON.`
+- Half of an emoji in a text is also an error, because JSON cannot keep it. Cut a name with `Array.from(name).slice(0, 8).join("")`, not with `name.slice(0, 8)`.
+- The data of one slot has at most 100 levels and 1 MiB (1048576 bytes) of JSON.
+- The names of a save and of a slot have 1 to 64 letters, digits, `-` and `_`. Two names cannot differ only in upper and lower case, because Windows and macOS would use one file for them.
+- `version` is the version of the form of the data, from 1. Data of a higher version gives the state `newer`. Phi does not check the fields of the data. Data of a lower version loads as it is.
+- `load()`, `save()`, `delete()`, `state` and `slots` work only in a game step, which is a hook or a callback that Phi calls. At the top of a module, after an `await`, in a timer and in an event of the page such as `pagehide`, they give the error `Use SaveFile during a game step, such as in onStart().` `SaveFile.define()` and `slot()` work at each time.
+- Save when the data changes. `Game.quit()` and the close button do not call `onDestroy()`, so do not save there.
+- If a step fails, Phi keeps the saves and the deletes that the scripts made in it before the error. This is also true for the script error that stops a game in a page.
+
+### Where the data is
+
+| Run | Data |
+| :--- | :--- |
+| `phi run` with a window, also with `--rpc` | The folder of the user, as `phi/games/<name of the game>/saves/<save>/<slot>.json`. This folder is in `~/.local/share` or `$XDG_DATA_HOME` on Linux, `%APPDATA%` on Windows and `~/Library/Application Support` on macOS. |
+| A web build | `localStorage` of the page. |
+| `phi run --screenshot`, `phi run --mcp` and tests | Memory. The run reads and changes no file of the player. |
+
+A save stays after a script reload, a scene change and a close of the game, also when the game saves and calls `Game.quit()` in the same frame. [ARCHITECTURE.md](ARCHITECTURE.md#files-of-the-player-phi_storage) describes the form of the files and the safe write.
+
 ## Interface Elements
 
 `phi-engine/ui` makes HUDs and menus from elements. A `Layer` is the root of a tree. `Row` and `Column` hold other elements. The controls `Button`, `Toggle`, `Slider` and `Choice` hold their label. `Text`, `Bar`, `Icon`, `Image` and `Spacer` are the leaves.
@@ -1525,7 +1626,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 3. Rust sends `dead_ids`: the IDs of the entities that left the world without a script despawn, such as those that another tool removed, and of the spawns that it refused for a reason other than physics. It sends them, sorted, until a step succeeds. The scripts keep the set of IDs that Rust has, and destroy only the entities in `removed_ids`, in their despawn order, and then in `dead_ids`, in creation order. If Rust cannot guarantee that the script tree is current, it confirms the destruction order in the next phase.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. If only transforms changed, the command includes only the changed 2D or 3D transforms. Other changes and incomplete comparisons require a full entity update. It compares only some entities. A change of a transform marks its entity. When `get()` gives a script the engine data of an entity, the runtime compares that entity in each phase from then on. A new entity is compared once. The other entities cost nothing, so a level with many static entities stays fast. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
+6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. The saves and deletes of `SaveFile` do not wait for the next step, because a page has none after a script error. Rust gets them with `__phiTakeSaves` directly after the step that failed. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
 7. In protocol 35, `world_links` changes which entities use a world pose. On the first read in a phase, `__phiWorldTransform(id)` gives both transforms. A second read uses the same values. Roots still show their current local edits. A removed child keeps its last phase pose for `onDestroy`. This includes a pose from an update that threw an error. The pose also survives a deferred despawn or a failed scene change step. A surviving child shows the pose at the start of the phase until the runtime clears the old link.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts. It then applies `entity_updates` (see "Changes from Other Tools").
 

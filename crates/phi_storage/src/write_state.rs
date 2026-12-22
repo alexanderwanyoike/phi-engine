@@ -15,6 +15,7 @@ pub enum WriteState {
     },
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl WriteState {
     pub(crate) fn writer_stopped() -> Self {
         Self::Failed {

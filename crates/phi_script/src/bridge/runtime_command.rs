@@ -1,6 +1,7 @@
 use crate::wire_audio::{PlaySoundCommand, SetBusCommand, StopBusCommand};
 use crate::wire_prefab::SpawnPrefabCommand;
 use crate::wire_render_data::WireRenderData;
+use crate::wire_saves::{DeleteSaveCommand, WriteSaveCommand};
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use phi_core::{Vec2, Vec3};
@@ -135,6 +136,8 @@ pub enum RuntimeCommand {
     SetTextScale {
         scale: f32,
     },
+    WriteSave(WriteSaveCommand),
+    DeleteSave(DeleteSaveCommand),
     Quit,
     ChangeScene {
         path: String,

@@ -3,7 +3,11 @@ use std::io::ErrorKind;
 
 use crate::save_name::SaveName;
 use crate::slot_id::SlotId;
-use crate::storage_error::StorageError;
+use crate::storage_error::{unlisted, StorageError};
+use crate::unseen_saves::UnseenSaves;
+
+/// The folder of all saves, inside the folder of the game.
+const ALL_SAVES: &str = "saves";
 
 /// The folders of the saves, also the ones with no slot. A folder that Phi could not list at
 /// the start of the game can have good saves that the store does not know.
@@ -28,8 +32,8 @@ impl SaveFolders {
             return Ok(());
         };
         let folder = match self.all_saves {
-            Some(_) => "saves".to_owned(),
-            None => format!("saves/{}", id.file),
+            Some(_) => ALL_SAVES.to_owned(),
+            None => save_folder(&id.file),
         };
         Err(StorageError::Unlisted {
             id: id.clone(),
@@ -37,4 +41,25 @@ impl SaveFolders {
             reason,
         })
     }
+
+    pub(crate) fn unseen(&self) -> Vec<UnseenSaves> {
+        let unseen = |file, folder: &str, reason| UnseenSaves {
+            file,
+            reason: unlisted(folder, reason),
+            takes_saves: false,
+        };
+        if let Some(reason) = self.all_saves {
+            return vec![unseen(None, ALL_SAVES, reason)];
+        }
+        let saves = self.saves.iter();
+        saves
+            .filter_map(|(file, reason)| {
+                reason.map(|reason| unseen(Some(file.clone()), &save_folder(file), reason))
+            })
+            .collect()
+    }
+}
+
+fn save_folder(file: &SaveName) -> String {
+    format!("{ALL_SAVES}/{file}")
 }

@@ -17,6 +17,7 @@
     "../sdk/math/index.ts",
     "../sdk/physics/index.ts",
     "../sdk/render/index.ts",
+    "../sdk/save/index.ts",
     "../sdk/scene/index.ts",
     "../sdk/ui/index.ts"
   ],

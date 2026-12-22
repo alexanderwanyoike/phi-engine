@@ -64,6 +64,7 @@ fn step(
         views: crate::wire_main_views::WireMainViews::from_world(&phi_core::World::new()).unwrap(),
         sound_paths: None,
         audio: None,
+        saves: None,
         new_entities: entities,
         image_sizes: Default::default(),
         prefabs: None,

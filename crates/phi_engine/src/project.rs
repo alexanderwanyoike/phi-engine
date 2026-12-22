@@ -668,19 +668,21 @@ fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl LoadedProject {
-    /// Builds the app of a game window, with the settings file of the player.
+    /// Builds the app of a game window, with the settings file and the saves of the player.
     pub(crate) fn build_window_app(
         &self,
         level: Option<phi_render::RenderPreference>,
     ) -> Result<App, ProjectError> {
         let mut app = self.build_app(false)?;
-        crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
+        let name = &self.manifest.project.name;
+        crate::player_settings::apply_player_settings(&mut app.world, name)?;
+        crate::player_saves::open_player_saves(&mut app.world, name);
         override_render_level(&mut app, level);
         Ok(app)
     }
 
-    /// Builds the app of a run with no window. It does not look for the settings file of the
-    /// player, so a test or an agent gets the same game on each computer.
+    /// Builds the app of a run with no window. It does not look for the settings and the
+    /// saves of the player, so a test or an agent gets the same game on each computer.
     pub(crate) fn build_headless_app(
         &self,
         level: Option<phi_render::RenderPreference>,

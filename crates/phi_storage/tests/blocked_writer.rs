@@ -11,7 +11,15 @@ use std::process::Command;
 use phi_storage::{SlotId, Storage, WriteState};
 
 mod support;
-use support::{data, main_file, open, slot, GAME};
+use support::{data, slot, GAME};
+
+#[path = "support/main_file.rs"]
+mod main_file;
+use main_file::main_file;
+
+#[path = "support/user_folder.rs"]
+mod user_folder;
+use user_folder::open;
 
 fn main_slot() -> SlotId {
     slot("progress", "main")

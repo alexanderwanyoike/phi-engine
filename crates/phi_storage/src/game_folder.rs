@@ -13,7 +13,7 @@ pub fn game_folder(user_folder: &Path, game: &str) -> PathBuf {
 /// The name of the game as one folder name. Each character other than a letter, a digit, a
 /// space, `-` and `_` becomes `_`, so that the name is a correct folder name on Windows, macOS
 /// and Linux, and cannot point to a different folder. The name of a Windows device gets a `_`.
-fn folder_name(game_name: &str) -> String {
+pub(crate) fn folder_name(game_name: &str) -> String {
     let name: String = game_name
         .trim()
         .chars()

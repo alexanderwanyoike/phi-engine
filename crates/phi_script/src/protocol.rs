@@ -4,13 +4,16 @@ use crate::ScriptError;
 /// The global step function of the runtime.
 pub(crate) const STEP_GLOBAL: &str = "__phiStep";
 
+/// The global function of the runtime that gives the saves and deletes of a step that failed.
+pub(crate) const TAKE_SAVES_GLOBAL: &str = "__phiTakeSaves";
+
 /// The global that the runtime sets to its script protocol version when its bundle loads.
 pub(crate) const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
 
 /// The version of the step data and the commands between Rust and the runtime in the
 /// `phi-engine` package. Change it together with `PROTOCOL_VERSION` in
 /// `sdk/runtime/protocol.ts` when one side can no longer read the data of the other side.
-pub(crate) const SCRIPT_PROTOCOL_VERSION: u32 = 41;
+pub(crate) const SCRIPT_PROTOCOL_VERSION: u32 = 42;
 
 /// Tells the developer which versions do not agree and how to make them agree. `found` is
 /// `None` for a package that is older than the protocol version.

@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { expect, test } from './fixtures';
 
 /** The names of the test hooks in the bindings and the exports of the engine. */
-const HOOKS = ['startStepped', 'gamehandle_stepFixed', 'gamehandle_state', 'gamehandle_capture'];
+const HOOKS = [
+  'startStepped',
+  'gamehandle_stepFixed',
+  'gamehandle_state',
+  'gamehandle_capture',
+  'TestStorage',
+];
 
 /** The hooks that the engine file and its bindings in the folder name. */
 const hooksIn = async (folder: string): Promise<string[]> => {

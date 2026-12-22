@@ -3,7 +3,6 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use crate::envelope::{is_newer_form, read_envelope};
 use crate::folder_sync::sync_folder;
 use crate::game_folder::game_folder;
 use crate::locked_file_retry::LockedFileRetry;
@@ -74,6 +73,7 @@ impl SaveFolder {
             main: read_copy(&self.main_file(id)),
             backup: read_copy(&self.backup_file(id)),
             write: WriteState::Idle,
+            ..SaveSlot::default()
         }
     }
 
@@ -111,14 +111,9 @@ impl SaveFolder {
         self.of_slot(id).join(format!("{}.bak.json", id.slot))
     }
 
-    /// The names for the damaged copies are `main.bad.json`, `main.bad-2.json` and so on.
     pub(crate) fn bad_file(&self, id: &SlotId, number: u32) -> PathBuf {
-        let suffix = match number {
-            1 => String::new(),
-            _ => format!("-{number}"),
-        };
         self.of_slot(id)
-            .join(format!("{}.bad{suffix}.json", id.slot))
+            .join(format!("{}.json", id.damaged_name(number)))
     }
 }
 
@@ -129,40 +124,24 @@ fn slot_name(file: &str) -> Option<SaveName> {
     name.strip_suffix(".bak").unwrap_or(name).parse().ok()
 }
 
-/// The largest file that Phi reads. A person can add some spaces to the file.
-const MAX_FILE_BYTES: usize = SaveData::MAX_BYTES + 4096;
-
 fn read_copy(path: &Path) -> StoredCopy {
-    let text = match read_text(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return StoredCopy::Absent,
+    match read_text(path) {
+        Ok(text) => StoredCopy::from_text(&text, path.display()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => StoredCopy::Absent,
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "Cannot read the save file");
             let reason = error.kind();
-            return StoredCopy::Unreadable { reason };
-        }
-    };
-    if is_newer_form(&text) {
-        tracing::warn!(path = %path.display(), "A newer version of Phi wrote the save file");
-        return StoredCopy::NewerEnvelope;
-    }
-    match read_envelope(&text) {
-        Ok(save) => StoredCopy::Good(save),
-        Err(error) => {
-            tracing::warn!(path = %path.display(), %error, "The save file is damaged");
-            StoredCopy::Damaged
+            StoredCopy::Unreadable { reason }
         }
     }
 }
 
+/// The text of the file. A file that is too large gives only its first part, which is still too
+/// large. This also holds for a file that grows during the read.
 fn read_text(path: &Path) -> io::Result<Vec<u8>> {
     let mut text = Vec::new();
-    // The limit also holds for a file that grows during the read.
-    let limit = MAX_FILE_BYTES as u64 + 1;
+    let limit = SaveData::MAX_FILE_BYTES as u64 + 1;
     File::open(path)?.take(limit).read_to_end(&mut text)?;
-    if text.len() > MAX_FILE_BYTES {
-        return Err(io::ErrorKind::FileTooLarge.into());
-    }
     Ok(text)
 }
 
