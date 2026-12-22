@@ -2749,6 +2749,7 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_names",
+ "phi_test_log",
  "serde",
  "thiserror 2.0.21",
  "toml 0.8.23",
