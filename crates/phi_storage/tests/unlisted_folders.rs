@@ -139,3 +139,20 @@ fn a_link_to_a_folder_that_is_not_there_is_not_an_empty_save() {
         [expected; 2]
     );
 }
+
+#[test]
+fn a_file_in_the_place_of_a_save_folder_stays() {
+    let game = Game::new();
+    let file = game.path("notes");
+    fs::write(&file, "a file of the player").unwrap();
+    let mut storage = game.open();
+
+    let expected = "cannot change saves/notes/main.json: Phi cannot list the folder saves/notes \
+                    (not a directory). Move the file with this name to a different folder, then \
+                    start the game again";
+    assert_eq!(
+        refusals(&mut storage, &slot("notes", "main")),
+        [expected; 2]
+    );
+    assert_eq!(fs::read_to_string(file).unwrap(), "a file of the player");
+}
