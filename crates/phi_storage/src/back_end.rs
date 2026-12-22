@@ -37,7 +37,7 @@ impl BackEnd {
         }
     }
 
-    pub(crate) fn write(&self, id: &SlotId, text: &str) -> io::Result<()> {
+    pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
         match self {
             Self::Memory => Ok(()),
             #[cfg(not(target_arch = "wasm32"))]

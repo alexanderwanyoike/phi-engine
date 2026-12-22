@@ -45,8 +45,8 @@ impl Storage {
         if let Err(source) = read_envelope(text.as_bytes()) {
             return Err(StorageError::Json { id, source });
         }
-        if let Err(source) = self.back_end.write(&id, &text) {
-            return Err(StorageError::Write { id, source });
+        if let Err(reason) = self.back_end.write(&id, &text) {
+            return Err(StorageError::Write { id, reason });
         }
         let main = StoredCopy::Good(data);
         self.slots.insert(id, SaveSlot { main });

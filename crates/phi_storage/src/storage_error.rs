@@ -1,4 +1,4 @@
-use std::io;
+use std::io::ErrorKind;
 use std::num::NonZeroU32;
 
 use phi_json::JsonError;
@@ -40,6 +40,7 @@ pub enum StorageError {
     NewerEnvelope(SlotId),
     #[error("cannot save {id}: Phi cannot read the file there ({reason}). Delete the slot first")]
     Unreadable { id: SlotId, reason: String },
-    #[error("cannot write {id}: {source}")]
-    Write { id: SlotId, source: io::Error },
+    /// The log has the full error with the path, which can have the name of the user.
+    #[error("cannot write {id}: {reason}")]
+    Write { id: SlotId, reason: ErrorKind },
 }

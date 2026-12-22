@@ -45,22 +45,24 @@ impl SaveFolder {
         slots
     }
 
-    /// Writes a new file and puts it in the place of the old one, so that a write that stops
-    /// leaves the old file.
-    pub(crate) fn write(&self, id: &SlotId, text: &str) -> io::Result<()> {
+    pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
         let folder = self.path.join(id.file.as_str());
-        std::fs::create_dir_all(&folder)?;
-        let mut file = NamedTempFile::new_in(&folder)?;
-        file.write_all(text.as_bytes())?;
-        file.persist(self.main_file(id))?;
-        Ok(())
+        let path = folder.join(format!("{}.json", id.slot));
+        replace_file(&folder, &path, text).map_err(|error| {
+            tracing::error!(path = %path.display(), %error, "Cannot write the save file");
+            error.kind()
+        })
     }
+}
 
-    fn main_file(&self, id: &SlotId) -> PathBuf {
-        self.path
-            .join(id.file.as_str())
-            .join(format!("{}.json", id.slot))
-    }
+/// Writes a new file and puts it in the place of the old one, so that a write that stops
+/// leaves the old file.
+fn replace_file(folder: &Path, path: &Path, text: &str) -> io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let mut file = NamedTempFile::new_in(folder)?;
+    file.write_all(text.as_bytes())?;
+    file.persist(path)?;
+    Ok(())
 }
 
 /// The largest file that Phi reads. A person can add some spaces to the file.
