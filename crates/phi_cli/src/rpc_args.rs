@@ -6,7 +6,8 @@ use serde_json::json;
 
 use crate::flags::{Flags, Word};
 use crate::{
-    animation_rpc, capture_rpc, display_rpc, particle_rpc, rpc_request_error::RpcRequestError,
+    animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc,
+    rpc_request_error::RpcRequestError,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
@@ -89,6 +90,22 @@ fn rpc_flags(cmd: &str) -> Flags {
         "particles-emitter" => Flags {
             values: &["--set"],
             switches: &["--reset"],
+        },
+        "audio-play" => Flags {
+            values: &["--bus", "--volume", "--fade-in"],
+            switches: &["--loop"],
+        },
+        "audio-stop" | "audio-stop-bus" => Flags {
+            values: &["--fade"],
+            switches: &[],
+        },
+        "audio-sound-volume" => Flags {
+            values: &["--seconds"],
+            switches: &[],
+        },
+        "audio-bus" => Flags {
+            values: &["--volume", "--seconds"],
+            switches: &["--mute", "--unmute"],
         },
         _ => Flags::NONE,
     }
@@ -202,6 +219,13 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "particles-burst",
     "particles-state",
     "effects",
+    "audio-state",
+    "audio-play",
+    "audio-stop",
+    "audio-sound-volume",
+    "audio-volume",
+    "audio-bus",
+    "audio-stop-bus",
     "fonts",
     "capture",
     "mcp-bridge",
@@ -217,6 +241,8 @@ pub(crate) fn rpc_command(
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
+        "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
+        | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
         "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
         | "confirm-display" | "revert-display" => display_rpc::request(command, args),
         "capture" => capture_rpc::request(args),

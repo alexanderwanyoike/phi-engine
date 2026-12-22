@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use phi_core::App;
-use phi_engine::storage::{Storage, StorageTarget};
+use phi_engine::storage::{LoadedSave, Storage, StorageTarget};
 use phi_engine::LoadedProject;
 use phi_script::ScriptRuntime;
 use serde_json::{json, Value};
@@ -183,18 +183,40 @@ fn a_game_cannot_save_over_a_save_from_a_newer_version() {
     );
 }
 
+/// The entities of a failed step reach Rust in a later step. Without its saves, a coin could be
+/// gone with no progress. A page has no later step, so the saves must not wait for one.
 #[test]
-fn a_save_that_rust_drops_with_a_failed_step_is_not_in_the_next_load() {
-    let mut app = start("FailedStep");
-    app.tick(DT);
-    app.tick(DT);
+fn a_step_that_fails_keeps_its_saves_and_deletes() {
+    for (in_rust, text) in [
+        (false, "This step fails."),
+        (true, "invalid runtime command payload"),
+    ] {
+        let mut app = build("FailedStep", &json!({ "inRust": in_rust }));
+        app.tick(DT);
+        assert_eq!(script_error(&app), None);
+        app.tick(DT);
 
-    let error = script_error(&app).expect("the step of the save fails");
-    assert!(error.contains("This step fails"), "{error}");
-    assert_eq!(
-        report(&app, "after a dropped save"),
-        json!({ "level": 2, "times": [] })
-    );
+        let error = script_error(&app).expect("the second step fails");
+        assert!(error.contains(text), "{error}");
+        assert_eq!(stored_data(&app), [r#"{"level":3,"times":[]}"#]);
+        app.tick(DT);
+        assert_eq!(
+            report(&app, "after a failed step"),
+            json!({ "data": { "level": 3, "times": [] }, "slots": ["main"] })
+        );
+    }
+}
+
+/// The JSON text of each slot in the store.
+fn stored_data(app: &App) -> Vec<String> {
+    let storage = app.world.get_resource::<Storage>().unwrap();
+    let slots = storage.slots().map(|(id, _)| storage.load(id).unwrap());
+    slots
+        .map(|save| match save {
+            LoadedSave::Good(save) => save.data.get().to_owned(),
+            other => panic!("{other:?}"),
+        })
+        .collect()
 }
 
 #[test]
@@ -207,6 +229,21 @@ fn save_file_calls_before_the_first_step_give_an_error_and_save_nothing() {
         json!([error, error, error, error, error])
     );
     assert_eq!(report(&app, "level"), json!(1));
+}
+
+/// An `await` and a timer run a script between two steps, where Rust gets no commands from it.
+#[test]
+fn save_file_calls_between_two_steps_give_an_error_and_save_nothing() {
+    let mut app = start("SaveBetweenSteps");
+    app.tick(DT);
+    app.tick(DT);
+    assert_eq!(script_error(&app), None);
+
+    let error = "Error: Use SaveFile during a game step, such as in onStart().";
+    assert_eq!(
+        report(&app, "between"),
+        json!({ "errors": [error, error, error, error, error], "level": 1 })
+    );
 }
 
 #[test]
@@ -282,6 +319,24 @@ fn bad_names_and_versions_give_an_error_at_the_call() {
 }
 
 #[test]
+fn bad_options_give_an_error_at_the_call() {
+    let app = start("SaveMessages");
+
+    let define = "TypeError: SaveFile.define";
+    let example = "{ version: 1, defaults: { level: 1 } }";
+    assert_eq!(
+        report(&app, "options"),
+        json!([
+            format!("{define} needs options, such as {example}. It got undefined."),
+            format!("{define} does not know the option 'default'. Did you mean 'defaults'?"),
+            format!("{define} does not know the option 'slots'. Use an option such as {example}."),
+            "TypeError: SaveFile 'one' cannot have the default undefined. It needs an object, \
+             such as { level: 1 }.",
+        ])
+    );
+}
+
+#[test]
 fn a_value_that_json_cannot_keep_gives_an_error_at_the_save() {
     let app = start("SaveMessages");
 
@@ -346,6 +401,26 @@ fn data_that_is_too_deep_or_too_large_gives_an_error_at_the_save() {
         sizes[4],
         json!(format!("{start} 1200011 bytes of JSON. {limit}"))
     );
+}
+
+/// A delete leaves the folder of the save, and Windows and macOS would use it for both names.
+#[test]
+fn a_save_name_that_differs_from_an_empty_save_folder_only_in_case_is_an_error() {
+    let user_folder = tempfile::tempdir().unwrap();
+    let saves = user_folder.path().join("phi/games").join(GAME);
+    std::fs::create_dir_all(saves.join("saves/Progress")).unwrap();
+    let mut app = build("SaveLevel", &json!({ "level": 4 }));
+    let target = StorageTarget::Folders {
+        data: user_folder.path().to_owned(),
+    };
+    app.insert_resource(Storage::open(target, GAME));
+
+    app.tick(DT);
+
+    let error = script_error(&app).expect("the save has the name of a different save");
+    let text = "component step error: Error: The save name 'progress' differs from 'Progress' \
+                only in upper and lower case. Use 'Progress' or a different name.";
+    assert!(error.contains(text), "{error}");
 }
 
 /// A script that adds 1 to the level of its save when it starts. The text of its report makes

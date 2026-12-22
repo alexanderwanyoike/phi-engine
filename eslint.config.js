@@ -95,7 +95,10 @@ export default [
       // The Rust host reads these global names of the runtime.
       'no-underscore-dangle': [
         underscoreLevel,
-        { ...underscoreOptions, allow: ['__phiProtocolVersion', '__phiStep', '__phiPhysics'] },
+        {
+          ...underscoreOptions,
+          allow: ['__phiProtocolVersion', '__phiStep', '__phiTakeSaves', '__phiPhysics'],
+        },
       ],
       // Named exports keep one name for each class in each import. The scenes and
       // registerComponents() find a component by that class name.

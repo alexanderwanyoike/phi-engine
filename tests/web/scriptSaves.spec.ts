@@ -14,8 +14,8 @@ interface Report {
   slots: string[];
 }
 
-/** A game that saves the level in its first frame, or saves nothing if the level is 0. */
-const gameFiles = (level: number): GameFiles => ({
+/** A game with one entity that has the script `component`. */
+const gameFiles = (component: string, props: object): GameFiles => ({
   manifest: '[project]\nname = "Script saves"\n',
   prefabs: {},
   assets: [],
@@ -26,26 +26,32 @@ const gameFiles = (level: number): GameFiles => ({
         {
           name: 'Saves',
           transform2d: { position: [0, 0], rotation: 0, scale: [1, 1], z: 0 },
-          scripts: [{ component: 'WatchState', props: { level } }],
+          scripts: [{ component, props }],
         },
       ],
     }),
   },
 });
 
-/** Loads the page, runs two frames of the game, and gives the report of its script. */
+/**
+ * Loads the page and runs two frames of a game. It saves the level in its first frame, or saves
+ * nothing if the level is 0. Gives the report of its script.
+ */
 async function playTwoFrames(page: Page, level: number): Promise<Report> {
   await openTestPage(page, { hooks: true });
-  const names = await page.evaluate(async (files) => {
-    const game = await window.phi.startStepped(window.phi.canvas, files, {
-      onError: (error) => {
-        throw error;
-      },
-    });
-    await game.stepFixed({});
-    await game.stepFixed({});
-    return Object.keys((await game.state()).positions);
-  }, gameFiles(level));
+  const names = await page.evaluate(
+    async (files) => {
+      const game = await window.phi.startStepped(window.phi.canvas, files, {
+        onError: (error) => {
+          throw error;
+        },
+      });
+      await game.stepFixed({});
+      await game.stepFixed({});
+      return Object.keys((await game.state()).positions);
+    },
+    gameFiles('WatchState', { level }),
+  );
   const label = 'states 2 ';
   const report = names.find((name) => name.startsWith(label));
   if (report === undefined) throw new Error(`The script reported nothing: ${names.join()}`);
@@ -94,4 +100,34 @@ test('a script saves and loads in a page where the browser blocks the storage', 
     expect(reason).toContain('the browser blocks the storage of this page');
   }
   expect(report.data.level).toBe(4);
+});
+
+test('a script error stops the game in a page, and the saves of that step stay', async ({
+  page,
+}) => {
+  await openTestPage(page, { hooks: true });
+  const errors = await page.evaluate(
+    async (files) => {
+      const texts: string[] = [];
+      const game = await window.phi.startStepped(window.phi.canvas, files, {
+        onError: (error) => {
+          texts.push(String(error));
+        },
+      });
+      await game.stepFixed({});
+      try {
+        await game.stepFixed({});
+      } catch (error) {
+        texts.push(String(error));
+      }
+      return texts;
+    },
+    gameFiles('FailedStep', {}),
+  );
+  expect(errors.join()).toContain('This step fails.');
+
+  const next = await playTwoFrames(page, 0);
+
+  expect(next.states[0]).toEqual({ state: 'loaded' });
+  expect(next.data.level).toBe(3);
 });

@@ -2999,6 +2999,7 @@ dependencies = [
  "libc",
  "phi_animation",
  "phi_asset",
+ "phi_audio",
  "phi_core",
  "phi_input",
  "phi_json",
@@ -3081,6 +3082,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+ "tracing-subscriber",
  "wasm-bindgen",
  "web-sys",
 ]

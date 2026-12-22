@@ -29,6 +29,8 @@ export interface UnseenSavesWire {
 }
 
 export interface SavesWire {
+  /** The saves that have a folder, also with no slot. */
+  files: string[];
   /** All slots. */
   slots: SlotIdWire[];
   /** The slots that changed. The first step has all slots. */

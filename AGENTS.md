@@ -6,7 +6,7 @@ Welcome! If you are an AI agent working on **Phi Engine**, read this file and [C
 
 1. **Zero Hacks or Workarounds**: Never patch around root causes with regex hacks, brittle sleep loops, swallowed errors, or ad-hoc glue. Always fix design issues properly at the right architectural layer.
 2. **Minimal Non-Plugin Kernel, Maximum Plugins**: `phi_core` is the tiny non-plugin kernel (ECS, resources, events, schedules, math, `Plugin` trait). Never bloat `phi_core` with rendering, audio, networking, or scripting dependencies — every subsystem belongs in its own crate as a plugin.
-3. **RPC-First Wire Protocol, Thin MCP Adapter, One Command Bus**: RPC, MCP and the CLI change scenes through `phi_scene::SceneCommand`. A later visual editor must use the same commands. The engine speaks clean JSON-RPC 2.0 over an opt-in, authenticated local TCP port (`phi_rpc`, ADR 0003), while `phi_mcp` and `phi_cli` are thin adapters on top. The scene loader does not use `SceneCommand` for each change, and the script bridge spawns and removes its entities directly (see `docs/ARCHITECTURE.md`).
+3. **RPC-First Wire Protocol, Thin MCP Adapter, One Command Bus**: RPC, MCP and the CLI change scenes through `phi_scene::SceneCommand` and audio through `phi_audio::AudioCommand`. A later visual editor must use the same commands. The engine speaks clean JSON-RPC 2.0 over an opt-in, authenticated local TCP port (`phi_rpc`, ADR 0003), while `phi_mcp` and `phi_cli` are thin adapters on top. The scene loader does not use `SceneCommand` for each change, and the script bridge spawns and removes its entities directly (see `docs/ARCHITECTURE.md`).
 4. **Headless-First Testability**: Every subsystem (renderer, audio, input, scripting, netcode) must work headlessly without requiring an active display server (`DISPLAY` / `WAYLAND_DISPLAY`) or audio hardware. On Linux, `wgpu` renders headlessly via Vulkan/lavapipe so agents can visually inspect frames via `render.capture`.
 5. **Cross-Platform Including WASM**: Avoid desktop-only assumptions in shared engine crates. Gate OS-specific backends (`rquickjs`, UDP sockets, filesystem watchers) behind `#[cfg(not(target_arch = "wasm32"))]`. Use a trait only when one build needs more than one implementation.
 6. **Text-First, Diff-Friendly Formats**: Scenes, materials, prefabs, and project settings are serialized as clean JSON/TOML. Never introduce opaque binary scene formats.
@@ -46,8 +46,8 @@ phi_render       phi_core, phi_asset, phi_scene, phi_ui (no GPU backend)
 phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render
 phi_render_cpu   phi_core, phi_asset, phi_scene, phi_ui, phi_render (no GPU backend)
 phi_script       phi_core, phi_asset, phi_scene, phi_input, phi_audio, phi_physics, phi_storage, phi_ui
-phi_rpc          phi_core, phi_asset, phi_json, phi_scene, phi_animation, phi_input, phi_ui,
-                 phi_render, phi_render_wgpu, phi_render_cpu
+phi_rpc          phi_core, phi_asset, phi_json, phi_scene, phi_animation, phi_audio, phi_input,
+                 phi_ui, phi_render, phi_render_wgpu, phi_render_cpu
 phi_mcp          phi_core, phi_json, phi_rpc
 phi_engine       the crates above: project loader, window host, runner and browser start.
                  phi_net, phi_rpc and phi_mcp only with live_tools (default).

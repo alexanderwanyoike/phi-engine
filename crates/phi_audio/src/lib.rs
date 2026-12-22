@@ -4,6 +4,7 @@ mod audio_command;
 mod audio_error;
 mod audio_settings;
 mod backend;
+mod bus_fade;
 mod bus_name;
 mod bus_settings;
 #[cfg(test)]
@@ -22,10 +23,12 @@ mod output_system;
 mod playback_system;
 mod player;
 mod sound;
+mod sound_entry;
 mod sound_event;
 mod sound_file;
 mod sound_handle;
 mod sound_id;
+mod sound_path;
 mod sound_state;
 mod sound_warnings;
 #[cfg(test)]
@@ -37,13 +40,16 @@ pub use audio_command::{AudioCommand, PlaySoundArgs, SetBusArgs};
 pub use audio_error::AudioError;
 pub use audio_settings::AudioSettings;
 pub use backend::AudioOutput;
+pub use bus_fade::BusFade;
 pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
 pub use fade_seconds::{FadeSeconds, FadeSecondsError};
 pub use mixer::AudioMixer;
 pub use playback_system::{apply_audio_command, is_sound_active};
 pub use sound::{Sound, SoundFormat};
+pub use sound_entry::SoundEntry;
 pub use sound_id::{SoundId, SoundIds};
+pub use sound_path::{SoundPath, SoundPathError};
 pub use sound_state::SoundState;
 pub use volume::{Volume, VolumeError};
 

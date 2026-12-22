@@ -373,3 +373,41 @@ fn a_stop_that_rust_drops_with_a_failed_step_does_not_block_later_volume_changes
     let mixer = app.world.get_resource::<AudioMixer>().unwrap();
     assert_eq!(mixer.sound_volume(FIRST), Some(0.3));
 }
+
+#[cfg(feature = "live_tools")]
+#[test]
+fn a_tool_that_sets_a_bus_and_back_between_two_steps_leaves_the_getter_at_the_mixer_value() {
+    use phi_engine::rpc::{ProjectFolder, RpcDispatcher};
+
+    let mut app = start("BusWatch");
+    let folder = ProjectFolder::new(Path::new(env!("CARGO_TARGET_TMPDIR")));
+    let mut rpc = RpcDispatcher::new(64, 64, folder);
+    let mut set_music = |app: &mut App, volume: f64| {
+        rpc.dispatch(
+            app,
+            "audio.set_bus",
+            json!({ "bus": "music", "volume": volume }),
+        )
+        .unwrap();
+    };
+    // The first volume comes from the step in `start`, so the loop gives the other five.
+    for step in 0..5 {
+        if step == 2 {
+            set_music(&mut app, 0.2);
+            set_music(&mut app, 1.0);
+        }
+        if step == 4 {
+            set_music(&mut app, 0.2);
+        }
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+    let seen = report(&app, "seen");
+    let seen = seen.as_array().expect("six volumes");
+    for (value, expected) in seen.iter().zip([1.0, 1.0, 1.0, 1.0, 1.0, 0.2]) {
+        assert_near(value, expected);
+    }
+    let music = BusName::new("music").unwrap();
+    let mixer = app.world.get_resource::<AudioMixer>().unwrap();
+    assert_near(&json!(mixer.bus_volume(&music).unwrap()), 0.2);
+}

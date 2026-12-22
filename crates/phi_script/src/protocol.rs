@@ -4,6 +4,9 @@ use crate::ScriptError;
 /// The global step function of the runtime.
 pub(crate) const STEP_GLOBAL: &str = "__phiStep";
 
+/// The global function of the runtime that gives the saves and deletes of a step that failed.
+pub(crate) const TAKE_SAVES_GLOBAL: &str = "__phiTakeSaves";
+
 /// The global that the runtime sets to its script protocol version when its bundle loads.
 pub(crate) const PROTOCOL_GLOBAL: &str = "__phiProtocolVersion";
 

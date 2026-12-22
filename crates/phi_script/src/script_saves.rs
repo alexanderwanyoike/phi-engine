@@ -1,5 +1,5 @@
 use phi_core::World;
-use phi_storage::{SaveData, SaveNameError, SlotId, Storage, StorageError};
+use phi_storage::{SaveData, SaveName, SaveNameError, SlotId, Storage, StorageError};
 use serde_json::value::RawValue;
 use thiserror::Error;
 
@@ -27,6 +27,7 @@ impl ScriptSaves {
     pub(crate) fn changes<'a>(&self, world: &'a World) -> Option<WireSaves<'a>> {
         let storage = world.get_resource::<Storage>()?;
         (storage.revision() != self.accepted).then(|| WireSaves {
+            files: storage.files().map(SaveName::as_str).collect(),
             slots: storage.slots().map(|(id, _)| id.into()).collect(),
             changed: storage
                 .changed_since(self.accepted)

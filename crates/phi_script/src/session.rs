@@ -13,7 +13,9 @@ use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::animation_catalog::AnimationCatalog;
 use crate::asset_states::AssetStates;
-use crate::bridge::{apply_runtime_commands, serialize_world_entities, StepPayload};
+use crate::bridge::{
+    apply_runtime_commands, serialize_world_entities, CommandEffects, RuntimeCommand, StepPayload,
+};
 use crate::command_error::CommandError;
 use crate::image_sizes::ImageSizes;
 use crate::phase_calls::PhaseContext;
@@ -381,6 +383,7 @@ impl ScriptSession {
             Ok(cmds) => cmds,
             Err(error) => {
                 self.transforms.retry(transforms);
+                self.keep_saves_of_failed_step(world);
                 return Err(error);
             }
         };
@@ -415,18 +418,7 @@ impl ScriptSession {
             .flat_map(|cmd| cmd.spawn_ids())
             .copied()
             .collect();
-        let mut errors = apply_runtime_commands(
-            world,
-            &mut self.js_to_world,
-            &mut self.world_to_js,
-            &mut self.script_spawned,
-            crate::bridge::CommandEffects {
-                ui: &mut self.ui,
-                transforms: &mut self.transforms,
-                sounds: &mut self.sounds,
-            },
-            cmds,
-        );
+        let mut errors = self.apply(world, cmds);
         self.rejected_spawns
             .extend(errors.iter().filter_map(|error| match error {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
@@ -450,5 +442,33 @@ impl ScriptSession {
             }
         }
         Ok(errors)
+    }
+
+    /// A save has no part in the retry of the other changes, because a page has no next step
+    /// after a script error.
+    fn keep_saves_of_failed_step(&mut self, world: &mut World) {
+        match self.host.take_saves() {
+            Ok(saves) => {
+                for error in self.apply(world, saves) {
+                    tracing::error!(%error, "Script command failed");
+                }
+            }
+            Err(error) => tracing::error!(%error, "Cannot keep the saves of the failed step"),
+        }
+    }
+
+    fn apply(&mut self, world: &mut World, commands: Vec<RuntimeCommand>) -> Vec<CommandError> {
+        apply_runtime_commands(
+            world,
+            &mut self.js_to_world,
+            &mut self.world_to_js,
+            &mut self.script_spawned,
+            CommandEffects {
+                ui: &mut self.ui,
+                transforms: &mut self.transforms,
+                sounds: &mut self.sounds,
+            },
+            commands,
+        )
     }
 }

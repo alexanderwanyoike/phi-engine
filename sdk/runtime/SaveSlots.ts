@@ -12,7 +12,10 @@ export class SaveSlots {
 
   private unseen: readonly UnseenSavesWire[] = [];
 
-  /** Rust now has the changes of the last step, or dropped them because the step failed. */
+  /** The saves of the store, also the ones with no slot. */
+  files: readonly string[] = [];
+
+  /** Rust now has the changes of the last step, also if that step failed. */
   sync(saves: SavesWire | undefined): void {
     this.changes.clear();
     if (!saves) return;
@@ -25,6 +28,7 @@ export class SaveSlots {
       if (state) this.rustSlots.set(key, state);
     }
     this.unseen = saves.unseen;
+    this.files = saves.files;
   }
 
   find(file: string, slot: string): SaveSlotWire | null {

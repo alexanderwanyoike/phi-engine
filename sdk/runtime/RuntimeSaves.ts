@@ -4,6 +4,7 @@ import type { SaveFileService } from '../save/SaveFileService';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SaveDefinition } from './SaveDefinition';
 import type { SavesWire } from './SavesWire';
+import { checkRequiredOptions } from './checkOptions';
 import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
 import { describeOption } from './describeOption';
@@ -12,6 +13,8 @@ import { SaveSlots } from './SaveSlots';
 import { saveText } from './saveText';
 
 const MAIN_SLOT = 'main';
+const OPTIONS = ['version', 'defaults'] as const;
+const OPTIONS_EXAMPLE = '{ version: 1, defaults: { level: 1 } }';
 /** The version is a `u32` in Rust. */
 const MAX_VERSION = 0xffffffff;
 
@@ -33,21 +36,24 @@ export class RuntimeSaves implements SaveFileService {
 
   private readonly definitions = new Map<string, SaveDefinition>();
 
-  /** False until the first step data, so that a call when a module loads does not see no saves. */
-  private synced = false;
+  /** Rust gets the saves of a step at its end, so a save at a different time would go away. */
+  private inStep = false;
 
   attach(output: EngineOutputBus): void {
     this.output = output;
   }
 
-  sync(saves: SavesWire | undefined): void {
-    this.synced = true;
+  beginStep(saves: SavesWire | undefined): void {
+    this.inStep = true;
     this.stepSlots.sync(saves);
   }
 
-  /** A save needs the step data and a runtime that runs the game steps. */
+  endStep(): void {
+    this.inStep = false;
+  }
+
   private checkStep(): EngineOutputBus {
-    if (!this.output || !this.synced) {
+    if (!this.output || !this.inStep) {
       throw new Error('Use SaveFile during a game step, such as in onStart().');
     }
     return this.output;
@@ -63,12 +69,9 @@ export class RuntimeSaves implements SaveFileService {
   }
 
   slotNames(file: string): string[] {
-    const slots = this.slots.all();
-    checkSaveNameCase(
-      file,
-      slots.map((slot) => slot.file),
-    );
-    return slots
+    checkSaveNameCase(file, this.slots.files);
+    return this.slots
+      .all()
       .filter((slot) => slot.file === file)
       .map((slot) => slot.slot)
       .sort();
@@ -76,6 +79,7 @@ export class RuntimeSaves implements SaveFileService {
 
   define<T extends object>(name: string, options: SaveFileOptions<T>): SaveFile<T> {
     checkSaveName('SaveFile.define', name, 'progress');
+    checkRequiredOptions('SaveFile.define', options, OPTIONS, OPTIONS_EXAMPLE);
     checkSaveNameCase(name, [...this.definitions.keys()]);
     const { version } = options;
     checkVersion(name, version);
