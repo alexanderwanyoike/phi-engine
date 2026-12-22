@@ -1,12 +1,11 @@
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-
-use tempfile::NamedTempFile;
 
 use crate::envelope::{is_newer_form, read_envelope};
 use crate::game_folder::game_folder;
+use crate::safe_write::write_save;
 use crate::save_data::SaveData;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
@@ -45,7 +44,7 @@ impl SaveFolder {
         slots
     }
 
-    fn read_slot(&self, id: &SlotId) -> SaveSlot {
+    pub(crate) fn read_slot(&self, id: &SlotId) -> SaveSlot {
         SaveSlot {
             main: read_copy(&self.main_file(id)),
             backup: read_copy(&self.backup_file(id)),
@@ -53,8 +52,8 @@ impl SaveFolder {
     }
 
     pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
-        let path = self.main_file(id);
-        replace_file(&self.folder(id), &path, text).map_err(|error| {
+        write_save(self, id, text).map_err(|error| {
+            let path = self.main_file(id);
             tracing::error!(path = %path.display(), %error, "Cannot write the save file");
             error.kind()
         })
@@ -72,16 +71,16 @@ impl SaveFolder {
     }
 
     /// The folder of all slots of one save.
-    fn folder(&self, id: &SlotId) -> PathBuf {
+    pub(crate) fn of_slot(&self, id: &SlotId) -> PathBuf {
         self.path.join(id.file.as_str())
     }
 
-    fn main_file(&self, id: &SlotId) -> PathBuf {
-        self.folder(id).join(format!("{}.json", id.slot))
+    pub(crate) fn main_file(&self, id: &SlotId) -> PathBuf {
+        self.of_slot(id).join(format!("{}.json", id.slot))
     }
 
-    fn backup_file(&self, id: &SlotId) -> PathBuf {
-        self.folder(id).join(format!("{}.bak.json", id.slot))
+    pub(crate) fn backup_file(&self, id: &SlotId) -> PathBuf {
+        self.of_slot(id).join(format!("{}.bak.json", id.slot))
     }
 }
 
@@ -90,16 +89,6 @@ impl SaveFolder {
 fn slot_name(file: &str) -> Option<SaveName> {
     let name = file.strip_suffix(".json")?;
     name.strip_suffix(".bak").unwrap_or(name).parse().ok()
-}
-
-/// Writes a new file and puts it in the place of the old one, so that a write that stops
-/// leaves the old file.
-fn replace_file(folder: &Path, path: &Path, text: &str) -> io::Result<()> {
-    std::fs::create_dir_all(folder)?;
-    let mut file = NamedTempFile::new_in(folder)?;
-    file.write_all(text.as_bytes())?;
-    file.persist(path)?;
-    Ok(())
 }
 
 /// The largest file that Phi reads. A person can add some spaces to the file.

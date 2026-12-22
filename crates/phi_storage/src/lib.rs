@@ -5,6 +5,7 @@ mod device_name;
 mod envelope;
 mod game_folder;
 mod loaded_save;
+mod safe_write;
 mod save_data;
 mod save_folder;
 mod save_name;
