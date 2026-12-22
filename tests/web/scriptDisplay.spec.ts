@@ -36,3 +36,23 @@ test('a page refuses a change of the display at the call', async ({ page }) => {
     change: { state: 'none' },
   });
 });
+
+const APPLY = { call: 'apply', patch: { windowMode: 'windowed' } };
+
+for (const { name, call } of [
+  { name: 'an apply of the window', call: APPLY },
+  { name: 'a reset of the settings', call: { call: 'reset' } },
+]) {
+  test(`${name} waits for nothing on a page with borderless in phi.toml`, async ({ page }) => {
+    const game = scriptGame(GAME, 'CallDisplay', { frames: [[call]] });
+    const manifest = `${game.manifest}[display]\nwindow_mode = "borderless"\n`;
+
+    const report = await playGame(page, { ...game, manifest }, 'frame 2 ');
+
+    expect(report).toMatchObject({
+      errors: [],
+      current: { windowMode: 'windowed' },
+      change: { state: 'none' },
+    });
+  });
+}
