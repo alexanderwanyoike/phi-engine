@@ -44,6 +44,7 @@ mod manifest_error;
 mod manifest_field_error;
 mod manifest_key;
 mod manifest_map;
+mod manifest_node;
 mod manifest_value;
 #[cfg(not(target_arch = "wasm32"))]
 mod marker_names;

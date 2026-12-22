@@ -9,6 +9,7 @@ use crate::manifest_error::ManifestError;
 use crate::manifest_field_error::ManifestFieldError;
 use crate::manifest_key::ManifestKey;
 use crate::manifest_map::ManifestMap;
+use crate::manifest_node::Node;
 
 /// Reads the text of `phi.toml`.
 pub(crate) fn read_manifest<T: DeserializeOwned>(text: &str) -> Result<T, ManifestError> {
@@ -34,13 +35,6 @@ pub(crate) struct ManifestValue<'de> {
     /// The place of the key, for a table that has no text of its own, such as `input` in
     /// `[input.actions]`.
     fallback: Option<Range<usize>>,
-}
-
-#[derive(Clone, Copy)]
-enum Node<'de> {
-    Item(&'de Item),
-    Value(&'de Value),
-    Table(&'de Table),
 }
 
 impl<'de> ManifestValue<'de> {
