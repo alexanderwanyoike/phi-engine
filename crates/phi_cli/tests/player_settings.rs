@@ -56,6 +56,7 @@ impl Run {
         command
             .env("HOME", &self.user_folder)
             .env("XDG_CONFIG_HOME", config_folder(&self.user_folder))
+            .env("XDG_DATA_HOME", self.user_folder.join("data"))
             .env("APPDATA", config_folder(&self.user_folder))
             // The tests look for warnings, so the level of the shell must not hide them.
             .env("RUST_LOG", "warn")
