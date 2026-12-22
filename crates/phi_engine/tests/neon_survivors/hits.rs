@@ -8,7 +8,7 @@ use phi_engine::scene::{Particles, ParticlesState};
 use phi_input::InputState;
 use phi_script::ScriptRuntime;
 
-use crate::{start, FRAME};
+use crate::{frames, run_for, start, FRAME};
 
 const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
 
@@ -43,7 +43,7 @@ fn neon_hit_spawns_hit_burst_effect() {
     input.set_synthetic_action("shoot", true);
 
     let mut seen = HashSet::new();
-    for _ in 0..(12.0 / FRAME) as u32 {
+    for _ in 0..frames(12.0) {
         app.step_frames(1, FRAME);
         seen.extend(hit_bursts(&app));
         if !seen.is_empty() {
@@ -60,7 +60,7 @@ fn neon_hit_spawns_hit_burst_effect() {
         assert_burst_matches_its_hit(&app, entity);
     }
 
-    app.step_frames((1.0 / FRAME) as u32, FRAME);
+    run_for(&mut app, 1.0);
     let left: Vec<_> = seen
         .iter()
         .filter(|&&entity| app.world.is_alive(entity))
