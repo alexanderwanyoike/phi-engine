@@ -1,12 +1,14 @@
 import type { SaveFile } from '../save/SaveFile';
 import type { SaveFileOptions } from '../save/SaveFileOptions';
 import type { SaveFileService } from '../save/SaveFileService';
+import type { SaveUpgrades } from '../save/SaveUpgrades';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SaveDefinition } from './SaveDefinition';
 import type { SavesWire } from './SavesWire';
 import { checkRequiredOptions } from './checkOptions';
 import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
+import { checkUpgrades } from './checkUpgrades';
 import { describeOption } from './describeOption';
 import { RuntimeSaveFile } from './RuntimeSaveFile';
 import { SaveSlots } from './SaveSlots';
@@ -27,6 +29,11 @@ function checkVersion(name: string, version: unknown): void {
       `SaveFile '${name}' needs a whole number as its version, such as 1. It got ${describeOption(version)}.`,
     );
   }
+}
+
+/** Two checked objects of one version have the same step numbers. */
+function haveSameSteps(first: SaveUpgrades, second: SaveUpgrades): boolean {
+  return Object.keys(first).every((step) => first[Number(step)] === second[Number(step)]);
 }
 
 export class RuntimeSaves implements SaveFileService {
@@ -81,11 +88,16 @@ export class RuntimeSaves implements SaveFileService {
     checkSaveName('SaveFile.define', name, 'progress');
     checkRequiredOptions('SaveFile.define', options, OPTIONS, OPTIONS_EXAMPLE);
     checkSaveNameCase(name, [...this.definitions.keys()]);
-    const { version, upgrades = {} } = options;
+    const { version } = options;
     checkVersion(name, version);
+    const upgrades = checkUpgrades(name, version, options.upgrades ?? {});
     const defaults = saveText(`SaveFile '${name}' cannot have the default`, options.defaults);
     const old = this.definitions.get(name);
-    if (old && (old.version !== version || old.defaults !== defaults)) {
+    const isSame =
+      old?.version === version &&
+      old.defaults === defaults &&
+      haveSameSteps(old.upgrades, upgrades);
+    if (old && !isSame) {
       throw new Error(
         `SaveFile.define got the name '${name}' two times with different options. Define it in one module, and import it from there.`,
       );
