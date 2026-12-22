@@ -39,5 +39,6 @@ export class BadOptions extends Component {
         music.muted = 'false';
       }),
     );
+    report(this, 'null fade', errorOf(() => sound.stop({ fadeSeconds: null })));
   }
 }

@@ -326,3 +326,15 @@ fn a_string_mute_in_a_javascript_game_shows_in_quotes_in_the_error() {
         json!("TypeError: AudioBus.muted needs true or false. It got \"false\".")
     );
 }
+
+#[test]
+fn a_null_fade_time_in_a_javascript_game_gives_a_range_error() {
+    let app = start("BadOptions");
+    assert_eq!(
+        report(&app, "null fade"),
+        json!(
+            "RangeError: PlayingSound.stop needs a fade time of 0 seconds or more, such as 1. \
+             It got null."
+        )
+    );
+}
