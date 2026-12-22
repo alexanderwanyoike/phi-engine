@@ -10,6 +10,7 @@ mod capture_renderer;
 mod client;
 mod data_folder;
 mod dispatch;
+mod display_answer;
 mod environment_state;
 mod game_lock;
 mod graphics_status;

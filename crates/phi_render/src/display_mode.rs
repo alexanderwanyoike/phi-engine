@@ -1,7 +1,9 @@
 use std::fmt;
 
+use serde::Serialize;
+
 /// A video mode of a monitor. The size is in physical pixels and the refresh rate in hertz.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct DisplayMode {
     pub width: u32,
     pub height: u32,
