@@ -159,7 +159,14 @@ fn run_level(args: &[Word]) -> Result<Option<RenderPreference>, String> {
 }
 
 fn saves_folder(args: &[Word]) -> Result<Option<PathBuf>, String> {
-    Ok(single_value(args, "--saves", "a folder")?.map(PathBuf::from))
+    let folder = single_value(args, "--saves", "a folder")?.map(PathBuf::from);
+    match folder {
+        Some(path) if path.is_file() => Err(format!(
+            "--saves needs a folder, and {} is a file",
+            path.display()
+        )),
+        folder => Ok(folder),
+    }
 }
 
 /// The value of a flag that the user can give one time. `value` names it in the error.
