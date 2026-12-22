@@ -345,10 +345,14 @@ impl DisplayControl {
 
     fn check_support(&self, patch: &DisplayPatch) -> Result<(), DisplayError> {
         let support = &self.support;
+        let moves_window = patch
+            .monitor
+            .as_deref()
+            .is_some_and(|id| Some(id) != self.window_monitor());
         for (value, used, supported) in [
             ("mode", patch.mode.is_some(), support.modes),
             ("size", patch.size.is_some(), support.sizes),
-            ("monitor", patch.monitor.is_some(), support.monitors),
+            ("monitor", moves_window, support.monitors),
             ("vsync", patch.vsync.is_some(), support.vsync),
             (
                 "frame_limit",
