@@ -50,7 +50,7 @@ impl Window {
         fs::write(&scene_file, scene.to_string()).expect("the changed scene");
 
         let screen = VirtualScreen::start(test, screen);
-        let game = screen.start_game(&project, options);
+        let game = screen.start_game(&project, options, &[]);
         Self {
             project,
             game,

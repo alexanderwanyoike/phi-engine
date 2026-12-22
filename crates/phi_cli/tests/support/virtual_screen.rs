@@ -63,10 +63,16 @@ impl VirtualScreen {
         command
     }
 
-    /// Starts a game of the project folder.
-    pub fn start_game(&self, project: &Path, options: &[&str]) -> Running {
+    /// Starts a game of the project folder, with more environment variables.
+    pub fn start_game(
+        &self,
+        project: &Path,
+        options: &[&str],
+        variables: &[(&str, &Path)],
+    ) -> Running {
         let mut game = self.command(env!("CARGO_BIN_EXE_phi"));
         game.arg("run").arg(project).args(options);
+        game.envs(variables.iter().copied());
         let output = fs::File::create(self.output_file()).expect("the output file");
         game.stdout(output.try_clone().expect("the output file"));
         game.stderr(output);
@@ -98,6 +104,10 @@ impl VirtualScreen {
         }
     }
 
+    pub fn game_output(&self) -> String {
+        fs::read_to_string(self.output_file()).unwrap_or_default()
+    }
+
     fn output_file(&self) -> PathBuf {
         self.user_folder.join("game.log")
     }
@@ -106,8 +116,7 @@ impl VirtualScreen {
 impl Drop for VirtualScreen {
     fn drop(&mut self) {
         if thread::panicking() {
-            let output = fs::read_to_string(self.output_file()).unwrap_or_default();
-            eprintln!("The output of the game:\n{output}");
+            eprintln!("The output of the game:\n{}", self.game_output());
         }
     }
 }

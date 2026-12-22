@@ -54,7 +54,7 @@ impl Window {
         let desktop = mode_name(DESKTOP);
         xrandr(&screen, &["--output", "screen", "--mode", &desktop]);
 
-        let game = screen.start_game(&project, &["--rpc", "--render-level", "basic"]);
+        let game = screen.start_game(&project, &["--rpc", "--render-level", "basic"], &[]);
         let window = Self {
             project,
             game,
