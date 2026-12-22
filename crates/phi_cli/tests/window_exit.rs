@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::thread::sleep;
+use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -62,8 +62,11 @@ impl Window {
         fs::write(&scene_file, scene.to_string()).expect("the changed scene");
 
         let (screen, display) = start_screen(screen);
+        let output = fs::File::create(user_folder.join("game.log")).expect("the output file");
         let mut game = Command::new(env!("CARGO_BIN_EXE_phi"));
         game.arg("run").arg(&project).args(options);
+        game.stdout(output.try_clone().expect("the output file"));
+        game.stderr(output);
         let game = start(&mut game, &display, &user_folder);
         Self {
             display,
@@ -109,9 +112,10 @@ impl Window {
             .collect()
     }
 
-    fn wait_for_saves(&self) {
+    fn wait_for_saves(&mut self) {
         let start = Instant::now();
         while self.saved_frames().contains(&None) {
+            assert!(!self.has_ended(), "the game ended before it saved");
             assert!(start.elapsed() < TIME_LIMIT, "the game saved nothing");
             sleep(Duration::from_millis(50));
         }
@@ -139,6 +143,15 @@ impl Window {
         let last = frames[0].expect("the first slot has a save");
         assert_eq!(frames, [Some(last); SLOTS.len()], "a slot has an old save");
         last
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            let output = fs::read_to_string(self.user_folder.join("game.log")).unwrap_or_default();
+            eprintln!("The output of the game:\n{output}");
+        }
     }
 }
 
