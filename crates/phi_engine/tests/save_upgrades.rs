@@ -63,6 +63,13 @@ impl Player {
     }
 }
 
+/// A start of the game with its saves in memory, after one frame.
+fn start(component: &str) -> App {
+    let mut app = build(component, &json!({}));
+    app.tick(DT);
+    app
+}
+
 /// The text of a file with this version and route.
 fn save(version: u32, route: &str) -> String {
     json!({ "phi_save": 1, "version": version, "data": { "route": route, "coins": 9 } }).to_string()
@@ -118,4 +125,39 @@ fn a_missing_field_gets_its_default_value_in_each_version() {
 
         assert_eq!(player.read_journey(&json!({})), journey(state, route, 5));
     }
+}
+
+#[test]
+fn a_missing_upgrade_step_gives_an_error_with_an_example() {
+    let app = start("UpgradeMessages");
+    let missing = |step: u32| {
+        format!(
+            "Error: SaveFile 'steps' has no upgrade step {step}. Add \
+             `{step}: (old) => ({{ ...old }})`."
+        )
+    };
+    assert_eq!(
+        report(&app, "missing"),
+        json!([missing(2), missing(3), missing(2), missing(2)])
+    );
+}
+
+#[test]
+fn an_upgrade_step_that_does_not_go_with_the_version_gives_an_error() {
+    let app = start("UpgradeMessages");
+    assert_eq!(
+        report(&app, "other"),
+        json!([
+            "Error: SaveFile 'steps' has version 3 and an upgrade step '4'. The steps go from 2 \
+             to the version.",
+            "Error: SaveFile 'steps' has version 2 and an upgrade step '1'. The steps go from 2 \
+             to the version.",
+            "TypeError: SaveFile 'steps' needs an object as its upgrades, such as \
+             { 2: (old) => ({ ...old }) }. It got an array of 1 values.",
+            "no error",
+            "Error: SaveFile.define got the name 'steps' two times with different options. Define \
+             it in one module, and import it from there.",
+            "no error",
+        ])
+    );
 }

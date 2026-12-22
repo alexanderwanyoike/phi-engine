@@ -8,6 +8,7 @@ import { SaveBetweenSteps } from './SaveBetweenSteps';
 import { SaveLevel } from './SaveLevel';
 import { SaveMessages } from './SaveMessages';
 import { SaveSlots } from './SaveSlots';
+import { UpgradeMessages } from './UpgradeMessages';
 import { WatchState } from './WatchState';
 
 registerComponents({
@@ -20,5 +21,6 @@ registerComponents({
   SaveLevel,
   SaveMessages,
   SaveSlots,
+  UpgradeMessages,
   WatchState,
 });
