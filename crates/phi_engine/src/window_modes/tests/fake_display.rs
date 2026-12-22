@@ -12,6 +12,7 @@ use crate::window_modes::shown_window::ShownWindow;
 pub(super) const UHD: Mode = mode(3840, 2160, 60_000, 32);
 pub(super) const QHD: Mode = mode(2560, 1440, 144_000, 32);
 pub(super) const HD: Mode = mode(1280, 720, 60_000, 32);
+pub(super) const VGA: Mode = mode(640, 480, 60_000, 32);
 
 /// A window system with two monitors, side by side. The window is on the first one.
 #[derive(Clone)]
@@ -57,6 +58,12 @@ impl FakeDisplay {
     pub(super) fn size(&self) -> PhysicalSize<u32> {
         let system = self.read();
         system.monitors[system.window_monitor].size
+    }
+
+    /// The size of each monitor.
+    pub(super) fn sizes(&self) -> Vec<PhysicalSize<u32>> {
+        let monitors = &self.read().monitors;
+        monitors.iter().map(|monitor| monitor.size).collect()
     }
 
     pub(super) fn last_shown(&self) -> Option<ShownWindow<Mode>> {

@@ -9,7 +9,7 @@ use phi_render::{
 };
 use web_time::Instant;
 
-use self::fake_display::{FakeDisplay, HD, QHD, UHD};
+use self::fake_display::{FakeDisplay, HD, QHD, UHD, VGA};
 use super::shown_window::ShownWindow;
 use super::WindowModes;
 use crate::video_mode::test_mode::Mode;
@@ -29,6 +29,7 @@ const fn item(width: u32, height: u32, refresh_rate: u32) -> DisplayMode {
 
 const QHD_ITEM: DisplayMode = item(2560, 1440, 144);
 const HD_ITEM: DisplayMode = item(1280, 720, 60);
+const VGA_ITEM: DisplayMode = item(640, 480, 60);
 /// The mode covers both monitors.
 const WIDE_ITEM: DisplayMode = item(5120, 1440, 60);
 
@@ -309,6 +310,22 @@ fn a_window_on_another_monitor_gives_the_modes_of_that_monitor() {
 
     assert_eq!(game.display.window_monitor(), Some("DP-2"));
     assert_eq!(game.display.modes(), [HD_ITEM]);
+}
+
+/// winit keeps the mode of one monitor only, so the first one must get its mode back before.
+#[test]
+fn each_monitor_gets_its_mode_back_when_the_game_goes_to_another_one() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.system.system().modes.push(VGA);
+    game.keep(to_mode(HD_ITEM));
+    game.system.system().window_monitor = 1;
+    game.window.window_moved(&mut game.display);
+
+    game.keep(to_mode(VGA_ITEM));
+    assert_eq!(game.system.sizes(), [QHD.size(), VGA.size()]);
+
+    game.window.leave_exclusive_fullscreen();
+    assert_eq!(game.system.sizes(), [QHD.size(), HD.size()]);
 }
 
 #[test]
