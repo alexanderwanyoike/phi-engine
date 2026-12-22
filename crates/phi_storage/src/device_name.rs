@@ -1,7 +1,7 @@
 /// True for a name that Windows keeps for a device, in any case. A file with this name and an
 /// extension is also the device.
 /// https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
-pub(crate) fn is_device_name(name: &str) -> bool {
+pub fn is_device_name(name: &str) -> bool {
     let name = name.to_ascii_uppercase();
     let is_port = |port: &str| {
         let mut port = port.chars();

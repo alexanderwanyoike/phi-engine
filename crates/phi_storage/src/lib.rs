@@ -56,6 +56,7 @@ mod write_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod writer;
 
+pub use device_name::is_device_name;
 pub use game_folder::game_folder;
 pub use loaded_save::LoadedSave;
 pub use save_data::SaveData;
