@@ -30,18 +30,25 @@ impl SaveFolder {
     pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, UnlistedFolders) {
         let mut slots = BTreeMap::new();
         let mut unlisted = UnlistedFolders::default();
-        let folders = entries(&self.path).unwrap_or_else(|reason| {
-            unlisted.all_saves = Some(reason);
-            Vec::new()
-        });
+        let folders = match entries(&self.path) {
+            Ok(folders) => folders,
+            // The game has no saves yet.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => {
+                log_list_error(&self.path, &error);
+                unlisted.all_saves = Some(error.kind());
+                Vec::new()
+            }
+        };
         for (name, folder) in folders {
             let Ok(file) = name.parse::<SaveName>() else {
                 continue;
             };
             let files = match entries(&folder) {
                 Ok(files) => files,
-                Err(reason) => {
-                    unlisted.saves.insert(file, reason);
+                Err(error) => {
+                    log_list_error(&folder, &error);
+                    unlisted.saves.insert(file, error.kind());
                     continue;
                 }
             };
@@ -133,23 +140,19 @@ fn read_text(path: &Path) -> io::Result<Vec<u8>> {
     Ok(text)
 }
 
-/// The names and the paths of the entries of a folder. A folder that does not exist has none. A
-/// name that is not Unicode cannot be a save.
-fn entries(folder: &Path) -> Result<Vec<(String, PathBuf)>, io::ErrorKind> {
-    let entries = std::fs::read_dir(folder).and_then(|entries| {
-        entries
-            .map(|entry| entry.map(|entry| (entry.file_name(), entry.path())))
-            .collect::<io::Result<Vec<_>>>()
-    });
-    match entries {
-        Ok(entries) => Ok(entries
-            .into_iter()
-            .filter_map(|(name, path)| Some((name.into_string().ok()?, path)))
-            .collect()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => {
-            tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
-            Err(error.kind())
+/// The names and the paths of the entries of a folder. A name that is not Unicode cannot be a
+/// save.
+fn entries(folder: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut entries = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        if let Ok(name) = entry.file_name().into_string() {
+            entries.push((name, entry.path()));
         }
     }
+    Ok(entries)
+}
+
+fn log_list_error(folder: &Path, error: &io::Error) {
+    tracing::error!(path = %folder.display(), %error, "Cannot list the save folder");
 }
