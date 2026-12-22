@@ -186,3 +186,28 @@ fn a_file_in_the_place_of_a_save_folder_stays() {
     );
     assert_eq!(fs::read_to_string(file).unwrap(), "a file of the player");
 }
+
+#[test]
+fn a_link_to_saves_that_are_not_there_is_not_a_new_player() {
+    // The player can move the folder of all saves or the folder of the game to a different drive.
+    for moved in ["Game/saves", "Game"] {
+        let game = Game::new();
+        let games = game.user_folder.path().join("phi/games");
+        let link = games.join(moved);
+        fs::remove_dir_all(&link).unwrap();
+        std::os::unix::fs::symlink(games.join("not-connected"), &link).unwrap();
+        let mut storage = game.open();
+        let main = slot("progress", "main");
+
+        let load = storage.load(&main).unwrap();
+        let reason = ErrorKind::NotFound;
+        assert!(
+            matches!(load, LoadedSave::Failed { reason: r } if r == reason),
+            "{moved}: {load:?}"
+        );
+        let expected = "cannot change saves/progress/main.json: Phi cannot list the folder saves \
+                        (entity not found). Connect the drive that has the folder, then start \
+                        the game again";
+        assert_eq!(refusals(&mut storage, &main), [expected; 2]);
+    }
+}
