@@ -169,7 +169,12 @@ impl Game {
             }
         }
         let focused = self.app.world.get_resource::<UiFocus>().unwrap().focused();
-        assert_eq!(focused, Some(target), "the focus did not get to {target:?}");
+        assert_eq!(
+            focused,
+            Some(target),
+            "the focus did not get to {:?}",
+            self.label(target)
+        );
     }
 
     /// Moves the mouse to the centre of the rectangle, and presses and releases the left button.
@@ -206,11 +211,7 @@ impl Game {
     /// The control of this kind with this label in the visible layers.
     fn control(&self, label: &str, is_kind: fn(&ElementProps) -> bool) -> Option<ElementId> {
         let tree = self.app.world.get_resource::<UiTree>().unwrap();
-        let has_label = |id: ElementId| {
-            tree.children(id).iter().any(|&child| {
-                matches!(&tree.get(child).unwrap().props, ElementProps::Text(text) if text.content == label)
-            })
-        };
+        let has_label = |id: ElementId| self.label(id).as_deref() == Some(label);
         let mut open: Vec<ElementId> = tree
             .layers()
             .filter(|(_, layer)| layer.visible)
@@ -223,6 +224,17 @@ impl Game {
             open.extend(tree.children(id));
         }
         None
+    }
+
+    /// The text of the label of a control, such as a button or a slider.
+    fn label(&self, control: ElementId) -> Option<String> {
+        let tree = self.app.world.get_resource::<UiTree>().unwrap();
+        tree.children(control)
+            .iter()
+            .find_map(|&child| match &tree.get(child).unwrap().props {
+                ElementProps::Text(text) => Some(text.content.clone()),
+                _ => None,
+            })
     }
 
     /// The rectangle of an element in the last layout, in physical pixels.
