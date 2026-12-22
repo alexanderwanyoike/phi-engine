@@ -7,6 +7,7 @@ use std::process::Command;
 
 use super::*;
 use crate::loaded_save::LoadedSave;
+use crate::save_data::SaveData;
 use crate::save_name::SaveName;
 use crate::storage::Storage;
 use crate::storage_target::StorageTarget;
@@ -103,4 +104,48 @@ fn a_process_that_ends_during_a_write_leaves_the_last_good_save() {
         assert!(!output.contains("panicked"), "{main}, {end}: {output}");
         assert_eq!(loaded(user_folder.path()), expected, "{main}, {end}");
     }
+}
+
+/// The names of the files after a write that made its copies and then failed.
+fn files_after_a_failed_write(files: &[(&str, &str)], refused: &[&str]) -> Vec<String> {
+    let user_folder = tempfile::tempdir().unwrap();
+    let folder = SaveFolder::new(user_folder.path(), GAME);
+    let id = main_slot();
+    fs::create_dir_all(folder.of_slot(&id)).unwrap();
+    for (name, json) in files {
+        fs::write(folder.of_slot(&id).join(name), save_text(json)).unwrap();
+    }
+    let refused = refused.iter().map(|json| {
+        let version = std::num::NonZeroU32::MIN;
+        let data = serde_json::value::RawValue::from_string((*json).to_owned()).unwrap();
+        SaveData { version, data }.into()
+    });
+    let job = WriteJob {
+        id: id.clone(),
+        version: std::num::NonZeroU32::MIN,
+        text: save_text("[3]"),
+        refused: refused.collect(),
+    };
+
+    drop(keep_old_save(&folder, &job, true).unwrap());
+
+    let entries = fs::read_dir(folder.of_slot(&id)).unwrap();
+    let names = entries.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let mut names: Vec<_> = names.collect();
+    names.sort_unstable();
+    names
+}
+
+#[test]
+fn a_failed_write_leaves_no_copy_of_a_save_that_is_still_in_its_place() {
+    let files = [("main.json", "[2]"), ("main.bak.json", "[1]")];
+    assert_eq!(
+        files_after_a_failed_write(&files, &["[2]", "[1]"]),
+        ["main.bak.json", "main.json"]
+    );
+    // The old save replaced the refused backup, so the copy is the only one.
+    assert_eq!(
+        files_after_a_failed_write(&files, &["[1]"]),
+        ["main.bad.json", "main.bak.json"]
+    );
 }
