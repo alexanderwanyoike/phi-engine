@@ -350,7 +350,15 @@ impl Storage {
             let reason = error.to_string();
             self.settings_write = WriteState::Failed { reason };
         })?;
-        self.settings_write = self.back_end.write_settings(SettingsJob { text, check });
+        let start_fault = match &self.settings {
+            StoredSettings::Text { text, .. } => check(text).err(),
+            _ => None,
+        };
+        self.settings_write = self.back_end.write_settings(SettingsJob {
+            text,
+            check,
+            start_fault,
+        });
         Ok(())
     }
 
