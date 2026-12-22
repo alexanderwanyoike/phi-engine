@@ -1,5 +1,11 @@
 import type { GameState, ReplayInput } from './replayRecording';
 
+/**
+ * The most fixed updates that a test steps while it waits for a sound file to arrive, decode and
+ * play.
+ */
+export const MOST_STEPS_FOR_A_SOUND = 600;
+
 /** The error that `start()` rejects with, and that `onError` gets. */
 export interface GameError extends Error {
   kind: 'missing-file' | 'no-graphics' | 'script' | 'engine';

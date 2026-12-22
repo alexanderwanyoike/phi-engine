@@ -1,7 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
 import { type ReplayInput, readLampwardenRecording } from './replayRecording';
-import type { AudioBusState, AudioSoundState, AudioState, HookedGame } from './testPage';
+import {
+  type AudioBusState,
+  type AudioSoundState,
+  type AudioState,
+  type HookedGame,
+  MOST_STEPS_FOR_A_SOUND,
+} from './testPage';
 
 declare global {
   interface Window {
@@ -142,20 +148,20 @@ test('the pause menu of Lampwarden fades the music loop before the first press, 
     await page.locator('canvas').click({ position: { x: 1, y: 1 } });
     // The file arrives between two steps, so the wait for an animation frame lets the browser
     // deliver it, as the frame loop of a game does.
-    const playing = await page.evaluate(async () => {
+    const playing = await page.evaluate(async (mostSteps) => {
       const game = window.audioTestGame;
       const stepUntilPlaying = async (steps: number): Promise<AudioState> => {
         const state = (await game.state()).audio_state;
         const isPlaying = state.sounds.some(
           (sound) => sound.bus === 'music' && sound.state === 'playing',
         );
-        if (isPlaying || steps >= 600) return state;
+        if (isPlaying || steps >= mostSteps) return state;
         await new Promise(requestAnimationFrame);
         await game.stepFixed({});
         return stepUntilPlaying(steps + 1);
       };
       return stepUntilPlaying(0);
-    });
+    }, MOST_STEPS_FOR_A_SOUND);
     expect(playing.output).toBe('device');
     const after = musicOf(playing);
     expect(after.loop.id).toBe(before.loop.id);
