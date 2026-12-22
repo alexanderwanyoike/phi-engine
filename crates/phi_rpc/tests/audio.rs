@@ -257,7 +257,7 @@ fn an_unknown_sound_id_tells_the_agent_to_read_audio_state() {
         let (message, code) = audio.refuse(method, params);
         assert_eq!(
             message,
-            "no sound with ID 42 plays. audio.state lists the sounds."
+            "no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds."
         );
         assert_eq!(code, SERVER_ERROR, "{method}");
     }
@@ -271,7 +271,10 @@ fn an_unknown_sound_id_tells_the_agent_to_read_audio_state() {
         let (message, _) = audio.refuse(method, params);
         assert_eq!(
             message,
-            format!("no sound with ID {ended} plays. audio.state lists the sounds."),
+            format!(
+                "no sound with ID {ended} plays. audio.state (in MCP audio_state) lists the \
+                 sounds."
+            ),
             "{method}"
         );
     }
@@ -333,9 +336,10 @@ fn audio_set_volume_takes_a_volume_above_1() {
 #[test]
 fn audio_set_bus_refuses_a_call_that_changes_nothing() {
     let mut audio = AudioRpc::new();
-    let needs_a_change =
-        "audio.set_bus needs volume or muted, such as {\"bus\": \"music\", \"volume\": 0.5}.";
-    let needs_volume = "audio.set_bus: seconds is the fade time of volume, so it needs volume.";
+    let needs_a_change = "audio.set_bus (in MCP audio_set_bus) needs volume or muted, such as \
+                          {\"bus\": \"music\", \"volume\": 0.5}.";
+    let needs_volume = "audio.set_bus (in MCP audio_set_bus): seconds is the fade time of \
+                        volume, so it needs volume.";
     for (params, expected) in [
         (json!({ "bus": "music" }), needs_a_change),
         (json!({ "bus": "music", "seconds": 2.0 }), needs_volume),
