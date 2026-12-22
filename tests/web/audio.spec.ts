@@ -108,6 +108,27 @@ const texts = (page: Page): Promise<string[]> =>
 const audioState = (page: Page): Promise<AudioState> =>
   page.evaluate(() => window.audioTestGame.audioState());
 
+/**
+ * Steps with no input until a sound on the music bus plays, or for the most steps for a sound
+ * file. The file arrives between two steps, so the wait for an animation frame lets the browser
+ * deliver it, as the frame loop of a game does.
+ */
+const stepUntilMusicPlays = (page: Page): Promise<AudioState> =>
+  page.evaluate(async (mostSteps) => {
+    const game = window.audioTestGame;
+    const stepUntilPlaying = async (steps: number): Promise<AudioState> => {
+      const state = await game.audioState();
+      const isPlaying = state.sounds.some(
+        (sound) => sound.bus === 'music' && sound.state === 'playing',
+      );
+      if (isPlaying || steps >= mostSteps) return state;
+      await new Promise(requestAnimationFrame);
+      await game.stepFixed({});
+      return stepUntilPlaying(steps + 1);
+    };
+    return stepUntilPlaying(0);
+  }, MOST_STEPS_FOR_A_SOUND);
+
 /** The one music loop and the music bus. */
 const musicOf = (state: AudioState): { loop: AudioSoundState; bus: AudioBusState } => {
   const loops = state.sounds.filter((sound) => sound.bus === 'music');
@@ -151,22 +172,7 @@ test('the pause menu of Lampwarden fades the music loop before the first press, 
     expect(before.bus.fade).toBeNull();
 
     await page.locator('canvas').click({ position: { x: 1, y: 1 } });
-    // The file arrives between two steps, so the wait for an animation frame lets the browser
-    // deliver it, as the frame loop of a game does.
-    const playing = await page.evaluate(async (mostSteps) => {
-      const game = window.audioTestGame;
-      const stepUntilPlaying = async (steps: number): Promise<AudioState> => {
-        const state = await game.audioState();
-        const isPlaying = state.sounds.some(
-          (sound) => sound.bus === 'music' && sound.state === 'playing',
-        );
-        if (isPlaying || steps >= mostSteps) return state;
-        await new Promise(requestAnimationFrame);
-        await game.stepFixed({});
-        return stepUntilPlaying(steps + 1);
-      };
-      return stepUntilPlaying(0);
-    }, MOST_STEPS_FOR_A_SOUND);
+    const playing = await stepUntilMusicPlays(page);
     expect(playing.output).toBe('device');
     const after = musicOf(playing);
     expect(after.loop.id).toBe(before.loop.id);
