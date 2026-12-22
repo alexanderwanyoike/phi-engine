@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::thread;
+use std::time::Duration;
 
 use crate::safe_write::write_save;
 use crate::save_folder::SaveFolder;
@@ -9,6 +10,10 @@ use crate::slot_id::SlotId;
 use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
+
+/// The window does not react while the game waits for its last saves. After this time, a player
+/// can think that the game has a fault.
+const LONG_WAIT: Duration = Duration::from_secs(5);
 
 /// Writes the saves in a thread, because a sync to the disk can take longer than a frame.
 ///
@@ -75,6 +80,10 @@ impl Writer {
 
     /// Waits until each write has ended.
     pub(crate) fn finish(&mut self) -> Vec<WriteEnd> {
+        self.finish_and_warn_after(LONG_WAIT)
+    }
+
+    fn finish_and_warn_after(&mut self, _limit: Duration) -> Vec<WriteEnd> {
         self.wait_while(|writer| !writer.in_progress.is_empty())
     }
 
@@ -161,3 +170,6 @@ impl WriterThread {
         Ok(Self { jobs, progress })
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests;
