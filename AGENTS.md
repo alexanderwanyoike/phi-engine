@@ -32,6 +32,7 @@ Always keep these docs in sync when changing architecture or APIs:
 phi_core         (no internal deps: ECS, math, Plugin trait)
 phi_json         (no internal deps: the checked JSON parse, no plugin)
 phi_names        (no internal deps: the name hints of error messages, no plugin)
+phi_storage      phi_json (the files of the player, no plugin)
 phi_asset        phi_core
 phi_input        phi_core
 phi_net          phi_core
@@ -50,7 +51,7 @@ phi_rpc          phi_core, phi_asset, phi_json, phi_scene, phi_animation, phi_au
 phi_mcp          phi_core, phi_json, phi_rpc
 phi_engine       the crates above: project loader, window host, runner and browser start.
                  phi_net, phi_rpc and phi_mcp only with live_tools (default).
-                 On wasm32: phi_render_wgpu only with webgl or webgpu, phi_render_cpu only with basic.
+                 On wasm32: no phi_storage, phi_render_wgpu only with webgl or webgpu, phi_render_cpu only with basic.
 phi_cli          phi_engine, phi_json, phi_rpc, phi_mcp (binary: phi)
 phi_web          phi_engine (default-features = false)
 ```

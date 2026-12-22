@@ -4,6 +4,9 @@ Phi copies designs, code and assets such as fonts only from projects with a perm
 
 | Source | License | What Phi uses | Phi files |
 | :--- | :--- | :--- | :--- |
+| [tempfile 3](https://github.com/Stebalien/tempfile) | MIT or Apache 2.0 | A new file with a free name that takes the place of the old save, and the temporary folders of the tests | `crates/phi_storage/src/safe_write.rs` |
+| [Godot 4.4](https://github.com/godotengine/godot/blob/4.4-stable/drivers/windows/file_access_windows.cpp) `FileAccessWindows` | MIT | More attempts at a rename for about 1 second on Windows, because a virus scanner can lock a new file. Phi copies no code | `crates/phi_storage/src/locked_file_retry.rs` |
+| [etcetera 0.11](https://github.com/lunacookies/etcetera) | MIT or Apache 2.0 | The folders of the user on each system | `crates/phi_engine/src/player_settings.rs` |
 | [glyphon 0.12](https://github.com/grovesNL/glyphon/blob/v0.12.0/src/custom_glyph.rs) custom glyphs | MIT, Apache 2.0 or Zlib | Outline masks in the glyph atlas, drawn before the letters of the same text area | `crates/phi_render_wgpu/src/ui_outline_glyphs.rs` |
 | [cosmic-text 0.19](https://github.com/pop-os/cosmic-text/blob/v0.19.0/src/swash.rs) `swash_image` | MIT or Apache 2.0 | The scaler settings of a glyph image, so the outline follows the fill | `crates/phi_render/src/glyph_outline.rs` |
 | [swash 0.2](https://github.com/dfrg/swash) and [zeno 0.3](https://github.com/dfrg/zeno) | MIT or Apache 2.0 | The stroke of the glyph curves with round joins and caps | `crates/phi_render/src/glyph_outline.rs` |
