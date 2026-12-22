@@ -31,7 +31,7 @@ pub fn path_text(path: &Path) -> String {
 
 /// The path of these segments of a typed serde error, in the same form as the duplicate key
 /// check.
-pub(crate) fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String {
+fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String {
     let mut text = String::new();
     for segment in segments {
         let first = text.is_empty();
@@ -47,10 +47,10 @@ pub(crate) fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> 
     text
 }
 
-/// The path of a typed serde error. When a map key makes the error, `ends_with_key` leaves that
+/// The path of a typed serde error. When a map key makes the error, `key_in_path` leaves that
 /// key out of the path, because the message of the error names the key.
-pub fn error_path(path: &Path, ends_with_key: bool) -> String {
-    let keep = path.iter().len().saturating_sub(usize::from(ends_with_key));
+pub fn error_path(path: &Path, key_in_path: bool) -> String {
+    let keep = path.iter().len().saturating_sub(usize::from(key_in_path));
     segments_text(path.iter().take(keep))
 }
 
