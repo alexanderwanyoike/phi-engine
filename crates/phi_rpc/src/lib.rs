@@ -10,6 +10,7 @@ mod audio;
 mod audio_tool_schemas;
 mod capture_renderer;
 mod client;
+mod current_storage;
 mod data_folder;
 mod dispatch;
 mod display_answer;
