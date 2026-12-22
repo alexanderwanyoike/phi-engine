@@ -26,6 +26,7 @@ use crate::scene_change::SceneChange;
 use crate::script_copies::ScriptCopies;
 use crate::script_phase::ScriptPhase;
 use crate::script_saves::ScriptSaves;
+use crate::script_settings;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
@@ -330,6 +331,7 @@ impl ScriptSession {
                     .map(SoundPaths::paths),
                 audio: audio.as_ref(),
                 saves: self.saves.changes(world),
+                settings_save: script_settings::save_state(world),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),

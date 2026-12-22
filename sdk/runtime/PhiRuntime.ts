@@ -37,8 +37,17 @@ import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from
 import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
 
-/** The commands that Rust also applies after a step that failed. */
-const SAVE_COMMANDS: readonly unknown[] = ['write_save', 'delete_save', 'mark_save_damaged'];
+/**
+ * The commands that Rust also applies after a step that failed. A save of the settings writes the
+ * values that Rust has, so the changes of the settings are also here.
+ */
+const SAVE_COMMANDS: readonly unknown[] = [
+  'write_save',
+  'delete_save',
+  'mark_save_damaged',
+  'set_text_scale',
+  'save_settings',
+];
 
 function dispatchTrigger(
   world: RuntimeWorld,
@@ -324,6 +333,7 @@ export class PhiRuntime {
       throw withCleanupErrors(error, reports);
     } finally {
       runtimeSaves.endStep();
+      runtimeSettings.endStep();
     }
   }
 
@@ -376,7 +386,7 @@ export class PhiRuntime {
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
-    runtimeSettings.sync(payload.viewport.text_scale);
+    runtimeSettings.beginStep(payload.viewport.text_scale, payload.settings_save);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {

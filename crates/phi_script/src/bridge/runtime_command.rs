@@ -139,6 +139,7 @@ pub enum RuntimeCommand {
     WriteSave(WriteSaveCommand),
     DeleteSave(DeleteSaveCommand),
     MarkSaveDamaged(MarkSaveDamagedCommand),
+    SaveSettings,
     Quit,
     ChangeScene {
         path: String,
