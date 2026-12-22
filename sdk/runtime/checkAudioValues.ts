@@ -1,5 +1,10 @@
 import { isFiniteF32 } from './isFiniteF32';
 
+/** Quotes a string, so that '0.5' does not look like the number 0.5. */
+function describe(value: unknown): string {
+  return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
 /**
  * Refuses a value that Rust cannot keep as an f32 of 0 or more. `kind` names the value, such as
  * `a fade time`, and `unit` comes after the 0, such as ` seconds`.
@@ -13,7 +18,7 @@ function checkAudioNumber(
 ): asserts value is number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     throw new RangeError(
-      `${call} needs ${kind} of 0${unit} or more, such as ${example}. It got ${String(value)}.`,
+      `${call} needs ${kind} of 0${unit} or more, such as ${example}. It got ${describe(value)}.`,
     );
   }
   if (!isFiniteF32(value)) {
@@ -50,7 +55,7 @@ function checkOptions(
 ): asserts options is object {
   if (typeof options !== 'object' || options === null) {
     throw new TypeError(
-      `${call} needs ${kind} in { ${field} }, such as { ${field}: ${example} }. It got ${String(options)}.`,
+      `${call} needs ${kind} in { ${field} }, such as { ${field}: ${example} }. It got ${describe(options)}.`,
     );
   }
 }
