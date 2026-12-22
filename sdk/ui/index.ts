@@ -17,11 +17,17 @@ export { Image, type ImageOptions } from './Image';
 export { Layer, type LayerOptions } from './Layer';
 export { Row } from './Row';
 export {
-  /** @deprecated Import `Settings` from `phi-engine/settings`. */
+  /**
+   * @deprecated Import `Settings` from `phi-engine/settings`. The next minor release after the one
+   * that adds `phi-engine/settings` removes this export.
+   */
   Settings,
 } from '../settings/Settings';
 export type {
-  /** @deprecated Import `SettingsService` from `phi-engine/settings`. */
+  /**
+   * @deprecated Import `SettingsService` from `phi-engine/settings`. The next minor release after the one
+   * that adds `phi-engine/settings` removes this export.
+   */
   SettingsService,
 } from '../settings/SettingsService';
 export { Slider, type SliderOptions } from './Slider';
