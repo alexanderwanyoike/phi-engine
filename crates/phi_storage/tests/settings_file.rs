@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use phi_storage::{SettingsFault, Storage, StorageTarget, WriteState};
+use phi_storage::{SettingsFault, SettingsState, Storage, StorageTarget};
 
 const GAME: &str = "Neon Survivors";
 
@@ -30,10 +30,10 @@ fn open(folder: &Path) -> Storage {
 }
 
 /// Saves the settings and gives the result after the write.
-fn save(storage: &mut Storage, text: &str) -> WriteState {
+fn save(storage: &mut Storage, text: &str) -> SettingsState {
     let _ = storage.write_settings(text.to_owned(), check);
     storage.finish();
-    storage.settings_write().clone()
+    storage.settings_state()
 }
 
 /// The files of the folder with their text, in the order of their names.
@@ -57,9 +57,9 @@ fn assert_files(folder: &Path, expected: &[(&str, &str)]) {
     assert_eq!(files(folder), expected);
 }
 
-fn failure(state: WriteState) -> String {
+fn failure(state: SettingsState) -> String {
     match state {
-        WriteState::Failed { reason } => reason,
+        SettingsState::Failed { reason } => reason,
         state => panic!("the save did not fail: {state:?}"),
     }
 }
@@ -70,10 +70,10 @@ fn saved_settings_are_there_in_a_new_store() {
     let path = folder.path().join("test saves");
     let mut storage = open(&path);
     assert_eq!(storage.load_settings(parse), None);
-    assert_eq!(*storage.settings_write(), WriteState::Idle);
+    assert_eq!(storage.settings_state(), SettingsState::None);
 
-    assert_eq!(save(&mut storage, "one"), WriteState::Saved);
-    assert_eq!(save(&mut storage, "two"), WriteState::Saved);
+    assert_eq!(save(&mut storage, "one"), SettingsState::Saved);
+    assert_eq!(save(&mut storage, "two"), SettingsState::Saved);
 
     assert_eq!(open(&path).load_settings(parse).as_deref(), Some("two"));
     assert_files(&path, &[("settings.toml", "two")]);
@@ -88,7 +88,7 @@ fn the_settings_of_a_user_are_in_the_configuration_folder() {
     };
     let mut storage = Storage::open(target, "a/b");
 
-    assert_eq!(save(&mut storage, "one"), WriteState::Saved);
+    assert_eq!(save(&mut storage, "one"), SettingsState::Saved);
 
     let file = folder.path().join("config/phi/games/a_b/settings.toml");
     assert_eq!(fs::read_to_string(file).unwrap(), "one");
@@ -109,13 +109,13 @@ fn the_first_save_keeps_a_file_that_the_game_cannot_use() {
         assert_eq!(storage.load_settings(parse), None);
         assert_files(folder.path(), &[("settings.toml", old)]);
 
-        assert_eq!(save(&mut storage, "one"), WriteState::Saved);
-        assert_eq!(save(&mut storage, "two"), WriteState::Saved);
+        assert_eq!(save(&mut storage, "one"), SettingsState::Saved);
+        assert_eq!(save(&mut storage, "two"), SettingsState::Saved);
         assert_files(folder.path(), &[(kept, old), ("settings.toml", "two")]);
 
         // The file can also become unusable while the game runs.
         fs::write(&file, old).unwrap();
-        assert_eq!(save(&mut storage, "three"), WriteState::Saved);
+        assert_eq!(save(&mut storage, "three"), SettingsState::Saved);
         assert_files(
             folder.path(),
             &[(second, old), (kept, old), ("settings.toml", "three")],
@@ -145,9 +145,9 @@ fn the_first_save_keeps_a_file_that_a_person_corrected_during_the_run() {
         }
         storage.finish();
 
-        assert_eq!(*storage.settings_write(), WriteState::Saved);
+        assert_eq!(storage.settings_state(), SettingsState::Saved);
         assert_files(folder.path(), &[(kept, later), ("settings.toml", "two")]);
-        assert_eq!(save(&mut storage, "three"), WriteState::Saved);
+        assert_eq!(save(&mut storage, "three"), SettingsState::Saved);
         assert_files(folder.path(), &[(kept, later), ("settings.toml", "three")]);
     }
 }
@@ -168,7 +168,7 @@ fn a_file_that_phi_could_not_read_at_the_start_stays_for_the_complete_run() {
         error.starts_with("cannot save the settings: Phi cannot read settings.toml"),
         "{error}"
     );
-    assert_eq!(failure(storage.settings_write().clone()), error);
+    assert_eq!(failure(storage.settings_state()), error);
 
     fs::remove_dir(&file).unwrap();
     fs::write(&file, "the choice of the player").unwrap();
@@ -193,7 +193,7 @@ fn a_file_that_phi_cannot_read_during_the_run_stays_until_a_later_save() {
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
 
     fs::remove_dir(&file).unwrap();
-    assert_eq!(save(&mut storage, "one"), WriteState::Saved);
+    assert_eq!(save(&mut storage, "one"), SettingsState::Saved);
 }
 
 #[test]
@@ -217,7 +217,7 @@ fn a_file_that_is_too_large_stays() {
 fn the_store_writes_no_settings_that_the_next_start_cannot_use() {
     let folder = tempfile::tempdir().unwrap();
     let mut storage = open(folder.path());
-    assert_eq!(save(&mut storage, "one"), WriteState::Saved);
+    assert_eq!(save(&mut storage, "one"), SettingsState::Saved);
 
     let reason = failure(save(&mut storage, "damaged"));
 
@@ -230,7 +230,7 @@ fn settings_in_memory_write_no_file() {
     let mut storage = Storage::default();
 
     assert_eq!(storage.load_settings(parse), None);
-    assert_eq!(save(&mut storage, "one"), WriteState::Saved);
+    assert_eq!(save(&mut storage, "one"), SettingsState::Saved);
 }
 
 #[test]
@@ -248,7 +248,7 @@ mod unix {
     use std::os::unix::fs::{symlink, PermissionsExt};
     use std::process::Command;
 
-    use phi_storage::WriteState;
+    use phi_storage::SettingsState;
 
     use super::{assert_files, check, failure, open, parse, save};
 
@@ -303,13 +303,13 @@ mod unix {
             .success());
         for text in ["one", "two", "three"] {
             storage.write_settings(text.to_owned(), check).unwrap();
-            assert_eq!(*storage.settings_write(), WriteState::Saving);
+            assert_eq!(storage.settings_state(), SettingsState::Saving);
         }
         drop(OpenOptions::new().write(true).open(&pipe).unwrap());
 
         storage.finish();
 
-        assert_eq!(*storage.settings_write(), WriteState::Saved);
+        assert_eq!(storage.settings_state(), SettingsState::Saved);
         assert_eq!(
             open(folder.path()).load_settings(parse).as_deref(),
             Some("three")

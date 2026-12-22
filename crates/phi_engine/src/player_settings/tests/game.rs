@@ -5,7 +5,7 @@ use std::path::Path;
 use phi_core::App;
 use phi_render::{DisplayControl, DisplaySettings, RenderPreference, RenderSettings};
 use phi_script::ScriptSource;
-use phi_storage::{SettingsActions, SettingsError, Storage, WriteState};
+use phi_storage::{SettingsActions, SettingsError, SettingsState, Storage};
 use phi_ui::UiViewport;
 use serde_json::json;
 
@@ -79,7 +79,7 @@ pub(super) fn try_save(app: &mut App) -> Result<(), SettingsError> {
 pub(super) fn save(app: &mut App) {
     try_save(app).unwrap();
     let storage = app.world.get_resource::<Storage>().unwrap();
-    assert_eq!(*storage.settings_write(), WriteState::Saved);
+    assert_eq!(storage.settings_state(), SettingsState::Saved);
 }
 
 pub(super) fn text_scale(app: &App) -> f32 {
