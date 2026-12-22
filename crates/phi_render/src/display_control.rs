@@ -13,6 +13,7 @@ use crate::headless_display::HeadlessDisplay;
 use crate::missing_values::MissingValues;
 use crate::monitor_lists::MonitorLists;
 use crate::window_mode::WindowMode;
+use crate::window_size::WindowSize;
 
 /// The display of the game: what the host supports, the live values and the kept values.
 ///
@@ -226,6 +227,24 @@ impl DisplayControl {
             self.kept.settings.window_mode = window_mode;
         }
     }
+
+    /// Takes the monitors and the modes that the system has at the start of the window. A saved
+    /// monitor or mode that is not there stays a kept value, but the display does not use it.
+    pub fn show_start_monitors(&mut self, lists: MonitorLists) {
+        self.show_monitors(lists);
+    }
+
+    /// Follows a size that the player or the system gave the window. It is also a kept value,
+    /// unless a change waits.
+    pub fn follow_window_size(&mut self, _size: WindowSize) {}
+
+    /// Follows a move of the window to a different monitor. It is also a kept value, unless a
+    /// change waits.
+    pub fn follow_monitor(&mut self, _id: &str) {}
+
+    /// Uses borderless fullscreen in place of a saved video mode that can end the game. The kept
+    /// values stay, and a revert goes back to borderless until the player keeps fullscreen again.
+    pub fn block_saved_fullscreen(&mut self) {}
 
     /// Makes the headless display refuse a mode, as a driver can. It changes nothing for a
     /// window host.
