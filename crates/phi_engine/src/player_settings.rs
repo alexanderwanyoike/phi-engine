@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
 use phi_render::{
-    DisplaySettings, DisplaySettingsPatch, GraphicsPatch, GraphicsSettings, RenderPreference,
+    DisplayControl, DisplaySettingsPatch, GraphicsPatch, GraphicsSettings, RenderPreference,
     RenderSettings,
 };
 use serde::Deserialize;
@@ -49,8 +49,12 @@ impl PlayerSettings {
 
     /// Changes the settings in the world, which come from `phi.toml`.
     pub(crate) fn apply(&self, world: &mut World) {
-        self.display
-            .apply(world.resource_or_default::<DisplaySettings>());
+        let mut display = world
+            .resource_or_default::<DisplayControl>()
+            .current()
+            .settings;
+        self.display.apply(&mut display);
+        world.insert_resource(DisplayControl::new(display));
         self.graphics
             .apply(world.resource_or_default::<GraphicsSettings>());
         if let Some(level) = self.render.level {

@@ -12,7 +12,7 @@ use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
 #[cfg(not(target_arch = "wasm32"))]
 use phi_render::RenderSettings;
-use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
+use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
     PrefabLibraryError, PrefabPlacementError, RenderTextures, SceneDocument, SceneError,
@@ -562,7 +562,7 @@ impl LoadedProject {
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
-            .insert_resource(self.manifest.display)
+            .insert_resource(DisplayControl::new(self.manifest.display))
             .insert_resource(self.manifest.render.settings())
             .insert_resource(self.manifest.render.view_layers.clone())
             .insert_resource(self.manifest.render_textures.clone())

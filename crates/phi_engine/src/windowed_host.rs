@@ -11,7 +11,7 @@ use phi_render::FramePresentation;
 use phi_render::RenderPreference;
 use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(target_arch = "wasm32"))]
-use phi_render::{DisplaySettings, WindowMode};
+use phi_render::{DisplayControl, DisplaySettings, WindowMode};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render::{RenderLevel, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,12 +44,14 @@ use crate::active_renderer::ActiveRenderer;
 use crate::browser_audio::resume_audio;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cursor_grab::CursorGrab;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::desktop_display::desktop_display;
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::fullscreen::fullscreen;
+use crate::fullscreen::{fullscreen, has_exclusive_fullscreen};
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -225,6 +227,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .create_window(attributes)
                 .expect("failed to create OS window"),
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app
+            .world
+            .resource_or_default::<DisplayControl>()
+            .use_window_host(desktop_display(has_exclusive_fullscreen(&window)));
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -714,8 +721,8 @@ impl<L: HostListener> WindowedHost<L> {
     fn display_settings(&self) -> DisplaySettings {
         self.app
             .world
-            .get_resource::<DisplaySettings>()
-            .copied()
+            .get_resource::<DisplayControl>()
+            .map(|display| display.current().settings)
             .unwrap_or_default()
     }
 
@@ -758,7 +765,7 @@ impl<L: HostListener> WindowedHost<L> {
         Ok(())
     }
 
-    /// Puts a fullscreen change of the system or the player in the display settings, so that
+    /// Puts a fullscreen change of the system or the player in the display control, so that
     /// RPC gives the real mode and a later change back works.
     fn follow_window_mode(&mut self) {
         let Some(window) = self.window.as_ref() else {
@@ -769,8 +776,8 @@ impl<L: HostListener> WindowedHost<L> {
             self.applied_window_mode = mode;
             self.app
                 .world
-                .resource_or_default::<DisplaySettings>()
-                .window_mode = mode;
+                .resource_or_default::<DisplayControl>()
+                .follow_window_mode(mode);
         }
     }
 }

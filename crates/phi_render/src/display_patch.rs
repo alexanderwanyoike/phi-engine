@@ -1,4 +1,5 @@
 use crate::display_mode::DisplayMode;
+use crate::display_settings_patch::DisplaySettingsPatch;
 use crate::frame_limit::FrameLimit;
 use crate::window_mode::WindowMode;
 use crate::window_size::WindowSize;
@@ -25,5 +26,16 @@ impl DisplayPatch {
             || self.mode.is_some()
             || self.size.is_some()
             || self.monitor.is_some()
+    }
+}
+
+impl From<DisplaySettingsPatch> for DisplayPatch {
+    fn from(patch: DisplaySettingsPatch) -> Self {
+        Self {
+            window_mode: patch.window_mode,
+            vsync: patch.vsync,
+            frame_limit: patch.frame_limit,
+            ..Self::default()
+        }
     }
 }

@@ -10,6 +10,8 @@ mod browser_audio;
 #[cfg(not(target_arch = "wasm32"))]
 mod cursor_grab;
 #[cfg(not(target_arch = "wasm32"))]
+mod desktop_display;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
