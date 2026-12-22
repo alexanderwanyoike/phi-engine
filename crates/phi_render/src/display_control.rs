@@ -260,6 +260,10 @@ impl DisplayControl {
         self.current = self.usable_kept();
     }
 
+    /// Ends the block of `block_saved_fullscreen`. The host calls it when the player kept an
+    /// exclusive mode and the monitor has this mode.
+    pub fn allow_saved_fullscreen(&mut self) {}
+
     /// Makes the headless display refuse a mode, as a driver can. It changes nothing for a
     /// window host.
     pub fn refuse_mode(&mut self, mode: DisplayMode) {

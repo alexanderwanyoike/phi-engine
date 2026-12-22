@@ -185,7 +185,28 @@ fn a_player_can_go_to_the_blocked_mode_again() {
 
     assert_eq!(control.current(), &saved(WindowMode::Fullscreen));
     control.confirm();
+    control.allow_saved_fullscreen();
     apply(&mut control, &to_window_mode(WindowMode::Windowed));
     control.revert();
     assert_eq!(control.current(), &saved(WindowMode::Fullscreen));
+}
+
+/// An agent can keep a mode before the system answers.
+#[test]
+fn a_refusal_does_not_go_back_to_the_blocked_mode() {
+    let mut control = start(WindowMode::Fullscreen, both_monitors());
+    control.block_saved_fullscreen();
+    let patch = DisplayPatch {
+        mode: Some(QHD),
+        ..DisplayPatch::default()
+    };
+    control.apply(&patch, Confirm::NotNeeded).unwrap();
+
+    control.mode_refused();
+
+    assert_eq!(control.kept(), &saved(WindowMode::Fullscreen));
+    assert_eq!(
+        control.current().settings.window_mode,
+        WindowMode::Borderless
+    );
 }
