@@ -1231,24 +1231,24 @@ invalid type: floating point `0.8`, expected a bus table such as { volume = 0.8 
 | `fadeTo(volume, { seconds })` | Fades the volume of the bus from its current value. |
 | `stopAll({ fadeSeconds })` | Stops each sound on this bus, also the sounds of agents. |
 
+The volume of a bus belongs to the player. A game reads and sets bus volumes for the settings of the player, such as a volume slider, and does not change them for its own effects. For an effect, such as quiet music in a pause menu, change the volume of the sound. Then a player who set the music bus to 0.2 still hears it at 0.2 after the menu.
+
 ```ts
-import { Audio } from "phi-engine/audio";
-import { Game } from "phi-engine/game";
+import { Audio, type AudioBusName } from "phi-engine/audio";
+import { Slider } from "phi-engine/ui";
 
-export function openPauseMenu(): void {
-  Game.pause();
-  Audio.bus("music").fadeTo(0.3, { seconds: 0.4 });
-}
-
-export function closePauseMenu(): void {
-  Audio.bus("music").fadeTo(0.8, { seconds: 0.4 });
-  Game.resume();
+export function busSlider(label: string, name: AudioBusName): Slider {
+  const bus = Audio.bus(name);
+  return new Slider(label, (value) => { bus.volume = value / 100; }, {
+    min: 0, max: 100, step: 10, value: Math.round(Math.min(bus.volume, 1) * 100),
+  });
 }
 ```
 
 A module can keep one music track over many scenes, because sounds continue across a scene change. A return to a scene with the same track starts no second loop:
 
 ```ts
+// music.ts
 import type { SoundPath } from "phi-engine/assets";
 import { Audio, type PlayingSound } from "phi-engine/audio";
 
@@ -1259,6 +1259,28 @@ export function playMusic(path: SoundPath, seconds = 2): void {
   if (current?.path === path && current.sound.playing) return;
   current?.sound.stop({ fadeSeconds: seconds });
   current = { path, sound: Audio.play(path, { bus: "music", loop: true, fadeInSeconds: seconds }) };
+}
+
+/** Fades the music track. The volume of the music bus stays the choice of the player. */
+export function fadeMusic(volume: number, seconds = 0.4): void {
+  current?.sound.fadeTo(volume, { seconds });
+}
+```
+
+The pause menu lowers the music track through this module, and gives it its full volume again when it closes:
+
+```ts
+import { Game } from "phi-engine/game";
+import { fadeMusic } from "./music";
+
+export function openPauseMenu(): void {
+  Game.pause();
+  fadeMusic(0.3);
+}
+
+export function closePauseMenu(): void {
+  fadeMusic(1);
+  Game.resume();
 }
 ```
 
