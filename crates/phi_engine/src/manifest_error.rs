@@ -1,6 +1,7 @@
 use std::fmt;
 use std::ops::Range;
 
+use crate::manifest_field_error::ManifestFieldError;
 use crate::project::MANIFEST_FILE;
 
 /// A bad name, value or text in `phi.toml`, with the line where it is.
@@ -13,13 +14,22 @@ pub struct ManifestError {
 }
 
 impl ManifestError {
-    pub(crate) fn new(text: &str, span: Option<Range<usize>>, path: String, message: &str) -> Self {
+    pub(crate) fn new(
+        text: &str,
+        span: Option<Range<usize>>,
+        path: String,
+        message: impl Into<String>,
+    ) -> Self {
         let line = span.map(|span| text[..span.start.min(text.len())].matches('\n').count() + 1);
         Self {
             line,
             path,
-            message: message.to_owned(),
+            message: message.into(),
         }
+    }
+
+    pub(crate) fn from_field(text: &str, field: ManifestFieldError) -> Self {
+        Self::new(text, field.span, field.path, field.message)
     }
 }
 

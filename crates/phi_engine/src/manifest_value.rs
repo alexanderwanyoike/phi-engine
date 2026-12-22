@@ -19,10 +19,8 @@ pub(crate) fn read_manifest<T: DeserializeOwned>(text: &str) -> Result<T, Manife
         node: Node::Table(document.as_table()),
         fallback: None,
     };
-    serde_path_to_error::deserialize(root).map_err(|error| {
-        let field = error.inner().clone().at(error.path());
-        ManifestError::new(text, field.span, field.path, &field.message)
-    })
+    serde_path_to_error::deserialize(root)
+        .map_err(|error| ManifestError::from_field(text, error.inner().clone().at(error.path())))
 }
 
 /// Reads a TOML item with `ManifestFieldError` as the error type.
