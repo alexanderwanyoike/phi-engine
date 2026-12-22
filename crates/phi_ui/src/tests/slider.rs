@@ -10,7 +10,7 @@ use super::support::{
     tree_of, MARK, TRACK,
 };
 use crate::{
-    Element, ElementId, ElementProps, LayerProps, ShapeKind, SliderProps, TextSize, UiColor,
+    Element, ElementId, ElementProps, LayerProps, ShapeKind, SizeToken, SliderProps, UiColor,
     UiDrawList, UiEvent, UiEventKind, UiEvents, UiRect, UiTree, UiTreeError, UiValue,
 };
 
@@ -24,7 +24,7 @@ fn volume_menu(value: f32) -> Vec<Element> {
         }),
         child(1, stretched_column()),
         child(2, slider(0.0, 100.0, 10.0, value)),
-        child(3, text("Volume", TextSize::Body)),
+        child(3, text("Volume", SizeToken::Body)),
         child(2, button(false)),
         child(5, bar(200.0, 20.0)),
     ]

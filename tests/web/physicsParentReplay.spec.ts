@@ -24,7 +24,7 @@ for (const { folder, title } of replays) {
         ['build', join(fixture, 'scripts/index.ts'), '--format=iife', '--target=browser'],
         { encoding: 'utf8' },
       );
-      await openTestPage(page, { hooks: true, basic });
+      await openTestPage(page, { hooks: true, backend: basic ? 'basic' : 'standard' });
       await page.addScriptTag({ content: scripts });
       const actual = await page.evaluate(
         async ({ manifest, scene, count }) => {
@@ -51,7 +51,12 @@ for (const { folder, title } of replays) {
       expect(actual).toEqual(
         expected.map((state) => ({
           ...state,
-          audio: { hardware_available: false, total_played: 0, last_sound: null },
+          audio: {
+            hardware_available: false,
+            total_played: 0,
+            last_sound: null,
+            last_sound_seconds: null,
+          },
         })),
       );
     });

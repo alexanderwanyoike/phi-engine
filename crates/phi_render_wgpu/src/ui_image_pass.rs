@@ -1,20 +1,14 @@
 use std::ops::Range;
 
-use phi_render::FrameDesc;
-use phi_scene::{ImageFilter, TextureLink};
-use phi_ui::UiGraphic;
+use phi_scene::TextureLink;
 
 use crate::engine_shaders::EngineShaders;
-use crate::frame_textures::FrameTextures;
-use crate::texture_2d_bindings::Texture2DBindings;
-use crate::tonemap_bindings::TonemapBindings;
 use crate::ui_batch::UiImageInstance;
-use crate::RenderError;
+use crate::ui_images::UiImages;
 
+/// The image pipeline of one target format and the image instances that it draws.
 pub(crate) struct UiImagePass {
     pipeline: wgpu::RenderPipeline,
-    bindings: Texture2DBindings,
-    tone: wgpu::BindGroup,
     instances: wgpu::Buffer,
 }
 
@@ -24,16 +18,19 @@ impl UiImagePass {
         shaders: &EngineShaders,
         format: wgpu::TextureFormat,
         screen: &wgpu::BindGroupLayout,
-        tonemap: &TonemapBindings,
+        images: &UiImages,
     ) -> Self {
-        let bindings = Texture2DBindings::new(device);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("phi_ui_image_shader"),
             source: wgpu::ShaderSource::Wgsl(shaders.ui_image.into()),
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("phi_ui_image_layout"),
-            bind_group_layouts: &[Some(screen), Some(&tonemap.layout), Some(&bindings.layout)],
+            bind_group_layouts: &[
+                Some(screen),
+                Some(images.tone_layout()),
+                Some(images.layout()),
+            ],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -67,30 +64,8 @@ impl UiImagePass {
         });
         Self {
             pipeline,
-            bindings,
-            tone: tonemap.group.clone(),
             instances: instance_buffer(device, 64),
         }
-    }
-
-    pub(crate) fn prepare(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        frame: &FrameDesc,
-        textures: &mut FrameTextures<'_>,
-    ) -> Result<(), RenderError> {
-        let keys = || {
-            frame
-                .ui
-                .layers()
-                .flat_map(|(layer, _)| &layer.graphics)
-                .filter_map(|graphic| match graphic {
-                    UiGraphic::Image(image) => Some((image.source, ImageFilter::Smooth)),
-                    UiGraphic::Shape(_) => None,
-                })
-        };
-        self.bindings.prepare(device, queue, frame, textures, keys)
     }
 
     pub(crate) fn write_instances(
@@ -113,13 +88,14 @@ impl UiImagePass {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         screen: &wgpu::BindGroup,
+        images: &UiImages,
         link: TextureLink,
         instances: Range<u32>,
     ) {
-        if let Some(group) = self.bindings.get(link, ImageFilter::Smooth) {
+        if let Some(group) = images.group(link) {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, screen, &[]);
-            pass.set_bind_group(1, &self.tone, &[]);
+            pass.set_bind_group(1, images.tone(), &[]);
             pass.set_bind_group(2, group, &[]);
             pass.set_vertex_buffer(0, self.instances.slice(..));
             pass.draw(0..6, instances);

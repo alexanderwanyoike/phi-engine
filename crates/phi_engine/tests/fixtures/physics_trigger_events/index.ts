@@ -6,9 +6,18 @@ let physicsCalls = 0;
 class TriggerProbe extends Component {
   public digit = 0;
   public destroyOtherOnEnter = false;
+  public destroyOtherOnExit = false;
+  /** A pending setParent makes the destroy wait for the tree commands at the end of the step. */
+  public deferDestroy = false;
+  /** Destroys the parent of the other entity in place of the other entity. */
+  public destroyParent = false;
 
   private verifyOther(other: Entity): void {
-    if (this.entity.name === "Sensor" ? !other.name.startsWith("Player") : other.name !== "Sensor") {
+    if (
+      this.entity.name.startsWith("Sensor")
+        ? !other.name.startsWith("Player")
+        : !other.name.startsWith("Sensor")
+    ) {
       throw new Error("A trigger event must give the other entity.");
     }
   }
@@ -20,7 +29,7 @@ class TriggerProbe extends Component {
       witness.transform3d.x = witness.transform3d.x * 10 + this.digit;
       witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit;
     }
-    if (this.destroyOtherOnEnter) other.destroy();
+    if (this.destroyOtherOnEnter) this.destroyOther(other);
   }
 
   override onTriggerExit(other: Entity): void {
@@ -30,6 +39,14 @@ class TriggerProbe extends Component {
       witness.transform3d.y = witness.transform3d.y * 10 + this.digit;
       witness.transform3d.scaleX = witness.transform3d.scaleX * 10 + this.digit + 4;
     }
+    if (this.destroyOtherOnExit) this.destroyOther(other);
+  }
+
+  private destroyOther(other: Entity): void {
+    const target = this.destroyParent ? other.parent : other;
+    if (!target) throw new Error("The other entity has no parent.");
+    if (this.deferDestroy) target.setParent(null);
+    target.destroy();
   }
 }
 

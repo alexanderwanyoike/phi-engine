@@ -38,10 +38,9 @@ impl PrefabLibrary {
         let mut normalized = BTreeMap::new();
         for (path, prefab) in prefabs {
             let project_path = ProjectPath::new(&path)?;
-            let file = project_path.as_path();
-            if !file.starts_with("prefabs") || file.extension().is_none_or(|ext| ext != "pfb") {
-                return Err(PrefabLibraryError::NotAPrefab(path));
-            }
+            // The error names the key as the project gave it.
+            check_prefab_file(&project_path)
+                .map_err(|_| PrefabLibraryError::NotAPrefab(path.clone()))?;
             let key = project_path.as_str().to_owned();
             if normalized.insert(key.clone(), Arc::new(prefab)).is_some() {
                 return Err(PrefabLibraryError::Duplicate(key));
@@ -79,6 +78,20 @@ impl PrefabLibrary {
             .get(path.as_str())
             .ok_or_else(|| PrefabLibraryError::Missing(path.as_str().to_owned()))?;
         Ok((path, prefab))
+    }
+}
+
+/// Accepts a `.pfb` path under `prefabs/`.
+///
+/// # Errors
+///
+/// Gives [`PrefabLibraryError::NotAPrefab`] for another path.
+pub fn check_prefab_file(path: &ProjectPath) -> Result<(), PrefabLibraryError> {
+    let file = path.as_path();
+    if file.starts_with("prefabs") && file.extension().is_some_and(|ext| ext == "pfb") {
+        Ok(())
+    } else {
+        Err(PrefabLibraryError::NotAPrefab(path.as_str().to_owned()))
     }
 }
 

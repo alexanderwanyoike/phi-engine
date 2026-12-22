@@ -1,9 +1,10 @@
 use std::fmt;
 
 use serde::de;
-use serde_path_to_error::{Path, Segment};
+use serde_path_to_error::Path;
 
 use super::nearest_name::nearest_name;
+use phi_json::segments_text;
 
 /// A bad value in an effect file, with the JSON path of the value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,14 +31,10 @@ impl EffectFieldError {
             .iter()
             .len()
             .saturating_sub(usize::from(self.key_in_path));
-        let mut text = String::new();
-        for segment in path.iter().take(keep) {
-            if !text.is_empty() && !matches!(segment, Segment::Seq { .. }) {
-                text.push('.');
-            }
-            text.push_str(&segment.to_string());
+        Self {
+            path: segments_text(path.iter().take(keep)),
+            ..self
         }
-        Self { path: text, ..self }
     }
 
     /// The error of a value inside the value at `prefix`.
@@ -93,4 +90,21 @@ fn quoted(names: &[&str]) -> String {
         .map(|name| format!("\"{name}\""))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    #[test]
+    fn the_path_of_a_serde_error_quotes_a_key_with_a_dot() {
+        let error = serde_path_to_error::deserialize::<_, BTreeMap<String, Vec<u32>>>(
+            serde_json::json!({ "spark.trail": [1, "x"] }),
+        )
+        .unwrap_err();
+        let field = EffectFieldError::new("", "a message").at(error.path());
+        assert_eq!(field.path, r#"["spark.trail"][1]"#);
+    }
 }

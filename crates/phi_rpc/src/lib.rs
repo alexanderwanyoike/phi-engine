@@ -17,8 +17,10 @@ mod line_reader;
 mod particle_effects;
 mod particle_tool_schemas;
 mod particles;
+mod prefab_export;
 mod project_folder;
 mod protocol;
+mod request_line;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_assets;
 mod server;
@@ -26,12 +28,14 @@ mod session;
 mod token;
 mod tool_registry;
 mod tool_schemas;
+mod ui;
 
 pub use client::{RpcClient, RpcClientError};
 pub use dispatch::RpcDispatcher;
 pub use game_lock::GameLock;
 pub use project_folder::ProjectFolder;
 pub use protocol::{RpcErrorObject, RpcRequest, RpcResponse, AUTHENTICATE_METHOD, INVALID_PARAMS};
+pub use request_line::{refusal, Refusal};
 pub use server::RpcTcpServer;
 pub use session::RpcSession;
 pub use token::RpcToken;

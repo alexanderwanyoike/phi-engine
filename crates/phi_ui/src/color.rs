@@ -34,9 +34,33 @@ impl UiColor {
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
+    /// This colour drawn with its alpha over the opaque colour `back`, as the renderers blend it:
+    /// in linear values. The result is opaque.
+    pub(crate) fn over(self, back: Self) -> Self {
+        let (front, under) = (self.to_linear(), back.to_linear());
+        let blend = |channel: usize| {
+            linear_to_srgb(front[channel] * self.a + under[channel] * (1.0 - self.a))
+        };
+        Self {
+            r: blend(0),
+            g: blend(1),
+            b: blend(2),
+            a: 1.0,
+        }
+    }
+
     fn relative_luminance(self) -> f32 {
         let [r, g, b, _] = self.to_linear();
         0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+}
+
+/// The inverse of the sRGB transfer function of `phi_core::Color::from_srgba`.
+fn linear_to_srgb(value: f32) -> f32 {
+    if value <= 0.003_130_8 {
+        value * 12.92
+    } else {
+        1.055 * value.powf(1.0 / 2.4) - 0.055
     }
 }
 

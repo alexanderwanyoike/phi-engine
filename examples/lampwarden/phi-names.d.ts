@@ -38,10 +38,14 @@ declare module "phi-engine/game" {
       | "assets/effects/lamp-sparks.vfx";
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: {
       "assets/effects/lamp-sparks.vfx": "embers";
     };
     materials: Record<never, never>;
     cubeMaps: never;
+    fonts:
+      | "fonts/Bangers-Regular.ttf";
+    audioBuses: never;
   }
 }

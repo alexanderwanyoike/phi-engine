@@ -85,7 +85,7 @@ fn an_image_path_round_trips_through_a_typed_sprite_handle() {
     );
     assert_eq!(sprite.filter, ImageFilter::Pixelated);
     let exported = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
-    assert_eq!(exported["version"], 22);
+    assert_eq!(exported["version"], phi_scene::SCENE_VERSION);
     assert_eq!(exported["entities"][0]["sprite2d"], node);
 }
 
@@ -372,4 +372,28 @@ fn a_prefab_render_texture_sprite_can_override_its_image_with_a_file() {
     load_scene_into_world(&mut app.world, &doc).unwrap();
     let export = serde_json::to_value(export_scene(&app.world).unwrap()).unwrap();
     assert_eq!(export["entities"][0]["sprite2d"]["image"], OTHER);
+}
+
+#[test]
+fn a_prefab_override_quotes_an_unknown_key_with_a_dot() {
+    let prefab: PrefabDocument = serde_json::from_value(json!({
+        "version": 8, "root": { "sprite2d": sprite(PATH, 1, "quad") }
+    }))
+    .unwrap();
+    let library =
+        PrefabLibrary::new(BTreeMap::from([("prefabs/sprite.pfb".to_owned(), prefab)])).unwrap();
+    let mut app = app();
+    app.insert_resource(library);
+    let scene: SceneDocument = serde_json::from_value(json!({
+        "version": 8,
+        "entities": [{ "prefab": "prefabs/sprite.pfb", "props": {"Sprite2D": {"color": {"r.g": 1}}} }]
+    }))
+    .unwrap();
+    let error = load_scene_into_world(&mut app.world, &scene)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(r#".color["r.g"] is not a property of this component"#),
+        "{error}"
+    );
 }

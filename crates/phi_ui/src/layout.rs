@@ -57,6 +57,12 @@ impl UiLayout {
         self.laid_out.map_or(1.0, |(_, viewport)| viewport.scale())
     }
 
+    /// The text scale of the last layout.
+    pub(crate) fn text_scale(&self) -> f32 {
+        self.laid_out
+            .map_or(1.0, |(_, viewport)| viewport.text_scale)
+    }
+
     pub fn rect(&self, id: ElementId) -> Option<UiRect> {
         self.rects.get(&id).copied()
     }

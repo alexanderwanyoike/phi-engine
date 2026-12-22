@@ -2,8 +2,8 @@ use phi_scene::{ImagePath, TextureFileLink, TextureLink};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BarProps, ButtonProps, ChoiceProps, ContainerProps, ElementKind, IconProps, ImageProps,
-    LayerProps, SliderProps, SpacerProps, TextProps, ToggleProps,
+    BarProps, ButtonProps, ChoiceProps, ContainerProps, ElementKind, FontPath, IconProps,
+    ImageProps, LayerProps, SliderProps, SpacerProps, TextProps, ToggleProps,
 };
 
 /// The properties of an element. The variant gives the kind, so a kind cannot have the properties of another kind.
@@ -45,12 +45,22 @@ impl<L> ElementProps<L> {
         }
     }
 
+    /// The project font of a text or of the options of a choice. None is the engine font.
+    pub fn font(&self) -> Option<&FontPath> {
+        match self {
+            Self::Text(text) => text.font.as_ref(),
+            Self::Choice(choice) => choice.font.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Gives the reason why the values do not make an element of the kind.
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
             Self::Slider(slider) => slider.check(),
             Self::Choice(choice) => choice.check(),
             Self::Image(image) => image.check(),
+            Self::Text(text) => text.check(),
             _ => Ok(()),
         }
     }

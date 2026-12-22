@@ -1,8 +1,10 @@
 import { Element } from './Element';
+import { checkFontPath } from './checkFontPath';
 import { Text } from './Text';
 import { Theme } from './Theme';
 import { finiteColor } from './finiteColor';
 import type { Color } from '../math/Color';
+import type { TextFont } from './FontPath';
 import type { ElementKind } from './ElementKind';
 import type { WireValue } from './WireValue';
 import { checkOptions } from '../runtime/checkOptions';
@@ -13,6 +15,8 @@ export interface ControlOptions {
   background?: Color;
   /** The colour of the marks that show the value. The default is `Theme.text`. */
   color?: Color;
+  /** The font of the label, and of the options of a choice. The default is `Theme.font`. */
+  font?: TextFont;
 }
 
 /**
@@ -49,7 +53,12 @@ export abstract class Control extends Element {
       options.background ?? Theme.buttonBackground,
     );
     this.colorValue = finiteColor(`${typeName}.color`, options.color ?? Theme.text);
-    this.labelText = new Text(label);
+    this.labelText = new Text(label, {
+      font: checkFontPath(
+        `${typeName}.font`,
+        options.font === undefined ? Theme.font : options.font,
+      ),
+    });
     this.labelText.setParent(this);
     this.items.push(this.labelText);
   }
@@ -60,6 +69,16 @@ export abstract class Control extends Element {
 
   set label(value: string) {
     this.labelText.text = value;
+  }
+
+  /** The font of the label: a font file of `[ui] fonts`, or null for the engine font. */
+  get font(): TextFont {
+    return this.labelText.font;
+  }
+
+  set font(value: TextFont) {
+    this.labelText.font = checkFontPath(`${this.typeName}.font`, value);
+    this.changed();
   }
 
   /** A copy of the background colour. Set a new colour to change it. */

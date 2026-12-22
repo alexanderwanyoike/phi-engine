@@ -23,6 +23,8 @@ impl Plugin for MyAwesomePlugin {
 }
 ```
 
+A plugin adds each system to a `Stage`. The systems of one stage run in the order that the plugins add them. Each fixed step runs `FixedUpdate`, `FixedPostUpdate` and then `FixedLast`. Put a system in `FixedLast` when it must see all the results of the fixed step, such as the physics and the animation of `FixedPostUpdate`. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Why the Core Kernel Is *Not* a Plugin
 
 `phi_core` (`App`, `World`, `Entity`, `Time`, `Stage`, and the `Plugin` trait itself) is the **non-plugin kernel**. It is the small host that everything else plugs into. Making the kernel itself a plugin would add indirection without benefit; keeping it small means every optional capability cleanly extends it via `app.add_plugin(...)`.
@@ -35,7 +37,7 @@ There are no plugin bundles. The project loader (`LoadedProject::build_app`) add
 * **`InputPlugin`**: The keyboard, mouse and gamepad state, and the actions and axes of the `[input]` map in `phi.toml`.
 * **`UiPlugin`**: The game interface: layout, text, focus and the HUD.
 * **`ScenePlugin`**: Text-first scene schema, camera, environment (the sky material, the sky light file, ambient light and fog), post-processing settings, unified Editor/MCP command bus, and the world transforms of the entity tree in `PostUpdate`.
-* **`AudioPlugin`**: Registers WAV and Ogg Vorbis asset loaders and handles `PlaySound` and `StopSound` in PostUpdate. Headless output keeps the play stats and loop IDs without starting a device.
+* **`AudioPlugin`**: Registers WAV and Ogg Vorbis asset loaders and handles `PlaySound` and `StopSound` in PostUpdate. It makes the `AudioMixer` from the `AudioSettings` resource (the project inserts it from `[audio]` in `phi.toml`), and `update_mixer` advances the mixer in PostUpdate on the frame time. Headless output keeps the play stats and the mixer without starting a device.
 * **`Physics3DPlugin`**: Simulates 3D bodies and collects trigger events in `FixedPostUpdate`. The project loader adds it before the script plugin and sets its gravity, interpolation flag and collision layers from `[physics]` in `phi.toml`. The script plugin uses its typed 3D ray query API during each script phase. It records the two most recent fixed poses for moving root 3D bodies. When the debug view is on, it gives the renderer collider lines in `PostUpdate`.
 * **`ScriptPlugin`**: Runs the TypeScript components of the game in each script phase. See [SCRIPTING.md](SCRIPTING.md).
 * **`AnimationPlugin`**: Advances clip clocks and writes the simulation bone transforms in `FixedPostUpdate`. Samples separate render poses in `Update` when interpolation is on. The project loader adds it after scripts and before rendering on the desktop and in the browser.

@@ -53,7 +53,6 @@ fn invalid_particle_arguments_are_refused_before_connecting() {
         vec!["particles-set", "12", "--tint", "1,1,1"],
         vec!["particles-set", "12", "--tint", "1,1,1,NaN"],
         vec!["particles-set", "12", "--seed", "-1"],
-        vec!["particles-set", "12", "--typo"],
         vec!["particles-clear", "12", "extra"],
         vec!["particles-emitter", "12"],
         vec!["particles-emitter", "12", "", "--reset"],

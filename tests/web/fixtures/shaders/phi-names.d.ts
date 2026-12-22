@@ -28,6 +28,7 @@ declare module "phi-engine/game" {
     effects: never;
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: Record<never, never>;
     materials: {
       "assets/edge.mat": "screen";
@@ -35,5 +36,7 @@ declare module "phi-engine/game" {
       "assets/sky.mat": "sky";
     };
     cubeMaps: never;
+    fonts: never;
+    audioBuses: never;
   }
 }

@@ -37,15 +37,18 @@ import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
 
 function dispatchTrigger(
+  world: RuntimeWorld,
   entity: RuntimeEntity,
   other: RuntimeEntity,
   kind: WirePhysicsEvent['kind'],
   components: readonly Component[],
 ): void {
   for (const component of components) {
-    if (!entity.isAlive) break;
-    if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
-    else component.onTriggerExit?.(other);
+    if (world.isLeaving(entity)) break;
+    world.callHook(component, () => {
+      if (kind === 'trigger_enter') component.onTriggerEnter?.(other);
+      else component.onTriggerExit?.(other);
+    });
   }
 }
 
@@ -294,9 +297,9 @@ export class PhiRuntime {
     for (const event of events) {
       const first = this.sync.entities.get(event.first);
       const second = this.sync.entities.get(event.second);
-      if (first?.isAlive && second?.isAlive) {
-        dispatchTrigger(first, second, event.kind, active.get(first) ?? []);
-        dispatchTrigger(second, first, event.kind, active.get(second) ?? []);
+      if (first && second && !this.world.isLeaving(first) && !this.world.isLeaving(second)) {
+        dispatchTrigger(this.world, first, second, event.kind, active.get(first) ?? []);
+        dispatchTrigger(this.world, second, first, event.kind, active.get(second) ?? []);
       }
     }
   }
@@ -414,7 +417,7 @@ export class PhiRuntime {
         if (!entity.isAlive) break;
         if (!this.startedComponents.has(comp)) {
           this.startedComponents.add(comp);
-          comp.onStart?.();
+          this.world.callHook(comp, () => comp.onStart?.());
         }
       }
     }
@@ -424,6 +427,12 @@ export class PhiRuntime {
 
     if (payload.phase === 'physics') {
       this.dispatchPhysicsEvents(payload.physics_events ?? [], active);
+    } else if (payload.phase === 'markers') {
+      this.world.markers.dispatch(
+        payload.marker_events ?? [],
+        (owner, run) => this.world.callHook(owner, run),
+        (entity) => this.world.isLeaving(entity),
+      );
     } else {
       for (const [entity, components] of active) {
         for (const comp of components) {
@@ -431,12 +440,17 @@ export class PhiRuntime {
           if (payload.phase === 'fixed_update') {
             this.output.inFixedUpdate = true;
             try {
-              comp.onFixedUpdate?.(payload.fixed_dt);
+              if (comp.onFixedUpdate) {
+                this.world.callHook(comp, () => comp.onFixedUpdate?.(payload.fixed_dt));
+              }
             } finally {
               this.output.inFixedUpdate = false;
             }
-          } else if (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused) {
-            comp.onUpdate?.(payload.dt);
+          } else if (
+            comp.onUpdate &&
+            (!runtimeGame.paused || (comp.constructor as typeof Component).runsWhenPaused)
+          ) {
+            this.world.callHook(comp, () => comp.onUpdate?.(payload.dt));
           }
         }
       }

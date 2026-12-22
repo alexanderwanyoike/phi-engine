@@ -57,6 +57,7 @@ declare module "phi-engine/game" {
       | "assets/effects/effect-30.vfx";
     clips: Record<never, never>;
     bones: Record<never, never>;
+    markers: Record<never, never>;
     emitters: {
       "assets/effects/effect-01.vfx": "smoke" | "spark";
       "assets/effects/effect-02.vfx": "smoke" | "spark";
@@ -89,5 +90,6 @@ declare module "phi-engine/game" {
       "assets/effects/effect-29.vfx": "smoke" | "spark";
       "assets/effects/effect-30.vfx": "smoke" | "spark";
     };
+    audioBuses: never;
   }
 }

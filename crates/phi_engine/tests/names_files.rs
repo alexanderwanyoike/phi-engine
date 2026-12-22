@@ -1,19 +1,29 @@
-//! Each example, template and test fixture that the tests run in place commits a
-//! phi-names.d.ts that has the names of the project now.
+//! Each example, template and test fixture commits a phi-names.d.ts that has the names of the
+//! project now.
 
 use std::path::{Path, PathBuf};
 
-use phi_engine::{check_names_file, NamesFileState};
+use phi_engine::{check_names_file, NamesFileState, NAMES_FILE};
 
-/// The fixtures that the tests load in place. A load writes a stale or missing names file, so
-/// each one commits a current file, and a test run changes no file of the repository.
-const FIXTURES: [&str; 6] = [
-    "crates/phi_engine/tests/fixtures/scene_change",
-    "crates/phi_cli/tests/fixtures/screenshot_ok",
-    "crates/phi_cli/tests/fixtures/screenshot_script_error",
-    "crates/phi_cli/tests/fixtures/ui_hud",
-    "crates/phi_cli/tests/fixtures/web_two_scenes",
-    "crates/phi_cli/tests/fixtures/web_other_protocol",
+/// The fixtures that `yarn test:web:build` builds. A web build refuses a stale or missing names
+/// file, so each one commits a current file. The animation, layers, markers and fonts fixtures are
+/// not here, because their names need a model or font files that a build script copies. Their
+/// build scripts, `layer_fixture.rs` and `marker_fixture.rs` check their files.
+const WEB_FIXTURES: [&str; 7] = [
+    "tests/replay/jump-buffer",
+    "tests/web/mouse-look-project",
+    "tests/web/fixtures/material-maps",
+    "tests/web/fixtures/portal",
+    "tests/web/fixtures/shaders",
+    "tests/web/fixtures/sky-2d",
+    "tests/web/fixtures/sky-light-file",
+];
+
+/// The folders of the Rust test fixtures. A load in place writes a stale names file, so a test
+/// run would hide it. Each fixture that commits a names file is checked, also a new one.
+const RUST_FIXTURE_FOLDERS: [&str; 2] = [
+    "crates/phi_cli/tests/fixtures",
+    "crates/phi_engine/tests/fixtures",
 ];
 
 fn in_repository(path: &str) -> PathBuf {
@@ -35,12 +45,18 @@ fn projects_in(folder: &str) -> Vec<PathBuf> {
 
 #[test]
 fn each_example_template_and_fixture_has_a_current_names_file() {
-    let fixtures = FIXTURES.map(in_repository).to_vec();
-    let projects = [projects_in("examples"), projects_in("templates"), fixtures].concat();
+    let mut projects = [projects_in("examples"), projects_in("templates")].concat();
+    projects.extend(WEB_FIXTURES.map(in_repository));
+    projects.extend(
+        RUST_FIXTURE_FOLDERS
+            .iter()
+            .flat_map(|folder| projects_in(folder))
+            .filter(|project| project.join(NAMES_FILE).is_file()),
+    );
     assert!(projects.len() >= 10, "found only {projects:?}");
     for project in projects {
         assert_eq!(
-            check_names_file(&project).expect("the project files"),
+            check_names_file(&project).expect("the project files").state,
             NamesFileState::Current,
             "{} needs a new phi-names.d.ts. Run phi types {0} and commit the file.",
             project.display()

@@ -1,0 +1,11 @@
+[project]
+name = "Project fonts check"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 640
+height = 400
+
+[ui]
+fonts = ["fonts/Bangers-Regular.ttf", "fonts/Exo2-Regular.ttf"]

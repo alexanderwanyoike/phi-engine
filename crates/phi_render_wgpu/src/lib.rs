@@ -63,10 +63,16 @@ mod texture_feedback;
 mod texture_store;
 mod tonemap_bindings;
 mod ui_batch;
+mod ui_draw_set;
 mod ui_image_pass;
+mod ui_images;
+mod ui_outline_glyphs;
 mod ui_pass;
+mod ui_reduced_text;
+mod ui_scene_pass;
 mod ui_screen_uniform;
 mod ui_shape_instance;
+mod ui_site_pass;
 mod ui_target;
 mod ui_text;
 mod ui_text_error;
@@ -197,6 +203,8 @@ mod sprite_batch_tests;
 mod sun_cascade_tests;
 #[cfg(test)]
 mod sun_projection_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod ui_text_atlas_tests;
 
 #[cfg(test)]
 mod point_shadow_tests;

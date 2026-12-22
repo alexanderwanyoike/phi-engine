@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
 //!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|window-mode|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -11,6 +11,7 @@ mod animation_rpc;
 mod asset_inspect;
 mod asset_report_text;
 mod capture_rpc;
+mod flags;
 mod names_file_error;
 mod new_project_error;
 mod package_name;
@@ -26,13 +27,14 @@ mod web_build;
 
 use std::path::{Path, PathBuf};
 
+use flags::{split_words, value_of, Flags, Word, Words};
 use phi_engine::render::RenderPreference;
 use phi_engine::{
     check_names_file, run_project_with_level, write_names_file, NamesFileState, RunMode, NAMES_FILE,
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
-use rpc_args::{rpc_command, split_project};
+use rpc_args::{check_rpc_flags, rpc_command, split_project};
 use rpc_request_error::RpcRequestError;
 use screenshot_size::parse_screenshot_size;
 use types_args::TypesArgs;
@@ -51,6 +53,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tphi --version | phi -V              Show the version of phi\n\
      \tphi --help | phi -h                 Show this help\n\
      \n\
+     A flag with a value also takes the form --flag=value, such as --frames=3.\n\
+     \n\
      Run Options:\n\
      \t--screenshot <path.png>             Render a headless GPU frame and exit\n\
      \t--frames <N>                        Simulation frames before screenshot (default: 100).\n\
@@ -65,26 +69,48 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tsky gradient | sky <path.mat> [--params '<json>']\n\
      \tsky-light <diffuse.ktx2> <specular.ktx2> | sky-light none\n\
      \tmesh-material <id> '<json>'\n\
-     \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | capture [name.png] [--render-texture <name>]\n\
+     \texport-prefab <path.pfb> <instance id>\n\
+     \tframe-limit <n> | window-mode <windowed|borderless|fullscreen> | render-level [level] | render-stats | render-textures | fonts | capture [name.png] [--render-texture <name>]\n\
      \tgraphics | set-graphics <json> | step <n> | mcp-bridge\n\
      \tplay-clip <id> <clip> [--from <file>] [--time <s>] [--speed <x>] [--crossfade <s>] [--loop] [--layer <layer>]\n\
      \tclip-state <id>\n\
      \tset-layer <id> <layer> [--bones <bone,bone>] [--weight <0 to 1>]\n\
      \tstop-layer <id> <layer> [--crossfade <s>]\n\
+     \tmarkers <id>\n\
+     \tset-markers <id> <clip> '<json>' [--from <file>]\n\
      \tparticles-set <id> [--effect <path>] [--play | --stop] [--tint r,g,b,a] [--seed n] [--despawn-when-done] [--reset]\n\
      \tparticles-emitter <id> <emitter> [--set '<json>'] [--reset]\n\
      \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects";
+
+const RUN_FLAGS: Flags = Flags {
+    values: &["--screenshot", "--frames", "--size", "--render-level"],
+    switches: &["--mcp", "--rpc"],
+};
+
+const NEW_FLAGS: Flags = Flags {
+    values: &["--template"],
+    switches: &["--list"],
+};
+
+/// Prints the line of an unknown flag and exits, with no usage, as for an unknown command.
+fn refuse_unknown_flags(check: Result<(), String>) {
+    if let Err(line) = check {
+        eprintln!("{line}");
+        std::process::exit(1);
+    }
+}
 
 fn print_usage() {
     eprintln!("{USAGE}");
 }
 
-fn handle_run(args: &[String]) {
-    let Some(project_dir) = args.first() else {
+fn handle_run(args: &[Word]) {
+    let Some(&Word::Value(project_dir)) = args.first() else {
         eprintln!("Missing <project_dir>. Example: phi run examples/neon_survivors");
         std::process::exit(1);
     };
 
+    refuse_unknown_flags(RUN_FLAGS.check("run", &args[1..]));
     let mode = run_mode(&args[1..]).unwrap_or_else(|err| {
         eprintln!("{err}");
         std::process::exit(1);
@@ -99,57 +125,47 @@ fn handle_run(args: &[String]) {
     }
 }
 
-fn run_level(args: &[String]) -> Result<Option<RenderPreference>, String> {
-    let mut options = args
-        .iter()
-        .enumerate()
-        .filter(|(_, arg)| arg.as_str() == "--render-level");
-    let Some((index, _)) = options.next() else {
-        return Ok(None);
-    };
-    if options.next().is_some() {
+fn run_level(args: &[Word]) -> Result<Option<RenderPreference>, String> {
+    let flag = Word::Flag("--render-level");
+    if args.iter().filter(|&&word| word == flag).count() > 1 {
         return Err("give --render-level only one time".to_string());
     }
-    args.get(index + 1)
+    let Some(value) = value_of(args, "--render-level") else {
+        return Ok(None);
+    };
+    value
         .ok_or_else(|| "--render-level needs a value".to_string())?
         .parse::<RenderPreference>()
         .map(Some)
         .map_err(|error| error.to_string())
 }
 
-fn run_mode(args: &[String]) -> Result<RunMode, String> {
-    Ok(if args.iter().any(|a| a == "--mcp") {
+fn run_mode(args: &[Word]) -> Result<RunMode, String> {
+    Ok(if args.contains(&Word::Flag("--mcp")) {
         RunMode::McpStdio
-    } else if let Some(pos) = args.iter().position(|a| a == "--screenshot") {
-        let output_path = args
-            .get(pos + 1)
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("phi_frame.png"));
-        let frames = args
-            .iter()
-            .position(|a| a == "--frames")
-            .and_then(|i| args.get(i + 1))
-            .and_then(|s| s.parse().ok())
+    } else if let Some(path) = value_of(args, "--screenshot") {
+        let frames = value_of(args, "--frames")
+            .flatten()
+            .and_then(|frames| frames.parse().ok())
             .unwrap_or(100);
-        let size = args
-            .iter()
-            .position(|a| a == "--size")
-            .map(|i| parse_screenshot_size(args.get(i + 1).map_or("", String::as_str)))
+        let size = value_of(args, "--size")
+            .map(|size| parse_screenshot_size(size.unwrap_or("")))
             .transpose()?;
         RunMode::Screenshot {
-            output_path,
+            output_path: PathBuf::from(path.unwrap_or("phi_frame.png")),
             frames,
             size,
         }
-    } else if args.iter().any(|a| a == "--rpc") {
+    } else if args.contains(&Word::Flag("--rpc")) {
         RunMode::WindowedWithRpc
     } else {
         RunMode::Windowed
     })
 }
 
-fn handle_new(args: &[String]) {
-    if args.iter().any(|arg| arg == "--list") {
+fn handle_new(args: &[Word]) {
+    refuse_unknown_flags(NEW_FLAGS.check("new", args));
+    if args.contains(&Word::Flag("--list")) {
         if args.len() > 1 {
             eprintln!("--list takes no other arguments\nUsage: phi new --list");
             std::process::exit(1);
@@ -197,20 +213,21 @@ fn handle_new(args: &[String]) {
     );
 }
 
-fn new_project_args(args: &[String]) -> Result<(PathBuf, String), String> {
+fn new_project_args(args: &[Word]) -> Result<(PathBuf, String), String> {
     let mut target = None;
     let mut template = None;
-    let mut rest = args.iter();
-    while let Some(arg) = rest.next() {
-        match arg.as_str() {
-            "--template" => {
-                let name = rest.next().ok_or("--template needs a name")?;
-                if template.replace(name.clone()).is_some() {
+    let mut rest = Words::new(args);
+    while let Some(word) = rest.next() {
+        match word {
+            Word::Flag("--template") => {
+                let name = rest.value().ok_or("--template needs a name")?;
+                if template.replace(name.to_owned()).is_some() {
                     return Err("give --template only one time".to_string());
                 }
             }
-            option if option.starts_with("--") => return Err(format!("unknown option {option}")),
-            folder => {
+            Word::Flag(option) => return Err(format!("unknown option {option}")),
+            Word::Attached(value) => return Err(format!("{value} follows a flag with no value")),
+            Word::Value(folder) => {
                 if target.replace(PathBuf::from(folder)).is_some() {
                     return Err("give only one folder".to_string());
                 }
@@ -236,18 +253,20 @@ fn find_session(project_dir: &Path) -> Result<RpcSession, String> {
         .map_err(|err| format!("Found no RPC session in {}: {err}", project_dir.display()))
 }
 
-fn handle_rpc(args: &[String]) {
+fn handle_rpc(args: &[Word]) {
     let (project_dir, rest) = split_project(args).unwrap_or_else(|err| {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    let Some(&cmd) = rest.first() else {
+    refuse_unknown_flags(check_rpc_flags(&rest));
+    let Some((command, options)) = rest.split_first() else {
         print_usage();
         std::process::exit(1);
     };
+    let cmd = command.text();
     // No request means the MCP bridge.
     let request = (cmd != "mcp-bridge").then(|| {
-        rpc_command(cmd, &rest[1..]).unwrap_or_else(|error| {
+        rpc_command(cmd, options).unwrap_or_else(|error| {
             eprintln!("{error}");
             if !matches!(error, RpcRequestError::UnknownCommand(_)) {
                 print_usage();
@@ -299,7 +318,8 @@ fn handle_rpc(args: &[String]) {
     }
 }
 
-fn handle_build(args: &[String]) {
+fn handle_build(args: &[Word]) {
+    refuse_unknown_flags(web_build::WebBuildArgs::FLAGS.check("build", args));
     let args = web_build::WebBuildArgs::parse(args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi build --web <project_dir> --out <dir>");
         std::process::exit(1);
@@ -310,16 +330,23 @@ fn handle_build(args: &[String]) {
     }
 }
 
-fn handle_types(args: &[String]) {
+fn handle_types(args: &[Word]) {
+    refuse_unknown_flags(TypesArgs::FLAGS.check("types", args));
     let args = TypesArgs::parse(args).unwrap_or_else(|message| {
         eprintln!("{message}\nUsage: phi types [<project_dir>] [--check]");
         std::process::exit(1);
     });
-    let state = if args.check {
+    let report = if args.check {
         check_names_file(&args.project)
     } else {
         write_names_file(&args.project)
     };
+    let state = report.map(|report| {
+        for warning in &report.warnings {
+            eprintln!("warning: {warning}");
+        }
+        report.state
+    });
     match state {
         Ok(NamesFileState::Current) => println!("{NAMES_FILE} is current."),
         Ok(NamesFileState::NotTypeScript) => {
@@ -339,8 +366,9 @@ fn handle_types(args: &[String]) {
     }
 }
 
-fn handle_build_web_engine(args: &[String]) {
-    let [out] = args else {
+fn handle_build_web_engine(args: &[Word]) {
+    refuse_unknown_flags(Flags::NONE.check("build-web-engine", args));
+    let [Word::Value(out)] = *args else {
         eprintln!("Usage: phi build-web-engine <dir>");
         std::process::exit(1);
     };
@@ -357,20 +385,22 @@ fn main() {
         std::process::exit(1);
     };
 
+    let words = split_words(&args[1..]);
     match sub {
-        "run" => handle_run(&args[1..]),
-        "new" => handle_new(&args[1..]),
-        "rpc" => handle_rpc(&args[1..]),
-        "build" => handle_build(&args[1..]),
-        "types" => handle_types(&args[1..]),
+        "run" => handle_run(&words),
+        "new" => handle_new(&words),
+        "rpc" => handle_rpc(&words),
+        "build" => handle_build(&words),
+        "types" => handle_types(&words),
         "asset" => {
-            if let Err(error) = asset_inspect::run(&args[1..]) {
+            refuse_unknown_flags(asset_inspect::FLAGS.check("asset inspect", &words));
+            if let Err(error) = asset_inspect::run(&words) {
                 eprintln!("{error}");
                 std::process::exit(1);
             }
         }
         // Not in the usage text, because only scripts/build-web-engine.sh runs it.
-        "build-web-engine" => handle_build_web_engine(&args[1..]),
+        "build-web-engine" => handle_build_web_engine(&words),
         "--version" | "-V" => println!("phi {}", env!("CARGO_PKG_VERSION")),
         "--help" | "-h" => println!("{USAGE}"),
         _ => {
@@ -395,16 +425,31 @@ mod tests {
     #[test]
     fn a_run_can_choose_a_lower_render_level() {
         use phi_engine::render::RenderPreference;
-        let args = [String::from("--render-level"), String::from("standard")];
+        let args = split_words(&["--render-level", "standard"]);
         assert_eq!(run_level(&args), Ok(Some(RenderPreference::Standard)));
         assert_eq!(run_level(&[]), Ok(None));
-        assert!(run_level(&[String::from("--render-level")]).is_err());
-        assert!(run_level(&[String::from("--render-level"), String::from("unknown")]).is_err());
+        assert!(run_level(&split_words(&["--render-level"])).is_err());
+        assert!(run_level(&split_words(&["--render-level", "unknown"])).is_err());
+    }
+
+    #[test]
+    fn a_value_flag_does_not_take_a_flag_as_its_value() {
+        let args = split_words(&["--screenshot", "--frames", "3"]);
+        let RunMode::Screenshot {
+            output_path,
+            frames,
+            ..
+        } = run_mode(&args).unwrap()
+        else {
+            panic!("not a screenshot run");
+        };
+        assert_eq!(output_path, PathBuf::from("phi_frame.png"));
+        assert_eq!(frames, 3);
     }
 
     #[test]
     fn the_rpc_option_opens_a_window_that_phi_rpc_can_control() {
-        let mode = run_mode(&["--rpc".to_owned()]).unwrap();
+        let mode = run_mode(&[Word::Flag("--rpc")]).unwrap();
         assert!(matches!(mode, RunMode::WindowedWithRpc), "{mode:?}");
     }
 

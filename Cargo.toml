@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/phi_core",
+    "crates/phi_json",
     "crates/phi_asset",
     "crates/phi_scene",
     "crates/phi_animation",
@@ -23,7 +24,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.12.0"
+version = "0.13.0"
 edition = "2021"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
@@ -65,7 +66,7 @@ js-sys = "0.3"
 web-sys = "0.3"
 image = { version = "0.25", default-features = false }
 gilrs = "0.11"
-rodio = { version = "0.23", default-features = false, features = ["playback", "hound", "lewton"] }
+kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
 rquickjs = "0.15"
 getrandom = { version = "0.4", features = ["std"] }
 subtle = "2.6"
@@ -73,12 +74,17 @@ libc = "0.2"
 taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 # docs/adr/0006-one-cosmic-text-version.md gives the reason for one version.
 cosmic-text = { version = "0.19", default-features = false, features = ["std"] }
+# The swash version of cosmic-text. phi_render strokes the glyph curves with it.
+swash = "0.2.10"
+# The script type of the cosmic-text Fallback trait. cosmic-text does not export it.
+unicode-script = "0.5"
 glyphon = "0.12"
 naga = { version = "30", features = ["wgsl-in"] }
 wesl = "0.6"
 wgsl-parse = "0.6"
 
 phi_core = { path = "crates/phi_core" }
+phi_json = { path = "crates/phi_json" }
 phi_asset = { path = "crates/phi_asset" }
 phi_scene = { path = "crates/phi_scene" }
 phi_animation = { path = "crates/phi_animation" }

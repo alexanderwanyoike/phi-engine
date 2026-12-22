@@ -6,6 +6,7 @@ use crate::{
     Body, CharacterBody, Collider2D, Collider3D, EntityNode, MeshFile, ParticlesFile, PointLight,
     SpotLight, SpriteAssetError, SpriteFile,
 };
+use phi_json::{child_path, path_text};
 
 pub(crate) enum PrefabComponentOverride {
     Sprite(SpriteFile),
@@ -142,7 +143,7 @@ fn with_properties<T: Serialize + DeserializeOwned>(
     }
     serde_path_to_error::deserialize(Value::Object(fields)).map_err(|error| {
         RootPropertyError::InvalidProperty {
-            path: error.path().to_string(),
+            path: path_text(error.path()),
             source: error.into_inner(),
         }
     })
@@ -158,7 +159,7 @@ fn validate_property(base: &Value, value: &Value, path: &str) -> Result<(), Root
             return Err(RootPropertyError::ExpectedObject(path.to_owned()));
         };
         for (field, value) in value {
-            let path = format!("{path}.{field}");
+            let path = child_path(path, field);
             let Some(base) = base_fields.get(field) else {
                 return Err(RootPropertyError::UnknownProperty(path));
             };

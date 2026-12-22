@@ -1,0 +1,183 @@
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use phi_engine::ui::BUNDLED_FONT_LICENSE;
+use phi_engine::{ProjectSources, MANIFEST_FILE};
+
+use super::output_folder::OutputFolder;
+use super::web_build_error::WebBuildError;
+use super::GAME_FOLDER;
+
+/// Writes phi.toml, the scenes, prefabs, fonts and assets of the project, and the font licenses.
+pub fn write_project_files(
+    out: &OutputFolder,
+    project: &ProjectSources,
+    project_dir: &Path,
+) -> Result<(), WebBuildError> {
+    out.write(
+        &format!("{GAME_FOLDER}/{MANIFEST_FILE}"),
+        &project.manifest_text,
+    )?;
+    for (path, text) in &project.scenes {
+        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
+    }
+    for (path, text) in &project.prefabs {
+        out.write(&format!("{GAME_FOLDER}/{path}"), text)?;
+    }
+    for (path, bytes) in &project.fonts {
+        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
+    }
+    // A scene, prefab or font in the assets folder is also an asset, and its own loop wrote it.
+    for path in project.assets.iter().filter(|path| {
+        !project.scenes.contains_key(*path)
+            && !project.prefabs.contains_key(*path)
+            && !project.fonts.contains_key(*path)
+    }) {
+        let bytes = project.read_asset(project_dir, path)?;
+        out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?;
+    }
+    // A license in the assets folder is also an asset, and the asset loop wrote it.
+    for path in license_paths(project.fonts.keys())
+        .into_iter()
+        .filter(|path| !project.assets.contains(path))
+    {
+        match std::fs::read(project_dir.join(&path)) {
+            Ok(bytes) => out.write(&format!("{GAME_FOLDER}/{path}"), bytes)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(source) => return Err(WebBuildError::io(project_dir.join(path))(source)),
+        }
+    }
+    // The engine folder, so the license of the engine fonts cannot have the path of a game file.
+    out.write("engine/fonts/HankenGrotesk-OFL.txt", BUNDLED_FONT_LICENSE)
+}
+
+/// The license files that can be next to the fonts: `<family>-OFL.txt` and
+/// `<family>-LICENSE.txt`, where the family is the file name up to the first `-`. The faces of
+/// one family share the files, and two families in one folder each have their own.
+fn license_paths<'a>(fonts: impl Iterator<Item = &'a String>) -> BTreeSet<String> {
+    fonts
+        .flat_map(|font| {
+            let (folder, file) = font.rsplit_once('/').unwrap_or(("", font));
+            let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+            let family = stem.split_once('-').map_or(stem, |(family, _)| family);
+            let prefix = if folder.is_empty() {
+                String::new()
+            } else {
+                format!("{folder}/")
+            };
+            ["OFL", "LICENSE"].map(|kind| format!("{prefix}{family}-{kind}.txt"))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+    use crate::web_build::test_project::{folder, project};
+
+    #[test]
+    fn a_font_and_its_license_in_the_assets_folder_are_written_once() {
+        let work = folder("font_in_assets");
+        let dir = work.join("project");
+        let font = "assets/fonts/Title.ttf";
+        let sources = project(
+            &dir,
+            &[font],
+            &[
+                (font, "font bytes"),
+                ("assets/fonts/Title-OFL.txt", "license"),
+            ],
+        );
+        let out = OutputFolder::prepare(&work.join("web")).unwrap();
+
+        write_project_files(&out, &sources, &dir).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(out.root().join("game").join(font)).unwrap(),
+            "font bytes"
+        );
+        assert_eq!(
+            fs::read_to_string(out.root().join("game/assets/fonts/Title-OFL.txt")).unwrap(),
+            "license"
+        );
+        fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
+    fn a_scene_in_the_assets_folder_is_written_once() {
+        let work = folder("scene_in_assets");
+        let dir = work.join("project");
+        fs::create_dir_all(dir.join("assets/levels")).unwrap();
+        fs::write(
+            dir.join("phi.toml"),
+            "[project]\nname = 'Levels'\nentry_scene = 'assets/levels/main.scn'\n",
+        )
+        .unwrap();
+        fs::write(dir.join("assets/levels/main.scn"), "{}").unwrap();
+        let sources = ProjectSources::read(&dir).unwrap();
+        assert!(sources.assets.contains("assets/levels/main.scn"));
+        let out = OutputFolder::prepare(&work.join("web")).unwrap();
+
+        write_project_files(&out, &sources, &dir).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(out.root().join("game/assets/levels/main.scn")).unwrap(),
+            "{}"
+        );
+        fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
+    fn each_font_family_brings_its_license_files_and_the_engine_license_has_its_own_folder() {
+        let work = folder("licenses");
+        let dir = work.join("project");
+        let fonts = [
+            "fonts/Exo2-Regular.ttf",
+            "fonts/Exo2-SemiBold.ttf",
+            "fonts/Bangers-Regular.ttf",
+        ];
+        let sources = project(
+            &dir,
+            &fonts,
+            &[
+                (fonts[0], "regular"),
+                (fonts[1], "semi-bold"),
+                (fonts[2], "bangers"),
+                ("fonts/Exo2-OFL.txt", "Exo 2 license"),
+                ("fonts/Bangers-OFL.txt", "Bangers license"),
+                ("fonts/Bangers-LICENSE.txt", "Bangers terms"),
+                ("fonts/OFL.txt", "a license of no family"),
+            ],
+        );
+        let out = OutputFolder::prepare(&work.join("web")).unwrap();
+
+        write_project_files(&out, &sources, &dir).unwrap();
+
+        let files = out.files().unwrap();
+        let licenses: Vec<&str> = files
+            .iter()
+            .map(String::as_str)
+            .filter(|path| path.ends_with(".txt"))
+            .collect();
+        assert_eq!(
+            licenses,
+            [
+                "engine/fonts/HankenGrotesk-OFL.txt",
+                "game/fonts/Bangers-LICENSE.txt",
+                "game/fonts/Bangers-OFL.txt",
+                "game/fonts/Exo2-OFL.txt",
+            ]
+        );
+        assert_eq!(
+            fs::read_to_string(out.root().join("engine/fonts/HankenGrotesk-OFL.txt")).unwrap(),
+            BUNDLED_FONT_LICENSE
+        );
+        assert_eq!(
+            fs::read_to_string(out.root().join("game/fonts/Exo2-OFL.txt")).unwrap(),
+            "Exo 2 license"
+        );
+        fs::remove_dir_all(&work).unwrap();
+    }
+}

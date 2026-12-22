@@ -20,7 +20,8 @@ use crate::pass_3d::{MeshDrawRange, Pass3D, DEPTH_FORMAT};
 use crate::sampled_pipeline::SampledPipeline;
 use crate::sprite_batch::SpriteBatch;
 use crate::sprite_pass::SpritePass;
-use crate::ui_pass::UiPass;
+use crate::ui_pass::{RenderTextureColour, UiPass};
+use crate::ui_scene_pass::UiScenePass;
 use crate::ui_text_error::UiTextError;
 use fxaa_pass::FxaaPass;
 use scene_attachments::SceneAttachments;
@@ -174,6 +175,7 @@ pub struct HdrPipeline {
     screen: screen::ScreenPass,
     fxaa: FxaaPass,
     ui_pass: UiPass,
+    ui_scene: UiScenePass,
     debug_lines: DebugLinePass,
     ui_status: UiStatus,
 

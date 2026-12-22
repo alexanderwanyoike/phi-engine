@@ -47,7 +47,7 @@ fn wav() -> Vec<u8> {
 }
 
 #[test]
-fn sound_headers_select_the_format_and_keep_the_original_bytes() {
+fn sound_headers_select_the_format_and_the_loader_decodes_the_frames() {
     use phi_audio::{Sound, SoundFormat};
 
     let reader = MemoryReader::default();
@@ -74,10 +74,10 @@ fn sound_headers_select_the_format_and_keep_the_original_bytes() {
     let assets = server.assets::<Sound>();
     let sound = assets.get(wav_handle).unwrap();
     assert_eq!(sound.format(), SoundFormat::Wav);
-    assert_eq!(sound.bytes().as_ref(), wav);
+    assert_eq!(sound.duration(), Duration::from_secs_f64(1.0 / 8000.0));
     let sound = assets.get(ogg_handle).unwrap();
     assert_eq!(sound.format(), SoundFormat::Ogg);
-    assert_eq!(sound.bytes().as_ref(), ogg);
+    assert_eq!(sound.duration(), Duration::from_secs_f64(1103.0 / 22050.0));
     let bad = AssetPath::new("assets/sounds/broken.ogg").unwrap();
     server.hold([bad.clone()]);
     assert!(server
@@ -122,6 +122,8 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
     assert!(!stats.hardware_available);
     assert_eq!(stats.total_played, 2);
     assert_eq!(stats.last_sound.as_deref(), Some(path));
+    // The file has one frame at 8 kHz.
+    assert_eq!(stats.last_sound_seconds, Some(1.0 / 8000.0));
     let output = app.world.get_resource::<AudioOutput>().unwrap();
     assert!(!output.is_playing(once));
     assert!(output.is_playing(repeating));

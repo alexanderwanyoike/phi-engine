@@ -12,4 +12,6 @@ pub(crate) enum UiTextError {
     MissingText(ElementId),
     #[error("the interface has text, but the renderer has no UiFonts")]
     NoFonts,
+    #[error("one frame has more outline glyphs than glyphon has custom glyph ids")]
+    OutlineIds,
 }

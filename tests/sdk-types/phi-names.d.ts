@@ -42,6 +42,12 @@ declare module "phi-engine/game" {
       "assets/models/hero.glb": "Hips" | "Spine02" | "Spine01" | "Neck";
       "assets/models/npc.glb": "Root" | "Hand";
     };
+    markers: {
+      "assets/models/hero.glb": {
+        "contact": "Run";
+        "step": "Run" | "Walk";
+      };
+    };
     images:
       | "assets/images/hero.png";
     sounds:
@@ -62,5 +68,11 @@ declare module "phi-engine/game" {
     cubeMaps:
       | "assets/sky/storm-diffuse.ktx2"
       | "assets/sky/storm-specular.ktx2";
+    fonts:
+      | "fonts/Bangers-Regular.ttf"
+      | "fonts/Exo2-Regular.ttf";
+    audioBuses:
+      | "effects"
+      | "music";
   }
 }

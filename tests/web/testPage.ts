@@ -9,6 +9,8 @@ export interface GameFiles {
   manifest: string;
   scenes: Record<string, string>;
   prefabs: Record<string, string>;
+  /** The bytes of each font file of `[ui] fonts` by project path. */
+  fonts?: Record<string, Uint8Array>;
   assets: string[];
 }
 
@@ -23,6 +25,7 @@ export interface HookedState extends GameState {
     hardware_available: boolean;
     total_played: number;
     last_sound: string | null;
+    last_sound_seconds: number | null;
   };
 }
 
@@ -57,6 +60,8 @@ export interface TestPage {
   steppedGame(files: GameFiles): Promise<HookedGame>;
   canvas: HTMLCanvasElement;
   lampwarden(): Promise<GameFiles>;
+  /** The memory of the engine. It grows and never shrinks. */
+  memory: WebAssembly.Memory;
 }
 
 declare global {

@@ -1,0 +1,4 @@
+/fonts/
+/screenshot.webp
+# The checked-in captures of project_fonts.rs.
+!/captures/*.png

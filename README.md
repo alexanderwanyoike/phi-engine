@@ -59,6 +59,9 @@ cargo run -p phi_cli -- run examples/particle_gallery
 # See the skies and materials in 3D and 2D (Space changes the scene)
 cargo run -p phi_cli -- run examples/material_gallery
 
+# See animation markers in 3D and in a side view (Space changes the scene)
+cargo run -p phi_cli -- run examples/animation_gallery
+
 # Install the phi command from the repository
 cargo install --locked --path crates/phi_cli
 phi --version
@@ -110,10 +113,11 @@ phi-engine/
 ├── sdk/                  # TypeScript SDK modules: scene, math, game, input, audio, render, ui, physics, animation and assets
 ├── crates/
 │   ├── phi_core/         # Non-plugin ECS kernel, resources, events, deterministic stages, Plugin trait
+│   ├── phi_json/         # Checked JSON parse that refuses a key two times and gives the JSON path
 │   ├── phi_asset/        # Asset store, typed handles and file loaders
 │   ├── phi_scene/        # Declarative 2D/3D .scn loader/exporter + unified SceneCommand bus
 │   ├── phi_input/        # Raw keyboard/mouse/gamepad state + data-driven InputMap actions & axes
-│   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with rodio. Works headless with no audio device
+│   ├── phi_audio/        # Plays WAV and Ogg Vorbis files with kira. Works headless with no audio device
 │   ├── phi_animation/    # glTF clip playback, crossfades and layers
 │   ├── phi_physics/      # 3D physics with Rapier
 │   ├── phi_ui/           # Game interface: layout, text, focus and HUD
@@ -132,7 +136,8 @@ phi-engine/
 │   ├── crystal_runner_3d/# Playable 3D hovercraft game (pure phi.toml + JSON scene + TypeScript)
 │   ├── lampwarden/       # Playable 3D game with three nights, lamps and Glooms
 │   ├── particle_gallery/ # Particle effects in a 3D scene and a 2D scene
-│   └── material_gallery/ # Skies, unlit surfaces and material maps in a 3D scene and a 2D scene
+│   ├── material_gallery/ # Skies, unlit surfaces and material maps in a 3D scene and a 2D scene
+│   └── animation_gallery/# Animation markers in a 3D scene and a side view
 ├── docs/                 # Architecture, rendering, scripting, RPC/MCP, netcode, ADRs
 └── site/                 # Documentation site (https://alexanderwanyoike.github.io/phi-engine/)
 ```

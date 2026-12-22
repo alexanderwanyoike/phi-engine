@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use crate::dispatch::RpcDispatcher;
 use crate::line_reader::read_line_before;
 use crate::protocol::{RpcRequest, RpcResponse, AUTHENTICATE_METHOD};
+use crate::request_line::{read_request_line, RequestLine};
 use crate::session::RpcSession;
 use crate::token::RpcToken;
 
@@ -137,7 +138,7 @@ fn authenticate(
     let line = read_line_before(reader, deadline, MAX_AUTHENTICATION_BYTES)?;
     reader.get_ref().set_read_timeout(None)?;
 
-    let request = serde_json::from_slice::<RpcRequest>(&line).ok();
+    let request = phi_json::parse::<RpcRequest>(&line).ok();
     let accepted = request.filter(|request| {
         request.jsonrpc == "2.0"
             && request.method == AUTHENTICATE_METHOD
@@ -186,21 +187,15 @@ fn handle_client(
         if trimmed.is_empty() {
             continue;
         }
-        let req: RpcRequest = match serde_json::from_str::<RpcRequest>(trimmed) {
-            Ok(r) if r.jsonrpc == "2.0" => r,
-            Ok(_) => {
-                let resp =
-                    RpcResponse::err(Value::Null, -32600, "the request must use JSON-RPC 2.0");
-                let _ = send(&mut writer, &resp);
-                break;
+        let req = match read_request_line(trimmed.as_bytes()) {
+            RequestLine::Call(request) => request,
+            RequestLine::Refuse(resp) => {
+                if send(&mut writer, &resp).is_err() {
+                    break;
+                }
+                continue;
             }
-            Err(err) => {
-                let code = if err.classify() == serde_json::error::Category::Data {
-                    -32600
-                } else {
-                    -32700
-                };
-                let resp = RpcResponse::err(Value::Null, code, format!("invalid request: {err}"));
+            RequestLine::Close(resp) => {
                 let _ = send(&mut writer, &resp);
                 // An HTTP request contains invalid lines before its body. Do not read the body.
                 break;

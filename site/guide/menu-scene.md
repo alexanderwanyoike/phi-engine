@@ -25,6 +25,7 @@ Keep the paths of the scenes in one file, so that each menu uses the same path:
 - `Scene.change()` in `phi-engine/scene` changes the scene. The path is a relative path in the project. Its type, `ScenePath`, has only the scene files of `phi-names.d.ts`, so a wrong path is a TypeScript error.
 - `Game.canQuit` is true only where the game can close its window, as on the desktop. A page cannot close its tab, so the web build has no Quit button.
 - The title uses the same panel and settings as the pause menu. See [Add a pause menu](./pause-menu).
+- The name of the game is in its own bloom layer, so it glows above the 3D background. See [Use your own fonts](./fonts).
 
 ## What a scene change does
 

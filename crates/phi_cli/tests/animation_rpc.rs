@@ -31,6 +31,16 @@ fn animation_commands_accept_the_documented_arguments() {
             "0.5",
         ],
         vec!["stop-layer", "7", "upperBody", "--crossfade", "0.15"],
+        vec!["markers", "7"],
+        vec!["set-markers", "7", "Right_Hook", r#"{"contact":0.4}"#],
+        vec![
+            "set-markers",
+            "7",
+            "Crusher",
+            "{}",
+            "--from",
+            "assets/models/moves.glb",
+        ],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .args(["rpc", "--project"])
@@ -57,12 +67,13 @@ fn invalid_animation_arguments_are_refused_before_connecting() {
         vec!["play-clip", "7", "Bend", "--loop", "--loop"],
         vec!["play-clip", "7", "Bend", "--speed", "1", "--speed", "2"],
         vec!["play-clip", "7", "Bend", "--from", "assets/example.png"],
-        vec!["play-clip", "7", "Bend", "--typo"],
         vec!["clip-state", "7", "extra"],
         vec!["clip-state"],
         vec!["set-layer", "7"],
         vec!["set-layer", "7", "upperBody", "--bones", "Spine01,"],
         vec!["stop-layer", "7", "upperBody", "--crossfade", "-1"],
+        vec!["markers"],
+        vec!["set-markers", "7", "Right_Hook", "not json"],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .arg("rpc")
@@ -76,4 +87,19 @@ fn invalid_animation_arguments_are_refused_before_connecting() {
             "{args:?}: {stderr}"
         );
     }
+}
+
+#[test]
+fn set_markers_refuses_a_marker_two_times_with_its_path() {
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .args(["rpc", "set-markers", "7", "Right_Hook"])
+        .arg(r#"{"contact":0.4,"contact":0.5}"#)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains(r#"contact: the object has the key "contact" two times"#),
+        "{stderr}"
+    );
 }

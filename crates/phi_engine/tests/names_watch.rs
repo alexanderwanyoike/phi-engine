@@ -183,6 +183,19 @@ fn an_unavailable_font_does_not_block_a_name_change() {
     wait_for_names(&mut app, &project, "dash");
 }
 
+#[test]
+fn the_running_game_writes_a_new_font_of_phi_toml_in_the_names_file() {
+    let project = project("new_font");
+    let mut app = start(&project);
+    // The font file is not there yet, as when a designer adds the line first.
+    fs::write(
+        project.join(MANIFEST_FILE),
+        format!("{MANIFEST}\n[ui]\nfonts = [\"fonts/Bangers-Regular.ttf\"]\n"),
+    )
+    .expect("a new font in phi.toml");
+    wait_for_names(&mut app, &project, "fonts/Bangers-Regular.ttf");
+}
+
 struct NamesWarnings(Arc<AtomicUsize>);
 
 impl<S: Subscriber> Layer<S> for NamesWarnings {
@@ -230,6 +243,33 @@ fn a_names_write_error_at_startup_warns_once() {
         start(&project);
     });
     assert_eq!(warnings.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_bad_scene_file_warns_once_and_keeps_the_last_names_file() {
+    let project = project("bad_scene");
+    let mut app = start(&project);
+    let old = names(&project);
+
+    let scene = project.join("scenes/broken.scn");
+    let warnings = Arc::new(AtomicUsize::new(0));
+    let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, || {
+        fs::write(&scene, r#"{ "version": 23, "entities": [{ "model": 3 }] }"#)
+            .expect("a bad scene save");
+        wait_for_warning(&mut app, &warnings);
+        fs::write(project.join("scenes/main.scn"), SCENE).expect("another save");
+        let deadline = Instant::now() + Duration::from_millis(250);
+        while Instant::now() < deadline {
+            app.step_frames(1, FRAME);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(warnings.load(Ordering::Relaxed), 1);
+        assert_eq!(names(&project), old);
+    });
+
+    fs::write(&scene, SCENE).expect("a fixed scene");
+    wait_for_names(&mut app, &project, "scenes/broken.scn");
 }
 
 #[test]

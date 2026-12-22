@@ -71,7 +71,7 @@ fn scene_particles_field_round_trips_through_export() {
             scene["version"].clone(),
             scene["entities"][0]["particles"].clone()
         )),
-        Ok((json!(22), particles))
+        Ok((json!(phi_scene::SCENE_VERSION), particles))
     );
 }
 
@@ -237,7 +237,7 @@ fn a_version_20_scene_loads_and_exports_with_no_change() {
     let exported = export_after_load(json!({ "version": 20, "entities": entities }));
     assert_eq!(
         exported.map(|scene| (scene["version"].clone(), scene["entities"].clone())),
-        Ok((json!(22), entities))
+        Ok((json!(phi_scene::SCENE_VERSION), entities))
     );
 }
 
@@ -393,6 +393,18 @@ fn a_bad_patch_in_a_prefab_file_gives_one_path() {
         error.contains(
             "root.particles.emitters.sparks.gravity[1]: needs a number from -3.4e38 to 3.4e38. It got -1e39."
         ),
+        "{error}"
+    );
+}
+
+#[test]
+fn prefab_props_quote_a_key_with_a_dot_in_the_path_of_an_error() {
+    let error = export_prefab_instance(json!({ "Particles": {
+        "emitters": { "spark.trail": { "rate": "fast" } }
+    } }))
+    .unwrap_err();
+    assert!(
+        error.contains(r#".emitters["spark.trail"].rate: invalid type"#),
         "{error}"
     );
 }

@@ -171,6 +171,20 @@ pub(crate) fn raw_tool_definitions() -> Value {
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
+            "name": "prefab_export_json",
+            "rpcMethod": "prefab.export",
+            "description": "Export a prefab file with the live animation markers of the model members of one of its instances. The other fields stay as they are in the file.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["path", "id"],
+                "properties": {
+                    "path": { "type": "string", "description": "The project-relative .pfb file path, such as prefabs/harrow.pfb." },
+                    "id": { "type": "integer", "description": "The root entity of an instance of the prefab." }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "scene_load_file",
             "rpcMethod": "scene.load",
             "description": "Load a scene file of the project into the live world. Use a relative .scn path without .., such as scenes/main.scn.",
@@ -284,6 +298,16 @@ pub(crate) fn raw_tool_definitions() -> Value {
             "name": "render_stats",
             "rpcMethod": "render.stats",
             "description": "Get the current fps, CPU frame time, rendering level, GPU adapter and pipeline count.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "ui_list_fonts",
+            "rpcMethod": "ui.fonts",
+            "description": "List the font faces that interface text can use: the engine faces (path null) and each face of [ui] fonts in phi.toml, with its path, family, weight, style, stretch (width class 1 to 9) and cap height as a part of the em size. A Text selects a project face by its path.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},

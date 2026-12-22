@@ -5,6 +5,8 @@ use crate::{ElementId, UiGraphic, UiShape, UiTextArea};
 pub struct DrawLayer {
     pub layer: ElementId,
     pub order: i32,
+    /// The renderers draw the layer into the scene before bloom.
+    pub bloom: bool,
     pub graphics: Vec<UiGraphic>,
     pub texts: Vec<UiTextArea>,
 }

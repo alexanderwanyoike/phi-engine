@@ -1,8 +1,8 @@
 use crate::control_parts::{check_mark, choice_arrows, choice_option, slider_shapes, BOX_EDGE};
 use crate::text_measure::shaped_size;
 use crate::{
-    DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, UiColor, UiLayout, UiRect, UiShape,
-    UiTextArea, UiTree,
+    AreaOutline, DrawLayer, ElementId, ElementProps, IconShape, ShapeKind, TextProps, UiColor,
+    UiLayout, UiRect, UiShape, UiTextArea, UiTree,
 };
 
 /// The colour of the focus ring. It has a contrast of 10.9:1 on the default panel.
@@ -12,7 +12,8 @@ const FOCUS_RING: UiColor = UiColor::hex(0xF2C46B);
 const RING_WIDTH: f32 = 3.0;
 const RING_GAP: f32 = 3.0;
 
-/// The resource that tells the renderer what to draw: the visible layers, from the lowest draw order to the highest.
+/// The resource that tells the renderer what to draw: the visible layers, from the bottom of the
+/// picture to the top (see `LayerProps::draw_key`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct UiDrawList {
     pub layers: Vec<DrawLayer>,
@@ -23,13 +24,16 @@ impl UiDrawList {
     /// over the other shapes of its layer.
     pub fn build(tree: &UiTree, layout: &UiLayout, focus: Option<ElementId>) -> Self {
         let scale = layout.scale();
-        let mut layers: Vec<DrawLayer> = tree
-            .layers()
-            .filter(|(_, props)| props.visible)
+        let mut visible: Vec<_> = tree.layers().filter(|(_, props)| props.visible).collect();
+        // A stable sort keeps the order in which layers were added when their keys are equal.
+        visible.sort_by_key(|(_, props)| props.draw_key());
+        let layers = visible
+            .into_iter()
             .map(|(id, props)| {
                 let mut layer = DrawLayer {
                     layer: id,
                     order: props.order,
+                    bloom: props.bloom,
                     graphics: Vec::new(),
                     texts: Vec::new(),
                 };
@@ -41,8 +45,6 @@ impl UiDrawList {
                 layer
             })
             .collect();
-        // A stable sort keeps the order in which layers were added when their draw orders are equal.
-        layers.sort_by_key(|layer| layer.order);
         Self { layers }
     }
 }
@@ -119,6 +121,8 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
                     element: id,
                     rect: choice_option(part, width, height),
                     color: choice.color,
+                    emissive: TextProps::DEFAULT_EMISSIVE,
+                    outline: None,
                 });
             }
         }
@@ -150,6 +154,12 @@ fn add_element(tree: &UiTree, layout: &UiLayout, id: ElementId, scale: f32, laye
             element: id,
             rect,
             color: text.color,
+            emissive: text.emissive,
+            // The outline grows with the letters, which the text scale also grows.
+            outline: text.outline.map(|outline| AreaOutline {
+                width: outline.width * scale * layout.text_scale(),
+                color: outline.color,
+            }),
         }),
         ElementProps::Layer(_) | ElementProps::Spacer(_) => {}
     }

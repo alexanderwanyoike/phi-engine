@@ -13,21 +13,9 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(name)
-}
-
-/// Removes a folder of an earlier test run, if there is one.
-fn remove_old(folder: &Path) {
-    match fs::remove_dir_all(folder) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            panic!("cannot remove {}: {err}", folder.display())
-        }
-        _ => {}
-    }
-}
+#[path = "support/fixture_files.rs"]
+mod fixture_files;
+use fixture_files::{copy_fixture, files_in, fixture, remove_old};
 
 /// An empty folder for one test. `name` keeps the tests that run at the same time apart.
 fn work_folder(name: &str) -> PathBuf {
@@ -35,16 +23,6 @@ fn work_folder(name: &str) -> PathBuf {
     remove_old(&folder);
     fs::create_dir_all(&folder).expect("the work folder");
     folder
-}
-
-/// Copies the files of a fixture project to a new folder.
-fn copy_fixture(name: &str, project: &Path) {
-    let source = fixture(name);
-    for file in files_in(&source) {
-        let target = project.join(&file);
-        fs::create_dir_all(target.parent().expect("a folder")).expect("the project folder");
-        fs::copy(source.join(&file), &target).expect("a copy of the fixture file");
-    }
 }
 
 /// Gives a copied project its own SDK package, independent of the Cargo target folder.
@@ -164,25 +142,6 @@ fn a_javascript_project_builds_without_a_names_file() {
     assert!(!names.exists());
 }
 
-/// The paths of all the files in a folder, relative to it, with `/` between the parts.
-fn files_in(folder: &Path) -> Vec<String> {
-    let mut files = Vec::new();
-    let mut folders = vec![folder.to_path_buf()];
-    while let Some(current) = folders.pop() {
-        for entry in fs::read_dir(&current).expect("a readable folder") {
-            let path = entry.expect("a folder entry").path();
-            if path.is_dir() {
-                folders.push(path);
-            } else {
-                let relative = path.strip_prefix(folder).expect("a path in the folder");
-                files.push(relative.to_string_lossy().replace('\\', "/"));
-            }
-        }
-    }
-    files.sort();
-    files
-}
-
 #[test]
 fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     let out = work_folder("folder").join("web");
@@ -197,10 +156,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
         [
             "basic/phi_web.js",
             "basic/phi_web_bg.wasm",
+            "engine/fonts/HankenGrotesk-OFL.txt",
             "files.json",
             "full/phi_web.js",
             "full/phi_web_bg.wasm",
-            "game/fonts/OFL.txt",
             "game/phi.toml",
             "game/prefabs/props/marker.pfb",
             "game/scenes/main.scn",
@@ -243,10 +202,10 @@ fn the_web_build_makes_the_game_folder_with_the_file_sizes() {
     );
 
     assert_eq!(
-        fs::read_to_string(out.join("game/fonts/OFL.txt")).expect("OFL.txt"),
+        fs::read_to_string(out.join("engine/fonts/HankenGrotesk-OFL.txt")).expect("the license"),
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/OFL.txt"))
             .expect("the license of the bundled fonts"),
-        "OFL.txt is not the license of the bundled fonts"
+        "engine/fonts/HankenGrotesk-OFL.txt is not the license of the bundled fonts"
     );
 
     for (packaged, source) in [
@@ -478,7 +437,7 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
     let project = work.join("game");
     copy_project_with_sdk("web_two_scenes", &project);
     let font = fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/fonts/HankenGrotesk-SemiBold.ttf"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../phi_ui/tests/fonts/CapFromH-Regular.ttf"),
     )
     .expect("a font file");
     fs::create_dir_all(project.join("fonts")).expect("the fonts folder");
@@ -486,6 +445,7 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
     let mut manifest = fs::read_to_string(project.join("phi.toml")).expect("phi.toml");
     manifest.push_str("\n[ui]\nfonts = [\"fonts/Title.ttf\"]\n");
     fs::write(project.join("phi.toml"), manifest).expect("the font in phi.toml");
+    write_names(&project);
     let out = work.join("web");
 
     let output = build_web(&project, &out);
@@ -495,6 +455,16 @@ fn the_web_build_copies_the_font_files_that_phi_toml_lists() {
         fs::read(out.join("game/fonts/Title.ttf")).ok() == Some(font),
         "game/fonts/Title.ttf is missing or is not the font of the project"
     );
+    let list: Value =
+        serde_json::from_str(&fs::read_to_string(out.join("files.json")).expect("the file list"))
+            .expect("the file list is JSON");
+    let title = list["files"]
+        .as_array()
+        .expect("the files")
+        .iter()
+        .find(|file| file["path"] == "game/fonts/Title.ttf")
+        .expect("the file list names the font");
+    assert_eq!(title["kind"], "font");
 }
 
 #[test]

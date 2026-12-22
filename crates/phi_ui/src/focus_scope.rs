@@ -24,8 +24,8 @@ pub(crate) struct FocusScope {
 impl FocusScope {
     pub(crate) fn new(tree: &UiTree, layout: &UiLayout) -> Self {
         let mut layers: Vec<_> = tree.layers().filter(|(_, props)| props.visible).collect();
-        // A stable sort keeps the order in which layers were added when their orders are equal.
-        layers.sort_by_key(|(_, props)| props.order);
+        // A stable sort keeps the order in which layers were added when their keys are equal.
+        layers.sort_by_key(|(_, props)| props.draw_key());
         let top_modal = layers.iter().rev().find(|(_, props)| props.modal);
         let roots: Vec<ElementId> = match top_modal {
             Some(&(modal, _)) => vec![modal],

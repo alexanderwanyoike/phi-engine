@@ -1,4 +1,10 @@
 use super::*;
+use crate::flags::split_words;
+
+/// `request` with the arguments split as `phi rpc` splits them.
+fn request(command: &str, args: &[&str]) -> Result<(&'static str, Value), RpcRequestError> {
+    super::request(command, &split_words(args))
+}
 
 #[test]
 fn animation_cli_sends_the_exact_rpc_fields() {
@@ -98,6 +104,56 @@ fn layer_cli_refuses_wrong_arguments() {
         ("stop-layer", &["7", "upperBody", "--crossfade", "-1"]),
         ("stop-layer", &["7", "upperBody", "--weight", "1"]),
         ("play-clip", &["7", "Aim", "--layer"]),
+    ] {
+        assert!(request(command, args).is_err(), "{command} {args:?}");
+    }
+}
+
+#[test]
+fn marker_cli_sends_the_exact_rpc_fields() {
+    assert_eq!(
+        request("markers", &["7"]).unwrap(),
+        ("animation.markers", json!({"id":7}))
+    );
+    assert_eq!(
+        request(
+            "set-markers",
+            &["7", "Right_Hook", r#"{"contact":0.4,"step":[0.1,0.6]}"#]
+        )
+        .unwrap(),
+        (
+            "animation.set_markers",
+            json!({"id":7, "clip":"Right_Hook", "markers":{"contact":0.4,"step":[0.1,0.6]}})
+        )
+    );
+    assert_eq!(
+        request(
+            "set-markers",
+            &["7", "Crusher", "{}", "--from", "assets/models/moves.glb"]
+        )
+        .unwrap(),
+        (
+            "animation.set_markers",
+            json!({"id":7, "clip":"Crusher", "markers":{}, "from":"assets/models/moves.glb"})
+        )
+    );
+}
+
+#[test]
+fn marker_cli_refuses_wrong_arguments() {
+    for (command, args) in [
+        ("markers", &[][..]),
+        ("markers", &["7", "extra"]),
+        ("set-markers", &["7", "Right_Hook"]),
+        ("set-markers", &["7", "", "{}"]),
+        ("set-markers", &["7", "Right_Hook", "not json"]),
+        ("set-markers", &["7", "Right_Hook", "[0.4]"]),
+        ("set-markers", &["7", "Right_Hook", "{}", "--from"]),
+        (
+            "set-markers",
+            &["7", "Right_Hook", "{}", "--from", "assets/a.png"],
+        ),
+        ("set-markers", &["7", "Right_Hook", "{}", "--typo"]),
     ] {
         assert!(request(command, args).is_err(), "{command} {args:?}");
     }

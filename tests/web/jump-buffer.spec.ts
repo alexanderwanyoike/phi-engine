@@ -6,7 +6,11 @@ import { readJumpBufferRecording, type GameState } from './replayRecording';
     page,
   }) => {
     const recording = await readJumpBufferRecording();
-    await openTestPage(page, { hooks: true, basic, jumpBuffer: true });
+    await openTestPage(page, {
+      hooks: true,
+      backend: basic ? 'basic' : 'standard',
+      jumpBuffer: true,
+    });
     const played = await page.evaluate(async (inputs) => {
       const game = await window.phi.steppedJumpBuffer();
       const states: GameState[] = [];
@@ -20,7 +24,12 @@ import { readJumpBufferRecording, type GameState } from './replayRecording';
     expect(played).toEqual(
       recording.states.map((state) => ({
         ...state,
-        audio: { hardware_available: false, total_played: 0, last_sound: null },
+        audio: {
+          hardware_available: false,
+          total_played: 0,
+          last_sound: null,
+          last_sound_seconds: null,
+        },
       })),
     );
   });

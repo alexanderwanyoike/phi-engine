@@ -16,7 +16,7 @@ Import each name from its module, for example `import { Component } from 'phi-en
 | [`phi-engine/math`](./reference/math/)           | `Vector2`, `Vector3`, `Quaternion`, `Euler`, `Color` and the type `EulerOrder`                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`phi-engine/game`](./reference/game/)           | `Game`, `Time` and the type `GameNames`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [`phi-engine/input`](./reference/input/)         | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState`                                                                                                                                                                                                                                                                                                                                                            |
-| [`phi-engine/animation`](./reference/animation/) | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions` and `PlayOptions`                                                                                                                                                                                                                                                                                                                                                                               |
+| [`phi-engine/animation`](./reference/animation/) | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions`, `MarkerClip`, `MarkerEvent`, `MarkerName` and `PlayOptions`                                                                                                                                                                                                                                                                                                                                    |
 | [`phi-engine/assets`](./reference/assets/)       | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath`                                                                                                                                                                                                                                                                                                                        |
 | [`phi-engine/audio`](./reference/audio/)         | `Audio`, `AudioService`, `PlayingSound`, `SoundOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [`phi-engine/particles`](./reference/particles/) | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace`                                                                                                                                                                                                       |
@@ -30,13 +30,14 @@ Use the version of the package that is the same as the version of `phi`. The pac
 
 Extend [`Component`](./reference/scene/classes/Component.md) and add the methods that you need.
 
-| Method                                          | When it runs                                                                                                                                 |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onStart()`                                     | One time, before the first fixed or frame update of the component                                                                            |
-| `onFixedUpdate(dt)`                             | 60 times for each second of game time, for movement and game rules                                                                           |
-| `onTriggerEnter(other)`, `onTriggerExit(other)` | After a fixed step when this entity enters or leaves a sensor, or detects another collider                                                   |
-| `onUpdate(dt)`                                  | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true` |
-| `onDestroy()`                                   | When a script destroys the entity, or after another tool removes it                                                                          |
+| Method                                          | When it runs                                                                                                                                                                                               |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onStart()`                                     | One time, before the first fixed or frame update of the component                                                                                                                                          |
+| `onFixedUpdate(dt)`                             | 60 times for each second of game time, for movement and game rules                                                                                                                                         |
+| `onTriggerEnter(other)`, `onTriggerExit(other)` | After a fixed step when this entity enters or leaves a sensor, or detects another collider                                                                                                                 |
+| `Animator.onMarker(name, callback)`             | Not a method to add. Call it in a hook. The callback runs after the animation of each fixed step that passes the marker. The calling component owns it, and it is removed when that component is destroyed |
+| `onUpdate(dt)`                                  | One time for each frame, for the camera and visual changes. While the game is paused, only on components with `static runsWhenPaused = true`                                                               |
+| `onDestroy()`                                   | When a script destroys the entity, or after another tool removes it                                                                                                                                        |
 
 A component added after the start pass begins waits for the next fixed or frame update phase. Its `onStart()` runs before its first update, regardless of the order of entities.
 
@@ -163,18 +164,41 @@ class CameraArm extends Component {
 
 Make a HUD or a menu from the elements in `phi-engine/ui`. Add a layer with `this.ui.add()`. Phi sends a property to the engine only when its value changes. Lengths are in UI units. A UI unit is one pixel on a 1920 by 1080 screen.
 
-| Element                                                                                 | Use                                                    |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`Layer`](./reference/ui/classes/Layer.md)                                              | The root of a tree, at an anchor of the screen         |
-| [`Row`](./reference/ui/classes/Row.md) and [`Column`](./reference/ui/classes/Column.md) | Put elements from left to right, or from top to bottom |
-| [`Text`](./reference/ui/classes/Text.md)                                                | Show text in the `body`, `heading` or `title` size     |
-| [`Button`](./reference/ui/classes/Button.md)                                            | Do an action when the player presses it                |
-| [`Toggle`](./reference/ui/classes/Toggle.md)                                            | Turn a setting on or off, such as subtitles            |
-| [`Slider`](./reference/ui/classes/Slider.md)                                            | Set a number in steps, such as a volume                |
-| [`Choice`](./reference/ui/classes/Choice.md)                                            | Select one option of a list, such as a text size       |
-| [`Bar`](./reference/ui/classes/Bar.md)                                                  | Show a value from 0 to 1, such as health               |
-| [`Icon`](./reference/ui/classes/Icon.md)                                                | Show a circle, square, diamond, triangle or check mark |
-| [`Image`](./reference/ui/classes/Image.md)                                              | Show an image file or a render texture                 |
-| [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                        |
-| [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements      |
-| [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2           |
+| Element                                                                                 | Use                                                      |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`Layer`](./reference/ui/classes/Layer.md)                                              | The root of a tree, at an anchor of the screen           |
+| [`Row`](./reference/ui/classes/Row.md) and [`Column`](./reference/ui/classes/Column.md) | Put elements from left to right, or from top to bottom   |
+| [`Text`](./reference/ui/classes/Text.md)                                                | Show text in a size token or a letter height, and a font |
+| [`Button`](./reference/ui/classes/Button.md)                                            | Do an action when the player presses it                  |
+| [`Toggle`](./reference/ui/classes/Toggle.md)                                            | Turn a setting on or off, such as subtitles              |
+| [`Slider`](./reference/ui/classes/Slider.md)                                            | Set a number in steps, such as a volume                  |
+| [`Choice`](./reference/ui/classes/Choice.md)                                            | Select one option of a list, such as a text size         |
+| [`Bar`](./reference/ui/classes/Bar.md)                                                  | Show a value from 0 to 1, such as health                 |
+| [`Icon`](./reference/ui/classes/Icon.md)                                                | Show a circle, square, diamond, triangle or check mark   |
+| [`Image`](./reference/ui/classes/Image.md)                                              | Show an image file or a render texture                   |
+| [`Spacer`](./reference/ui/classes/Spacer.md)                                            | Add empty space                                          |
+| [`Theme`](./reference/ui/interfaces/ThemeValues.md)                                     | Set the default colours and sizes of new elements        |
+| [`Settings`](./reference/ui/interfaces/SettingsService.md)                              | Set the text size of the player, from 1 to 2             |
+
+A text uses the engine font or a font file of `[ui] fonts` in `phi.toml`. Its `font` is a `FontPath` from `phi-names.d.ts`, or `null` for the engine font, so a misspelt font path is a TypeScript error. `Theme.font` gives the font of new texts, button labels and controls, and the `font` option of a control sets the font of its label. The `size` of a text is `body`, `heading`, `title` or a letter height from 18 to 160 UI units, such as `64`:
+
+```ts
+Theme.font = 'fonts/Exo2-Regular.ttf';
+const title = new Text('GAME OVER', { font: 'fonts/Bangers-Regular.ttf', size: 64 });
+```
+
+A size outside 18 to 160 gives a `RangeError` at the script line. A font path that `phi.toml` does not list gives a script error with the nearest path.
+
+The `outline` of a text is a stroke under its letters, with a width above 0 and up to 16 UI units, or `null` for none. The getter gives a frozen copy. The contrast report checks a text with an outline against its outline colour, drawn with its alpha over the background of the text:
+
+```ts
+const clock = new Text('02:41', { size: 64, outline: { width: 4, color: INK } });
+clock.outline = { width: 6, color: Color.DANGER_RED };
+```
+
+A layer with `bloom: true` draws into the scene before bloom, so its bright pixels glow. The `emissive` of a text in that layer multiplies its colour, so a value above 1 glows more and a value below 1 is darker. Basic has no bloom and draws the layer as a normal layer:
+
+```ts
+const title = new Text('GAME OVER', { size: 'title', emissive: 4 });
+this.ui.add(new Layer({ anchor: 'center', bloom: true }, [title]));
+```

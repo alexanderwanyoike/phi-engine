@@ -140,6 +140,17 @@ jobs:
           cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
           cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
           cargo test -p phi_cli --locked --features prebuilt-web-engine
+      # A test or a step that writes a tracked file, such as a run that writes a stale names file,
+      # would hide the stale file from the test that checks it. A file that a step writes on
+      # purpose goes in a .gitignore.
+      - name: Check that the tests and steps changed no file
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::The tests or steps above changed or added files. A test that runs a fixture, an example or a template must run a copy of it. Commit a file that must change."
+            git status --short
+            git diff
+            exit 1
+          fi
 
   render-screenshots:
     needs: changes
@@ -270,6 +281,14 @@ jobs:
       - name: Run the browser tests
         if: needs.changes.outputs.full == 'true'
         run: yarn test:web:browser
+      # The captures of a failed test, so the browser picture can be compared with the desktop.
+      - name: Keep the browser test results
+        if: failure() && needs.changes.outputs.full == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: tests/web/test-results
+          retention-days: 7
 
   # The release workflow runs only on a tag, so this job is its only check before a release tag.
   workflows:

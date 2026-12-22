@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 phi_core.workspace = true
+phi_json.workspace = true
 phi_rpc.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -15,3 +16,4 @@ tracing.workspace = true
 glam.workspace = true
 phi_input.workspace = true
 phi_scene.workspace = true
+phi_ui.workspace = true

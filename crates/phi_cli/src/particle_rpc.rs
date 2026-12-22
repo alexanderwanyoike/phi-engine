@@ -1,63 +1,70 @@
 use phi_engine::scene::EffectPath;
 use serde_json::{json, Value};
 
+use crate::flags::{Word, Words};
 use crate::rpc_params::{entity_id, set_once};
 use crate::rpc_request_error::RpcRequestError;
 
 pub(crate) fn request(
     command: &str,
-    args: &[&str],
+    args: &[Word],
 ) -> Result<(&'static str, Value), RpcRequestError> {
     use RpcRequestError::InvalidArguments;
     match (command, args) {
-        ("particles-set", [id, options @ ..]) => {
+        ("particles-set", [Word::Value(id), options @ ..]) => {
             let mut params = json!({ "id": entity_id(id)? });
-            let mut options = options.iter().copied();
+            let mut options = Words::new(options);
             while let Some(option) = options.next() {
                 let (field, value) = match option {
-                    "--effect" => ("effect", effect(options.next())?),
-                    "--play" => ("playing", json!(true)),
-                    "--stop" => ("playing", json!(false)),
-                    "--tint" => ("tint", tint(options.next())?),
-                    "--seed" => {
+                    Word::Flag("--effect") => ("effect", effect(options.value())?),
+                    Word::Flag("--play") => ("playing", json!(true)),
+                    Word::Flag("--stop") => ("playing", json!(false)),
+                    Word::Flag("--tint") => ("tint", tint(options.value())?),
+                    Word::Flag("--seed") => {
                         let seed: u32 = options
-                            .next()
+                            .value()
                             .ok_or(InvalidArguments)?
                             .parse()
                             .map_err(|_| InvalidArguments)?;
                         ("seed", json!(seed))
                     }
-                    "--despawn-when-done" => ("despawn_when_done", json!(true)),
-                    "--reset" => ("reset", json!(true)),
+                    Word::Flag("--despawn-when-done") => ("despawn_when_done", json!(true)),
+                    Word::Flag("--reset") => ("reset", json!(true)),
                     _ => return Err(InvalidArguments),
                 };
                 set_once(&mut params, field, value)?;
             }
             Ok(("particles.set", params))
         }
-        ("particles-clear", [id]) => Ok(("particles.clear", json!({ "id": entity_id(id)? }))),
-        ("particles-emitter", [id, emitter, options @ ..]) if !emitter.is_empty() => {
+        ("particles-clear", [Word::Value(id)]) => {
+            Ok(("particles.clear", json!({ "id": entity_id(id)? })))
+        }
+        ("particles-emitter", [Word::Value(id), Word::Value(emitter), options @ ..])
+            if !emitter.is_empty() =>
+        {
             let mut params = json!({ "id": entity_id(id)?, "emitter": emitter });
-            let mut options = options.iter().copied();
+            let mut options = Words::new(options);
             while let Some(option) = options.next() {
                 let (field, value) = match option {
-                    "--set" => {
+                    Word::Flag("--set") => {
                         let set: Value =
-                            serde_json::from_str(options.next().ok_or(InvalidArguments)?)
-                                .map_err(|_| InvalidArguments)?;
+                            phi_json::parse(options.value().ok_or(InvalidArguments)?.as_bytes())
+                                .map_err(RpcRequestError::ArgumentJson)?;
                         if !set.is_object() {
                             return Err(InvalidArguments);
                         }
                         ("set", set)
                     }
-                    "--reset" => ("reset", json!(true)),
+                    Word::Flag("--reset") => ("reset", json!(true)),
                     _ => return Err(InvalidArguments),
                 };
                 set_once(&mut params, field, value)?;
             }
             Ok(("particles.set_emitter", params))
         }
-        ("particles-burst", [id, emitter, count]) if !emitter.is_empty() => {
+        ("particles-burst", [Word::Value(id), Word::Value(emitter), Word::Value(count)])
+            if !emitter.is_empty() =>
+        {
             let count: u32 = count.parse().map_err(|_| InvalidArguments)?;
             if count == 0 {
                 return Err(InvalidArguments);
@@ -67,7 +74,9 @@ pub(crate) fn request(
                 json!({ "id": entity_id(id)?, "emitter": emitter, "count": count }),
             ))
         }
-        ("particles-state", [id]) => Ok(("particles.state", json!({ "id": entity_id(id)? }))),
+        ("particles-state", [Word::Value(id)]) => {
+            Ok(("particles.state", json!({ "id": entity_id(id)? })))
+        }
         ("effects", []) => Ok(("particles.effects", json!({}))),
         _ => Err(InvalidArguments),
     }
