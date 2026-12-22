@@ -1357,7 +1357,7 @@ ambient_occlusion = "high"
 - `shadow_atlas_size` and the two light limits: the atlas accepts 0 or a power of two from 256 to 4096 pixels. Each light limit accepts 0 through 8. Zero selects the default for the rendering level. The rendering level can limit both requests further.
 - `ambient_occlusion`: `off`, `low`, `medium`, `high` (default) or `ultra`. Full only.
 
-The game sets its defaults in `phi.toml`. In a run with a window, the desktop player can override each value in the `[graphics]` table of the same player settings file as the display settings. The game does not use a player settings file with a bad value (see [The settings file](#the-settings-file)). A browser reads only the graphics settings in `phi.toml`, not the player file or RPC. The RPC methods do not write to either file.
+The game sets its defaults in `phi.toml`. In a run with a window, the `[graphics]` table of the settings file of the player can override each value. A browser uses the graphics settings of `phi.toml`, and then the settings that the page saved. The game uses nothing of saved settings with a bad value (see [The settings file](#the-settings-file)). A page has no RPC. `render.set_graphics` writes no file, but the next save of the settings has its values.
 
 Use `phi rpc graphics` to read the settings of a running game. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. The corresponding RPC methods are `render.graphics` and `render.set_graphics`. An invalid update leaves all settings unchanged.
 

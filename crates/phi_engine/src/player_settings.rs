@@ -69,8 +69,8 @@ impl PlayerSettings {
         }
     }
 
-    /// The values that a player of a page can change. A saved value of a different setting would
-    /// only keep the player at an old value of `phi.toml`.
+    /// The values that a page uses. It does not use the display settings, and its loader selects
+    /// the render level.
     fn for_page(self) -> Self {
         Self {
             display: PlayerDisplaySettings::default(),

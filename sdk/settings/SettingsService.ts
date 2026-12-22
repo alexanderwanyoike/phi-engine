@@ -11,7 +11,8 @@ export interface SettingsService {
   readonly saveState: SettingsSaveState;
   /**
    * Saves all settings of the player, also the display and the graphics. The next start of the
-   * game uses them. A change with no save is only for this run.
+   * game uses them. A change with no save is only for this run. In a browser, the page saves the
+   * text size and the graphics, and not the display.
    */
   save(): void;
   /**
