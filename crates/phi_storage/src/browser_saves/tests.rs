@@ -103,3 +103,173 @@ fn a_name_that_differs_only_in_case_is_an_error_after_a_new_start() {
         assert!(matches!(error, StorageError::NameCase { .. }), "{error}");
     }
 }
+
+const BAD_KEY: &str = "phi/Game A/saves/progress/main.bad";
+const SECOND_BAD_KEY: &str = "phi/Game A/saves/progress/main.bad-2";
+const NEWER_FORM: &str = r#"{ "phi_save": 2, "anything": [] }"#;
+const NEWER_VERSION: &str = r#"{ "phi_save": 1, "version": 2, "data": [] }"#;
+
+fn failed(reason: &str) -> WriteState {
+    WriteState::Failed {
+        reason: reason.to_owned(),
+    }
+}
+
+#[test]
+fn a_full_storage_keeps_the_old_save() {
+    let page = FakePage::new();
+    let mut storage = open(&page, GAME);
+    save(&mut storage, "[1]");
+    let old_values = page.values();
+    page.set_free_bytes(2);
+
+    let state = save(&mut storage, "[1, 2, 3]");
+
+    let no_space = failed("cannot write saves/progress/main.json: no storage space");
+    assert_eq!(state, no_space);
+    // The game goes on with the new data, and the next start has the old data.
+    assert_eq!(load(&storage), "[1, 2, 3]");
+    assert_eq!(page.values(), old_values);
+    assert_eq!(load(&open(&page, GAME)), "[1]");
+}
+
+#[test]
+fn each_damaged_save_gets_a_free_key() {
+    let page = FakePage::new();
+    for (damaged, copy) in [("{ half", BAD_KEY), ("", SECOND_BAD_KEY)] {
+        page.put(MAIN_KEY, damaged);
+        let mut storage = open(&page, GAME);
+        assert_eq!(load(&storage), "Recovered");
+        assert_eq!(page.values()[MAIN_KEY], damaged);
+
+        assert_eq!(save(&mut storage, "[1]"), WriteState::Saved);
+        assert_eq!(page.values()[copy], damaged);
+        assert_eq!(load(&open(&page, GAME)), "[1]");
+    }
+    assert_eq!(page.values()[BAD_KEY], "{ half");
+    // A copy is not a slot.
+    assert_eq!(open(&page, GAME).slots().count(), 1);
+}
+
+#[test]
+fn a_damaged_save_with_no_space_for_its_copy_stays_in_its_key() {
+    let page = FakePage::new();
+    page.put(MAIN_KEY, &"x".repeat(1000));
+    let old_values = page.values();
+    let mut storage = open(&page, GAME);
+    page.set_free_bytes(1000);
+
+    let no_space = "cannot save saves/progress/main.json: Phi cannot copy the damaged file there \
+                    (no storage space)";
+    assert_eq!(save(&mut storage, "[1]"), failed(no_space));
+    assert_eq!(page.values(), old_values);
+
+    page.set_free_bytes(5000);
+    assert_eq!(save(&mut storage, "[2]"), WriteState::Saved);
+    assert_eq!(page.values()[BAD_KEY], old_values[MAIN_KEY]);
+}
+
+#[test]
+fn a_failed_save_leaves_no_copy_of_the_damaged_save() {
+    let page = FakePage::new();
+    page.put(MAIN_KEY, "{ half");
+    let old_values = page.values();
+    let mut storage = open(&page, GAME);
+    // The copy has enough space, but the save does not.
+    page.set_free_bytes(100);
+
+    let state = save(&mut storage, &format!("[{}]", "1,".repeat(200) + "1"));
+
+    assert!(matches!(state, WriteState::Failed { .. }), "{state:?}");
+    assert_eq!(page.values(), old_values);
+}
+
+#[test]
+fn a_save_from_a_newer_phi_stays_until_a_delete() {
+    let page = FakePage::new();
+    page.put(MAIN_KEY, NEWER_FORM);
+    let mut storage = open(&page, GAME);
+    assert_eq!(load(&storage), "Newer");
+
+    let error = storage.write(main_slot(), save_data(1, "[1]"));
+    assert!(matches!(error, Err(StorageError::NewerEnvelope(_))));
+    assert_eq!(page.values()[MAIN_KEY], NEWER_FORM);
+
+    storage.delete(&main_slot()).unwrap();
+    assert_eq!(save(&mut storage, "[1]"), WriteState::Saved);
+}
+
+#[test]
+fn a_newer_save_of_a_different_tab_stays() {
+    for newer in [NEWER_FORM, NEWER_VERSION] {
+        let page = FakePage::new();
+        let mut storage = open(&page, GAME);
+        save(&mut storage, "[1]");
+        page.put(MAIN_KEY, newer);
+
+        assert_eq!(save(&mut storage, "[2]"), WriteState::Newer);
+
+        assert_eq!(page.values()[MAIN_KEY], newer);
+    }
+}
+
+#[test]
+fn the_last_save_of_two_tabs_stays() {
+    let page = FakePage::new();
+    save(&mut open(&page, GAME), "[0]");
+    let mut first = open(&page, GAME);
+    let mut second = open(&page, GAME);
+
+    assert_eq!(save(&mut first, "[1]"), WriteState::Saved);
+    assert_eq!(save(&mut second, "[2]"), WriteState::Saved);
+    assert_eq!(save(&mut first, "[3]"), WriteState::Saved);
+
+    assert_eq!(load(&open(&page, GAME)), "[3]");
+}
+
+#[test]
+fn a_save_that_the_store_never_read_stays() {
+    let page = FakePage::new();
+    let mut first = open(&page, GAME);
+    let mut second = open(&page, GAME);
+    save(&mut second, "[2]");
+
+    let unknown = "cannot save saves/progress/main.json: a file is there that this game did not \
+                   read at its start. Start the game again to use it";
+    assert_eq!(save(&mut first, "[1]"), failed(unknown));
+    let error = first.delete(&main_slot());
+    assert!(matches!(error, Err(StorageError::Unknown(_))), "{error:?}");
+
+    assert_eq!(load(&open(&page, GAME)), "[2]");
+}
+
+#[test]
+fn a_save_that_is_too_large_stays() {
+    let page = FakePage::new();
+    page.put(MAIN_KEY, &" ".repeat(SaveData::MAX_BYTES + 5000));
+    let old_values = page.values();
+    let mut storage = open(&page, GAME);
+
+    assert_eq!(load(&storage), "Failed { reason: FileTooLarge }");
+    let error = storage.write(main_slot(), save_data(1, "[1]"));
+    assert!(matches!(error, Err(StorageError::Unreadable { .. })));
+    assert_eq!(page.values(), old_values);
+}
+
+#[test]
+fn a_save_that_the_game_cannot_use_gets_a_free_key() {
+    let page = FakePage::new();
+    save(&mut open(&page, GAME), "[1]");
+    let old_save = page.values()[MAIN_KEY].clone();
+    let mut storage = open(&page, GAME);
+
+    storage.mark_damaged(&main_slot());
+    assert_eq!(load(&storage), "Recovered");
+    assert_eq!(page.values()[MAIN_KEY], old_save);
+
+    assert_eq!(save(&mut storage, "[2]"), WriteState::Saved);
+    assert_eq!(page.values()[BAD_KEY], old_save);
+    // The mark was only for the old save.
+    assert_eq!(save(&mut storage, "[3]"), WriteState::Saved);
+    assert_eq!(page.values().len(), 2);
+}
