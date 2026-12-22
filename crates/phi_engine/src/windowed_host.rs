@@ -275,8 +275,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     /// error.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
-        self.leave_window();
+        self.app
+            .world
+            .resource_or_default::<DisplayControl>()
+            .window_lost();
+        // winit panics if the system refuses the mode of the desktop, and a panic must not lose
+        // a save.
         finish_last_saves(&mut self.app.world);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(modes) = &mut self.window_modes {
+            modes.leave_exclusive_fullscreen();
+        }
     }
 
     /// A hidden window draws no frame, and its display change must end in time too.
@@ -778,14 +787,6 @@ impl<L: HostListener> WindowedHost<L> {
         let display = self.app.world.resource_or_default();
         modes.update(display, Instant::now);
         modes.next_update(display, Instant::now())
-    }
-
-    /// Goes back to the kept display values, and gives the desktop its video mode back.
-    fn leave_window(&mut self) {
-        self.with_window_modes(|modes, display| {
-            display.window_lost();
-            modes.leave_exclusive_fullscreen();
-        });
     }
 
     fn pace_frame(&mut self) -> Result<(), HostError> {
