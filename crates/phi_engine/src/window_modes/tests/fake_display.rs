@@ -1,6 +1,7 @@
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
 
+use web_time::Instant;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 
 use crate::video_mode::test_mode::{mode, Mode};
@@ -32,6 +33,7 @@ pub(super) struct System {
     /// The monitor whose mode comes back after exclusive fullscreen, and this mode. As winit on
     /// X11, the system keeps it only when the window enters exclusive fullscreen.
     desktop: Option<(usize, Mode)>,
+    pub(super) now: Instant,
 }
 
 impl FakeDisplay {
@@ -47,6 +49,7 @@ impl FakeDisplay {
             ignores_changes: false,
             unusable: None,
             desktop: None,
+            now: Instant::now(),
         })))
     }
 

@@ -773,7 +773,7 @@ impl<L: HostListener> WindowedHost<L> {
     fn update_window_modes(&mut self) -> Option<Instant> {
         let modes = self.window_modes.as_mut()?;
         let display = self.app.world.resource_or_default();
-        modes.update(display, Instant::now());
+        modes.update(display, Instant::now);
         modes.next_update(display, Instant::now())
     }
 

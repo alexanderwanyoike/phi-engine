@@ -121,15 +121,15 @@ impl<W: DisplayWindow> WindowModes<W> {
     }
 
     /// Applies a change of the display control, and checks the last change of the video mode.
-    pub(crate) fn update(&mut self, display: &mut DisplayControl, now: Instant) {
-        self.check_mode(display, now);
+    pub(crate) fn update(&mut self, display: &mut DisplayControl, clock: impl Fn() -> Instant) {
+        self.check_mode(display, clock());
         loop {
             let wanted = AppliedMode::from(display.current());
             if wanted == self.applied {
                 break;
             }
             self.read_monitors(display);
-            if self.apply(wanted, now) {
+            if self.apply(wanted, clock()) {
                 self.applied = wanted;
             } else {
                 display.mode_refused();

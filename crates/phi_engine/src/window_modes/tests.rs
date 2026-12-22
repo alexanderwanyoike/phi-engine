@@ -38,7 +38,6 @@ struct Game {
     system: FakeDisplay,
     display: DisplayControl,
     window: WindowModes<FakeDisplay>,
-    now: Instant,
 }
 
 impl Game {
@@ -56,7 +55,6 @@ impl Game {
             system,
             display,
             window,
-            now: Instant::now(),
         };
         game.wait(0);
         game
@@ -65,9 +63,14 @@ impl Game {
     /// Lets the time go on, as the host does between two frames.
     fn wait(&mut self, milliseconds: u64) {
         let time = Duration::from_millis(milliseconds);
-        self.now += time;
+        self.system.system().now += time;
         self.display.advance(time);
-        self.window.update(&mut self.display, self.now);
+        let clock = || self.system.system().now;
+        self.window.update(&mut self.display, clock);
+    }
+
+    fn now(&self) -> Instant {
+        self.system.system().now
     }
 
     fn apply(&mut self, patch: DisplayPatch) {
@@ -334,7 +337,8 @@ fn a_window_that_the_system_took_out_of_fullscreen_stays_a_window() {
     game.keep(to_mode(HD_ITEM));
     game.system.system().shown.push(ShownWindow::Windowed);
 
-    game.window.follow_window(&mut game.display, game.now);
+    let now = game.now();
+    game.window.follow_window(&mut game.display, now);
     game.wait(0);
 
     assert_eq!(game.window_mode(), WindowMode::Windowed);
@@ -347,8 +351,8 @@ fn a_window_that_the_system_took_out_of_fullscreen_stays_a_window() {
 fn a_window_with_no_frames_needs_the_end_of_the_check_and_of_the_time() {
     let mut game = Game::start(WindowMode::Windowed);
     let next = |game: &Game| {
-        let next = game.window.next_update(&game.display, game.now)?;
-        Some(next.duration_since(game.now).as_millis())
+        let next = game.window.next_update(&game.display, game.now())?;
+        Some(next.duration_since(game.now()).as_millis())
     };
     assert_eq!(next(&game), None);
 
