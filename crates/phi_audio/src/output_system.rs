@@ -30,6 +30,9 @@ pub(crate) fn sync_output(world: &mut World) {
                 warn_failed(&mut warnings, server, sound);
             }
         }
+        for sound in mixer.waiting_sounds() {
+            warn_late(&mut warnings, server, sound);
+        }
     }
     world.insert_resource(stats);
     world.insert_resource(warnings);
@@ -43,6 +46,20 @@ fn count_play(stats: &mut AudioStats, server: &AssetServer, sound: Handle<Sound>
     stats.last_sound_seconds = server
         .get(sound)
         .map(|sound| sound.duration().as_secs_f64());
+}
+
+/// The check runs at the end of the frame, so a play that a stop cancels in its step gives no
+/// warning.
+fn warn_late(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<Sound>) {
+    if server.handle_state(sound) != Some(LoadState::Loading) {
+        return;
+    }
+    let Some(path) = server.path(sound).map(ToString::to_string) else {
+        return;
+    };
+    if warnings.first_late(&path) {
+        tracing::warn!(%path, "Sound is not ready. Call Assets.preload() before play.");
+    }
 }
 
 fn warn_failed(warnings: &mut SoundWarnings, server: &AssetServer, sound: Handle<Sound>) {

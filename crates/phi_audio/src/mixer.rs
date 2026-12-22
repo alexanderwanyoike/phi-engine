@@ -65,6 +65,14 @@ impl AudioMixer {
         self.sounds.get(&id).map(|sound| sound.state)
     }
 
+    /// The files of the sounds that wait to start.
+    pub(crate) fn waiting_sounds(&self) -> impl Iterator<Item = Handle<Sound>> + '_ {
+        self.sounds
+            .values()
+            .filter(|sound| sound.state == SoundState::Waiting)
+            .map(|sound| sound.sound)
+    }
+
     /// True while the sound waits, plays or stops with a fade.
     pub fn is_active(&self, id: SoundId) -> bool {
         self.sounds.contains_key(&id)
