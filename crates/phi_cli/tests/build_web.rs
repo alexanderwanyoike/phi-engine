@@ -401,6 +401,7 @@ fn a_build_does_not_remove_a_folder_with_a_files_json_of_another_program() {
 
 #[test]
 fn a_missing_font_in_phi_toml_stops_the_web_build_with_its_path() {
+    panic!("CI check: a failed test in this part must fail the result of CI");
     let out = work_folder("missing_font").join("web");
 
     let output = build_web(&fixture("missing_font"), &out);
