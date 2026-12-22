@@ -35,11 +35,7 @@ fn save_text(version: u32, json: &str) -> String {
 
 /// What the game gets from the slot `progress/main`, as a short text.
 fn loaded(storage: &Storage) -> String {
-    let main = main_slot();
-    let Some((_, slot)) = storage.slots().find(|(id, _)| **id == main) else {
-        return "no slot".to_owned();
-    };
-    match slot.load() {
+    match storage.load(&main_slot()) {
         LoadedSave::New => "new".to_owned(),
         LoadedSave::Good(save) => format!("{} {}", save.version, save.data),
         LoadedSave::Recovered => "recovered".to_owned(),
@@ -86,7 +82,7 @@ fn a_slot_loads_the_newest_copy_that_the_game_can_use() {
         // A temporary file, a damaged copy and a different file are not a slot.
         (
             vec![(".tmpAbC123", &new), ("main.bad.json", &new), ("a.txt", "")],
-            "no slot",
+            "new",
         ),
     ] {
         let folder = folder_with(&files);

@@ -4,10 +4,11 @@
 #![cfg(unix)]
 
 use std::fs;
+use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use phi_storage::{SaveData, SlotId, Storage, StorageTarget};
+use phi_storage::{LoadedSave, SaveData, SlotId, Storage, StorageTarget};
 
 const SAVE: &str = r#"{ "phi_save": 1, "version": 1, "data": "good" }"#;
 
@@ -137,6 +138,15 @@ fn a_store_that_cannot_list_a_save_keeps_its_backup_and_its_damaged_file() {
 
         refusals(&mut storage, &slot("progress", "main"));
 
+        // The game must not take the slot as new.
+        for id in [slot("progress", "main"), slot("progress", "new")] {
+            let load = storage.load(&id);
+            let reason = ErrorKind::PermissionDenied;
+            assert!(
+                matches!(load, LoadedSave::Failed { reason: r } if r == reason),
+                "{load:?}"
+            );
+        }
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
         let text = |name: &str| fs::read_to_string(folder.join(name)).unwrap();
         assert_eq!(text("main.json"), "damaged");
