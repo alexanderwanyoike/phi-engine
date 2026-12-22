@@ -72,9 +72,8 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
     let params: PlayParams = parse(params)?;
     let path = sound_path(&params.path)?;
     let bus = params.bus.as_deref().map(bus_name).transpose()?;
-    let volume = Volume::new(params.volume).map_err(RpcErrorObject::invalid_params)?;
-    let fade_in =
-        FadeSeconds::new(params.fade_in_seconds).map_err(RpcErrorObject::invalid_params)?;
+    let volume = volume(params.volume)?;
+    let fade_in = seconds(params.fade_in_seconds)?;
     #[cfg(not(target_arch = "wasm32"))]
     wait_for_sound(world, &path).map_err(RpcErrorObject::server_error)?;
     let sound = world
@@ -99,7 +98,7 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
 
 pub(crate) fn stop(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: StopParams = parse(params)?;
-    let fade = FadeSeconds::new(params.fade_seconds).map_err(RpcErrorObject::invalid_params)?;
+    let fade = seconds(params.fade_seconds)?;
     let id = active_sound(world, params.id)?;
     command(world, AudioCommand::Stop { id, fade })?;
     state(world)
@@ -107,8 +106,8 @@ pub(crate) fn stop(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
 
 pub(crate) fn set_sound_volume(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: SoundVolumeParams = parse(params)?;
-    let volume = Volume::new(params.volume).map_err(RpcErrorObject::invalid_params)?;
-    let seconds = FadeSeconds::new(params.seconds).map_err(RpcErrorObject::invalid_params)?;
+    let volume = volume(params.volume)?;
+    let seconds = seconds(params.seconds)?;
     let id = active_sound(world, params.id)?;
     command(
         world,
@@ -123,7 +122,7 @@ pub(crate) fn set_sound_volume(world: &mut World, params: Value) -> Result<Value
 
 pub(crate) fn set_volume(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: VolumeParams = parse(params)?;
-    let volume = Volume::new(params.volume).map_err(RpcErrorObject::invalid_params)?;
+    let volume = volume(params.volume)?;
     command(world, AudioCommand::SetVolume { volume })?;
     state(world)
 }
@@ -131,7 +130,7 @@ pub(crate) fn set_volume(world: &mut World, params: Value) -> Result<Value, RpcE
 pub(crate) fn stop_bus(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: StopBusParams = parse(params)?;
     let bus = bus_name(&params.bus)?;
-    let fade = FadeSeconds::new(params.fade_seconds).map_err(RpcErrorObject::invalid_params)?;
+    let fade = seconds(params.fade_seconds)?;
     command(world, AudioCommand::StopBus { bus, fade })?;
     state(world)
 }
@@ -140,13 +139,9 @@ pub(crate) fn set_bus(world: &mut World, params: Value) -> Result<Value, RpcErro
     let params: SetBusParams = parse(params)?;
     let args = SetBusArgs {
         bus: bus_name(&params.bus)?,
-        volume: params
-            .volume
-            .map(Volume::new)
-            .transpose()
-            .map_err(RpcErrorObject::invalid_params)?,
+        volume: params.volume.map(volume).transpose()?,
         muted: params.muted,
-        seconds: FadeSeconds::new(params.seconds).map_err(RpcErrorObject::invalid_params)?,
+        seconds: seconds(params.seconds)?,
     };
     command(world, AudioCommand::SetBus(args))?;
     state(world)
@@ -179,6 +174,14 @@ fn active_sound(world: &World, id: u64) -> Result<SoundId, RpcErrorObject> {
             id.get()
         )))
     }
+}
+
+fn volume(value: f32) -> Result<Volume, RpcErrorObject> {
+    Volume::new(value).map_err(RpcErrorObject::invalid_params)
+}
+
+fn seconds(value: f32) -> Result<FadeSeconds, RpcErrorObject> {
+    FadeSeconds::new(value).map_err(RpcErrorObject::invalid_params)
 }
 
 fn bus_name(bus: &str) -> Result<BusName, RpcErrorObject> {
