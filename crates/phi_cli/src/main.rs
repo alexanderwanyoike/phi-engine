@@ -161,8 +161,8 @@ fn run_level(args: &[Word]) -> Result<Option<RenderPreference>, String> {
 fn saves_folder(args: &[Word]) -> Result<Option<PathBuf>, String> {
     let folder = single_value(args, "--saves", "a folder")?.map(PathBuf::from);
     match folder {
-        Some(path) if path.is_file() => Err(format!(
-            "--saves needs a folder, and {} is a file",
+        Some(path) if path.exists() && !path.is_dir() => Err(format!(
+            "--saves needs a folder, and {} is not a folder",
             path.display()
         )),
         folder => Ok(folder),
