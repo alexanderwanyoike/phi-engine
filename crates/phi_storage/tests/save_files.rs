@@ -159,10 +159,35 @@ fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
     );
     assert_eq!(
         refusal_over(&large),
-        "cannot save saves/progress/main.json: Phi cannot read the file there (file too large). \
-         Start a newer version of the game. If it also cannot read the file, move the file to a \
-         different folder, then start the game again"
+        "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.json (file too \
+         large). Start a newer version of the game. If it also cannot read the file, move the \
+         file to a different folder, then start the game again"
     );
+}
+
+#[test]
+fn the_error_names_the_backup_if_the_backup_is_the_file_that_phi_cannot_read() {
+    let large = "a".repeat(1_100_000);
+    for main in [Some("damaged"), None] {
+        let folder = tempfile::tempdir().unwrap();
+        let main_file = main_file(folder.path());
+        fs::create_dir_all(main_file.parent().unwrap()).unwrap();
+        fs::write(main_file.with_file_name("main.bak.json"), &large).unwrap();
+        if let Some(text) = main {
+            fs::write(&main_file, text).unwrap();
+        }
+
+        let error = open(folder.path(), GAME)
+            .write(slot("progress", "main"), data(2, "{}"))
+            .expect_err("the store wrote over the backup");
+
+        assert_eq!(
+            error.to_string(),
+            "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.bak.json \
+             (file too large). Start a newer version of the game. If it also cannot read the \
+             file, move the file to a different folder, then start the game again"
+        );
+    }
 }
 
 #[test]
@@ -177,7 +202,9 @@ fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
         .to_string();
 
     assert!(
-        error.starts_with("cannot save saves/progress/main.json: Phi cannot read the file there ("),
+        error.starts_with(
+            "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.json ("
+        ),
         "{error}"
     );
     // The file can be good, so the text must not tell the user to delete it.
