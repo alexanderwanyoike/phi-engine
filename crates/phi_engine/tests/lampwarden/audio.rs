@@ -21,8 +21,24 @@ const PAUSE_FADE: f32 = 0.4;
 /// The fade-in of the music is 2 s, with a margin of 0.1 s so that the fade is complete.
 const FADE_IN: f32 = 2.1;
 
-/// The path, the bus and the loop flag of each sound in the mixer, with its ID.
-fn sounds(world: &World) -> Vec<(SoundId, String, Option<String>, bool)> {
+/// A sound in the mixer.
+#[derive(Debug)]
+struct MixedSound {
+    id: SoundId,
+    path: String,
+    bus: Option<String>,
+    looped: bool,
+}
+
+/// The file of a sound that played, and its bus.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct PlayedFile {
+    path: String,
+    bus: Option<String>,
+}
+
+/// Each sound in the mixer, in ID order.
+fn sounds(world: &World) -> Vec<MixedSound> {
     let mixer = world.get_resource::<AudioMixer>().unwrap();
     let server = world.get_resource::<AssetServer>().unwrap();
     mixer
@@ -31,8 +47,12 @@ fn sounds(world: &World) -> Vec<(SoundId, String, Option<String>, bool)> {
             let path = server
                 .path(sound.sound)
                 .map_or_else(String::new, ToString::to_string);
-            let bus = sound.bus.map(|bus| bus.as_str().to_owned());
-            (sound.id, path, bus, sound.looped)
+            MixedSound {
+                id: sound.id,
+                path,
+                bus: sound.bus.map(|bus| bus.as_str().to_owned()),
+                looped: sound.looped,
+            }
         })
         .collect()
 }
@@ -41,10 +61,15 @@ fn sounds(world: &World) -> Vec<(SoundId, String, Option<String>, bool)> {
 fn music_loop(game: &Game, at: &str) -> SoundId {
     let loops: Vec<_> = sounds(&game.app.world)
         .into_iter()
-        .filter(|(_, _, bus, _)| bus.as_deref() == Some("music"))
+        .filter(|sound| sound.bus.as_deref() == Some("music"))
         .collect();
     match loops.as_slice() {
-        [(id, path, _, true)] if path == MUSIC => *id,
+        [MixedSound {
+            id,
+            path,
+            looped: true,
+            ..
+        }] if path == MUSIC => *id,
         _ => panic!("{at}: not one loop of {MUSIC} on the music bus: {loops:?}"),
     }
 }
@@ -66,25 +91,22 @@ fn the_title_the_courtyard_and_the_title_again_keep_one_music_loop_on_the_music_
     assert_eq!(music_loop(&game, "the title again"), first);
 }
 
-/// The path and the bus of each sound that played.
+/// Each file that played, with its bus.
 #[derive(Default)]
-struct Played(BTreeSet<(String, Option<String>)>);
+struct Played(BTreeSet<PlayedFile>);
 
 /// With no device, a one-shot ends when the mixer advances in `PostUpdate`. This system runs in
 /// `Update`, after the scripts, so it sees each one-shot of the frame.
 fn record_played(world: &mut World) {
     let sounds = sounds(world);
     let played = world.resource_or_default::<Played>();
-    for (_, path, bus, _) in sounds {
-        played.0.insert((path, bus));
+    for MixedSound { path, bus, .. } in sounds {
+        played.0.insert(PlayedFile { path, bus });
     }
 }
 
 /// Plays the game with `play`, and gives the sounds that played.
-fn played_sounds(
-    mut game: Game,
-    play: impl FnOnce(&mut Game),
-) -> BTreeSet<(String, Option<String>)> {
+fn played_sounds(mut game: Game, play: impl FnOnce(&mut Game)) -> BTreeSet<PlayedFile> {
     game.app.add_system(Stage::Update, record_played);
     play(&mut game);
     game.app.world.resource_or_default::<Played>().0.clone()
@@ -119,9 +141,12 @@ fn each_effect_of_a_night_plays_on_the_effects_bus() {
 
     let effects: Vec<_> = played
         .into_iter()
-        .filter(|(path, _)| path != MUSIC)
+        .filter(|file| file.path != MUSIC)
         .collect();
-    let on_effects = |path: &str| (path.to_owned(), Some("effects".to_owned()));
+    let on_effects = |path: &str| PlayedFile {
+        path: path.to_owned(),
+        bus: Some("effects".to_owned()),
+    };
     assert_eq!(
         effects,
         [
