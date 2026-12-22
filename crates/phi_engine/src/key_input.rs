@@ -46,7 +46,7 @@ pub(crate) fn key_input(
 #[cfg(test)]
 mod tests {
     use phi_core::{App, PauseReason, Time};
-    use phi_input::{InputPlugin, InputState};
+    use phi_input::{InputPlugin, InputState, KeyCode};
     use phi_ui::UiPlugin;
     use winit::keyboard::KeyCode as WinitKey;
 
@@ -88,6 +88,42 @@ mod tests {
     }
 
     #[test]
+    fn a_key_held_during_a_focus_change_counts_again_only_after_a_new_press() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let is_down = |app: &App| {
+            let input = app.world.get_resource::<InputState>().unwrap();
+            input.is_key_down(KeyCode::Enter)
+        };
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+        assert!(is_down(&app));
+
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(false);
+        input.set_focused(true);
+        key_input(&mut app.world, WinitKey::Enter, true, false, true);
+        assert!(!is_down(&app), "the press that winit makes for a held key");
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+        assert!(!is_down(&app), "the first repeat, which has no mark");
+
+        key_input(&mut app.world, WinitKey::Enter, false, false, false);
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+        app.tick(1.0 / 60.0);
+        assert!(is_down(&app), "a new press");
+    }
+
+    #[test]
+    fn a_repeat_after_a_focus_change_is_not_a_press() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+
+        key_input(&mut app.world, WinitKey::Enter, true, true, false);
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(!input.is_key_down(KeyCode::Enter));
+    }
+
+    #[test]
     fn escape_gives_the_pause_action_and_does_not_close_the_window() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
@@ -104,7 +140,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn escape_releases_a_locked_cursor_but_still_pauses_the_game() {
-        use phi_input::{Cursor, CursorMode, CursorState, KeyCode};
+        use phi_input::{Cursor, CursorMode, CursorState};
 
         let mut app = App::new();
         app.add_plugin(InputPlugin::default()).add_plugin(UiPlugin);
