@@ -14,7 +14,7 @@ use crate::key_map::map_winit_key;
 /// A key that the player holds while the window gets the focus is not a new press. If it was,
 /// one press on a button that changes the video mode could also press the next button, because
 /// that change takes the focus for a moment. winit makes a synthetic press for such a key, and
-/// the first repeat after it has no mark. A browser sends only the repeats.
+/// on X11 the first repeat after it has no mark. A browser sends only the repeats.
 pub(crate) fn key_input(
     world: &mut World,
     code: WinitKey,
