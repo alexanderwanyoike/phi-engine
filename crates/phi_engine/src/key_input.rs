@@ -3,7 +3,6 @@ use phi_core::World;
 use phi_input::Cursor;
 use phi_input::InputState;
 use phi_render::FrameStatsOverlay;
-use phi_scene::PostProcessSettings;
 use winit::keyboard::KeyCode as WinitKey;
 
 use crate::key_map::map_winit_key;
@@ -33,13 +32,6 @@ pub(crate) fn key_input(
             world.resource_or_default::<FrameStatsOverlay>().toggle();
         }
         return;
-    }
-    if pressed && (code == WinitKey::Equal || code == WinitKey::Minus) {
-        if let Some(pp) = world.get_resource_mut::<PostProcessSettings>() {
-            let delta = if code == WinitKey::Equal { 0.1 } else { -0.1 };
-            pp.bloom_intensity = (pp.bloom_intensity + delta).clamp(0.0, 2.0);
-            tracing::info!(bloom = pp.bloom_intensity, "Adjusted bloom intensity");
-        }
     }
     if let Some(mapped) = map_winit_key(code) {
         if let Some(input) = world.get_resource_mut::<InputState>() {
@@ -96,6 +88,29 @@ mod tests {
                 .visible(),
             "a synthetic focus event must not toggle the overlay"
         );
+    }
+
+    #[test]
+    fn the_plus_and_minus_keys_reach_the_game_and_do_not_change_the_bloom() {
+        use phi_scene::PostProcessSettings;
+
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        app.world.insert_resource(PostProcessSettings::default());
+        let bloom = |app: &App| {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            settings.bloom_intensity
+        };
+        let before = bloom(&app);
+
+        key_input(&mut app.world, WinitKey::Equal, true, false, false);
+        assert_eq!(bloom(&app), before, "the plus key");
+        key_input(&mut app.world, WinitKey::Minus, true, false, false);
+        assert_eq!(bloom(&app), before, "the minus key");
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(input.is_key_down(KeyCode::Plus));
+        assert!(input.is_key_down(KeyCode::Minus));
     }
 
     #[test]
