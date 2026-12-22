@@ -43,3 +43,38 @@ pub(crate) fn load(path: &str, bytes: Vec<u8>) -> Arc<Sound> {
         .unwrap();
     server.assets::<Sound>().get(handle).unwrap().clone()
 }
+
+/// The `path` fields of the warnings that `run` logs.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn warning_paths(run: impl FnOnce()) -> Vec<String> {
+    use std::sync::{Arc, Mutex};
+
+    use tracing::field::{Field, Visit};
+    use tracing::{Event, Level, Subscriber};
+    use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+
+    struct Warnings(Arc<Mutex<Vec<String>>>);
+    struct PathField(Option<String>);
+    impl Visit for PathField {
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            if field.name() == "path" {
+                self.0 = Some(format!("{value:?}"));
+            }
+        }
+    }
+    impl<S: Subscriber> Layer<S> for Warnings {
+        fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
+            if event.metadata().level() == &Level::WARN {
+                let mut path = PathField(None);
+                event.record(&mut path);
+                self.0.lock().unwrap().extend(path.0);
+            }
+        }
+    }
+
+    let warnings = Arc::new(Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
+    tracing::subscriber::with_default(subscriber, run);
+    let paths = warnings.lock().unwrap().clone();
+    paths
+}
