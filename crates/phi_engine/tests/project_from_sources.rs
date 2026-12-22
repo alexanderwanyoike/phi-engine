@@ -206,6 +206,29 @@ fn the_display_table_of_phi_toml_gives_the_window_mode() {
 }
 
 #[test]
+fn phi_toml_refuses_the_display_values_that_only_a_player_can_know() {
+    for value in [
+        "fullscreen_mode = { width = 1920, height = 1080, refresh_rate = 60 }",
+        "window_size = { width = 1280, height = 720 }",
+        "monitor = \"DP-1\"",
+    ] {
+        let manifest = format!("{}\n[display]\n{value}\n", read("phi.toml"));
+
+        let error =
+            LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), fonts(), scripts())
+                .err()
+                .unwrap_or_else(|| panic!("phi.toml accepted {value}"));
+
+        let name = value.split(' ').next().unwrap();
+        let text = error.to_string();
+        assert!(
+            text.contains(&format!("unknown field `{name}`")),
+            "{value}: {text}"
+        );
+    }
+}
+
+#[test]
 fn the_render_table_sets_the_maximum_level() {
     use phi_engine::render::{RenderPreference, RenderSettings};
     let manifest = format!("{}\n[render]\nlevel = \"standard\"\n", read("phi.toml"));
