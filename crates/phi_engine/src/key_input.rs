@@ -99,6 +99,29 @@ mod tests {
     }
 
     #[test]
+    fn the_plus_and_minus_keys_reach_the_game_and_do_not_change_the_bloom() {
+        use phi_scene::PostProcessSettings;
+
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        app.world.insert_resource(PostProcessSettings::default());
+        let bloom = |app: &App| {
+            let settings = app.world.get_resource::<PostProcessSettings>().unwrap();
+            settings.bloom_intensity
+        };
+        let before = bloom(&app);
+
+        key_input(&mut app.world, WinitKey::Equal, true, false, false);
+        assert_eq!(bloom(&app), before, "the plus key");
+        key_input(&mut app.world, WinitKey::Minus, true, false, false);
+        assert_eq!(bloom(&app), before, "the minus key");
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(input.is_key_down(KeyCode::Plus));
+        assert!(input.is_key_down(KeyCode::Minus));
+    }
+
+    #[test]
     fn a_key_held_during_a_focus_change_counts_again_only_after_a_new_press() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default());
