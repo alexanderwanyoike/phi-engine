@@ -19,8 +19,6 @@ pub enum SoundCommandError {
     Path(String),
     #[error("{0}: this sound is not in the project")]
     MissingPath(String),
-    #[error("Audio.play needs a volume of 0 or more, such as 0.5. It got {0}.")]
-    Volume(f32),
     #[error("the script already has a sound with ID {0}")]
     DuplicateId(u64),
     #[error("there are no free sound IDs")]
@@ -152,8 +150,7 @@ impl ScriptSounds {
 /// Checks the command and plays the sound in the mixer.
 fn start(world: &mut World, command: &PlaySoundCommand) -> Result<SoundId, SoundCommandError> {
     let path = command.path.as_str();
-    let volume =
-        Volume::new(command.volume).map_err(|_| SoundCommandError::Volume(command.volume))?;
+    let volume = Volume::new(command.volume)?;
     let asset = AssetPath::new(path)?;
     if asset.kind()? != AssetKind::Sound || asset.label().is_some() {
         return Err(SoundCommandError::Path(path.to_owned()));
