@@ -71,6 +71,14 @@ fn a_shot_plays_on_the_effects_bus_and_the_music_loop_plays_on_the_music_bus() {
         played.contains(&shot),
         "no shot on the effects bus: {played:?}"
     );
+    let not_on_effects: Vec<_> = played
+        .iter()
+        .filter(|sound| sound.path != MUSIC && sound.bus.as_deref() != Some("effects"))
+        .collect();
+    assert!(
+        not_on_effects.is_empty(),
+        "effects that are not on the effects bus: {not_on_effects:?}"
+    );
     let music: Vec<_> = sounds(&app.world)
         .into_iter()
         .filter(|sound| sound.bus.as_deref() == Some("music"))
