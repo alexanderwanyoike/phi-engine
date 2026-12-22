@@ -112,6 +112,30 @@ impl DisplayControl {
         Ok(())
     }
 
+    /// Goes back to the values that a game with these settings starts with. The window waits for
+    /// a confirm, and the other values change at once.
+    ///
+    /// It checks no support, because the game also starts with these values on each target.
+    pub fn reset(&mut self, settings: DisplaySettings) {
+        let start = DisplayValues {
+            settings,
+            ..DisplayValues::default()
+        };
+        let frame_values = DisplayPatch {
+            vsync: Some(settings.vsync),
+            frame_limit: Some(settings.frame_limit),
+            ..DisplayPatch::default()
+        };
+        self.current.apply_frame_values(&frame_values);
+        self.kept.apply_frame_values(&frame_values);
+        if start == self.kept {
+            self.revert();
+        } else {
+            let wait = Duration::from_secs_f32(Confirm::DEFAULT_SECONDS);
+            self.change_window(start, Some(wait));
+        }
+    }
+
     /// Keeps the change that waits.
     pub fn confirm(&mut self) {
         if self.time_left.is_some() {
