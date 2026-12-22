@@ -59,16 +59,19 @@ impl BrowserSaves {
         let key = self.keys.save(id);
         let old_text = self.store.get(&key);
         let old_save = job.check_old_save(slot(&key, &old_text), self.known.contains(id))?;
-        let damaged_copy = match (old_save.main, old_text) {
-            (StoredCopy::Damaged, Ok(Some(text))) => Some(self.keep_damaged(id, &text)?),
+        // After a failed write, the value can be a good save and the refused data only in memory.
+        // The game did not get that save again, and a page has no backup, so it gets a copy too.
+        let needs_copy = matches!(old_save.main, StoredCopy::Damaged) || !job.refused.is_empty();
+        let old_copy = match old_text {
+            Ok(Some(text)) if needs_copy => Some(self.keep_copy(id, &text)?),
             _ => None,
         };
         if let Err(reason) = self.store.set(&key, &job.text) {
-            // The damaged value is still in its place. Without this, each later attempt leaves
-            // one more copy.
-            if let Some(copy) = damaged_copy {
+            // The old value is still in its place. Without this, each later attempt leaves one
+            // more copy.
+            if let Some(copy) = old_copy {
                 if let Err(reason) = self.store.remove(&copy) {
-                    tracing::warn!(key = copy, %reason, "Cannot delete the copy of the damaged save");
+                    tracing::warn!(key = copy, %reason, "Cannot delete the copy of the old save");
                 }
             }
             return Err(WriteError::Write {
@@ -85,8 +88,8 @@ impl BrowserSaves {
         slot(&key, &self.store.get(&key))
     }
 
-    /// Copies a damaged save to the first free key, and gives the key.
-    fn keep_damaged(&self, id: &SlotId, text: &str) -> Result<String, WriteError> {
+    /// Copies a save that the new save replaces to the first free key, and gives the key.
+    fn keep_copy(&self, id: &SlotId, text: &str) -> Result<String, WriteError> {
         let copied = self.free_key(id).and_then(|key| {
             self.store.set(&key, text)?;
             Ok(key)
