@@ -1,6 +1,6 @@
 //! A game that saves in its last frame keeps the save on each way out of the window host. winit
-//! needs a display, so each test starts a virtual X11 screen of its own. The tests also need a
-//! window manager, so CI does not run them. Run them on Linux with
+//! needs a display, so each test starts a virtual X11 screen of its own. The CI computers have no
+//! programs for such a screen, so CI does not run these tests. Run them on Linux with
 //! `cargo test -p phi_cli --test window_exit -- --ignored --test-threads=1`.
 #![cfg(target_os = "linux")]
 
@@ -21,7 +21,7 @@ use fixture_copy::fresh_copy;
 use fixture_files::remove_old;
 
 const GAME: &str = "saves_at_exit";
-const SLOTS: [&str; 6] = ["a", "b", "c", "d", "e", "f"];
+const SLOTS: [&str; 12] = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
 const TIME_LIMIT: Duration = Duration::from_secs(60);
 
 /// A program that ends with the test.
@@ -41,13 +41,16 @@ struct Window {
     user_folder: PathBuf,
     project: PathBuf,
     game: Running,
-    _window_manager: Running,
     _screen: Running,
 }
 
 impl Window {
     /// Starts a copy of the fixture game that quits at the frame, or that never quits with 0.
     fn open(test: &str, quit_frame: u32, options: &[&str]) -> Self {
+        Self::open_on("640x480x24", test, quit_frame, options)
+    }
+
+    fn open_on(screen: &str, test: &str, quit_frame: u32, options: &[&str]) -> Self {
         let user_folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(test);
         remove_old(&user_folder);
         fs::create_dir_all(&user_folder).expect("the user folder");
@@ -58,12 +61,7 @@ impl Window {
         scene["entities"][0]["scripts"][0]["props"] = json!({ "quitFrame": quit_frame });
         fs::write(&scene_file, scene.to_string()).expect("the changed scene");
 
-        let (screen, display) = start_screen();
-        let mut window_manager = Command::new("dbus-run-session");
-        window_manager
-            .args(["--", "metacity", "--no-composite"])
-            .stderr(Stdio::null());
-        let window_manager = start(&mut window_manager, &display, &user_folder);
+        let (screen, display) = start_screen(screen);
         let mut game = Command::new(env!("CARGO_BIN_EXE_phi"));
         game.arg("run").arg(&project).args(options);
         let game = start(&mut game, &display, &user_folder);
@@ -72,15 +70,29 @@ impl Window {
             user_folder,
             project,
             game,
-            _window_manager: window_manager,
             _screen: screen,
         }
+    }
+
+    fn start_window_manager(&self) -> Running {
+        let mut window_manager = self.command("metacity");
+        window_manager.arg("--no-composite").stderr(Stdio::null());
+        Running(window_manager.spawn().expect("the window manager starts"))
     }
 
     fn command(&self, program: &str) -> Command {
         let mut command = Command::new(program);
         set_user(&mut command, &self.display, &self.user_folder);
         command
+    }
+
+    /// The game can close before the answer arrives, so the result says nothing.
+    fn rpc(&self, request: &[&str]) {
+        let mut rpc = self.command(env!("CARGO_BIN_EXE_phi"));
+        rpc.args(["rpc", "--project"])
+            .arg(&self.project)
+            .args(request);
+        rpc.output().expect("phi rpc runs");
     }
 
     /// The frame in the file of each slot, or nothing for a slot with no file.
@@ -105,6 +117,11 @@ impl Window {
         }
     }
 
+    fn has_ended(&mut self) -> bool {
+        let state = self.game.0.try_wait().expect("the state of the game");
+        state.is_some()
+    }
+
     fn wait_for_end(&mut self) -> ExitStatus {
         let start = Instant::now();
         loop {
@@ -125,10 +142,10 @@ impl Window {
     }
 }
 
-fn start_screen() -> (Running, String) {
+fn start_screen(size_and_depth: &str) -> (Running, String) {
     let mut screen = Command::new("Xvfb");
     screen
-        .args(["-displayfd", "1", "-screen", "0", "640x480x24"])
+        .args(["-displayfd", "1", "-screen", "0", size_and_depth])
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     let mut screen = Running(screen.spawn().expect("Xvfb starts"));
@@ -153,25 +170,39 @@ fn set_user(command: &mut Command, display: &str, user_folder: &Path) {
         .env("HOME", user_folder)
         .env("XDG_CONFIG_HOME", user_folder.join("config"))
         .env("XDG_DATA_HOME", user_folder.join("data"))
-        // With no sound server and no session services of the user.
-        .env("XDG_RUNTIME_DIR", user_folder);
+        // The software driver of OpenGL draws, also on a computer with a GPU.
+        .env("WGPU_BACKEND", "gl")
+        // The programs find no sound server and no session bus. A session bus would start services
+        // that run on after the test.
+        .env("XDG_RUNTIME_DIR", user_folder)
+        .env("DBUS_SESSION_BUS_ADDRESS", "disabled:")
+        .env("NO_AT_BRIDGE", "1")
+        .env("GIO_USE_VFS", "local")
+        .env("GSETTINGS_BACKEND", "memory");
 }
 
 #[test]
 #[ignore = "needs Xvfb, metacity and wmctrl"]
 fn the_close_button_keeps_the_last_save() {
     let mut window = Window::open("exit_close_button", 0, &["--render-level", "basic"]);
+    let _window_manager = window.start_window_manager();
     window.wait_for_saves();
 
-    let close = window.command("wmctrl").args(["-c", GAME]).status();
-    assert!(close.expect("wmctrl runs").success());
+    // The first request can come before the window manager knows the window.
+    let start = Instant::now();
+    while !window.has_ended() {
+        assert!(start.elapsed() < TIME_LIMIT, "the game did not close");
+        let close = window.command("wmctrl").args(["-c", GAME]).status();
+        close.expect("wmctrl runs");
+        sleep(Duration::from_millis(500));
+    }
 
     assert!(window.wait_for_end().success());
     window.last_frame();
 }
 
 #[test]
-#[ignore = "needs Xvfb, metacity and wmctrl"]
+#[ignore = "needs Xvfb"]
 fn a_quit_in_a_frame_keeps_the_save_of_that_frame() {
     let mut window = Window::open("exit_quit_frame", 5, &["--render-level", "basic"]);
 
@@ -180,40 +211,31 @@ fn a_quit_in_a_frame_keeps_the_save_of_that_frame() {
 }
 
 #[test]
-#[ignore = "needs Xvfb, metacity and wmctrl"]
+#[ignore = "needs Xvfb"]
 fn a_quit_in_an_rpc_step_keeps_the_last_save() {
-    let quit_frame = 300;
+    let quit_frame = 40;
     let options = ["--rpc", "--render-level", "basic"];
     let mut window = Window::open("exit_quit_rpc", quit_frame, &options);
     window.wait_for_saves();
     let before = window.saved_frames()[0].expect("a save");
     assert!(before < u64::from(quit_frame), "the step came too late");
 
-    let mut step = window.command(env!("CARGO_BIN_EXE_phi"));
-    step.args(["rpc", "--project"])
-        .arg(&window.project)
-        .args(["step", "300"]);
-    // The game can close before the answer arrives.
-    step.output().expect("phi rpc runs");
+    window.rpc(&["step", "40"]);
 
     assert!(window.wait_for_end().success());
     assert!(window.last_frame() >= u64::from(quit_frame));
 }
 
 #[test]
-#[ignore = "needs Xvfb, metacity, wmctrl and xdotool"]
+#[ignore = "needs Xvfb and an OpenGL driver"]
 fn a_graphics_failure_keeps_the_last_save() {
-    let mut window = Window::open("exit_graphics", 0, &["--render-level", "basic"]);
+    // The software renderer cannot draw to a screen with 16 bits for each pixel.
+    let mut window = Window::open_on("640x480x16", "exit_graphics", 0, &["--rpc"]);
     window.wait_for_saves();
 
-    // The renderer cannot draw to a window that another program destroyed.
-    let mut destroy = window.command("xdotool");
-    destroy.args(["search", "--name", GAME, "windowclose"]);
-    assert!(destroy.status().expect("xdotool runs").success());
+    window.rpc(&["render-level", "basic"]);
 
-    assert!(
-        !window.wait_for_end().success(),
-        "the game reports the failure"
-    );
+    let end = window.wait_for_end();
+    assert!(!end.success(), "the game reports the failure");
     window.last_frame();
 }

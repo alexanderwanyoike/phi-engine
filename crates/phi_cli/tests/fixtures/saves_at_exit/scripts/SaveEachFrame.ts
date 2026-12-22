@@ -12,10 +12,10 @@ const ProgressFile = SaveFile.define<Progress>("progress", {
   defaults: { frame: 0, filler: "" },
 });
 
-const SLOTS = ["a", "b", "c", "d", "e", "f"];
+const SLOTS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
 
-/** A write of this size does not end before the process does. */
-const FILLER = "x".repeat(500_000);
+/** The writes of this size do not end before the process does, if nothing waits for them. */
+const FILLER = "x".repeat(100_000);
 
 /** Saves the number of the frame in each slot in each frame, and quits at a frame. */
 export class SaveEachFrame extends Component {

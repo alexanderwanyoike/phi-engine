@@ -15,7 +15,7 @@ mod fixture_files;
 use fixture_copy::fresh_copy;
 use fixture_files::{files_in, remove_old};
 
-/// The fixture game saves six slots in each frame.
+/// The fixture game saves twelve slots in each frame.
 const GAME: &str = "saves_at_exit";
 const SAVE: &str = r#"{ "phi_save": 1, "version": 1, "data": { "frame": 40, "filler": "" } }"#;
 
