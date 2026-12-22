@@ -607,10 +607,7 @@ mod tests {
         mixer.set_bus_muted(&music, true);
         assert_eq!(
             mixer.buses().collect::<Vec<_>>(),
-            [
-                (&effects, 1.0, false),
-                (&music, mixer.bus_volume(&music).unwrap(), true)
-            ]
+            [(&effects, 1.0, false), (&music, 0.5, true)]
         );
     }
 
