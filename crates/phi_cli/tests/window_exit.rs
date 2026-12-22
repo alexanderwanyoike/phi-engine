@@ -264,8 +264,9 @@ fn a_graphics_failure_keeps_the_last_save() {
     window.wait_for_saves();
     let before = window.saved_frames()[0].expect("a save");
 
-    // With --rpc, the game runs a frame only in a step. The saves of many frames keep the writes
-    // busy, so the writes of the last frame are not complete when the failure comes.
+    // On this screen the game takes no frames of its own. The saves of the 50 frames of the step
+    // keep the writes busy, so the last save of each slot waits. Only a frame or
+    // `finish_last_saves` starts a save that waits, and no frame comes before the failure.
     window.rpc(&["step", "50"]);
     window.rpc(&["render-level", "basic"]);
 
