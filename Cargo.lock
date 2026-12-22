@@ -2895,9 +2895,9 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_scene",
+ "phi_test_log",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
