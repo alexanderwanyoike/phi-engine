@@ -2764,6 +2764,7 @@ dependencies = [
  "gltf-json",
  "image",
  "phi_engine",
+ "phi_json",
  "phi_mcp",
  "phi_rpc",
  "rust-embed",
@@ -2838,12 +2839,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "phi_json"
+version = "0.13.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "phi_mcp"
 version = "0.13.0"
 dependencies = [
  "glam 0.29.3",
  "phi_core",
  "phi_input",
+ "phi_json",
  "phi_rpc",
  "phi_scene",
  "phi_ui",
@@ -2979,6 +2991,7 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_input",
+ "phi_json",
  "phi_render",
  "phi_render_cpu",
  "phi_render_wgpu",
@@ -3009,6 +3022,7 @@ dependencies = [
  "percent-encoding",
  "phi_asset",
  "phi_core",
+ "phi_json",
  "serde",
  "serde_json",
  "serde_path_to_error",

@@ -48,8 +48,8 @@ pub(crate) fn request(
                 let (field, value) = match option {
                     Word::Flag("--set") => {
                         let set: Value =
-                            serde_json::from_str(options.value().ok_or(InvalidArguments)?)
-                                .map_err(|_| InvalidArguments)?;
+                            phi_json::parse(options.value().ok_or(InvalidArguments)?.as_bytes())
+                                .map_err(RpcRequestError::ArgumentJson)?;
                         if !set.is_object() {
                             return Err(InvalidArguments);
                         }

@@ -3,10 +3,10 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::json_path::path_text;
 use crate::script_props::{check_entity_props, check_prefab_instance_props, ScriptPropError};
 use crate::{EntityNode, ModelInstance, ModelInstanceNode, PrefabInstanceNode, SceneError};
 use phi_core::{Entity, World};
+use phi_json::path_text;
 
 /// One entry in a scene tree. The prefab and model keys select instances.
 #[derive(Debug, Clone, Serialize)]
