@@ -1,6 +1,7 @@
 #[cfg(test)]
 pub(crate) mod test_mode;
 
+use phi_render::DisplayMode;
 use winit::dpi::PhysicalSize;
 use winit::monitor::VideoModeHandle;
 
@@ -22,6 +23,15 @@ impl VideoMode for VideoModeHandle {
 
     fn bit_depth(&self) -> u16 {
         VideoModeHandle::bit_depth(self)
+    }
+}
+
+/// The mode for the player, with the refresh rate in whole hertz.
+pub(crate) fn display_mode(size: PhysicalSize<u32>, refresh_rate_millihertz: u32) -> DisplayMode {
+    DisplayMode {
+        width: size.width,
+        height: size.height,
+        refresh_rate: refresh_rate_millihertz.saturating_add(500) / 1000,
     }
 }
 
