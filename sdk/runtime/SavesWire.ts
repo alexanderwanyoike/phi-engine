@@ -13,10 +13,20 @@ export interface SlotIdWire {
 
 export interface WriteSaveWire extends SlotIdWire, SaveDataWire {}
 
-export interface SaveSlotWire extends SlotIdWire {
+/** The command that tells Rust that the game cannot use the data that the slot gives. */
+export interface MarkSaveDamagedWire extends SlotIdWire {
+  reason: string;
+}
+
+export interface LoadedSaveWire {
   state: SaveState;
   /** The data that the game can use. */
   save?: SaveDataWire;
+}
+
+export interface SaveSlotWire extends SlotIdWire, LoadedSaveWire {
+  /** What the game gets if it cannot upgrade the save. Without it, there is no good data. */
+  backup?: LoadedSaveWire;
 }
 
 /** Slots that are not in the list, because Rust could not look for them. */

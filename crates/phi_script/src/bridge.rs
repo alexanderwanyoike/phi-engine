@@ -467,6 +467,13 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
+            RuntimeCommand::MarkSaveDamaged(command) => {
+                errors.extend(
+                    script_saves::mark_damaged(world, &command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {

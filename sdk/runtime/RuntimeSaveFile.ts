@@ -4,6 +4,7 @@ import type { SaveDefinition } from './SaveDefinition';
 import type { SaveSlotWire } from './SavesWire';
 import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
+import { replaceHalfCharacters } from './replaceHalfCharacters';
 import type { RuntimeSaves } from './RuntimeSaves';
 import { saveText } from './saveText';
 
@@ -24,7 +25,7 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   }
 
   get state(): SaveState {
-    const slot = this.find();
+    const slot = this.findCurrent();
     if (!slot) {
       const unseen = this.saves.slots.findUnseen(this.name);
       return unseen ? { state: 'failed', reason: unseen.reason } : { state: 'new' };
@@ -33,13 +34,15 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   }
 
   load(): T {
-    const slot = this.find();
-    const text = slot?.save && !this.isNewer(slot) ? slot.save.data : this.definition.defaults;
-    return JSON.parse(text) as T;
+    const slot = this.findCurrent();
+    const defaults = JSON.parse(this.definition.defaults) as T;
+    if (!slot?.save || this.isNewer(slot)) return defaults;
+    const data = JSON.parse(slot.save.data) as T;
+    return Array.isArray(data) ? data : { ...defaults, ...data };
   }
 
   save(value: T): void {
-    const slot = this.find();
+    const slot = this.findCurrent();
     const { name, slotName } = this;
     const { version } = this.definition;
     const data = saveText(`SaveFile '${name}' slot '${slotName}' cannot save`, value);
@@ -65,6 +68,37 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   private find(): SaveSlotWire | null {
     checkSaveNameCase(this.slotName, this.saves.slotNames(this.name));
     return this.saves.slots.find(this.name, this.slotName);
+  }
+
+  /** The slot with its data in the form of this version of the game. */
+  private findCurrent(): SaveSlotWire | null {
+    const slot = this.find();
+    if (!slot) return null;
+    const current = this.upgrade(slot);
+    if (current !== slot) this.saves.slots.replace(current);
+    if (current.save && this.isNewer(current)) {
+      const { version } = this.definition;
+      this.saves.logOnce(
+        `SaveFile '${this.name}' slot '${this.slotName}' has data of version ${current.save.version}, and this game has version ${version}. The game gets the defaults, and a save changes nothing.`,
+      );
+    }
+    return current;
+  }
+
+  /** Gives the backup, also after its own upgrade, if a step of the game fails. */
+  private upgrade(wire: SaveSlotWire): SaveSlotWire {
+    const { file, slot, state, save, backup } = wire;
+    const { version } = this.definition;
+    if (!save || save.version >= version) return wire;
+    try {
+      const data = this.saves.upgrade(this.definition, save);
+      const isLoaded = state.state === 'loaded';
+      return { ...wire, state: isLoaded ? { state: 'upgraded' } : state, save: { version, data } };
+    } catch (error) {
+      const reason = replaceHalfCharacters(String(error));
+      this.saves.commands.markSaveDamaged({ file, slot, reason });
+      return this.upgrade({ file, slot, ...(backup ?? { state: { state: 'recovered' } }) });
+    }
   }
 
   /** A newer version of the game wrote the data, so this version does not know its form. */

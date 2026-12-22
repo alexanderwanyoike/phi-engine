@@ -1,4 +1,5 @@
 import { describeOption } from './describeOption';
+import { isPlainObject } from './isPlainObject';
 
 /** The parse of Rust stops at 128 levels, and the file has levels of its own. */
 const MAX_LEVELS = 100;
@@ -52,11 +53,6 @@ function refusePlainValue(value: unknown): string | null {
     case 'object':
       return `A ${typeof value} is not JSON.`;
   }
-}
-
-function isPlainObject(value: object): boolean {
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 function className(value: object): string {

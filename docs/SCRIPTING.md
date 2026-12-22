@@ -733,7 +733,7 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
-| `phi-engine/save` | `SaveFile` and the types `SaveFileOptions`, `SaveFileService` and `SaveState` |
+| `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
 | `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
@@ -1366,13 +1366,62 @@ const names = ProgressFile.slots; // ["main", "pip"]
 | :--- | :--- |
 | `new` | The slot has no data, so `load()` gives the defaults. |
 | `loaded` | The data comes from an earlier start of the game. |
+| `upgraded` | The data comes from an older version of the game and went through the upgrade steps. |
 | `saving` | The game saved, and the write did not end yet. |
 | `saved` | The last save is on the disk, or in the storage of the page. |
-| `recovered` | The file is damaged and has no good backup, so `load()` gives the defaults. The next save keeps the damaged file with a `.bad` name. |
-| `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. |
+| `recovered` | The file is damaged or an upgrade step failed, and there is no good backup. So `load()` gives the defaults. The next save keeps the old file with a `.bad` name. |
+| `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. The log has one line about it. |
 | `failed` | Phi could not read or write the save. `state.reason` tells why, for the log or a notice. |
 
 After a failed write, the new data stays in memory until the game closes, so the player can play on and the game can save again. If Phi could not read a save, then `load()` gives the defaults, and a save changes nothing. In both cases the log has the reason. A page with a blocked storage is different. It has no old data to protect, so a save stays in memory until the page closes. There, `delete()` changes nothing, and the log has the reason.
+
+### Change the form of the data
+
+A new version of a game can need its data in a new form. Add 1 to `version`, and add one upgrade step for the new version. The step gets the data of the version before it, and gives the data of its own version:
+
+```ts
+import { SaveFile } from "phi-engine/save";
+
+export interface Progress {
+  highestLevel: number;
+  bestSeconds: number[];
+  hints: boolean;
+}
+
+export const ProgressFile = SaveFile.define<Progress>("progress", {
+  version: 3,
+  defaults: { highestLevel: 1, bestSeconds: [], hints: true },
+  upgrades: {
+    // Version 1 had the name `level`.
+    2: ({ level, ...old }) => ({ ...old, highestLevel: level }),
+    // Version 2 had only the best time of all levels.
+    3: ({ best, ...old }) => ({ ...old, bestSeconds: typeof best === "number" ? [best] : [] }),
+  },
+});
+```
+
+A save of version 1 goes through step 2 and then through step 3. A save of version 2 goes only through step 3. After the steps, a top-level field that is missing or `undefined` gets its default value. So `hints` needs no step, and step 2 can also get a save with no `level`. A game that only adds a field with a default can keep its version.
+
+- Keep each old step, because a player can start the new game with a very old save. `SaveFile.define()` gives an error for a missing step, such as `` SaveFile 'progress' has no upgrade step 2. Add `2: (old) => ({ ...old })`. ``
+- The fields of `old` have the type `unknown`, because TypeScript cannot know the data of an older game. Check a field before you use it, as step 3 does.
+- The last step can have the type of the data as its return type. TypeScript then finds an error in the name of a field. Such a step gives each field, so it checks each old field and does not use `...old`:
+
+  ```ts
+  import type { SavedFields } from "phi-engine/save";
+
+  const toVersion3 = ({ highestLevel, best }: SavedFields): Progress => ({
+    highestLevel: typeof highestLevel === "number" ? highestLevel : 1,
+    bestSeconds: typeof best === "number" ? [best] : [],
+    hints: true,
+  });
+  ```
+
+- The steps run at the first `load()`, `save()` or `state` of the slot. The state is then `upgraded`. The file on the disk changes only with the next save.
+- A step can run again, for example after a script error. So a step uses only `old`, and has no other effect. A step cannot use a `SaveFile`.
+
+If a step throws an error, or gives a value that JSON cannot keep, the game does not stop. Phi uses the backup of the save, which is the save before the last one. The backup also goes through its steps. If there is no good backup, `load()` gives the defaults and the state is `recovered`. The log has the name of the save and the reason.
+
+A save that a step refused is not lost. Its file stays as it is until the next save of the slot, so a corrected game loads it at its next start. A reload of the scripts is not a new start, so stop the game and start it again after you correct a step. The next save keeps a copy of each refused save, also of the backup, with a name with `.bad`, such as `main.bad.json`. A page keeps no backup, so there the state is `recovered` at once.
 
 ### Rules for the data
 
@@ -1380,7 +1429,8 @@ After a failed write, the new data stays in memory until the game closes, so the
 - Half of an emoji in a text is also an error, because JSON cannot keep it. Cut a name with `Array.from(name).slice(0, 8).join("")`, not with `name.slice(0, 8)`.
 - The data of one slot has at most 100 levels and 1 MiB (1048576 bytes) of JSON.
 - The names of a save and of a slot have 1 to 64 letters, digits, `-` and `_`. Two names cannot differ only in upper and lower case, because Windows and macOS would use one file for them.
-- `version` is the version of the form of the data, from 1. Data of a higher version gives the state `newer`. Phi does not check the fields of the data. Data of a lower version loads as it is.
+- `version` is the version of the form of the data, from 1. Data of a higher version gives the state `newer`. Data of a lower version goes through the upgrade steps (see [Change the form of the data](#change-the-form-of-the-data)).
+- A top-level field that the data does not have gets its value from `defaults`, for each version of the data. Phi does not look inside the fields, and does not check their types.
 - `load()`, `save()`, `delete()`, `state` and `slots` work only in a game step, which is a hook or a callback that Phi calls. At the top of a module, after an `await`, in a timer and in an event of the page such as `pagehide`, they give the error `Use SaveFile during a game step, such as in onStart().` `SaveFile.define()` and `slot()` work at each time.
 - Save when the data changes. `Game.quit()` and the close button do not call `onDestroy()`, so do not save there.
 - If a step fails, Phi keeps the saves and the deletes that the scripts made in it before the error. This is also true for the script error that stops a game in a page.
