@@ -237,6 +237,16 @@ impl<W: DisplayWindow> WindowModes<W> {
             end: now + ModeCheck::TIME,
             reason: CheckReason::Enter,
         });
+        if self
+            .desktop
+            .as_ref()
+            .is_some_and(|desktop| desktop.id != monitor.id)
+        {
+            // winit on X11 keeps the desktop mode of one monitor, and only when the window goes
+            // from borderless or windowed to exclusive fullscreen.
+            self.leave_exclusive_fullscreen();
+            self.desktop = None;
+        }
         self.desktop.get_or_insert(monitor);
         self.exclusive = true;
     }
