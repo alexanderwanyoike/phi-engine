@@ -1,5 +1,7 @@
+import { Assets } from 'phi-engine/assets';
 import { Audio } from 'phi-engine/audio';
 import { Component } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { findComponent } from './findComponent';
 import { GloomGates } from './GloomGates';
 import { Lamp } from './Lamp';
@@ -57,6 +59,7 @@ export class Night extends Component {
   }
 
   override onStart(): void {
+    Assets.preload(Object.values(EFFECT_SOUNDS));
     playMusic(THEME);
     this.playState = findComponent(this.scene, PlayState);
     this.gates = findComponent(this.scene, GloomGates);
