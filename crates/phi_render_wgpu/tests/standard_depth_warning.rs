@@ -1,6 +1,4 @@
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
-// This test has its own binary. tracing keeps the interest of a log line for all threads.
-// Another test that reaches the same warning on a thread with no subscriber can hide the warning from this test.
 
 use phi_asset::{AssetPath, AssetServer, MemoryReader};
 use phi_core::World;
@@ -49,27 +47,10 @@ fn screen(s: ScreenInput) -> vec4<f32> {return vec4<f32>(depth_at(s.pixel));}
         ..Default::default()
     });
     frame.graphics.msaa = Msaa::X4;
-    struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
-    impl std::io::Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().write(bytes)
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let log = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
-    let copy = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(move || Log(copy.clone()))
-        .without_time()
-        .with_ansi(false)
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    let output = phi_test_log::log_text(|| {
         renderer.render_to_rgba8(&frame, None).unwrap();
         renderer.render_to_rgba8(&frame, None).unwrap();
     });
-    let output = String::from_utf8(log.lock().unwrap().clone()).unwrap();
     assert_eq!(
         output.matches("assets/edge.wesl reads depth").count(),
         1,

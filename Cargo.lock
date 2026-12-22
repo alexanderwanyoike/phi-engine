@@ -2723,10 +2723,10 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_scene",
+ "phi_test_log",
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -2749,6 +2749,7 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_names",
+ "phi_test_log",
  "serde",
  "thiserror 2.0.21",
  "toml 0.8.23",
@@ -2811,6 +2812,7 @@ dependencies = [
  "phi_scene",
  "phi_script",
  "phi_storage",
+ "phi_test_log",
  "phi_ui",
  "pollster",
  "serde",
@@ -2893,9 +2895,9 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_scene",
+ "phi_test_log",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -2972,13 +2974,13 @@ dependencies = [
  "phi_render",
  "phi_render_cpu",
  "phi_scene",
+ "phi_test_log",
  "phi_ui",
  "pollster",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "web-time",
  "wesl",
  "wgpu",
@@ -3035,12 +3037,12 @@ dependencies = [
  "phi_core",
  "phi_json",
  "phi_names",
+ "phi_test_log",
  "serde",
  "serde_json",
  "serde_path_to_error",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -3059,6 +3061,7 @@ dependencies = [
  "phi_physics",
  "phi_scene",
  "phi_storage",
+ "phi_test_log",
  "phi_ui",
  "rquickjs",
  "semver",
@@ -3067,7 +3070,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -3077,14 +3079,22 @@ name = "phi_storage"
 version = "0.13.0"
 dependencies = [
  "phi_json",
+ "phi_test_log",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "phi_test_log"
+version = "0.13.0"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -3096,12 +3106,12 @@ dependencies = [
  "phi_input",
  "phi_names",
  "phi_scene",
+ "phi_test_log",
  "serde",
  "serde_json",
  "taffy",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "unicode-script",
 ]
 

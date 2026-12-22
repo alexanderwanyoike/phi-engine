@@ -28,6 +28,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
+| `phi_test_log` | None. Only the tests of the other crates use it |
 
 The frame interface, extraction, primitive geometry, per-mesh light selection and the glyph outline masks live in `phi_render`, which has no GPU dependency. `phi_render` strokes the glyph curves with `swash` (MIT or Apache 2.0), the version that cosmic-text uses ([ADR 0006](adr/0006-one-cosmic-text-version.md)). The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. Cargo composes the built-in material from shared WESL templates and a default hook module. The forward template has the surface and light hooks. The depth template has the shadow and AO variants. The renderer loads the composed WGSL. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The Basic web engine links `phi_render_cpu` instead of `phi_render_wgpu`. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
 
@@ -368,6 +369,8 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 ### Name hints of error messages
 
 `phi_names` has `nearest_name` and `known_names_hint`. They give the name a user most likely meant and the text that lists the known names, with `strsim`. `phi_names` is a small crate with no engine dependencies and no plugin, as `phi_json` is, so the errors of `phi_scene`, `phi_audio` and `phi_ui` give the same hint. They are not in `phi_core`, because the kernel keeps only the ECS, resources, events, schedules, math and the `Plugin` trait. `phi_scene` re-exports `nearest_name`.
+
+`phi_test_log` captures the log of a test: `log_text` gives the text that a closure logs on its thread, and `with_default` runs a closure with a test subscriber, for example a layer that counts events. tracing keeps one interest for each log line, for all threads. With only one subscriber, a thread with no subscriber that reaches a line first can turn the line off for the capture of another thread ([tracing issue 2874](https://github.com/tokio-rs/tracing/issues/2874)). So `phi_test_log` sets a global subscriber one time, before the first capture, and the tests do not call `tracing::subscriber::with_default` directly.
 
 ### JSON files of the project
 

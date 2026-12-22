@@ -1,6 +1,3 @@
-// This test has its own binary. tracing keeps the interest of a log line for all threads.
-// Another test that reaches the same warning on a thread with no subscriber can hide the warning from this test.
-
 #[path = "../../phi_scene/tests/gltf_fixture/glb.rs"]
 mod glb;
 #[path = "../../phi_render_wgpu/tests/support/log_lines.rs"]

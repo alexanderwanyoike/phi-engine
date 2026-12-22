@@ -242,7 +242,7 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     let cancelled_early = SoundId::new(3);
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(SoundWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         for id in [playing, cancelled, cancelled_early] {
             play(&mut app, id, sound, 0.5, true);
         }
