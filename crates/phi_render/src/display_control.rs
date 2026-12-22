@@ -109,6 +109,7 @@ impl DisplayControl {
         };
         let next = start.with_window_values(patch, self.window_monitor(start));
         if next == self.current && self.time_left.is_none() {
+            self.result = DisplayChange::None;
             return Ok(());
         }
         if self.is_refused(&next) {

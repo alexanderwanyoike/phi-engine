@@ -1,7 +1,8 @@
 /// The state of the last display change that needs a confirm.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DisplayChange {
-    /// The game started with these values.
+    /// The game started with these values, or the last change asked for the values that the
+    /// display had.
     None,
     /// The old values come back when the time ends.
     Waiting {
