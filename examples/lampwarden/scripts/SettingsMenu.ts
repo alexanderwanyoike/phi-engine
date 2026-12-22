@@ -58,7 +58,10 @@ export class SettingsMenu {
     return this.layer.visible;
   }
 
+  /** A tool or another menu can change a bus while the settings are closed. */
   open(): void {
+    this.music.value = sliderValue('music');
+    this.effects.value = sliderValue('effects');
     this.menu.visible = false;
     this.layer.visible = true;
   }
