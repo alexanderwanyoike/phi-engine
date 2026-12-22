@@ -43,6 +43,14 @@ impl Storage {
         self.slots.iter()
     }
 
+    /// What the game gets from a slot, also from a slot with no data.
+    pub fn load(&self, id: &SlotId) -> LoadedSave<'_> {
+        match self.unlisted.reason(id) {
+            Some(reason) => LoadedSave::Failed { reason },
+            None => self.slots.get(id).map_or(LoadedSave::New, SaveSlot::load),
+        }
+    }
+
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.unlisted.check(&id)?;
@@ -93,17 +101,17 @@ impl Storage {
     /// A save must not replace data that nobody can use now.
     fn check_version(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
         let id = id.clone();
-        match self.slots.get(&id).map(SaveSlot::load) {
-            Some(LoadedSave::Good(stored)) if data.version < stored.version => {
+        match self.load(&id) {
+            LoadedSave::Good(stored) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
                     id,
                     version: data.version,
                     stored: stored.version,
                 })
             }
-            Some(LoadedSave::Newer) => Err(StorageError::NewerEnvelope(id)),
-            Some(LoadedSave::Failed { reason }) => Err(StorageError::Unreadable { id, reason }),
-            None | Some(LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered) => Ok(()),
+            LoadedSave::Newer => Err(StorageError::NewerEnvelope(id)),
+            LoadedSave::Failed { reason } => Err(StorageError::Unreadable { id, reason }),
+            LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => Ok(()),
         }
     }
 }
