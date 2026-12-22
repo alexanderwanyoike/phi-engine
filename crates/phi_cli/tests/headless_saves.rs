@@ -1,5 +1,6 @@
-//! A run with no window keeps its saves in memory, or in the folder of `--saves`. Each test gives phi a user folder of its own
-//! that already has a save, so a run that used the files would change them.
+//! A run with no window keeps its saves in memory, or in the folder of `--saves`. Each test gives
+//! phi a user folder of its own that already has a save, so a run that used the files would
+//! change them.
 
 use std::fs;
 use std::io::Write;
