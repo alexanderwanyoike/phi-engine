@@ -648,7 +648,14 @@ mod tests {
     fn the_mixer_gives_each_sound_with_its_file_bus_volumes_state_loop_and_seconds() {
         let mut mixer = AudioMixer::new(&settings());
         let (on_music, alone) = (SoundId::new(1), SoundId::new(2));
-        mixer.play(on_music, sound(), music(), volume(0.8), true, FadeSeconds::ZERO);
+        mixer.play(
+            on_music,
+            sound(),
+            music(),
+            volume(0.8),
+            true,
+            FadeSeconds::ZERO,
+        );
         step(&mut mixer, 30);
         mixer.play(alone, sound(), None, volume(0.6), false, FadeSeconds::ZERO);
         let music = music().unwrap();
