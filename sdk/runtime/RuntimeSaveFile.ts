@@ -2,7 +2,10 @@ import type { SaveFile } from '../save/SaveFile';
 import type { SaveState } from '../save/SaveState';
 import type { SaveDefinition } from './SaveDefinition';
 import type { SaveSlotWire } from './SavesWire';
+import { checkSaveName } from './checkSaveName';
+import { checkSaveNameCase } from './checkSaveNameCase';
 import type { RuntimeSaves } from './RuntimeSaves';
+import { saveText } from './saveText';
 
 /** One slot. It keeps no data, so each object of the slot gives the same data. */
 export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
@@ -36,27 +39,31 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   }
 
   save(value: T): void {
+    const slot = this.find();
     const { name, slotName } = this;
     const { version } = this.definition;
-    const data = JSON.stringify(value);
+    const data = saveText(`SaveFile '${name}' slot '${slotName}' cannot save`, value);
     this.saves.commands.writeSave({ file: name, slot: slotName, version, data });
     // Rust refuses a save over data that this game cannot read, and logs a warning.
-    if (this.takesSaves()) {
+    if (this.takesSaves(slot)) {
       const save = { version, data };
       this.saves.slots.save({ file: name, slot: slotName, state: { state: 'saving' }, save });
     }
   }
 
   delete(): void {
+    this.find();
     this.saves.commands.deleteSave(this.name, this.slotName);
     this.saves.slots.delete(this.name, this.slotName);
   }
 
   slot(name: string): SaveFile<T> {
+    checkSaveName('SaveFile.slot', name, 'pip');
     return new RuntimeSaveFile(this.saves, this.definition, name);
   }
 
   private find(): SaveSlotWire | null {
+    checkSaveNameCase(this.slotName, this.saves.slotNames(this.name));
     return this.saves.slots.find(this.name, this.slotName);
   }
 
@@ -65,8 +72,7 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
     return slot.save !== undefined && slot.save.version > this.definition.version;
   }
 
-  private takesSaves(): boolean {
-    const slot = this.find();
+  private takesSaves(slot: SaveSlotWire | null): boolean {
     if (!slot) return this.saves.slots.findUnseen(this.name)?.takes_saves ?? true;
     if (slot.save) return !this.isNewer(slot);
     return slot.state.state === 'recovered';

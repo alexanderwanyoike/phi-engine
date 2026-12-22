@@ -2,16 +2,36 @@ import type { SaveFile } from '../save/SaveFile';
 import type { SaveFileOptions } from '../save/SaveFileOptions';
 import type { SaveFileService } from '../save/SaveFileService';
 import type { EngineOutputBus } from './EngineOutputBus';
+import type { SaveDefinition } from './SaveDefinition';
 import type { SavesWire } from './SavesWire';
+import { checkSaveName } from './checkSaveName';
+import { checkSaveNameCase } from './checkSaveNameCase';
+import { describeOption } from './describeOption';
 import { RuntimeSaveFile } from './RuntimeSaveFile';
 import { SaveSlots } from './SaveSlots';
+import { saveText } from './saveText';
 
 const MAIN_SLOT = 'main';
+/** The version is a `u32` in Rust. */
+const MAX_VERSION = 0xffffffff;
+
+function checkVersion(name: string, version: unknown): void {
+  if (typeof version === 'number' && version < 1) {
+    throw new RangeError(`SaveFile '${name}' needs a version of 1 or more. It got ${version}.`);
+  }
+  if (!Number.isInteger(version) || Number(version) > MAX_VERSION) {
+    throw new RangeError(
+      `SaveFile '${name}' needs a whole number as its version, such as 1. It got ${describeOption(version)}.`,
+    );
+  }
+}
 
 export class RuntimeSaves implements SaveFileService {
   private output: EngineOutputBus | null = null;
 
   private readonly stepSlots = new SaveSlots();
+
+  private readonly definitions = new Map<string, SaveDefinition>();
 
   /** False until the first step data, so that a call when a module loads does not see no saves. */
   private synced = false;
@@ -43,16 +63,31 @@ export class RuntimeSaves implements SaveFileService {
   }
 
   slotNames(file: string): string[] {
-    return this.slots
-      .all()
+    const slots = this.slots.all();
+    checkSaveNameCase(
+      file,
+      slots.map((slot) => slot.file),
+    );
+    return slots
       .filter((slot) => slot.file === file)
       .map((slot) => slot.slot)
       .sort();
   }
 
   define<T extends object>(name: string, options: SaveFileOptions<T>): SaveFile<T> {
+    checkSaveName('SaveFile.define', name, 'progress');
+    checkSaveNameCase(name, [...this.definitions.keys()]);
     const { version } = options;
-    const definition = { name, version, defaults: JSON.stringify(options.defaults) };
+    checkVersion(name, version);
+    const defaults = saveText(`SaveFile '${name}' cannot have the default`, options.defaults);
+    const old = this.definitions.get(name);
+    if (old && (old.version !== version || old.defaults !== defaults)) {
+      throw new Error(
+        `SaveFile.define got the name '${name}' two times with different options. Define it in one module, and import it from there.`,
+      );
+    }
+    const definition = { name, version, defaults };
+    this.definitions.set(name, definition);
     return new RuntimeSaveFile<T>(this, definition, MAIN_SLOT);
   }
 }
