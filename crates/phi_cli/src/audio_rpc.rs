@@ -116,3 +116,6 @@ fn number(value: Option<&str>) -> Result<f64, RpcRequestError> {
         .parse()
         .map_err(|_| RpcRequestError::InvalidArguments)
 }
+
+#[cfg(test)]
+mod tests;
