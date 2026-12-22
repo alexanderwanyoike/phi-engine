@@ -53,7 +53,6 @@ mod names_file_report;
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_files;
-#[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pointer_lock_change;
@@ -67,6 +66,7 @@ mod project_sources;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_watch;
 mod quit_requested;
+mod render_level_option;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;
 mod replay_input;
@@ -118,15 +118,15 @@ pub mod render {
     pub use phi_render::{
         choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
         CaptureCallback, Confirm, DisplayChange, DisplayControl, DisplayError, DisplayMode,
-        DisplayMonitor, DisplayPatch, DisplaySettings, DisplaySettingsPatch, DisplaySupport,
-        DisplayValues, FrameDesc, FrameLimit, FrameLimitError, FramePresentation, FrameRenderer,
-        FrameStats, FrameStatsOverlay, GraphicsPatch, GraphicsSettings, InvalidMsaa,
-        InvalidShadowAtlasSize, InvalidShadowedLightLimit, MaterialState, MaterialStates,
-        MeshInstanceDesc, Msaa, ParseRenderPreferenceError, Platform, PointLightDesc, Probe,
-        RenderAssets, RenderInfo, RenderLevel, RenderPlugin, RenderPreference, RenderSettings,
-        RevertReason, RgbaImage, ShaderError, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit,
-        SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode,
-        WindowSize, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
+        DisplayMonitor, DisplayPatch, DisplaySettings, DisplaySupport, DisplayValues, FrameDesc,
+        FrameLimit, FrameLimitError, FramePresentation, FrameRenderer, FrameStats,
+        FrameStatsOverlay, GraphicsPatch, GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize,
+        InvalidShadowedLightLimit, MaterialState, MaterialStates, MeshInstanceDesc, Msaa,
+        ParseRenderPreferenceError, Platform, PointLightDesc, Probe, RenderAssets, RenderInfo,
+        RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RevertReason, RgbaImage,
+        ShaderError, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc,
+        SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, WindowSize,
+        PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{

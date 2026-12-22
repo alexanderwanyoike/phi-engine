@@ -1,58 +1,58 @@
+mod player_display_settings;
+mod player_render_settings;
+mod player_ui_settings;
 #[cfg(test)]
 mod tests;
+mod text_scale;
 
-use std::path::{Path, PathBuf};
-
-use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
-use phi_render::{
-    DisplayControl, DisplaySettingsPatch, GraphicsPatch, GraphicsSettings, RenderPreference,
-    RenderSettings,
-};
-use phi_storage::game_folder;
-use serde::Deserialize;
+use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings, RenderSettings};
+use phi_storage::{SettingsActions, SettingsError, SettingsFault, Storage};
+use phi_ui::UiViewport;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 
-use crate::project::ProjectError;
+use crate::render_level_option::player_level;
+use player_display_settings::PlayerDisplaySettings;
+use player_render_settings::PlayerRenderSettings;
+use player_ui_settings::PlayerUiSettings;
 
 /// The settings file of a player. Its values replace the values of `phi.toml` for this player.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub(crate) struct PlayerSettings {
-    #[serde(default)]
-    display: DisplaySettingsPatch,
-    #[serde(default)]
-    render: PlayerRenderSettings,
-    #[serde(default)]
+    /// A file of release 0.13.0 or before has no version, which is version 0.
+    version: u32,
+    display: PlayerDisplaySettings,
     graphics: GraphicsPatch,
+    render: PlayerRenderSettings,
+    ui: PlayerUiSettings,
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PlayerRenderSettings {
-    level: Option<RenderPreference>,
+/// Only the version, because a newer file can have names that this version does not know.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct FileVersion {
+    version: u32,
 }
 
 impl PlayerSettings {
-    /// Reads the settings file of the player. A missing file changes no settings.
-    pub(crate) fn read(path: &Path) -> Result<Self, ProjectError> {
-        let text = match std::fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(source) => {
-                return Err(ProjectError::Io {
-                    path: path.to_path_buf(),
-                    source,
-                })
-            }
-        };
-        toml::from_str(&text).map_err(|source| ProjectError::Toml {
-            path: path.to_path_buf(),
-            source,
-        })
+    /// Each release that adds a name to the file adds 1. An older game then sees the file as
+    /// newer and not as damaged.
+    const VERSION: u32 = 1;
+
+    fn parse(text: &[u8]) -> Result<Self, SettingsFault> {
+        let damaged = |reason: String| SettingsFault::Damaged { reason };
+        let text = std::str::from_utf8(text).map_err(|error| damaged(error.to_string()))?;
+        match toml::from_str::<FileVersion>(text) {
+            Ok(file) if file.version > Self::VERSION => Err(SettingsFault::Newer),
+            _ => toml::from_str(text).map_err(|error| damaged(error.to_string())),
+        }
     }
 
     /// Changes the settings in the world, which come from `phi.toml`.
-    pub(crate) fn apply(&self, world: &mut World) {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn apply(&self, world: &mut World) {
         let mut display = world
             .resource_or_default::<DisplayControl>()
             .current()
@@ -64,27 +64,55 @@ impl PlayerSettings {
         if let Some(level) = self.render.level {
             world.resource_or_default::<RenderSettings>().level = level;
         }
+        self.ui.apply(world.resource_or_default::<UiViewport>());
     }
 }
 
-/// Applies the settings file of the player to the settings of `phi.toml` in the world. A user
-/// with no home folder has no settings file.
-pub(crate) fn apply_player_settings(
-    world: &mut World,
-    game_name: &str,
-) -> Result<(), ProjectError> {
-    let Ok(folders) = etcetera::base_strategy::choose_native_strategy() else {
-        tracing::debug!("The user has no home folder, so the game reads no settings file");
-        return Ok(());
-    };
-    let file = player_settings_file(&folders.config_dir(), game_name);
-    tracing::info!(path = %file.display(), "Reading the settings file of the player");
-    PlayerSettings::read(&file)?.apply(world);
-    Ok(())
+impl From<&World> for PlayerSettings {
+    /// Gives each value, not only the ones that differ from `phi.toml`, so that an update of
+    /// the game does not change a choice of the player. A display change that waits for a
+    /// confirm is not a choice yet.
+    fn from(world: &World) -> Self {
+        let display = world.get_resource::<DisplayControl>();
+        let graphics = world.get_resource::<GraphicsSettings>();
+        let viewport = world.get_resource::<UiViewport>();
+        Self {
+            version: Self::VERSION,
+            display: display
+                .map(|display| display.kept().settings)
+                .unwrap_or_default()
+                .into(),
+            graphics: graphics.copied().unwrap_or_default().into(),
+            render: PlayerRenderSettings {
+                level: Some(player_level(world)),
+            },
+            ui: (&viewport.copied().unwrap_or_default()).into(),
+        }
+    }
 }
 
-/// The settings file of the player of a game, in the configuration folder of the user, as
-/// `phi/games/<game name>/settings.toml`.
-pub(crate) fn player_settings_file(config_dir: &Path, game_name: &str) -> PathBuf {
-    game_folder(config_dir, game_name).join("settings.toml")
+/// Replaces the settings of `phi.toml` in the world with the settings of the store.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn use_player_settings(world: &mut World) {
+    let storage = world.resource_or_default::<Storage>();
+    if let Some(settings) = storage.load_settings(PlayerSettings::parse) {
+        settings.apply(world);
+    }
+}
+
+/// The functions that the scripts and the tools call to read and save the settings.
+pub(crate) const SETTINGS_ACTIONS: SettingsActions = SettingsActions { read, save };
+
+fn read(world: &World) -> Value {
+    json!(PlayerSettings::from(world))
+}
+
+fn save(world: &mut World) -> Result<(), SettingsError> {
+    let settings = PlayerSettings::from(&*world);
+    let text =
+        toml::to_string(&settings).map_err(|error| SettingsError::Text(error.to_string()))?;
+    let check = |text: &[u8]| PlayerSettings::parse(text).map(drop);
+    world
+        .resource_or_default::<Storage>()
+        .write_settings(text, check)
 }
