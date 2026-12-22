@@ -14,11 +14,7 @@ where
     tracing::subscriber::with_default(subscriber, run)
 }
 
-/// tracing keeps one interest for each log line, for all threads. With only one subscriber, it
-/// asks the default subscriber of the thread that reaches the line first. A thread with no
-/// subscriber gives "never", and then the capture of another thread misses the line
-/// (https://github.com/tokio-rs/tracing/issues/2874). A global subscriber that wants all lines
-/// gives each thread a subscriber.
+/// docs/ARCHITECTURE.md (phi_test_log) gives the reason for the global subscriber.
 fn set_global_default() {
     static GLOBAL: Once = Once::new();
     GLOBAL.call_once(|| {
