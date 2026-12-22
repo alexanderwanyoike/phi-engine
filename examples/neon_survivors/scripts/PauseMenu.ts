@@ -3,6 +3,12 @@ import { Game } from 'phi-engine/game';
 import { Input, Press } from 'phi-engine/input';
 import { Component } from 'phi-engine/scene';
 import { Button, Column, Layer, Slider, Text, Theme } from 'phi-engine/ui';
+import { Soundtrack } from './Soundtrack';
+
+/** The volume of the music track while the menu is open, and while it is closed. */
+const PAUSED_MUSIC = 0.3;
+const FULL_MUSIC = 1;
+const MUSIC_FADE_SECONDS = 0.4;
 
 /** The volume of the bus on a slider from 0 to 100. */
 function sliderValue(name: AudioBusName): number {
@@ -25,6 +31,8 @@ function busSlider(label: string, name: AudioBusName): Slider {
 export class PauseMenu extends Component {
   static override runsWhenPaused = true;
 
+  private soundtrack!: Soundtrack;
+
   private menu!: Layer;
 
   private music!: Slider;
@@ -32,6 +40,11 @@ export class PauseMenu extends Component {
   private effects!: Slider;
 
   override onStart(): void {
+    const soundtrack = this.getComponent(Soundtrack);
+    if (!soundtrack) {
+      throw new Error('PauseMenu needs a Soundtrack on its entity');
+    }
+    this.soundtrack = soundtrack;
     this.music = busSlider('Music', 'music');
     this.effects = busSlider('Effects', 'effects');
     this.menu = this.ui.add(
@@ -50,7 +63,7 @@ export class PauseMenu extends Component {
     // The window host ends a pause for the focus by itself, so the menu shows only in a pause
     // of the game.
     if (Game.pauseReason !== 'game') {
-      this.menu.visible = false;
+      if (this.menu.visible) this.hide();
       return;
     }
     // The press that paused the game must not also close the menu.
@@ -69,5 +82,11 @@ export class PauseMenu extends Component {
     this.music.value = sliderValue('music');
     this.effects.value = sliderValue('effects');
     this.menu.visible = true;
+    this.soundtrack.fadeTo(PAUSED_MUSIC, MUSIC_FADE_SECONDS);
+  }
+
+  private hide(): void {
+    this.menu.visible = false;
+    this.soundtrack.fadeTo(FULL_MUSIC, MUSIC_FADE_SECONDS);
   }
 }
