@@ -317,3 +317,12 @@ fn options_that_are_not_objects_in_a_javascript_game_give_a_type_error_at_the_ca
     assert_eq!(report(&app, "no options"), json!("no error"));
     assert_eq!(report(&app, "stopped"), json!(false));
 }
+
+#[test]
+fn a_string_mute_in_a_javascript_game_shows_in_quotes_in_the_error() {
+    let app = start("BadOptions");
+    assert_eq!(
+        report(&app, "string mute"),
+        json!("TypeError: AudioBus.muted needs true or false. It got \"false\".")
+    );
+}

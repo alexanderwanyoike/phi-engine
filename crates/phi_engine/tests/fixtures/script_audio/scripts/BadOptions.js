@@ -32,5 +32,12 @@ export class BadOptions extends Component {
     report(this, 'after bad options', sound.playing);
     report(this, 'no options', errorOf(() => sound.stop(undefined)));
     report(this, 'stopped', sound.playing);
+    report(
+      this,
+      'string mute',
+      errorOf(() => {
+        music.muted = 'false';
+      }),
+    );
   }
 }
