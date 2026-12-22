@@ -17,6 +17,9 @@ mod storage;
 mod storage_error;
 mod storage_target;
 mod stored_copy;
+mod write_error;
+mod write_job;
+mod write_state;
 
 pub use game_folder::game_folder;
 pub use loaded_save::LoadedSave;
@@ -29,3 +32,4 @@ pub use storage::Storage;
 pub use storage_error::StorageError;
 pub use storage_target::StorageTarget;
 pub use stored_copy::StoredCopy;
+pub use write_state::WriteState;

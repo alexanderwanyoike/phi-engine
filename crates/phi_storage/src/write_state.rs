@@ -1,0 +1,14 @@
+/// The state of the last save of a slot.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum WriteState {
+    /// This run saved nothing in the slot.
+    #[default]
+    Idle,
+    Saved,
+    /// The file is from a newer version of the game or of Phi, so the store wrote nothing.
+    Newer,
+    /// The new data stays in memory, and the old files stay as they were.
+    Failed {
+        reason: String,
+    },
+}

@@ -1,5 +1,6 @@
 use crate::loaded_save::LoadedSave;
 use crate::stored_copy::StoredCopy;
+use crate::write_state::WriteState;
 
 /// One slot of a save.
 #[derive(Debug, Clone, Default)]
@@ -8,6 +9,7 @@ pub struct SaveSlot {
     pub main: StoredCopy,
     /// The last good save before it.
     pub backup: StoredCopy,
+    pub write: WriteState,
 }
 
 impl SaveSlot {

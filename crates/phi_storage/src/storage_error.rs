@@ -49,8 +49,6 @@ pub enum StorageError {
         reason: ErrorKind,
     },
     /// The log has the full error with the path, which can have the name of the user.
-    #[error("cannot write {id}: {reason}")]
-    Write { id: SlotId, reason: ErrorKind },
     #[error("cannot delete {id}: {reason}")]
     Delete { id: SlotId, reason: ErrorKind },
 }

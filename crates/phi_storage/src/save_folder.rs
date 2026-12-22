@@ -12,6 +12,8 @@ use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
+use crate::write_job::WriteJob;
+use crate::write_state::WriteState;
 
 /// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
 #[derive(Debug)]
@@ -67,15 +69,18 @@ impl SaveFolder {
         SaveSlot {
             main: read_copy(&self.main_file(id)),
             backup: read_copy(&self.backup_file(id)),
+            write: WriteState::Idle,
         }
     }
 
-    pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
-        write_save(self, id, text).map_err(|error| {
-            let path = self.main_file(id);
-            tracing::error!(path = %path.display(), %error, "Cannot write the save file");
-            error.kind()
-        })
+    pub(crate) fn write(&self, job: &WriteJob) -> WriteState {
+        match write_save(self, job) {
+            Ok(()) => WriteState::Saved,
+            Err(error) => {
+                tracing::warn!(%error, "The game was not saved");
+                error.into()
+            }
+        }
     }
 
     /// Removes the backup and then the save. In the other order, the next start would load the

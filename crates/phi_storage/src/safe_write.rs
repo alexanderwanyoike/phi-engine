@@ -7,38 +7,62 @@ use std::path::{Path, PathBuf};
 
 use tempfile::{NamedTempFile, TempPath};
 
+use crate::loaded_save::LoadedSave;
 use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
+use crate::write_error::WriteError;
+use crate::write_job::WriteJob;
 
 /// Replaces the save of a slot. A stop at any point leaves the last good save.
-pub(crate) fn write_save(folder: &SaveFolder, id: &SlotId, text: &str) -> io::Result<()> {
-    let slot_folder = folder.of_slot(id);
-    let new_file = write_new_file(&slot_folder, text)?;
-    keep_old_save(folder, id)?;
-    new_file.persist(folder.main_file(id))?;
-    sync_folder(&slot_folder);
+pub(crate) fn write_save(folder: &SaveFolder, job: &WriteJob) -> Result<(), WriteError> {
+    let new_file = write_new_file(folder, job)?;
+    keep_old_save(folder, job)?;
+    new_file
+        .persist(folder.main_file(&job.id))
+        .map_err(|error| write_error(folder, &job.id, &error.error))?;
+    sync_folder(&folder.of_slot(&job.id));
     Ok(())
 }
 
 /// Writes the save to a temporary file in the folder of the slot, so that the rename stays on
 /// one disk.
-fn write_new_file(slot_folder: &Path, text: &str) -> io::Result<TempPath> {
-    std::fs::create_dir_all(slot_folder)?;
-    let mut file = NamedTempFile::new_in(slot_folder)?;
-    file.write_all(text.as_bytes())?;
-    file.as_file().sync_all()?;
-    Ok(file.into_temp_path())
+fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, WriteError> {
+    let slot_folder = folder.of_slot(&job.id);
+    let write = || {
+        std::fs::create_dir_all(&slot_folder)?;
+        let mut file = NamedTempFile::new_in(&slot_folder)?;
+        file.write_all(job.text.as_bytes())?;
+        file.as_file().sync_all()?;
+        Ok(file.into_temp_path())
+    };
+    write().map_err(|error| write_error(folder, &job.id, &error))
 }
 
 /// Makes the old save the backup, or copies it to a new name if it is damaged. It reads the
-/// file again, because a different copy of the game can write it while this one runs.
-fn keep_old_save(folder: &SaveFolder, id: &SlotId) -> io::Result<()> {
-    let main_file = folder.main_file(id);
-    match folder.read_slot(id).main {
-        StoredCopy::Good(_) => std::fs::rename(&main_file, folder.backup_file(id)),
-        StoredCopy::Damaged => copy_to_free_name(&main_file, |number| folder.bad_file(id, number)),
-        _ => Ok(()),
+/// files again, because a different copy of the game can write them while this one runs.
+fn keep_old_save(folder: &SaveFolder, job: &WriteJob) -> Result<(), WriteError> {
+    let id = || job.id.clone();
+    let slot = folder.read_slot(&job.id);
+    match slot.load() {
+        LoadedSave::Newer => return Err(WriteError::Newer(id())),
+        LoadedSave::Good(stored) if stored.version > job.version => {
+            return Err(WriteError::Newer(id()));
+        }
+        LoadedSave::Failed { reason } => {
+            return Err(WriteError::Read { id: id(), reason });
+        }
+        LoadedSave::New | LoadedSave::Good(_) | LoadedSave::Recovered => {}
+    }
+    let main_file = folder.main_file(&job.id);
+    match slot.main {
+        StoredCopy::Good(_) => std::fs::rename(&main_file, folder.backup_file(&job.id))
+            .map_err(|error| write_error(folder, &job.id, &error)),
+        StoredCopy::Damaged => {
+            copy_to_free_name(&main_file, |number| folder.bad_file(&job.id, number))
+                .map_err(|error| write_error(folder, &job.id, &error))
+        }
+        StoredCopy::Absent | StoredCopy::NewerEnvelope | StoredCopy::Unreadable { .. } => Ok(()),
     }
 }
 
@@ -79,4 +103,13 @@ fn sync_folder(folder: &Path) {
     }
     #[cfg(not(unix))]
     let _ = folder;
+}
+
+fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteError {
+    let path = folder.main_file(id);
+    tracing::error!(path = %path.display(), %error, "Cannot write the save file");
+    WriteError::Write {
+        id: id.clone(),
+        reason: error.kind(),
+    }
 }

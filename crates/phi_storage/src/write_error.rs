@@ -1,0 +1,29 @@
+use std::io::ErrorKind;
+
+use thiserror::Error;
+
+use crate::slot_id::SlotId;
+use crate::write_state::WriteState;
+
+/// Why Phi did not replace a save. The text has no full path, because the path can have
+/// the name of the user. The log has it.
+#[derive(Debug, Error)]
+pub(crate) enum WriteError {
+    #[error("a newer version of the game or of Phi wrote {0}")]
+    Newer(SlotId),
+    #[error("cannot save {id}: Phi cannot read the files there ({reason})")]
+    Read { id: SlotId, reason: ErrorKind },
+    #[error("cannot write {id}: {reason}")]
+    Write { id: SlotId, reason: ErrorKind },
+}
+
+impl From<WriteError> for WriteState {
+    fn from(error: WriteError) -> Self {
+        match error {
+            WriteError::Newer(_) => Self::Newer,
+            _ => Self::Failed {
+                reason: error.to_string(),
+            },
+        }
+    }
+}

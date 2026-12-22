@@ -10,6 +10,7 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::write_job::WriteJob;
 
 /// The save slots of one game.
 #[derive(Debug)]
@@ -51,7 +52,8 @@ impl Storage {
         }
     }
 
-    /// Replaces the data of a slot. An error changes nothing.
+    /// Replaces the data of a slot in memory and writes its file. The `write` of the slot gives
+    /// the result. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.folders.check(&id)?;
         self.check_name_case(&id)?;
@@ -68,10 +70,14 @@ impl Storage {
         }
         // The folder can stay on the disk also after a write that fails.
         self.folders.saves.entry(id.file.clone()).or_default();
-        if let Err(reason) = self.back_end.write(&id, &text) {
-            return Err(StorageError::Write { id, reason });
-        }
-        self.slots.entry(id).or_default().main = StoredCopy::Good(data);
+        let write = self.back_end.write(&WriteJob {
+            id: id.clone(),
+            version: data.version,
+            text,
+        });
+        let slot = self.slots.entry(id).or_default();
+        slot.main = StoredCopy::Good(data);
+        slot.write = write;
         Ok(())
     }
 

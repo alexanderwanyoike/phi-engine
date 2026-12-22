@@ -6,6 +6,8 @@ use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_target::StorageTarget;
+use crate::write_job::WriteJob;
+use crate::write_state::WriteState;
 
 /// Where the store keeps the text of the save slots.
 #[derive(Debug)]
@@ -30,10 +32,10 @@ impl BackEnd {
         }
     }
 
-    pub(crate) fn write(&self, id: &SlotId, text: &str) -> Result<(), io::ErrorKind> {
+    pub(crate) fn write(&self, job: &WriteJob) -> WriteState {
         match self {
-            Self::Memory => Ok(()),
-            Self::Files(folder) => folder.write(id, text),
+            Self::Memory => WriteState::Saved,
+            Self::Files(folder) => folder.write(job),
         }
     }
 
