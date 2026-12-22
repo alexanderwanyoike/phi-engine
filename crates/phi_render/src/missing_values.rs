@@ -52,7 +52,12 @@ impl MissingValues {
             self.mode = None;
         }
         if patch.monitor.is_some() {
-            self.monitor = None;
+            self.found_monitor();
         }
+    }
+
+    /// The window is on a monitor that the player selected.
+    pub(crate) fn found_monitor(&mut self) {
+        self.monitor = None;
     }
 }

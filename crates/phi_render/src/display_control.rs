@@ -250,6 +250,7 @@ impl DisplayControl {
     /// Follows a move of the window to a different monitor. It is also a kept value, unless a
     /// change waits.
     pub fn follow_monitor(&mut self, id: &str) {
+        self.missing.found_monitor();
         self.follow(|values| values.monitor = Some(id.to_owned()));
     }
 
