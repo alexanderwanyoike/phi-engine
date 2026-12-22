@@ -225,8 +225,12 @@ fn the_music_and_effects_sliders_change_the_volumes_of_their_buses() {
     game.run(SCENE_CHANGE);
     game.tap_key(KeyCode::Escape);
     game.press("Settings", Device::Keyboard);
-    let pause_music = game.slider("Music").expect("a music slider in the pause menu");
-    let pause_effects = game.slider("Effects").expect("an effects slider in the pause menu");
+    let pause_music = game
+        .slider("Music")
+        .expect("a music slider in the pause menu");
+    let pause_effects = game
+        .slider("Effects")
+        .expect("an effects slider in the pause menu");
     assert_eq!(game.slider_value(pause_music), 80.0);
     assert_eq!(game.slider_value(pause_effects), 70.0);
 }
