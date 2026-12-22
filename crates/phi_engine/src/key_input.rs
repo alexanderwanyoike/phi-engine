@@ -10,6 +10,11 @@ use crate::key_map::map_winit_key;
 
 /// Gives a key press or release of the window to the game. Escape is the pause action of the
 /// game, so the window closes only with its close button or `Game.quit()`.
+///
+/// A key that the player holds while the window gets the focus is not a new press. If it was,
+/// one press on a button that changes the video mode could also press the next button, because
+/// that change takes the focus for a moment. winit makes a synthetic press for such a key, and
+/// the first repeat after it has no mark. A browser sends only the repeats.
 pub(crate) fn key_input(
     world: &mut World,
     code: WinitKey,
@@ -38,7 +43,13 @@ pub(crate) fn key_input(
     }
     if let Some(mapped) = map_winit_key(code) {
         if let Some(input) = world.get_resource_mut::<InputState>() {
-            input.set_key(mapped, pressed);
+            if !pressed {
+                input.set_key(mapped, false);
+            } else if synthetic {
+                input.ignore_held_key(mapped);
+            } else if !repeat {
+                input.set_key(mapped, true);
+            }
         }
     }
 }

@@ -16,6 +16,8 @@ pub(crate) struct ButtonStates<T> {
     prev: HashSet<T>,
     /// The changes of each button that wait for the next updates, from the oldest.
     waiting: HashMap<T, VecDeque<bool>>,
+    /// Buttons that the player holds but that read as released until their release.
+    ignored: HashSet<T>,
 }
 
 impl<T> Default for ButtonStates<T> {
@@ -24,12 +26,18 @@ impl<T> Default for ButtonStates<T> {
             down: HashSet::new(),
             prev: HashSet::new(),
             waiting: HashMap::new(),
+            ignored: HashSet::new(),
         }
     }
 }
 
 impl<T: Clone + Eq + Hash> ButtonStates<T> {
     pub(crate) fn set(&mut self, button: T, pressed: bool) {
+        if !pressed {
+            self.ignored.remove(&button);
+        } else if self.ignored.contains(&button) {
+            return;
+        }
         if self.latest(&button) == pressed {
             return;
         }
@@ -86,6 +94,12 @@ impl<T: Clone + Eq + Hash> ButtonStates<T> {
     pub(crate) fn release_all(&mut self) {
         self.down.clear();
         self.waiting.clear();
+        self.ignored.clear();
+    }
+
+    /// The button counts again only after its release and a new press.
+    pub(crate) fn ignore_until_release(&mut self, button: T) {
+        self.ignored.insert(button);
     }
 
     pub(crate) fn is_down(&self, button: &T) -> bool {

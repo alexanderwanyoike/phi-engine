@@ -76,6 +76,12 @@ impl InputState {
         self.mouse_buttons.set(button, pressed);
     }
 
+    /// Tells that the player held the key when the window got the focus. That is not a press, so
+    /// the key counts only after its release and a new press.
+    pub fn ignore_held_key(&mut self, key: KeyCode) {
+        self.keys.ignore_until_release(key);
+    }
+
     /// The mouse position in normalized device coordinates: -1 to 1, with +y up.
     pub fn set_mouse_ndc(&mut self, ndc: Vec2) {
         if ndc != self.mouse_ndc {
