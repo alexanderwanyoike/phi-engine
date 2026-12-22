@@ -372,7 +372,7 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 `phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` uses the store yet, and a web build does not have the crate.
 
-`Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
+`Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
 
 * `Memory` is the default. It writes no file, and the data goes away with the store.
 * `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder.
@@ -402,9 +402,55 @@ A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and canno
 
 * **Phi writes only what it can read.** Before a write, the same parse checks the complete file. It refuses a key that an object has two times, half of an emoji, a number that is too large and data with too many levels (the parse stops at a depth of 128).
 * **The size limit** is 1 MiB of JSON for each slot (`SaveData::MAX_BYTES`).
-* **A save does not replace a file that Phi cannot use.** That is a damaged file, a file with a higher `phi_save`, or a file that Phi cannot read. A file over the size limit also counts as a file that Phi cannot read, because a later Phi can have a higher limit. A save with a lower `version` than the slot is also an error. `delete` makes the slot free.
+* **A save with a lower `version`** than the slot is an error. `delete` makes the slot free.
+* **A file that the store did not read at its start** stays. A different copy of the game can make it, or its drive can connect later. A save gives the state `Failed`, a `delete` gives an error, and the next start of the game loads the file.
 * **A folder that Phi cannot list at the start** can have good saves that the store does not know. If it is `saves`, each write and each delete is an error. If it is the folder of one save, this is so only for that save. A link to a drive that is not connected is also such a folder. If `saves` does not exist, the game has no saves yet.
 * **The texts of the errors** give the file inside the folder of the game. The log gives the full path, which can have the name of the user.
+
+### A safe write
+
+The folder of one save has these files:
+
+| File | Meaning |
+| :--- | :--- |
+| `main.json` | The last save |
+| `main.bak.json` | The last good save before it |
+| `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
+
+A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes.
+
+The thread does these steps in this order (`safe_write.rs`):
+
+1. It writes a temporary file in the folder of the slot, and syncs it.
+2. It reads the files of the slot again, because a different copy of the game can write them. If they are newer, if it cannot read them, or if the store never read them, it writes nothing. The state is then `Newer` or `Failed`.
+3. It renames `main.json` to `main.bak.json`. If `main.json` is damaged, it copies the file to the first free `.bad` name, and the backup stays. If the copy fails, the damaged file stays and the state is `Failed`. Each later save tries the copy again first.
+4. It renames the temporary file to `main.json`.
+5. On Unix, it syncs the folder.
+
+Thus a crash at any point leaves the last good save in `main.json` or in `main.bak.json`. A very short time between step 2 and step 4 stays open. Two copies of the game must save in that time to lose a save. On Windows, a virus scanner can lock a new file, so each rename tries again for about 1 second.
+
+A crash can leave a temporary file (`.tmp` and random letters). The store ignores it.
+
+`delete` waits for the write of the slot that is in progress. Then it removes the backup first and `main.json` last, so a crash between the two does not bring the old backup back. The `.bad` files stay.
+
+### The copy that a game gets
+
+`Storage::load` looks at `main.json` first. It uses the backup only if `main.json` is damaged or absent.
+
+| `main.json` | Backup | Result | Next save |
+| :--- | :--- | :--- | :--- |
+| Good | Any | `Good` with the last save | Yes |
+| Newer `phi_save` | Any | `Newer` | No, until a delete |
+| Phi cannot read it | Any | `Failed` with the reason | No, in this run |
+| Damaged or absent | Good | `Good` with the backup, and a warning in the log | Yes |
+| Damaged or absent | Newer `phi_save` | `Newer` | No, until a delete |
+| Damaged or absent | Phi cannot read it | `Failed` with the reason | No, in this run |
+| Damaged | Damaged or absent | `Recovered` | Yes |
+| Absent | Damaged | `Recovered` | Yes |
+
+If Phi could not list the folder of the save, the result is `Failed` with the reason. A name that differs from an existing name only in case is an error. So a game does not take such a save as new. `Storage::slots` does not show the saves in a folder that Phi could not list.
+
+A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The file stays as `main.json` until the first save, so a corrected game can load it again.
 
 ## Window Host
 
