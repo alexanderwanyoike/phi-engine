@@ -131,6 +131,7 @@ pub mod render {
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
+pub use phi_storage as storage;
 pub use phi_ui as ui;
 
 #[cfg(not(target_arch = "wasm32"))]

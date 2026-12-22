@@ -17,6 +17,7 @@ phi_physics.workspace = true
 phi_particles.workspace = true
 phi_render.workspace = true
 phi_script.workspace = true
+phi_storage.workspace = true
 phi_net = { workspace = true, optional = true }
 phi_rpc = { workspace = true, optional = true }
 phi_mcp = { workspace = true, optional = true }
@@ -32,7 +33,6 @@ tracing-subscriber.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 phi_render_wgpu = { workspace = true, features = ["shader-composer"] }
 phi_render_cpu.workspace = true
-phi_storage.workspace = true
 etcetera.workspace = true
 notify-debouncer-mini.workspace = true
 tempfile.workspace = true
