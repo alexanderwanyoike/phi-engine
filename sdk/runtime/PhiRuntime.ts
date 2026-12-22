@@ -37,6 +37,9 @@ import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from
 import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
 
+/** The commands that Rust also applies after a step that failed. */
+const SAVE_COMMANDS: readonly unknown[] = ['write_save', 'delete_save', 'mark_save_damaged'];
+
 function dispatchTrigger(
   world: RuntimeWorld,
   entity: RuntimeEntity,
@@ -324,11 +327,9 @@ export class PhiRuntime {
     }
   }
 
-  /** Called by phi_script after a step that failed. Gives its saves and deletes one time. */
+  /** Called by phi_script after a step that failed. Gives its save commands one time. */
   takeSaves(): string {
-    const saves = this.output.pendingCommands.filter(
-      ({ op }) => op === 'write_save' || op === 'delete_save',
-    );
+    const saves = this.output.pendingCommands.filter(({ op }) => SAVE_COMMANDS.includes(op));
     this.output.pendingCommands = [];
     return JSON.stringify(saves);
   }

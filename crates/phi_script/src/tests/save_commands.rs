@@ -11,7 +11,7 @@ use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 
 /// Applies the wire commands, and gives the texts of the errors.
-fn apply(world: &mut World, commands: Value) -> Vec<String> {
+pub(super) fn apply(world: &mut World, commands: Value) -> Vec<String> {
     let commands: Vec<RuntimeCommand> = serde_json::from_value(commands).unwrap();
     apply_runtime_commands(
         world,

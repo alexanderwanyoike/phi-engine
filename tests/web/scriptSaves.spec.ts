@@ -33,30 +33,27 @@ const gameFiles = (component: string, props: object): GameFiles => ({
   },
 });
 
-/**
- * Loads the page and runs two frames of a game. It saves the level in its first frame, or saves
- * nothing if the level is 0. Gives the report of its script.
- */
-async function playTwoFrames(page: Page, level: number): Promise<Report> {
+/** Loads the page, runs two frames of a game and gives the report of its script. */
+async function playGame(page: Page, files: GameFiles, label: string): Promise<unknown> {
   await openTestPage(page, { hooks: true });
-  const names = await page.evaluate(
-    async (files) => {
-      const game = await window.phi.startStepped(window.phi.canvas, files, {
-        onError: (error) => {
-          throw error;
-        },
-      });
-      await game.stepFixed({});
-      await game.stepFixed({});
-      return Object.keys((await game.state()).positions);
-    },
-    gameFiles('WatchState', { level }),
-  );
-  const label = 'states 2 ';
+  const names = await page.evaluate(async (gameToStart) => {
+    const game = await window.phi.startStepped(window.phi.canvas, gameToStart, {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    await game.stepFixed({});
+    await game.stepFixed({});
+    return Object.keys((await game.state()).positions);
+  }, files);
   const report = names.find((name) => name.startsWith(label));
   if (report === undefined) throw new Error(`The script reported nothing: ${names.join()}`);
-  return JSON.parse(report.slice(label.length)) as Report;
+  return JSON.parse(report.slice(label.length));
 }
+
+/** The game saves the level in its first frame, or saves nothing if the level is 0. */
+const playTwoFrames = async (page: Page, level: number): Promise<Report> =>
+  (await playGame(page, gameFiles('WatchState', { level }), 'states 2 ')) as Report;
 
 test.beforeEach(async ({ page }) => {
   const { stdout: bundle } = await promisify(execFile)('bun', [
@@ -130,4 +127,30 @@ test('a script error stops the game in a page, and the saves of that step stay',
 
   expect(next.states[0]).toEqual({ state: 'loaded' });
   expect(next.data.level).toBe(3);
+});
+
+test('a script upgrades a save, and a step that fails keeps the save in the page', async ({
+  page,
+}) => {
+  const key = 'phi/Script saves/saves/journey/main';
+  const old = JSON.stringify({ phi_save: 1, version: 1, data: { route: '1' } });
+  const storedSaves = (): Promise<Record<string, string>> =>
+    page.evaluate(() => ({ ...localStorage }));
+  const readJourney = (props: object): Promise<unknown> =>
+    playGame(page, gameFiles('ReadJourney', props), 'journey ');
+  await openTestPage(page, { hooks: true });
+  await page.evaluate(([name, text]) => localStorage.setItem(name, text), [key, old]);
+
+  const defaults = { route: 'start', coins: 5 };
+  const recovered = { state: { state: 'recovered' }, data: defaults };
+  expect(await readJourney({ faulty: 3 })).toEqual(recovered);
+  expect(await storedSaves()).toMatchObject({ [key]: old });
+
+  const upgraded = { state: { state: 'upgraded' }, data: { route: '1 2 3', coins: 5 } };
+  expect(await readJourney({})).toEqual(upgraded);
+
+  expect(await readJourney({ faulty: 3, save: true })).toEqual(recovered);
+  expect(await storedSaves()).toMatchObject({ [`${key}.bad`]: old });
+  const saved = { state: { state: 'loaded' }, data: { route: 'saved', coins: 1 } };
+  expect(await readJourney({})).toEqual(saved);
 });

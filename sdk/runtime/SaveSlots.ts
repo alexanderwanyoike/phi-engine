@@ -51,6 +51,11 @@ export class SaveSlots {
     this.changes.set(slotKey(slot.file, slot.slot), slot);
   }
 
+  /** Keeps upgraded data in the place of the old data, until Rust sends the slot again. */
+  replace(slot: SaveSlotWire): void {
+    this.rustSlots.set(slotKey(slot.file, slot.slot), slot);
+  }
+
   delete(file: string, slot: string): void {
     this.changes.set(slotKey(file, slot), null);
   }

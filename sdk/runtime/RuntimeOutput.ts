@@ -23,7 +23,7 @@ import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData } from './internal';
 import type { PlaySoundWire, SetBusWire } from './AudioWire';
-import type { WriteSaveWire } from './SavesWire';
+import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { CursorMode } from '../input/CursorMode';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import { runtimeTime } from './RuntimeTime';
@@ -224,6 +224,10 @@ export class RuntimeOutput implements EngineOutputBus {
 
   deleteSave(file: string, slot: string): void {
     this.pendingCommands.push({ op: 'delete_save', file, slot });
+  }
+
+  markSaveDamaged(mark: MarkSaveDamagedWire): void {
+    this.pendingCommands.push({ op: 'mark_save_damaged', ...mark });
   }
 
   quit(): void {

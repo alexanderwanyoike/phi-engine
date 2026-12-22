@@ -29,7 +29,7 @@ export class SaveMessages extends Component {
       errorOf(() => SaveFile.define('nul', { version: 1, defaults })),
       errorOf(() => SaveFile.define('a'.repeat(65), { version: 1, defaults })),
       errorOf(() => SaveFile.define('Progress', { version: 1, defaults })),
-      errorOf(() => SaveFile.define('any', { version: 2, defaults })),
+      errorOf(() => SaveFile.define('any', { version: 2, defaults, upgrades: { 2: (old) => old } })),
       errorOf(() => SaveFile.define('any', { version: 1, defaults: { level: 2 } })),
       errorOf(() => SaveFile.define('any', { version: 1, defaults: { level: 1 } })),
       errorOf(() => ProgressFile.slot('pip/2')),
