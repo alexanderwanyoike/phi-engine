@@ -123,3 +123,23 @@ fn a_store_that_cannot_list_one_save_changes_only_the_other_saves() {
     let score = slot("score", "main");
     assert_eq!(refusals(&mut storage, &score), ["no error", "no error"]);
 }
+
+#[test]
+fn a_store_that_cannot_list_a_save_keeps_its_backup_and_its_damaged_file() {
+    for unlisted in ["", "progress"] {
+        let game = Game::new();
+        let folder = game.path("progress");
+        fs::write(folder.join("main.json"), "damaged").unwrap();
+        fs::write(folder.join("main.bak.json"), SAVE).unwrap();
+        let Some(mut storage) = game.open_with_no_list_of(unlisted) else {
+            return;
+        };
+
+        refusals(&mut storage, &slot("progress", "main"));
+
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+        let text = |name: &str| fs::read_to_string(folder.join(name)).unwrap();
+        assert_eq!(text("main.json"), "damaged");
+        assert_eq!(text("main.bak.json"), SAVE);
+    }
+}
