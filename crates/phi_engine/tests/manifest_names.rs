@@ -119,6 +119,25 @@ fn a_table_that_refused_an_unknown_name_before_also_gives_the_nearest_name() {
 }
 
 #[test]
+fn an_unknown_name_in_graphics_physics_or_a_render_texture_stops_the_game() {
+    assert_unknown_name(
+        "[graphics]\nfxa = true\n",
+        "phi.toml line 4: graphics: unknown name \"fxa\".",
+        "fxaa",
+    );
+    assert_unknown_name(
+        "[physics]\ngravty = [0, -9.8, 0]\n",
+        "phi.toml line 4: physics: unknown name \"gravty\".",
+        "gravity",
+    );
+    assert_unknown_name(
+        "[render_textures.map]\nscael = 1\n",
+        "phi.toml line 4: render_textures.map: unknown name \"scael\".",
+        "scale",
+    );
+}
+
+#[test]
 fn the_tables_of_names_from_the_game_accept_each_name() {
     let project = load(
         "[input.actions]\nlight_the_lamp = [{ device = 'key', code = 'Space' }]\n\
