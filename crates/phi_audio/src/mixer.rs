@@ -627,4 +627,42 @@ mod tests {
         mixer.stop(id, FadeSeconds::ZERO);
         assert_eq!(mixer.sound_state(id), None);
     }
+
+    #[test]
+    fn the_mixer_gives_each_sound_with_its_file_bus_volumes_state_loop_and_seconds() {
+        let mut mixer = AudioMixer::new(&settings());
+        let (on_music, alone) = (SoundId::new(1), SoundId::new(2));
+        mixer.play(on_music, sound(), music(), volume(0.8), true, FadeSeconds::ZERO);
+        step(&mut mixer, 30);
+        mixer.play(alone, sound(), None, volume(0.6), false, FadeSeconds::ZERO);
+        let music = music().unwrap();
+        let mut sounds: Vec<SoundEntry> = mixer.sounds().collect();
+        assert!((sounds[0].seconds - 0.5).abs() < 1e-6, "{sounds:?}");
+        sounds[0].seconds = 0.5;
+        assert_eq!(
+            sounds,
+            [
+                SoundEntry {
+                    id: on_music,
+                    sound: sound(),
+                    bus: Some(&music),
+                    volume: 0.8,
+                    output_volume: 0.4,
+                    state: SoundState::Playing,
+                    looped: true,
+                    seconds: 0.5,
+                },
+                SoundEntry {
+                    id: alone,
+                    sound: sound(),
+                    bus: None,
+                    volume: 0.6,
+                    output_volume: 0.6,
+                    state: SoundState::Waiting,
+                    looped: false,
+                    seconds: 0.0,
+                },
+            ]
+        );
+    }
 }
