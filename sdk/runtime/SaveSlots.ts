@@ -12,7 +12,7 @@ export class SaveSlots {
 
   private unseen: readonly UnseenSavesWire[] = [];
 
-  /** Rust now has the changes of the last step, or dropped them because the step failed. */
+  /** Rust now has the changes of the last step, also if that step failed. */
   sync(saves: SavesWire | undefined): void {
     this.changes.clear();
     if (!saves) return;

@@ -324,6 +324,15 @@ export class PhiRuntime {
     }
   }
 
+  /** Called by phi_script after a step that failed. Gives its saves and deletes one time. */
+  takeSaves(): string {
+    const saves = this.output.pendingCommands.filter(
+      ({ op }) => op === 'write_save' || op === 'delete_save',
+    );
+    this.output.pendingCommands = [];
+    return JSON.stringify(saves);
+  }
+
   private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
     for (const update of updates) {
       this.sync.entities.get(update.id)?.[syncAnimator](update.animator, this.output);
