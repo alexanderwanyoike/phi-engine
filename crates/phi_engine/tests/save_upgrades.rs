@@ -3,12 +3,14 @@
 use std::fs;
 use std::path::PathBuf;
 
+use phi_core::App;
+use phi_engine::storage::{Storage, StorageTarget};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
 #[path = "support/save_app.rs"]
 mod save_app;
-use save_app::{report, start_in, GAME};
+use save_app::{build, finish, report, script_error, start_in, DT, GAME};
 
 /// The user folder of a player who has a save of the journey.
 struct Player {
@@ -20,32 +22,90 @@ impl Player {
         let player = Self {
             user_folder: tempfile::tempdir().unwrap(),
         };
-        fs::create_dir_all(player.file("")).unwrap();
+        fs::create_dir_all(player.path("")).unwrap();
         for (name, text) in files {
-            fs::write(player.file(name), text).unwrap();
+            fs::write(player.path(name), text).unwrap();
         }
         player
     }
 
-    fn file(&self, name: &str) -> PathBuf {
+    fn path(&self, name: &str) -> PathBuf {
         let game = self.user_folder.path().join("phi/games").join(GAME);
         game.join("saves/journey").join(name)
     }
 
-    /// What the script gets when the player starts the new version of the game.
-    fn read_journey(&self) -> Value {
-        let app = start_in(self.user_folder.path(), "ReadJourney", &json!({}));
-        report(&app, "journey")
+    /// The names and the texts of the files of the save.
+    fn files(&self) -> Vec<(String, String)> {
+        let entries = fs::read_dir(self.path("")).unwrap();
+        let mut files: Vec<_> = entries
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+                (name, fs::read_to_string(path).unwrap())
+            })
+            .collect();
+        files.sort_unstable();
+        files
     }
+
+    /// A start of the new version of the game, after one frame and the end of its writes.
+    fn start(&self, props: &Value) -> App {
+        let mut app = start_in(self.user_folder.path(), "ReadJourney", props);
+        finish(&mut app);
+        app
+    }
+
+    /// What the script gets when the player starts the new version of the game.
+    fn read_journey(&self, props: &Value) -> Value {
+        report(&self.start(props), "journey")
+    }
+}
+
+/// The text of a file with this version and route.
+fn save(version: u32, route: &str) -> String {
+    json!({ "phi_save": 1, "version": version, "data": { "route": route, "coins": 9 } }).to_string()
+}
+
+fn journey(state: &str, route: &str, coins: u32) -> Value {
+    json!({ "state": { "state": state }, "data": { "route": route, "coins": coins } })
+}
+
+fn owned(files: &[(&str, &str)]) -> Vec<(String, String)> {
+    let owned = |(name, text): &(&str, &str)| ((*name).to_owned(), (*text).to_owned());
+    files.iter().map(owned).collect()
 }
 
 #[test]
 fn data_of_version_1_goes_through_the_steps_2_and_3_in_order() {
-    let old = r#"{ "phi_save": 1, "version": 1, "data": { "route": "1", "coins": 9 } }"#;
-    let player = Player::with_files(&[("main.json", old)]);
+    let player = Player::with_files(&[("main.json", &save(1, "1"))]);
 
+    let mut app = player.start(&json!({}));
+
+    assert_eq!(report(&app, "journey"), journey("upgraded", "1 2 3", 9));
+    app.tick(DT);
+    app.tick(DT);
+    assert_eq!(report(&app, "later"), journey("upgraded", "1 2 3", 9));
     assert_eq!(
-        player.read_journey(),
-        json!({ "state": { "state": "upgraded" }, "data": { "route": "1 2 3", "coins": 9 } })
+        report(&app, "steps"),
+        json!([2, 3]),
+        "each step ran one time"
+    );
+}
+
+#[test]
+fn the_files_change_only_with_the_next_save() {
+    let old = save(1, "1");
+    let player = Player::with_files(&[("main.json", &old)]);
+
+    player.start(&json!({}));
+    assert_eq!(player.files(), owned(&[("main.json", &old)]));
+
+    player.start(&json!({ "save": true }));
+    let files = player.files();
+    assert_eq!(files[0], ("main.bak.json".to_owned(), old));
+    assert_eq!(files.len(), 2);
+    assert_eq!(
+        player.read_journey(&json!({})),
+        journey("loaded", "saved", 1)
     );
 }

@@ -1,15 +1,24 @@
-import { SaveFile } from 'phi-engine/save';
+import { SaveFile, type SavedFields } from 'phi-engine/save';
 
 export interface Journey {
   route: string;
   coins: number;
 }
 
+/** A fault of the game in one of its upgrade steps, and the steps that ran. */
+export const steps: { faulty: number; ran: number[] } = { faulty: 0, ran: [] };
+
+function upgrade(step: number, old: SavedFields): SavedFields {
+  steps.ran.push(step);
+  if (step === steps.faulty) throw new Error('The route has no end.');
+  return { ...old, route: `${String(old['route'])} ${step}` };
+}
+
 export const JourneyFile = SaveFile.define<Journey>('journey', {
   version: 3,
   defaults: { route: 'start', coins: 5 },
   upgrades: {
-    2: (old) => ({ ...old, route: `${String(old['route'])} 2` }),
-    3: (old) => ({ ...old, route: `${String(old['route'])} 3` }),
+    2: (old) => upgrade(2, old),
+    3: (old) => upgrade(3, old),
   },
 });
