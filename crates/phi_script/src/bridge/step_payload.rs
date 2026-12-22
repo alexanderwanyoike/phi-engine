@@ -2,6 +2,7 @@ use crate::script_phase::ScriptPhase;
 use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
 use crate::wire_audio::WireAudio;
 use crate::wire_body_pose::WireBodyPose3D;
+use crate::wire_display::WireDisplay;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::WireMarkerEvent;
@@ -84,6 +85,9 @@ pub struct StepPayload<'a> {
     pub(crate) saves: Option<WireSaves<'a>>,
     /// The state of the last save of the settings.
     pub(crate) settings_save: SettingsState,
+    /// The display, until the scripts accept the change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) display: Option<WireDisplay>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub image_sizes: Cow<'a, BTreeMap<String, [u32; 2]>>,

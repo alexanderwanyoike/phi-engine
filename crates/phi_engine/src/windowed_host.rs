@@ -9,9 +9,9 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderInfo};
+use phi_render::{with_frame, DisplayControl, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(target_arch = "wasm32"))]
-use phi_render::{DisplayControl, DisplaySettings, WindowMode};
+use phi_render::{DisplaySettings, WindowMode};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render::{RenderLevel, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
@@ -60,6 +60,8 @@ use crate::host_listener::HostListener;
 use crate::key_input::key_input;
 use crate::last_saves::finish_last_saves;
 use crate::mouse_motion::{mouse_motion, mouse_position};
+#[cfg(target_arch = "wasm32")]
+use crate::page_display::page_display;
 #[cfg(target_arch = "wasm32")]
 use crate::pointer_lock_change::BrowserEscape;
 use crate::presentation_clock::PresentationClock;
@@ -237,10 +239,13 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .expect("failed to create OS window"),
         );
         #[cfg(not(target_arch = "wasm32"))]
+        let display = desktop_display(has_exclusive_fullscreen(&window));
+        #[cfg(target_arch = "wasm32")]
+        let display = page_display();
         self.app
             .world
             .resource_or_default::<DisplayControl>()
-            .use_window_host(desktop_display(has_exclusive_fullscreen(&window)));
+            .use_window_host(display);
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]

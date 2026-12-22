@@ -11,6 +11,7 @@ use crate::transform_sync::TransformSync;
 use crate::ui_command_error::UiCommandError;
 use phi_core::{Entity, EntityHashMap, PauseReason, Time, Vec3, World};
 use phi_input::Cursor;
+use phi_render::DisplayControl;
 use phi_scene::{
     apply_scene_command, descendants, despawn_tree, ComponentFile, PhysicsFields, PostProcessPatch,
     SceneCommand, SceneError, SceneLibrary, WorldPosition,
@@ -477,6 +478,16 @@ pub fn apply_runtime_commands(
             }
             RuntimeCommand::SaveSettings => errors.extend(script_settings::save(world).err()),
             RuntimeCommand::ResetSettings => errors.extend(script_settings::reset(world).err()),
+            RuntimeCommand::ApplyDisplay(command) => {
+                let display = world.resource_or_default::<DisplayControl>();
+                errors.extend(command.run(display).err().map(CommandError::from));
+            }
+            RuntimeCommand::ConfirmDisplay => {
+                world.resource_or_default::<DisplayControl>().confirm();
+            }
+            RuntimeCommand::RevertDisplay => {
+                world.resource_or_default::<DisplayControl>().revert();
+            }
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::ChangeScene { path } => {
                 match world.resource_or_default::<SceneLibrary>().get(&path) {

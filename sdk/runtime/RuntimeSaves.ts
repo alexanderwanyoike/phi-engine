@@ -13,6 +13,7 @@ import { describeOption } from './describeOption';
 import { RuntimeSaveFile } from './RuntimeSaveFile';
 import { SaveSlots } from './SaveSlots';
 import { saveText } from './saveText';
+import { stepBus } from './StepBus';
 import { upgradeSave } from './upgradeSave';
 
 const MAIN_SLOT = 'main';
@@ -38,40 +39,24 @@ function haveSameSteps(first: SaveUpgrades, second: SaveUpgrades): boolean {
 }
 
 export class RuntimeSaves implements SaveFileService {
-  private output: EngineOutputBus | null = null;
-
   private readonly stepSlots = new SaveSlots();
 
   private readonly definitions = new Map<string, SaveDefinition>();
-
-  /** Rust gets the saves of a step at its end, so a save at a different time would go away. */
-  private inStep = false;
 
   private inUpgrade = false;
 
   private readonly logged = new Set<string>();
 
-  attach(output: EngineOutputBus): void {
-    this.output = output;
-  }
-
-  beginStep(saves: SavesWire | undefined): void {
-    this.inStep = true;
+  sync(saves: SavesWire | undefined): void {
     this.stepSlots.sync(saves);
   }
 
-  endStep(): void {
-    this.inStep = false;
-  }
-
   private checkStep(): EngineOutputBus {
-    if (!this.output || !this.inStep) {
-      throw new Error('Use SaveFile during a game step, such as in onStart().');
-    }
+    const output = stepBus.outputFor('SaveFile');
     if (this.inUpgrade) {
       throw new Error('An upgrade step cannot use a SaveFile. It gets all data in `old`.');
     }
-    return this.output;
+    return output;
   }
 
   /** A step that loads its own save would start the same upgrade again, with no end. */

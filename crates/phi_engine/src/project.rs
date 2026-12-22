@@ -10,7 +10,7 @@ use phi_core::App;
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
-use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPlugin};
+use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
     PrefabLibraryError, PrefabPlacementError, RenderTextures, SceneDocument, SceneError,
@@ -538,6 +538,7 @@ impl LoadedProject {
             .fonts
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
+        let start = StartSettings::from(&self.manifest);
         let mut app = App::new();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(paths) = &self.sound_paths {
@@ -561,12 +562,12 @@ impl LoadedProject {
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
-            .insert_resource(DisplayControl::new(self.manifest.display))
+            .insert_resource(start.display_control())
             .insert_resource(self.manifest.render.settings())
             .insert_resource(self.manifest.render.view_layers.clone())
             .insert_resource(self.manifest.render_textures.clone())
             .insert_resource(self.manifest.graphics)
-            .insert_resource(StartSettings::from(&self.manifest))
+            .insert_resource(start)
             .insert_resource(SETTINGS_ACTIONS);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.project_dir {

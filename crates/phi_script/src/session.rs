@@ -24,6 +24,7 @@ use crate::quit_control::QuitControl;
 use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
 use crate::script_copies::ScriptCopies;
+use crate::script_display::ScriptDisplay;
 use crate::script_phase::ScriptPhase;
 use crate::script_saves::ScriptSaves;
 use crate::script_settings;
@@ -32,6 +33,7 @@ use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
 use crate::wire_animation::{AnimatorMarkerNames, AnimatorTargets};
 use crate::wire_body_pose::{read_body_poses, WireBodyPose3D};
+use crate::wire_display::WireDisplay;
 use crate::wire_interpolated_pose::read_interpolated_poses;
 use crate::wire_main_views::WireMainViews;
 use crate::wire_marker_event::read_marker_events;
@@ -51,6 +53,7 @@ pub struct ScriptSession {
     copies: ScriptCopies,
     sounds: ScriptSounds,
     saves: ScriptSaves,
+    display: ScriptDisplay,
     sound_paths_revision: Option<u64>,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
@@ -89,6 +92,7 @@ impl ScriptSession {
             copies: ScriptCopies::default(),
             sounds: ScriptSounds::default(),
             saves: ScriptSaves::default(),
+            display: ScriptDisplay::default(),
             sound_paths_revision: None,
             next_world_js_id: 1,
             last_accepted_id: 0,
@@ -234,6 +238,7 @@ impl ScriptSession {
             self.last_step_failed,
         )?;
         let views = WireMainViews::from_world(world)?;
+        let (display, is_new_display) = self.display.take(world);
         let mut physics = world.remove_resource::<PhysicsWorld3D>();
         if let Some(physics) = &mut physics {
             physics.prepare_queries(world);
@@ -332,6 +337,7 @@ impl ScriptSession {
                 audio: audio.as_ref(),
                 saves: self.saves.changes(world),
                 settings_save: script_settings::save_state(world),
+                display: is_new_display.then(|| WireDisplay::new(&display)),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
@@ -364,6 +370,7 @@ impl ScriptSession {
             let context = PhaseContext {
                 world_reads: std::mem::take(&mut transforms.reads),
                 physics,
+                display,
                 phase,
                 fixed_dt: time.fixed_dt,
                 js_to_world: std::mem::take(&mut self.js_to_world),
@@ -401,6 +408,7 @@ impl ScriptSession {
         self.accepted_particles = particles_snapshot.current;
         self.sounds.accept(audio);
         self.saves.accept(saves_revision);
+        self.display.accept(context.display);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
@@ -446,8 +454,8 @@ impl ScriptSession {
         Ok(errors)
     }
 
-    /// A save has no part in the retry of the other changes, because a page has no next step
-    /// after a script error.
+    /// The commands that Rust also applies have no part in the retry of the other changes, because
+    /// a page has no next step after a script error.
     fn keep_saves_of_failed_step(&mut self, world: &mut World) {
         match self.host.take_saves() {
             Ok(saves) => {

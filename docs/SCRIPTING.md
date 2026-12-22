@@ -1344,7 +1344,7 @@ export class TextSizeMenu extends Component {
 | `saved` | The settings are in the settings file, or in the storage of the page. |
 | `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
 
-- **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. No script can confirm yet, but the tools can.
+- **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. A script confirms with `Display.confirm()` (see [Change the display](#change-the-display)).
 - **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
 - `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
 - If a step fails, Phi keeps the changes of the text size, the resets and the saves that the scripts made in it before the error.
@@ -1353,6 +1353,123 @@ export class TextSizeMenu extends Component {
 - `phi-engine/ui` also exports `Settings` for older games. It is the same object. This export is deprecated. The next minor release after the one that adds `phi-engine/settings` removes it, so change the import.
 
 [RENDERING.md](RENDERING.md#the-settings-file) describes the file.
+
+## Change the display
+
+`Display` from `phi-engine/settings` changes the window and the frame rate, for example in a settings menu. A bad video mode can give a black screen. Thus a change of the window waits, and the old window comes back if the player does not keep the new one:
+
+```ts
+import { Component } from "phi-engine/scene";
+import { Display, Settings, type DisplayMode } from "phi-engine/settings";
+import { Button, Choice, Column, Layer, Text } from "phi-engine/ui";
+
+const label = (m: DisplayMode) => `${m.width} x ${m.height} at ${m.refreshRate} Hz`;
+
+export class DisplayMenu extends Component {
+  static runsWhenPaused = true;
+
+  private window!: Choice;
+
+  private menu!: Layer;
+
+  private prompt!: Layer;
+
+  private countdown!: Text;
+
+  override onStart(): void {
+    const { supports, modes, current } = Display;
+    this.window = new Choice("Window", supports.windowModes, (i) =>
+      Display.apply({ windowMode: supports.windowModes[i] }),
+    );
+    const column = new Column({ gap: 12, align: "stretch" }, [this.window]);
+    if (supports.modes) {
+      const labels = modes.map(label);
+      const now = current.mode ? labels.indexOf(label(current.mode)) : 0;
+      // The choice only selects, so a player can go past a mode that the system refuses.
+      const resolution = new Choice("Fullscreen resolution", labels, () => {}, {
+        selected: Math.max(0, now),
+      });
+      column.add(resolution);
+      column.add(
+        new Button("Use this resolution", () =>
+          Display.apply({ mode: modes[resolution.selected] }),
+        ),
+      );
+    }
+    this.menu = this.ui.add(new Layer({ anchor: "center" }, [column]));
+
+    this.countdown = new Text("");
+    this.prompt = this.ui.add(
+      new Layer({ anchor: "center", modal: true, visible: false }, [
+        this.countdown,
+        new Button("Keep", () => {
+          Display.confirm();
+          Settings.save();
+        }),
+        new Button("Revert", () => Display.revert()),
+      ]),
+    );
+  }
+
+  override onUpdate(): void {
+    const { change, current, supports } = Display;
+    // The window can also change after a revert, or from the system.
+    this.window.selected = Math.max(0, supports.windowModes.indexOf(current.windowMode));
+    this.menu.visible = change.state !== "waiting";
+    this.prompt.visible = change.state === "waiting";
+    if (change.state === "waiting") {
+      this.countdown.text = `Keep these settings? Revert in ${Math.ceil(change.secondsLeft)} s`;
+    }
+  }
+}
+```
+
+| `Display` member | Use |
+| :--- | :--- |
+| `supports` | What `apply()` can change here: `windowModes` (a list), `modes`, `sizes`, `monitors`, `vsync` and `frameLimit`. A menu shows only these options. |
+| `monitors` | The monitors, each with `id`, `width`, `height` and `primary`. The `id` is not a name for the player. Show the position in the list and the size, such as `Monitor 1 (2560 x 1440)`. |
+| `modes` | The video modes for exclusive fullscreen, largest first. |
+| `current` | The values that the display uses now, also while a change waits. `mode`, `size` and `monitor` are `null` if nobody selected one. |
+| `apply(patch, options)` | Changes the values of the patch. The other values stay. |
+| `confirm()` | Keeps the change that waits. Call `Settings.save()` after it to save the change. |
+| `revert()` | Puts the old values back, if a change waits. |
+| `change` | The state of the last change of the window. |
+
+| Value of the patch | What it does | Waits for `confirm()` |
+| :--- | :--- | :---: |
+| `windowMode` | `"windowed"`, `"borderless"` (covers the display at its video mode) or `"fullscreen"` (exclusive fullscreen) | Yes |
+| `mode` | Goes to exclusive fullscreen at this item of `Display.modes` | Yes |
+| `size` | Goes to a window of this size in physical pixels | Yes |
+| `monitor` | Moves the window to the monitor with this `id` | Yes |
+| `vsync` | Waits for each refresh of the display, or not | No |
+| `frameLimit` | The largest number of frames in each second, 20 or more. `0` is no limit | No |
+
+| `change.state` | The last change of the window |
+| :--- | :--- |
+| `none` | The window did not change in this run, or the last call asked for the values that it had. |
+| `waiting` | The change waits for `confirm()`. `change.secondsLeft` has the time that is left. |
+| `kept` | The player kept the change. |
+| `reverted` | The old window is back. `change.reason` is `player` after `revert()`, `timeout` at the end of the time, `refused` if the system refused the mode, or `window-lost` if the window closed. |
+
+- **The time** is 15 seconds. `Display.apply(patch, { confirmSeconds: 20 })` sets a time from 5 to 60 seconds. It is real time, so it also runs while the game is paused. A second change starts the time again, but the old window stays the one from before the first change.
+- **A wrong change** gives an error at the call and changes nothing, such as `Display.apply cannot use the window mode 'fullscreen' here. Display.supports.windowModes has windowed, borderless.` A patch cannot have a `mode` and a `size`, because one is for fullscreen and the other is for a window.
+- **What works now**: a desktop window can change `windowMode`, `vsync` and `frameLimit`. `supports` is false for the other values, and the lists `monitors` and `modes` are empty. In a browser, `windowModes` has only `windowed`, the game starts in it, and `apply()` can change no other value. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
+- `apply()`, `confirm()` and `revert()` work only in a game step, as `Settings.save()` does. A read of `Display` before the first step, such as at the top of a module, gives an error.
+- `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, `Display` has the new values in the next step.
+- If a step fails, Phi keeps the display changes that the scripts made in it before the error, so that the window and a save in the same step have the same values.
+
+A pixel art game wants a window that is a multiple of its picture. Where `sizes` is false, the window does not change:
+
+```ts
+const PICTURE = { width: 320, height: 180 };
+
+function setWindowScale(scale: number): void {
+  if (!Display.supports.sizes) return;
+  Display.apply({ size: { width: PICTURE.width * scale, height: PICTURE.height * scale } });
+}
+```
+
+[RENDERING.md](RENDERING.md#confirm-or-revert) gives the rules of the wait.
 
 ## Save the data of the player
 

@@ -107,7 +107,7 @@ const MODULE_NAMES: [(&str, &[&str]); 13] = [
             "registerComponents",
         ],
     ),
-    ("phi-engine/settings", &["Settings"]),
+    ("phi-engine/settings", &["Display", "Settings"]),
     (
         "phi-engine/ui",
         &[
