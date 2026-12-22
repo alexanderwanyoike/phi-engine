@@ -22,6 +22,8 @@ pub struct Storage {
     back_end: BackEnd,
     slots: BTreeMap<SlotId, SaveSlot>,
     folders: SaveFolders,
+    /// The main copies that the game could not use. The files still have them.
+    refused: BTreeMap<SlotId, SaveData>,
 }
 
 impl Storage {
@@ -39,6 +41,7 @@ impl Storage {
             back_end,
             slots,
             folders,
+            refused: BTreeMap::new(),
         }
     }
 
@@ -78,6 +81,7 @@ impl Storage {
             id: id.clone(),
             version: data.version,
             text,
+            refused: self.refused.get(&id).cloned(),
         });
         let slot = self.slots.entry(id).or_default();
         slot.main = StoredCopy::Good(data);
@@ -95,7 +99,22 @@ impl Storage {
         self.show(progress);
         self.back_end.delete(id)?;
         self.slots.remove(id);
+        self.refused.remove(id);
         Ok(())
+    }
+
+    /// Tells the store that the game cannot use the copy that `load` gives, such as after an
+    /// upgrade that failed. The files stay as they are until the next save.
+    pub fn mark_damaged(&mut self, id: &SlotId) {
+        let Some(slot) = self.slots.get_mut(id) else {
+            return;
+        };
+        if let StoredCopy::Good(main) = &slot.main {
+            self.refused.insert(id.clone(), main.clone());
+            slot.main = StoredCopy::Damaged;
+        } else if let StoredCopy::Good(_) = slot.backup {
+            slot.backup = StoredCopy::Damaged;
+        }
     }
 
     /// Gives the results of the writer to the slots, with no wait.
@@ -112,6 +131,9 @@ impl Storage {
 
     fn show(&mut self, progress: Vec<(SlotId, WriteState)>) {
         for (id, state) in progress {
+            if state == WriteState::Saved {
+                self.refused.remove(&id);
+            }
             if let Some(slot) = self.slots.get_mut(&id) {
                 slot.write = state;
             }

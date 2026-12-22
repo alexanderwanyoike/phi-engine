@@ -47,7 +47,12 @@ fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, Write
 /// files again, because a different copy of the game can write them while this one runs.
 fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<(), WriteError> {
     let id = || job.id.clone();
-    let slot = folder.read_slot(&job.id);
+    let mut slot = folder.read_slot(&job.id);
+    if let (StoredCopy::Good(main), Some(refused)) = (&slot.main, &job.refused) {
+        if main.is_same(refused) {
+            slot.main = StoredCopy::Damaged;
+        }
+    }
     match slot.load() {
         LoadedSave::Newer => return Err(WriteError::Newer(id())),
         LoadedSave::Good(stored) if stored.version > job.version => {

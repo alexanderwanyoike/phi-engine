@@ -13,4 +13,8 @@ pub struct SaveData {
 impl SaveData {
     /// The largest JSON text of one slot.
     pub const MAX_BYTES: usize = 1024 * 1024;
+
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        self.version == other.version && self.data.get() == other.data.get()
+    }
 }
