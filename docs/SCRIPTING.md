@@ -1370,8 +1370,6 @@ export class DisplayMenu extends Component {
 
   private window!: Choice;
 
-  private resolution: Choice | null = null;
-
   private menu!: Layer;
 
   private prompt!: Layer;
@@ -1379,15 +1377,22 @@ export class DisplayMenu extends Component {
   private countdown!: Text;
 
   override onStart(): void {
-    const { supports, modes } = Display;
+    const { supports, modes, current } = Display;
     this.window = new Choice("Window", supports.windowModes, (i) =>
       Display.apply({ windowMode: supports.windowModes[i] }),
     );
-    const column = new Column({ gap: 12 }, [this.window]);
+    const column = new Column({ gap: 12, align: "stretch" }, [this.window]);
     if (supports.modes) {
-      this.resolution = column.add(
-        new Choice("Fullscreen resolution", modes.map(label), (i) =>
-          Display.apply({ mode: modes[i] }),
+      const labels = modes.map(label);
+      const now = current.mode ? labels.indexOf(label(current.mode)) : 0;
+      // The choice only selects, so a player can go past a mode that the system refuses.
+      const resolution = new Choice("Fullscreen resolution", labels, () => {}, {
+        selected: Math.max(0, now),
+      });
+      column.add(resolution);
+      column.add(
+        new Button("Use this resolution", () =>
+          Display.apply({ mode: modes[resolution.selected] }),
         ),
       );
     }
@@ -1408,13 +1413,8 @@ export class DisplayMenu extends Component {
 
   override onUpdate(): void {
     const { change, current, supports } = Display;
-    // The display can also change after a revert, or from the system.
+    // The window can also change after a revert, or from the system.
     this.window.selected = Math.max(0, supports.windowModes.indexOf(current.windowMode));
-    if (this.resolution) {
-      const { options } = this.resolution;
-      const selected = current.mode ? options.indexOf(label(current.mode)) : 0;
-      this.resolution.selected = Math.max(0, selected);
-    }
     this.menu.visible = change.state !== "waiting";
     this.prompt.visible = change.state === "waiting";
     if (change.state === "waiting") {
@@ -1603,7 +1603,7 @@ A save that a step refused is not lost. Its file stays as it is until the next s
 ### Rules for the data
 
 - The data is a plain object that JSON can keep, with numbers, texts, booleans, `null`, arrays and plain objects. A value such as `NaN`, `undefined`, a function, a `Date`, a `Map` or a `Vector2` is an error at the call of `save()`, for example `SaveFile 'progress' slot 'main' cannot save level. NaN is not JSON.`
-- Half of an emoji in a text is also an error, because JSON cannot keep it. Cut a name with `Array.from(name).slice(0, 8).join("")`, not with `name.slice(0, 8)`.
+- Half of an emoji in a text is also an error, because JSON cannot keep it. Cut a name with `Array.from(name).slice(0, 8).join("")`, not with `name.slice(0, 8)`. In other texts that a script sends, such as a log line, an interface text or the name of an entity, half of an emoji shows the replacement character U+FFFD, and the step continues. Only a save refuses it, so that the data of a player does not change with no message.
 - The data of one slot has at most 100 levels and 1 MiB (1048576 bytes) of JSON.
 - The names of a save and of a slot have 1 to 64 letters, digits, `-` and `_`. Two names cannot differ only in upper and lower case, because Windows and macOS would use one file for them.
 - `version` is the version of the form of the data, from 1. Data of a higher version gives the state `newer`. Data of a lower version goes through the upgrade steps (see [Change the form of the data](#change-the-form-of-the-data)).

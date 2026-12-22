@@ -620,6 +620,19 @@ fn a_change_of_the_patch_after_the_call_does_nothing() {
 }
 
 #[test]
+fn a_patch_with_a_json_form_of_its_own_gives_the_values_that_the_call_checks() {
+    let mut app = build("ApplyPatchOfClass", &json!({}));
+
+    app.tick(DT);
+
+    assert_eq!(script_error(&app), None);
+    assert_eq!(
+        current(&mut app).settings.window_mode,
+        WindowMode::Borderless
+    );
+}
+
+#[test]
 fn a_2d_game_sets_its_window_to_a_multiple_of_its_picture() {
     let mut app = build("WindowScale", &json!({ "scale": 3 }));
 
@@ -739,25 +752,82 @@ mod menu {
         }
     }
 
-    #[test]
-    fn the_choices_of_the_docs_menu_show_the_display_after_the_way_back() {
-        let folder = tempfile::tempdir().unwrap();
-        for end in ENDS {
-            let mut app = start(DOCS_MENU, folder.path());
-            let before = choices(&app);
-            assert_eq!(before, ["windowed", "1920 x 1080 at 144 Hz"]);
+    const DOWN_TO_THE_RESOLUTION: [KeyCode; 2] = [KeyCode::Down, KeyCode::Down];
+    /// The button is below the choice of the resolution.
+    const USE: [KeyCode; 2] = [KeyCode::Down, KeyCode::Enter];
 
-            // The second mode, in the second choice.
-            for key in [KeyCode::Down, KeyCode::Down, KeyCode::Right] {
-                press(&mut app, key);
-            }
-            let mode = current(&mut app).fullscreen_mode;
-            assert_eq!(mode.map(|mode| mode.refresh_rate), Some(60));
-            assert_eq!(choices(&app), Vec::<String>::new(), "the menu hides");
+    fn start_at_the_resolution(folder: &Path) -> App {
+        let mut app = start(DOCS_MENU, folder);
+        press_all(&mut app, &DOWN_TO_THE_RESOLUTION);
+        app
+    }
+
+    fn press_all(app: &mut App, keys: &[KeyCode]) {
+        for key in keys {
+            press(app, *key);
+        }
+    }
+
+    #[test]
+    fn a_player_goes_past_a_mode_that_the_system_refuses() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut app = start_at_the_resolution(folder.path());
+        let modes = display(&mut app).modes().to_vec();
+        display(&mut app).refuse_mode(modes[1]);
+
+        press(&mut app, KeyCode::Right);
+        assert_eq!(current(&mut app).fullscreen_mode, None, "only a selection");
+        press_all(&mut app, &USE);
+        assert_eq!(current(&mut app).fullscreen_mode, None);
+        assert_eq!(choices(&app), ["windowed", "1920 x 1080 at 60 Hz"]);
+
+        press_all(&mut app, &[KeyCode::Up, KeyCode::Right]);
+        press_all(&mut app, &USE);
+        assert_eq!(current(&mut app).fullscreen_mode, Some(modes[2]));
+        assert!(prompt(&app).is_some());
+    }
+
+    #[test]
+    fn a_player_uses_the_resolution_that_the_menu_shows_first() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut app = start_at_the_resolution(folder.path());
+        let first = display(&mut app).modes()[0];
+
+        press_all(&mut app, &USE);
+
+        assert_eq!(current(&mut app).fullscreen_mode, Some(first));
+        assert_eq!(choices(&app), Vec::<String>::new(), "the menu hides");
+    }
+
+    #[test]
+    fn the_selected_resolution_stays_after_the_way_back_and_the_window_mode_does_not() {
+        for end in ENDS {
+            let folder = tempfile::tempdir().unwrap();
+            let mut app = start_at_the_resolution(folder.path());
+            press(&mut app, KeyCode::Right);
+            press_all(&mut app, &USE);
+
             end(&mut app);
 
-            assert_eq!(choices(&app), before);
+            assert_eq!(choices(&app), ["windowed", "1920 x 1080 at 60 Hz"]);
+            assert_eq!(current(&mut app).settings.window_mode, WindowMode::Windowed);
         }
+    }
+
+    #[test]
+    fn the_menu_starts_with_the_resolution_of_now() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut app = with_settings_in(folder.path(), build(DOCS_MENU, &json!({})));
+        let mode = display(&mut app).modes()[2];
+        let patch = DisplayPatch {
+            mode: Some(mode),
+            ..DisplayPatch::default()
+        };
+        display(&mut app).apply(&patch, Confirm::NotNeeded).unwrap();
+
+        run(&mut app, 2);
+
+        assert_eq!(choices(&app), ["fullscreen", "1280 x 720 at 60 Hz"]);
     }
 
     #[test]
