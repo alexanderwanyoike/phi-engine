@@ -5,15 +5,20 @@ use web_time::Instant;
 
 use crate::display_clock::DisplayClock;
 
-/// Answers the requests that wait. `now` gives the time, so that a test needs no real time.
+/// Answers the requests that wait. A request such as `playtest.step` can take many seconds, so
+/// the clock advances before each one. `now` gives the time, so that a test needs no real time.
 pub(crate) fn answer_requests(
     rpc: &mut RpcTcpServer,
     app: &mut App,
     clock: &mut DisplayClock,
     mut now: impl FnMut() -> Instant,
 ) {
-    clock.advance(now(), app.world.resource_or_default::<DisplayControl>());
-    rpc.poll(app);
+    loop {
+        clock.advance(now(), app.world.resource_or_default::<DisplayControl>());
+        if !rpc.answer_one(app) {
+            break;
+        }
+    }
 }
 
 #[cfg(test)]

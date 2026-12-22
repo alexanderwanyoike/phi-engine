@@ -109,18 +109,25 @@ impl RpcTcpServer {
 
     /// Drains all pending RPC calls and executes them directly against `app`.
     pub fn poll(&mut self, app: &mut App) {
-        while let Ok(call) = self.rx.try_recv() {
-            let id = call.request.id.unwrap_or(Value::Null);
-            let resp = match self.dispatcher.dispatch_with_code(
-                app,
-                &call.request.method,
-                call.request.params,
-            ) {
+        while self.answer_one(app) {}
+    }
+
+    /// Executes the first pending RPC call against `app`. Returns false if no call waits.
+    pub fn answer_one(&mut self, app: &mut App) -> bool {
+        let Ok(call) = self.rx.try_recv() else {
+            return false;
+        };
+        let id = call.request.id.unwrap_or(Value::Null);
+        let resp =
+            match self
+                .dispatcher
+                .dispatch_with_code(app, &call.request.method, call.request.params)
+            {
                 Ok(val) => RpcResponse::ok(id, val),
                 Err(error) => RpcResponse::err(id, error.code, error.message),
             };
-            let _ = call.reply_tx.send(resp);
-        }
+        let _ = call.reply_tx.send(resp);
+        true
     }
 }
 
