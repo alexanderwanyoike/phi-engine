@@ -56,3 +56,6 @@ fn keep_old_file(
             SettingsError::KeepOld(error.kind())
         })
 }
+
+#[cfg(test)]
+mod tests;

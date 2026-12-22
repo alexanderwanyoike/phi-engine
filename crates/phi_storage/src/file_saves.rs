@@ -71,3 +71,23 @@ impl BackEnd for FileSaves {
         self.writer.stop_slot(id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::FileSaves;
+    use crate::logged::logged;
+    use crate::settings_folder::SettingsFolder;
+
+    #[test]
+    fn the_log_has_the_path_of_the_settings_file_that_is_not_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let settings = SettingsFolder::new(folder.path().to_owned());
+        let file = settings.file().display().to_string();
+
+        let log = logged(|| {
+            FileSaves::open(folder.path(), settings);
+        });
+
+        assert!(log.contains(&file), "{log}");
+    }
+}
