@@ -18,6 +18,8 @@ mod safe_write;
 mod save_data;
 mod save_folder;
 mod save_folders;
+#[cfg(test)]
+mod save_keys;
 mod save_name;
 mod save_name_error;
 mod save_slot;

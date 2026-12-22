@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 #[cfg(test)]
+use crate::browser_saves::BrowserSaves;
+#[cfg(test)]
 use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
 use crate::save_folder::SaveFolder;
@@ -18,7 +20,12 @@ use crate::writer::Writer;
 #[derive(Debug)]
 pub(crate) enum BackEnd {
     Memory,
-    Files { folder: SaveFolder, writer: Writer },
+    #[cfg(test)]
+    Browser(BrowserSaves),
+    Files {
+        folder: SaveFolder,
+        writer: Writer,
+    },
 }
 
 impl BackEnd {
@@ -40,15 +47,28 @@ impl BackEnd {
 
     #[cfg(test)]
     pub(crate) fn open_browser(
-        _: Box<dyn KeyStore>,
-        _: &str,
+        store: Box<dyn KeyStore>,
+        game: &str,
     ) -> (Self, BTreeMap<SlotId, SaveSlot>, SaveFolders) {
-        (Self::Memory, BTreeMap::new(), SaveFolders::default())
+        let mut folders = SaveFolders::default();
+        match BrowserSaves::open(store, game) {
+            Ok((saves, slots)) => {
+                let names = slots.keys().map(|id| (id.file.clone(), None));
+                folders.saves.extend(names);
+                (Self::Browser(saves), slots, folders)
+            }
+            Err(_) => (Self::Memory, BTreeMap::new(), folders),
+        }
     }
 
     pub(crate) fn write(&mut self, job: WriteJob) -> WriteState {
         match self {
             Self::Memory => WriteState::Saved,
+            #[cfg(test)]
+            Self::Browser(saves) => match saves.write(&job) {
+                Ok(()) => WriteState::Saved,
+                Err(error) => WriteEnd::failed(job.id, error, None).state,
+            },
             Self::Files { writer, .. } => writer.write(job),
         }
     }
@@ -56,6 +76,8 @@ impl BackEnd {
     pub(crate) fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         match self {
             Self::Memory => Ok(()),
+            #[cfg(test)]
+            Self::Browser(saves) => saves.delete(id),
             Self::Files { folder, writer } => {
                 let is_empty = || matches!(folder.read_slot(id).load(), LoadedSave::New);
                 if !writer.knows(id) && !is_empty() {
@@ -74,6 +96,8 @@ impl BackEnd {
     pub(crate) fn poll(&mut self) -> Vec<WriteEnd> {
         match self {
             Self::Memory => Vec::new(),
+            #[cfg(test)]
+            Self::Browser(_) => Vec::new(),
             Self::Files { writer, .. } => writer.poll(),
         }
     }
@@ -81,6 +105,8 @@ impl BackEnd {
     pub(crate) fn finish(&mut self) -> Vec<WriteEnd> {
         match self {
             Self::Memory => Vec::new(),
+            #[cfg(test)]
+            Self::Browser(_) => Vec::new(),
             Self::Files { writer, .. } => writer.finish(),
         }
     }
@@ -88,6 +114,8 @@ impl BackEnd {
     pub(crate) fn stop_slot(&mut self, id: &SlotId) -> (Vec<WriteEnd>, Option<WriteJob>) {
         match self {
             Self::Memory => (Vec::new(), None),
+            #[cfg(test)]
+            Self::Browser(_) => (Vec::new(), None),
             Self::Files { writer, .. } => writer.stop_slot(id),
         }
     }
