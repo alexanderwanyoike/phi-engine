@@ -1,0 +1,101 @@
+use std::collections::BTreeMap;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use tempfile::NamedTempFile;
+
+use crate::envelope::read_envelope;
+use crate::game_folder::game_folder;
+use crate::save_name::SaveName;
+use crate::save_slot::SaveSlot;
+use crate::slot_id::SlotId;
+use crate::stored_copy::StoredCopy;
+
+/// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
+#[derive(Debug)]
+pub(crate) struct SaveFolder {
+    path: PathBuf,
+}
+
+impl SaveFolder {
+    pub(crate) fn new(user_folder: &Path, game: &str) -> Self {
+        Self {
+            path: game_folder(user_folder, game).join("saves"),
+        }
+    }
+
+    pub(crate) fn read_slots(&self) -> BTreeMap<SlotId, SaveSlot> {
+        let mut slots = BTreeMap::new();
+        for (name, folder) in entries(&self.path) {
+            let Ok(file) = name.parse::<SaveName>() else {
+                continue;
+            };
+            for (name, path) in entries(&folder) {
+                // A backup or a damaged copy has a dot in this part, so it is not a slot.
+                let Some(Ok(slot)) = name.strip_suffix(".json").map(str::parse) else {
+                    continue;
+                };
+                let file = file.clone();
+                let main = read_copy(&path);
+                slots.insert(SlotId { file, slot }, SaveSlot { main });
+            }
+        }
+        slots
+    }
+
+    /// Writes a new file and puts it in the place of the old one, so that a write that stops
+    /// leaves the old file.
+    pub(crate) fn write(&self, id: &SlotId, text: &str) -> io::Result<()> {
+        let folder = self.path.join(id.file.as_str());
+        std::fs::create_dir_all(&folder)?;
+        let mut file = NamedTempFile::new_in(&folder)?;
+        file.write_all(text.as_bytes())?;
+        file.persist(self.main_file(id))?;
+        Ok(())
+    }
+
+    fn main_file(&self, id: &SlotId) -> PathBuf {
+        self.path
+            .join(id.file.as_str())
+            .join(format!("{}.json", id.slot))
+    }
+}
+
+fn read_copy(path: &Path) -> StoredCopy {
+    let text = match std::fs::read(path) {
+        Ok(text) => text,
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "Cannot read the save file");
+            return StoredCopy::Damaged;
+        }
+    };
+    match read_envelope(&text) {
+        Ok(save) => StoredCopy::Good(save),
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "The save file is damaged");
+            StoredCopy::Damaged
+        }
+    }
+}
+
+/// The names and the paths of the entries of a folder. A name that is not Unicode cannot be a
+/// save.
+fn entries(folder: &Path) -> Vec<(String, PathBuf)> {
+    let entries = std::fs::read_dir(folder).and_then(|entries| {
+        entries
+            .map(|entry| entry.map(|entry| (entry.file_name(), entry.path())))
+            .collect::<io::Result<Vec<_>>>()
+    });
+    match entries {
+        Ok(entries) => entries
+            .into_iter()
+            .filter_map(|(name, path)| Some((name.into_string().ok()?, path)))
+            .collect(),
+        Err(error) => {
+            if error.kind() != io::ErrorKind::NotFound {
+                tracing::warn!(path = %folder.display(), %error, "Cannot read the save folder");
+            }
+            Vec::new()
+        }
+    }
+}

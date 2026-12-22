@@ -1,0 +1,43 @@
+use std::collections::BTreeMap;
+
+use crate::back_end::BackEnd;
+use crate::envelope::write_envelope;
+use crate::save_data::SaveData;
+use crate::save_slot::SaveSlot;
+use crate::slot_id::SlotId;
+use crate::storage_error::StorageError;
+use crate::storage_target::StorageTarget;
+use crate::stored_copy::StoredCopy;
+
+/// The save slots of one game.
+#[derive(Debug)]
+pub struct Storage {
+    back_end: BackEnd,
+    slots: BTreeMap<SlotId, SaveSlot>,
+}
+
+impl Storage {
+    /// Reads all slots of the game, so that a script gets its data with no wait.
+    pub fn open(target: StorageTarget, game: &str) -> Self {
+        let back_end = BackEnd::new(target, game);
+        Self {
+            slots: back_end.read_slots(),
+            back_end,
+        }
+    }
+
+    /// The slots that have data, in the order of their names.
+    pub fn slots(&self) -> impl Iterator<Item = (&SlotId, &SaveSlot)> {
+        self.slots.iter()
+    }
+
+    /// Replaces the data of a slot. An error changes nothing.
+    pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
+        if let Err(source) = self.back_end.write(&id, &write_envelope(&data)) {
+            return Err(StorageError::Write { id, source });
+        }
+        let main = StoredCopy::Good(data);
+        self.slots.insert(id, SaveSlot { main });
+        Ok(())
+    }
+}
