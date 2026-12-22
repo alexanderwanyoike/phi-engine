@@ -4,8 +4,10 @@ import { report } from './report';
 
 /** Reads a save of an older version of the game, and can then save and fail in the same step. */
 export class ReadJourney extends Component {
-  /** The upgrade step that throws, or 0. */
+  /** The upgrade step that fails, or 0. */
   faulty = 0;
+
+  fault = 'throws';
 
   save = false;
 
@@ -15,6 +17,7 @@ export class ReadJourney extends Component {
 
   override onStart(): void {
     steps.faulty = this.faulty;
+    steps.fault = this.fault;
     report(this, 'journey', { state: JourneyFile.state, data: JourneyFile.load() });
     if (this.save) JourneyFile.save({ route: 'saved', coins: 1 });
     if (this.fail) throw new Error('This step fails.');

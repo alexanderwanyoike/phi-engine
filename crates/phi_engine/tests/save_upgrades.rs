@@ -34,6 +34,11 @@ impl Player {
         game.join("saves/journey").join(name)
     }
 
+    fn open_storage(&self) -> Storage {
+        let data = self.user_folder.path().to_owned();
+        Storage::open(StorageTarget::Folders { data }, GAME)
+    }
+
     /// The names and the texts of the files of the save.
     fn files(&self) -> Vec<(String, String)> {
         let entries = fs::read_dir(self.path("")).unwrap();
@@ -160,4 +165,117 @@ fn an_upgrade_step_that_does_not_go_with_the_version_gives_an_error() {
             "no error",
         ])
     );
+}
+
+/// The routes of the last save and of the save before it.
+const NEWEST: &str = "newest";
+const BEFORE: &str = "before";
+
+#[test]
+fn a_step_that_throws_gives_the_backup() {
+    for (backup, state, route) in [
+        (save(2, BEFORE), "upgraded", "before 3"),
+        (save(3, BEFORE), "loaded", "before"),
+    ] {
+        let player =
+            Player::with_files(&[("main.bak.json", &backup), ("main.json", &save(1, NEWEST))]);
+        let before = player.files();
+
+        let app = player.start(&json!({ "faulty": 2 }));
+
+        assert_eq!(report(&app, "journey"), journey(state, route, 9));
+        assert_eq!(report(&app, "later"), journey(state, route, 9));
+        assert_eq!(player.files(), before, "a load changes no file");
+        // The corrected game gets the newest save.
+        assert_eq!(
+            player.read_journey(&json!({})),
+            journey("upgraded", "newest 2 3", 9)
+        );
+    }
+}
+
+#[test]
+fn a_step_that_throws_with_no_other_copy_gives_the_defaults_with_the_state_recovered() {
+    let newest = save(1, NEWEST);
+    let only_main = vec![("main.json", newest.as_str())];
+    let backup = save(1, BEFORE);
+    let with_old_backup = vec![("main.bak.json", backup.as_str()), only_main[0]];
+    for files in [only_main, with_old_backup] {
+        let player = Player::with_files(&files);
+
+        let app = player.start(&json!({ "faulty": 2 }));
+
+        assert_eq!(report(&app, "journey"), journey("recovered", "start", 5));
+        assert_eq!(report(&app, "later"), journey("recovered", "start", 5));
+        assert_eq!(player.files(), owned(&files));
+        assert_eq!(
+            player.read_journey(&json!({})),
+            journey("upgraded", "newest 2 3", 9)
+        );
+    }
+}
+
+#[test]
+fn a_save_after_a_step_that_throws_keeps_the_newest_save_with_a_bad_name() {
+    let newest = save(1, NEWEST);
+    let backup = save(3, BEFORE);
+    let files = [("main.bak.json", backup.as_str()), ("main.json", &newest)];
+    let player = Player::with_files(&files);
+
+    player.start(&json!({ "faulty": 2, "save": true }));
+
+    let files = player.files();
+    assert_eq!(files[0], ("main.bad.json".to_owned(), newest.clone()));
+    assert_eq!(files[1], ("main.bak.json".to_owned(), backup));
+    assert_eq!(files.len(), 3);
+    assert_eq!(
+        player.read_journey(&json!({})),
+        journey("loaded", "saved", 1)
+    );
+}
+
+#[test]
+fn a_script_error_after_a_step_that_throws_keeps_the_same_files() {
+    let newest = save(1, NEWEST);
+    let backup = save(3, BEFORE);
+    let player = Player::with_files(&[("main.bak.json", &backup), ("main.json", &newest)]);
+    let props = json!({ "faulty": 2, "save": true, "fail": true });
+
+    let mut app = build("ReadJourney", &props);
+    app.insert_resource(player.open_storage());
+    app.tick(DT);
+    assert!(script_error(&app).unwrap().contains("This step fails."));
+    finish(&mut app);
+
+    let files = player.files();
+    assert_eq!(files[0], ("main.bad.json".to_owned(), newest));
+    assert_eq!(files[1], ("main.bak.json".to_owned(), backup));
+}
+
+#[test]
+fn a_newer_backup_stays_after_a_step_that_throws() {
+    let newer_phi = r#"{ "phi_save": 2, "version": 1, "data": {} }"#.to_owned();
+    for backup in [save(4, BEFORE), newer_phi] {
+        let player =
+            Player::with_files(&[("main.bak.json", &backup), ("main.json", &save(1, NEWEST))]);
+        let before = player.files();
+
+        let app = player.start(&json!({ "faulty": 2, "save": true }));
+
+        assert_eq!(report(&app, "journey"), journey("newer", "start", 5));
+        assert_eq!(report(&app, "later"), journey("newer", "start", 5));
+        assert_eq!(player.files(), before);
+    }
+}
+
+#[test]
+fn a_step_that_gives_nothing_or_uses_its_save_is_a_step_that_fails() {
+    for fault in ["gives nothing", "uses its save"] {
+        let player = Player::with_files(&[("main.json", &save(1, NEWEST))]);
+
+        let props = json!({ "faulty": 3, "fault": fault });
+
+        let expected = journey("recovered", "start", 5);
+        assert_eq!(player.read_journey(&props), expected, "{fault}");
+    }
 }
