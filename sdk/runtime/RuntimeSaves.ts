@@ -66,12 +66,9 @@ export class RuntimeSaves implements SaveFileService {
   }
 
   slotNames(file: string): string[] {
-    const slots = this.slots.all();
-    checkSaveNameCase(
-      file,
-      slots.map((slot) => slot.file),
-    );
-    return slots
+    checkSaveNameCase(file, this.slots.files);
+    return this.slots
+      .all()
       .filter((slot) => slot.file === file)
       .map((slot) => slot.slot)
       .sort();

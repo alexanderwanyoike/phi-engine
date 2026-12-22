@@ -22,6 +22,8 @@ pub struct DeleteSaveCommand {
 /// The `saves` step data.
 #[derive(Debug, Serialize)]
 pub(crate) struct WireSaves<'a> {
+    /// The saves that have a folder, also with no slot.
+    pub(crate) files: Vec<&'a str>,
     /// All slots, so that the scripts forget a slot that is not here.
     pub(crate) slots: Vec<WireSlotId<'a>>,
     pub(crate) changed: Vec<WireSaveSlot<'a>>,

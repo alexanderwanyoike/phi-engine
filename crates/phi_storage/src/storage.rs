@@ -17,6 +17,7 @@ use crate::page_reason;
 use crate::page_store::PageStore;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
+use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
@@ -91,6 +92,12 @@ impl Storage {
     /// The slots that have data, in the order of their names.
     pub fn slots(&self) -> impl Iterator<Item = (&SlotId, &SaveSlot)> {
         self.slots.iter()
+    }
+
+    /// The saves that have a folder, also with no slot. A new name must not differ from one of
+    /// them only in case.
+    pub fn files(&self) -> impl Iterator<Item = &SaveName> {
+        self.folders.saves.keys()
     }
 
     /// Goes up with each change of a slot, also when a slot goes away. It is never 0.
