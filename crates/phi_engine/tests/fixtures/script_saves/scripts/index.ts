@@ -4,6 +4,7 @@ import { FailedStep } from './FailedStep';
 import { ReadSave } from './ReadSave';
 import { SameStep } from './SameStep';
 import { SaveLevel } from './SaveLevel';
+import { SaveMessages } from './SaveMessages';
 import { SaveSlots } from './SaveSlots';
 import { WatchState } from './WatchState';
 
@@ -13,6 +14,7 @@ registerComponents({
   ReadSave,
   SameStep,
   SaveLevel,
+  SaveMessages,
   SaveSlots,
   WatchState,
 });

@@ -289,3 +289,115 @@ fn a_script_gets_the_reason_why_phi_could_not_look_for_its_saves() {
     );
     assert_eq!(script_error(&app), None);
 }
+
+#[test]
+fn bad_names_and_versions_give_an_error_at_the_call() {
+    let app = start("SaveMessages");
+
+    assert_eq!(
+        report(&app, "names"),
+        json!([
+            "Error: SaveFile.define needs a name with letters, digits, - and _, such as \
+             'progress'. It got 'my save'.",
+            "Error: SaveFile.define cannot use the name 'nul', because it is the name of a device \
+             on Windows. Use a different name, such as 'progress'.",
+            "Error: SaveFile.define needs a name with at most 64 characters. It got 65 \
+             characters.",
+            "Error: The save name 'Progress' differs from 'progress' only in upper and lower \
+             case. Use 'progress' or a different name.",
+            "Error: SaveFile.define got the name 'any' two times with different options. Define \
+             it in one module, and import it from there.",
+            "Error: SaveFile.define got the name 'any' two times with different options. Define \
+             it in one module, and import it from there.",
+            "no error",
+            "Error: SaveFile.slot needs a name with letters, digits, - and _, such as 'pip'. It \
+             got 'pip/2'.",
+        ])
+    );
+    assert_eq!(
+        report(&app, "versions"),
+        json!([
+            "RangeError: SaveFile 'one' needs a version of 1 or more. It got 0.",
+            "RangeError: SaveFile 'one' needs a whole number as its version, such as 1. It got \
+             1.5.",
+            "RangeError: SaveFile 'one' needs a whole number as its version, such as 1. It got \
+             4294967296.",
+            "Error: SaveFile 'one' cannot have the default level. NaN is not JSON.",
+        ])
+    );
+    assert_eq!(
+        report(&app, "case"),
+        json!({
+            "slotName": "main",
+            "error": "Error: The save name 'Pip' differs from 'pip' only in upper and lower \
+                      case. Use 'pip' or a different name.",
+        })
+    );
+}
+
+#[test]
+fn a_value_that_json_cannot_keep_gives_an_error_at_the_save() {
+    let app = start("SaveMessages");
+
+    let plain = "a save keeps only plain objects and arrays, such as { x: 1, y: 2 }.";
+    let expected = [
+        "level. NaN is not JSON.",
+        "times[1]. Infinity is not JSON.",
+        "name. undefined is not JSON. Use null, or leave the field out.",
+        "[\"best time\"]. undefined is not JSON. Use null, or leave the field out.",
+        "jump. A function is not JSON.",
+        "id. A symbol is not JSON.",
+        "coins. 10n is not JSON. Use a number or a text.",
+        "self. It contains itself, and JSON cannot keep that.",
+        &format!("when. It is a Date object, and {plain}"),
+        &format!("items. It is a Map object, and {plain}"),
+        "[1]. undefined is not JSON. Use null, or leave the field out.",
+    ];
+    let start = "SaveFile 'any' slot 'main' cannot save";
+    let mut errors: Vec<_> = expected
+        .iter()
+        .map(|end| format!("Error: {start} {end}"))
+        .collect();
+    let object = "It needs an object, such as { level: 1 }.";
+    errors.extend(["5", "null"].map(|value| format!("TypeError: {start} {value}. {object}")));
+    assert_eq!(report(&app, "values"), json!(errors));
+}
+
+#[test]
+fn half_of_a_character_gives_an_error_at_the_save() {
+    let app = start("SaveMessages");
+
+    let start = "Error: SaveFile 'any' slot 'main' cannot save";
+    let cut = "Cut it with `Array.from(name).slice(0, 8).join('')`.";
+    assert_eq!(
+        report(&app, "halves"),
+        json!([
+            format!("{start} name. It ends in the middle of a character. {cut}"),
+            format!("{start} name. It has half of a character. {cut}"),
+            format!("{start} the key scores[\"\\ud83d\"]. It has half of a character. {cut}"),
+            "no error",
+        ])
+    );
+}
+
+#[test]
+fn data_that_is_too_deep_or_too_large_gives_an_error_at_the_save() {
+    let app = start("SaveMessages");
+
+    let sizes = report(&app, "sizes");
+    let start = "RangeError: SaveFile 'any' slot 'main' cannot save";
+    assert_eq!(sizes[0], json!("no error"));
+    let path = vec!["a"; 100].join(".");
+    let deep = format!("{start} {path}. The data has more than 100 levels.");
+    assert_eq!(sizes[1], json!(deep));
+    assert_eq!(sizes[2], json!("no error"));
+    let limit = "A slot has at most 1048576 bytes.";
+    assert_eq!(
+        sizes[3],
+        json!(format!("{start} 1048577 bytes of JSON. {limit}"))
+    );
+    assert_eq!(
+        sizes[4],
+        json!(format!("{start} 1200011 bytes of JSON. {limit}"))
+    );
+}
