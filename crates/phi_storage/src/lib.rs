@@ -3,18 +3,23 @@
 
 mod back_end;
 #[cfg(any(target_arch = "wasm32", test))]
+mod blocked_saves;
+#[cfg(any(target_arch = "wasm32", test))]
 mod browser_saves;
 mod device_name;
 mod envelope;
 #[cfg(test)]
 mod fake_page;
+mod file_saves;
 mod folder_sync;
 mod game_folder;
 #[cfg(any(target_arch = "wasm32", test))]
 mod key_store;
 mod loaded_save;
 mod locked_file_retry;
+mod memory_saves;
 mod old_save;
+mod opened_saves;
 #[cfg(target_arch = "wasm32")]
 mod page_store;
 mod safe_write;

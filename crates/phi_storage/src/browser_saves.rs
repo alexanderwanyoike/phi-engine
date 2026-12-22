@@ -1,15 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 
+use crate::back_end::BackEnd;
+use crate::blocked_saves::BlockedSaves;
 use crate::key_store::KeyStore;
 use crate::loaded_save::LoadedSave;
+use crate::opened_saves::OpenedSaves;
+use crate::save_folders::SaveFolders;
 use crate::save_keys::SaveKeys;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::stored_copy::StoredCopy;
+use crate::write_end::WriteEnd;
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
+use crate::write_state::WriteState;
 
 /// The saves of one game in the storage of a page. A page replaces a value at once, and
 /// completely or not at all. So a save needs no backup and no writer thread.
@@ -23,23 +29,32 @@ pub(crate) struct BrowserSaves {
 }
 
 impl BrowserSaves {
-    /// The saves, with the slots that they have at the start of the game.
-    pub(crate) fn open(
-        store: Box<dyn KeyStore>,
-        game: &str,
-    ) -> Result<(Self, BTreeMap<SlotId, SaveSlot>), ErrorKind> {
+    pub(crate) fn open(store: Box<dyn KeyStore>, game: &str) -> OpenedSaves {
         let keys = SaveKeys::new(game);
-        let known = store.keys()?;
-        let known = known.iter().filter_map(|key| keys.slot(key)).collect();
+        let all_keys = match store.keys() {
+            Ok(all_keys) => all_keys,
+            Err(reason) => {
+                tracing::warn!(%reason, "The browser blocks the storage of this page");
+                return OpenedSaves::empty(BlockedSaves { reason });
+            }
+        };
+        let known = all_keys.iter().filter_map(|key| keys.slot(key)).collect();
         let saves = Self { store, keys, known };
         let slots = saves.known.iter();
-        let slots = slots.map(|id| (id.clone(), saves.read_slot(id))).collect();
-        Ok((saves, slots))
+        let slots: BTreeMap<_, _> = slots.map(|id| (id.clone(), saves.read_slot(id))).collect();
+        let mut folders = SaveFolders::default();
+        let names = slots.keys().map(|id| (id.file.clone(), None));
+        folders.saves.extend(names);
+        OpenedSaves {
+            back_end: Box::new(saves),
+            slots,
+            folders,
+        }
     }
 
     /// Replaces the save of a slot. It reads the value again, because a different tab can write
     /// it while this game runs.
-    pub(crate) fn write(&mut self, job: &WriteJob) -> Result<(), WriteError> {
+    fn replace(&mut self, job: &WriteJob) -> Result<(), WriteError> {
         let id = &job.id;
         let key = self.keys.save(id);
         let old_text = self.store.get(&key);
@@ -62,21 +77,6 @@ impl BrowserSaves {
             });
         }
         self.known.insert(id.clone());
-        Ok(())
-    }
-
-    pub(crate) fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
-        let is_empty = || matches!(self.read_slot(id).load(), LoadedSave::New);
-        if !self.known.contains(id) && !is_empty() {
-            return Err(StorageError::Unknown(id.clone()));
-        }
-        self.store
-            .remove(&self.keys.save(id))
-            .map_err(|reason| StorageError::Delete {
-                id: id.clone(),
-                reason,
-            })?;
-        self.known.remove(id);
         Ok(())
     }
 
@@ -106,6 +106,30 @@ impl BrowserSaves {
             }
             number += 1;
         }
+    }
+}
+
+impl BackEnd for BrowserSaves {
+    fn write(&mut self, job: WriteJob) -> WriteState {
+        match self.replace(&job) {
+            Ok(()) => WriteState::Saved,
+            Err(error) => WriteEnd::failed(job.id, error, None).state,
+        }
+    }
+
+    fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
+        let is_empty = || matches!(self.read_slot(id).load(), LoadedSave::New);
+        if !self.known.contains(id) && !is_empty() {
+            return Err(StorageError::Unknown(id.clone()));
+        }
+        self.store
+            .remove(&self.keys.save(id))
+            .map_err(|reason| StorageError::Delete {
+                id: id.clone(),
+                reason,
+            })?;
+        self.known.remove(id);
+        Ok(())
     }
 }
 

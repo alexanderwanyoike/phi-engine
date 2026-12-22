@@ -2,10 +2,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::back_end::BackEnd;
+#[cfg(target_arch = "wasm32")]
+use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
-#[cfg(test)]
-use crate::key_store::KeyStore;
+use crate::file_saves::FileSaves;
 use crate::loaded_save::LoadedSave;
+use crate::memory_saves::MemorySaves;
+use crate::opened_saves::OpenedSaves;
+#[cfg(target_arch = "wasm32")]
+use crate::page_store::PageStore;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
@@ -23,7 +28,7 @@ use crate::write_state::WriteState;
 /// all writes. A store that goes away with no `finish` can lose the saves that wait.
 #[derive(Debug)]
 pub struct Storage {
-    back_end: BackEnd,
+    back_end: Box<dyn BackEnd>,
     slots: BTreeMap<SlotId, SaveSlot>,
     folders: SaveFolders,
     /// The saves that the game could not use and that a main file can have. A slot can have more
@@ -34,18 +39,20 @@ pub struct Storage {
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        Self::with_back_end(BackEnd::open(target, game))
+        Self::with_saves(match target {
+            StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
+            StorageTarget::Folders { data } => FileSaves::open(&data, game),
+            #[cfg(target_arch = "wasm32")]
+            StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
+        })
     }
 
-    /// The saves of the game in the storage of a page.
-    #[cfg(test)]
-    pub(crate) fn open_browser(store: Box<dyn KeyStore>, game: &str) -> Self {
-        Self::with_back_end(BackEnd::open_browser(store, game))
-    }
-
-    fn with_back_end(
-        (back_end, slots, folders): (BackEnd, BTreeMap<SlotId, SaveSlot>, SaveFolders),
-    ) -> Self {
+    pub(crate) fn with_saves(saves: OpenedSaves) -> Self {
+        let OpenedSaves {
+            back_end,
+            slots,
+            folders,
+        } = saves;
         for (id, slot) in &slots {
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));

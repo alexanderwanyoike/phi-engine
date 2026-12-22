@@ -5,6 +5,7 @@ use std::num::NonZeroU32;
 
 use serde_json::value::RawValue;
 
+use crate::browser_saves::BrowserSaves;
 use crate::fake_page::FakePage;
 use crate::loaded_save::LoadedSave;
 use crate::save_data::SaveData;
@@ -35,7 +36,7 @@ fn save_data(version: u32, json: &str) -> SaveData {
 }
 
 fn open(page: &FakePage, game: &str) -> Storage {
-    Storage::open_browser(Box::new(page.clone()), game)
+    Storage::with_saves(BrowserSaves::open(Box::new(page.clone()), game))
 }
 
 /// The state of the main slot after this save.
