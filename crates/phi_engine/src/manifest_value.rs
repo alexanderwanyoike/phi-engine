@@ -9,14 +9,14 @@ use crate::manifest_error::ManifestError;
 use crate::manifest_field_error::ManifestFieldError;
 use crate::manifest_key::ManifestKey;
 use crate::manifest_map::ManifestMap;
-use crate::manifest_node::Node;
+use crate::manifest_node::ManifestNode;
 
 /// Reads the text of `phi.toml`.
 pub(crate) fn read_manifest<T: DeserializeOwned>(text: &str) -> Result<T, ManifestError> {
     let document = ImDocument::parse(text)
         .map_err(|error| ManifestError::new(text, error.span(), String::new(), error.message()))?;
     let root = ManifestValue {
-        node: Node::Table(document.as_table()),
+        node: ManifestNode::Table(document.as_table()),
         fallback: None,
     };
     serde_path_to_error::deserialize(root)
@@ -29,14 +29,14 @@ pub(crate) fn read_manifest<T: DeserializeOwned>(text: &str) -> Result<T, Manife
 /// nearest name to it. This deserializer lets `ManifestFieldError` make the message, as
 /// `EffectValue` of `phi_scene` does for effect files.
 pub(crate) struct ManifestValue<'de> {
-    node: Node<'de>,
+    node: ManifestNode<'de>,
     /// The place of the key, for a table that has no text of its own, such as `input` in
     /// `[input.actions]`.
     fallback: Option<Range<usize>>,
 }
 
 impl<'de> ManifestValue<'de> {
-    fn of(node: Node<'de>) -> Self {
+    fn of(node: ManifestNode<'de>) -> Self {
         Self {
             node,
             fallback: None,
@@ -45,7 +45,7 @@ impl<'de> ManifestValue<'de> {
 
     fn entry((key, item): (&'de Key, &'de Item)) -> (ManifestKey<'de>, Self) {
         let value = Self {
-            node: Node::Item(item),
+            node: ManifestNode::Item(item),
             fallback: key.span(),
         };
         (ManifestKey(key), value)
@@ -53,30 +53,36 @@ impl<'de> ManifestValue<'de> {
 
     pub(crate) fn span(&self) -> Option<Range<usize>> {
         let own = match self.node {
-            Node::Item(item) => item.span(),
-            Node::Value(value) => value.span(),
-            Node::Table(table) => table.span(),
+            ManifestNode::Item(item) => item.span(),
+            ManifestNode::Value(value) => value.span(),
+            ManifestNode::Table(table) => table.span(),
         };
         own.or_else(|| self.fallback.clone())
             .or_else(|| match self.node {
-                Node::Item(Item::Table(table)) | Node::Table(table) => first_span(table),
+                ManifestNode::Item(Item::Table(table)) | ManifestNode::Table(table) => {
+                    first_span(table)
+                }
                 _ => None,
             })
     }
 
     fn visit<V: Visitor<'de>>(&self, visitor: V) -> Result<V::Value, ManifestFieldError> {
         match self.node {
-            Node::Item(Item::None) => visitor.visit_unit(),
-            Node::Item(Item::Value(value)) | Node::Value(value) => visit_value(value, visitor),
-            Node::Item(Item::Table(table)) | Node::Table(table) => {
+            ManifestNode::Item(Item::None) => visitor.visit_unit(),
+            ManifestNode::Item(Item::Value(value)) | ManifestNode::Value(value) => {
+                visit_value(value, visitor)
+            }
+            ManifestNode::Item(Item::Table(table)) | ManifestNode::Table(table) => {
                 let entries = table
                     .iter()
                     .filter_map(|(name, _)| table.get_key_value(name))
                     .map(Self::entry);
                 visitor.visit_map(ManifestMap::new(entries))
             }
-            Node::Item(Item::ArrayOfTables(tables)) => {
-                let tables = tables.iter().map(|table| Self::of(Node::Table(table)));
+            ManifestNode::Item(Item::ArrayOfTables(tables)) => {
+                let tables = tables
+                    .iter()
+                    .map(|table| Self::of(ManifestNode::Table(table)));
                 visit_seq(SeqDeserializer::new(tables), visitor)
             }
         }
@@ -108,7 +114,7 @@ fn visit_value<'de, V: Visitor<'de>>(
         Value::Array(items) => {
             let items = items
                 .iter()
-                .map(|item| ManifestValue::of(Node::Value(item)));
+                .map(|item| ManifestValue::of(ManifestNode::Value(item)));
             visit_seq(SeqDeserializer::new(items), visitor)
         }
         Value::InlineTable(table) => {
@@ -144,7 +150,7 @@ impl<'de> de::Deserializer<'de> for ManifestValue<'de> {
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
         match self.node {
-            Node::Item(Item::None) => visitor.visit_none(),
+            ManifestNode::Item(Item::None) => visitor.visit_none(),
             _ => visitor.visit_some(self),
         }
     }
@@ -164,9 +170,8 @@ impl<'de> de::Deserializer<'de> for ManifestValue<'de> {
         visitor: V,
     ) -> Result<V::Value, Self::Error> {
         let text = match self.node {
-            Node::Item(Item::Value(Value::String(text))) | Node::Value(Value::String(text)) => {
-                text.value()
-            }
+            ManifestNode::Item(Item::Value(Value::String(text)))
+            | ManifestNode::Value(Value::String(text)) => text.value(),
             _ => return self.deserialize_any(visitor),
         };
         visitor
