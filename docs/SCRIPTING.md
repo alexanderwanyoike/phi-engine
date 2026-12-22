@@ -1409,7 +1409,7 @@ A save of version 1 goes through step 2 and then through step 3. A save of versi
 
 If a step throws an error, or gives a value that JSON cannot keep, the game does not stop. Phi uses the backup of the save, which is the save before the last one. The backup also goes through its steps. If there is no good backup, `load()` gives the defaults and the state is `recovered`. The log has the name of the save and the reason.
 
-A save that a step refused is not lost. Its file stays as it is until the next save of the slot, so a corrected game loads it at its next start. The next save keeps a copy of each refused save, also of the backup, with a name with `.bad`, such as `main.bad.json`. A page keeps no backup, so there the state is `recovered` at once.
+A save that a step refused is not lost. Its file stays as it is until the next save of the slot, so a corrected game loads it at its next start. A reload of the scripts is not a new start, so stop the game and start it again after you correct a step. The next save keeps a copy of each refused save, also of the backup, with a name with `.bad`, such as `main.bad.json`. A page keeps no backup, so there the state is `recovered` at once.
 
 ### Rules for the data
 
