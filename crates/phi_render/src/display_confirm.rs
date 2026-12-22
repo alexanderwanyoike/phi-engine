@@ -5,14 +5,20 @@ use std::time::Duration;
 pub enum Confirm {
     /// The old values come back if nobody confirms the change in this time.
     Within { seconds: f32 },
+    /// The change is a kept value at once. Only a tool uses this, because a player must see a
+    /// prompt.
+    NotNeeded,
 }
 
 impl Confirm {
     pub const DEFAULT_SECONDS: f32 = 15.0;
 
-    pub(crate) fn wait(self) -> Duration {
-        let Self::Within { seconds } = self;
-        Duration::from_secs_f32(seconds)
+    /// The time of the wait, or `None` for no wait.
+    pub(crate) fn wait(self) -> Option<Duration> {
+        match self {
+            Self::NotNeeded => None,
+            Self::Within { seconds } => Some(Duration::from_secs_f32(seconds)),
+        }
     }
 }
 

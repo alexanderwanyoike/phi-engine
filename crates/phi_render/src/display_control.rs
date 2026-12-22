@@ -8,7 +8,8 @@ use crate::display_monitor::DisplayMonitor;
 use crate::display_patch::DisplayPatch;
 use crate::display_settings::DisplaySettings;
 use crate::display_values::DisplayValues;
-use crate::headless_display::{headless_modes, headless_monitors};
+use crate::headless_display::HeadlessDisplay;
+use crate::window_mode::WindowMode;
 
 /// The display of the game: the live values, the kept values and the change that waits.
 ///
@@ -16,6 +17,7 @@ use crate::headless_display::{headless_modes, headless_monitors};
 /// one. docs/RENDERING.md (Confirm or revert) gives the rules.
 #[derive(Debug, Clone)]
 pub struct DisplayControl {
+    headless: HeadlessDisplay,
     monitors: Vec<DisplayMonitor>,
     modes: Vec<DisplayMode>,
     current: DisplayValues,
@@ -27,6 +29,12 @@ pub struct DisplayControl {
     result: DisplayChange,
 }
 
+impl Default for DisplayControl {
+    fn default() -> Self {
+        Self::new(DisplaySettings::default())
+    }
+}
+
 impl DisplayControl {
     /// The display of a game that starts with these settings.
     pub fn new(settings: DisplaySettings) -> Self {
@@ -35,8 +43,9 @@ impl DisplayControl {
             ..DisplayValues::default()
         };
         Self {
-            monitors: headless_monitors(),
-            modes: headless_modes(),
+            headless: HeadlessDisplay::default(),
+            monitors: HeadlessDisplay::monitors(),
+            modes: HeadlessDisplay::modes(),
             current: values.clone(),
             kept: values,
             time_left: None,
@@ -72,13 +81,43 @@ impl DisplayControl {
 
     /// Changes the values of the patch. An error changes no value.
     pub fn apply(&mut self, patch: &DisplayPatch, confirm: Confirm) -> Result<(), DisplayError> {
+        let wait = confirm.wait();
         self.check(patch)?;
+        self.current.apply_frame_values(patch);
+        self.kept.apply_frame_values(patch);
+
         let next = self.current.with_window_values(patch);
-        if next != self.current {
-            self.current = next;
-            self.time_left = Some(confirm.wait());
+        let applies_again = self.time_left.is_some() && patch.has_window_values();
+        if next == self.current && !applies_again {
+            return Ok(());
+        }
+        if self.is_refused(&next) {
+            self.go_back(RevertReason::Refused);
+            return Ok(());
+        }
+        self.current = next;
+        self.time_left = wait;
+        if wait.is_none() {
+            self.keep();
         }
         Ok(())
+    }
+
+    /// Keeps the change that waits.
+    pub fn confirm(&mut self) {
+        if self.time_left.is_some() {
+            self.keep();
+        }
+    }
+
+    /// Puts the kept values back, if a change waits.
+    pub fn revert(&mut self) {
+        self.end_wait(RevertReason::Player);
+    }
+
+    /// Puts the kept values back, if a change waits when the window closes.
+    pub fn window_lost(&mut self) {
+        self.end_wait(RevertReason::WindowLost);
     }
 
     /// Advances the timer of a change that waits.
@@ -91,6 +130,30 @@ impl DisplayControl {
             self.go_back(RevertReason::Timeout);
         } else {
             self.time_left = Some(left);
+        }
+    }
+
+    /// Makes the headless display refuse a mode, as a driver can.
+    pub fn refuse_mode(&mut self, mode: DisplayMode) {
+        self.headless.refuse(mode);
+    }
+
+    fn is_refused(&self, values: &DisplayValues) -> bool {
+        values.settings.window_mode == WindowMode::Fullscreen
+            && values
+                .fullscreen_mode
+                .is_some_and(|mode| self.headless.refuses(mode))
+    }
+
+    fn keep(&mut self) {
+        self.kept.clone_from(&self.current);
+        self.time_left = None;
+        self.result = DisplayChange::Kept;
+    }
+
+    fn end_wait(&mut self, reason: RevertReason) {
+        if self.time_left.is_some() {
+            self.go_back(reason);
         }
     }
 

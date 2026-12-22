@@ -7,6 +7,7 @@ pub enum DisplayChange {
     Waiting {
         seconds_left: f32,
     },
+    Kept,
     Reverted {
         reason: RevertReason,
     },
@@ -15,6 +16,12 @@ pub enum DisplayChange {
 /// Why the old display values came back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevertReason {
+    /// The player or a tool asked for the old values.
+    Player,
     /// Nobody confirmed the change in time.
     Timeout,
+    /// The system refused the mode.
+    Refused,
+    /// The window closed during the wait.
+    WindowLost,
 }
