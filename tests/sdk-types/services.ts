@@ -3,6 +3,7 @@ import { Game, Time } from 'phi-engine/game';
 import { Input } from 'phi-engine/input';
 import type { Vector2 } from 'phi-engine/math';
 import { Camera, PostProcess } from 'phi-engine/render';
+import { SaveFile } from 'phi-engine/save';
 import { Scene } from 'phi-engine/scene';
 import { Settings } from 'phi-engine/ui';
 
@@ -22,6 +23,10 @@ export type InputSync = (typeof Input)['sync'];
 export type CameraAttach = (typeof Camera)['attach'];
 // @ts-expect-error The runtime alone attaches the post-process service.
 export type PostProcessAttach = (typeof PostProcess)['attach'];
+// @ts-expect-error The runtime alone attaches the save service.
+export type SaveFileAttach = (typeof SaveFile)['attach'];
+// @ts-expect-error The runtime alone syncs the save service.
+export type SaveFileSync = (typeof SaveFile)['sync'];
 // @ts-expect-error The runtime alone attaches the scene service.
 export type SceneAttach = (typeof Scene)['attach'];
 // @ts-expect-error The runtime alone attaches the settings service.
