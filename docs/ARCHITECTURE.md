@@ -473,11 +473,11 @@ A web build keeps each slot as one value of `localStorage`, with the same text a
 
 `localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A save in the `pagehide` event of a page is still there at the next start.
 
-The rules are those of the files. Before each write, the store reads the value again. It writes nothing over a value that is newer, that it cannot read, or that it did not read at the start of the game. It copies a damaged value to the first free `.bad` key and then replaces it.
+The rules are those of the files. Before each write, the store reads the value again. It writes nothing over a value that is newer, that it cannot read, or that it did not read at the start of the game. It copies a damaged value to the first free `.bad` key and then replaces it. After a failed write, the key still has the save from before it. If the game then marks the new data as damaged, the next save also copies that old save to a `.bad` key, because a page has no backup. A `.bad` copy of a value from a different program is not always exact, because the bridge to Rust changes half of an emoji to U+FFFD.
 
 * **Two tabs of one game** each read the saves at their start, and the last save wins. If one tab makes a new slot, the other tab does not know it. A save there then gives `Failed`, and the save of the first tab stays.
 * **A full storage** gives `Failed`, and the old value stays. If a damaged value has no space for its copy, it stays in its key. Each later save tries the copy again first. A browser gives one origin about 5 MiB for all of its games.
-* **A storage that the browser blocks**, such as in an iframe with no access to it, does not stop the game. `load` gives `Failed` with the reason and not `New`, because the player can have a save there. A save gives `Failed` and stays in memory, so the game can load it until the page closes. A `delete` is an error.
+* **A storage that the browser blocks**, such as in an iframe with no access to it, does not stop the game. `load` gives `Failed` with the reason and not `New`, because the player can have a save there. A save gives `Failed` and stays in memory, so the game can load it until the page closes. A `delete` is an error. If the browser starts to block the storage while the game runs, a save and a delete give the same reason.
 * **A private window** keeps the saves until the player closes it. A page cannot find this out.
 * **A loss of power** just after a save can lose it, because the browser writes to the disk later. The page cannot start a sync.
 
