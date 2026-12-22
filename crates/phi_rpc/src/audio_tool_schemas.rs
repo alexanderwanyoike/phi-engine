@@ -16,7 +16,7 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
                 "type": "object",
                 "required": ["path"],
                 "properties": {
-                    "path": sound_file_schema(),
+                    "path": { "type": "string" },
                     "bus": { "type": "string" },
                     "volume": { "type": "number" },
                     "loop": { "type": "boolean" },
@@ -90,8 +90,4 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
             }
         }),
     ]
-}
-
-fn sound_file_schema() -> Value {
-    json!({ "type": "string", "pattern": "^assets/[^#]+\\.([wW][aA][vV]|[oO][gG][gG])$" })
 }
