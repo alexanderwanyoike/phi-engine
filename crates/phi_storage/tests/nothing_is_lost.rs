@@ -1,0 +1,111 @@
+//! A crash or a damaged file cannot lose a save. Each test has a temporary folder of its own,
+//! so no test reads or changes the real saves of the user.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use phi_storage::{LoadedSave, SlotId, Storage};
+
+mod support;
+use support::{main_file, open, slot, GAME};
+
+fn main_slot() -> SlotId {
+    slot("progress", "main")
+}
+
+/// The file `name` next to `main.json`.
+fn beside(folder: &Path, name: &str) -> PathBuf {
+    main_file(folder).with_file_name(name)
+}
+
+/// A user folder with these files in the folder of the save `progress`.
+fn folder_with(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    fs::create_dir_all(main_file(folder.path()).parent().unwrap()).unwrap();
+    for (name, text) in files {
+        fs::write(beside(folder.path(), name), text).unwrap();
+    }
+    folder
+}
+
+fn save_text(version: u32, json: &str) -> String {
+    format!(r#"{{ "phi_save": 1, "version": {version}, "data": {json} }}"#)
+}
+
+/// What the game gets from the slot `progress/main`, as a short text.
+fn loaded(storage: &Storage) -> String {
+    let main = main_slot();
+    let Some((_, slot)) = storage.slots().find(|(id, _)| **id == main) else {
+        return "no slot".to_owned();
+    };
+    match slot.load() {
+        LoadedSave::New => "new".to_owned(),
+        LoadedSave::Good(save) => format!("{} {}", save.version, save.data),
+        LoadedSave::Recovered => "recovered".to_owned(),
+        LoadedSave::Newer => "newer".to_owned(),
+        LoadedSave::Failed { reason } => format!("failed: {reason}"),
+    }
+}
+
+const DAMAGED: &str = r#"{ "phi_save": 1, "versi"#;
+const NEWER: &str = r#"{ "phi_save": 2 }"#;
+
+#[test]
+fn a_damaged_save_loads_its_backup() {
+    let folder = folder_with(&[
+        ("main.json", DAMAGED),
+        ("main.bak.json", &save_text(2, "[1]")),
+    ]);
+
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [1]");
+}
+
+#[test]
+fn a_slot_loads_the_newest_copy_that_the_game_can_use() {
+    let [new, old] = ["[2]", "[1]"].map(|json| save_text(2, json));
+    for (files, expected) in [
+        (
+            vec![("main.json", &*new), ("main.bak.json", &*old)],
+            "2 [2]",
+        ),
+        (vec![("main.bak.json", &old)], "2 [1]"),
+        (vec![("main.json", DAMAGED)], "recovered"),
+        (
+            vec![("main.json", DAMAGED), ("main.bak.json", DAMAGED)],
+            "recovered",
+        ),
+        (vec![("main.bak.json", DAMAGED)], "recovered"),
+        (vec![("main.json", NEWER), ("main.bak.json", &old)], "newer"),
+        (
+            vec![("main.json", DAMAGED), ("main.bak.json", NEWER)],
+            "newer",
+        ),
+        (vec![("main.bak.json", NEWER)], "newer"),
+        (vec![("main.json", &new), ("main.bak.json", NEWER)], "2 [2]"),
+        // A temporary file, a damaged copy and a different file are not a slot.
+        (
+            vec![(".tmpAbC123", &new), ("main.bad.json", &new), ("a.txt", "")],
+            "no slot",
+        ),
+    ] {
+        let folder = folder_with(&files);
+        assert_eq!(loaded(&open(folder.path(), GAME)), expected, "{files:?}");
+    }
+}
+
+#[test]
+fn a_copy_that_phi_cannot_read_stops_the_load() {
+    let save = save_text(2, "[1]");
+    for (locked, files) in [
+        ("main.json", vec![("main.bak.json", &*save)]),
+        ("main.bak.json", vec![("main.json", DAMAGED)]),
+        ("main.bak.json", vec![]),
+    ] {
+        let folder = folder_with(&files);
+        // The read of a folder fails on each system, also for a user with all permissions.
+        fs::create_dir(beside(folder.path(), locked)).unwrap();
+
+        let state = loaded(&open(folder.path(), GAME));
+        assert!(state.starts_with("failed: "), "{locked}: {state}");
+    }
+}
