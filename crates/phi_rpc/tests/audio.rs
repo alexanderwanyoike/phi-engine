@@ -373,3 +373,11 @@ fn audio_set_sound_volume_keeps_the_stop_fade_of_a_stopping_sound() {
     let after = &audio.call("audio.state", json!({}))["sounds"][0];
     assert!(after["volume"].as_f64().unwrap() < before, "{after}");
 }
+
+#[test]
+fn a_stop_with_a_fade_ends_a_sound_that_did_not_start_at_once() {
+    let mut audio = AudioRpc::new();
+    let id = audio.play(json!({ "path": JUMP, "loop": true }));
+    let state = audio.call("audio.stop", json!({ "id": id, "fade_seconds": 1.0 }));
+    assert_eq!(state["sounds"], json!([]));
+}
