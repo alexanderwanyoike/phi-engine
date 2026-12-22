@@ -429,3 +429,20 @@ fn the_desktop_gets_its_mode_back_when_the_game_panics() {
     assert_eq!(system.last_shown(), Some(ShownWindow::Borderless));
     assert_eq!(system.size(), QHD.size());
 }
+
+/// A second panic during the first one would end the process with no message of the first one.
+#[test]
+fn a_panic_when_the_desktop_gets_its_mode_back_does_not_try_it_again() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.keep(to_mode(HD_ITEM));
+    let system = game.system.clone();
+    let shown = system.system().shown.len();
+    system.system().panics_once = true;
+
+    let result = catch_unwind(AssertUnwindSafe(move || {
+        game.apply(to_window_mode(WindowMode::Windowed));
+    }));
+
+    assert!(result.is_err());
+    assert_eq!(system.system().shown.len(), shown + 1);
+}
