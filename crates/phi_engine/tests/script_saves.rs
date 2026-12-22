@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use phi_core::{App, Name};
 use phi_engine::storage::{Storage, StorageTarget};
@@ -17,17 +18,9 @@ const GAME: &str = "Script saves";
 fn build(component: &str, props: &Value) -> App {
     let scripts =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/script_saves/scripts/index.ts");
-    let scene = json!({
-        "version": 22,
-        "entities": [{
-            "name": "Saves",
-            "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
-            "scripts": [{ "component": component, "props": props }],
-        }],
-    });
     LoadedProject::from_sources(
-        &format!("[project]\nname = '{GAME}'\nentry_scene = 'scenes/main.scn'\n"),
-        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        &manifest(),
+        BTreeMap::from([("scenes/main.scn".to_owned(), scene(component, props))]),
         BTreeMap::new(),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
@@ -35,6 +28,22 @@ fn build(component: &str, props: &Value) -> App {
     .unwrap()
     .build_app(true)
     .unwrap()
+}
+
+fn manifest() -> String {
+    format!("[project]\nname = '{GAME}'\nentry_scene = 'scenes/main.scn'\n")
+}
+
+fn scene(component: &str, props: &Value) -> String {
+    json!({
+        "version": 22,
+        "entities": [{
+            "name": "Saves",
+            "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
+            "scripts": [{ "component": component, "props": props }],
+        }],
+    })
+    .to_string()
 }
 
 /// A start of the game with its saves in the folder of a user, after one frame.
@@ -400,4 +409,68 @@ fn data_that_is_too_deep_or_too_large_gives_an_error_at_the_save() {
         sizes[4],
         json!(format!("{start} 1200011 bytes of JSON. {limit}"))
     );
+}
+
+/// A script that adds 1 to the level of its save when it starts. The text of its report makes
+/// the file different.
+fn add_level(label: &str) -> String {
+    let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sdk");
+    let sdk = sdk.canonicalize().unwrap();
+    let module = |name: &str| format!("{:?}", sdk.join(name).join("index.ts"));
+    format!(
+        "import {{ SaveFile }} from {save};
+import {{ Component, registerComponents }} from {scene};
+
+const file = SaveFile.define('progress', {{ version: 1, defaults: {{ level: 1 }} }});
+
+class AddLevel extends Component {{
+  onStart() {{
+    file.save({{ level: file.load().level + 1 }});
+    this.scene.spawn({{ name: `{label} ${{file.load().level}}` }});
+  }}
+}}
+
+registerComponents({{ AddLevel }});
+",
+        save = module("save"),
+        scene = module("scene"),
+    )
+}
+
+#[test]
+fn the_data_stays_when_the_scripts_load_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let entry = folder.path().join("scripts/index.ts");
+    for name in ["scenes", "scripts"] {
+        std::fs::create_dir(folder.path().join(name)).unwrap();
+    }
+    let toml = format!("{}scripts_entry = 'scripts/index.ts'\n", manifest());
+    std::fs::write(folder.path().join("phi.toml"), toml).unwrap();
+    let main = scene("AddLevel", &json!({}));
+    std::fs::write(folder.path().join("scenes/main.scn"), main).unwrap();
+    std::fs::write(&entry, add_level("first")).unwrap();
+    let project = LoadedProject::load(folder.path()).unwrap();
+    let mut app = project.build_app(true).unwrap();
+    app.tick(DT);
+    assert_eq!(script_error(&app), None);
+    assert_eq!(report(&app, "first"), json!(2));
+
+    std::fs::write(&entry, add_level("second")).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let loads = |app: &App| {
+        app.world
+            .get_resource::<ScriptRuntime>()
+            .unwrap()
+            .reload_count
+    };
+    let start = loads(&app);
+    while loads(&app) == start {
+        assert!(Instant::now() < deadline, "the scripts did not load again");
+        app.tick(DT);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    app.tick(DT);
+
+    assert_eq!(script_error(&app), None);
+    assert_eq!(report(&app, "second"), json!(3));
 }
