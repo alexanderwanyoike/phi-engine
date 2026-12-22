@@ -1178,7 +1178,7 @@ export class LevelMusic extends Component {
 
 | Member | Use |
 | --- | --- |
-| `volume` | The linear volume of the sound. A set starts at once. |
+| `volume` | The linear volume of the sound. A new value takes effect at once. |
 | `playing` | Read-only. True while the sound waits for its file, plays, or fades out after `stop()`. |
 | `bus` | Read-only. The bus of the sound, or `null`. |
 | `fadeTo(volume, { seconds })` | Fades the volume from its current value. |
@@ -1226,7 +1226,7 @@ invalid type: floating point `0.8`, expected a bus table such as { volume = 0.8 
 | `AudioBus` member | Use |
 | --- | --- |
 | `name` | Read-only. The bus name. |
-| `volume` | The linear volume of the bus. A set starts at once. |
+| `volume` | The linear volume of the bus. A new value takes effect at once. |
 | `muted` | A mute keeps the volume, so an unmute goes back to the same level. |
 | `fadeTo(volume, { seconds })` | Fades the volume of the bus from its current value. |
 | `stopAll({ fadeSeconds })` | Stops each sound on this bus, also the sounds of agents. |
