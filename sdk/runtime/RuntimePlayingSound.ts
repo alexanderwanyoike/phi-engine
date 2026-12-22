@@ -10,6 +10,9 @@ export class RuntimePlayingSound implements PlayingSound {
 
   #playing = true;
 
+  /** The stop fade has priority over a volume change. */
+  #stopping = false;
+
   constructor(
     private readonly id: number,
     readonly bus: PlayingSound['bus'],
@@ -52,10 +55,11 @@ export class RuntimePlayingSound implements PlayingSound {
     if (!this.#playing) return;
     this.commands.stopSound(this.id, fadeSeconds);
     if (fadeSeconds === 0) this.#playing = false;
+    else this.#stopping = true;
   }
 
   private setVolume(volume: number, seconds: number): void {
-    if (!this.#playing) return;
+    if (!this.#playing || this.#stopping) return;
     this.commands.setSoundVolume(this.id, volume, seconds);
     if (seconds === 0) this.#volume = volume;
   }
