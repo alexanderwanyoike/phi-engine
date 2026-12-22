@@ -354,6 +354,27 @@ fn a_window_that_moves_to_another_monitor_keeps_its_fullscreen_mode() {
     assert_eq!(control.current().fullscreen_mode, Some(mode));
 }
 
+#[test]
+fn the_monitor_that_the_window_is_on_changes_nothing() {
+    let mut control = DisplayControl::default();
+    let mode = control.modes()[2];
+    let primary = control
+        .monitors()
+        .iter()
+        .find(|monitor| monitor.primary)
+        .map(|monitor| monitor.id.clone())
+        .expect("a primary monitor");
+    apply(&mut control, to_mode(mode));
+    let before = control.current().clone();
+
+    control
+        .apply(&to_monitor(&primary), Confirm::default())
+        .unwrap();
+
+    assert_eq!(control.current(), &before);
+    assert_eq!(control.kept(), &before);
+}
+
 /// Applies a patch that must fail, and gives its error text. An error changes no value.
 fn refusal(mut control: DisplayControl, patch: DisplayPatch) -> String {
     let before = control.clone();
