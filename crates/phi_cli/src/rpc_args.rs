@@ -278,4 +278,6 @@ fn export_prefab_request(
 }
 
 #[cfg(test)]
+mod display_tests;
+#[cfg(test)]
 mod tests;
