@@ -681,4 +681,20 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn the_mixer_gives_the_target_and_the_seconds_left_of_a_bus_fade() {
+        let mut mixer = AudioMixer::new(&settings());
+        let music = music().unwrap();
+        let effects = BusName::new("effects").unwrap();
+        mixer.set_bus_volume(&music, volume(1.0), seconds(1.0));
+        step(&mut mixer, 15);
+        let fade = mixer.bus_fade(&music).expect("the music bus fades");
+        assert_eq!(fade.to, 1.0);
+        assert!((fade.seconds_left - 0.75).abs() < 1e-4, "{fade:?}");
+        assert_eq!(mixer.bus_fade(&effects), None);
+        assert_eq!(mixer.bus_fade(&BusName::new("voice").unwrap()), None);
+        step(&mut mixer, 45);
+        assert_eq!(mixer.bus_fade(&music), None);
+    }
 }
