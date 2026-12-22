@@ -82,6 +82,16 @@ impl SaveFolder {
     pub(crate) fn backup_file(&self, id: &SlotId) -> PathBuf {
         self.of_slot(id).join(format!("{}.bak.json", id.slot))
     }
+
+    /// The names for the damaged copies are `main.bad.json`, `main.bad-2.json` and so on.
+    pub(crate) fn bad_file(&self, id: &SlotId, number: u32) -> PathBuf {
+        let suffix = match number {
+            1 => String::new(),
+            _ => format!("-{number}"),
+        };
+        self.of_slot(id)
+            .join(format!("{}.bad{suffix}.json", id.slot))
+    }
 }
 
 /// The slot of the name of a save file or of its backup. A slot name has no dot, so a damaged

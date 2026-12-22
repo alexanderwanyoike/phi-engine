@@ -34,8 +34,6 @@ pub enum StorageError {
         version: NonZeroU32,
         stored: NonZeroU32,
     },
-    #[error("cannot save {0}: the file there is damaged. Delete the slot first")]
-    Damaged(SlotId),
     #[error("cannot save {0}: a newer version of Phi wrote the file there. Delete the slot first")]
     NewerEnvelope(SlotId),
     #[error("cannot save {id}: Phi cannot read the file there ({reason}). Delete the slot first")]

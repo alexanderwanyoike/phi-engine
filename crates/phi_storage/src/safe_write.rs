@@ -1,10 +1,9 @@
 //! The steps of a safe write. docs/ARCHITECTURE.md (A safe write) gives their order. Each step
 //! is a function, so that a test can end the process between two steps.
 
-#[cfg(unix)]
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tempfile::{NamedTempFile, TempPath};
 
@@ -32,13 +31,43 @@ fn write_new_file(slot_folder: &Path, text: &str) -> io::Result<TempPath> {
     Ok(file.into_temp_path())
 }
 
-/// Makes the old save the backup. It reads the file again, because a different copy of the
-/// game can write it while this one runs.
+/// Makes the old save the backup, or copies it to a new name if it is damaged. It reads the
+/// file again, because a different copy of the game can write it while this one runs.
 fn keep_old_save(folder: &SaveFolder, id: &SlotId) -> io::Result<()> {
+    let main_file = folder.main_file(id);
     match folder.read_slot(id).main {
-        StoredCopy::Good(_) => std::fs::rename(folder.main_file(id), folder.backup_file(id)),
+        StoredCopy::Good(_) => std::fs::rename(&main_file, folder.backup_file(id)),
+        StoredCopy::Damaged => copy_to_free_name(&main_file, |number| folder.bad_file(id, number)),
         _ => Ok(()),
     }
+}
+
+/// Copies a damaged file to the first free name. A rename is not safe here, because it
+/// replaces a file that has the new name.
+fn copy_to_free_name(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<()> {
+    let mut damaged = File::open(file)?;
+    let mut number = 1;
+    let mut copy = loop {
+        match create_new(&name(number)) {
+            Ok(copy) => break copy,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
+            Err(error) => return Err(error),
+        }
+    };
+    io::copy(&mut damaged, &mut copy)?;
+    copy.sync_all()
+}
+
+fn create_new(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // The mode of the save files, which `tempfile` makes.
+        options.mode(0o600);
+    }
+    options.open(path)
 }
 
 /// Makes the renames safe against a loss of power. The save is in its place before this, so a

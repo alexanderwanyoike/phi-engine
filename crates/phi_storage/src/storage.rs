@@ -92,9 +92,6 @@ impl Storage {
     /// A save must not replace data that nobody can use now.
     fn check_version(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
         let id = id.clone();
-        if let Some(StoredCopy::Damaged) = self.slots.get(&id).map(|slot| &slot.main) {
-            return Err(StorageError::Damaged(id));
-        }
         match self.slots.get(&id).map(SaveSlot::load) {
             Some(LoadedSave::Good(stored)) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
