@@ -32,6 +32,7 @@ use crate::write_state::WriteState;
 pub struct Storage {
     back_end: Box<dyn BackEnd>,
     slots: BTreeMap<SlotId, SaveSlot>,
+    revision: u64,
     folders: SaveFolders,
     /// The saves that the game could not use and that a main file can have. A slot can have more
     /// than one, because a mark can come during a write, and that write can fail.
@@ -53,10 +54,12 @@ impl Storage {
     pub(crate) fn with_saves(saves: OpenedSaves) -> Self {
         let OpenedSaves {
             back_end,
-            slots,
+            mut slots,
             folders,
         } = saves;
-        for (id, slot) in &slots {
+        let revision = 1;
+        for (id, slot) in &mut slots {
+            slot.revision = revision;
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));
             if uses_backup {
@@ -66,6 +69,7 @@ impl Storage {
         Self {
             back_end,
             slots,
+            revision,
             folders,
             refused: BTreeMap::new(),
         }
@@ -74,6 +78,17 @@ impl Storage {
     /// The slots that have data, in the order of their names.
     pub fn slots(&self) -> impl Iterator<Item = (&SlotId, &SaveSlot)> {
         self.slots.iter()
+    }
+
+    /// Goes up with each change of a slot, also when a slot goes away. It is never 0.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The slots that changed after this revision. After 0, these are all slots.
+    pub fn changed_since(&self, revision: u64) -> impl Iterator<Item = (&SlotId, &SaveSlot)> {
+        self.slots()
+            .filter(move |(_, slot)| slot.revision > revision)
     }
 
     /// What the game gets from a slot, also from a slot with no data. A name that differs from
@@ -120,6 +135,8 @@ impl Storage {
         let slot = self.slots.entry(id).or_default();
         slot.main = StoredCopy::Good(data);
         slot.write = write;
+        self.revision += 1;
+        slot.revision = self.revision;
         Ok(())
     }
 
@@ -141,12 +158,15 @@ impl Storage {
                 let state = self.back_end.write(job);
                 if let Some(slot) = self.slots.get_mut(id) {
                     slot.write = state;
+                    self.revision += 1;
+                    slot.revision = self.revision;
                 }
             }
             return Err(error);
         }
         self.slots.remove(id);
         self.refused.remove(id);
+        self.revision += 1;
         Ok(())
     }
 
@@ -163,6 +183,8 @@ impl Storage {
         } else if let StoredCopy::Good(_) = slot.backup {
             slot.backup = StoredCopy::Damaged;
         }
+        self.revision += 1;
+        slot.revision = self.revision;
     }
 
     /// Gives the results of the writer to the slots, with no wait.
@@ -188,6 +210,8 @@ impl Storage {
                 if let Some(backup) = end.backup {
                     slot.backup = backup;
                 }
+                self.revision += 1;
+                slot.revision = self.revision;
             }
         }
     }

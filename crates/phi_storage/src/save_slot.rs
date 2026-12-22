@@ -10,6 +10,8 @@ pub struct SaveSlot {
     /// The last good save before it.
     pub backup: StoredCopy,
     pub write: WriteState,
+    /// The revision of the store at the last change of this slot.
+    pub(crate) revision: u64,
 }
 
 impl SaveSlot {
