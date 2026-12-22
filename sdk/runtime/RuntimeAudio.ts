@@ -47,14 +47,23 @@ export class RuntimeAudio implements AudioService {
   /** The sounds that play, by script ID, until a step tells that they ended. */
   private readonly sounds = new Map<number, RuntimePlayingSound>();
 
+  /** False until the first step data, so that a call when a module loads does not see no buses. */
+  private synced = false;
+
   attach(output: EngineOutputBus): void {
     this.output = output;
   }
 
-  /** Only a runtime that runs the game steps can send audio commands. */
-  private get commands(): EngineOutputBus {
-    if (!this.output) throw new Error('Use Audio during a game step, such as in onStart().');
+  /** Audio needs the step data and a runtime that runs the game steps. */
+  private checkStep(): EngineOutputBus {
+    if (!this.output || !this.synced) {
+      throw new Error('Use Audio during a game step, such as in onStart().');
+    }
     return this.output;
+  }
+
+  private get commands(): EngineOutputBus {
+    return this.checkStep();
   }
 
   syncPaths(paths: readonly string[]): void {
@@ -63,6 +72,7 @@ export class RuntimeAudio implements AudioService {
 
   /** Takes the audio state of the step, so the getters give it until a set changes a value. */
   sync(audio: AudioWire): void {
+    this.synced = true;
     this.volumeValue = audio.volume;
     this.busStates = new Map(audio.buses.map((bus) => [bus.name, bus]));
     for (const [name, bus] of this.buses) {
@@ -77,16 +87,19 @@ export class RuntimeAudio implements AudioService {
   }
 
   get volume(): number {
+    this.checkStep();
     return this.volumeValue;
   }
 
   set volume(volume: number) {
+    this.checkStep();
     checkVolume('Audio.volume', volume, 0.8);
     this.commands.setAudioVolume(volume);
     this.volumeValue = volume;
   }
 
   bus(name: AudioBusName): AudioBus {
+    this.checkStep();
     let bus = this.buses.get(name);
     if (!bus) {
       const state = this.busStates.get(name);
@@ -117,6 +130,7 @@ export class RuntimeAudio implements AudioService {
   }
 
   play(sound: SoundPath, options: SoundOptions = {}): PlayingSound {
+    this.checkStep();
     const volume = options.volume ?? 1;
     checkVolume('Audio.play', volume, 0.5);
     checkSoundPath(sound);
