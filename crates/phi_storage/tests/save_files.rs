@@ -160,7 +160,8 @@ fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
     assert_eq!(
         refusal_over(&large),
         "cannot save saves/progress/main.json: Phi cannot read the file there (file too large). \
-         Start a newer version of the game. If it also cannot read the file, delete the slot"
+         Start a newer version of the game. If it also cannot read the file, move the file to a \
+         different folder, then start the game again"
     );
 }
 

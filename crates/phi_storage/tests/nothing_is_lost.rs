@@ -110,6 +110,20 @@ fn a_copy_that_phi_cannot_read_stops_the_load() {
     }
 }
 
+#[test]
+fn a_backup_loads_after_the_player_moves_a_file_that_is_too_large() {
+    let large = save_text(2, &format!("\"{}\"", "a".repeat(1_100_000)));
+    let folder = folder_with(&[
+        ("main.json", &large),
+        ("main.bak.json", &save_text(2, "[1]")),
+    ]);
+    assert_eq!(loaded(&open(folder.path(), GAME)), "failed: file too large");
+
+    fs::rename(main_file(folder.path()), folder.path().join("moved.json")).unwrap();
+
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [1]");
+}
+
 /// The files next to `main.json` with their text. An entry that is a folder has no text.
 fn files(folder: &Path) -> BTreeMap<String, String> {
     fs::read_dir(main_file(folder).parent().unwrap())
