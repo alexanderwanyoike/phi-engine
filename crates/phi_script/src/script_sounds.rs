@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
-use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer};
+use phi_asset::{AssetPathError, AssetServer};
 use phi_audio::{
     apply_audio_command, AudioCommand, AudioError, AudioMixer, BusName, BusNameError, FadeSeconds,
-    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, SoundState, Volume, VolumeError,
+    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, SoundPath, SoundPathError,
+    SoundState, Volume, VolumeError,
 };
 use phi_core::World;
 use thiserror::Error;
@@ -15,8 +16,8 @@ use crate::SoundPaths;
 pub enum SoundCommandError {
     #[error(transparent)]
     Asset(#[from] AssetPathError),
-    #[error("{0}: use a WAV or Ogg file path in assets/")]
-    Path(String),
+    #[error(transparent)]
+    Path(#[from] SoundPathError),
     #[error("{0}: this sound is not in the project")]
     MissingPath(String),
     #[error("the script already has a sound with ID {0}")]
@@ -49,6 +50,17 @@ struct ScriptSound {
     volume: f32,
 }
 
+impl ScriptSound {
+    /// Keeps the volume of the sound in the mixer, and gives it. `None` when the sound ended.
+    fn keep_volume(&mut self, mixer: Option<&AudioMixer>) -> Option<f32> {
+        let volume = self.id.and_then(|id| mixer?.sound_volume(id));
+        if let Some(volume) = volume {
+            self.volume = volume;
+        }
+        volume
+    }
+}
+
 impl ScriptSounds {
     /// Keeps the last mixer volume of each sound, so that an ended sound reports it. Gives the
     /// audio data for the next step: in the first step, after a change, and again after a failed
@@ -59,10 +71,7 @@ impl ScriptSounds {
             .sounds
             .iter_mut()
             .map(|(&id, sound)| {
-                let volume = sound.id.and_then(|id| mixer?.sound_volume(id));
-                if let Some(volume) = volume {
-                    sound.volume = volume;
-                }
+                let volume = sound.keep_volume(mixer);
                 let state = sound.id.and_then(|id| mixer?.sound_state(id));
                 WireSound {
                     id,
@@ -107,6 +116,7 @@ impl ScriptSounds {
             volume: 0.0,
         };
         self.sounds.insert(command.id, sound);
+        self.keep_volume(world, command.id);
         started.map(|_| ())
     }
 
@@ -126,7 +136,7 @@ impl ScriptSounds {
 
     /// A volume change of a sound that ended does nothing.
     pub fn set_volume(
-        &self,
+        &mut self,
         world: &mut World,
         local_id: u64,
         volume: f32,
@@ -141,6 +151,7 @@ impl ScriptSounds {
                 seconds,
             };
             apply_audio_command(world, command)?;
+            self.keep_volume(world, local_id);
         }
         Ok(())
     }
@@ -148,6 +159,13 @@ impl ScriptSounds {
     pub fn stop_all(self, world: &mut World) {
         for id in self.sounds.into_values().filter_map(|sound| sound.id) {
             stop(world, id, FadeSeconds::ZERO);
+        }
+    }
+
+    /// A tool can stop the sound before the next step, and then the scripts read this volume.
+    fn keep_volume(&mut self, world: &World, local_id: u64) {
+        if let Some(sound) = self.sounds.get_mut(&local_id) {
+            sound.keep_volume(world.get_resource::<AudioMixer>());
         }
     }
 
@@ -159,10 +177,7 @@ impl ScriptSounds {
 fn start(world: &mut World, command: &PlaySoundCommand) -> Result<SoundId, SoundCommandError> {
     let path = command.path.as_str();
     let volume = Volume::new(command.volume)?;
-    let asset = AssetPath::new(path)?;
-    if asset.kind()? != AssetKind::Sound || asset.label().is_some() {
-        return Err(SoundCommandError::Path(path.to_owned()));
-    }
+    SoundPath::new(path)?;
     if world
         .get_resource::<SoundPaths>()
         .is_some_and(|paths| !paths.contains(path))
@@ -171,6 +186,10 @@ fn start(world: &mut World, command: &PlaySoundCommand) -> Result<SoundId, Sound
     }
     let bus = command.bus.as_deref().map(BusName::new).transpose()?;
     let fade_in = FadeSeconds::new(command.fade_in_seconds)?;
+    // Before the file load and the ID, so a play that fails changes nothing.
+    if let (Some(bus), Some(mixer)) = (&bus, world.get_resource::<AudioMixer>()) {
+        mixer.check_bus(bus)?;
+    }
     let sound = world
         .resource_or_default::<AssetServer>()
         .load::<Sound>(path)?;

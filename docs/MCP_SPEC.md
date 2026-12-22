@@ -4,7 +4,7 @@ Phi Engine is built to be **first-class controllable by AI agents** via the **Mo
 
 ## Core Principle
 
-Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` exposes those exact commands as MCP tools, plus visual inspection (`render_capture_viewport`) and deterministic playtesting (`playtest_inject_input`, `playtest_step_frames`).
+Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio action maps to a `phi_audio::AudioCommand`. `phi_mcp` exposes those exact commands as MCP tools, plus visual inspection (`render_capture_viewport`) and deterministic playtesting (`playtest_inject_input`, `playtest_step_frames`).
 
 ## Available MCP Tools (v0.1)
 
@@ -25,6 +25,13 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `particles_burst` | Spawns `count` particles of one emitter at the next step, also when the emitter does not emit (RPC method `particles.burst`, `SceneCommand::BurstParticles`). Give `id`, `emitter` and `count` (1 or more). |
 | `particles_get_state` | Reads the effect path and the state of the last step (RPC method `particles.state`). Give `id`. Gives `effect`, `playing`, `finished`, `emitters` (the `name`, `emitting` and live particle `count` of each) and `error`. The error is the load error of the effect file, with the file and the JSON path, or else the first emitter value that the effect could not take. After a failed reload the effect plays with the last good file, and the error stays until a save fixes the file. An effect that never loaded has no `emitters`, draws nothing and keeps its error. Before the first step, `emitters` is empty. |
 | `particles_list_effects` | Lists each effect file that the game loaded (RPC method `particles.effects`). Each item gives `path`, `state` (`loading`, `ready` or `failed`), its `emitters` names, the entity IDs in `users`, and the load `error`. Takes no parameters. |
+| `audio_state` | Reads the audio mix (RPC method `audio.state`). Takes no parameters. Gives `output` (`device`, `waiting_for_press` in a browser before the first press, or `none` with no device), `volume` (the master volume), `buses` and `sounds`. Each bus of `[audio.buses]` of `phi.toml` gives `name`, `volume`, `muted` and `fade` (`{ "to", "seconds_left" }`, or `null`). Each sound that waits, plays or stops with a fade gives `id`, `path`, `bus` (`null` for no bus), `volume`, `output_volume`, `state` (`waiting`, `playing` or `stopping`), `loop` and `seconds` of play on the frame clock. `output_volume` is the volume after the bus, the mute and the master volume, so a sound at 0.8 on a bus at 0.5 gives 0.4. |
+| `audio_play` | Plays a WAV or Ogg file of `assets/` (RPC method `audio.play`, `phi_audio::AudioCommand::Play`). Give `path`. Optional: `bus` (a bus of `phi.toml`), `volume` (1 if not given), `loop` and `fade_in_seconds`. A sound with no bus uses only its volume and the master volume. The call waits until the file loads, and a file that does not load gives its load error. Gives `{ "id": ... }`. |
+| `audio_stop` | Stops a sound (RPC method `audio.stop`, `AudioCommand::Stop`). Give `id`. Optional: `fade_seconds`. With a fade, a sound that plays is `stopping` until the fade ends. A sound that did not start yet (`waiting`) ends at once, also with a fade. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state. |
+| `audio_set_sound_volume` | Sets the volume of a sound (RPC method `audio.set_sound_volume`, `AudioCommand::SetSoundVolume`). Give `id` and `volume`. Optional: `seconds`, the fade time (0 sets the volume at once). A stopping sound keeps its stop fade. Gives the new audio state. |
+| `audio_set_volume` | Sets the master volume (RPC method `audio.set_volume`, `AudioCommand::SetVolume`). Give `volume`. Gives the new audio state. |
+| `audio_set_bus` | Changes a bus (RPC method `audio.set_bus`, `AudioCommand::SetBus`). Give `bus`. Optional: `volume`, `muted` and `seconds`, the fade time of `volume` (0 sets it at once). A mute keeps the volume of the bus. A value that is not given keeps its value. Give `volume`, `muted` or both, and give `seconds` only with `volume`. Else the call changes nothing and gives `-32602`, such as `audio.set_bus (in MCP audio_set_bus) needs volume or muted, such as {"bus": "music", "volume": 0.5}.` Gives the new audio state. |
+| `audio_stop_bus` | Stops all sounds of a bus, also the sounds of scripts (RPC method `audio.stop_bus`, `AudioCommand::StopBus`). Give `bus`. Optional: `fade_seconds`. Each sound stops as with `audio_stop`, so a sound that did not start yet ends at once. Gives the new audio state. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
@@ -176,6 +183,32 @@ phi rpc capture hit-burst-frame-6.png
 
 A particles call on an entity with no `Particles` gives `The entity 12 has no Particles. Give an effect with particles.set.` When the effect is loaded, an unknown emitter name gives the nearest name, such as `Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?` The emitter values and the names of an effect that is not loaded get their checks when it loads, and `particles_get_state` gives the first error.
 
+## Check a mix
+
+An agent can play a sound, change a bus and read the mix with no audio device. The audio tools change the mixer through `phi_audio::apply_audio_command`, as scripts do, so they get the same checks.
+
+1. Call `audio_play` with `{"path":"assets/sounds/theme.ogg","bus":"music","volume":0.8,"loop":true}`. It gives `{"id":1}`.
+2. Call `audio_set_bus` with `{"bus":"music","volume":0.5}`.
+3. Read `output_volume` of the sound in the result, or call `audio_state`. It is 0.4, with the rounding of an `f32` value (`0.4000000059604645`), as for the other numbers of the tools.
+
+Sounds and fades advance only with the steps of the game. A sound starts at the next step, and a fade moves by the time of each step. A headless game of `phi run --mcp` steps only when a tool steps it, so call `playtest_step_frames` to start a sound or to move a fade. A stop with a fade before that step ends the sound at once, because the sound did not start yet.
+
+After an agent writes or changes a sound file, it steps the game one time before the next `audio_play` of that file. A tool call uses the last load result of a file, as `particles_set` does for an effect file, and the game loads the changed file again only at a step.
+
+`audio_state` gives the state of the mixer. If the sound device refuses a sound, the mixer keeps the sound, and only the log of the game tells about the error.
+
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc audio-play assets/sounds/theme.ogg --bus music --volume 0.8 --loop
+phi rpc audio-bus music --volume 0.5
+phi rpc audio-state
+```
+
+`audio-play` also takes `--fade-in <s>`. `phi rpc audio-bus music --mute` or `--unmute` changes the mute, and `--seconds <s>` fades the volume, so it needs `--volume`. `phi rpc audio-sound-volume <id> <v> [--seconds <s>]` sets the volume of a sound, `phi rpc audio-volume <v>` sets the master volume, `phi rpc audio-stop <id> [--fade <s>]` stops a sound and `phi rpc audio-stop-bus <name> [--fade <s>]` stops the sounds of a bus.
+
+A bus that `phi.toml` does not name gives `-32602` with the buses of `phi.toml` and the nearest name, such as `phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi reads phi.toml at start, so restart the game after you add a bus.` A volume or a time below 0 gives `-32602`, such as `volume needs a finite value of 0 or more, such as 0.8. It got -1.` A stop or a volume change of a sound that ended gives `-32000` with `no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds.`
+
 ## Change the display
 
 A bad display mode can give a black screen. Thus a change of `window_mode`, `mode`, `size` or `monitor` waits for a confirm, also when an agent makes it. The old values come back after 15 seconds if nobody confirms. Call `render_set_display`:
@@ -266,7 +299,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server gives th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request, or an object outside `params` has a key two times. The message gives the JSON path, such as `method: the object has the key "method" two times`. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session, or it has a key two times. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
-| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, or a layer, bone or layer clip is wrong. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
+| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, a layer, bone or layer clip is wrong, or an audio bus, volume or time is wrong. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport
