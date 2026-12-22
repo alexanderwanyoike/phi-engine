@@ -11,6 +11,8 @@ pub enum DisplayError {
         mode: DisplayMode,
         first_modes: Vec<DisplayMode>,
     },
+    #[error("the display has no monitor {id:?}. It has {}", list(.monitors))]
+    Monitor { id: String, monitors: Vec<String> },
 }
 
 fn list(items: &[impl ToString]) -> String {

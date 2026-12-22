@@ -170,6 +170,14 @@ impl DisplayControl {
                 return Err(DisplayError::Mode { mode, first_modes });
             }
         }
+        if let Some(id) = &patch.monitor {
+            if !self.monitors.iter().any(|monitor| monitor.id == *id) {
+                return Err(DisplayError::Monitor {
+                    id: id.clone(),
+                    monitors: self.monitors.iter().map(|m| m.id.clone()).collect(),
+                });
+            }
+        }
         Ok(())
     }
 }

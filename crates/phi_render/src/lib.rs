@@ -62,6 +62,7 @@ mod ui_overlay_desc;
 mod view_clip_plane;
 mod view_desc;
 mod window_mode;
+mod window_size;
 mod with_frame;
 
 pub use bloom::{BLOOM_FILTER_RADIUS, FULL_BLOOM_FIRST_MIP_DIVISOR, FULL_BLOOM_MIP_COUNT};
@@ -127,4 +128,5 @@ pub use ui_overlay_desc::UiOverlayDesc;
 pub use view_clip_plane::{ClipProjectionError, ViewClipPlane};
 pub use view_desc::{RenderTextureDesc, TextureView3D, ViewCamera, ViewDesc};
 pub use window_mode::WindowMode;
+pub use window_size::WindowSize;
 pub use with_frame::{with_current_frame, with_frame};
