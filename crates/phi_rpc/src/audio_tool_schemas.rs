@@ -64,7 +64,7 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
         json!({
             "name": "audio_set_bus",
             "rpcMethod": "audio.set_bus",
-            "description": "Change a bus of phi.toml. volume fades to the new volume over seconds (0 or not given sets it at once). muted silences the bus and keeps its volume. A value that is not given keeps its value. Gives the new audio state.",
+            "description": "Change a bus of phi.toml. volume fades to the new volume over seconds (0 or not given sets it at once). muted silences the bus and keeps its volume. A value that is not given keeps its value. Give volume, muted or both. seconds needs volume. Gives the new audio state.",
             "inputSchema": {
                 "type": "object",
                 "required": ["bus"],
