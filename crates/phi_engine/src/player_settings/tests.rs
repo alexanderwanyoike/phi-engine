@@ -1,5 +1,6 @@
 #[cfg(feature = "live_tools")]
 mod agent;
+mod display;
 mod game;
 mod page;
 mod reset;
@@ -67,7 +68,7 @@ fn a_save_writes_each_value_in_the_form_of_the_docs() {
 
     assert_eq!(
         settings_file(folder.path()),
-        "version = 1\n\n\
+        "version = 2\n\n\
          [display]\nvsync = false\nframe_limit = 90\nwindow_mode = \"borderless\"\n\n\
          [graphics]\nmsaa = 1\nfxaa = true\nshadow_quality = \"low\"\nshadow_atlas_size = 2048\n\
          max_shadowed_point_lights = 3\nmax_shadowed_spot_lights = 2\n\
@@ -136,7 +137,7 @@ fn a_file_of_release_0_13_gets_the_version_at_the_next_save() {
     assert_eq!(level(&app), RenderPreference::Standard);
     assert_eq!(settings_file(folder.path()), old);
     save(&mut app);
-    assert!(settings_file(folder.path()).starts_with("version = 1\n"));
+    assert!(settings_file(folder.path()).starts_with("version = 2\n"));
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
 }
 
@@ -147,7 +148,7 @@ fn a_file_that_the_game_cannot_use_changes_no_setting_and_the_first_save_keeps_i
         ("[ui]\ntext_scale = 3\n", "settings.bad.toml"),
         ("[display]\nvsnyc = false\n", "settings.bad.toml"),
         ("version = 'one'\n", "settings.bad.toml"),
-        ("version = 2\n[new]\nvalue = 1\n", "settings.newer.toml"),
+        ("version = 3\n[new]\nvalue = 1\n", "settings.newer.toml"),
         ("version = 5000000000\n", "settings.newer.toml"),
     ] {
         let folder = tempfile::tempdir().unwrap();
