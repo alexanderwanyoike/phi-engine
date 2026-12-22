@@ -8,7 +8,9 @@ use crate::mixer_sound::MixerSound;
 use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
 use crate::volume_change::Target;
-use crate::{AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
+use crate::{
+    AudioError, AudioSettings, BusName, FadeSeconds, Sound, SoundEntry, SoundId, SoundState, Volume,
+};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
 /// getters and the tests read. It has no `Default`, so the master volume cannot start at 0.
@@ -81,6 +83,20 @@ impl AudioMixer {
 
     pub fn sound_state(&self, id: SoundId) -> Option<SoundState> {
         self.sounds.get(&id).map(|sound| sound.state)
+    }
+
+    /// Each sound that waits, plays or stops with a fade, in ID order.
+    pub fn sounds(&self) -> impl Iterator<Item = SoundEntry<'_>> {
+        self.sounds.iter().map(|(&id, sound)| SoundEntry {
+            id,
+            sound: sound.sound,
+            bus: sound.bus.as_ref(),
+            volume: sound.level.value(),
+            output_volume: self.output_volume(id).unwrap_or(0.0),
+            state: sound.state,
+            looped: sound.looped,
+            seconds: sound.elapsed,
+        })
     }
 
     /// The files of the sounds that wait to start.
