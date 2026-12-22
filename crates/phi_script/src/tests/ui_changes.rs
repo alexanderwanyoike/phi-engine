@@ -53,6 +53,7 @@ fn step_with(
         ui_events: Vec::new(),
         sound_paths: None,
         audio: None,
+        saves: None,
         can_quit: false,
         collision_layers: vec!["default".to_owned()].into(),
         views: crate::wire_main_views::WireMainViews {

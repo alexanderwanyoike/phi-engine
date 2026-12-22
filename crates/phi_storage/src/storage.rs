@@ -9,16 +9,21 @@ use crate::envelope::{read_envelope, write_envelope};
 use crate::file_saves::FileSaves;
 use crate::loaded_save::LoadedSave;
 use crate::memory_saves::MemorySaves;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::no_folder_saves::NoFolderSaves;
 use crate::opened_saves::OpenedSaves;
+use crate::page_reason;
 #[cfg(target_arch = "wasm32")]
 use crate::page_store::PageStore;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
+use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::unseen_saves::UnseenSaves;
 use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
@@ -32,10 +37,18 @@ use crate::write_state::WriteState;
 pub struct Storage {
     back_end: Box<dyn BackEnd>,
     slots: BTreeMap<SlotId, SaveSlot>,
+    revision: u64,
     folders: SaveFolders,
     /// The saves that the game could not use and that a main file can have. A slot can have more
     /// than one, because a mark can come during a write, and that write can fail.
     refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
+}
+
+impl Default for Storage {
+    /// A store in memory, so only a caller that asks for it uses the files of the player.
+    fn default() -> Self {
+        Self::with_saves(OpenedSaves::empty(MemorySaves))
+    }
 }
 
 impl Storage {
@@ -45,6 +58,8 @@ impl Storage {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::Folders { data } => FileSaves::open(&data, game),
+            #[cfg(not(target_arch = "wasm32"))]
+            StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
             StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
         })
@@ -53,10 +68,12 @@ impl Storage {
     pub(crate) fn with_saves(saves: OpenedSaves) -> Self {
         let OpenedSaves {
             back_end,
-            slots,
+            mut slots,
             folders,
         } = saves;
-        for (id, slot) in &slots {
+        let revision = 1;
+        for (id, slot) in &mut slots {
+            slot.revision = revision;
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));
             if uses_backup {
@@ -66,6 +83,7 @@ impl Storage {
         Self {
             back_end,
             slots,
+            revision,
             folders,
             refused: BTreeMap::new(),
         }
@@ -74,6 +92,23 @@ impl Storage {
     /// The slots that have data, in the order of their names.
     pub fn slots(&self) -> impl Iterator<Item = (&SlotId, &SaveSlot)> {
         self.slots.iter()
+    }
+
+    /// The saves that have a folder, also with no slot. A new name must not differ from one of
+    /// them only in case.
+    pub fn files(&self) -> impl Iterator<Item = &SaveName> {
+        self.folders.saves.keys()
+    }
+
+    /// Goes up with each change of a slot, also when a slot goes away. It is never 0.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The slots that changed after this revision. After 0, these are all slots.
+    pub fn changed_since(&self, revision: u64) -> impl Iterator<Item = (&SlotId, &SaveSlot)> {
+        self.slots()
+            .filter(move |(_, slot)| slot.revision > revision)
     }
 
     /// What the game gets from a slot, also from a slot with no data. A name that differs from
@@ -87,6 +122,32 @@ impl Storage {
                 None => self.back_end.load_missing(),
             },
         })
+    }
+
+    /// The saves that the store could not look for at its start. A slot of them that `slots` does
+    /// not give can have data.
+    pub fn unseen(&self) -> Vec<UnseenSaves> {
+        let mut unseen = self.folders.unseen();
+        if let LoadedSave::Failed { reason } = self.back_end.load_missing() {
+            unseen.push(UnseenSaves {
+                file: None,
+                reason: page_reason::blocked(reason),
+                takes_saves: true,
+            });
+        }
+        unseen
+    }
+
+    /// Why the slot takes no save, because it has data that this version of Phi cannot use now.
+    pub fn refusal(&self, id: &SlotId) -> Option<StorageError> {
+        let slot = self.slots.get(id)?;
+        match slot.load() {
+            LoadedSave::Newer => Some(StorageError::NewerEnvelope(id.clone())),
+            LoadedSave::Failed { reason } => {
+                Some(self.back_end.unreadable(id.clone(), slot, reason))
+            }
+            LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => None,
+        }
     }
 
     /// Replaces the data of a slot in memory at once and starts the write of its file. The
@@ -120,6 +181,8 @@ impl Storage {
         let slot = self.slots.entry(id).or_default();
         slot.main = StoredCopy::Good(data);
         slot.write = write;
+        self.revision += 1;
+        slot.revision = self.revision;
         Ok(())
     }
 
@@ -141,12 +204,15 @@ impl Storage {
                 let state = self.back_end.write(job);
                 if let Some(slot) = self.slots.get_mut(id) {
                     slot.write = state;
+                    self.revision += 1;
+                    slot.revision = self.revision;
                 }
             }
             return Err(error);
         }
         self.slots.remove(id);
         self.refused.remove(id);
+        self.revision += 1;
         Ok(())
     }
 
@@ -163,6 +229,8 @@ impl Storage {
         } else if let StoredCopy::Good(_) = slot.backup {
             slot.backup = StoredCopy::Damaged;
         }
+        self.revision += 1;
+        slot.revision = self.revision;
     }
 
     /// Gives the results of the writer to the slots, with no wait.
@@ -188,6 +256,8 @@ impl Storage {
                 if let Some(backup) = end.backup {
                     slot.backup = backup;
                 }
+                self.revision += 1;
+                slot.revision = self.revision;
             }
         }
     }
@@ -204,21 +274,18 @@ impl Storage {
 
     /// A save must not replace data that nobody can use now.
     fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
-        let Some(slot) = self.slots.get(id) else {
-            return Ok(());
-        };
-        let id = id.clone();
-        match slot.load() {
-            LoadedSave::Good(stored) if data.version < stored.version => {
+        if let Some(refusal) = self.refusal(id) {
+            return Err(refusal);
+        }
+        match self.slots.get(id).map(SaveSlot::load) {
+            Some(LoadedSave::Good(stored)) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
-                    id,
+                    id: id.clone(),
                     version: data.version,
                     stored: stored.version,
                 })
             }
-            LoadedSave::Newer => Err(StorageError::NewerEnvelope(id)),
-            LoadedSave::Failed { reason } => Err(self.back_end.unreadable(id, slot, reason)),
-            LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => Ok(()),
+            _ => Ok(()),
         }
     }
 }

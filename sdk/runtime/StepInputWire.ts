@@ -1,4 +1,5 @@
 import type { AudioWire } from './AudioWire';
+import type { SavesWire } from './SavesWire';
 import type { MainViewsWire } from './MainViewsWire';
 import type {
   AnimationModelWire,
@@ -65,6 +66,7 @@ export interface StepInputWire {
   views: MainViewsWire;
   sound_paths?: string[];
   audio?: AudioWire;
+  saves?: SavesWire;
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   image_sizes: ImageSizesWire;

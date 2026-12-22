@@ -12,6 +12,7 @@ use crate::save_data::SaveData;
 use crate::slot_id::SlotId;
 use crate::storage::Storage;
 use crate::storage_error::StorageError;
+use crate::unseen_saves::UnseenSaves;
 use crate::write_state::WriteState;
 
 const GAME: &str = "Game A";
@@ -260,6 +261,8 @@ fn a_save_that_is_too_large_stays() {
     let mut storage = open(&page, GAME);
 
     assert_eq!(load(&storage), "Failed { reason: FileTooLarge }");
+    let refusal = storage.refusal(&main_slot()).unwrap();
+    assert_eq!(refusal.to_string(), TOO_LARGE);
     let error = storage.write(main_slot(), save_data(1, "[1]")).unwrap_err();
     assert_eq!(error.to_string(), TOO_LARGE);
     assert_eq!(page.values(), old_values);
@@ -353,6 +356,12 @@ fn a_blocked_storage_keeps_the_save_only_in_memory() {
     let mut storage = open(&page, GAME);
     // The game must not take the player as new.
     assert_eq!(load(&storage), "Failed { reason: PermissionDenied }");
+    let unseen = UnseenSaves {
+        file: None,
+        reason: BLOCKED.split_once(": ").unwrap().1.to_owned(),
+        takes_saves: true,
+    };
+    assert_eq!(storage.unseen(), [unseen]);
 
     for json in ["[1]", "[2]"] {
         assert_eq!(

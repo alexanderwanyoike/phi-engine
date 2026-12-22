@@ -12,10 +12,11 @@ phi_scene.workspace = true
 phi_physics.workspace = true
 phi_input.workspace = true
 phi_audio.workspace = true
+phi_storage.workspace = true
 phi_ui.workspace = true
 glam.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 tracing.workspace = true
 

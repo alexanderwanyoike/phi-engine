@@ -3,6 +3,7 @@ use crate::command_error::CommandError;
 use crate::entity_write::EntityWrite;
 use crate::quit_control::QuitControl;
 use crate::scene_change::SceneChange;
+use crate::script_saves;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
@@ -451,6 +452,20 @@ pub fn apply_runtime_commands(
                 let viewport = world.resource_or_default::<UiViewport>();
                 let error = viewport.set_text_scale(scale).err();
                 errors.extend(error.map(|error| UiCommandError::from(error).into()));
+            }
+            RuntimeCommand::WriteSave(command) => {
+                errors.extend(
+                    script_saves::write(world, command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::DeleteSave(command) => {
+                errors.extend(
+                    script_saves::delete(world, &command)
+                        .err()
+                        .map(CommandError::from),
+                );
             }
             RuntimeCommand::Quit => world.resource_or_default::<QuitControl>().request(),
             RuntimeCommand::ChangeScene { path } => {

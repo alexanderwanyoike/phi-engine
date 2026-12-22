@@ -37,6 +37,7 @@ mod host_event;
 mod host_listener;
 mod key_input;
 mod key_map;
+mod last_saves;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
@@ -50,6 +51,8 @@ mod names_file;
 mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
+#[cfg(not(target_arch = "wasm32"))]
+mod player_saves;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 #[cfg(any(target_arch = "wasm32", test))]

@@ -22,7 +22,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
-| `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
+| `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics`, `phi_storage` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
@@ -198,6 +198,7 @@ The scene loader does not use `SceneCommand` for each change, and the scripts sp
 * Script protocol 39 adds the `markers` phase. A `FixedLast` system of `ScriptPlugin` runs it when `MarkerEvents` has events. `marker_events` in the step data gives the events of the step, and the animator data gives the sorted marker names of each animator when they change.
 * Script protocol 40 adds `font` to the interface data of texts and choices, a path of `[ui] fonts` or `null` for the engine font. The `size` of a text is a token or a letter height from 18 to 160. Layers have `bloom`, and texts have `emissive` and `outline` (`{ width, color }` or `null`).
 * Script protocol 41 adds audio buses, the master volume and fades. `play_sound` has `bus` (a name of `[audio.buses]` or `null`) and `fade_in_seconds`, and `stop_sound` has `fade_seconds`. The scripts also send `set_sound_volume`, `set_audio_volume`, `set_bus` and `stop_bus`, and these go through `phi_audio::apply_audio_command`. The first step, each step after a change or after an audio command, and the step after a failed step have `audio` with the master volume, the buses and the sounds of the scripts. Each sound has `volume`, `playing` and `stopping` (true during a stop fade). A sound that ended is in the list one time with `playing: false`.
+* Script protocol 42 adds the saves. `saves` in the step data has the names of the saves in `files` (also a save with no slot), all slots of the game in `slots`, the slots that changed in `changed`, and `unseen`, the saves that the store could not look for. The first step and each step after a change of the store have it, until a step succeeds. A changed slot has its state and, if the game can use its data, the version and the data as JSON text. The scripts send `write_save` and `delete_save`, and these go to the `Storage` resource (see [Files of the Player](#files-of-the-player-phi_storage)). After a step that failed, Rust calls `__phiTakeSaves()`, which gives these two commands of that step.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
@@ -375,13 +376,18 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 ## Files of the Player (`phi_storage`)
 
-`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` and no web build uses the store yet.
+`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. The scripts use it through `SaveFile` (see [SCRIPTING.md](SCRIPTING.md#save-the-data-of-the-player)).
 
 `Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
 
 * `Memory` is the default. It writes no file, and the data goes away with the store.
 * `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
+* `NoUserFolder` is for a user with no home folder. The data is in memory, and each save gives the state `Failed` with this reason.
 * `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
+
+`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only two callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the data folder of the user, and `phi_web` opens `Browser`. So `phi run --screenshot`, `phi run --mcp` and a test cannot change the saves of a player.
+
+`Storage::revision` goes up with each change of a slot, and `changed_since` gives the slots that changed after a revision. The script session keeps the revision of the last step that did not fail and sends only later changes. Thus a step that fails gets the same changes again. `Storage::unseen` gives the saves that the store could not look for, so a script does not see a new player there.
 
 Each target has a type of its own (`memory_saves.rs`, `file_saves.rs` and `browser_saves.rs`) behind the trait `BackEnd`. `Storage` has the rules that are the same for all of them.
 
@@ -425,7 +431,7 @@ The folder of one save has these files:
 | `main.bak.json` | The last good save before it |
 | `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
 
-A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes.
+A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. CI has no virtual screen, so `crates/phi_cli/tests/window_exit.rs` runs only on request.
 
 The thread does these steps in this order (`safe_write.rs`):
 
@@ -471,7 +477,7 @@ A web build keeps each slot as one value of `localStorage`, with the same text a
 | `phi/<game>/saves/<save>/<slot>` | The last save |
 | `phi/<game>/saves/<save>/<slot>.bad`, `<slot>.bad-2` and so on | A save that the game could not use |
 
-`localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A save in the `pagehide` event of a page is still there at the next start.
+`localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A `write` in the `pagehide` event of a page is still there at the next start. But a script has no step in that event, so `SaveFile.save()` gives an error there.
 
 The rules are those of the files. Before each write, the store reads the value again. It writes nothing over a value that is newer, that it cannot read, or that it did not read at the start of the game. It copies a damaged value to the first free `.bad` key and then replaces it. After a failed write, the key still has the save from before it. If the game then marks the new data as damaged, the next save also copies that old save to a `.bad` key, because a page has no backup. A `.bad` copy of a value from a different program is not always exact, because the bridge to Rust changes half of an emoji to U+FFFD.
 

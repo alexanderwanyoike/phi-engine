@@ -29,6 +29,12 @@ pub(crate) enum WriteError {
     #[cfg(any(target_arch = "wasm32", test))]
     #[error("cannot save {id}: {}", page_reason::unreadable(*reason))]
     ReadValue { id: SlotId, reason: ErrorKind },
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error(
+        "cannot save {0}: Phi cannot find the home folder of the user, so the save goes away when \
+         the game closes"
+    )]
+    NoUserFolder(SlotId),
     #[error("cannot write {id}: {reason}")]
     Write { id: SlotId, reason: ErrorKind },
 }

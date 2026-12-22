@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::safe_write::write_save;
 use crate::save_folder::SaveFolder;
@@ -9,6 +10,10 @@ use crate::slot_id::SlotId;
 use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
+
+/// The window does not react while the game waits for its last saves. After this time, a player
+/// can think that the game has a fault.
+const LONG_WAIT: Duration = Duration::from_secs(5);
 
 /// Writes the saves in a thread, because a sync to the disk can take longer than a frame.
 ///
@@ -75,7 +80,30 @@ impl Writer {
 
     /// Waits until each write has ended.
     pub(crate) fn finish(&mut self) -> Vec<WriteEnd> {
-        self.wait_while(|writer| !writer.in_progress.is_empty())
+        self.finish_and_warn_after(LONG_WAIT)
+    }
+
+    fn finish_and_warn_after(&mut self, limit: Duration) -> Vec<WriteEnd> {
+        let warn_at = Instant::now() + limit;
+        let mut progress = Vec::new();
+        while !self.in_progress.is_empty() {
+            let Some(thread) = &self.thread else { break };
+            let wait = warn_at.saturating_duration_since(Instant::now());
+            match thread.progress.recv_timeout(wait) {
+                Ok(end) => progress.push(self.after(end)),
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    let slots: Vec<_> = self.in_progress.iter().map(ToString::to_string).collect();
+                    tracing::warn!(
+                        slots = slots.join(", "),
+                        "The disk is slow. The game waits for its last saves before it closes"
+                    );
+                    break;
+                }
+            }
+        }
+        progress.extend(self.wait_while(|writer| !writer.in_progress.is_empty()));
+        progress
     }
 
     /// Waits until the slot has no write. It does not start the save that waits, but returns it.
@@ -161,3 +189,6 @@ impl WriterThread {
         Ok(Self { jobs, progress })
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests;

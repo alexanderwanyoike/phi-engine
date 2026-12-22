@@ -8,7 +8,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use phi_storage::{LoadedSave, SaveData, SlotId, Storage, StorageTarget};
+use phi_storage::{LoadedSave, SaveData, SlotId, Storage, StorageTarget, UnseenSaves};
 
 const SAVE: &str = r#"{ "phi_save": 1, "version": 1, "data": "good" }"#;
 
@@ -168,6 +168,19 @@ fn a_link_to_a_folder_that_is_not_there_is_not_an_empty_save() {
         refusals(&mut storage, &slot("cloud", "main")),
         [expected; 2]
     );
+    let unseen = UnseenSaves {
+        file: Some("cloud".parse().unwrap()),
+        reason: "Phi cannot list the folder saves/cloud (entity not found). Connect the drive \
+                 that has the folder, then start the game again"
+            .to_owned(),
+        takes_saves: false,
+    };
+    assert_eq!(storage.unseen(), [unseen]);
+}
+
+#[test]
+fn a_store_that_lists_all_folders_has_no_unseen_saves() {
+    assert_eq!(Game::new().open().unseen(), []);
 }
 
 #[test]
@@ -209,5 +222,12 @@ fn a_link_to_saves_that_are_not_there_is_not_a_new_player() {
                         (entity not found). Connect the drive that has the folder, then start \
                         the game again";
         assert_eq!(refusals(&mut storage, &main), [expected; 2]);
+        let unseen = storage.unseen();
+        assert_eq!(unseen.len(), 1);
+        assert_eq!(unseen[0].file, None);
+        assert_eq!(
+            format!("cannot change {main}: {}", unseen[0].reason),
+            expected
+        );
     }
 }

@@ -4,7 +4,9 @@ use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::phase_calls::PhaseCalls;
 use crate::physics_calls::PHYSICS_GLOBAL;
-use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
+use crate::protocol::{
+    check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL, TAKE_SAVES_GLOBAL,
+};
 use crate::world_reads::WORLD_GLOBAL;
 use crate::ScriptError;
 
@@ -62,12 +64,23 @@ impl BrowserHost {
                     exception_message(&error)
                 ))
             })?;
-        let out_json = out.as_string().ok_or_else(|| {
-            ScriptError::Runtime(format!("{STEP_GLOBAL} did not give the commands as text"))
-        })?;
-
-        decode_commands(&out_json)
+        decode_commands(&command_text(STEP_GLOBAL, &out)?)
     }
+
+    /// The saves and deletes of a step that failed, in the order of their calls.
+    pub(crate) fn take_saves(&self) -> Result<Vec<RuntimeCommand>, ScriptError> {
+        let saves = global(TAKE_SAVES_GLOBAL)?
+            .dyn_into::<Function>()
+            .and_then(|take| take.call0(&JsValue::UNDEFINED))
+            .map_err(|error| ScriptError::Runtime(exception_message(&error)))?;
+        decode_commands(&command_text(TAKE_SAVES_GLOBAL, &saves)?)
+    }
+}
+
+fn command_text(function: &str, commands: &JsValue) -> Result<String, ScriptError> {
+    commands.as_string().ok_or_else(|| {
+        ScriptError::Runtime(format!("{function} did not give the commands as text"))
+    })
 }
 
 fn global(name: &str) -> Result<JsValue, ScriptError> {

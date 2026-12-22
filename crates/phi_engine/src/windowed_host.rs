@@ -58,6 +58,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::last_saves::finish_last_saves;
 use crate::mouse_motion::{mouse_motion, mouse_position};
 #[cfg(target_arch = "wasm32")]
 use crate::pointer_lock_change::BrowserEscape;
@@ -263,6 +264,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.start_selected_renderer(event_loop, forced);
         #[cfg(all(target_arch = "wasm32", feature = "basic"))]
         self.start_canvas_renderer(event_loop);
+    }
+
+    /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
+    /// error.
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        finish_last_saves(&mut self.app.world);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {

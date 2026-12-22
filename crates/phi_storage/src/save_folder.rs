@@ -73,6 +73,7 @@ impl SaveFolder {
             main: read_copy(&self.main_file(id)),
             backup: read_copy(&self.backup_file(id)),
             write: WriteState::Idle,
+            ..SaveSlot::default()
         }
     }
 
