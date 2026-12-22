@@ -115,6 +115,11 @@ fn a_store_that_cannot_list_one_save_changes_only_the_other_saves() {
     let file = game.path("progress/main.json");
     assert_eq!(fs::read_to_string(file).unwrap(), SAVE);
 
+    // Windows and macOS would use the same folder for this name.
+    for error in refusals(&mut storage, &slot("Progress", "main")) {
+        assert!(error.contains("only in upper and lower case"), "{error}");
+    }
+
     let score = slot("score", "main");
     assert_eq!(refusals(&mut storage, &score), ["no error", "no error"]);
 }
