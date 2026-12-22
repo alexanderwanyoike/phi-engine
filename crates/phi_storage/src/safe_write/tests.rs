@@ -37,7 +37,13 @@ fn save_text(json: &str) -> String {
 /// The data that a game gets from this user folder.
 fn loaded(user_folder: &Path) -> String {
     let data = user_folder.to_owned();
-    let storage = Storage::open(StorageTarget::Folders { data }, GAME);
+    let storage = Storage::open(
+        StorageTarget::Folders {
+            config: data.clone(),
+            data,
+        },
+        GAME,
+    );
     match storage.load(&main_slot()) {
         Ok(LoadedSave::Good(save)) => save.data.get().to_owned(),
         other => panic!("the save is lost: {other:?}"),

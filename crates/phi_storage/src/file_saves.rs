@@ -1,17 +1,19 @@
 use std::path::Path;
 
 use crate::back_end::BackEnd;
+use crate::file_end::FileEnd;
 use crate::loaded_save::LoadedSave;
 use crate::opened_saves::OpenedSaves;
 use crate::save_folder::SaveFolder;
+use crate::settings_folder::SettingsFolder;
+use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
-use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 use crate::writer::Writer;
 
-/// The saves of one game in files.
+/// The saves and the settings of one game in files.
 #[derive(Debug)]
 pub(crate) struct FileSaves {
     folder: SaveFolder,
@@ -19,14 +21,16 @@ pub(crate) struct FileSaves {
 }
 
 impl FileSaves {
-    pub(crate) fn open(game_folder: &Path) -> OpenedSaves {
+    pub(crate) fn open(game_folder: &Path, settings: SettingsFolder) -> OpenedSaves {
         let folder = SaveFolder::new(game_folder);
+        let settings_at_start = settings.read();
         let (slots, folders) = folder.read_slots();
-        let writer = Writer::new(folder.clone(), slots.keys().cloned().collect());
+        let writer = Writer::new(folder.clone(), settings, slots.keys().cloned().collect());
         OpenedSaves {
             back_end: Box::new(Self { folder, writer }),
             slots,
             folders,
+            settings: settings_at_start,
         }
     }
 }
@@ -34,6 +38,10 @@ impl FileSaves {
 impl BackEnd for FileSaves {
     fn write(&mut self, job: WriteJob) -> WriteState {
         self.writer.write(job)
+    }
+
+    fn write_settings(&mut self, job: SettingsJob) -> WriteState {
+        self.writer.write_settings(job)
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
@@ -51,15 +59,15 @@ impl BackEnd for FileSaves {
         Ok(())
     }
 
-    fn poll(&mut self) -> Vec<WriteEnd> {
+    fn poll(&mut self) -> Vec<FileEnd> {
         self.writer.poll()
     }
 
-    fn finish(&mut self) -> Vec<WriteEnd> {
+    fn finish(&mut self) -> Vec<FileEnd> {
         self.writer.finish()
     }
 
-    fn stop_slot(&mut self, id: &SlotId) -> (Vec<WriteEnd>, Option<WriteJob>) {
+    fn stop_slot(&mut self, id: &SlotId) -> (Vec<FileEnd>, Option<WriteJob>) {
         self.writer.stop_slot(id)
     }
 }

@@ -2,6 +2,8 @@ use std::io::ErrorKind;
 
 use crate::back_end::BackEnd;
 use crate::loaded_save::LoadedSave;
+use crate::settings_error::SettingsError;
+use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::write_end::WriteEnd;
@@ -28,6 +30,10 @@ impl BackEnd for BlockedSaves {
         let id = job.id.clone();
         let reason = self.reason;
         WriteEnd::failed(job.id, WriteError::Blocked { id, reason }, None).state
+    }
+
+    fn write_settings(&mut self, _job: SettingsJob) -> WriteState {
+        SettingsError::Browser.into()
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {

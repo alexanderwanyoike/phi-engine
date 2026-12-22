@@ -7,8 +7,8 @@ use phi_storage::{Storage, StorageTarget};
 /// Puts the save files of the player in the world, in place of the saves in memory that each
 /// app starts with.
 pub(crate) fn open_player_saves(world: &mut World, game_name: &str) {
-    let folders = etcetera::base_strategy::choose_native_strategy();
-    let target = storage_target(folders.ok().map(|folders| folders.data_dir()));
+    let folders = etcetera::base_strategy::choose_native_strategy().ok();
+    let target = storage_target(folders.map(|user| (user.config_dir(), user.data_dir())));
     world.insert_resource(Storage::open(target, game_name));
 }
 
@@ -18,14 +18,17 @@ pub(crate) fn open_saves_in(world: &mut World, folder: &Path, game_name: &str) {
     world.insert_resource(Storage::open(StorageTarget::GameFolder { path }, game_name));
 }
 
-fn storage_target(data_folder: Option<PathBuf>) -> StorageTarget {
-    data_folder.map_or(StorageTarget::NoUserFolder, |data| StorageTarget::Folders {
-        data,
+/// The target for the configuration folder and the data folder of the user.
+fn storage_target(folders: Option<(PathBuf, PathBuf)>) -> StorageTarget {
+    folders.map_or(StorageTarget::NoUserFolder, |(config, data)| {
+        StorageTarget::Folders { config, data }
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use phi_storage::StorageTarget;
 
     use super::storage_target;
@@ -33,7 +36,8 @@ mod tests {
     #[test]
     fn a_user_with_no_home_folder_has_a_store_that_tells_it() {
         assert!(matches!(storage_target(None), StorageTarget::NoUserFolder));
-        let target = storage_target(Some("/home/pip/data".into()));
-        assert!(matches!(target, StorageTarget::Folders { data } if data.ends_with("pip/data")));
+        let [config, data] = ["/home/pip/config", "/home/pip/data"].map(PathBuf::from);
+        let target = storage_target(Some((config.clone(), data.clone())));
+        assert_eq!(target, StorageTarget::Folders { config, data });
     }
 }

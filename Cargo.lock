@@ -3077,6 +3077,7 @@ dependencies = [
 name = "phi_storage"
 version = "0.13.0"
 dependencies = [
+ "phi_core",
  "phi_json",
  "serde",
  "serde_json",

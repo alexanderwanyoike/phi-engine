@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use super::Writer;
 use crate::save_folder::SaveFolder;
+use crate::settings_folder::SettingsFolder;
 use crate::slot_id::SlotId;
 use crate::write_job::WriteJob;
 
@@ -54,7 +55,8 @@ fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
         .unwrap()
         .success());
     let folder = SaveFolder::new(game_folder.path());
-    let mut writer = Writer::new(folder, BTreeSet::new());
+    let settings = SettingsFolder::new(game_folder.path().to_owned());
+    let mut writer = Writer::new(folder, settings, BTreeSet::new());
     writer.write(WriteJob {
         id,
         version: 1.try_into().unwrap(),

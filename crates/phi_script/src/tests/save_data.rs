@@ -31,7 +31,13 @@ impl Game {
         std::fs::write(slot.join("main.json"), MAIN).unwrap();
         make_backup(&slot.join("main.bak.json"));
         let mut world = World::new();
-        world.insert_resource(Storage::open(StorageTarget::Folders { data }, "Game"));
+        world.insert_resource(Storage::open(
+            StorageTarget::Folders {
+                config: data.clone(),
+                data,
+            },
+            "Game",
+        ));
         Self {
             world,
             saves: ScriptSaves::default(),

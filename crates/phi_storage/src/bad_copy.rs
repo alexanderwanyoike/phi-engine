@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::locked_file_retry::LockedFileRetry;
 
-/// A copy of a save that the game could not use. The drop removes the copy, because the save is
+/// A copy of a file that the game could not use. The drop removes the copy, because the file is
 /// still in its place after a failed write. Without this, each later attempt leaves one more copy.
 pub(crate) struct BadCopy {
     path: PathBuf,
@@ -15,7 +15,7 @@ impl BadCopy {
     /// Copies the file to the first free name. A rename is not safe here, because it replaces a
     /// file that has the new name.
     pub(crate) fn new(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<Self> {
-        let mut save = File::open(file)?;
+        let mut old = File::open(file)?;
         let mut number = 1;
         let (path, mut file) = loop {
             let path = name(number);
@@ -29,13 +29,13 @@ impl BadCopy {
             path,
             is_kept: false,
         };
-        let copied = io::copy(&mut save, &mut file).and_then(|_| file.sync_all());
+        let copied = io::copy(&mut old, &mut file).and_then(|_| file.sync_all());
         // Windows does not remove a file that is open.
         drop(file);
         copied.map(|()| copy)
     }
 
-    /// Keeps the copy, because the save goes out of its place.
+    /// Keeps the copy, because the old file goes out of its place.
     pub(crate) fn keep(mut self) {
         self.is_kept = true;
     }
@@ -59,7 +59,7 @@ fn create_new(path: &Path) -> io::Result<File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        // The mode of the save files, which `tempfile` makes.
+        // The mode of the files that `tempfile` makes.
         options.mode(0o600);
     }
     options.open(path)

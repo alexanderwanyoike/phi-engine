@@ -411,6 +411,7 @@ fn a_save_name_that_differs_from_an_empty_save_folder_only_in_case_is_an_error()
     std::fs::create_dir_all(saves.join("saves/Progress")).unwrap();
     let mut app = build("SaveLevel", &json!({ "level": 4 }));
     let target = StorageTarget::Folders {
+        config: user_folder.path().to_owned(),
         data: user_folder.path().to_owned(),
     };
     app.insert_resource(Storage::open(target, GAME));

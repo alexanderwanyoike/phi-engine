@@ -4,6 +4,7 @@ use std::num::NonZeroU32;
 use phi_json::JsonError;
 use thiserror::Error;
 
+use crate::file_advice::file_advice;
 use crate::page_reason;
 use crate::save_data::SaveData;
 use crate::save_name::SaveName;
@@ -63,21 +64,6 @@ pub enum StorageError {
     /// The log has the full error with the path, which can have the name of the user.
     #[error("cannot delete {id}: {reason}")]
     Delete { id: SlotId, reason: ErrorKind },
-}
-
-/// What the user can do about a file that Phi cannot read. The file and its backup can be good,
-/// and a delete of the slot removes both, so the text does not tell the user to do that.
-fn file_advice(reason: ErrorKind) -> &'static str {
-    match reason {
-        ErrorKind::FileTooLarge => {
-            "Start a newer version of the game. If it also cannot read the file, move the file to \
-             a different folder, then start the game again"
-        }
-        _ => {
-            "Close other programs that use the file or correct its permissions, then start the \
-             game again"
-        }
-    }
 }
 
 /// Why the store does not know the saves in a folder.

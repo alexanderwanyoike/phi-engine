@@ -9,9 +9,15 @@ pub enum StorageTarget {
     Memory,
     /// The folders of the user. Each game has a folder of its own in them.
     #[cfg(not(target_arch = "wasm32"))]
-    Folders { data: PathBuf },
+    Folders {
+        /// The folder for the settings.
+        config: PathBuf,
+        /// The folder for the saves.
+        data: PathBuf,
+    },
     /// One folder that has only the files of this game, such as a folder for the tests of an
-    /// agent. It has the saves in `saves`, with no folder for the name of the game.
+    /// agent. It has `settings.toml` and the saves in `saves`, with no folder for the name of the
+    /// game.
     #[cfg(not(target_arch = "wasm32"))]
     GameFolder { path: PathBuf },
     /// The user has no home folder. The data is in memory, and each save fails with this reason.

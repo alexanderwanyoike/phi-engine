@@ -52,6 +52,7 @@ pub fn scene(component: &str, props: &Value) -> String {
 pub fn start_in(user_folder: &Path, component: &str, props: &Value) -> App {
     let mut app = build(component, props);
     let target = StorageTarget::Folders {
+        config: user_folder.to_owned(),
         data: user_folder.to_owned(),
     };
     app.insert_resource(Storage::open(target, GAME));

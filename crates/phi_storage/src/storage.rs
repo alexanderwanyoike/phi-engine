@@ -6,6 +6,8 @@ use crate::back_end::BackEnd;
 use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
 #[cfg(not(target_arch = "wasm32"))]
+use crate::file_end::FileEnd;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::file_saves::FileSaves;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::game_folder::game_folder;
@@ -21,17 +23,22 @@ use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
+use crate::settings_error::SettingsError;
+use crate::settings_fault::SettingsFault;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::settings_folder::SettingsFolder;
+use crate::settings_job::{SettingsCheck, SettingsJob};
 use crate::slot_id::SlotId;
 use crate::slot_state::SlotState;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::stored_settings::StoredSettings;
 use crate::unseen_saves::UnseenSaves;
-use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
-/// The save slots of one game.
+/// The save slots and the settings of one game.
 ///
 /// A thread writes the files. `poll` gives its results to the slots, and `finish` waits for
 /// all writes. A store that goes away with no `finish` can lose the saves that wait. In a page,
@@ -45,6 +52,8 @@ pub struct Storage {
     /// The saves that the game could not use and that a file can have. A slot can have more
     /// than one, because a mark can come during a write, and that write can fail.
     refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
+    settings: StoredSettings,
+    settings_write: WriteState,
 }
 
 impl Default for Storage {
@@ -55,14 +64,19 @@ impl Default for Storage {
 }
 
 impl Storage {
-    /// Reads all slots of the game, so that a script gets its data with no wait.
+    /// Reads the settings and all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
         Self::with_saves(match target {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
-            StorageTarget::Folders { data } => FileSaves::open(&game_folder(&data, game)),
+            StorageTarget::Folders { config, data } => FileSaves::open(
+                &game_folder(&data, game),
+                SettingsFolder::new(game_folder(&config, game)),
+            ),
             #[cfg(not(target_arch = "wasm32"))]
-            StorageTarget::GameFolder { path } => FileSaves::open(&path),
+            StorageTarget::GameFolder { path } => {
+                FileSaves::open(&path, SettingsFolder::new(path.clone()))
+            }
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
@@ -75,6 +89,7 @@ impl Storage {
             back_end,
             mut slots,
             folders,
+            settings,
         } = saves;
         let revision = 1;
         for (id, slot) in &mut slots {
@@ -91,6 +106,8 @@ impl Storage {
             revision,
             folders,
             refused: BTreeMap::new(),
+            settings,
+            settings_write: WriteState::Idle,
         }
     }
 
@@ -287,6 +304,74 @@ impl Storage {
         slot.revision = self.revision;
     }
 
+    /// The settings that the file had at the start of the game. It gives `None` with no file, and
+    /// for a file that the game cannot use. That file stays as it is until the first save.
+    pub fn load_settings<T>(
+        &self,
+        parse: impl FnOnce(&[u8]) -> Result<T, SettingsFault>,
+    ) -> Option<T> {
+        let StoredSettings::Text { text, place } = &self.settings else {
+            return None;
+        };
+        match parse(text) {
+            Ok(settings) => {
+                tracing::info!(
+                    path = place,
+                    "The game uses the settings file of the player"
+                );
+                Some(settings)
+            }
+            Err(SettingsFault::Newer) => {
+                tracing::warn!(
+                    path = place,
+                    "A newer version of the game wrote the settings file, so the game does not \
+                     use it"
+                );
+                None
+            }
+            Err(SettingsFault::Damaged { reason }) => {
+                tracing::warn!(
+                    path = place,
+                    reason,
+                    "The settings file is damaged, so the game does not use it"
+                );
+                None
+            }
+        }
+    }
+
+    /// Starts the write of the settings file. `settings_write` gives the result, and also each
+    /// error of this call.
+    pub fn write_settings(
+        &mut self,
+        text: String,
+        check: SettingsCheck,
+    ) -> Result<(), SettingsError> {
+        self.check_settings(&text, check).inspect_err(|error| {
+            let reason = error.to_string();
+            self.settings_write = WriteState::Failed { reason };
+        })?;
+        self.settings_write = self.back_end.write_settings(SettingsJob { text, check });
+        Ok(())
+    }
+
+    /// The state of the last save of the settings.
+    pub fn settings_write(&self) -> &WriteState {
+        &self.settings_write
+    }
+
+    fn check_settings(&self, text: &str, check: SettingsCheck) -> Result<(), SettingsError> {
+        if let StoredSettings::Unreadable { reason } = self.settings {
+            return Err(SettingsError::Unreadable { reason });
+        }
+        check(text.as_bytes()).map_err(|fault| {
+            SettingsError::Text(match fault {
+                SettingsFault::Newer => "the new text has a newer version".to_owned(),
+                SettingsFault::Damaged { reason } => reason,
+            })
+        })
+    }
+
     /// Gives the results of the writer to the slots, with no wait.
     pub fn poll(&mut self) {
         let progress = self.back_end.poll();
@@ -299,8 +384,15 @@ impl Storage {
         self.show(progress);
     }
 
-    fn show(&mut self, progress: Vec<WriteEnd>) {
+    fn show(&mut self, progress: Vec<FileEnd>) {
         for end in progress {
+            let end = match end {
+                FileEnd::Save(end) => end,
+                FileEnd::Settings(state) => {
+                    self.settings_write = state;
+                    continue;
+                }
+            };
             if let Some(refused) = self.refused.get_mut(&end.id) {
                 end.remove_replaced(refused);
             }

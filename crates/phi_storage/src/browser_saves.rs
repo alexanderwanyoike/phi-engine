@@ -9,9 +9,12 @@ use crate::opened_saves::OpenedSaves;
 use crate::save_folders::SaveFolders;
 use crate::save_keys::SaveKeys;
 use crate::save_slot::SaveSlot;
+use crate::settings_error::SettingsError;
+use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::stored_copy::StoredCopy;
+use crate::stored_settings::StoredSettings;
 use crate::write_end::WriteEnd;
 use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
@@ -49,6 +52,7 @@ impl BrowserSaves {
             back_end: Box::new(saves),
             slots,
             folders,
+            settings: StoredSettings::Absent,
         }
     }
 
@@ -118,6 +122,10 @@ impl BackEnd for BrowserSaves {
             Ok(()) => WriteState::Saved,
             Err(error) => WriteEnd::failed(job.id, page_error(error), None).state,
         }
+    }
+
+    fn write_settings(&mut self, _job: SettingsJob) -> WriteState {
+        SettingsError::Browser.into()
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {

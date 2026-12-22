@@ -36,7 +36,13 @@ impl Player {
 
     fn open_storage(&self) -> Storage {
         let data = self.user_folder.path().to_owned();
-        Storage::open(StorageTarget::Folders { data }, GAME)
+        Storage::open(
+            StorageTarget::Folders {
+                config: data.clone(),
+                data,
+            },
+            GAME,
+        )
     }
 
     /// The names and the texts of the files of the save.
