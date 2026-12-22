@@ -150,12 +150,14 @@ pub(crate) fn set_bus(world: &mut World, params: Value) -> Result<Value, RpcErro
     if args.volume.is_none() {
         if args.seconds != FadeSeconds::ZERO {
             return Err(RpcErrorObject::invalid_params(
-                "audio.set_bus: seconds is the fade time of volume, so it needs volume.",
+                "audio.set_bus (in MCP audio_set_bus): seconds is the fade time of volume, so it \
+                 needs volume.",
             ));
         }
         if args.muted.is_none() {
             return Err(RpcErrorObject::invalid_params(
-                "audio.set_bus needs volume or muted, such as {\"bus\": \"music\", \"volume\": 0.5}.",
+                "audio.set_bus (in MCP audio_set_bus) needs volume or muted, such as \
+                 {\"bus\": \"music\", \"volume\": 0.5}.",
             ));
         }
     }
@@ -175,7 +177,7 @@ fn active_sound(world: &World, id: u64) -> Result<SoundId, RpcErrorObject> {
         Ok(id)
     } else {
         Err(RpcErrorObject::server_error(format!(
-            "no sound with ID {} plays. audio.state lists the sounds.",
+            "no sound with ID {} plays. audio.state (in MCP audio_state) lists the sounds.",
             id.get()
         )))
     }
