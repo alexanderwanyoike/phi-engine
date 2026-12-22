@@ -31,6 +31,7 @@ import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
 import { runtimeSaves } from './RuntimeSaves';
 import { runtimeSettings } from './RuntimeSettings';
+import { stepBus } from './StepBus';
 import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
 import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
@@ -96,8 +97,7 @@ export class PhiRuntime {
     runtimePostProcess.attach(this.output);
     runtimeEnvironment.attach(this.output);
     runtimeScene.attach(this.output);
-    runtimeSettings.attach(this.output);
-    runtimeSaves.attach(this.output);
+    stepBus.attach(this.output);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -333,8 +333,7 @@ export class PhiRuntime {
       if (!reports.length) throw error;
       throw withCleanupErrors(error, reports);
     } finally {
-      runtimeSaves.endStep();
-      runtimeSettings.endStep();
+      stepBus.end();
     }
   }
 
@@ -370,7 +369,8 @@ export class PhiRuntime {
     assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     if (payload.audio) runtimeAudio.sync(payload.audio);
-    runtimeSaves.beginStep(payload.saves);
+    stepBus.begin();
+    runtimeSaves.sync(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
     this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
@@ -389,7 +389,7 @@ export class PhiRuntime {
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
-    runtimeSettings.beginStep(payload.viewport.text_scale, payload.settings_save);
+    runtimeSettings.sync(payload.viewport.text_scale, payload.settings_save);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {
