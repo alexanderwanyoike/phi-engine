@@ -26,7 +26,8 @@ use crate::write_state::WriteState;
 /// The save slots of one game.
 ///
 /// A thread writes the files. `poll` gives its results to the slots, and `finish` waits for
-/// all writes. A store that goes away with no `finish` can lose the saves that wait.
+/// all writes. A store that goes away with no `finish` can lose the saves that wait. In a page,
+/// each write ends at once.
 #[derive(Debug)]
 pub struct Storage {
     back_end: Box<dyn BackEnd>,
