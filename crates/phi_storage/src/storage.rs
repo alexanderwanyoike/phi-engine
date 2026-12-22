@@ -5,6 +5,7 @@ use crate::back_end::BackEnd;
 #[cfg(target_arch = "wasm32")]
 use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::file_saves::FileSaves;
 use crate::loaded_save::LoadedSave;
 use crate::memory_saves::MemorySaves;
@@ -41,6 +42,7 @@ impl Storage {
     pub fn open(target: StorageTarget, game: &str) -> Self {
         Self::with_saves(match target {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
+            #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::Folders { data } => FileSaves::open(&data, game),
             #[cfg(target_arch = "wasm32")]
             StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
