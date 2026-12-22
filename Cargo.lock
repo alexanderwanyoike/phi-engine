@@ -2723,10 +2723,10 @@ dependencies = [
  "phi_asset",
  "phi_core",
  "phi_scene",
+ "phi_test_log",
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
