@@ -84,3 +84,19 @@ fn rust_refuses_a_bad_time_from_the_wire_with_the_seconds_error() {
         [-1, -2, -3].map(|time| format!("{rule} It got {time}."))
     );
 }
+
+#[test]
+fn rust_refuses_a_bad_play_volume_from_the_wire_with_the_volume_error() {
+    let mut world = world();
+    let errors = apply(
+        &mut world,
+        json!([
+            { "op": "play_sound", "id": 1, "path": "assets/sounds/jump.wav", "volume": -1,
+              "loop": false, "bus": null, "fade_in_seconds": 0 },
+        ]),
+    );
+    assert_eq!(
+        errors,
+        ["volume needs a finite value of 0 or more, such as 0.8. It got -1."]
+    );
+}
