@@ -12,7 +12,7 @@ use phi_render::{
     Confirm, DisplayControl, DisplayMode, DisplayPatch, DisplaySupport, DisplayValues, WindowMode,
     WindowSize,
 };
-use phi_script::{ScriptRuntime, ScriptSource};
+use phi_script::{ScriptChanges, ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
 
 #[path = "support/styled_text.rs"]
@@ -28,21 +28,31 @@ const HD: DisplayMode = DisplayMode {
     refresh_rate: 60,
 };
 
-/// A game with no window and one entity that has the script `component`, before its first frame.
-fn build(component: &str, props: &Value) -> App {
-    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/script_display/scripts/index.ts");
-    let scene = json!({
+const NEXT_SCENE: &str = "scenes/next.scn";
+
+/// A scene with one entity that has the script `component`.
+fn scene(component: &str, props: &Value) -> String {
+    json!({
         "version": 22,
         "entities": [{
             "name": "Script",
             "transform2d": { "position": [0, 0], "rotation": 0, "scale": [1, 1], "z": 0 },
             "scripts": [{ "component": component, "props": props }],
         }],
-    });
+    })
+    .to_string()
+}
+
+/// A game with no window and one entity that has the script `component`, before its first frame.
+fn build(component: &str, props: &Value) -> App {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/script_display/scripts/index.ts");
     LoadedProject::from_sources(
         "[project]\nname = 'Script display'\nentry_scene = 'scenes/main.scn'\n",
-        BTreeMap::from([("scenes/main.scn".to_owned(), scene.to_string())]),
+        BTreeMap::from([
+            ("scenes/main.scn".to_owned(), scene(component, props)),
+            (NEXT_SCENE.to_owned(), scene("ReadDisplay", &json!({}))),
+        ]),
         BTreeMap::new(),
         BTreeMap::new(),
         ScriptSource::Watched(scripts),
@@ -245,6 +255,57 @@ fn a_script_sees_the_change_of_an_agent_in_the_next_step() {
         report(&app, "frame 2")["current"]["windowMode"],
         "borderless"
     );
+}
+
+/// The time goes on, and the new scripts get the change that waits in their first step.
+fn check_that_the_change_still_waits(mut app: App, frames: u32) {
+    let left = report(&app, "display")["change"]["secondsLeft"].as_f64();
+    let left = left.expect("the change waits");
+    assert!((14.0..15.0).contains(&left), "{left}");
+    assert_eq!(
+        current(&mut app).settings.window_mode,
+        WindowMode::Borderless
+    );
+
+    for _ in frames..15 * 60 + 2 {
+        app.tick(DT);
+    }
+    assert_eq!(current(&mut app).settings.window_mode, WindowMode::Windowed);
+    assert_eq!(script_error(&app), None);
+}
+
+#[test]
+fn a_change_still_waits_after_a_reload_of_the_scripts() {
+    let mut app = build("ReadDisplay", &json!({}));
+    let patch = DisplayPatch {
+        window_mode: Some(WindowMode::Borderless),
+        ..DisplayPatch::default()
+    };
+    display(&mut app).apply(&patch, Confirm::default()).unwrap();
+    for _ in 0..10 {
+        app.tick(DT);
+    }
+
+    app.world.resource_or_default::<ScriptChanges>().record();
+    app.tick(DT);
+    app.tick(DT);
+
+    let runtime = app.world.get_resource::<ScriptRuntime>().unwrap();
+    assert_eq!(runtime.reload_count, 2);
+    check_that_the_change_still_waits(app, 12);
+}
+
+#[test]
+fn a_change_still_waits_after_a_scene_change() {
+    let mut app = calls(&json!([
+        [{ "call": "apply", "patch": { "windowMode": "borderless" } }],
+        [{ "call": "next" }],
+    ]));
+    for _ in 0..4 {
+        app.tick(DT);
+    }
+
+    check_that_the_change_still_waits(app, 4);
 }
 
 /// The reset gives the display the values from before the step, so nothing changed for Rust. The
