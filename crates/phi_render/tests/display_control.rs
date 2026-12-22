@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use phi_core::{App, PauseReason, Time};
 use phi_render::{
-    Confirm, DisplayChange, DisplayControl, DisplayPatch, DisplaySettings, FrameLimit,
-    RenderPlugin, RevertReason, WindowMode, WindowSize,
+    Confirm, DisplayChange, DisplayControl, DisplayMode, DisplayPatch, DisplaySettings,
+    DisplaySupport, FrameLimit, RenderPlugin, RevertReason, WindowMode, WindowSize,
 };
 
 /// A game with no window, in a window of `phi.toml`.
@@ -350,4 +350,249 @@ fn a_window_that_moves_to_another_monitor_keeps_its_fullscreen_mode() {
     }
 
     assert_eq!(control.current().fullscreen_mode, Some(mode));
+}
+
+/// Applies a patch that must fail, and gives its error text. An error changes no value.
+fn refusal(mut control: DisplayControl, patch: DisplayPatch) -> String {
+    let before = control.clone();
+    let error = control
+        .apply(&patch, Confirm::default())
+        .expect_err("the display accepted the patch");
+    assert_eq!(control.current(), before.current());
+    assert_eq!(control.change(), before.change());
+    error.to_string()
+}
+
+#[test]
+fn a_target_with_no_exclusive_fullscreen_refuses_it_with_its_window_modes() {
+    let mut control = DisplayControl::default();
+    let mode = control.modes()[0];
+    control.remove_fullscreen();
+    assert!(!control.support().modes);
+
+    let error = refusal(
+        control.clone(),
+        DisplayPatch {
+            window_mode: Some(WindowMode::Fullscreen),
+            vsync: Some(false),
+            ..DisplayPatch::default()
+        },
+    );
+    assert_eq!(
+        error,
+        "the display cannot use the window mode fullscreen here. It has windowed, borderless"
+    );
+
+    let error = refusal(
+        control,
+        DisplayPatch {
+            mode: Some(mode),
+            ..DisplayPatch::default()
+        },
+    );
+    assert_eq!(error, "the display cannot change mode here");
+}
+
+#[test]
+fn a_value_that_the_display_does_not_have_is_an_error_with_the_values_that_it_has() {
+    let unknown_mode = DisplayMode {
+        width: 800,
+        height: 600,
+        refresh_rate: 60,
+    };
+    let empty = WindowSize {
+        width: 0,
+        height: 600,
+    };
+    for (patch, expected) in [
+        (
+            DisplayPatch {
+                mode: Some(unknown_mode),
+                ..DisplayPatch::default()
+            },
+            "the display has no mode 800 x 600 at 60 Hz. The list of modes starts with \
+             1920 x 1080 at 144 Hz, 1920 x 1080 at 60 Hz, 1280 x 720 at 60 Hz",
+        ),
+        (
+            DisplayPatch {
+                monitor: Some("DP-9".to_owned()),
+                ..DisplayPatch::default()
+            },
+            "the display has no monitor \"DP-9\". It has headless-1, headless-2",
+        ),
+        (
+            DisplayPatch {
+                size: Some(empty),
+                ..DisplayPatch::default()
+            },
+            "a window size must have a width and a height of 1 pixel or more",
+        ),
+    ] {
+        assert_eq!(refusal(DisplayControl::default(), patch), expected);
+    }
+}
+
+#[test]
+fn values_for_two_window_modes_in_one_patch_are_an_error() {
+    let mode = Some(DisplayControl::default().modes()[0]);
+    let size = Some(WindowSize {
+        width: 960,
+        height: 540,
+    });
+    for (patch, expected) in [
+        (
+            DisplayPatch {
+                mode,
+                size,
+                ..DisplayPatch::default()
+            },
+            "mode is for fullscreen and size is for a window. Use one of them",
+        ),
+        (
+            DisplayPatch {
+                mode,
+                window_mode: Some(WindowMode::Windowed),
+                ..DisplayPatch::default()
+            },
+            "mode is for the window mode fullscreen and not for windowed. Use one of them",
+        ),
+        (
+            DisplayPatch {
+                size,
+                window_mode: Some(WindowMode::Fullscreen),
+                ..DisplayPatch::default()
+            },
+            "size is for the window mode windowed and not for fullscreen. Use one of them",
+        ),
+    ] {
+        assert_eq!(refusal(DisplayControl::default(), patch), expected);
+    }
+}
+
+#[test]
+fn a_window_host_refuses_each_value_that_its_target_does_not_support() {
+    let mut control = DisplayControl::default();
+    let mode = control.modes()[0];
+    control.use_window_host(DisplaySupport {
+        window_modes: vec![WindowMode::Windowed],
+        modes: false,
+        sizes: false,
+        monitors: false,
+        vsync: false,
+        frame_limit: false,
+    });
+    assert!(control.modes().is_empty() && control.monitors().is_empty());
+
+    let none = DisplayPatch::default;
+    for (value, patch) in [
+        (
+            "mode",
+            DisplayPatch {
+                mode: Some(mode),
+                ..none()
+            },
+        ),
+        (
+            "size",
+            DisplayPatch {
+                size: Some(WindowSize {
+                    width: 1,
+                    height: 1,
+                }),
+                ..none()
+            },
+        ),
+        (
+            "monitor",
+            DisplayPatch {
+                monitor: Some("headless-1".to_owned()),
+                ..none()
+            },
+        ),
+        (
+            "vsync",
+            DisplayPatch {
+                vsync: Some(true),
+                ..none()
+            },
+        ),
+        (
+            "frame_limit",
+            DisplayPatch {
+                frame_limit: Some(FrameLimit::NONE),
+                ..none()
+            },
+        ),
+    ] {
+        assert_eq!(
+            refusal(control.clone(), patch),
+            format!("the display cannot change {value} here")
+        );
+    }
+}
+
+#[test]
+fn a_confirm_takes_from_5_to_60_seconds() {
+    let patch = DisplayPatch {
+        window_mode: Some(WindowMode::Borderless),
+        ..DisplayPatch::default()
+    };
+    for seconds in [5.0, 60.0] {
+        let mut control = DisplayControl::default();
+        control.apply(&patch, Confirm::Within { seconds }).unwrap();
+        assert_eq!(
+            control.change(),
+            DisplayChange::Waiting {
+                seconds_left: seconds
+            }
+        );
+    }
+    for seconds in [4.9, 90.0, -1.0, f32::NAN, f32::INFINITY] {
+        let mut control = DisplayControl::default();
+        let error = control
+            .apply(&patch, Confirm::Within { seconds })
+            .expect_err("the display accepted the time");
+        assert!(
+            error.to_string().contains("from 5 to 60 seconds"),
+            "{error}"
+        );
+        assert_eq!(control.change(), DisplayChange::None);
+    }
+}
+
+#[test]
+fn a_window_host_advances_its_timer_and_the_steps_of_the_game_do_not() {
+    let mut app = game();
+    let control = display(&mut app);
+    control.use_window_host(DisplayControl::default().support().clone());
+    let patch = DisplayPatch {
+        window_mode: Some(WindowMode::Borderless),
+        ..DisplayPatch::default()
+    };
+    control.apply(&patch, Confirm::default()).unwrap();
+
+    step(&mut app, 20);
+    assert_eq!(
+        display(&mut app).change(),
+        DisplayChange::Waiting { seconds_left: 15.0 }
+    );
+
+    display(&mut app).advance(Duration::from_secs(15));
+    assert_eq!(display(&mut app).change(), reverted(RevertReason::Timeout));
+}
+
+#[test]
+fn a_window_mode_that_the_player_changed_outside_the_game_stays() {
+    let mut control = DisplayControl::default();
+    control.follow_window_mode(WindowMode::Borderless);
+    assert_eq!(control.kept().settings.window_mode, WindowMode::Borderless);
+    assert_eq!(control.kept(), control.current());
+
+    // A change that waits still goes back to the values from before it.
+    let mut control = waiting();
+    control.follow_window_mode(WindowMode::Windowed);
+    assert_eq!(control.current().settings.window_mode, WindowMode::Windowed);
+    control.follow_window_mode(WindowMode::Fullscreen);
+    control.revert();
+    assert_eq!(control.current(), DisplayControl::default().current());
 }
