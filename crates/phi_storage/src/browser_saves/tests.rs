@@ -275,6 +275,53 @@ fn a_save_that_the_game_cannot_use_gets_a_free_key() {
     assert_eq!(page.values().len(), 2);
 }
 
+/// The full storage refuses the save `[1, 2, 3]`, so the key keeps the good save `[1]`. Then the
+/// game cannot use the new data.
+fn mark_after_a_failed_save(page: &FakePage) -> Storage {
+    let mut storage = open(page, GAME);
+    save(&mut storage, "[1]");
+    page.set_free_bytes(2);
+    let state = save(&mut storage, "[1, 2, 3]");
+    assert!(matches!(state, WriteState::Failed { .. }), "{state:?}");
+    storage.mark_damaged(&main_slot());
+    assert_eq!(load(&storage), "Recovered");
+    page.set_free_bytes(5000);
+    storage
+}
+
+#[test]
+fn a_good_save_stays_after_a_failed_save_that_the_game_cannot_use() {
+    for marks in [1, 2] {
+        let page = FakePage::new();
+        let mut storage = mark_after_a_failed_save(&page);
+        let good_save = page.values()[MAIN_KEY].clone();
+        for _ in 1..marks {
+            storage.mark_damaged(&main_slot());
+        }
+
+        assert_eq!(save(&mut storage, "[3]"), WriteState::Saved);
+
+        assert_eq!(page.values().get(BAD_KEY), Some(&good_save));
+        assert_eq!(load(&open(&page, GAME)), "[3]");
+        // The mark was only for the failed save.
+        assert_eq!(save(&mut storage, "[4]"), WriteState::Saved);
+        assert_eq!(page.values().len(), 2);
+    }
+}
+
+#[test]
+fn a_delete_after_a_failed_save_that_the_game_cannot_use_leaves_nothing() {
+    let page = FakePage::new();
+    let mut storage = mark_after_a_failed_save(&page);
+
+    storage.delete(&main_slot()).unwrap();
+
+    assert_eq!(load(&storage), "New");
+    assert!(page.values().is_empty());
+    assert_eq!(save(&mut storage, "[3]"), WriteState::Saved);
+    assert_eq!(page.values().len(), 1);
+}
+
 const BLOCKED: &str = "cannot save saves/progress/main.json: the browser blocks the storage of \
                        this page (permission denied). Permit site data for this page in the \
                        browser, then load the page again";
