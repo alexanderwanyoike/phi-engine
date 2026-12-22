@@ -1,5 +1,6 @@
 import { registerComponents } from 'phi-engine/scene';
 import { AudioMessages } from './AudioMessages';
+import { BadOptions } from './BadOptions';
 import { BusGetters } from './BusGetters';
 import { MusicAtHalf } from './MusicAtHalf';
 import { MusicScene } from './MusicScene';
@@ -9,6 +10,7 @@ import { UnknownBus } from './UnknownBus';
 
 registerComponents({
   AudioMessages,
+  BadOptions,
   BusGetters,
   MusicAtHalf,
   MusicScene,

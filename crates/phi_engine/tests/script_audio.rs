@@ -289,3 +289,24 @@ fn a_volume_change_of_a_stopping_sound_does_nothing_but_a_bad_value_still_throws
         json!({ "fading": { "volume": 0.8, "playing": true }, "stopped": false })
     );
 }
+
+#[test]
+fn options_that_are_not_objects_in_a_javascript_game_give_a_type_error_at_the_call() {
+    let app = start("BadOptions");
+    assert_eq!(script_error(&app), None);
+    let stop = "needs the fade time in { fadeSeconds }, such as { fadeSeconds: 1 }.";
+    let fade = "needs the time in { seconds }, such as { seconds: 0.5 }.";
+    assert_eq!(
+        report(&app, "bad options"),
+        json!([
+            format!("TypeError: PlayingSound.stop {stop} It got 1."),
+            format!("TypeError: PlayingSound.stop {stop} It got null."),
+            format!("TypeError: AudioBus.stopAll {stop} It got 1."),
+            format!("TypeError: AudioBus.fadeTo {fade} It got 0.4."),
+            format!("TypeError: PlayingSound.fadeTo {fade} It got undefined."),
+        ])
+    );
+    assert_eq!(report(&app, "after bad options"), json!(true));
+    assert_eq!(report(&app, "no options"), json!("no error"));
+    assert_eq!(report(&app, "stopped"), json!(false));
+}
