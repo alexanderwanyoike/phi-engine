@@ -350,6 +350,24 @@ fn each_monitor_gets_its_mode_back_when_the_game_goes_to_another_one() {
     assert_eq!(game.system.sizes(), [QHD.size(), HD.size()]);
 }
 
+/// The host cannot move the window yet, but the monitor of the window is a value of now.
+#[test]
+fn a_patch_with_the_monitor_of_the_window_changes_nothing() {
+    let mut game = Game::start(WindowMode::Windowed);
+    let mut to_monitor = |id: &str| {
+        let patch = DisplayPatch {
+            monitor: Some(id.to_owned()),
+            ..DisplayPatch::default()
+        };
+        game.display.apply(&patch, Confirm::default())
+    };
+
+    assert!(to_monitor("DP-2").is_err());
+    assert_eq!(to_monitor("DP-1"), Ok(()));
+
+    assert_eq!(game.display.change(), DisplayChange::None);
+}
+
 #[test]
 fn a_window_that_the_system_took_out_of_fullscreen_stays_a_window() {
     let mut game = Game::start(WindowMode::Windowed);
