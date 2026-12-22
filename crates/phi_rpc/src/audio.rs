@@ -1,7 +1,7 @@
 use phi_asset::{AssetKind, AssetPath, AssetServer};
 use phi_audio::{
-    apply_audio_command, AudioCommand, AudioError, BusName, FadeSeconds, PlaySoundArgs, SetBusArgs,
-    Sound, SoundIds, Volume,
+    apply_audio_command, is_sound_active, AudioCommand, AudioError, BusName, FadeSeconds,
+    PlaySoundArgs, SetBusArgs, Sound, SoundId, SoundIds, Volume,
 };
 use phi_core::World;
 use serde::Deserialize;
@@ -20,6 +20,33 @@ struct PlayParams {
     looped: bool,
     #[serde(default)]
     fade_in_seconds: f32,
+}
+
+#[derive(Deserialize)]
+struct StopParams {
+    id: u64,
+    #[serde(default)]
+    fade_seconds: f32,
+}
+
+#[derive(Deserialize)]
+struct SoundVolumeParams {
+    id: u64,
+    volume: f32,
+    #[serde(default)]
+    seconds: f32,
+}
+
+#[derive(Deserialize)]
+struct VolumeParams {
+    volume: f32,
+}
+
+#[derive(Deserialize)]
+struct StopBusParams {
+    bus: String,
+    #[serde(default)]
+    fade_seconds: f32,
 }
 
 #[derive(Deserialize)]
@@ -70,6 +97,45 @@ pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorOb
     Ok(json!({ "id": id.get() }))
 }
 
+pub(crate) fn stop(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let params: StopParams = parse(params)?;
+    let fade = FadeSeconds::new(params.fade_seconds).map_err(RpcErrorObject::invalid_params)?;
+    let id = active_sound(world, params.id)?;
+    command(world, AudioCommand::Stop { id, fade })?;
+    state(world)
+}
+
+pub(crate) fn set_sound_volume(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let params: SoundVolumeParams = parse(params)?;
+    let volume = Volume::new(params.volume).map_err(RpcErrorObject::invalid_params)?;
+    let seconds = FadeSeconds::new(params.seconds).map_err(RpcErrorObject::invalid_params)?;
+    let id = active_sound(world, params.id)?;
+    command(
+        world,
+        AudioCommand::SetSoundVolume {
+            id,
+            volume,
+            seconds,
+        },
+    )?;
+    state(world)
+}
+
+pub(crate) fn set_volume(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let params: VolumeParams = parse(params)?;
+    let volume = Volume::new(params.volume).map_err(RpcErrorObject::invalid_params)?;
+    command(world, AudioCommand::SetVolume { volume })?;
+    state(world)
+}
+
+pub(crate) fn stop_bus(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
+    let params: StopBusParams = parse(params)?;
+    let bus = bus_name(&params.bus)?;
+    let fade = FadeSeconds::new(params.fade_seconds).map_err(RpcErrorObject::invalid_params)?;
+    command(world, AudioCommand::StopBus { bus, fade })?;
+    state(world)
+}
+
 pub(crate) fn set_bus(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: SetBusParams = parse(params)?;
     let args = SetBusArgs {
@@ -99,6 +165,20 @@ fn sound_path(path: &str) -> Result<AssetPath, RpcErrorObject> {
         )));
     }
     Ok(asset)
+}
+
+/// A script ignores a sound that ended, but an agent gets told, so a wrong ID does not look like
+/// a change.
+fn active_sound(world: &World, id: u64) -> Result<SoundId, RpcErrorObject> {
+    let id = SoundId::new(id);
+    if is_sound_active(world, id) {
+        Ok(id)
+    } else {
+        Err(RpcErrorObject::server_error(format!(
+            "no sound with ID {} plays. audio.state lists the sounds.",
+            id.get()
+        )))
+    }
 }
 
 fn bus_name(bus: &str) -> Result<BusName, RpcErrorObject> {

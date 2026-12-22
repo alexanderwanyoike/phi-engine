@@ -25,6 +25,43 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "audio_stop",
+            "rpcMethod": "audio.stop",
+            "description": "Stop a sound. With fade_seconds, the sound fades out and is stopping until the fade ends. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "integer", "minimum": 0 },
+                    "fade_seconds": { "type": "number" }
+                }
+            }
+        }),
+        json!({
+            "name": "audio_set_sound_volume",
+            "rpcMethod": "audio.set_sound_volume",
+            "description": "Set the volume of a sound. seconds is the fade time (0 or not given sets it at once). A sound that stops with a fade keeps its stop fade. Gives the new audio state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "volume"],
+                "properties": {
+                    "id": { "type": "integer", "minimum": 0 },
+                    "volume": { "type": "number" },
+                    "seconds": { "type": "number" }
+                }
+            }
+        }),
+        json!({
+            "name": "audio_set_volume",
+            "rpcMethod": "audio.set_volume",
+            "description": "Set the master volume, which scales every sound. Gives the new audio state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["volume"],
+                "properties": { "volume": { "type": "number" } }
+            }
+        }),
+        json!({
             "name": "audio_set_bus",
             "rpcMethod": "audio.set_bus",
             "description": "Change a bus of phi.toml. volume fades to the new volume over seconds (0 or not given sets it at once). muted silences the bus and keeps its volume. A value that is not given keeps its value. Gives the new audio state.",
@@ -36,6 +73,19 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
                     "volume": { "type": "number" },
                     "muted": { "type": "boolean" },
                     "seconds": { "type": "number" }
+                }
+            }
+        }),
+        json!({
+            "name": "audio_stop_bus",
+            "rpcMethod": "audio.stop_bus",
+            "description": "Stop all sounds of a bus of phi.toml, also the sounds of scripts, as audio_stop does with fade_seconds. Gives the new audio state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["bus"],
+                "properties": {
+                    "bus": { "type": "string" },
+                    "fade_seconds": { "type": "number" }
                 }
             }
         }),
