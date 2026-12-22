@@ -271,7 +271,8 @@ mod tests {
             .unwrap()
             .set_synthetic_action("shoot", true);
 
-        app.step_frames(45, 1.0 / 60.0);
+        // The player preloads an effect, and the game time stands still until the file is ready.
+        phi_asset::step_frames_after_held_loads(&mut app, 45, 1.0 / 60.0).unwrap();
 
         let rt = app
             .world
