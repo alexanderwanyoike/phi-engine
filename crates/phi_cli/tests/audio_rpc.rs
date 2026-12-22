@@ -60,6 +60,9 @@ fn invalid_audio_arguments_are_refused_before_connecting() {
         vec!["audio-bus"],
         vec!["audio-bus", "music", "--mute", "--unmute"],
         vec!["audio-bus", "music", "--seconds", "inf"],
+        vec!["audio-bus", "music"],
+        vec!["audio-bus", "music", "--seconds", "2"],
+        vec!["audio-bus", "music", "--mute", "--seconds", "2"],
         vec!["audio-stop-bus"],
         vec!["audio-stop-bus", "music", "extra"],
     ] {

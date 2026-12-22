@@ -257,15 +257,27 @@ fn an_unknown_sound_id_tells_the_agent_to_read_audio_state() {
         let (message, code) = audio.refuse(method, params);
         assert_eq!(
             message,
-            "no sound with ID 42 plays. audio.state lists the sounds."
+            "no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds."
         );
         assert_eq!(code, SERVER_ERROR, "{method}");
     }
-    let (message, _) = audio.refuse("audio.stop", json!({ "id": ended }));
-    assert_eq!(
-        message,
-        format!("no sound with ID {ended} plays. audio.state lists the sounds.")
-    );
+    for (method, params) in [
+        ("audio.stop", json!({ "id": ended })),
+        (
+            "audio.set_sound_volume",
+            json!({ "id": ended, "volume": 0.5 }),
+        ),
+    ] {
+        let (message, _) = audio.refuse(method, params);
+        assert_eq!(
+            message,
+            format!(
+                "no sound with ID {ended} plays. audio.state (in MCP audio_state) lists the \
+                 sounds."
+            ),
+            "{method}"
+        );
+    }
 }
 
 #[test]
@@ -319,4 +331,57 @@ fn audio_set_volume_takes_a_volume_above_1() {
     let state = audio.call("audio.set_volume", json!({ "volume": 1.5 }));
     assert_near(&state["volume"], 1.5);
     assert_near(&state["sounds"][0]["output_volume"], 0.75);
+}
+
+#[test]
+fn audio_set_bus_refuses_a_call_that_changes_nothing() {
+    let mut audio = AudioRpc::new();
+    let needs_a_change = "audio.set_bus (in MCP audio_set_bus) needs volume or muted, such as \
+                          {\"bus\": \"music\", \"volume\": 0.5}.";
+    let needs_volume = "audio.set_bus (in MCP audio_set_bus): seconds is the fade time of \
+                        volume, so it needs volume.";
+    for (params, expected) in [
+        (json!({ "bus": "music" }), needs_a_change),
+        (json!({ "bus": "music", "seconds": 2.0 }), needs_volume),
+        (
+            json!({ "bus": "music", "muted": true, "seconds": 2.0 }),
+            needs_volume,
+        ),
+    ] {
+        assert_eq!(
+            audio.refuse("audio.set_bus", params.clone()),
+            (expected.to_owned(), INVALID_PARAMS),
+            "{params}"
+        );
+    }
+    let music = &audio.call("audio.state", json!({}))["buses"][1];
+    assert_eq!(music["muted"], false);
+    assert_eq!(music["fade"], Value::Null);
+}
+
+#[test]
+fn audio_set_sound_volume_keeps_the_stop_fade_of_a_stopping_sound() {
+    let mut audio = AudioRpc::new();
+    let id = audio.play(json!({ "path": JUMP, "loop": true }));
+    audio.app.tick(FRAME);
+    audio.call("audio.stop", json!({ "id": id, "fade_seconds": 1.0 }));
+    audio.app.tick(FRAME);
+    let before = audio.call("audio.state", json!({}))["sounds"][0]["volume"]
+        .as_f64()
+        .unwrap();
+    let state = audio.call("audio.set_sound_volume", json!({ "id": id, "volume": 1.0 }));
+    let sound = &state["sounds"][0];
+    assert_eq!(sound["state"], "stopping");
+    assert!(sound["volume"].as_f64().unwrap() <= before, "{sound}");
+    audio.app.tick(FRAME);
+    let after = &audio.call("audio.state", json!({}))["sounds"][0];
+    assert!(after["volume"].as_f64().unwrap() < before, "{after}");
+}
+
+#[test]
+fn a_stop_with_a_fade_ends_a_sound_that_did_not_start_at_once() {
+    let mut audio = AudioRpc::new();
+    let id = audio.play(json!({ "path": JUMP, "loop": true }));
+    let state = audio.call("audio.stop", json!({ "id": id, "fade_seconds": 1.0 }));
+    assert_eq!(state["sounds"], json!([]));
 }

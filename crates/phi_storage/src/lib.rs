@@ -1,0 +1,40 @@
+//! The files of the player: the save slots of one game, in memory or in files.
+
+mod back_end;
+mod device_name;
+mod envelope;
+mod folder_sync;
+mod game_folder;
+mod loaded_save;
+mod locked_file_retry;
+mod old_save;
+mod safe_write;
+mod save_data;
+mod save_folder;
+mod save_folders;
+mod save_name;
+mod save_name_error;
+mod save_slot;
+mod slot_id;
+mod storage;
+mod storage_error;
+mod storage_target;
+mod stored_copy;
+mod write_end;
+mod write_error;
+mod write_job;
+mod write_state;
+mod writer;
+
+pub use game_folder::game_folder;
+pub use loaded_save::LoadedSave;
+pub use save_data::SaveData;
+pub use save_name::SaveName;
+pub use save_name_error::SaveNameError;
+pub use save_slot::SaveSlot;
+pub use slot_id::SlotId;
+pub use storage::Storage;
+pub use storage_error::StorageError;
+pub use storage_target::StorageTarget;
+pub use stored_copy::StoredCopy;
+pub use write_state::WriteState;

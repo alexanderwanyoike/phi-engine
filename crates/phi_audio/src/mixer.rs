@@ -48,11 +48,14 @@ impl AudioMixer {
 
     /// The level of the sound times the level of its bus (0 when muted) times the master volume.
     pub fn output_volume(&self, id: SoundId) -> Option<f32> {
-        let sound = self.sounds.get(&id)?;
+        self.sounds.get(&id).map(|sound| self.output_of(sound))
+    }
+
+    fn output_of(&self, sound: &MixerSound) -> f32 {
         let bus = sound.bus.as_ref().map_or(1.0, |name| {
             self.buses.get(name).map_or(0.0, MixerBus::output)
         });
-        Some(sound.level.value() * bus * self.volume)
+        sound.level.value() * bus * self.volume
     }
 
     /// The master volume.
@@ -98,7 +101,7 @@ impl AudioMixer {
             sound: sound.sound,
             bus: sound.bus.as_ref(),
             volume: sound.level.value(),
-            output_volume: self.output_volume(id).unwrap_or(0.0),
+            output_volume: self.output_of(sound),
             state: sound.state,
             looped: sound.looped,
             seconds: sound.elapsed,

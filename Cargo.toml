@@ -4,6 +4,7 @@ members = [
     "crates/phi_core",
     "crates/phi_json",
     "crates/phi_names",
+    "crates/phi_storage",
     "crates/phi_asset",
     "crates/phi_scene",
     "crates/phi_animation",
@@ -87,6 +88,7 @@ wgsl-parse = "0.6"
 phi_core = { path = "crates/phi_core" }
 phi_json = { path = "crates/phi_json" }
 phi_names = { path = "crates/phi_names" }
+phi_storage = { path = "crates/phi_storage" }
 phi_asset = { path = "crates/phi_asset" }
 phi_scene = { path = "crates/phi_scene" }
 phi_animation = { path = "crates/phi_animation" }

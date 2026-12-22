@@ -16,7 +16,7 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
                 "type": "object",
                 "required": ["path"],
                 "properties": {
-                    "path": sound_file_schema(),
+                    "path": { "type": "string" },
                     "bus": { "type": "string" },
                     "volume": { "type": "number" },
                     "loop": { "type": "boolean" },
@@ -27,7 +27,7 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
         json!({
             "name": "audio_stop",
             "rpcMethod": "audio.stop",
-            "description": "Stop a sound. With fade_seconds, the sound fades out and is stopping until the fade ends. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state.",
+            "description": "Stop a sound. With fade_seconds, a sound that plays fades out and is stopping until the fade ends. A sound that did not start yet (waiting) ends at once, also with a fade. A sound starts at the next step of the game. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -64,7 +64,7 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
         json!({
             "name": "audio_set_bus",
             "rpcMethod": "audio.set_bus",
-            "description": "Change a bus of phi.toml. volume fades to the new volume over seconds (0 or not given sets it at once). muted silences the bus and keeps its volume. A value that is not given keeps its value. Gives the new audio state.",
+            "description": "Change a bus of phi.toml. volume fades to the new volume over seconds (0 or not given sets it at once). muted silences the bus and keeps its volume. A value that is not given keeps its value. Give volume, muted or both. seconds needs volume. Gives the new audio state.",
             "inputSchema": {
                 "type": "object",
                 "required": ["bus"],
@@ -79,7 +79,7 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
         json!({
             "name": "audio_stop_bus",
             "rpcMethod": "audio.stop_bus",
-            "description": "Stop all sounds of a bus of phi.toml, also the sounds of scripts, as audio_stop does with fade_seconds. Gives the new audio state.",
+            "description": "Stop all sounds of a bus of phi.toml, also the sounds of scripts, as audio_stop does with fade_seconds. A sound that did not start yet ends at once. Gives the new audio state.",
             "inputSchema": {
                 "type": "object",
                 "required": ["bus"],
@@ -90,8 +90,4 @@ pub(crate) fn audio_tool_definitions() -> Vec<Value> {
             }
         }),
     ]
-}
-
-fn sound_file_schema() -> Value {
-    json!({ "type": "string", "pattern": "^assets/[^#]+\\.([wW][aA][vV]|[oO][gG][gG])$" })
 }

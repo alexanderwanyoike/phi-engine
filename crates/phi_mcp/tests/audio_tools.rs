@@ -121,3 +121,19 @@ fn audio_tools_refuse_bad_types_before_the_command() {
         assert_eq!(error.code, INVALID_PARAMS, "{method}: {}", error.message);
     }
 }
+
+#[test]
+fn an_mp3_path_gives_the_sound_path_text_through_mcp() {
+    let mut app = App::new();
+    let mut mcp = McpServer::new(64, 64, ProjectFolder::new(std::env::temp_dir()));
+    let path = "assets/sounds/theme.mp3";
+    let reply = call(&mut mcp, &mut app, "audio_play", json!({ "path": path }));
+    assert_eq!(reply["error"]["code"], INVALID_PARAMS);
+    assert_eq!(
+        reply["error"]["message"],
+        format!(
+            "{path}: Phi supports .glb, .gltf, .png, .jpg, .jpeg, .wav, .ogg, .wesl, .mat and \
+             .vfx files"
+        )
+    );
+}

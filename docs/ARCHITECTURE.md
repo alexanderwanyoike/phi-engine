@@ -11,6 +11,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | Crate | Engine crates that it uses |
 | :--- | :--- |
 | `phi_core`, `phi_json`, `phi_names` | None |
+| `phi_storage` | `phi_json` |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
 | `phi_audio` | `phi_core`, `phi_asset`, `phi_names` |
 | `phi_scene` | `phi_core`, `phi_asset`, `phi_json`, `phi_names` |
@@ -24,7 +25,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
-| `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
+| `phi_engine` | All of the crates above. `phi_storage` only on the desktop. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
@@ -200,7 +201,7 @@ The scene loader does not use `SceneCommand` for each change, and the scripts sp
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
-`render.set_display` of RPC changes the `DisplayControl` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.graphics` reads the game's `GraphicsSettings` resource. `render.set_graphics` changes the same resource, and the extract step copies it into `FrameDesc`. These settings are not scene data. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. The graphics query uses its adapter capabilities to report the effective sample count and FXAA setting. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
+`render.set_display`, `render.confirm_display` and `render.revert_display` of RPC change the `DisplayControl` resource of `phi_render` and use no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.graphics` reads the game's `GraphicsSettings` resource. `render.set_graphics` changes the same resource, and the extract step copies it into `FrameDesc`. These settings are not scene data. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. The graphics query uses its adapter capabilities to report the effective sample count and FXAA setting. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
 
 ## Physics Data (`phi_scene`)
 
@@ -371,6 +372,92 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 Each JSON file of a project goes through `phi_scene::parse_json_file`, which is `phi_json::parse`. `phi_json` is a small crate with no engine dependencies and no plugin, so each crate that reads JSON can use it. The files are scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
 
 The check is for JSON that a person or an outside tool writes. The requests of the RPC port and of the stdio MCP server use it (see the error codes in [MCP_SPEC.md](MCP_SPEC.md#error-codes-of-the-tcp-port)), and so do the JSON arguments of `phi rpc`, such as the markers of `set-markers`. JSON that Phi writes does not use it. For example, the script runtime writes its commands with `JSON.stringify`, which cannot give a key two times, and the engine reads them in each step.
+
+## Files of the Player (`phi_storage`)
+
+`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` uses the store yet, and a web build does not have the crate.
+
+`Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
+
+* `Memory` is the default. It writes no file, and the data goes away with the store.
+* `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder.
+
+### The folder of a game
+
+A slot is the file `phi/games/<game>/saves/<save>/<slot>.json` in the folder of the user. `<game>` is the name in `phi.toml` as one correct folder name (`game_folder`):
+
+* Each character other than a letter, a digit, a space, `-` and `_` becomes `_`.
+* The name of a Windows device gets a `_` at its end, so `CON` becomes `CON_`.
+
+Thus the games `a/b` and `a_b` share one folder, and also their saves and settings. The games `CON` and `CON_` also share one. On Windows and macOS, names that differ only in upper and lower case, such as `Pip` and `pip`, share one too. Each game needs a name of its own.
+
+A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and cannot be the name of a Windows device. A name that differs from an existing name only in upper and lower case is an error for `write` and for `delete`, because Windows and macOS would use one file for the two names. The store also knows the folders with no slot, because a delete does not remove the folder. A person can copy two such files to a disk on Linux. Then each of them is a slot, and the store can save and delete it. These rules are the same on each system.
+
+### The file of a slot
+
+```json
+{
+  "phi_save": 1,
+  "version": 2,
+  "data": { "highestLevel": 4, "bestSeconds": [81.2, 95.0] }
+}
+```
+
+`phi_save` is the version of this form and `version` is the version of the game data. The store does not change the text of `data`, so a number such as `9007199254740993` stays exact. A person can edit the file, so `phi_json::parse` reads it.
+
+* **Phi writes only what it can read.** Before a write, the same parse checks the complete file. It refuses a key that an object has two times, half of an emoji, a number that is too large and data with too many levels (the parse stops at a depth of 128).
+* **The size limit** is 1 MiB of JSON for each slot (`SaveData::MAX_BYTES`).
+* **A save with a lower `version`** than the slot is an error. `delete` makes the slot free.
+* **A file that the store did not read at its start** stays. A different copy of the game can make it, or its drive can connect later. A save gives the state `Failed`, a `delete` gives an error, and the next start of the game loads the file.
+* **A folder that Phi cannot list at the start** can have good saves that the store does not know. If it is `saves`, each write and each delete is an error. If it is the folder of one save, this is so only for that save. A link to a drive that is not connected is also such a folder. If `saves` does not exist, the game has no saves yet.
+* **The texts of the errors** give the file inside the folder of the game. The log gives the full path, which can have the name of the user.
+
+### A safe write
+
+The folder of one save has these files:
+
+| File | Meaning |
+| :--- | :--- |
+| `main.json` | The last save |
+| `main.bak.json` | The last good save before it |
+| `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
+
+A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes.
+
+The thread does these steps in this order (`safe_write.rs`):
+
+1. It writes a temporary file in the folder of the slot, and syncs it. If the folder is new, it also syncs the parent of each folder that it makes.
+2. It reads the files of the slot again, because a different copy of the game can write them. If they are newer, if it cannot read them, or if the store never read them, it writes nothing. The state is then `Newer` or `Failed`.
+3. It renames `main.json` to `main.bak.json`. If `main.json` is damaged, it copies the file to the first free `.bad` name, and the backup stays. If the copy fails, the damaged file stays and the state is `Failed`. Each later save tries the copy again first.
+4. It renames the temporary file to `main.json`. If this fails, it removes the `.bad` copy of step 3, because the damaged file is still in its place. A copy from an earlier write stays.
+5. On Unix, it syncs the folder.
+
+Thus a crash at any point leaves the last good save in `main.json` or in `main.bak.json`. A very short time between step 2 and step 4 stays open. Two copies of the game must save in that time to lose a save. On Windows, a virus scanner can lock a new file, so each rename and each remove tries again for about 1 second.
+
+A crash can leave a temporary file (`.tmp` and random letters). The store ignores it.
+
+`delete` waits for the write of the slot that is in progress. Then it removes the backup first and `main.json` last, so a crash between the two does not bring the old backup back. On Unix, it also syncs the folder. The `.bad` files stay. If the delete fails, the store writes the save that waited. `delete` runs in the thread of the game, and its description in `storage.rs` gives the longest time.
+
+### The copy that a game gets
+
+`Storage::load` looks at `main.json` first. It uses the backup only if `main.json` is damaged or absent.
+
+| `main.json` | Backup | Result | Next save |
+| :--- | :--- | :--- | :--- |
+| Good | Any | `Good` with the last save | Yes |
+| Newer `phi_save` | Any | `Newer` | No, until a delete |
+| Phi cannot read it | Any | `Failed` with the reason | No, in this run |
+| Damaged or absent | Good | `Good` with the backup, and a warning in the log | Yes |
+| Damaged or absent | Newer `phi_save` | `Newer` | No, until a delete |
+| Damaged or absent | Phi cannot read it | `Failed` with the reason | No, in this run |
+| Damaged | Damaged or absent | `Recovered` | Yes |
+| Absent | Damaged | `Recovered` | Yes |
+
+If Phi could not list the folder of the save, the result is `Failed` with the reason. A name that differs from an existing name only in case is an error. So a game does not take such a save as new. `Storage::slots` does not show the saves in a folder that Phi could not list. A link to a place that is not there counts as a folder that Phi could not list, also for the folder `saves` and its parents.
+
+A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The file stays as `main.json` until the first save, so a corrected game can load it again.
+
+A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write. If a write fails before it changes a file, `main.json` still has the save from before it. After a mark on the new save, `load` uses the backup and not that file, although the file is newer. No file is lost, because the next save makes that file the backup.
 
 ## Window Host
 

@@ -2810,6 +2810,7 @@ dependencies = [
  "phi_rpc",
  "phi_scene",
  "phi_script",
+ "phi_storage",
  "phi_ui",
  "pollster",
  "serde",
@@ -2857,6 +2858,7 @@ dependencies = [
  "phi_core",
  "phi_input",
  "phi_json",
+ "phi_render",
  "phi_rpc",
  "phi_scene",
  "phi_ui",
@@ -3067,6 +3069,18 @@ dependencies = [
  "tracing-subscriber",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "phi_storage"
+version = "0.13.0"
+dependencies = [
+ "phi_json",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

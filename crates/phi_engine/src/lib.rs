@@ -68,6 +68,8 @@ mod quit_requested;
 mod renderer_start;
 mod replay_input;
 mod request_frame;
+#[cfg(feature = "live_tools")]
+mod rpc_requests;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]

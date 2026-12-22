@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 use crate::display_mode::DisplayMode;
 use crate::display_patch::DisplayPatch;
 use crate::display_settings::DisplaySettings;
@@ -9,14 +11,18 @@ use crate::window_size::WindowSize;
 ///
 /// The window size and the fullscreen mode are two values, so a player who leaves fullscreen
 /// gets the old window size, and a player who enters it gets the old mode.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct DisplayValues {
+    #[serde(flatten)]
     pub settings: DisplaySettings,
     /// `None` is the size of `[window]` in `phi.toml`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub window_size: Option<WindowSize>,
     /// `None` is the current mode of the monitor.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fullscreen_mode: Option<DisplayMode>,
     /// The id of a monitor. `None` is the monitor that the system selected.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub monitor: Option<String>,
 }
 

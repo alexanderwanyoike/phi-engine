@@ -59,6 +59,7 @@ pub(crate) fn request(
                 };
                 set_once(&mut params, field, value)?;
             }
+            check_bus_change(&params)?;
             Ok(("audio.set_bus", params))
         }
         ("audio-stop-bus", [Word::Value(name), options @ ..]) => {
@@ -71,6 +72,20 @@ pub(crate) fn request(
             Ok(("audio.stop_bus", params))
         }
         _ => Err(InvalidArguments),
+    }
+}
+
+/// The rule of `audio.set_bus`: a change of the volume or the mute, and a fade time only with a
+/// volume.
+fn check_bus_change(params: &Value) -> Result<(), RpcRequestError> {
+    let fades = params
+        .get("seconds")
+        .is_some_and(|seconds| seconds != &json!(0.0));
+    let changes = params.get("muted").is_some() && !fades;
+    if params.get("volume").is_some() || changes {
+        Ok(())
+    } else {
+        Err(RpcRequestError::InvalidArguments)
     }
 }
 
