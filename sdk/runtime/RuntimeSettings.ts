@@ -1,6 +1,6 @@
 import type { SettingsSaveState } from '../settings/SettingsSaveState';
 import type { SettingsService } from '../settings/SettingsService';
-import type { EngineOutputBus } from './EngineOutputBus';
+import { stepBus } from './StepBus';
 
 /** The smallest text scale that the player can select. Rust makes the same check. */
 const MIN_TEXT_SCALE = 1;
@@ -14,8 +14,6 @@ const START_TEXT_SCALE = 1;
  * the scene changes.
  */
 export class RuntimeSettings implements SettingsService {
-  private bus: EngineOutputBus | null = null;
-
   private textScaleValue = START_TEXT_SCALE;
 
   /** The scale that a script set in this step, until Rust gives it back in the next step. */
@@ -23,29 +21,10 @@ export class RuntimeSettings implements SettingsService {
 
   private saveStateValue: SettingsSaveState = { state: 'none' };
 
-  /** Rust gets the commands of a step at its end, so a call at a different time would go away. */
-  private inStep = false;
-
-  attach(bus: EngineOutputBus): void {
-    this.bus = bus;
-  }
-
-  beginStep(textScale: number, saveState: SettingsSaveState): void {
-    this.inStep = true;
+  sync(textScale: number, saveState: SettingsSaveState): void {
     this.textScaleValue = textScale;
     this.pendingTextScale = null;
     this.saveStateValue = saveState;
-  }
-
-  endStep(): void {
-    this.inStep = false;
-  }
-
-  private stepBus(call: string): EngineOutputBus {
-    if (!this.bus || !this.inStep) {
-      throw new Error(`Use Settings.${call} during a game step, such as in onStart().`);
-    }
-    return this.bus;
   }
 
   get textScale(): number {
@@ -58,7 +37,7 @@ export class RuntimeSettings implements SettingsService {
         `Settings.textScale must be from ${MIN_TEXT_SCALE} to ${MAX_TEXT_SCALE}, not ${value}.`,
       );
     }
-    this.stepBus('textScale').setTextScale(value);
+    stepBus.outputFor('Settings.textScale').setTextScale(value);
     this.pendingTextScale = value;
   }
 
@@ -67,12 +46,12 @@ export class RuntimeSettings implements SettingsService {
   }
 
   save(): void {
-    this.stepBus('save()').saveSettings();
+    stepBus.outputFor('Settings.save()').saveSettings();
     this.saveStateValue = { state: 'saving' };
   }
 
   reset(): void {
-    this.stepBus('reset()').resetSettings();
+    stepBus.outputFor('Settings.reset()').resetSettings();
     this.pendingTextScale = START_TEXT_SCALE;
   }
 }

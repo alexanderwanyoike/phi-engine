@@ -4,9 +4,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use phi_asset::{AssetPlugin, AssetServer, MemoryReader};
 use phi_core::{App, Entity, Transform2D};
 use phi_input::{InputPlugin, InputState};
-use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents};
+use phi_scene::{ScenePlugin, ScriptAttachment, ScriptComponents, Sky};
 use phi_script::{ScriptChanges, ScriptPlugin, ScriptRuntime, ScriptSource};
 use phi_ui::{ElementId, ElementProps, UiPlugin, UiTree, UiViewport};
 
@@ -131,6 +132,28 @@ fn a_press_event_reaches_only_the_component_that_owns_the_button() {
     press(&mut app, "ui_down");
     press(&mut app, "ui_accept");
     assert_eq!(texts(&app), ["resume 1", "quit 1"]);
+}
+
+#[test]
+fn half_of_an_emoji_in_a_log_line_a_text_and_a_key_does_not_stop_the_other_commands_of_the_step() {
+    let mut app = start("half_character");
+    // The sky keeps its params only with an asset server.
+    app.insert_resource(AssetServer::new(MemoryReader::default()))
+        .add_plugin(AssetPlugin);
+    let entity = add(&mut app, "HalfCharacter", serde_json::json!({}));
+
+    let log = phi_test_log::log_text(|| run(&mut app, 2));
+
+    let position = app.world.get_component::<Transform2D>(entity).unwrap();
+    assert_eq!(position.position.x, 1.0);
+    assert_eq!(texts(&app), ["Half \u{FFFD}"]);
+    assert!(log.contains("Half \u{FFFD}"), "{log}");
+    assert!(log.contains(r"Not half \ud83d"), "{log}");
+    let sky = app
+        .world
+        .get_resource::<Sky>()
+        .expect("the sky of the script");
+    assert_eq!(sky.params.keys().collect::<Vec<_>>(), ["\u{FFFD}"]);
 }
 
 #[test]

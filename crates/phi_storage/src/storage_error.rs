@@ -46,7 +46,7 @@ pub enum StorageError {
         reason: ErrorKind,
     },
     /// The value of a key in a page.
-    #[error("cannot save {id}: {}", page_reason::unreadable(*reason))]
+    #[error("cannot save {id}: {}", page_reason::unreadable("the save there", *reason))]
     UnreadableValue { id: SlotId, reason: ErrorKind },
     #[error("cannot change {id}: {}", page_reason::blocked(*reason))]
     Blocked { id: SlotId, reason: ErrorKind },

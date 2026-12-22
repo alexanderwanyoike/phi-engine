@@ -9,11 +9,12 @@ pub(crate) fn blocked(reason: ErrorKind) -> String {
     )
 }
 
-pub(crate) fn unreadable(reason: ErrorKind) -> String {
+/// The `value` names what the page keeps under the key, such as `the save there`.
+pub(crate) fn unreadable(value: &str, reason: ErrorKind) -> String {
     match reason {
-        ErrorKind::FileTooLarge => "the save there is too large for this version of the game. \
-                                    Start a newer version of the game"
-            .to_owned(),
-        _ => format!("the browser cannot read the save there ({reason}). Load the page again"),
+        ErrorKind::FileTooLarge => format!(
+            "{value} is too large for this version of the game. Start a newer version of the game"
+        ),
+        _ => format!("the browser cannot read {value} ({reason}). Load the page again"),
     }
 }

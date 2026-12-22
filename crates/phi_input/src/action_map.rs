@@ -7,7 +7,12 @@ use crate::stick_direction::StickDirection;
 
 /// A single digital input source that can trigger a named game action or axis direction.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(tag = "device", content = "code", rename_all = "snake_case")]
+#[serde(
+    tag = "device",
+    content = "code",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
 pub enum InputBinding {
     Key(KeyCode),
     Mouse(MouseButton),
@@ -17,6 +22,7 @@ pub enum InputBinding {
 
 /// Configuration for a continuous 1D input axis (e.g., `"move_x"`, `"turn"`, `"throttle"`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AxisConfig {
     #[serde(default)]
     pub positive: Vec<InputBinding>,
@@ -39,6 +45,7 @@ fn default_deadzone() -> f32 {
 /// The engine never hardcodes game-specific verbs like "fire" or "jump" — each game defines
 /// its own actions and axes in `phi.toml` (or programmatically via `InputMap`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct InputMap {
     #[serde(default)]
     pub actions: HashMap<String, Vec<InputBinding>>,

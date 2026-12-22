@@ -32,6 +32,9 @@ pub struct InputState {
     /// gilrs reads the gamepads also while the window has no focus, and such a window must
     /// get no input.
     unfocused: bool,
+    /// The next gamepad state is the first one after the focus came back, so it shows the
+    /// buttons that the player already held.
+    gamepad_shows_held: bool,
     last_device: InputDevice,
 
     synthetic_actions: SyntheticActions,
@@ -76,6 +79,12 @@ impl InputState {
         self.mouse_buttons.set(button, pressed);
     }
 
+    /// Tells that the player held the key when the window got the focus. That is not a press, so
+    /// the key counts only after its release and a new press.
+    pub fn ignore_held_key(&mut self, key: KeyCode) {
+        self.keys.ignore_until_release(key);
+    }
+
     /// The mouse position in normalized device coordinates: -1 to 1, with +y up.
     pub fn set_mouse_ndc(&mut self, ndc: Vec2) {
         if ndc != self.mouse_ndc {
@@ -95,6 +104,7 @@ impl InputState {
     /// Without the focus, the window gets no key or button release, so this releases all
     /// keys and buttons, and the gamepad state stays empty until the focus comes back.
     pub fn set_focused(&mut self, focused: bool) {
+        self.gamepad_shows_held |= self.unfocused && focused;
         self.unfocused = !focused;
         if self.unfocused {
             self.keys.release_all();
@@ -112,9 +122,14 @@ impl InputState {
         if self.unfocused {
             return;
         }
+        if std::mem::take(&mut self.gamepad_shows_held) {
+            for button in &buttons {
+                self.gamepad_buttons.ignore_until_release(*button);
+            }
+        }
         let new_press = buttons
             .iter()
-            .any(|button| !self.gamepad_buttons.latest(button));
+            .any(|button| self.gamepad_buttons.is_new_press(button));
         let new_tilt = axes.iter().any(|(axis, value)| {
             value.abs() >= STICK_PRESS && self.gamepad_axis(*axis).abs() < STICK_PRESS
         });
@@ -123,6 +138,22 @@ impl InputState {
         }
         self.gamepad_buttons.set_all(&buttons);
         self.gamepad_axes = axes;
+    }
+
+    /// The state after a gamepad event that waited since the last frame. The newest state of the
+    /// frame comes after it, with `set_gamepad_state`.
+    ///
+    /// After the focus comes back, only the newest state tells which buttons the player holds.
+    /// The events before it are from the time without the focus, so they do not count.
+    pub(crate) fn set_waiting_gamepad_state(
+        &mut self,
+        buttons: HashSet<GamepadButton>,
+        axes: HashMap<GamepadAxis, f32>,
+    ) {
+        if self.gamepad_shows_held {
+            return;
+        }
+        self.set_gamepad_state(buttons, axes);
     }
 
     // --- Synthetic playtest overrides (works with any game's custom action/axis names) ---

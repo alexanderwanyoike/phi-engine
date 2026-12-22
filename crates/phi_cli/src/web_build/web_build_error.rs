@@ -23,8 +23,6 @@ pub enum WebBuildError {
     NamesFile(#[from] NamesFileError),
     #[error("{0}")]
     Script(#[from] ScriptError),
-    #[error("remove max_gzip_kb from the [web] table of phi.toml. Web builds have no size limit")]
-    RemovedSizeLimit,
     #[error(
         "{} has no phi-engine package in node_modules. Run `yarn install` in the project folder",
         .0.display()

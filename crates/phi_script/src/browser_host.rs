@@ -2,6 +2,7 @@ use js_sys::{Function, Reflect};
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 
 use crate::bridge::{RuntimeCommand, StepPayload};
+use crate::display_calls::DISPLAY_GLOBAL;
 use crate::phase_calls::PhaseCalls;
 use crate::physics_calls::PHYSICS_GLOBAL;
 use crate::protocol::{
@@ -18,6 +19,7 @@ pub struct BrowserHost {
     calls: PhaseCalls,
     _world_function: Closure<dyn Fn(f64) -> String>,
     _physics_function: Closure<dyn Fn(String) -> String>,
+    _display_function: Closure<dyn Fn(String) -> String>,
 }
 
 impl BrowserHost {
@@ -38,13 +40,19 @@ impl BrowserHost {
         let reads = slot.clone();
         let world_function =
             Closure::<dyn Fn(f64) -> String>::new(move |id: f64| reads.world_transform(id));
+        let display = slot.clone();
+        let display_function = Closure::<dyn Fn(String) -> String>::new(move |call: String| {
+            display.call_display(&call)
+        });
         install(PHYSICS_GLOBAL, function.as_ref())?;
         install(WORLD_GLOBAL, world_function.as_ref())?;
+        install(DISPLAY_GLOBAL, display_function.as_ref())?;
         Ok(Self {
             step,
             calls: slot,
             _world_function: world_function,
             _physics_function: function,
+            _display_function: display_function,
         })
     }
 

@@ -1,0 +1,317 @@
+//! A desktop window goes to exclusive fullscreen at a listed video mode, and the desktop gets its
+//! own mode back. Each test starts a virtual X11 screen of its own and changes only that screen.
+//! The tests need Xvfb, xrandr, metacity, wmctrl, xmessage and xdotool, so `cargo test` runs them only on
+//! request. CI and a Linux computer run them with
+//! `cargo test --workspace --test window_modes -- --ignored --test-threads=1`.
+#![cfg(target_os = "linux")]
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+#[path = "support/fixture_copy.rs"]
+mod fixture_copy;
+#[path = "support/fixture_files.rs"]
+mod fixture_files;
+#[path = "support/running.rs"]
+mod running;
+#[path = "support/virtual_screen.rs"]
+mod virtual_screen;
+use fixture_copy::fresh_copy;
+use fixture_files::remove_old;
+use running::{Running, TIME_LIMIT};
+use virtual_screen::VirtualScreen;
+
+const GAME: &str = "display_at_exit";
+const DESKTOP: &str = "2560x1440";
+const SMALL: &str = "1280x720";
+/// The output of the numbers that `cvt` gives for each size at 60 Hz.
+const MODES: [(&str, &str); 3] = [
+    (DESKTOP, "241.5 2560 2608 2640 2720 1440 1443 1448 1481"),
+    ("1920x1080", "148.5 1920 2008 2052 2200 1080 1084 1089 1125"),
+    (SMALL, "74.25 1280 1390 1430 1650 720 725 730 750"),
+];
+
+/// A game window on a virtual screen that has a list of video modes.
+struct Window {
+    project: PathBuf,
+    game: Running,
+    screen: VirtualScreen,
+}
+
+impl Window {
+    fn open(test: &str) -> Self {
+        Self::open_with(test, &[])
+    }
+
+    fn open_with(test: &str, variables: &[(&str, &Path)]) -> Self {
+        let project = fresh_copy(GAME, test);
+        let screen = VirtualScreen::start(test, &format!("{DESKTOP}x24"));
+        for (size, timing) in MODES {
+            let name = mode_name(size);
+            let mut new_mode = vec!["--newmode", &name];
+            new_mode.extend(timing.split(' '));
+            xrandr(&screen, &new_mode);
+            xrandr(&screen, &["--addmode", "screen", &name]);
+        }
+        let desktop = mode_name(DESKTOP);
+        xrandr(&screen, &["--output", "screen", "--mode", &desktop]);
+
+        let game = screen.start_game(&project, &["--rpc", "--render-level", "basic"], variables);
+        let window = Self {
+            project,
+            game,
+            screen,
+        };
+        wait_until("the game starts", || window.display().is_some());
+        assert_eq!(window.screen_mode(), DESKTOP);
+        window
+    }
+
+    fn display(&self) -> Option<Value> {
+        let answer = self.screen.rpc(&self.project, &["display"]);
+        serde_json::from_slice(&answer.stdout).ok()
+    }
+
+    /// The number of the last frame of the game. This question draws no frame.
+    fn frame(&self) -> Value {
+        let answer = self.screen.rpc(&self.project, &["state"]);
+        let state: Value = serde_json::from_slice(&answer.stdout).expect("the state of the game");
+        state["frame"].clone()
+    }
+
+    fn modes(&self) -> Value {
+        self.display().expect("the state of the display")["modes"].clone()
+    }
+
+    fn change(&self, request: &[&str]) {
+        let answer = self.screen.rpc(&self.project, request);
+        let error = String::from_utf8_lossy(&answer.stderr);
+        assert!(answer.status.success(), "{request:?} failed: {error}");
+    }
+
+    /// Waits until the game handled each event that the screen sent before this call. A key that
+    /// is down when the game handles the focus is not a new press.
+    fn wait_for_sent_events(&self) {
+        // The frame of the first answer can be older than the last event.
+        for _ in 0..2 {
+            self.display().expect("the state of the display");
+        }
+    }
+
+    /// Runs a program on the virtual screen and tells if it succeeded.
+    fn run(&self, program: &str, arguments: &[&str]) -> bool {
+        let status = self.screen.command(program).args(arguments).status();
+        status.expect("the program runs").success()
+    }
+
+    /// Goes to the mode with no wait for a confirm.
+    fn go_to(&self, size: &str) {
+        self.change(&["display-mode", &format!("{size}@60"), "--keep"]);
+        self.wait_for_screen_mode(size);
+    }
+
+    /// The size of the video mode that the virtual screen really has.
+    fn screen_mode(&self) -> String {
+        let state = xrandr(&self.screen, &["--current"]);
+        let line = state.lines().find(|line| line.contains('*'));
+        let name = line.and_then(|line| line.split_whitespace().next());
+        let name = name.expect("the screen has a video mode");
+        name.trim_start_matches("phi-").to_owned()
+    }
+
+    fn wait_for_screen_mode(&self, size: &str) {
+        wait_until(size, || self.screen_mode() == size);
+    }
+
+    /// Checks also that the game did not go back before its end.
+    fn wait_for_end_in(&mut self, size: &str) {
+        assert!(self.game.wait_for_end().success());
+        assert_eq!(self.screen_mode(), size);
+    }
+}
+
+fn mode_name(size: &str) -> String {
+    format!("phi-{size}")
+}
+
+fn xrandr(screen: &VirtualScreen, arguments: &[&str]) -> String {
+    let output = screen.command("xrandr").args(arguments).output();
+    let output = output.expect("xrandr runs");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "xrandr {arguments:?}: {error}");
+    String::from_utf8(output.stdout).expect("the text of xrandr")
+}
+
+/// The file of the C library that this test uses.
+fn c_library() -> PathBuf {
+    let maps = fs::read_to_string("/proc/self/maps").expect("the files in the memory");
+    let mut files = maps
+        .lines()
+        .filter_map(|line| line.split_whitespace().last());
+    let library = files.find(|file| file.contains("/libc.so"));
+    PathBuf::from(library.expect("the C library"))
+}
+
+fn wait_until(what: &str, is_true: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !is_true() {
+        assert!(start.elapsed() < TIME_LIMIT, "no end of the wait: {what}");
+        sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_player_goes_to_a_small_mode_and_back_and_keeps_all_modes() {
+    let window = Window::open("modes_small_and_back");
+    let all = json!([
+        { "width": 2560, "height": 1440, "refresh_rate": 60 },
+        // The mode that Xvfb starts with has no refresh rate, and Xvfb always keeps it.
+        { "width": 2560, "height": 1440, "refresh_rate": 0 },
+        { "width": 1920, "height": 1080, "refresh_rate": 60 },
+        { "width": 1280, "height": 720, "refresh_rate": 60 },
+    ]);
+    assert_eq!(window.modes(), all);
+
+    for size in [DESKTOP, SMALL, DESKTOP] {
+        window.go_to(size);
+        assert_eq!(window.modes(), all, "after {size}");
+    }
+}
+
+/// The guard for `x11_monitor_events.rs` of `phi_engine`.
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_mode_change_from_outside_is_in_the_list_of_monitors() {
+    let window = Window::open("modes_outside");
+    let mode = mode_name("1920x1080");
+    let same_screen = ["--fb", DESKTOP, "--output", "screen", "--mode", &mode];
+    xrandr(&window.screen, &same_screen);
+
+    // The host reads the monitors before each change of the window.
+    window.change(&["window-mode", "borderless", "--keep"]);
+
+    let state = window.display().expect("the state of the display");
+    let monitor = &state["monitors"][0];
+    assert_eq!(
+        (&monitor["width"], &monitor["height"]),
+        (&json!(1920), &json!(1080))
+    );
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_game_that_cannot_use_libxrandr_offers_no_exclusive_fullscreen() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("modes_no_libxrandr_folder");
+    remove_old(&folder);
+    fs::create_dir_all(&folder).expect("the library folder");
+    // `x11-dl` looks for a missing library in a second place, so the C library, which has no
+    // RandR functions, takes its name.
+    symlink(c_library(), folder.join("libXrandr.so.2")).expect("the library with no functions");
+
+    let variables = [("LD_LIBRARY_PATH", folder.as_path())];
+    let window = Window::open_with("modes_no_libxrandr", &variables);
+
+    let state = window.display().expect("the state of the display");
+    let supports = &state["supports"];
+    assert_eq!(supports["modes"], false);
+    assert_eq!(supports["window_modes"], json!(["windowed", "borderless"]));
+    let output = window.screen.game_output();
+    assert_eq!(output.matches("libXrandr").count(), 1, "{output}");
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr and xmessage"]
+fn the_old_mode_comes_back_after_the_time_while_the_window_is_hidden() {
+    let window = Window::open("modes_hidden");
+    window.change(&["display-mode", "1280x720@60"]);
+    window.wait_for_screen_mode(SMALL);
+    let start = Instant::now();
+
+    let mut cover = window.screen.command("xmessage");
+    cover.args(["-geometry", "2560x1440+0+0", "A window that hides the game"]);
+    let _cover = Running(cover.spawn().expect("xmessage starts"));
+    wait_until("the game draws no frames", || {
+        let frame = window.frame();
+        sleep(Duration::from_millis(500));
+        window.frame() == frame
+    });
+    let last_frame = window.frame();
+
+    window.wait_for_screen_mode(DESKTOP);
+    assert_eq!(window.frame(), last_frame, "the window was not hidden");
+    assert!(start.elapsed() > Duration::from_secs(10), "no wait");
+    let state = window.display().expect("the state of the display");
+    assert_eq!(state["reason"], "timeout", "{state}");
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr, metacity and wmctrl"]
+fn the_close_button_gives_the_desktop_its_mode_back() {
+    let mut window = Window::open("modes_close_button");
+    let _window_manager = window.screen.start_window_manager();
+    window.go_to(SMALL);
+
+    window.screen.close(GAME, &mut window.game);
+
+    window.wait_for_end_in(DESKTOP);
+}
+
+#[test]
+#[ignore = "needs Xvfb, xrandr, metacity, wmctrl and xdotool"]
+fn one_long_key_press_applies_a_mode_but_does_not_keep_it() {
+    let window = Window::open("modes_long_press");
+    // The window manager takes the focus from the window for a moment when the mode changes.
+    let _window_manager = window.screen.start_window_manager();
+    wait_until("the window manager knows the window", || {
+        window.run("wmctrl", &["-a", GAME])
+    });
+    let focus = ["search", "--name", GAME, "windowfocus", "--sync"];
+    assert!(window.run("xdotool", &focus));
+    window.wait_for_sent_events();
+    assert!(window.run("xdotool", &["key", "Down"]));
+
+    assert!(window.run("xdotool", &["keydown", "Return"]));
+    window.wait_for_screen_mode(SMALL);
+    // The key repeats after about half a second.
+    sleep(Duration::from_secs(1));
+    assert!(window.run("xdotool", &["keyup", "Return"]));
+
+    let state = window.display().expect("the state of the display");
+    assert_eq!(state["change"], "waiting", "{state}");
+
+    assert!(window.run("xdotool", &["key", "Return"]));
+    wait_until("the new press keeps the mode", || {
+        window
+            .display()
+            .is_some_and(|state| state["change"] == "kept")
+    });
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_quit_in_a_frame_gives_the_desktop_its_mode_back() {
+    let mut window = Window::open("modes_quit_frame");
+    window.go_to(SMALL);
+
+    window.change(&["settings-set", "--text-scale", "1.5"]);
+
+    window.wait_for_end_in(DESKTOP);
+}
+
+#[test]
+#[ignore = "needs Xvfb and xrandr"]
+fn a_quit_in_an_rpc_step_gives_the_desktop_its_mode_back() {
+    let mut window = Window::open("modes_quit_step");
+    window.go_to(SMALL);
+
+    // The game can end before the answer arrives.
+    window.screen.rpc(&window.project, &["step", "2000"]);
+
+    window.wait_for_end_in(DESKTOP);
+}

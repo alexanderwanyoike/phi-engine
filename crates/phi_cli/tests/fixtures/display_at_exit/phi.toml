@@ -1,0 +1,11 @@
+[project]
+name = "display_at_exit"
+entry_scene = "scenes/main.scn"
+scripts_entry = "scripts/index.ts"
+
+[window]
+width = 64
+height = 64
+
+[display]
+frame_limit = 20

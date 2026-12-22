@@ -10,7 +10,7 @@ use phi_core::App;
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
-use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPlugin};
+use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
     PrefabLibraryError, PrefabPlacementError, RenderTextures, SceneDocument, SceneError,
@@ -22,11 +22,11 @@ use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::manifest_error::ManifestError;
+use crate::manifest_value::read_manifest;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::names_file::report_names_file_update;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::player_settings::use_player_settings;
-use crate::player_settings::{StartSettings, SETTINGS_ACTIONS};
+use crate::player_settings::{use_player_settings, StartSettings, SETTINGS_ACTIONS};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
@@ -81,12 +81,8 @@ pub enum ProjectError {
         #[source]
         source: std::io::Error,
     },
-    #[error("failed to parse {path}: {source}")]
-    Toml {
-        path: PathBuf,
-        #[source]
-        source: toml::de::Error,
-    },
+    #[error(transparent)]
+    Manifest(#[from] ManifestError),
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
@@ -166,6 +162,7 @@ pub enum ProjectError {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectMeta {
     pub name: String,
     #[serde(default = "default_entry_scene")]
@@ -183,6 +180,7 @@ fn default_scripts_entry() -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct WindowMeta {
     #[serde(default = "default_width")]
     pub width: u32,
@@ -209,6 +207,7 @@ fn default_height() -> u32 {
 
 /// The `[ui]` table of `phi.toml`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UiMeta {
     /// Font files that the interface adds to its bundled fonts, as paths in the project with `/`
     /// between the parts.
@@ -218,6 +217,7 @@ pub struct UiMeta {
 
 /// Declarative game project manifest loaded from `<game_dir>/phi.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectManifest {
     pub project: ProjectMeta,
     #[serde(default)]
@@ -540,6 +540,7 @@ impl LoadedProject {
             .fonts
             .iter()
             .map(|(path, data)| (path.as_str(), data.as_slice()));
+        let start = StartSettings::from(&self.manifest);
         let mut app = App::new();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(paths) = &self.sound_paths {
@@ -563,12 +564,12 @@ impl LoadedProject {
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
-            .insert_resource(DisplayControl::new(self.manifest.display))
+            .insert_resource(start.display_control())
             .insert_resource(self.manifest.render.settings())
             .insert_resource(self.manifest.render.view_layers.clone())
             .insert_resource(self.manifest.render_textures.clone())
             .insert_resource(self.manifest.graphics)
-            .insert_resource(StartSettings::from(&self.manifest))
+            .insert_resource(start)
             .insert_resource(SETTINGS_ACTIONS);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.project_dir {
@@ -705,6 +706,18 @@ impl LoadedProject {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+impl LoadedProject {
+    /// Gives the app the saves and the settings that the player has in this page. Call it before
+    /// the window host starts, so that the first script step and the first frame have them.
+    pub fn use_page_storage(&self, app: &mut App) {
+        let target = phi_storage::StorageTarget::Browser;
+        let storage = phi_storage::Storage::open(target, &self.manifest.project.name);
+        app.insert_resource(storage);
+        use_player_settings(&mut app.world);
+    }
+}
+
 /// Applies the render level of the command line, which is for one run.
 #[cfg(not(target_arch = "wasm32"))]
 fn override_render_level(app: &mut App, level: Option<phi_render::RenderPreference>) {
@@ -714,10 +727,7 @@ fn override_render_level(app: &mut App, level: Option<phi_render::RenderPreferen
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    let manifest: ProjectManifest = toml::from_str(text).map_err(|source| ProjectError::Toml {
-        path: PathBuf::from(MANIFEST_FILE),
-        source,
-    })?;
+    let manifest: ProjectManifest = read_manifest(text)?;
     check_scene_file(&manifest.project.entry_scene).map_err(ProjectError::EntryScene)?;
     for font in &manifest.ui.fonts {
         check_font_path(font)?;
@@ -798,13 +808,6 @@ mod tests {
             let manifest = manifest_with_font(font).expect(font);
             assert_eq!(manifest.ui.fonts, [font]);
         }
-    }
-
-    #[test]
-    fn the_old_web_size_limit_does_not_stop_desktop_loading() {
-        let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
-            .expect("the removed web setting does not affect game loading");
-        assert_eq!(manifest.project.name, "Test");
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import type { AudioWire } from './AudioWire';
+import type { DisplayWire } from './DisplayWire';
 import type { SavesWire } from './SavesWire';
 import type { MainViewsWire } from './MainViewsWire';
 import type {
@@ -70,6 +71,8 @@ export interface StepInputWire {
   saves?: SavesWire;
   /** The state of the last save of the settings. */
   settings_save: SettingsSaveState;
+  /** Only in the first step, after a change and after a step that failed. */
+  display?: DisplayWire;
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   image_sizes: ImageSizesWire;

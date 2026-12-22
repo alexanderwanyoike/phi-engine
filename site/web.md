@@ -98,7 +98,7 @@ The command replaces an earlier web build in the output folder. It does not writ
 
 ## Download size
 
-The build does not have a size limit. A larger game can take longer to load. If your project has `max_gzip_kb` in the `[web]` table of `phi.toml`, remove this setting before you build the game for the web. The desktop game can still run with the old manifest.
+The build does not have a size limit. A larger game can take longer to load. An old project can have a `[web]` table with `max_gzip_kb` in `phi.toml`. Delete the table, because `phi.toml` has no `[web]` table, and an unknown name stops the game on the desktop and in the web build.
 
 ## Test the game on your computer
 

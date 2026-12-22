@@ -11,8 +11,8 @@ use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
-/// The browser does not let the page use its storage, so the saves are only in the memory of
-/// the store.
+/// The browser does not let the page use its storage, so the saves and the settings are only in
+/// the memory of the game.
 #[derive(Debug)]
 pub(crate) struct BlockedSaves {
     pub(crate) reason: ErrorKind,
@@ -33,7 +33,8 @@ impl BackEnd for BlockedSaves {
     }
 
     fn write_settings(&mut self, _job: SettingsJob) -> WriteState {
-        SettingsError::Browser.into()
+        let reason = self.reason;
+        SettingsError::Blocked { reason }.into()
     }
 
     fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {

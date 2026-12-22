@@ -7,9 +7,7 @@ mod tests;
 mod text_scale;
 
 use phi_core::World;
-#[cfg(not(target_arch = "wasm32"))]
-use phi_render::RenderSettings;
-use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings};
+use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings, RenderSettings};
 use phi_storage::{SettingsActions, SettingsError, SettingsFault, Storage};
 use phi_ui::UiViewport;
 use serde::{Deserialize, Serialize};
@@ -27,10 +25,17 @@ pub(crate) use start_settings::StartSettings;
 pub(crate) struct PlayerSettings {
     /// A file of release 0.13.0 or before has no version, which is version 0.
     version: u32,
+    #[serde(skip_serializing_if = "is_default")]
     display: PlayerDisplaySettings,
     graphics: GraphicsPatch,
+    #[serde(skip_serializing_if = "is_default")]
     render: PlayerRenderSettings,
     ui: PlayerUiSettings,
+}
+
+/// True for a table with no value. A page has such tables.
+fn is_default<T: Default + PartialEq>(table: &T) -> bool {
+    *table == T::default()
 }
 
 /// Only the version, because a newer file can have names that this version does not know.
@@ -55,8 +60,26 @@ impl PlayerSettings {
         }
     }
 
+    /// The values that this target uses and saves.
+    fn for_target(self) -> Self {
+        if cfg!(target_arch = "wasm32") {
+            self.for_page()
+        } else {
+            self
+        }
+    }
+
+    /// The values that a page uses. It does not use the display settings, and its loader selects
+    /// the render level.
+    fn for_page(self) -> Self {
+        Self {
+            display: PlayerDisplaySettings::default(),
+            render: PlayerRenderSettings::default(),
+            ..self
+        }
+    }
+
     /// Changes the settings in the world, which come from `phi.toml`.
-    #[cfg(not(target_arch = "wasm32"))]
     fn apply(&self, world: &mut World) {
         let mut display = world
             .resource_or_default::<DisplayControl>()
@@ -97,11 +120,10 @@ impl From<&World> for PlayerSettings {
 }
 
 /// Replaces the settings of `phi.toml` in the world with the settings of the store.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn use_player_settings(world: &mut World) {
     let storage = world.resource_or_default::<Storage>();
     if let Some(settings) = storage.load_settings(PlayerSettings::parse) {
-        settings.apply(world);
+        settings.for_target().apply(world);
     }
 }
 
@@ -109,11 +131,11 @@ pub(crate) fn use_player_settings(world: &mut World) {
 pub(crate) const SETTINGS_ACTIONS: SettingsActions = SettingsActions { read, save, reset };
 
 fn read(world: &World) -> Value {
-    json!(PlayerSettings::from(world))
+    json!(PlayerSettings::from(world).for_target())
 }
 
 fn save(world: &mut World) -> Result<(), SettingsError> {
-    let settings = PlayerSettings::from(&*world);
+    let settings = PlayerSettings::from(&*world).for_target();
     let text =
         toml::to_string(&settings).map_err(|error| SettingsError::Text(error.to_string()))?;
     let check = |text: &[u8]| PlayerSettings::parse(text).map(drop);

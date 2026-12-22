@@ -32,6 +32,7 @@ mod material_shader_layout;
 mod material_states;
 mod mesh_gen;
 mod mesh_instance_desc;
+mod monitor_lists;
 mod msaa;
 mod normal_map_warnings;
 mod particle_frame;
@@ -98,6 +99,7 @@ pub use material_shader_layout::{MaterialParamSlot, MaterialShaderLayout, Materi
 pub use material_states::{MaterialState, MaterialStates};
 pub use mesh_gen::{generate_primitive, primitive_bounds, MeshData, Vertex3D};
 pub use mesh_instance_desc::MeshInstanceDesc;
+pub use monitor_lists::MonitorLists;
 pub use msaa::{InvalidMsaa, Msaa};
 pub use particle_frame::{sort_far_to_near, ParticleFrame};
 pub use pbr_neutral::pbr_neutral_tonemap;

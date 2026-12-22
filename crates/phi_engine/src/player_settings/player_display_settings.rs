@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 /// The `[display]` table of the settings file. A missing value keeps its setting. `phi.toml` has
 /// a type of its own, so a game cannot set a value that only the player has, such as a monitor.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PlayerDisplaySettings {
     vsync: Option<bool>,
@@ -13,7 +13,6 @@ pub(super) struct PlayerDisplaySettings {
 }
 
 impl PlayerDisplaySettings {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn apply(&self, settings: &mut DisplaySettings) {
         if let Some(vsync) = self.vsync {
             settings.vsync = vsync;
