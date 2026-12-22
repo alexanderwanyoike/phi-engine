@@ -3079,12 +3079,12 @@ name = "phi_storage"
 version = "0.13.0"
 dependencies = [
  "phi_json",
+ "phi_test_log",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "wasm-bindgen",
  "web-sys",
 ]
