@@ -44,20 +44,21 @@ impl Storage {
         self.slots.iter()
     }
 
-    /// What the game gets from a slot, also from a slot with no data.
-    pub fn load(&self, id: &SlotId) -> LoadedSave<'_> {
-        match self.folders.reason(id) {
+    /// What the game gets from a slot, also from a slot with no data. A name that differs from
+    /// an existing name only in case is an error, so the game does not take the save as new.
+    pub fn load(&self, id: &SlotId) -> Result<LoadedSave<'_>, StorageError> {
+        self.check_name_case(id)?;
+        Ok(match self.folders.reason(id) {
             Some(reason) => LoadedSave::Failed { reason },
             None => self.slots.get(id).map_or(LoadedSave::New, SaveSlot::load),
-        }
+        })
     }
 
     /// Replaces the data of a slot in memory and writes its file. The `write` of the slot gives
     /// the result. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.folders.check(&id)?;
-        self.check_name_case(&id)?;
-        self.check_version(&id, &data)?;
+        self.check_replace(&id, &data)?;
         let size = data.data.get().len();
         if size > SaveData::MAX_BYTES {
             return Err(StorageError::TooLarge { id, size });
@@ -104,10 +105,10 @@ impl Storage {
         id.slot.check_case(slots)
     }
 
-    /// A save must not replace data that nobody can use now.
-    fn check_version(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
+    /// A save must not replace data that nobody can use now, or a slot with a different name.
+    fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
         let id = id.clone();
-        match self.load(&id) {
+        match self.load(&id)? {
             LoadedSave::Good(stored) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
                     id,
