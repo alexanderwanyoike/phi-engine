@@ -298,3 +298,64 @@ fn the_error_of_a_write_gives_no_folder_of_the_user() {
         "cannot write saves/progress/main.json: permission denied"
     );
 }
+
+#[test]
+fn a_delete_removes_the_save_and_makes_the_slot_free() {
+    let main = slot("progress", "main");
+    for text in [
+        r#"{ "phi_save": 1, "version": 3, "data": {} }"#,
+        r#"{ "phi_save": 2 }"#,
+        "not JSON",
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = main_file(folder.path());
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, text).unwrap();
+        let mut storage = open(folder.path(), GAME);
+
+        storage.delete(&main).unwrap();
+        assert_eq!(storage.slots().count(), 0);
+        assert!(!file.exists(), "{text}");
+
+        storage.write(main.clone(), data(1, "{}")).unwrap();
+    }
+}
+
+#[test]
+fn a_delete_that_fails_keeps_the_slot() {
+    let folder = tempfile::tempdir().unwrap();
+    // The system does not delete a folder as a file.
+    fs::create_dir_all(main_file(folder.path())).unwrap();
+    let mut storage = open(folder.path(), GAME);
+
+    let error = storage
+        .delete(&slot("progress", "main"))
+        .expect_err("the store deleted the folder");
+
+    assert!(
+        error
+            .to_string()
+            .starts_with("cannot delete saves/progress/main.json: "),
+        "{error}"
+    );
+    assert_eq!(storage.slots().count(), 1);
+}
+
+#[test]
+fn a_store_in_memory_has_the_same_rules_and_ends_with_the_store() {
+    let main = slot("progress", "main");
+    let mut storage = Storage::open(StorageTarget::default(), GAME);
+
+    storage.write(main.clone(), data(2, "[1]")).unwrap();
+    assert_eq!(saved(&storage, &main), Some((2, "[1]".to_owned())));
+    assert!(storage.write(main.clone(), data(1, "[]")).is_err());
+    assert!(storage.write(main.clone(), data(2, "1e400")).is_err());
+    storage.delete(&main).unwrap();
+    // A slot with no data is not an error.
+    storage.delete(&main).unwrap();
+    assert_eq!(storage.slots().count(), 0);
+
+    storage.write(main.clone(), data(1, "[]")).unwrap();
+    let storage = Storage::open(StorageTarget::default(), GAME);
+    assert_eq!(storage.slots().count(), 0);
+}
