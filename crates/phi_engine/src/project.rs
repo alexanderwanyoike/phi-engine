@@ -26,6 +26,7 @@ use thiserror::Error;
 use crate::names_file::report_names_file_update;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::player_settings::use_player_settings;
+use crate::player_settings::{StartSettings, SETTINGS_ACTIONS};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
@@ -567,7 +568,8 @@ impl LoadedProject {
             .insert_resource(self.manifest.render.view_layers.clone())
             .insert_resource(self.manifest.render_textures.clone())
             .insert_resource(self.manifest.graphics)
-            .insert_resource(crate::player_settings::SETTINGS_ACTIONS);
+            .insert_resource(StartSettings::from(&self.manifest))
+            .insert_resource(SETTINGS_ACTIONS);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.project_dir {
             match ProjectWatch::new(

@@ -15,6 +15,16 @@ pub(crate) fn use_level_option(world: &mut World, option: RenderPreference) {
     world.insert_resource(RenderLevelOption { option, player });
 }
 
+/// Puts the start level of the game back. The level of the command line stays for this run.
+pub(crate) fn reset_level(world: &mut World, level: RenderPreference) {
+    let option = world.get_resource_mut::<RenderLevelOption>();
+    let live = option.map(|command_line| {
+        command_line.player = level;
+        command_line.option
+    });
+    world.resource_or_default::<RenderSettings>().level = live.unwrap_or(level);
+}
+
 /// The level for the settings file. It is not the level of the command line, but a tool can
 /// select a different level while the game runs.
 pub(crate) fn player_level(world: &World) -> RenderPreference {

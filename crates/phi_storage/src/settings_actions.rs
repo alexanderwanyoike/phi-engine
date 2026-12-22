@@ -11,4 +11,6 @@ pub struct SettingsActions {
     pub read: fn(&World) -> Value,
     /// Starts the write of the settings. `Storage::settings_write` gives the result.
     pub save: fn(&mut World) -> Result<(), SettingsError>,
+    /// Puts the values of `phi.toml` back. It does not save them.
+    pub reset: fn(&mut World),
 }
