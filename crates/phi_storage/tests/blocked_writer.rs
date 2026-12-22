@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 use std::fs::{self, File, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -28,6 +29,16 @@ fn make_pipe(path: &Path) {
 /// Waits until the thread opens the pipe to read it. The thread then waits until this file closes.
 fn hold(pipe: &Path) -> File {
     OpenOptions::new().write(true).open(pipe).unwrap()
+}
+
+/// The names of the files next to `main.json`, in the order of the alphabet.
+fn names(folder: &Path) -> Vec<String> {
+    let entries = fs::read_dir(main_file(folder).parent().unwrap()).unwrap();
+    let mut names: Vec<String> = entries
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort_unstable();
+    names
 }
 
 fn write_state(storage: &Storage, id: &SlotId) -> WriteState {
@@ -68,4 +79,39 @@ fn a_delete_that_fails_keeps_the_save_that_waits() {
     assert_eq!(write_state(&storage, &main_slot()), WriteState::Saved);
     let text = fs::read_to_string(&main).unwrap();
     assert!(text.contains("[3]"), "{text}");
+}
+
+#[test]
+fn a_save_that_fails_leaves_no_new_copy_of_the_damaged_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let main = main_file(folder.path());
+    fs::create_dir_all(main.parent().unwrap()).unwrap();
+    fs::write(&main, "damaged").unwrap();
+    fs::write(main.with_file_name("main.bad.json"), "an old copy").unwrap();
+    let mut storage = open(folder.path(), GAME);
+    let replace_with_pipe = || {
+        fs::remove_file(&main).unwrap();
+        make_pipe(&main);
+    };
+
+    replace_with_pipe();
+    storage.write(main_slot(), data(1, "[2]")).unwrap();
+    let mut check = hold(&main);
+    // The copy opens the file again. With a new pipe, the test knows the two reads apart.
+    replace_with_pipe();
+    check.write_all(b"damaged").unwrap();
+    drop(check);
+    let mut copy = hold(&main);
+    copy.write_all(b"damaged").unwrap();
+    // The system does not put a file in the place of a folder.
+    fs::remove_file(&main).unwrap();
+    fs::create_dir(&main).unwrap();
+    drop(copy);
+    storage.finish();
+
+    let state = write_state(&storage, &main_slot());
+    assert!(matches!(state, WriteState::Failed { .. }), "{state:?}");
+    assert_eq!(names(folder.path()), ["main.bad.json", "main.json"]);
+    let old_copy = fs::read_to_string(main.with_file_name("main.bad.json")).unwrap();
+    assert_eq!(old_copy, "an old copy");
 }
