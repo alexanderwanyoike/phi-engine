@@ -1368,6 +1368,8 @@ export class DisplayMenu extends Component {
 
   private window!: Choice;
 
+  private menu!: Layer;
+
   private prompt!: Layer;
 
   private countdown!: Text;
@@ -1384,7 +1386,7 @@ export class DisplayMenu extends Component {
         new Choice("Fullscreen resolution", labels, (i) => Display.apply({ mode: modes[i] })),
       );
     }
-    this.ui.add(new Layer({ anchor: "center" }, [column]));
+    this.menu = this.ui.add(new Layer({ anchor: "center" }, [column]));
 
     this.countdown = new Text("");
     this.prompt = this.ui.add(
@@ -1403,6 +1405,7 @@ export class DisplayMenu extends Component {
     const { change, current, supports } = Display;
     // The window can also change after a revert, or from the system.
     this.window.selected = Math.max(0, supports.windowModes.indexOf(current.windowMode));
+    this.menu.visible = change.state !== "waiting";
     this.prompt.visible = change.state === "waiting";
     if (change.state === "waiting") {
       this.countdown.text = `Keep these settings? Revert in ${Math.ceil(change.secondsLeft)} s`;
