@@ -206,7 +206,7 @@ jobs:
       - name: Install the workspace packages
         run: yarn install --frozen-lockfile
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: cargo-nextest@0.9.154
       - name: Run workspace tests
