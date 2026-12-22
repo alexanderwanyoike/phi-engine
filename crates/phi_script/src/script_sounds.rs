@@ -148,7 +148,6 @@ impl ScriptSounds {
     }
 }
 
-/// Checks the command and plays the sound in the mixer.
 fn start(world: &mut World, command: &PlaySoundCommand) -> Result<SoundId, SoundCommandError> {
     let path = command.path.as_str();
     let volume = Volume::new(command.volume)?;
