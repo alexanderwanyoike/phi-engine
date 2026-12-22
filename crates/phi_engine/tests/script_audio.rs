@@ -348,3 +348,12 @@ fn a_bus_that_a_step_sets_and_fades_back_to_its_last_value_gives_the_value_of_th
     assert_eq!(script_error(&app), None);
     assert_eq!(report(&app, "seen"), json!([1, 1, 0, 1, 1, 1]));
 }
+
+#[test]
+fn audio_calls_before_the_first_step_give_an_error_and_change_nothing() {
+    let app = start("EarlyAudio");
+    assert_eq!(script_error(&app), None);
+    let error = "Error: Use Audio during a game step, such as in onStart().";
+    assert_eq!(report(&app, "early"), json!([error, error, error, error]));
+    assert_eq!(report(&app, "volume"), json!(1));
+}
