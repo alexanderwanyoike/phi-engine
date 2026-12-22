@@ -22,6 +22,8 @@ use phi_ui::{UiFontError, UiFonts, UiPlugin};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::manifest_error::ManifestError;
+use crate::manifest_value::read_manifest;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::names_file::report_names_file_update;
 #[cfg(not(target_arch = "wasm32"))]
@@ -87,6 +89,8 @@ pub enum ProjectError {
         #[source]
         source: toml::de::Error,
     },
+    #[error(transparent)]
+    Manifest(#[from] ManifestError),
     #[error("failed to load entry scene: {0}")]
     Scene(#[from] SceneLoadError),
     #[error("the project has no scene file {0}")]
@@ -166,6 +170,7 @@ pub enum ProjectError {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectMeta {
     pub name: String,
     #[serde(default = "default_entry_scene")]
@@ -183,6 +188,7 @@ fn default_scripts_entry() -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct WindowMeta {
     #[serde(default = "default_width")]
     pub width: u32,
@@ -209,6 +215,7 @@ fn default_height() -> u32 {
 
 /// The `[ui]` table of `phi.toml`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UiMeta {
     /// Font files that the interface adds to its bundled fonts, as paths in the project with `/`
     /// between the parts.
@@ -218,6 +225,7 @@ pub struct UiMeta {
 
 /// Declarative game project manifest loaded from `<game_dir>/phi.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProjectManifest {
     pub project: ProjectMeta,
     #[serde(default)]
@@ -714,10 +722,7 @@ fn override_render_level(app: &mut App, level: Option<phi_render::RenderPreferen
 }
 
 pub(crate) fn parse_manifest(text: &str) -> Result<ProjectManifest, ProjectError> {
-    let manifest: ProjectManifest = toml::from_str(text).map_err(|source| ProjectError::Toml {
-        path: PathBuf::from(MANIFEST_FILE),
-        source,
-    })?;
+    let manifest: ProjectManifest = read_manifest(text)?;
     check_scene_file(&manifest.project.entry_scene).map_err(ProjectError::EntryScene)?;
     for font in &manifest.ui.fonts {
         check_font_path(font)?;
@@ -798,13 +803,6 @@ mod tests {
             let manifest = manifest_with_font(font).expect(font);
             assert_eq!(manifest.ui.fonts, [font]);
         }
-    }
-
-    #[test]
-    fn the_old_web_size_limit_does_not_stop_desktop_loading() {
-        let manifest = parse_manifest("[project]\nname = 'Test'\n[web]\nmax_gzip_kb = 2000\n")
-            .expect("the removed web setting does not affect game loading");
-        assert_eq!(manifest.project.name, "Test");
     }
 
     #[test]

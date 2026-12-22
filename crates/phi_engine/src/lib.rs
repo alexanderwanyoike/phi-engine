@@ -40,6 +40,11 @@ mod key_map;
 mod last_saves;
 #[cfg(feature = "live_tools")]
 mod live_tools;
+mod manifest_error;
+mod manifest_field_error;
+mod manifest_key;
+mod manifest_map;
+mod manifest_value;
 #[cfg(not(target_arch = "wasm32"))]
 mod marker_names;
 #[cfg(not(target_arch = "wasm32"))]
@@ -152,6 +157,7 @@ pub use game_names::GameNames;
 pub use game_state::GameState;
 pub use host_error::HostError;
 pub use host_listener::HostListener;
+pub use manifest_error::ManifestError;
 #[cfg(not(target_arch = "wasm32"))]
 pub use names_file::{check_names_file, write_names_file, NAMES_FILE};
 #[cfg(not(target_arch = "wasm32"))]
