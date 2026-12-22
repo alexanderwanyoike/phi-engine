@@ -4,10 +4,11 @@
 #![cfg(unix)]
 
 use std::fs;
+use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use phi_storage::{SaveData, SlotId, Storage, StorageTarget};
+use phi_storage::{LoadedSave, SaveData, SlotId, Storage, StorageTarget};
 
 const SAVE: &str = r#"{ "phi_save": 1, "version": 1, "data": "good" }"#;
 
@@ -125,6 +126,35 @@ fn a_store_that_cannot_list_one_save_changes_only_the_other_saves() {
 }
 
 #[test]
+fn a_store_that_cannot_list_a_save_keeps_its_backup_and_its_damaged_file() {
+    for unlisted in ["", "progress"] {
+        let game = Game::new();
+        let folder = game.path("progress");
+        fs::write(folder.join("main.json"), "damaged").unwrap();
+        fs::write(folder.join("main.bak.json"), SAVE).unwrap();
+        let Some(mut storage) = game.open_with_no_list_of(unlisted) else {
+            return;
+        };
+
+        refusals(&mut storage, &slot("progress", "main"));
+
+        // The game must not take the slot as new.
+        for id in [slot("progress", "main"), slot("progress", "new")] {
+            let load = storage.load(&id).unwrap();
+            let reason = ErrorKind::PermissionDenied;
+            assert!(
+                matches!(load, LoadedSave::Failed { reason: r } if r == reason),
+                "{load:?}"
+            );
+        }
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+        let text = |name: &str| fs::read_to_string(folder.join(name)).unwrap();
+        assert_eq!(text("main.json"), "damaged");
+        assert_eq!(text("main.bak.json"), SAVE);
+    }
+}
+
+#[test]
 fn a_link_to_a_folder_that_is_not_there_is_not_an_empty_save() {
     let game = Game::new();
     let link = game.path("cloud");
@@ -155,4 +185,29 @@ fn a_file_in_the_place_of_a_save_folder_stays() {
         [expected; 2]
     );
     assert_eq!(fs::read_to_string(file).unwrap(), "a file of the player");
+}
+
+#[test]
+fn a_link_to_saves_that_are_not_there_is_not_a_new_player() {
+    // The player can move the folder of all saves or the folder of the game to a different drive.
+    for moved in ["Game/saves", "Game"] {
+        let game = Game::new();
+        let games = game.user_folder.path().join("phi/games");
+        let link = games.join(moved);
+        fs::remove_dir_all(&link).unwrap();
+        std::os::unix::fs::symlink(games.join("not-connected"), &link).unwrap();
+        let mut storage = game.open();
+        let main = slot("progress", "main");
+
+        let load = storage.load(&main).unwrap();
+        let reason = ErrorKind::NotFound;
+        assert!(
+            matches!(load, LoadedSave::Failed { reason: r } if r == reason),
+            "{moved}: {load:?}"
+        );
+        let expected = "cannot change saves/progress/main.json: Phi cannot list the folder saves \
+                        (entity not found). Connect the drive that has the folder, then start \
+                        the game again";
+        assert_eq!(refusals(&mut storage, &main), [expected; 2]);
+    }
 }

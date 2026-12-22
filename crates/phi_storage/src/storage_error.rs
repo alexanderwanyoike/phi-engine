@@ -34,12 +34,15 @@ pub enum StorageError {
         version: NonZeroU32,
         stored: NonZeroU32,
     },
-    #[error("cannot save {0}: the file there is damaged. Delete the slot first")]
-    Damaged(SlotId),
     #[error("cannot save {0}: a newer version of Phi wrote the file there. Delete the slot first")]
     NewerEnvelope(SlotId),
-    #[error("cannot save {id}: Phi cannot read the file there ({reason}). {}", file_advice(*reason))]
-    Unreadable { id: SlotId, reason: ErrorKind },
+    #[error("cannot save {id}: Phi cannot read {file} ({reason}). {}", file_advice(*reason))]
+    Unreadable {
+        id: SlotId,
+        /// The file or its backup, inside the folder of the game.
+        file: String,
+        reason: ErrorKind,
+    },
     #[error(
         "cannot change {id}: Phi cannot list the folder {folder} ({reason}). {}, then start the \
          game again",
@@ -50,19 +53,23 @@ pub enum StorageError {
         folder: String,
         reason: ErrorKind,
     },
+    #[error(
+        "cannot delete {0}: a file is there that this game did not read at its start. Start the \
+         game again to use it"
+    )]
+    Unknown(SlotId),
     /// The log has the full error with the path, which can have the name of the user.
-    #[error("cannot write {id}: {reason}")]
-    Write { id: SlotId, reason: ErrorKind },
     #[error("cannot delete {id}: {reason}")]
     Delete { id: SlotId, reason: ErrorKind },
 }
 
-/// What the user can do about a file that Phi cannot read. The file can be good, so a delete is
-/// the last option.
+/// What the user can do about a file that Phi cannot read. The file and its backup can be good,
+/// and a delete of the slot removes both, so the text does not tell the user to do that.
 fn file_advice(reason: ErrorKind) -> &'static str {
     match reason {
         ErrorKind::FileTooLarge => {
-            "Start a newer version of the game. If it also cannot read the file, delete the slot"
+            "Start a newer version of the game. If it also cannot read the file, move the file to \
+             a different folder, then start the game again"
         }
         _ => {
             "Close other programs that use the file or correct its permissions, then start the \
@@ -73,7 +80,7 @@ fn file_advice(reason: ErrorKind) -> &'static str {
 
 fn folder_advice(reason: ErrorKind) -> &'static str {
     match reason {
-        // The folder is a link, because its name is in the list.
+        // The folder or a parent of it is a link. Without a link, it is only a game with no saves.
         ErrorKind::NotFound => "Connect the drive that has the folder",
         ErrorKind::NotADirectory => "Move the file with this name to a different folder",
         _ => "Close other programs that use the folder or correct its permissions",

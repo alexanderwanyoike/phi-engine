@@ -2,31 +2,12 @@
 //! reads or changes the real saves of the user.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use phi_storage::{SaveData, SlotId, Storage, StorageTarget, StoredCopy};
 
-const GAME: &str = "Neon Survivors";
-
-/// The store of a game that starts with this user folder.
-fn open(folder: &Path, game: &str) -> Storage {
-    let data = folder.to_path_buf();
-    Storage::open(StorageTarget::Folders { data }, game)
-}
-
-fn slot(file: &str, slot: &str) -> SlotId {
-    SlotId {
-        file: file.parse().expect("the name of the save"),
-        slot: slot.parse().expect("the name of the slot"),
-    }
-}
-
-fn data(version: u32, json: &str) -> SaveData {
-    SaveData {
-        version: version.try_into().expect("a version of 1 or more"),
-        data: serde_json::from_str(json).expect("the data of the game"),
-    }
-}
+mod support;
+use support::{data, main_file, open, slot, GAME};
 
 /// The version and the JSON text of a slot, if its main copy is good.
 fn saved(storage: &Storage, id: &SlotId) -> Option<(u32, String)> {
@@ -37,15 +18,20 @@ fn saved(storage: &Storage, id: &SlotId) -> Option<(u32, String)> {
     }
 }
 
+/// A game that saves one slot and closes.
+fn save(folder: &Path, game: &str, id: &SlotId, data: SaveData) {
+    let mut storage = open(folder, game);
+    storage.write(id.clone(), data).unwrap();
+    storage.finish();
+}
+
 #[test]
 fn a_save_loads_again_from_a_new_store_on_the_same_folder() {
     let folder = tempfile::tempdir().unwrap();
     let main = slot("progress", "main");
     let json = r#"{ "highestLevel": 4, "bestSeconds": [81.2, 95.0] }"#;
 
-    open(folder.path(), GAME)
-        .write(main.clone(), data(2, json))
-        .unwrap();
+    save(folder.path(), GAME, &main, data(2, json));
 
     let storage = open(folder.path(), GAME);
     assert_eq!(saved(&storage, &main), Some((2, json.to_owned())));
@@ -59,6 +45,7 @@ fn refusal(id: &SlotId, refused: SaveData) -> String {
     storage
         .write(id.clone(), data(2, r#"{"level":4}"#))
         .unwrap();
+    storage.finish();
 
     let error = storage
         .write(id.clone(), refused)
@@ -99,9 +86,7 @@ fn a_slot_has_at_most_1_mebibyte_of_json() {
     let of_size = |size: usize| data(2, &format!("\"{}\"", "a".repeat(size - 2)));
     let folder = tempfile::tempdir().unwrap();
 
-    open(folder.path(), GAME)
-        .write(main.clone(), of_size(1_048_576))
-        .unwrap();
+    save(folder.path(), GAME, &main, of_size(1_048_576));
     let storage = open(folder.path(), GAME);
     let (_, text) = saved(&storage, &main).expect("the largest save");
     assert_eq!(text.len(), 1_048_576);
@@ -129,21 +114,10 @@ fn each_accepted_value_has_the_same_text_after_a_new_start() {
         "{ \"b\": 1,\n\t\"a\": [ 2 ] }",
         &deep,
     ] {
-        open(folder.path(), GAME)
-            .write(main.clone(), data(1, json))
-            .unwrap();
+        save(folder.path(), GAME, &main, data(1, json));
         let storage = open(folder.path(), GAME);
         assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
     }
-}
-
-/// The file of the slot `progress/main` in this user folder.
-fn main_file(folder: &Path) -> PathBuf {
-    folder
-        .join("phi")
-        .join("games")
-        .join(GAME)
-        .join("saves/progress/main.json")
 }
 
 /// The error of a save over a file with this text. The file must stay.
@@ -163,23 +137,6 @@ fn refusal_over(text: &str) -> String {
 
 #[test]
 fn a_save_does_not_replace_a_file_that_phi_cannot_use() {
-    for damaged in [
-        "",
-        "not JSON",
-        r#"{ "version": 1, "data": {} }"#,
-        r#"{ "phi_save": 0, "version": 1, "data": {} }"#,
-        r#"{ "phi_save": 1, "version": 0, "data": {} }"#,
-        r#"{ "phi_save": 1, "version": 1 }"#,
-        r#"{ "phi_save": 1, "version": 1, "data": { "a": 1, "a": 2 } }"#,
-    ] {
-        assert_eq!(
-            refusal_over(damaged),
-            "cannot save saves/progress/main.json: the file there is damaged. Delete the slot \
-             first",
-            "{damaged}"
-        );
-    }
-
     // Phi does not look at the other fields of a newer form.
     for newer in [
         r#"{ "phi_save": 2, "version": 1, "data": {} }"#,
@@ -202,9 +159,35 @@ fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
     );
     assert_eq!(
         refusal_over(&large),
-        "cannot save saves/progress/main.json: Phi cannot read the file there (file too large). \
-         Start a newer version of the game. If it also cannot read the file, delete the slot"
+        "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.json (file too \
+         large). Start a newer version of the game. If it also cannot read the file, move the \
+         file to a different folder, then start the game again"
     );
+}
+
+#[test]
+fn the_error_names_the_backup_if_the_backup_is_the_file_that_phi_cannot_read() {
+    let large = "a".repeat(1_100_000);
+    for main in [Some("damaged"), None] {
+        let folder = tempfile::tempdir().unwrap();
+        let main_file = main_file(folder.path());
+        fs::create_dir_all(main_file.parent().unwrap()).unwrap();
+        fs::write(main_file.with_file_name("main.bak.json"), &large).unwrap();
+        if let Some(text) = main {
+            fs::write(&main_file, text).unwrap();
+        }
+
+        let error = open(folder.path(), GAME)
+            .write(slot("progress", "main"), data(2, "{}"))
+            .expect_err("the store wrote over the backup");
+
+        assert_eq!(
+            error.to_string(),
+            "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.bak.json \
+             (file too large). Start a newer version of the game. If it also cannot read the \
+             file, move the file to a different folder, then start the game again"
+        );
+    }
 }
 
 #[test]
@@ -219,7 +202,9 @@ fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
         .to_string();
 
     assert!(
-        error.starts_with("cannot save saves/progress/main.json: Phi cannot read the file there ("),
+        error.starts_with(
+            "cannot save saves/progress/main.json: Phi cannot read saves/progress/main.json ("
+        ),
         "{error}"
     );
     // The file can be good, so the text must not tell the user to delete it.
@@ -255,7 +240,12 @@ fn two_names_that_differ_only_in_case_are_an_error() {
         (slot("Progress", "pip"), "Progress", "progress"),
         (slot("PROGRESS", "main"), "PROGRESS", "progress"),
     ] {
-        for result in [storage.delete(&id), storage.write(id, data(1, "{}"))] {
+        let results = [
+            storage.load(&id).map(|_| ()),
+            storage.delete(&id),
+            storage.write(id, data(1, "{}")),
+        ];
+        for result in results {
             assert_eq!(
                 result.expect_err("the store accepted the name").to_string(),
                 format!(
@@ -316,6 +306,7 @@ fn files_with_names_that_differ_only_in_case_each_stay_a_slot() {
         let json = number.to_string();
         storage.write(id.clone(), data(1, &json)).unwrap();
     }
+    storage.finish();
     let mut storage = open(folder.path(), GAME);
     for (number, id) in ids.iter().enumerate() {
         assert_eq!(saved(&storage, id), Some((1, number.to_string())));
@@ -329,35 +320,13 @@ fn two_games_with_the_same_slot_names_do_not_share_data() {
     let folder = tempfile::tempdir().unwrap();
     let main = slot("progress", "main");
     for (game, json) in [(GAME, "1"), ("Lampwarden", "2")] {
-        open(folder.path(), game)
-            .write(main.clone(), data(1, json))
-            .unwrap();
+        save(folder.path(), game, &main, data(1, json));
     }
 
     for (game, json) in [(GAME, "1"), ("Lampwarden", "2")] {
         let storage = open(folder.path(), game);
         assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
     }
-}
-
-#[cfg(unix)]
-#[test]
-fn the_error_of_a_write_gives_no_folder_of_the_user() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let folder = tempfile::tempdir().unwrap();
-    let saves = main_file(folder.path()).parent().unwrap().to_owned();
-    fs::create_dir_all(&saves).unwrap();
-    fs::set_permissions(&saves, fs::Permissions::from_mode(0o555)).unwrap();
-
-    let error = open(folder.path(), GAME)
-        .write(slot("progress", "main"), data(1, "{}"))
-        .expect_err("the store wrote the file");
-
-    assert_eq!(
-        error.to_string(),
-        "cannot write saves/progress/main.json: permission denied"
-    );
 }
 
 #[test]

@@ -16,14 +16,20 @@ pub(crate) struct SaveFolders {
 }
 
 impl SaveFolders {
+    /// The reason if the slot can have a save that the store does not know.
+    pub(crate) fn reason(&self, id: &SlotId) -> Option<ErrorKind> {
+        self.all_saves
+            .or_else(|| self.saves.get(&id.file).copied().flatten())
+    }
+
     /// An error if the slot can have a save that the store does not know.
     pub(crate) fn check(&self, id: &SlotId) -> Result<(), StorageError> {
-        let (folder, reason) = if let Some(reason) = self.all_saves {
-            ("saves".to_owned(), reason)
-        } else if let Some(Some(reason)) = self.saves.get(&id.file) {
-            (format!("saves/{}", id.file), *reason)
-        } else {
+        let Some(reason) = self.reason(id) else {
             return Ok(());
+        };
+        let folder = match self.all_saves {
+            Some(_) => "saves".to_owned(),
+            None => format!("saves/{}", id.file),
         };
         Err(StorageError::Unlisted {
             id: id.clone(),

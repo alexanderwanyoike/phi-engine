@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::back_end::BackEnd;
 use crate::envelope::{read_envelope, write_envelope};
+use crate::loaded_save::LoadedSave;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
@@ -9,24 +11,40 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::write_end::WriteEnd;
+use crate::write_job::WriteJob;
+use crate::write_state::WriteState;
 
 /// The save slots of one game.
+///
+/// A thread writes the files. `poll` gives its results to the slots, and `finish` waits for
+/// all writes. A store that goes away with no `finish` can lose the saves that wait.
 #[derive(Debug)]
 pub struct Storage {
     back_end: BackEnd,
     slots: BTreeMap<SlotId, SaveSlot>,
     folders: SaveFolders,
+    /// The saves that the game could not use and that a main file can have. A slot can have more
+    /// than one, because a mark can come during a write, and that write can fail.
+    refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
 }
 
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        let back_end = BackEnd::new(target, game);
-        let (slots, folders) = back_end.read_slots();
+        let (back_end, slots, folders) = BackEnd::open(target, game);
+        for (id, slot) in &slots {
+            let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
+                && matches!(slot.load(), LoadedSave::Good(_));
+            if uses_backup {
+                tracing::warn!(file = %id, "The game uses the backup of this save");
+            }
+        }
         Self {
             back_end,
             slots,
             folders,
+            refused: BTreeMap::new(),
         }
     }
 
@@ -35,11 +53,21 @@ impl Storage {
         self.slots.iter()
     }
 
-    /// Replaces the data of a slot. An error changes nothing.
+    /// What the game gets from a slot, also from a slot with no data. A name that differs from
+    /// an existing name only in case is an error, so the game does not take the save as new.
+    pub fn load(&self, id: &SlotId) -> Result<LoadedSave<'_>, StorageError> {
+        self.check_name_case(id)?;
+        Ok(match self.folders.reason(id) {
+            Some(reason) => LoadedSave::Failed { reason },
+            None => self.slots.get(id).map_or(LoadedSave::New, SaveSlot::load),
+        })
+    }
+
+    /// Replaces the data of a slot in memory at once and starts the write of its file. The
+    /// `write` of the slot gives the result. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.folders.check(&id)?;
-        self.check_name_case(&id)?;
-        self.check_stored_copy(&id, &data)?;
+        self.check_replace(&id, &data)?;
         let size = data.data.get().len();
         if size > SaveData::MAX_BYTES {
             return Err(StorageError::TooLarge { id, size });
@@ -52,25 +80,89 @@ impl Storage {
         }
         // The folder can stay on the disk also after a write that fails.
         self.folders.saves.entry(id.file.clone()).or_default();
-        if let Err(reason) = self.back_end.write(&id, &text) {
-            return Err(StorageError::Write { id, reason });
+        let write = self.back_end.write(WriteJob {
+            id: id.clone(),
+            version: data.version,
+            text,
+            refused: self.refused.get(&id).cloned().unwrap_or_default(),
+        });
+        if write == WriteState::Saved {
+            // A store in memory has no main file that can still have a refused save.
+            self.refused.remove(&id);
         }
-        let main = StoredCopy::Good(data);
-        self.slots.insert(id, SaveSlot { main });
+        let slot = self.slots.entry(id).or_default();
+        slot.main = StoredCopy::Good(data);
+        slot.write = write;
         Ok(())
     }
 
-    /// Removes the data of a slot, also data that this game cannot use. An error changes
-    /// nothing.
+    /// Removes the data of a slot, also data that this game cannot use. The damaged copies
+    /// stay. It waits for a write of this slot that is in progress. After an error the slot has
+    /// its data, but the backup file can be gone. A save that waited is then saved.
+    ///
+    /// The game stops during this call. That is short, unless a different program has the files
+    /// open on Windows. The attempts then take at most about 4 seconds, which is 2 seconds for
+    /// the write in progress and 1 second for each of the two files. A write of a different slot
+    /// that started before can add its own time.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         self.folders.check(id)?;
         self.check_name_case(id)?;
-        if let Err(reason) = self.back_end.delete(id) {
-            let id = id.clone();
-            return Err(StorageError::Delete { id, reason });
+        let (progress, waiting) = self.back_end.stop_slot(id);
+        self.show(progress);
+        if let Err(error) = self.back_end.delete(id) {
+            if let Some(job) = waiting {
+                let state = self.back_end.write(job);
+                if let Some(slot) = self.slots.get_mut(id) {
+                    slot.write = state;
+                }
+            }
+            return Err(error);
         }
         self.slots.remove(id);
+        self.refused.remove(id);
         Ok(())
+    }
+
+    /// Tells the store that the game cannot use the copy that `load` gives, such as after an
+    /// upgrade that failed. The files stay as they are until the next save.
+    pub fn mark_damaged(&mut self, id: &SlotId) {
+        let Some(slot) = self.slots.get_mut(id) else {
+            return;
+        };
+        if let StoredCopy::Good(main) = &slot.main {
+            let refused = self.refused.entry(id.clone()).or_default();
+            refused.push(Arc::new(main.clone()));
+            slot.main = StoredCopy::Damaged;
+        } else if let StoredCopy::Good(_) = slot.backup {
+            slot.backup = StoredCopy::Damaged;
+        }
+    }
+
+    /// Gives the results of the writer to the slots, with no wait.
+    pub fn poll(&mut self) {
+        let progress = self.back_end.poll();
+        self.show(progress);
+    }
+
+    /// Waits until each write has ended.
+    pub fn finish(&mut self) {
+        let progress = self.back_end.finish();
+        self.show(progress);
+    }
+
+    fn show(&mut self, progress: Vec<WriteEnd>) {
+        for end in progress {
+            if let Some(refused) = self.refused.get_mut(&end.id) {
+                // Only the marks of this job go away. The same data can have a newer mark.
+                refused.retain(|mark| !end.replaced.iter().any(|old| Arc::ptr_eq(mark, old)));
+            }
+            if let Some(slot) = self.slots.get_mut(&end.id) {
+                slot.write = end.state;
+                if let Some(backup) = end.backup {
+                    slot.backup = backup;
+                }
+            }
+        }
     }
 
     /// Refuses a slot whose files can be the files of a different slot on Windows and macOS.
@@ -83,24 +175,32 @@ impl Storage {
         id.slot.check_case(slots)
     }
 
-    /// A save must not replace data that this game cannot use.
-    fn check_stored_copy(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
+    /// The file that stops the load of a slot. The backup can stop it only if Phi could read the
+    /// main file.
+    fn unreadable_file(&self, id: &SlotId) -> String {
+        match self.slots.get(id).map(|slot| &slot.main) {
+            Some(StoredCopy::Unreadable { .. }) => id.to_string(),
+            _ => id.backup_file(),
+        }
+    }
+
+    /// A save must not replace data that nobody can use now, or a slot with a different name.
+    fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
         let id = id.clone();
-        match self.slots.get(&id).map(|slot| &slot.main) {
-            Some(StoredCopy::Good(stored)) if data.version < stored.version => {
+        match self.load(&id)? {
+            LoadedSave::Good(stored) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
                     id,
                     version: data.version,
                     stored: stored.version,
                 })
             }
-            None | Some(StoredCopy::Good(_)) => Ok(()),
-            Some(StoredCopy::Damaged) => Err(StorageError::Damaged(id)),
-            Some(StoredCopy::NewerEnvelope) => Err(StorageError::NewerEnvelope(id)),
-            Some(StoredCopy::Unreadable { reason }) => Err(StorageError::Unreadable {
-                id,
-                reason: *reason,
-            }),
+            LoadedSave::Newer => Err(StorageError::NewerEnvelope(id)),
+            LoadedSave::Failed { reason } => {
+                let file = self.unreadable_file(&id);
+                Err(StorageError::Unreadable { id, file, reason })
+            }
+            LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => Ok(()),
         }
     }
 }
