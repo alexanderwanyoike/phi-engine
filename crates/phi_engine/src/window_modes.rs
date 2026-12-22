@@ -10,6 +10,9 @@ mod screen_area;
 mod shown_window;
 #[cfg(test)]
 mod tests;
+#[cfg(windows)]
+mod windows_mode_test;
+mod winit_display;
 
 use phi_render::{
     DisplayChange, DisplayControl, DisplayMode, DisplayMonitor, DisplayValues, MonitorLists,
@@ -24,6 +27,7 @@ use mode_list::{find_mode, mode_list};
 use monitor_now::MonitorNow;
 use screen_area::ScreenArea;
 use shown_window::ShownWindow;
+pub(crate) use winit_display::WinitDisplay;
 
 use crate::desktop_display::desktop_display;
 use crate::video_mode::{current_video_mode, display_mode, VideoMode};

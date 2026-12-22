@@ -9,9 +9,9 @@ use phi_input::{InputState, MouseButton as PhiMouseButton};
 use phi_render::FramePresentation;
 #[cfg(feature = "live_tools")]
 use phi_render::RenderPreference;
-use phi_render::{with_frame, DisplayControl, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(target_arch = "wasm32"))]
-use phi_render::{DisplaySettings, WindowMode};
+use phi_render::WindowMode;
+use phi_render::{with_frame, DisplayControl, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render::{RenderLevel, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
@@ -30,6 +30,8 @@ use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::event_loop::ControlFlow;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use winit::event_loop::EventLoopProxy;
 use winit::keyboard::PhysicalKey;
@@ -45,15 +47,11 @@ use crate::browser_audio::resume_audio;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cursor_grab::CursorGrab;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::desktop_display::desktop_display;
-#[cfg(not(target_arch = "wasm32"))]
 use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::fullscreen::{fullscreen, has_exclusive_fullscreen};
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
@@ -77,7 +75,7 @@ use crate::web_pointer_lock::WebPointerLock;
 use crate::window::WindowConfig;
 use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::window_mode_now::window_mode_now;
+use crate::window_modes::{WindowModes, WinitDisplay};
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
@@ -104,7 +102,7 @@ pub(crate) struct WindowedHost<L: HostListener> {
     #[cfg(not(target_arch = "wasm32"))]
     cursor_grab: CursorGrab,
     #[cfg(not(target_arch = "wasm32"))]
-    applied_window_mode: WindowMode,
+    window_modes: Option<WindowModes<WinitDisplay>>,
     #[cfg(not(target_arch = "wasm32"))]
     display_clock: DisplayClock,
     #[cfg(feature = "live_tools")]
@@ -160,7 +158,7 @@ impl<L: HostListener> WindowedHost<L> {
             #[cfg(not(target_arch = "wasm32"))]
             cursor_grab: CursorGrab::default(),
             #[cfg(not(target_arch = "wasm32"))]
-            applied_window_mode: WindowMode::Windowed,
+            window_modes: None,
             #[cfg(not(target_arch = "wasm32"))]
             display_clock: DisplayClock::new(Instant::now()),
             #[cfg(feature = "live_tools")]
@@ -225,7 +223,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let attributes = self.start_attributes();
+        let window_mode = self.start_window_mode();
+        #[cfg(not(target_arch = "wasm32"))]
+        let attributes = self.start_attributes(window_mode);
         #[cfg(not(target_arch = "wasm32"))]
         self.app
             .world
@@ -238,14 +238,14 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .create_window(attributes)
                 .expect("failed to create OS window"),
         );
-        #[cfg(not(target_arch = "wasm32"))]
-        let display = desktop_display(has_exclusive_fullscreen(&window));
+        let display = self.app.world.resource_or_default::<DisplayControl>();
         #[cfg(target_arch = "wasm32")]
-        let display = page_display();
-        self.app
-            .world
-            .resource_or_default::<DisplayControl>()
-            .use_window_host(display);
+        display.use_window_host(page_display());
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let window = WinitDisplay::new(Arc::clone(&window));
+            self.window_modes = Some(WindowModes::new(window, window_mode, display));
+        }
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -274,7 +274,17 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
     /// error.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.leave_window();
         finish_last_saves(&mut self.app.world);
+    }
+
+    /// A hidden window draws no frame, and its display change must end in time too.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.advance_display_clock();
+        let next = self.update_window_modes();
+        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -333,7 +343,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(new_size) => {
                 #[cfg(not(target_arch = "wasm32"))]
-                self.follow_window_mode();
+                self.with_window_modes(|modes, display| {
+                    modes.follow_window(display, Instant::now());
+                });
                 if let Err(err) = self.resize(new_size) {
                     self.handle_graphics_failure(event_loop, err);
                 }
@@ -344,7 +356,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 self.metrics = self.metrics.with_scale(scale_factor);
                 self.metrics
                     .apply_to(self.app.world.resource_or_default::<UiViewport>());
+                #[cfg(not(target_arch = "wasm32"))]
+                self.with_window_modes(WindowModes::read_monitors);
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            WindowEvent::Moved(_) => self.with_window_modes(WindowModes::window_moved),
             WindowEvent::Focused(focused) => {
                 self.focus.set_focused(&mut self.app.world, focused);
                 #[cfg(not(target_arch = "wasm32"))]
@@ -728,24 +744,45 @@ impl<L: HostListener> WindowedHost<L> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<L: HostListener> WindowedHost<L> {
-    /// The attributes of the new window, with the window mode of docs/RENDERING.md (Window mode
-    /// at start). Records borderless as the applied mode of a fullscreen window.
-    fn start_attributes(&mut self) -> WindowAttributes {
-        if self.display_settings().window_mode == WindowMode::Windowed {
-            return self.attributes.clone();
+    /// The window mode of the new window. docs/RENDERING.md (Window mode at start) gives the
+    /// reason that a fullscreen window opens as borderless.
+    fn start_window_mode(&mut self) -> WindowMode {
+        let display = self.app.world.resource_or_default::<DisplayControl>();
+        match display.current().settings.window_mode {
+            WindowMode::Windowed => WindowMode::Windowed,
+            WindowMode::Borderless | WindowMode::Fullscreen => WindowMode::Borderless,
         }
-        self.applied_window_mode = WindowMode::Borderless;
-        self.attributes
-            .clone()
-            .with_fullscreen(Some(Fullscreen::Borderless(None)))
     }
 
-    fn display_settings(&self) -> DisplaySettings {
-        self.app
-            .world
-            .get_resource::<DisplayControl>()
-            .map(|display| display.current().settings)
-            .unwrap_or_default()
+    fn start_attributes(&self, window_mode: WindowMode) -> WindowAttributes {
+        let fullscreen =
+            (window_mode == WindowMode::Borderless).then_some(Fullscreen::Borderless(None));
+        self.attributes.clone().with_fullscreen(fullscreen)
+    }
+
+    fn with_window_modes(
+        &mut self,
+        change: impl FnOnce(&mut WindowModes<WinitDisplay>, &mut DisplayControl),
+    ) {
+        if let Some(modes) = &mut self.window_modes {
+            change(modes, self.app.world.resource_or_default());
+        }
+    }
+
+    /// Gives the time of the next update that a window with no frames needs.
+    fn update_window_modes(&mut self) -> Option<Instant> {
+        let modes = self.window_modes.as_mut()?;
+        let display = self.app.world.resource_or_default();
+        modes.update(display, Instant::now());
+        modes.next_update(display, Instant::now())
+    }
+
+    /// Goes back to the kept display values, and gives the desktop its video mode back.
+    fn leave_window(&mut self) {
+        self.with_window_modes(|modes, display| {
+            display.window_lost();
+            modes.leave_exclusive_fullscreen();
+        });
     }
 
     fn pace_frame(&mut self) -> Result<(), HostError> {
@@ -762,10 +799,10 @@ impl<L: HostListener> WindowedHost<L> {
         );
     }
 
-    /// Applies the display settings. The renderer and the pacer change only for a new value,
-    /// so the host keeps a copy only of the window mode.
+    /// Applies the display settings. Each part changes only for a new value.
     fn apply_display_settings(&mut self) -> Result<(), HostError> {
-        let settings = self.display_settings();
+        let display = self.app.world.resource_or_default::<DisplayControl>();
+        let settings = display.current().settings;
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_vsync(settings.vsync)?;
         }
@@ -786,29 +823,8 @@ impl<L: HostListener> WindowedHost<L> {
         };
         self.pacer
             .set_limit(settings.frame_limit.per_second(), software_refresh);
-        if settings.window_mode != self.applied_window_mode {
-            if let Some(window) = self.window.as_ref() {
-                window.set_fullscreen(fullscreen(window, settings.window_mode));
-            }
-            self.applied_window_mode = settings.window_mode;
-        }
+        self.update_window_modes();
         Ok(())
-    }
-
-    /// Puts a fullscreen change of the system or the player in the display control, so that
-    /// RPC gives the real mode and a later change back works.
-    fn follow_window_mode(&mut self) {
-        let Some(window) = self.window.as_ref() else {
-            return;
-        };
-        let mode = window_mode_now(self.applied_window_mode, window.fullscreen().is_some());
-        if mode != self.applied_window_mode {
-            self.applied_window_mode = mode;
-            self.app
-                .world
-                .resource_or_default::<DisplayControl>()
-                .follow_window_mode(mode);
-        }
     }
 }
 
