@@ -11,6 +11,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | Crate | Engine crates that it uses |
 | :--- | :--- |
 | `phi_core`, `phi_json`, `phi_names` | None |
+| `phi_storage` | `phi_json` |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
 | `phi_audio` | `phi_core`, `phi_asset`, `phi_names` |
 | `phi_scene` | `phi_core`, `phi_asset`, `phi_json`, `phi_names` |
@@ -24,7 +25,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
-| `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
+| `phi_engine` | All of the crates above. `phi_storage` only on the desktop. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
@@ -370,6 +371,44 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 Each JSON file of a project goes through `phi_scene::parse_json_file`, which is `phi_json::parse`. `phi_json` is a small crate with no engine dependencies and no plugin, so each crate that reads JSON can use it. The files are scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
 
 The check is for JSON that a person or an outside tool writes. The requests of the RPC port and of the stdio MCP server use it (see the error codes in [MCP_SPEC.md](MCP_SPEC.md#error-codes-of-the-tcp-port)), and so do the JSON arguments of `phi rpc`, such as the markers of `set-markers`. JSON that Phi writes does not use it. For example, the script runtime writes its commands with `JSON.stringify`, which cannot give a key two times, and the engine reads them in each step.
+
+## Files of the Player (`phi_storage`)
+
+`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` uses the store yet, and a web build does not have the crate.
+
+`Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
+
+* `Memory` is the default. It writes no file, and the data goes away with the store.
+* `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder.
+
+### The folder of a game
+
+A slot is the file `phi/games/<game>/saves/<save>/<slot>.json` in the folder of the user. `<game>` is the name in `phi.toml` as one correct folder name (`game_folder`):
+
+* Each character other than a letter, a digit, a space, `-` and `_` becomes `_`.
+* The name of a Windows device gets a `_` at its end, so `CON` becomes `CON_`.
+
+Thus the games `a/b` and `a_b` share one folder, and also their saves and settings. The games `CON` and `CON_` also share one. On Windows and macOS, names that differ only in upper and lower case, such as `Pip` and `pip`, share one too. Each game needs a name of its own.
+
+A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and cannot be the name of a Windows device. A name that differs from an existing name only in upper and lower case is an error for `write` and for `delete`, because Windows and macOS would use one file for the two names. The store also knows the folders with no slot, because a delete does not remove the folder. A person can copy two such files to a disk on Linux. Then each of them is a slot, and the store can save and delete it. These rules are the same on each system.
+
+### The file of a slot
+
+```json
+{
+  "phi_save": 1,
+  "version": 2,
+  "data": { "highestLevel": 4, "bestSeconds": [81.2, 95.0] }
+}
+```
+
+`phi_save` is the version of this form and `version` is the version of the game data. The store does not change the text of `data`, so a number such as `9007199254740993` stays exact. A person can edit the file, so `phi_json::parse` reads it.
+
+* **Phi writes only what it can read.** Before a write, the same parse checks the complete file. It refuses a key that an object has two times, half of an emoji, a number that is too large and data with too many levels (the parse stops at a depth of 128).
+* **The size limit** is 1 MiB of JSON for each slot (`SaveData::MAX_BYTES`).
+* **A save does not replace a file that Phi cannot use.** That is a damaged file, a file with a higher `phi_save`, or a file that Phi cannot read. A file over the size limit also counts as a file that Phi cannot read, because a later Phi can have a higher limit. A save with a lower `version` than the slot is also an error. `delete` makes the slot free.
+* **A folder that Phi cannot list at the start** can have good saves that the store does not know. If it is `saves`, each write and each delete is an error. If it is the folder of one save, this is so only for that save. A link to a drive that is not connected is also such a folder. If `saves` does not exist, the game has no saves yet.
+* **The texts of the errors** give the file inside the folder of the game. The log gives the full path, which can have the name of the user.
 
 ## Window Host
 
