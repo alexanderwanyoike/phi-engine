@@ -249,10 +249,14 @@ fn a_graphics_failure_keeps_the_last_save() {
     // The software renderer cannot draw to a screen with 16 bits for each pixel.
     let mut window = Window::open_on("640x480x16", "exit_graphics", 0, &["--rpc"]);
     window.wait_for_saves();
+    let before = window.saved_frames()[0].expect("a save");
 
+    // With --rpc, the game runs a frame only in a step. The saves of many frames keep the writes
+    // busy, so the writes of the last frame are not complete when the failure comes.
+    window.rpc(&["step", "50"]);
     window.rpc(&["render-level", "basic"]);
 
     let end = window.wait_for_end();
     assert!(!end.success(), "the game reports the failure");
-    window.last_frame();
+    assert!(window.last_frame() >= before + 50);
 }
