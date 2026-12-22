@@ -13,7 +13,7 @@ import { SaveSlots } from './SaveSlots';
 import { saveText } from './saveText';
 
 const MAIN_SLOT = 'main';
-const OPTIONS = ['version', 'defaults'] as const;
+const OPTIONS = ['version', 'defaults', 'upgrades'] as const;
 const OPTIONS_EXAMPLE = '{ version: 1, defaults: { level: 1 } }';
 /** The version is a `u32` in Rust. */
 const MAX_VERSION = 0xffffffff;
@@ -81,7 +81,7 @@ export class RuntimeSaves implements SaveFileService {
     checkSaveName('SaveFile.define', name, 'progress');
     checkRequiredOptions('SaveFile.define', options, OPTIONS, OPTIONS_EXAMPLE);
     checkSaveNameCase(name, [...this.definitions.keys()]);
-    const { version } = options;
+    const { version, upgrades = {} } = options;
     checkVersion(name, version);
     const defaults = saveText(`SaveFile '${name}' cannot have the default`, options.defaults);
     const old = this.definitions.get(name);
@@ -90,7 +90,7 @@ export class RuntimeSaves implements SaveFileService {
         `SaveFile.define got the name '${name}' two times with different options. Define it in one module, and import it from there.`,
       );
     }
-    const definition = { name, version, defaults };
+    const definition = { name, version, defaults, upgrades };
     this.definitions.set(name, definition);
     return new RuntimeSaveFile<T>(this, definition, MAIN_SLOT);
   }

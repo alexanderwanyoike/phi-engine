@@ -6,6 +6,7 @@ import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
 import type { RuntimeSaves } from './RuntimeSaves';
 import { saveText } from './saveText';
+import { upgradeSave } from './upgradeSave';
 
 /** One slot. It keeps no data, so each object of the slot gives the same data. */
 export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
@@ -24,7 +25,7 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   }
 
   get state(): SaveState {
-    const slot = this.find();
+    const slot = this.findCurrent();
     if (!slot) {
       const unseen = this.saves.slots.findUnseen(this.name);
       return unseen ? { state: 'failed', reason: unseen.reason } : { state: 'new' };
@@ -33,13 +34,13 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   }
 
   load(): T {
-    const slot = this.find();
+    const slot = this.findCurrent();
     const text = slot?.save && !this.isNewer(slot) ? slot.save.data : this.definition.defaults;
     return JSON.parse(text) as T;
   }
 
   save(value: T): void {
-    const slot = this.find();
+    const slot = this.findCurrent();
     const { name, slotName } = this;
     const { version } = this.definition;
     const data = saveText(`SaveFile '${name}' slot '${slotName}' cannot save`, value);
@@ -65,6 +66,17 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   private find(): SaveSlotWire | null {
     checkSaveNameCase(this.slotName, this.saves.slotNames(this.name));
     return this.saves.slots.find(this.name, this.slotName);
+  }
+
+  /** The slot with its data in the form of this version of the game. */
+  private findCurrent(): SaveSlotWire | null {
+    const slot = this.find();
+    const { version } = this.definition;
+    if (!slot?.save || slot.save.version >= version) return slot;
+    const save = { version, data: upgradeSave(this.definition, slot.save) };
+    const upgraded: SaveSlotWire = { ...slot, state: { state: 'upgraded' }, save };
+    this.saves.slots.replace(upgraded);
+    return upgraded;
   }
 
   /** A newer version of the game wrote the data, so this version does not know its form. */
