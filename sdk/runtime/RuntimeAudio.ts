@@ -91,9 +91,8 @@ export class RuntimeAudio implements AudioService {
     if (!bus) {
       const state = this.busStates.get(name);
       if (!state) throw this.unknownBus('Audio.bus', name);
-      const { commands } = this;
       bus = new RuntimeAudioBus(name, state, {
-        setBus: (change) => commands.setBus(change),
+        setBus: (change) => this.commands.setBus(change),
         stopBus: (busName, fadeSeconds) => this.stopBus(busName, fadeSeconds),
       });
       this.buses.set(name, bus);
