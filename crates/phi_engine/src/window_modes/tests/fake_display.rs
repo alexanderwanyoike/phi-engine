@@ -196,7 +196,7 @@ impl DisplayWindow for FakeDisplay {
             width: monitor.size.width,
             height: monitor.size.height,
         };
-        Some(WindowPlace {
+        (!system.is_minimized).then_some(WindowPlace {
             size: if self.is_fullscreen() {
                 fullscreen
             } else {
@@ -204,7 +204,6 @@ impl DisplayWindow for FakeDisplay {
             },
             monitor: Some(monitor.id.clone()),
         })
-        .filter(|_| !system.is_minimized)
     }
 
     fn default_size(&self) -> WindowSize {
