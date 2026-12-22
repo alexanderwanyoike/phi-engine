@@ -1,7 +1,8 @@
 //! The save slots of a game in files. Each test has a temporary folder of its own, so no test
 //! reads or changes the real saves of the user.
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use phi_storage::{SaveData, SlotId, Storage, StorageTarget, StoredCopy};
 
@@ -134,4 +135,100 @@ fn each_accepted_value_has_the_same_text_after_a_new_start() {
         let storage = open(folder.path(), GAME);
         assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
     }
+}
+
+/// The file of the slot `progress/main` in this user folder.
+fn main_file(folder: &Path) -> PathBuf {
+    folder
+        .join("phi")
+        .join("games")
+        .join(GAME)
+        .join("saves/progress/main.json")
+}
+
+/// The error of a save over a file with this text. The file must stay.
+fn refusal_over(text: &str) -> String {
+    let folder = tempfile::tempdir().unwrap();
+    let file = main_file(folder.path());
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, text).unwrap();
+
+    let error = open(folder.path(), GAME)
+        .write(slot("progress", "main"), data(2, "{}"))
+        .expect_err("the store wrote over the file");
+
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    error.to_string()
+}
+
+#[test]
+fn a_save_does_not_replace_a_file_that_phi_cannot_use() {
+    for damaged in [
+        "",
+        "not JSON",
+        r#"{ "version": 1, "data": {} }"#,
+        r#"{ "phi_save": 0, "version": 1, "data": {} }"#,
+        r#"{ "phi_save": 1, "version": 0, "data": {} }"#,
+        r#"{ "phi_save": 1, "version": 1 }"#,
+        r#"{ "phi_save": 1, "version": 1, "data": { "a": 1, "a": 2 } }"#,
+    ] {
+        assert_eq!(
+            refusal_over(damaged),
+            "cannot save saves/progress/main.json: the file there is damaged. Delete the slot \
+             first",
+            "{damaged}"
+        );
+    }
+
+    // Phi does not look at the other fields of a newer form.
+    for newer in [
+        r#"{ "phi_save": 2, "version": 1, "data": {} }"#,
+        r#"{ "phi_save": 5000000000, "version": "x", "a": 1, "a": 2 }"#,
+    ] {
+        assert_eq!(
+            refusal_over(newer),
+            "cannot save saves/progress/main.json: a newer version of Phi wrote the file there. \
+             Delete the slot first",
+            "{newer}"
+        );
+    }
+}
+
+#[test]
+fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
+    let large = format!(
+        r#"{{ "phi_save": 1, "version": 1, "data": "{}" }}"#,
+        "a".repeat(1_100_000)
+    );
+    assert_eq!(
+        refusal_over(&large),
+        "cannot save saves/progress/main.json: Phi cannot read the file there (file too large). \
+         Delete the slot first"
+    );
+}
+
+#[test]
+fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
+    let folder = tempfile::tempdir().unwrap();
+    // The read of a folder fails on each system, also for a user with all permissions.
+    fs::create_dir_all(main_file(folder.path())).unwrap();
+
+    let error = open(folder.path(), GAME)
+        .write(slot("progress", "main"), data(2, "{}"))
+        .expect_err("the store wrote over the file")
+        .to_string();
+
+    assert!(
+        error.starts_with("cannot save saves/progress/main.json: Phi cannot read the file there ("),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_save_with_a_lower_version_than_the_slot_is_an_error() {
+    assert_eq!(
+        refusal(&slot("progress", "main"), data(1, "{}")),
+        "cannot save saves/progress/main.json with version 1: the slot has data of version 2. \
+         Delete the slot first"
+    );
 }
