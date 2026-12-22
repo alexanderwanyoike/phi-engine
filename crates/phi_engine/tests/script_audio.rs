@@ -284,4 +284,8 @@ fn a_volume_change_of_a_stopping_sound_does_nothing_but_a_bad_value_still_throws
             "error": "PlayingSound.volume needs a volume of 0 or more, such as 0.5. It got -1.",
         })
     );
+    assert_eq!(
+        report(&app, "bus stopping"),
+        json!({ "fading": { "volume": 0.8, "playing": true }, "stopped": false })
+    );
 }
