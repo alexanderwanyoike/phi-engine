@@ -175,3 +175,47 @@ fn each_save_makes_the_last_good_save_the_backup() {
     fs::write(main_file(folder.path()), DAMAGED).unwrap();
     assert_eq!(loaded(&open(folder.path(), GAME)), "2 [2]");
 }
+
+#[test]
+fn the_first_save_after_a_damaged_file_keeps_the_file_with_a_free_name() {
+    let backup = save_text(2, "[1]");
+    let folder = folder_with(&[
+        ("main.json", DAMAGED),
+        ("main.bak.json", &backup),
+        ("main.bad.json", "a file of the player"),
+    ]);
+    save(&mut open(folder.path(), GAME), "[2]");
+
+    let main = main_file(folder.path());
+    fs::write(&main, "damaged again").unwrap();
+    save(&mut open(folder.path(), GAME), "[3]");
+
+    let files = files(folder.path());
+    assert_eq!(files["main.bad.json"], "a file of the player");
+    assert_eq!(files["main.bad-2.json"], DAMAGED);
+    assert_eq!(files["main.bad-3.json"], "damaged again");
+    assert_eq!(files["main.bak.json"], backup);
+    assert_eq!(files.len(), 5);
+    assert_eq!(loaded(&open(folder.path(), GAME)), "2 [3]");
+}
+
+#[test]
+fn the_store_keeps_each_form_of_a_damaged_file() {
+    for damaged in [
+        "",
+        "not JSON",
+        r#"{ "version": 1, "data": {} }"#,
+        r#"{ "phi_save": 0, "version": 1, "data": {} }"#,
+        r#"{ "phi_save": 1, "version": 0, "data": {} }"#,
+        r#"{ "phi_save": 1, "version": 1 }"#,
+        r#"{ "phi_save": 1, "version": 1, "data": { "a": 1, "a": 2 } }"#,
+    ] {
+        let folder = folder_with(&[("main.json", damaged)]);
+        save(&mut open(folder.path(), GAME), "[1]");
+
+        let files = files(folder.path());
+        assert_eq!(files["main.bad.json"], damaged);
+        assert_eq!(files.len(), 2, "{damaged}");
+        assert_eq!(loaded(&open(folder.path(), GAME)), "2 [1]");
+    }
+}

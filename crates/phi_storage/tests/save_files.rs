@@ -134,23 +134,6 @@ fn refusal_over(text: &str) -> String {
 
 #[test]
 fn a_save_does_not_replace_a_file_that_phi_cannot_use() {
-    for damaged in [
-        "",
-        "not JSON",
-        r#"{ "version": 1, "data": {} }"#,
-        r#"{ "phi_save": 0, "version": 1, "data": {} }"#,
-        r#"{ "phi_save": 1, "version": 0, "data": {} }"#,
-        r#"{ "phi_save": 1, "version": 1 }"#,
-        r#"{ "phi_save": 1, "version": 1, "data": { "a": 1, "a": 2 } }"#,
-    ] {
-        assert_eq!(
-            refusal_over(damaged),
-            "cannot save saves/progress/main.json: the file there is damaged. Delete the slot \
-             first",
-            "{damaged}"
-        );
-    }
-
     // Phi does not look at the other fields of a newer form.
     for newer in [
         r#"{ "phi_save": 2, "version": 1, "data": {} }"#,
