@@ -517,7 +517,7 @@ fn a_save_that_the_game_cannot_use_in_memory_is_a_damaged_save() {
 }
 
 #[test]
-fn a_backup_that_the_game_cannot_use_stays_until_a_later_save() {
+fn the_next_save_copies_both_saves_that_the_game_cannot_use() {
     let [main, backup] = ["[2]", "[1]"].map(|json| save_text(1, json));
     let folder = folder_with(&[("main.json", &main), ("main.bak.json", &backup)]);
     let mut storage = open(folder.path(), GAME);
@@ -529,6 +529,7 @@ fn a_backup_that_the_game_cannot_use_stays_until_a_later_save() {
     save(&mut storage, "[3]");
     let files = files(folder.path());
     assert_eq!(files["main.bad.json"], main);
+    assert_eq!(files["main.bad-2.json"], backup);
     assert_eq!(files["main.bak.json"], backup);
 }
 
@@ -575,4 +576,81 @@ fn a_mark_stays_when_the_next_save_fails() {
     let files = files(folder.path());
     assert_eq!(files["main.bad.json"], main);
     assert_eq!(files["main.bak.json"], backup);
+}
+
+#[test]
+fn a_refused_backup_stays_in_a_bad_file_after_later_saves() {
+    let backup = save_text(1, "[1]");
+    for (main, bad) in [(None, vec![]), (Some(DAMAGED), vec![DAMAGED])] {
+        let mut present = vec![("main.bak.json", &*backup)];
+        present.extend(main.map(|text| ("main.json", text)));
+        let folder = folder_with(&present);
+        let mut storage = open(folder.path(), GAME);
+
+        storage.mark_damaged(&main_slot());
+        assert_eq!(loaded(&storage), "recovered");
+        for json in ["[2]", "[3]"] {
+            save(&mut storage, json);
+        }
+
+        let files = files(folder.path());
+        let copies: Vec<_> = files
+            .iter()
+            .filter(|(name, _)| name.contains(".bad"))
+            .map(|(_, text)| text.as_str())
+            .collect();
+        // The names are in the order of the text, so `main.bad-2.json` is before `main.bad.json`.
+        let mut expected = vec![backup.as_str()];
+        expected.extend(bad);
+        assert_eq!(copies, expected);
+        assert_eq!(files.len(), expected.len() + 2);
+        assert_eq!(loaded(&open(folder.path(), GAME)), "2 [3]");
+    }
+}
+
+#[test]
+fn a_save_that_waits_makes_no_second_copy_of_a_refused_backup() {
+    let backup = save_text(1, "[1]");
+    let folder = folder_with(&[("main.bak.json", &backup)]);
+    let mut storage = open(folder.path(), GAME);
+
+    storage.mark_damaged(&main_slot());
+    for json in ["[2]", "[3]"] {
+        storage.write(main_slot(), data(2, json)).unwrap();
+    }
+    storage.finish();
+
+    let files = files(folder.path());
+    let names: Vec<_> = files.keys().map(String::as_str).collect();
+    assert_eq!(names, ["main.bad.json", "main.bak.json", "main.json"]);
+    assert_eq!(files["main.bad.json"], backup);
+}
+
+#[test]
+fn a_backup_that_is_only_damaged_gets_no_copy() {
+    let folder = folder_with(&[("main.bak.json", DAMAGED)]);
+    let mut storage = open(folder.path(), GAME);
+
+    for json in ["[2]", "[3]"] {
+        save(&mut storage, json);
+    }
+
+    let names: Vec<String> = files(folder.path()).into_keys().collect();
+    assert_eq!(names, ["main.bak.json", "main.json"]);
+}
+
+#[test]
+fn a_refused_backup_gets_a_copy_before_a_different_save_replaces_it() {
+    let [backup, other] = [save_text(1, "[1]"), save_text(2, "[5]")];
+    let folder = folder_with(&[("main.bak.json", &backup)]);
+    let mut storage = open(folder.path(), GAME);
+
+    storage.mark_damaged(&main_slot());
+    // A different copy of the game saves while this one runs.
+    fs::write(main_file(folder.path()), &other).unwrap();
+    save(&mut storage, "[2]");
+
+    let files = files(folder.path());
+    assert_eq!(files["main.bad.json"], backup);
+    assert_eq!(files["main.bak.json"], other);
 }

@@ -1400,16 +1400,28 @@ export const ProgressFile = SaveFile.define<Progress>("progress", {
 });
 ```
 
-A save of version 1 goes through step 2 and then through step 3. A save of version 2 goes only through step 3. After the steps, a missing top-level field gets its default value, so `hints` needs no step. A game that only adds a field with a default can keep its version.
+A save of version 1 goes through step 2 and then through step 3. A save of version 2 goes only through step 3. After the steps, a top-level field that is missing or `undefined` gets its default value. So `hints` needs no step, and step 2 can also get a save with no `level`. A game that only adds a field with a default can keep its version.
 
 - Keep each old step, because a player can start the new game with a very old save. `SaveFile.define()` gives an error for a missing step, such as `` SaveFile 'progress' has no upgrade step 2. Add `2: (old) => ({ ...old })`. ``
 - The fields of `old` have the type `unknown`, because TypeScript cannot know the data of an older game. Check a field before you use it, as step 3 does.
+- The last step can have the type of the data as its return type. TypeScript then finds an error in the name of a field. Such a step gives each field, so it checks each old field and does not use `...old`:
+
+  ```ts
+  import type { SavedFields } from "phi-engine/save";
+
+  const toVersion3 = ({ highestLevel, best }: SavedFields): Progress => ({
+    highestLevel: typeof highestLevel === "number" ? highestLevel : 1,
+    bestSeconds: typeof best === "number" ? [best] : [],
+    hints: true,
+  });
+  ```
+
 - The steps run at the first `load()`, `save()` or `state` of the slot. The state is then `upgraded`. The file on the disk changes only with the next save.
 - A step can run again, for example after a script error. So a step uses only `old`, and has no other effect. A step cannot use a `SaveFile`.
 
 If a step throws an error, or gives a value that JSON cannot keep, the game does not stop. Phi uses the backup of the save, which is the save before the last one. The backup also goes through its steps. If there is no good backup, `load()` gives the defaults and the state is `recovered`. The log has the name of the save and the reason.
 
-The save that the step refused is not lost. Its file stays as it is until the next save of the slot, so a corrected game loads it at its next start. After a save, the file has a name with `.bad`, such as `main.bad.json`. A page keeps no backup, so there the state is `recovered` at once.
+A save that a step refused is not lost. Its file stays as it is until the next save of the slot, so a corrected game loads it at its next start. A reload of the scripts is not a new start, so stop the game and start it again after you correct a step. The next save keeps a copy of each refused save, also of the backup, with a name with `.bad`, such as `main.bad.json`. A page keeps no backup, so there the state is `recovered` at once.
 
 ### Rules for the data
 

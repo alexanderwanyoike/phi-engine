@@ -16,12 +16,17 @@ pub(crate) struct WriteJob {
     pub(crate) version: NonZeroU32,
     /// The complete text of the file.
     pub(crate) text: String,
-    /// The saves that the game could not use. A main file that has one of them is a damaged file.
+    /// The saves that the game could not use. A file that has one of them is a damaged file.
     pub(crate) refused: Vec<Arc<SaveData>>,
 }
 
 impl WriteJob {
-    /// The slot that the job replaces, with a refused main copy as a damaged one. It gives an
+    /// True for a save that the game could not use.
+    pub(crate) fn refuses(&self, copy: &StoredCopy) -> bool {
+        matches!(copy, StoredCopy::Good(data) if self.refused.iter().any(|save| data.is_same(save)))
+    }
+
+    /// The slot that the job replaces, with each refused copy as a damaged one. It gives an
     /// error if the job must not replace the slot. A slot is known if the store read or wrote it.
     pub(crate) fn check_old_save(
         &self,
@@ -29,9 +34,10 @@ impl WriteJob {
         is_known: bool,
     ) -> Result<SaveSlot, WriteError> {
         let id = || self.id.clone();
-        let is_refused = |main: &SaveData| self.refused.iter().any(|save| main.is_same(save));
-        if matches!(&slot.main, StoredCopy::Good(main) if is_refused(main)) {
-            slot.main = StoredCopy::Damaged;
+        for copy in [&mut slot.main, &mut slot.backup] {
+            if self.refuses(copy) {
+                *copy = StoredCopy::Damaged;
+            }
         }
         match slot.load() {
             LoadedSave::Newer => Err(WriteError::Newer(id())),

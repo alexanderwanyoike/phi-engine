@@ -235,6 +235,21 @@ fn a_save_after_a_step_that_throws_keeps_the_newest_save_with_a_bad_name() {
 }
 
 #[test]
+fn a_backup_that_a_step_refused_stays_after_two_saves() {
+    let backup = save(1, BEFORE);
+    let player = Player::with_files(&[("main.bak.json", &backup)]);
+
+    for state in ["recovered", "loaded"] {
+        let app = player.start(&json!({ "faulty": 2, "save": true }));
+        assert_eq!(report(&app, "journey")["state"]["state"], state);
+    }
+
+    let files = player.files();
+    assert_eq!(files[0], ("main.bad.json".to_owned(), backup));
+    assert_eq!(files.len(), 3);
+}
+
+#[test]
 fn a_script_error_after_a_step_that_throws_keeps_the_same_files() {
     let newest = save(1, NEWEST);
     let backup = save(3, BEFORE);
@@ -278,6 +293,36 @@ fn a_step_that_gives_nothing_or_uses_its_save_is_a_step_that_fails() {
         let expected = journey("recovered", "start", 5);
         assert_eq!(player.read_journey(&props), expected, "{fault}");
     }
+}
+
+#[test]
+fn a_step_that_fails_with_half_an_emoji_does_not_stop_the_next_save() {
+    let newest = save(1, NEWEST);
+    let player = Player::with_files(&[("main.json", &newest)]);
+
+    player.start(&json!({ "faulty": 2, "fault": "cuts an emoji", "save": true }));
+
+    let files = player.files();
+    assert_eq!(files[0], ("main.bad.json".to_owned(), newest));
+    assert_eq!(
+        player.read_journey(&json!({})),
+        journey("loaded", "saved", 1)
+    );
+}
+
+#[test]
+fn a_step_that_fails_for_one_slot_leaves_the_other_slot() {
+    let pip = save(1, "pip");
+    let player = Player::with_files(&[("main.json", &save(1, NEWEST)), ("pip.json", &pip)]);
+
+    let mut app = start_in(player.user_folder.path(), "ReadTwoJourneys", &json!({}));
+    finish(&mut app);
+
+    assert_eq!(report(&app, "main"), journey("recovered", "start", 5));
+    assert_eq!(report(&app, "pip"), journey("upgraded", "pip 2 3", 9));
+    let names: Vec<_> = player.files().into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["main.bad.json", "main.json", "pip.json"]);
+    assert_eq!(player.files()[2].1, pip);
 }
 
 #[test]

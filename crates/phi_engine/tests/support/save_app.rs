@@ -1,5 +1,8 @@
 //! A game whose scripts save and load data, with its saves in memory or in a temporary folder.
 
+// Each test binary uses only a part of these helpers.
+#![allow(dead_code)]
+
 use std::collections::BTreeMap;
 use std::path::Path;
 

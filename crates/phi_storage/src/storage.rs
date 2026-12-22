@@ -270,12 +270,14 @@ impl Storage {
         let Some(slot) = self.slots.get_mut(id) else {
             return;
         };
-        if let StoredCopy::Good(main) = &slot.main {
+        let copy = match &slot.main {
+            StoredCopy::Good(_) => &mut slot.main,
+            _ => &mut slot.backup,
+        };
+        if let StoredCopy::Good(save) = copy {
             let refused = self.refused.entry(id.clone()).or_default();
-            refused.push(Arc::new(main.clone()));
-            slot.main = StoredCopy::Damaged;
-        } else if let StoredCopy::Good(_) = slot.backup {
-            slot.backup = StoredCopy::Damaged;
+            refused.push(Arc::new(save.clone()));
+            *copy = StoredCopy::Damaged;
         }
         self.revision += 1;
         slot.revision = self.revision;
@@ -296,8 +298,7 @@ impl Storage {
     fn show(&mut self, progress: Vec<WriteEnd>) {
         for end in progress {
             if let Some(refused) = self.refused.get_mut(&end.id) {
-                // Only the marks of this job go away. The same data can have a newer mark.
-                refused.retain(|mark| !end.replaced.iter().any(|old| Arc::ptr_eq(mark, old)));
+                end.remove_replaced(refused);
             }
             if let Some(slot) = self.slots.get_mut(&end.id) {
                 slot.write = end.state;

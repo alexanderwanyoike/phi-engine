@@ -438,8 +438,8 @@ The thread does these steps in this order (`safe_write.rs`):
 
 1. It writes a temporary file in the folder of the slot, and syncs it. If the folder is new, it also syncs the parent of each folder that it makes.
 2. It reads the files of the slot again, because a different copy of the game can write them. If they are newer, if it cannot read them, or if the store never read them, it writes nothing. The state is then `Newer` or `Failed`.
-3. It renames `main.json` to `main.bak.json`. If `main.json` is damaged, it copies the file to the first free `.bad` name, and the backup stays. If the copy fails, the damaged file stays and the state is `Failed`. Each later save tries the copy again first.
-4. It renames the temporary file to `main.json`. If this fails, it removes the `.bad` copy of step 3, because the damaged file is still in its place. A copy from an earlier write stays.
+3. It copies each save that the game could not use to the first free `.bad` name. These are a damaged `main.json`, and each file with a mark of `Storage::mark_damaged`, also the backup. A backup that is only damaged, with no mark, gets no copy. If a copy fails, the files stay and the state is `Failed`. Each later save tries the copy again first. Then it renames a good `main.json` to `main.bak.json`.
+4. It renames the temporary file to `main.json`. If this fails, it removes each `.bad` copy of step 3 whose file is still in its place. A copy from an earlier write stays.
 5. On Unix, it syncs the folder.
 
 Thus a crash at any point leaves the last good save in `main.json` or in `main.bak.json`. A very short time between step 2 and step 4 stays open. Two copies of the game must save in that time to lose a save. On Windows, a virus scanner can lock a new file, so each rename and each remove tries again for about 1 second.
@@ -465,7 +465,7 @@ A crash can leave a temporary file (`.tmp` and random letters). The store ignore
 
 If Phi could not list the folder of the save, the result is `Failed` with the reason. A name that differs from an existing name only in case is an error. So a game does not take such a save as new. `Storage::slots` does not show the saves in a folder that Phi could not list. A link to a place that is not there counts as a folder that Phi could not list, also for the folder `saves` and its parents.
 
-A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The file stays as `main.json` until the first save, so a corrected game can load it again.
+A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The files stay in their place until the first save, so a corrected game can load them again. That save copies each marked file to a `.bad` name, because the save after it replaces the backup.
 
 A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write. If a write fails before it changes a file, `main.json` still has the save from before it. After a mark on the new save, `load` uses the backup and not that file, although the file is newer. No file is lost, because the next save makes that file the backup.
 
@@ -543,7 +543,8 @@ The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for t
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
 * `new TestStorage(game)` opens the saves of a game in the page, with no start of a game. `load` and `save` use one slot of them.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. An uncaught script error rejects the promise. A recoverable destroy hook error does not. `ReplayInput` can carry `mouse_delta`, two pixel values that count once in both phases. A zero movement is absent from the recording.
-* `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers.
+* `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers. It also gives `audio`, the `AudioStats` of the game.
+* `audioState()` gives the `phi_audio::AudioState` that the `audio.state` tool gives on the desktop. Thus a browser test reads the volumes of the buses and sounds with the same values as a desktop test. `state()` does not give it, because a replay test compares the full `state()` of each step.
 * `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.

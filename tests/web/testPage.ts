@@ -1,5 +1,11 @@
 import type { GameState, ReplayInput } from './replayRecording';
 
+/**
+ * The most fixed updates that a test steps while it waits for a sound file to arrive, decode and
+ * play.
+ */
+export const MOST_STEPS_FOR_A_SOUND = 600;
+
 /** The error that `start()` rejects with, and that `onError` gets. */
 export interface GameError extends Error {
   kind: 'missing-file' | 'no-graphics' | 'script' | 'engine';
@@ -19,6 +25,34 @@ export interface GameHandle {
   capturedKeys(): string[];
 }
 
+/** A bus of `[audio.buses]`, as the `audio.state` tool gives it. */
+export interface AudioBusState {
+  name: string;
+  volume: number;
+  muted: boolean;
+  fade: { to: number; seconds_left: number } | null;
+}
+
+/** A sound of the mixer, as the `audio.state` tool gives it. */
+export interface AudioSoundState {
+  id: number;
+  path: string | null;
+  bus: string | null;
+  volume: number;
+  output_volume: number;
+  state: 'waiting' | 'playing' | 'stopping';
+  loop: boolean;
+  seconds: number;
+}
+
+/** The audio mix, as the `audio.state` tool gives it. */
+export interface AudioState {
+  output: 'device' | 'waiting_for_press' | 'none';
+  volume: number;
+  buses: AudioBusState[];
+  sounds: AudioSoundState[];
+}
+
 /** The replay state and the audio state of the test game. */
 export interface HookedState extends GameState {
   audio: {
@@ -35,6 +69,7 @@ export interface HookedGame extends GameHandle {
   holdTestAsset(): Promise<void>;
   stepFixed(input: ReplayInput): Promise<void>;
   state(): Promise<HookedState>;
+  audioState(): Promise<AudioState>;
   /** A PNG file of the frame from the renderer. */
   capture(): Promise<Uint8Array>;
 }

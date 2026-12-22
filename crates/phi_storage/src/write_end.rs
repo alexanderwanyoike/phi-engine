@@ -28,6 +28,11 @@ impl WriteEnd {
         }
     }
 
+    /// Removes the marks that this write used. The same data can have a newer mark.
+    pub(crate) fn remove_replaced(&self, refused: &mut Vec<Arc<SaveData>>) {
+        refused.retain(|mark| !self.replaced.iter().any(|old| Arc::ptr_eq(mark, old)));
+    }
+
     /// The end of a write in a thread that stopped with a fault.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn stopped(id: SlotId) -> Self {

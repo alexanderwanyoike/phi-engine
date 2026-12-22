@@ -51,7 +51,7 @@ SaveFile.define<Progress>('upgraded', {
   version: 2,
   defaults: { level: 1, names: [] },
   // @ts-expect-error The type of an old field is unknown.
-  upgrades: { 2: (old) => ({ ...old, level: old.stage.number }) },
+  upgrades: { 2: (old) => ({ ...old, level: old.stage * 2 }) },
 });
 SaveFile.define<Progress>('upgraded', {
   version: 2,
@@ -64,4 +64,21 @@ SaveFile.define<Progress>('upgraded', {
   defaults: { level: 1, names: [] },
   // @ts-expect-error The key of a step is the number of its version.
   upgrades: { second: () => ({ level: 2 }) },
+});
+SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  upgrades: { 2: ({ stage }): Progress => ({ level: Number(stage), names: [] }) },
+});
+SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  // @ts-expect-error The return type of a step finds an error in the name of a field.
+  upgrades: { 2: ({ stage }): Progress => ({ levels: Number(stage), names: [] }) },
+});
+SaveFile.define<Progress>('upgraded', {
+  version: 2,
+  defaults: { level: 1, names: [] },
+  // @ts-expect-error A step gives an object.
+  upgrades: { 2: () => 2 },
 });
