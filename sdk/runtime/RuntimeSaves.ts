@@ -4,7 +4,7 @@ import type { SaveFileService } from '../save/SaveFileService';
 import type { SaveUpgrades } from '../save/SaveUpgrades';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { SaveDefinition } from './SaveDefinition';
-import type { SavesWire } from './SavesWire';
+import type { SaveDataWire, SavesWire } from './SavesWire';
 import { checkRequiredOptions } from './checkOptions';
 import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
@@ -13,6 +13,7 @@ import { describeOption } from './describeOption';
 import { RuntimeSaveFile } from './RuntimeSaveFile';
 import { SaveSlots } from './SaveSlots';
 import { saveText } from './saveText';
+import { upgradeSave } from './upgradeSave';
 
 const MAIN_SLOT = 'main';
 const OPTIONS = ['version', 'defaults', 'upgrades'] as const;
@@ -46,6 +47,8 @@ export class RuntimeSaves implements SaveFileService {
   /** Rust gets the saves of a step at its end, so a save at a different time would go away. */
   private inStep = false;
 
+  private inUpgrade = false;
+
   attach(output: EngineOutputBus): void {
     this.output = output;
   }
@@ -63,7 +66,20 @@ export class RuntimeSaves implements SaveFileService {
     if (!this.output || !this.inStep) {
       throw new Error('Use SaveFile during a game step, such as in onStart().');
     }
+    if (this.inUpgrade) {
+      throw new Error('An upgrade step cannot use a SaveFile. It gets all data in `old`.');
+    }
     return this.output;
+  }
+
+  /** A step that loads its own save would start the same upgrade again, with no end. */
+  upgrade(definition: SaveDefinition, save: SaveDataWire): string {
+    this.inUpgrade = true;
+    try {
+      return upgradeSave(definition, save);
+    } finally {
+      this.inUpgrade = false;
+    }
   }
 
   get commands(): EngineOutputBus {

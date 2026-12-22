@@ -11,7 +11,7 @@ import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
 import type { PlaySoundWire, SetBusWire } from './AudioWire';
-import type { WriteSaveWire } from './SavesWire';
+import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
@@ -72,6 +72,7 @@ export interface EngineOutputBus {
   setTextScale(scale: number): void;
   writeSave(save: WriteSaveWire): void;
   deleteSave(file: string, slot: string): void;
+  markSaveDamaged(mark: MarkSaveDamagedWire): void;
   quit(): void;
   changeScene(path: string): void;
   setShadowMarkers(id: number, patch: ShadowMarkerPatch): void;

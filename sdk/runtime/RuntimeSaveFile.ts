@@ -6,7 +6,6 @@ import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
 import type { RuntimeSaves } from './RuntimeSaves';
 import { saveText } from './saveText';
-import { upgradeSave } from './upgradeSave';
 
 /** One slot. It keeps no data, so each object of the slot gives the same data. */
 export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
@@ -73,12 +72,25 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   /** The slot with its data in the form of this version of the game. */
   private findCurrent(): SaveSlotWire | null {
     const slot = this.find();
+    if (!slot) return null;
+    const current = this.upgrade(slot);
+    if (current !== slot) this.saves.slots.replace(current);
+    return current;
+  }
+
+  /** Gives the backup, also after its own upgrade, if a step of the game fails. */
+  private upgrade(wire: SaveSlotWire): SaveSlotWire {
+    const { file, slot, state, save, backup } = wire;
     const { version } = this.definition;
-    if (!slot?.save || slot.save.version >= version) return slot;
-    const save = { version, data: upgradeSave(this.definition, slot.save) };
-    const upgraded: SaveSlotWire = { ...slot, state: { state: 'upgraded' }, save };
-    this.saves.slots.replace(upgraded);
-    return upgraded;
+    if (!save || save.version >= version) return wire;
+    try {
+      const data = this.saves.upgrade(this.definition, save);
+      const isLoaded = state.state === 'loaded';
+      return { ...wire, state: isLoaded ? { state: 'upgraded' } : state, save: { version, data } };
+    } catch (error) {
+      this.saves.commands.markSaveDamaged({ file, slot, reason: String(error) });
+      return this.upgrade({ file, slot, ...(backup ?? { state: { state: 'recovered' } }) });
+    }
   }
 
   /** A newer version of the game wrote the data, so this version does not know its form. */
