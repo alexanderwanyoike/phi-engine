@@ -11,6 +11,8 @@ export interface PlayingSoundWire {
   id: number;
   volume: number;
   playing: boolean;
+  /** True during a stop fade, from a script or from a tool. */
+  stopping: boolean;
 }
 
 /**

@@ -49,12 +49,13 @@ struct WireAudioBus {
 }
 
 /// A sound of the scripts by its script ID. A sound that ended is in one step with `playing`
-/// false.
+/// false. `stopping` is true during a stop fade, from a script or from a tool.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct WireSound {
     pub(crate) id: u64,
     pub(crate) volume: f32,
     pub(crate) playing: bool,
+    pub(crate) stopping: bool,
 }
 
 impl WireAudio {

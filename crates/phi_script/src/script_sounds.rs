@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer};
 use phi_audio::{
     apply_audio_command, AudioCommand, AudioError, AudioMixer, BusName, BusNameError, FadeSeconds,
-    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, Volume, VolumeError,
+    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, SoundState, Volume, VolumeError,
 };
 use phi_core::World;
 use thiserror::Error;
@@ -63,10 +63,12 @@ impl ScriptSounds {
                 if let Some(volume) = volume {
                     sound.volume = volume;
                 }
+                let state = sound.id.and_then(|id| mixer?.sound_state(id));
                 WireSound {
                     id,
                     volume: sound.volume,
                     playing: volume.is_some(),
+                    stopping: state == Some(SoundState::Stopping),
                 }
             })
             .collect();

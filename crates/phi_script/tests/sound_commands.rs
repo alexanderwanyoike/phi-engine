@@ -343,10 +343,10 @@ globalThis.__phiStep = (json) => {
         [
             json!({ "volume": 1, "buses": [], "sounds": [] }),
             json!({ "volume": 1, "buses": [], "sounds": [
-                { "id": 1, "volume": 0.5, "playing": true }
+                { "id": 1, "volume": 0.5, "playing": true, "stopping": false }
             ] }),
             json!({ "volume": 1, "buses": [], "sounds": [
-                { "id": 1, "volume": 0.5, "playing": false }
+                { "id": 1, "volume": 0.5, "playing": false, "stopping": false }
             ] }),
         ]
     );
@@ -395,7 +395,7 @@ globalThis.__phiStep = (json) => {
         6,
     );
     let playing = json!({ "volume": 1, "buses": [], "sounds": [
-        { "id": 1, "volume": 1, "playing": true }
+        { "id": 1, "volume": 1, "playing": true, "stopping": false }
     ] });
     assert_eq!(
         audio,
