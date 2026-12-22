@@ -13,6 +13,7 @@ const guideSidebar = [
   { text: 'Use your own fonts', link: '/guide/fonts' },
   { text: 'Add a pause menu', link: '/guide/pause-menu' },
   { text: 'Make a menu scene', link: '/guide/menu-scene' },
+  { text: 'Add music and sound effects', link: '/guide/audio' },
   { text: 'Animate a 3D character', link: '/guide/animated-characters' },
   { text: 'Add particle effects', link: '/guide/particles' },
   { text: 'Add skies and materials', link: '/guide/skies-and-materials' },
