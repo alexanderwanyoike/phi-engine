@@ -1,5 +1,6 @@
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
+use std::time::Duration;
 
 use web_time::Instant;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
@@ -34,6 +35,8 @@ pub(super) struct System {
     /// X11, the system keeps it only when the window enters exclusive fullscreen.
     desktop: Option<(usize, Mode)>,
     pub(super) now: Instant,
+    /// The time that the system needs to show a window.
+    pub(super) show_time: Duration,
 }
 
 impl FakeDisplay {
@@ -50,6 +53,7 @@ impl FakeDisplay {
             unusable: None,
             desktop: None,
             now: Instant::now(),
+            show_time: Duration::ZERO,
         })))
     }
 
@@ -139,6 +143,8 @@ impl DisplayWindow for FakeDisplay {
         let mut system = self.system();
         let was_exclusive = matches!(system.shown.last(), Some(ShownWindow::Exclusive(_)));
         system.shown.push(window);
+        let show_time = system.show_time;
+        system.now += show_time;
         let monitor = system.window_monitor;
         let change = match window {
             ShownWindow::Exclusive(mode) => {

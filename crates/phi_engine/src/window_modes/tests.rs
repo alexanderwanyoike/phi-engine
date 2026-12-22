@@ -250,6 +250,25 @@ fn a_mode_that_the_driver_ignores_is_refused_after_a_second() {
     assert_eq!(game.system.last_shown(), Some(ShownWindow::Windowed));
 }
 
+/// The events with the new mode come only after the change.
+#[test]
+fn the_check_of_a_slow_change_starts_after_the_change() {
+    let mut game = Game::start(WindowMode::Windowed);
+    game.system.system().show_time = Duration::from_secs(2);
+    game.system.system().ignores_changes = true;
+    game.apply(to_mode(HD_ITEM));
+    game.wait(0);
+
+    game.system.system().use_mode(HD);
+    game.wait(1);
+
+    assert!(matches!(
+        game.display.change(),
+        DisplayChange::Waiting { .. }
+    ));
+    assert_eq!(game.window_mode(), WindowMode::Fullscreen);
+}
+
 /// The old mode can stop working too. Then the window must not try the two modes again and again.
 #[test]
 fn two_modes_that_the_driver_ignores_end_in_borderless() {
