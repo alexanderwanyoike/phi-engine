@@ -371,3 +371,39 @@ globalThis.__phiStep = (json) => {
     let state = json!({ "volume": 1, "buses": [], "sounds": [] });
     assert_eq!(audio, [state.clone(), state]);
 }
+
+#[test]
+fn a_step_after_an_audio_command_has_the_audio_state_also_with_no_change() {
+    use serde_json::json;
+
+    let audio = audio_of_the_steps(
+        "audio_after_a_command",
+        r#"globalThis.__phiProtocolVersion = 41;
+let step = 0;
+globalThis.__phiStep = (json) => {
+  step += 1;
+  const audio = JSON.stringify(JSON.parse(json).audio ?? null);
+  const commands = [{ op: 'spawn', local_id: -step, name: `${step} ${audio}` }];
+  if (step === 1) {
+    commands.push({ op: 'play_sound', id: 1, path: 'assets/sounds/jump.wav', volume: 1,
+      loop: true, bus: null, fade_in_seconds: 0 });
+  }
+  if (step === 2) commands.push({ op: 'set_audio_volume', volume: 1 });
+  if (step === 3) commands.push({ op: 'set_sound_volume', id: 1, volume: 1, seconds: 0 });
+  return JSON.stringify(commands);
+};"#,
+        6,
+    );
+    let playing = json!({ "volume": 1, "buses": [], "sounds": [
+        { "id": 1, "volume": 1, "playing": true }
+    ] });
+    assert_eq!(
+        audio,
+        [
+            json!({ "volume": 1, "buses": [], "sounds": [] }),
+            playing.clone(),
+            playing.clone(),
+            playing,
+        ]
+    );
+}

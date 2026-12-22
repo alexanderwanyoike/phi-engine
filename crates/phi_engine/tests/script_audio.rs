@@ -338,3 +338,13 @@ fn a_null_fade_time_in_a_javascript_game_gives_a_range_error() {
         )
     );
 }
+
+#[test]
+fn a_bus_that_a_step_sets_and_fades_back_to_its_last_value_gives_the_value_of_the_mixer() {
+    let mut app = start("BusFadeBack");
+    for _ in 0..6 {
+        app.tick(DT);
+    }
+    assert_eq!(script_error(&app), None);
+    assert_eq!(report(&app, "seen"), json!([1, 1, 0, 1, 1, 1]));
+}
