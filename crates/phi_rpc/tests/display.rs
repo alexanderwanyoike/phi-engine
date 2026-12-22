@@ -205,3 +205,67 @@ fn a_mode_with_a_size_and_a_mode_that_is_not_there_are_errors() {
     let error = refusal(json!({ "monitor": "headless-3" }));
     assert!(error.contains("headless-1, headless-2"), "{error}");
 }
+
+#[test]
+fn keep_makes_a_change_a_kept_value_at_once() {
+    let mut game = Game::new();
+
+    let result = game.call(
+        "render.set_display",
+        json!({ "window_mode": "borderless", "keep": true }),
+    );
+
+    assert_eq!(
+        result,
+        json!({
+            "change": "kept",
+            "current": { "window_mode": "borderless", "vsync": true, "frame_limit": 0 }
+        })
+    );
+    game.step(16);
+    let kept = game.display().kept().settings.window_mode;
+    assert_eq!(kept, WindowMode::Borderless);
+}
+
+#[test]
+fn keep_during_a_wait_starts_from_the_kept_values() {
+    let mut game = Game::new();
+    let size = json!({ "width": 800, "height": 600 });
+    game.call("render.set_display", json!({ "size": size }));
+
+    let result = game.call(
+        "render.set_display",
+        json!({ "monitor": "headless-2", "keep": true }),
+    );
+
+    // Nobody confirmed the size, so it goes away.
+    assert_eq!(result["change"], "kept");
+    assert_eq!(
+        changed(&result),
+        json!({ "window_mode": "windowed", "monitor": "headless-2" })
+    );
+}
+
+#[test]
+fn an_agent_can_change_the_time_of_the_wait() {
+    let mut game = Game::new();
+    let params = json!({ "window_mode": "borderless", "confirm_seconds": 5 });
+    let result = game.call("render.set_display", params);
+    assert_eq!(result["seconds_left"], 5.0);
+    // With keep: false, the change waits as with no keep.
+    let params = json!({ "window_mode": "borderless", "confirm_seconds": 60, "keep": false });
+    let result = game.call("render.set_display", params);
+    assert_eq!(result["seconds_left"], 60.0);
+
+    for seconds in [4, 61] {
+        let error = refusal(json!({ "window_mode": "borderless", "confirm_seconds": seconds }));
+        assert!(error.contains("between 5.0 and 60.0"), "{error}");
+    }
+    let error = refusal(json!({
+        "window_mode": "borderless", "vsync": false, "confirm_seconds": 20, "keep": true
+    }));
+    assert_eq!(
+        error,
+        "keep skips the wait and confirm_seconds sets its time. Use one of them"
+    );
+}
