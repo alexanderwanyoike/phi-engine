@@ -7,6 +7,8 @@ use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::file_saves::FileSaves;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::game_folder::game_folder;
 use crate::loaded_save::LoadedSave;
 use crate::memory_saves::MemorySaves;
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,7 +42,7 @@ pub struct Storage {
     slots: BTreeMap<SlotId, SaveSlot>,
     revision: u64,
     folders: SaveFolders,
-    /// The saves that the game could not use and that a main file can have. A slot can have more
+    /// The saves that the game could not use and that a file can have. A slot can have more
     /// than one, because a mark can come during a write, and that write can fail.
     refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
 }
@@ -58,7 +60,9 @@ impl Storage {
         Self::with_saves(match target {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
-            StorageTarget::Folders { data } => FileSaves::open(&data, game),
+            StorageTarget::Folders { data } => FileSaves::open(&game_folder(&data, game)),
+            #[cfg(not(target_arch = "wasm32"))]
+            StorageTarget::GameFolder { path } => FileSaves::open(&path),
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
