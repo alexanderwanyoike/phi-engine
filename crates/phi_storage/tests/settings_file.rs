@@ -123,6 +123,35 @@ fn the_first_save_keeps_a_file_that_the_game_cannot_use() {
     }
 }
 
+/// The log tells the person about the error in the file, so the person can correct it while the
+/// game runs. The game does not know the new values.
+#[test]
+fn the_first_save_keeps_a_file_that_a_person_corrected_during_the_run() {
+    for (at_start, later, kept) in [
+        ("damaged", "corrected", "settings.bad.toml"),
+        ("newer", "corrected", "settings.newer.toml"),
+        ("damaged", "newer", "settings.newer.toml"),
+        ("newer", "damaged", "settings.bad.toml"),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("settings.toml");
+        fs::write(&file, at_start).unwrap();
+        let mut storage = open(folder.path());
+        fs::write(&file, later).unwrap();
+
+        // The second save waits for the first one, and must not copy the file of the first one.
+        for text in ["one", "two"] {
+            storage.write_settings(text.to_owned(), check).unwrap();
+        }
+        storage.finish();
+
+        assert_eq!(*storage.settings_write(), WriteState::Saved);
+        assert_files(folder.path(), &[(kept, later), ("settings.toml", "two")]);
+        assert_eq!(save(&mut storage, "three"), WriteState::Saved);
+        assert_files(folder.path(), &[(kept, later), ("settings.toml", "three")]);
+    }
+}
+
 #[test]
 fn a_file_that_phi_could_not_read_at_the_start_stays_for_the_complete_run() {
     let folder = tempfile::tempdir().unwrap();
