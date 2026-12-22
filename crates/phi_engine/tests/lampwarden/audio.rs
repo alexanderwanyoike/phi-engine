@@ -8,7 +8,7 @@ use phi_audio::{
 };
 use phi_core::{PauseReason, Stage, World};
 use phi_engine::asset::AssetServer;
-use phi_input::KeyCode;
+use phi_input::{GamepadButton, KeyCode};
 
 use crate::game::{Device, Game, FRAME, SCENE_CHANGE};
 use crate::project::set_property;
@@ -199,4 +199,34 @@ fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_
         assert_near(track(&game, music), 1.0, close);
         assert_near(bus(&game, "music"), 0.2, close);
     }
+}
+
+#[test]
+fn the_music_and_effects_sliders_change_the_volumes_of_their_buses() {
+    let mut game = Game::from_title();
+    game.press("Settings", Device::Keyboard);
+    let music = game.slider("Music").expect("a music slider");
+    assert_eq!(game.slider_value(music), 100.0);
+    game.focus(music, Device::Keyboard);
+    game.tap_key(KeyCode::Left);
+    game.tap_key(KeyCode::Left);
+    assert_near(bus(&game, "music"), 0.8, "music");
+
+    let effects = game.slider("Effects").expect("an effects slider");
+    game.focus(effects, Device::Gamepad);
+    for _ in 0..3 {
+        game.tap_gamepad(GamepadButton::DPadLeft);
+    }
+    assert_near(bus(&game, "effects"), 0.7, "effects");
+    assert_near(bus(&game, "music"), 0.8, "music after effects");
+
+    game.press("Back", Device::Mouse);
+    game.press("Start", Device::Keyboard);
+    game.run(SCENE_CHANGE);
+    game.tap_key(KeyCode::Escape);
+    game.press("Settings", Device::Keyboard);
+    let pause_music = game.slider("Music").expect("a music slider in the pause menu");
+    let pause_effects = game.slider("Effects").expect("an effects slider in the pause menu");
+    assert_eq!(game.slider_value(pause_music), 80.0);
+    assert_eq!(game.slider_value(pause_effects), 70.0);
 }

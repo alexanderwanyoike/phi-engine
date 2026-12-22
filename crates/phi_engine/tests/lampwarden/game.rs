@@ -189,6 +189,19 @@ impl Game {
         self.control(label, |props| matches!(props, ElementProps::Button(_)))
     }
 
+    /// The slider with this label in the visible layers.
+    pub fn slider(&self, label: &str) -> Option<ElementId> {
+        self.control(label, |props| matches!(props, ElementProps::Slider(_)))
+    }
+
+    pub fn slider_value(&self, slider: ElementId) -> f32 {
+        let tree = self.app.world.get_resource::<UiTree>().unwrap();
+        match &tree.get(slider).unwrap().props {
+            ElementProps::Slider(props) => props.value,
+            props => panic!("{slider:?} is not a slider: {props:?}"),
+        }
+    }
+
     /// The control of this kind with this label in the visible layers.
     fn control(&self, label: &str, is_kind: fn(&ElementProps) -> bool) -> Option<ElementId> {
         let tree = self.app.world.get_resource::<UiTree>().unwrap();
