@@ -242,6 +242,7 @@ fn a_file_that_the_game_cannot_use_changes_no_setting_and_the_first_save_keeps_i
         ("[display]\nvsnyc = false\n", "settings.bad.toml"),
         ("version = 'one'\n", "settings.bad.toml"),
         ("version = 2\n[new]\nvalue = 1\n", "settings.newer.toml"),
+        ("version = 5000000000\n", "settings.newer.toml"),
     ] {
         let folder = tempfile::tempdir().unwrap();
         let text = format!("{text}\n[render]\nlevel = \"standard\"\n");
@@ -335,4 +336,15 @@ fn a_text_that_the_game_cannot_use_gives_the_field_and_the_line() {
         assert!(reason.contains(field), "{reason}");
         assert!(reason.contains(line), "{reason}");
     }
+}
+
+#[test]
+fn a_file_that_is_not_utf_8_gives_a_clear_reason() {
+    // The start of a UTF-16 file of a Windows editor.
+    let text = b"\xff\xfe[\0u\0i\0]\0";
+
+    let fault = super::PlayerSettings::parse(text).unwrap_err();
+
+    let reason = "the file is not UTF-8 text".to_owned();
+    assert_eq!(fault, phi_storage::SettingsFault::Damaged { reason });
 }
