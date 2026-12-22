@@ -2,31 +2,11 @@
 //! reads or changes the real saves of the user.
 
 use std::fs;
-use std::path::{Path, PathBuf};
 
 use phi_storage::{SaveData, SlotId, Storage, StorageTarget, StoredCopy};
 
-const GAME: &str = "Neon Survivors";
-
-/// The store of a game that starts with this user folder.
-fn open(folder: &Path, game: &str) -> Storage {
-    let data = folder.to_path_buf();
-    Storage::open(StorageTarget::Folders { data }, game)
-}
-
-fn slot(file: &str, slot: &str) -> SlotId {
-    SlotId {
-        file: file.parse().expect("the name of the save"),
-        slot: slot.parse().expect("the name of the slot"),
-    }
-}
-
-fn data(version: u32, json: &str) -> SaveData {
-    SaveData {
-        version: version.try_into().expect("a version of 1 or more"),
-        data: serde_json::from_str(json).expect("the data of the game"),
-    }
-}
+mod support;
+use support::{data, main_file, open, slot, GAME};
 
 /// The version and the JSON text of a slot, if its main copy is good.
 fn saved(storage: &Storage, id: &SlotId) -> Option<(u32, String)> {
@@ -135,15 +115,6 @@ fn each_accepted_value_has_the_same_text_after_a_new_start() {
         let storage = open(folder.path(), GAME);
         assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
     }
-}
-
-/// The file of the slot `progress/main` in this user folder.
-fn main_file(folder: &Path) -> PathBuf {
-    folder
-        .join("phi")
-        .join("games")
-        .join(GAME)
-        .join("saves/progress/main.json")
 }
 
 /// The error of a save over a file with this text. The file must stay.
