@@ -30,7 +30,7 @@ pub(crate) fn sync_output(world: &mut World) {
                 warn_failed(&mut warnings, server, sound);
             }
         }
-        for sound in mixer.waiting_sounds() {
+        for sound in mixer.waiting_one_shots() {
             warn_late(&mut warnings, server, sound);
         }
     }

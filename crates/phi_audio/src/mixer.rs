@@ -109,7 +109,7 @@ impl AudioMixer {
     }
 
     /// The files of the one-shots that wait to start.
-    pub(crate) fn waiting_sounds(&self) -> impl Iterator<Item = Handle<Sound>> + '_ {
+    pub(crate) fn waiting_one_shots(&self) -> impl Iterator<Item = Handle<Sound>> + '_ {
         self.sounds
             .values()
             .filter(|sound| sound.state == SoundState::Waiting && !sound.looped)
