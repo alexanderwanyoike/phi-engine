@@ -1,7 +1,4 @@
 //! Tests that a failed game sky logs its error once.
-//!
-//! The test has its own binary. Tracing keeps the interest of a log call site for the process,
-//! so a test on another thread with no subscriber can hide the line from the subscriber here.
 #![cfg(all(not(target_arch = "wasm32"), feature = "shader-composer"))]
 
 use phi_render_wgpu::HeadlessRenderer;

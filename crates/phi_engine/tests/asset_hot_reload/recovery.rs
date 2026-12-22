@@ -12,7 +12,7 @@ fn a_model_notice_survives_a_failed_save_until_its_dependency_is_repaired() {
     let initial = version(&app, handle);
     let events = Events::default();
     let subscriber = tracing_subscriber::registry().with(events.clone());
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         let missing = root.join("assets/models/new.bin");
         let mut data: serde_json::Value = serde_json::from_slice(&model_file(2.0)).unwrap();
         data["buffers"][0]["uri"] = "new.bin".into();

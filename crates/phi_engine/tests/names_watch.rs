@@ -226,7 +226,7 @@ fn a_scene_metadata_error_preserves_the_current_declaration() {
     let old = names(&project);
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         symlink("loop.scn", project.join("scenes/loop.scn")).expect("a circular scene path");
         wait_for_warning(&mut app, &warnings);
         assert_eq!(names(&project), old);
@@ -239,7 +239,7 @@ fn a_names_write_error_at_startup_warns_once() {
     fs::create_dir(project.join(NAMES_FILE)).expect("a directory at the names file path");
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         start(&project);
     });
     assert_eq!(warnings.load(Ordering::Relaxed), 1);
@@ -254,7 +254,7 @@ fn a_bad_scene_file_warns_once_and_keeps_the_last_names_file() {
     let scene = project.join("scenes/broken.scn");
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         fs::write(&scene, r#"{ "version": 23, "entities": [{ "model": 3 }] }"#)
             .expect("a bad scene save");
         wait_for_warning(&mut app, &warnings);
@@ -282,7 +282,7 @@ fn a_broken_phi_toml_keeps_the_old_names_file() {
     let manifest = project.join(MANIFEST_FILE);
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(NamesWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         fs::write(&manifest, "[project\nname = ").expect("a broken phi.toml");
         wait_for_warning(&mut app, &warnings);
         fs::write(project.join("scenes/another.scn"), SCENE).expect("a scene save");

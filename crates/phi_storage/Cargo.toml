@@ -21,4 +21,4 @@ wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = ["DomException", "Storage", "Window"] }
 
 [dev-dependencies]
-tracing-subscriber.workspace = true
+phi_test_log.workspace = true
