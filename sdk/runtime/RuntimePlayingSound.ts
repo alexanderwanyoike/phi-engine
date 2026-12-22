@@ -53,7 +53,7 @@ export class RuntimePlayingSound implements PlayingSound {
     this.markStopped(fadeSeconds);
   }
 
-  /** Takes a stop of this sound or of its bus. */
+  /** Public, because a stop of the bus must also mark this record. */
   markStopped(fadeSeconds: number): void {
     if (fadeSeconds === 0) this.#playing = false;
     else this.#stopping = true;
