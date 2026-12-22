@@ -74,6 +74,8 @@ mod request_frame;
 #[cfg(feature = "live_tools")]
 mod rpc_requests;
 #[cfg(not(target_arch = "wasm32"))]
+mod run_options;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_files;
@@ -164,7 +166,9 @@ pub use project_render_settings::ProjectRenderSettings;
 pub use project_sources::ProjectSources;
 pub use replay_input::{ReplayInput, ReplayStep};
 #[cfg(not(target_arch = "wasm32"))]
-pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
+pub use run_options::RunOptions;
+#[cfg(not(target_arch = "wasm32"))]
+pub use runner::{init_logging, run_project, run_project_with_options, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -291,9 +295,15 @@ mod tests {
             app.world.entity_count() > 10,
             "spawner and projectiles should populate scene"
         );
+        // The music loop also counts as a play, so the last sound must be an effect.
+        let stats = app.world.get_resource::<AudioStats>().unwrap();
         assert!(
-            app.world.get_resource::<AudioStats>().unwrap().total_played > 0,
-            "shooting and combat should trigger audio events"
+            stats
+                .last_sound
+                .as_deref()
+                .is_some_and(|path| path.starts_with("assets/sounds/")),
+            "shooting and combat should trigger audio events: {:?}",
+            stats.last_sound
         );
         let player_moved = app
             .world

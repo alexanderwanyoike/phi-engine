@@ -242,7 +242,7 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     let cancelled_early = SoundId::new(3);
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(SoundWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         for id in [playing, cancelled, cancelled_early] {
             play(&mut app, id, sound, 0.5, true);
         }
@@ -254,7 +254,8 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
         stop(&mut app, cancelled_early);
         app.tick(0.016);
     });
-    assert_eq!(warnings.load(Ordering::Relaxed), 1);
+    // The three plays are loops, and a loop that waits for its file gives no warning.
+    assert_eq!(warnings.load(Ordering::Relaxed), 0);
     app.world
         .get_resource_mut::<AssetServer>()
         .unwrap()

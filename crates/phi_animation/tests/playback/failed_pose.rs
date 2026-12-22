@@ -2,8 +2,6 @@ use super::support::{animation, assert_position, glb, play_args, skin, spawn, Fi
 use phi_asset::AssetServer;
 use phi_core::{Transform3D, Vec3};
 use phi_scene::{AnimationTarget, Model, ModelPath, PlayAnimationArgs, RenderPose3D};
-use std::io::{self, Write};
-use std::sync::{Arc, Mutex};
 
 fn broken_rotation() -> Vec<u8> {
     let (mut root, mut bin) = skin::skinned_mesh();
@@ -42,18 +40,6 @@ fn broken_rotation() -> Vec<u8> {
     glb::glb(root, bin)
 }
 
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Log {
-    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
-        self.0.lock().unwrap().write(data)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 #[test]
 fn failed_animation_keeps_its_pose_and_other_animators_continue() {
     const BROKEN: &str = "assets/models/broken-rotation.glb";
@@ -81,14 +67,7 @@ fn failed_animation_keeps_its_pose_and_other_animators_continue() {
             ..play_args(broken, "Broken")
         })
         .unwrap();
-    let buffer = Arc::new(Mutex::new(Vec::new()));
-    let output = buffer.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    let log = phi_test_log::log_text(|| {
         fixture.app.step_frames(15, 1.0 / 60.0);
     });
     assert_position(fixture.pose().position, Vec3::new(0.5, 1.0, 0.0));
@@ -109,7 +88,6 @@ fn failed_animation_keeps_its_pose_and_other_animators_continue() {
             .get_component::<RenderPose3D>(entity)
             .is_none());
     }
-    let log = String::from_utf8(buffer.lock().unwrap().clone()).unwrap();
     assert_eq!(
         log.matches("cannot sample animation pose").count(),
         1,

@@ -59,6 +59,7 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 - Follow the [script API style guide](docs/API_STYLE.md) for each new or changed public name in `sdk/` and each new script example.
 - Do not merge `TODO` comments, code that is not used, or code that only looks complete. Put later work on a card.
 - Do not hide errors or turn off a check to make CI pass.
+- A test that checks a log line captures the log with `phi_test_log`, not with `tracing::subscriber::with_default`. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) gives the reason.
 - Say that something works only if a test or recorded manual check proves it. Keep the docs and website in agreement with the code.
 - Use a well-maintained library with a permissive license when it meets the need. If you do not use one, give the reason in the PR.
 

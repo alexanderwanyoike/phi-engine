@@ -1,12 +1,13 @@
-//! A run with no window keeps its saves in memory. Each test gives phi a user folder of its own
-//! that already has a save, so a run that used the files would change them.
+//! A run with no window keeps its saves in memory, or in the folder of `--saves`. Each test gives
+//! phi a user folder of its own that already has a save, so a run that used the files would
+//! change them.
 
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[path = "support/fixture_copy.rs"]
 mod fixture_copy;
@@ -82,10 +83,8 @@ fn a_screenshot_run_changes_no_save_of_the_player() {
     run.assert_the_player_has_only_the_old_save();
 }
 
-#[test]
-fn an_mcp_run_changes_no_save_of_the_player() {
-    let run = Run::new("headless_saves_mcp");
-    let mut command = run.command();
+/// Sends one tool call to an MCP run and gives its reply after the end of the run.
+fn call_tool(command: &mut Command, tool: &str, arguments: &Value) -> String {
     let mut child = command
         .arg("--mcp")
         .stdin(Stdio::piped())
@@ -97,7 +96,7 @@ fn an_mcp_run_changes_no_save_of_the_player() {
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
-        "params": { "name": "playtest_step_frames", "arguments": { "count": 3 } }
+        "params": { "name": tool, "arguments": arguments }
     });
     let mut input = child.stdin.take().expect("the MCP input");
     writeln!(input, "{request}").expect("the MCP request");
@@ -105,9 +104,100 @@ fn an_mcp_run_changes_no_save_of_the_player() {
 
     let output = child.wait_with_output().expect("the end of the MCP run");
 
-    let reply = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "stderr: {stderr}");
+    String::from_utf8(output.stdout).expect("the reply is text")
+}
+
+#[test]
+fn an_mcp_run_changes_no_save_of_the_player() {
+    let run = Run::new("headless_saves_mcp");
+    let reply = call_tool(
+        &mut run.command(),
+        "playtest_step_frames",
+        &json!({ "count": 3 }),
+    );
     assert!(reply.contains("stepped"), "{reply}");
     run.assert_the_player_has_only_the_old_save();
+}
+
+/// The frame in slot `a` of a folder of `--saves`.
+fn saved_frame(folder: &Path) -> Value {
+    let file = folder.join("saves/progress/a.json");
+    let text = fs::read_to_string(&file).unwrap_or_else(|error| panic!("{error}: {file:?}"));
+    let save: Value = serde_json::from_str(&text).expect("a complete save file");
+    save["data"]["frame"].clone()
+}
+
+#[test]
+fn a_screenshot_run_with_a_saves_folder_keeps_its_saves_for_the_next_run() {
+    let run = Run::new("headless_saves_folder");
+    let saves = run.user_folder.join("saves of the agent");
+    for expected in [3, 6] {
+        let output = run
+            .command()
+            .arg("--saves")
+            .arg(&saves)
+            .arg("--screenshot")
+            .arg(run.user_folder.join("picture.png"))
+            .args(["--frames", "3", "--render-level", "basic"])
+            .output()
+            .expect("the phi binary runs");
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "stderr: {stderr}");
+        assert_eq!(saved_frame(&saves), expected);
+    }
+    run.assert_the_player_has_only_the_old_save();
+}
+
+#[test]
+fn an_mcp_run_with_a_saves_folder_keeps_its_saves_for_the_next_run() {
+    let run = Run::new("headless_saves_folder_mcp");
+    let saves = run.user_folder.join("saves of the agent");
+    let start = || {
+        let mut command = run.command();
+        command.arg("--saves").arg(&saves);
+        command
+    };
+    let save = json!({ "file": "score", "version": 1, "data": { "best": 12 } });
+
+    let reply = call_tool(&mut start(), "saves_write", &save);
+    assert!(reply.contains("\"isError\":false"), "{reply}");
+    let reply = call_tool(&mut start(), "saves_read", &json!({ "file": "score" }));
+
+    assert!(reply.contains("best"), "{reply}");
+    assert!(reply.contains("loaded"), "{reply}");
+    run.assert_the_player_has_only_the_old_save();
+}
+
+#[test]
+fn the_saves_option_needs_one_folder() {
+    let run = Run::new("headless_saves_no_folder");
+    let file = run.project.join("phi.toml").display().to_string();
+    let file_error = format!("--saves needs a folder, and {file} is not a folder");
+    for (options, text) in [
+        (vec!["--saves"], "--saves needs a folder"),
+        (vec!["--saves="], "flag \"--saves\" needs a value"),
+        (
+            vec!["--saves", "a", "--saves", "b"],
+            "give --saves only one time",
+        ),
+        (vec!["--saves", &file], &file_error),
+        #[cfg(unix)]
+        (
+            vec!["--saves", "/dev/null"],
+            "--saves needs a folder, and /dev/null is not a folder",
+        ),
+    ] {
+        let output = run
+            .command()
+            .args(&options)
+            .args(["--screenshot", "never.png"])
+            .output()
+            .expect("the phi binary runs");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{options:?}");
+        assert!(stderr.contains(text), "{options:?}: {stderr}");
+    }
 }

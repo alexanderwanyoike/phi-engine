@@ -98,7 +98,7 @@ pub(crate) fn warning_paths(run: impl FnOnce()) -> Vec<String> {
 
     let warnings = Arc::new(Mutex::new(Vec::new()));
     let subscriber = tracing_subscriber::registry().with(Warnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, run);
+    phi_test_log::with_default(subscriber, run);
     let paths = warnings.lock().unwrap().clone();
     paths
 }

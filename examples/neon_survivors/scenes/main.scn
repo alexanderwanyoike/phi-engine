@@ -51,6 +51,13 @@
       "scripts": [{ "component": "OrbitalShield", "props": { "targetName": "Player" } }]
     },
     {
+      "name": "Sound",
+      "scripts": [
+        { "component": "Soundtrack", "props": {} },
+        { "component": "PauseMenu", "props": {} }
+      ]
+    },
+    {
       "name": "WaveSpawner",
       "tag": "manager",
       "scripts": [{ "component": "WaveSpawner", "props": { "maxEnemies": 24, "initialWave": 8 } }]

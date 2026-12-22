@@ -130,7 +130,8 @@ impl Writer {
         if end.state == WriteState::Saved {
             self.known.insert(end.id.clone());
         }
-        if let Some(job) = self.waiting.remove(&end.id) {
+        if let Some(mut job) = self.waiting.remove(&end.id) {
+            end.remove_replaced(&mut job.refused);
             end.state = self.send(job);
         }
         end

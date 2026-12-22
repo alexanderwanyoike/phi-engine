@@ -22,13 +22,18 @@ impl SaveSlot {
             StoredCopy::Good(save) => LoadedSave::Good(save),
             StoredCopy::NewerEnvelope => LoadedSave::Newer,
             StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason: *reason },
-            StoredCopy::Absent | StoredCopy::Damaged => match &self.backup {
-                StoredCopy::Good(save) => LoadedSave::Good(save),
-                StoredCopy::NewerEnvelope => LoadedSave::Newer,
-                StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason: *reason },
-                StoredCopy::Absent if matches!(self.main, StoredCopy::Absent) => LoadedSave::New,
-                StoredCopy::Absent | StoredCopy::Damaged => LoadedSave::Recovered,
-            },
+            StoredCopy::Absent | StoredCopy::Damaged => self.load_backup(),
+        }
+    }
+
+    /// What the game gets if it cannot use the main copy.
+    pub fn load_backup(&self) -> LoadedSave<'_> {
+        match &self.backup {
+            StoredCopy::Good(save) => LoadedSave::Good(save),
+            StoredCopy::NewerEnvelope => LoadedSave::Newer,
+            StoredCopy::Unreadable { reason } => LoadedSave::Failed { reason: *reason },
+            StoredCopy::Absent if matches!(self.main, StoredCopy::Absent) => LoadedSave::New,
+            StoredCopy::Absent | StoredCopy::Damaged => LoadedSave::Recovered,
         }
     }
 }

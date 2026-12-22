@@ -2,6 +2,8 @@
 //! the storage of a page.
 
 mod back_end;
+#[cfg(not(target_arch = "wasm32"))]
+mod bad_copy;
 #[cfg(any(target_arch = "wasm32", test))]
 mod blocked_saves;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -41,6 +43,7 @@ mod save_name;
 mod save_name_error;
 mod save_slot;
 mod slot_id;
+mod slot_state;
 mod storage;
 mod storage_error;
 mod storage_target;
@@ -53,6 +56,7 @@ mod write_state;
 #[cfg(not(target_arch = "wasm32"))]
 mod writer;
 
+pub use device_name::is_device_name;
 pub use game_folder::game_folder;
 pub use loaded_save::LoadedSave;
 pub use save_data::SaveData;
@@ -60,6 +64,7 @@ pub use save_name::SaveName;
 pub use save_name_error::SaveNameError;
 pub use save_slot::SaveSlot;
 pub use slot_id::SlotId;
+pub use slot_state::SlotState;
 pub use storage::Storage;
 pub use storage_error::StorageError;
 pub use storage_target::StorageTarget;

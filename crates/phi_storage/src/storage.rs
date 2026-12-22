@@ -7,6 +7,8 @@ use crate::browser_saves::BrowserSaves;
 use crate::envelope::{read_envelope, write_envelope};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::file_saves::FileSaves;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::game_folder::game_folder;
 use crate::loaded_save::LoadedSave;
 use crate::memory_saves::MemorySaves;
 #[cfg(not(target_arch = "wasm32"))]
@@ -20,6 +22,7 @@ use crate::save_folders::SaveFolders;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
+use crate::slot_state::SlotState;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
@@ -39,7 +42,7 @@ pub struct Storage {
     slots: BTreeMap<SlotId, SaveSlot>,
     revision: u64,
     folders: SaveFolders,
-    /// The saves that the game could not use and that a main file can have. A slot can have more
+    /// The saves that the game could not use and that a file can have. A slot can have more
     /// than one, because a mark can come during a write, and that write can fail.
     refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
 }
@@ -57,7 +60,9 @@ impl Storage {
         Self::with_saves(match target {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
-            StorageTarget::Folders { data } => FileSaves::open(&data, game),
+            StorageTarget::Folders { data } => FileSaves::open(&game_folder(&data, game)),
+            #[cfg(not(target_arch = "wasm32"))]
+            StorageTarget::GameFolder { path } => FileSaves::open(&path),
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
@@ -138,8 +143,55 @@ impl Storage {
         unseen
     }
 
+    /// The state of the last save, or of the load if this run saved nothing in the slot.
+    pub fn state(&self, id: &SlotId) -> SlotState {
+        if let Err(error) = self.folders.check(id) {
+            let reason = error.to_string();
+            return SlotState::Failed { reason };
+        }
+        let Some(slot) = self.slots.get(id) else {
+            return match self.back_end.load_missing() {
+                LoadedSave::Failed { reason } => SlotState::Failed {
+                    reason: page_reason::blocked(reason),
+                },
+                _ => SlotState::New,
+            };
+        };
+        match (&slot.main, &slot.write) {
+            (StoredCopy::Good(_), WriteState::Saving) => SlotState::Saving,
+            (StoredCopy::Good(_), WriteState::Saved) => SlotState::Saved,
+            (StoredCopy::Good(_), WriteState::Newer) => SlotState::Newer,
+            (StoredCopy::Good(_), WriteState::Failed { reason }) => SlotState::Failed {
+                reason: reason.clone(),
+            },
+            _ => self.load_state(id, slot, slot.load()),
+        }
+    }
+
+    /// The state that the slot would have if the game could not use its main copy.
+    pub fn backup_state(&self, id: &SlotId) -> SlotState {
+        self.slots.get(id).map_or(SlotState::New, |slot| {
+            self.load_state(id, slot, slot.load_backup())
+        })
+    }
+
+    fn load_state(&self, id: &SlotId, slot: &SaveSlot, load: LoadedSave<'_>) -> SlotState {
+        match load {
+            LoadedSave::New => SlotState::New,
+            LoadedSave::Good(_) => SlotState::Loaded,
+            LoadedSave::Recovered => SlotState::Recovered,
+            LoadedSave::Newer => SlotState::Newer,
+            LoadedSave::Failed { reason } => SlotState::Failed {
+                reason: self
+                    .back_end
+                    .unreadable(id.clone(), slot, reason)
+                    .to_string(),
+            },
+        }
+    }
+
     /// Why the slot takes no save, because it has data that this version of Phi cannot use now.
-    pub fn refusal(&self, id: &SlotId) -> Option<StorageError> {
+    pub(crate) fn refusal(&self, id: &SlotId) -> Option<StorageError> {
         let slot = self.slots.get(id)?;
         match slot.load() {
             LoadedSave::Newer => Some(StorageError::NewerEnvelope(id.clone())),
@@ -222,12 +274,14 @@ impl Storage {
         let Some(slot) = self.slots.get_mut(id) else {
             return;
         };
-        if let StoredCopy::Good(main) = &slot.main {
+        let copy = match &slot.main {
+            StoredCopy::Good(_) => &mut slot.main,
+            _ => &mut slot.backup,
+        };
+        if let StoredCopy::Good(save) = copy {
             let refused = self.refused.entry(id.clone()).or_default();
-            refused.push(Arc::new(main.clone()));
-            slot.main = StoredCopy::Damaged;
-        } else if let StoredCopy::Good(_) = slot.backup {
-            slot.backup = StoredCopy::Damaged;
+            refused.push(Arc::new(save.clone()));
+            *copy = StoredCopy::Damaged;
         }
         self.revision += 1;
         slot.revision = self.revision;
@@ -248,8 +302,7 @@ impl Storage {
     fn show(&mut self, progress: Vec<WriteEnd>) {
         for end in progress {
             if let Some(refused) = self.refused.get_mut(&end.id) {
-                // Only the marks of this job go away. The same data can have a newer mark.
-                refused.retain(|mark| !end.replaced.iter().any(|old| Arc::ptr_eq(mark, old)));
+                end.remove_replaced(refused);
             }
             if let Some(slot) = self.slots.get_mut(&end.id) {
                 slot.write = end.state;

@@ -18,28 +18,7 @@ fn load_fixture(root: Value, bin: Vec<u8>) -> AssetServer {
 }
 
 fn capture_log(action: impl FnOnce()) -> String {
-    use std::io::{self, Write};
-    use std::sync::{Arc, Mutex};
-    struct Log(Arc<Mutex<Vec<u8>>>);
-    impl Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().write(bytes)
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let output = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, action);
-    let captured = log.lock().unwrap().clone();
-    String::from_utf8(captured).unwrap()
+    phi_test_log::log_text(action)
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 use crate::writer::Writer;
 
-/// The saves of one game in a folder of the user.
+/// The saves of one game in files.
 #[derive(Debug)]
 pub(crate) struct FileSaves {
     folder: SaveFolder,
@@ -19,8 +19,8 @@ pub(crate) struct FileSaves {
 }
 
 impl FileSaves {
-    pub(crate) fn open(user_folder: &Path, game: &str) -> OpenedSaves {
-        let folder = SaveFolder::new(user_folder, game);
+    pub(crate) fn open(game_folder: &Path) -> OpenedSaves {
+        let folder = SaveFolder::new(game_folder);
         let (slots, folders) = folder.read_slots();
         let writer = Writer::new(folder.clone(), slots.keys().cloned().collect());
         OpenedSaves {

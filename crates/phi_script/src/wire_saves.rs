@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 
-use phi_storage::{LoadedSave, SaveSlot, SlotId, Storage, UnseenSaves, WriteState};
+use phi_storage::{LoadedSave, SaveSlot, SlotId, SlotState, Storage, StoredCopy, UnseenSaves};
 use serde::{Deserialize, Serialize};
 
 /// The `write_save` command. `data` is JSON text.
@@ -17,6 +17,14 @@ pub struct WriteSaveCommand {
 pub struct DeleteSaveCommand {
     pub(crate) file: String,
     pub(crate) slot: String,
+}
+
+/// The `mark_save_damaged` command. The game cannot use the data that the slot gives.
+#[derive(Debug, Deserialize)]
+pub struct MarkSaveDamagedCommand {
+    pub(crate) file: String,
+    pub(crate) slot: String,
+    pub(crate) reason: String,
 }
 
 /// The `saves` step data.
@@ -66,7 +74,17 @@ impl From<UnseenSaves> for WireUnseenSaves {
 pub(crate) struct WireSaveSlot<'a> {
     #[serde(flatten)]
     id: WireSlotId<'a>,
-    state: WireSaveState,
+    #[serde(flatten)]
+    save: WireLoadedSave<'a>,
+    /// What the game gets if it cannot upgrade the save.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backup: Option<WireLoadedSave<'a>>,
+}
+
+#[derive(Debug, Serialize)]
+struct WireLoadedSave<'a> {
+    /// The SDK adds the state `upgraded`, which only the game can know.
+    state: SlotState,
     /// The data that the game can use.
     #[serde(skip_serializing_if = "Option::is_none")]
     save: Option<WireSaveData<'a>>,
@@ -78,54 +96,34 @@ struct WireSaveData<'a> {
     data: &'a str,
 }
 
-/// The `SaveState` of the SDK.
-#[derive(Debug, Serialize)]
-#[serde(tag = "state", rename_all = "lowercase")]
-enum WireSaveState {
-    New,
-    Loaded,
-    Recovered,
-    Newer,
-    Saving,
-    Saved,
-    Failed { reason: String },
-}
-
 impl<'a> WireSaveSlot<'a> {
-    pub(crate) fn new(storage: &'a Storage, id: &'a SlotId, slot: &'a SaveSlot) -> Self {
-        let load = slot.load();
+    pub(crate) fn new(
+        storage: &'a Storage,
+        id: &'a SlotId,
+        slot: &'a SaveSlot,
+        with_backup: bool,
+    ) -> Self {
+        let backup = slot.load_backup();
+        let has_backup = with_backup
+            && matches!(slot.main, StoredCopy::Good(_))
+            && !matches!(backup, LoadedSave::Recovered);
         Self {
             id: id.into(),
-            state: WireSaveState::new(storage, id, load, &slot.write),
-            save: match load {
-                LoadedSave::Good(save) => Some(WireSaveData {
-                    version: save.version,
-                    data: save.data.get(),
-                }),
-                _ => None,
-            },
+            save: WireLoadedSave::new(slot.load(), storage.state(id)),
+            backup: has_backup.then(|| WireLoadedSave::new(backup, storage.backup_state(id))),
         }
     }
 }
 
-impl WireSaveState {
-    /// The state of the last save, or of the load if this run saved nothing in the slot.
-    fn new(storage: &Storage, id: &SlotId, load: LoadedSave<'_>, write: &WriteState) -> Self {
-        match (write, load) {
-            (WriteState::Saving, _) => Self::Saving,
-            (WriteState::Saved, _) => Self::Saved,
-            (WriteState::Newer, _) | (WriteState::Idle, LoadedSave::Newer) => Self::Newer,
-            (WriteState::Failed { reason }, _) => Self::Failed {
-                reason: reason.clone(),
-            },
-            (WriteState::Idle, LoadedSave::New) => Self::New,
-            (WriteState::Idle, LoadedSave::Good(_)) => Self::Loaded,
-            (WriteState::Idle, LoadedSave::Recovered) => Self::Recovered,
-            (WriteState::Idle, LoadedSave::Failed { reason }) => Self::Failed {
-                reason: storage
-                    .refusal(id)
-                    .map_or_else(|| reason.to_string(), |refusal| refusal.to_string()),
-            },
-        }
+impl<'a> WireLoadedSave<'a> {
+    fn new(load: LoadedSave<'a>, state: SlotState) -> Self {
+        let save = match load {
+            LoadedSave::Good(save) => Some(WireSaveData {
+                version: save.version,
+                data: save.data.get(),
+            }),
+            _ => None,
+        };
+        Self { state, save }
     }
 }
