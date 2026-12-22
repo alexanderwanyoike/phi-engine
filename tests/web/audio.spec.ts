@@ -1,6 +1,7 @@
+import type { Page } from '@playwright/test';
 import { expect, openTestPage, test } from './fixtures';
-import { readLampwardenRecording } from './replayRecording';
-import type { HookedGame } from './testPage';
+import { type ReplayInput, readLampwardenRecording } from './replayRecording';
+import type { AudioBusState, AudioSoundState, AudioState, HookedGame } from './testPage';
 
 declare global {
   interface Window {
@@ -70,3 +71,101 @@ for (const gesture of ['mouse', 'key'] as const) {
     }
   });
 }
+
+const MUSIC = 'assets/music/cool-adventure.ogg';
+/**
+ * The volume of the music track while the pause menu is open, and the volume of the music bus
+ * that the player sets, as in the pause test of Lampwarden on the desktop.
+ */
+const PAUSED_MUSIC = 0.3;
+const PLAYER_MUSIC_BUS = 0.2;
+
+/** No input for this number of fixed updates, so that a menu or a scene can change. */
+const idle = (updates: number): ReplayInput[] => Array.from({ length: updates }, () => ({}));
+
+/** A press of the action in one fixed update, and its release in the next. */
+const press = (action: string): ReplayInput[] => [{ actions: { [action]: true } }, ...idle(1)];
+
+const stepAll = (page: Page, inputs: ReplayInput[]): Promise<void> =>
+  page.evaluate(async (list) => {
+    const game = window.audioTestGame;
+    await list.reduce(async (previous, input) => {
+      await previous;
+      await game.stepFixed(input);
+    }, Promise.resolve());
+  }, inputs);
+
+const audioState = (page: Page): Promise<AudioState> =>
+  page.evaluate(async () => (await window.audioTestGame.state()).audio_state);
+
+/** The one music loop and the music bus. */
+const musicOf = (state: AudioState): { loop: AudioSoundState; bus: AudioBusState } => {
+  const loops = state.sounds.filter((sound) => sound.bus === 'music');
+  expect(loops).toHaveLength(1);
+  const [loop] = loops;
+  expect(loop).toMatchObject({ path: MUSIC, loop: true });
+  const bus = state.buses.find(({ name }) => name === 'music');
+  if (!bus) throw new Error(`no music bus in ${JSON.stringify(state.buses)}`);
+  return { loop, bus };
+};
+
+test('the pause menu of Lampwarden fades the music loop before the first press, and the loop starts at that volume', async ({
+  page,
+}) => {
+  await openTestPage(page, { hooks: true });
+  await page.evaluate(async () => {
+    window.audioTestGame = await window.phi.steppedLampwarden();
+  });
+  try {
+    // Start opens the courtyard, and a pause opens the pause menu, which fades the music track.
+    // In the settings of the pause menu, the music slider goes from 100 to 20.
+    await stepAll(page, [
+      ...press('ui_accept'),
+      ...idle(6),
+      ...press('pause'),
+      ...idle(2),
+      ...press('ui_down'),
+      ...press('ui_accept'),
+      ...idle(2),
+      ...press('ui_down'),
+      ...Array.from({ length: 8 }, () => press('ui_left')).flat(),
+      ...idle(30),
+    ]);
+    const paused = await audioState(page);
+    expect(paused.output).toBe('waiting_for_press');
+    const before = musicOf(paused);
+    expect(before.loop.state).toBe('waiting');
+    expect(before.loop.volume).toBeCloseTo(PAUSED_MUSIC, 5);
+    expect(before.bus.volume).toBeCloseTo(PLAYER_MUSIC_BUS, 5);
+    expect(before.bus.fade).toBeNull();
+
+    await page.locator('canvas').click({ position: { x: 1, y: 1 } });
+    // The file arrives between two steps, so the wait for an animation frame lets the browser
+    // deliver it, as the frame loop of a game does.
+    const playing = await page.evaluate(async () => {
+      const game = window.audioTestGame;
+      const stepUntilPlaying = async (steps: number): Promise<AudioState> => {
+        const state = (await game.state()).audio_state;
+        const isPlaying = state.sounds.some(
+          (sound) => sound.bus === 'music' && sound.state === 'playing',
+        );
+        if (isPlaying || steps >= 600) return state;
+        await new Promise(requestAnimationFrame);
+        await game.stepFixed({});
+        return stepUntilPlaying(steps + 1);
+      };
+      return stepUntilPlaying(0);
+    });
+    expect(playing.output).toBe('device');
+    const after = musicOf(playing);
+    expect(after.loop.id).toBe(before.loop.id);
+    expect(after.loop.state).toBe('playing');
+    expect(after.loop.volume).toBeCloseTo(PAUSED_MUSIC, 5);
+    expect(after.bus.volume).toBeCloseTo(PLAYER_MUSIC_BUS, 5);
+    expect(after.loop.output_volume).toBeCloseTo(PAUSED_MUSIC * PLAYER_MUSIC_BUS, 5);
+    const audio = await page.evaluate(async () => (await window.audioTestGame.state()).audio);
+    expect(audio.last_sound).toBe(MUSIC);
+  } finally {
+    await page.evaluate(() => window.audioTestGame.stop());
+  }
+});

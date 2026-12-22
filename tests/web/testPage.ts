@@ -19,6 +19,34 @@ export interface GameHandle {
   capturedKeys(): string[];
 }
 
+/** A bus of `[audio.buses]`, as the `audio_state` tool gives it. */
+export interface AudioBusState {
+  name: string;
+  volume: number;
+  muted: boolean;
+  fade: { to: number; seconds_left: number } | null;
+}
+
+/** A sound of the mixer, as the `audio_state` tool gives it. */
+export interface AudioSoundState {
+  id: number;
+  path: string | null;
+  bus: string | null;
+  volume: number;
+  output_volume: number;
+  state: 'waiting' | 'playing' | 'stopping';
+  loop: boolean;
+  seconds: number;
+}
+
+/** The audio mix, as the `audio_state` tool gives it. */
+export interface AudioState {
+  output: 'device' | 'waiting_for_press' | 'none';
+  volume: number;
+  buses: AudioBusState[];
+  sounds: AudioSoundState[];
+}
+
 /** The replay state and the audio state of the test game. */
 export interface HookedState extends GameState {
   audio: {
@@ -27,6 +55,7 @@ export interface HookedState extends GameState {
     last_sound: string | null;
     last_sound_seconds: number | null;
   };
+  audio_state: AudioState;
 }
 
 /** A game of the engine with the test hooks. */
