@@ -52,7 +52,10 @@
     },
     {
       "name": "Sound",
-      "scripts": [{ "component": "Soundtrack", "props": {} }]
+      "scripts": [
+        { "component": "Soundtrack", "props": {} },
+        { "component": "PauseMenu", "props": {} }
+      ]
     },
     {
       "name": "WaveSpawner",

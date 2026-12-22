@@ -3,6 +3,7 @@ import { Theme } from 'phi-engine/ui';
 import { EnemyChaser } from './EnemyChaser';
 import { HUD_FONT } from './hudFonts';
 import { OrbitalShield } from './OrbitalShield';
+import { PauseMenu } from './PauseMenu';
 import { PlayerController } from './PlayerController';
 import { PlayerHud } from './PlayerHud';
 import { Projectile } from './Projectile';
@@ -16,6 +17,7 @@ registerComponents({
   PlayerController,
   PlayerHud,
   OrbitalShield,
+  PauseMenu,
   EnemyChaser,
   Projectile,
   Soundtrack,
