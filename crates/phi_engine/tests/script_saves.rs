@@ -448,6 +448,26 @@ fn data_that_is_too_deep_or_too_large_gives_an_error_at_the_save() {
     );
 }
 
+/// A delete leaves the folder of the save, and Windows and macOS would use it for both names.
+#[test]
+fn a_save_name_that_differs_from_an_empty_save_folder_only_in_case_is_an_error() {
+    let user_folder = tempfile::tempdir().unwrap();
+    let saves = user_folder.path().join("phi/games").join(GAME);
+    std::fs::create_dir_all(saves.join("saves/Progress")).unwrap();
+    let mut app = build("SaveLevel", &json!({ "level": 4 }));
+    let target = StorageTarget::Folders {
+        data: user_folder.path().to_owned(),
+    };
+    app.insert_resource(Storage::open(target, GAME));
+
+    app.tick(DT);
+
+    let error = script_error(&app).expect("the save has the name of a different save");
+    let text = "component step error: Error: The save name 'progress' differs from 'Progress' \
+                only in upper and lower case. Use 'Progress' or a different name.";
+    assert!(error.contains(text), "{error}");
+}
+
 /// A script that adds 1 to the level of its save when it starts. The text of its report makes
 /// the file different.
 fn add_level(label: &str) -> String {
