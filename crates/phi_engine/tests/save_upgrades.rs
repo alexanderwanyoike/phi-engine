@@ -279,3 +279,20 @@ fn a_step_that_gives_nothing_or_uses_its_save_is_a_step_that_fails() {
         assert_eq!(player.read_journey(&props), expected, "{fault}");
     }
 }
+
+#[test]
+fn a_save_from_a_newer_game_stays_until_a_delete() {
+    let newer = save(4, "newer");
+    let player = Player::with_files(&[("main.json", &newer)]);
+
+    let app = player.start(&json!({ "save": true }));
+    assert_eq!(report(&app, "journey"), journey("newer", "start", 5));
+    assert_eq!(report(&app, "later"), journey("newer", "start", 5));
+    assert_eq!(player.files(), owned(&[("main.json", &newer)]));
+
+    player.start(&json!({ "delete": true, "save": true }));
+    assert_eq!(
+        player.read_journey(&json!({})),
+        journey("loaded", "saved", 1)
+    );
+}

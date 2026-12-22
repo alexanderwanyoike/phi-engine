@@ -9,6 +9,8 @@ export class ReadJourney extends Component {
 
   fault = 'throws';
 
+  delete = false;
+
   save = false;
 
   fail = false;
@@ -19,6 +21,7 @@ export class ReadJourney extends Component {
     steps.faulty = this.faulty;
     steps.fault = this.fault;
     report(this, 'journey', { state: JourneyFile.state, data: JourneyFile.load() });
+    if (this.delete) JourneyFile.delete();
     if (this.save) JourneyFile.save({ route: 'saved', coins: 1 });
     if (this.fail) throw new Error('This step fails.');
   }
