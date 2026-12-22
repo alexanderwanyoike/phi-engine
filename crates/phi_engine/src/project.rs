@@ -677,8 +677,8 @@ impl LoadedProject {
         let name = &self.manifest.project.name;
         crate::player_settings::apply_player_settings(&mut app.world, name)?;
         match &options.saves {
-            Some(folder) => crate::player_saves::open_saves_in(&mut app.world, folder, name),
-            None => crate::player_saves::open_player_saves(&mut app.world, name),
+            Some(folder) => crate::player_files::open_files_in(&mut app.world, folder, name),
+            None => crate::player_files::open_player_files(&mut app.world, name),
         }
         override_render_level(&mut app, options.level);
         Ok(app)
@@ -693,7 +693,7 @@ impl LoadedProject {
         let mut app = self.build_app(true)?;
         if let Some(folder) = &options.saves {
             let name = &self.manifest.project.name;
-            crate::player_saves::open_saves_in(&mut app.world, folder, name);
+            crate::player_files::open_files_in(&mut app.world, folder, name);
         }
         override_render_level(&mut app, options.level);
         Ok(app)

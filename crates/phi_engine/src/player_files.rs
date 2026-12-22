@@ -4,16 +4,16 @@ use etcetera::base_strategy::BaseStrategy;
 use phi_core::World;
 use phi_storage::{Storage, StorageTarget};
 
-/// Puts the save files of the player in the world, in place of the saves in memory that each
-/// app starts with.
-pub(crate) fn open_player_saves(world: &mut World, game_name: &str) {
+/// Puts the files of the player in the world, in place of the store in memory that each app
+/// starts with.
+pub(crate) fn open_player_files(world: &mut World, game_name: &str) {
     let folders = etcetera::base_strategy::choose_native_strategy().ok();
     let target = storage_target(folders.map(|user| (user.config_dir(), user.data_dir())));
     world.insert_resource(Storage::open(target, game_name));
 }
 
-/// Puts the save files of this folder in the world, which is not the folder of the player.
-pub(crate) fn open_saves_in(world: &mut World, folder: &Path, game_name: &str) {
+/// Puts the files of this folder in the world, which is not the folder of the player.
+pub(crate) fn open_files_in(world: &mut World, folder: &Path, game_name: &str) {
     let path = folder.to_owned();
     world.insert_resource(Storage::open(StorageTarget::GameFolder { path }, game_name));
 }

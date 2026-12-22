@@ -52,7 +52,7 @@ mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
-mod player_saves;
+mod player_files;
 #[cfg(not(target_arch = "wasm32"))]
 mod player_settings;
 #[cfg(any(target_arch = "wasm32", test))]
