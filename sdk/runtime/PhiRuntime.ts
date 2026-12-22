@@ -1,4 +1,5 @@
 import { syncViewNames } from './ViewNames';
+import { commandText } from './commandText';
 import type { AnimatorUpdateWire } from './AnimationWire';
 import type { ParticlesUpdateWire } from './ParticlesWire';
 import { Transform3D } from '../scene/Transform3D';
@@ -344,7 +345,7 @@ export class PhiRuntime {
       COMMANDS_OF_A_FAILED_STEP.includes(op),
     );
     this.output.pendingCommands = [];
-    return JSON.stringify(commands);
+    return commandText(commands);
   }
 
   private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
@@ -411,7 +412,7 @@ export class PhiRuntime {
       this.applyParticlesUpdates(payload.particles_updates);
       this.endScene();
       this.world.destroyedDuringPhase.clear();
-      return JSON.stringify(this.output.pendingCommands);
+      return commandText(this.output.pendingCommands);
     }
     if (payload.prefabs) this.world.prefabs = new Map(Object.entries(payload.prefabs));
     this.world.staleTree = payload.stale_tree;
@@ -499,6 +500,6 @@ export class PhiRuntime {
       return entity?.isAlive && entity[engineData].body?.kind === 'dynamic';
     });
     this.output.pendingCommands.push(...impulses, ...interfaceBridge.flush());
-    return JSON.stringify(this.output.pendingCommands);
+    return commandText(this.output.pendingCommands);
   }
 }

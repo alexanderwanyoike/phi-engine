@@ -4,7 +4,6 @@ import type { SaveDefinition } from './SaveDefinition';
 import type { SaveSlotWire } from './SavesWire';
 import { checkSaveName } from './checkSaveName';
 import { checkSaveNameCase } from './checkSaveNameCase';
-import { replaceHalfCharacters } from './replaceHalfCharacters';
 import type { RuntimeSaves } from './RuntimeSaves';
 import { saveText } from './saveText';
 
@@ -95,8 +94,7 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
       const isLoaded = state.state === 'loaded';
       return { ...wire, state: isLoaded ? { state: 'upgraded' } : state, save: { version, data } };
     } catch (error) {
-      const reason = replaceHalfCharacters(String(error));
-      this.saves.commands.markSaveDamaged({ file, slot, reason });
+      this.saves.commands.markSaveDamaged({ file, slot, reason: String(error) });
       return this.upgrade({ file, slot, ...(backup ?? { state: { state: 'recovered' } }) });
     }
   }
