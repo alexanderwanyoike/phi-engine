@@ -203,7 +203,7 @@ fn a_file_over_the_size_limit_is_not_read_as_damaged_data() {
     assert_eq!(
         refusal_over(&large),
         "cannot save saves/progress/main.json: Phi cannot read the file there (file too large). \
-         Delete the slot first"
+         Start a newer version of the game. If it also cannot read the file, delete the slot"
     );
 }
 
@@ -220,6 +220,14 @@ fn a_file_that_the_system_does_not_let_phi_read_is_not_damaged_data() {
 
     assert!(
         error.starts_with("cannot save saves/progress/main.json: Phi cannot read the file there ("),
+        "{error}"
+    );
+    // The file can be good, so the text must not tell the user to delete it.
+    assert!(
+        error.ends_with(
+            "). Close other programs that use the file or correct its permissions, then start \
+             the game again"
+        ),
         "{error}"
     );
 }
