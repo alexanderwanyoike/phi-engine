@@ -306,6 +306,13 @@ fn options_that_are_not_objects_in_a_javascript_game_give_a_type_error_at_the_ca
             format!("TypeError: PlayingSound.fadeTo {fade} It got undefined."),
         ])
     );
+    assert_eq!(
+        report(&app, "strings"),
+        json!([
+            "RangeError: AudioBus.volume needs a volume of 0 or more, such as 0.5. It got \"0.5\".",
+            format!("TypeError: PlayingSound.stop {stop} It got \"1\"."),
+        ])
+    );
     assert_eq!(report(&app, "after bad options"), json!(true));
     assert_eq!(report(&app, "no options"), json!("no error"));
     assert_eq!(report(&app, "stopped"), json!(false));

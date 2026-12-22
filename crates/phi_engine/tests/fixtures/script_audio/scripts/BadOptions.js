@@ -23,6 +23,12 @@ export class BadOptions extends Component {
       errorOf(() => music.fadeTo(0.3, 0.4)),
       errorOf(() => sound.fadeTo(0.3)),
     ]);
+    report(this, 'strings', [
+      errorOf(() => {
+        music.volume = '0.5';
+      }),
+      errorOf(() => sound.stop('1')),
+    ]);
     report(this, 'after bad options', sound.playing);
     report(this, 'no options', errorOf(() => sound.stop(undefined)));
     report(this, 'stopped', sound.playing);
