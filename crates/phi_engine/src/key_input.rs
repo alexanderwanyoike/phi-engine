@@ -14,7 +14,7 @@ use crate::key_map::map_winit_key;
 /// A key that the player holds while the window gets the focus is not a new press. If it was,
 /// one press on a button that changes the video mode could also press the next button, because
 /// that change takes the focus for a moment. winit makes a synthetic press for such a key, and
-/// the first repeat after it has no mark. A browser sends only the repeats.
+/// on X11 the first repeat after it has no mark. A browser sends only the repeats.
 pub(crate) fn key_input(
     world: &mut World,
     code: WinitKey,
@@ -124,7 +124,24 @@ mod tests {
     }
 
     #[test]
-    fn a_repeat_after_a_focus_change_is_not_a_press() {
+    fn a_held_key_is_not_a_press_when_its_synthetic_press_comes_before_the_focus() {
+        let mut app = App::new();
+        app.add_plugin(InputPlugin::default());
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(false);
+
+        // Windows sends the events in this order.
+        key_input(&mut app.world, WinitKey::Enter, true, false, true);
+        let input = app.world.get_resource_mut::<InputState>().unwrap();
+        input.set_focused(true);
+        key_input(&mut app.world, WinitKey::Enter, true, false, false);
+
+        let input = app.world.get_resource::<InputState>().unwrap();
+        assert!(!input.is_key_down(KeyCode::Enter));
+    }
+
+    #[test]
+    fn a_repeat_is_not_a_press() {
         let mut app = App::new();
         app.add_plugin(InputPlugin::default());
 

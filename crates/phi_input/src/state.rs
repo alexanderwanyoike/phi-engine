@@ -140,6 +140,22 @@ impl InputState {
         self.gamepad_axes = axes;
     }
 
+    /// The state after a gamepad event that waited since the last frame. The newest state of the
+    /// frame comes after it, with `set_gamepad_state`.
+    ///
+    /// After the focus comes back, only the newest state tells which buttons the player holds.
+    /// The events before it are from the time without the focus, so they do not count.
+    pub(crate) fn set_waiting_gamepad_state(
+        &mut self,
+        buttons: HashSet<GamepadButton>,
+        axes: HashMap<GamepadAxis, f32>,
+    ) {
+        if self.gamepad_shows_held {
+            return;
+        }
+        self.set_gamepad_state(buttons, axes);
+    }
+
     // --- Synthetic playtest overrides (works with any game's custom action/axis names) ---
 
     pub fn set_synthetic_action(&mut self, name: impl Into<String>, pressed: bool) {

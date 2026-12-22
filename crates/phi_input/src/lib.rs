@@ -164,4 +164,25 @@ mod tests {
         input.evaluate_frame();
         assert!(input.is_action_pressed("light"), "a new press");
     }
+
+    #[test]
+    fn gamepad_events_that_waited_for_the_focus_are_not_presses() {
+        let mut map = InputMap::default();
+        map.bind_action("light", vec![InputBinding::Gamepad(GamepadButton::South)]);
+        let mut input = InputState::with_map(map);
+        let south = || HashSet::from([GamepadButton::South]);
+        input.set_focused(false);
+        input.set_focused(true);
+
+        // The player pressed, released and pressed the button before this frame, and holds it.
+        input.set_waiting_gamepad_state(south(), HashMap::new());
+        input.set_waiting_gamepad_state(HashSet::new(), HashMap::new());
+        input.set_waiting_gamepad_state(south(), HashMap::new());
+        input.set_gamepad_state(south(), HashMap::new());
+
+        for _ in 0..3 {
+            input.evaluate_frame();
+            assert!(!input.is_action_pressed("light"));
+        }
+    }
 }

@@ -35,7 +35,7 @@ impl GamepadBackend {
                 gilrs::EventType::ButtonPressed(..) | gilrs::EventType::ButtonReleased(..)
             ) {
                 let (buttons, axes) = read_state(gilrs);
-                input.set_gamepad_state(buttons, axes);
+                input.set_waiting_gamepad_state(buttons, axes);
             }
         }
 
