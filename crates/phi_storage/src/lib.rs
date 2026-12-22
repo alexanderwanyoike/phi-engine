@@ -22,6 +22,8 @@ mod loaded_save;
 mod locked_file_retry;
 mod memory_saves;
 #[cfg(not(target_arch = "wasm32"))]
+mod no_folder_saves;
+#[cfg(not(target_arch = "wasm32"))]
 mod old_save;
 mod opened_saves;
 mod page_reason;
@@ -43,6 +45,7 @@ mod storage;
 mod storage_error;
 mod storage_target;
 mod stored_copy;
+mod unseen_saves;
 mod write_end;
 mod write_error;
 mod write_job;
@@ -61,4 +64,5 @@ pub use storage::Storage;
 pub use storage_error::StorageError;
 pub use storage_target::StorageTarget;
 pub use stored_copy::StoredCopy;
+pub use unseen_saves::UnseenSaves;
 pub use write_state::WriteState;

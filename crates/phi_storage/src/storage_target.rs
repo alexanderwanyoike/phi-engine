@@ -10,6 +10,9 @@ pub enum StorageTarget {
     /// The folders of the user. Each game has a folder of its own in them.
     #[cfg(not(target_arch = "wasm32"))]
     Folders { data: PathBuf },
+    /// The user has no home folder. The data is in memory, and each save fails with this reason.
+    #[cfg(not(target_arch = "wasm32"))]
+    NoUserFolder,
     /// `localStorage` of the page. Each key has the name of the game.
     #[cfg(target_arch = "wasm32")]
     Browser,

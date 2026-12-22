@@ -9,7 +9,10 @@ use crate::envelope::{read_envelope, write_envelope};
 use crate::file_saves::FileSaves;
 use crate::loaded_save::LoadedSave;
 use crate::memory_saves::MemorySaves;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::no_folder_saves::NoFolderSaves;
 use crate::opened_saves::OpenedSaves;
+use crate::page_reason;
 #[cfg(target_arch = "wasm32")]
 use crate::page_store::PageStore;
 use crate::save_data::SaveData;
@@ -19,6 +22,7 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::unseen_saves::UnseenSaves;
 use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
@@ -46,6 +50,8 @@ impl Storage {
             StorageTarget::Memory => OpenedSaves::empty(MemorySaves),
             #[cfg(not(target_arch = "wasm32"))]
             StorageTarget::Folders { data } => FileSaves::open(&data, game),
+            #[cfg(not(target_arch = "wasm32"))]
+            StorageTarget::NoUserFolder => OpenedSaves::empty(NoFolderSaves),
             #[cfg(target_arch = "wasm32")]
             StorageTarget::Browser => BrowserSaves::open(Box::new(PageStore), game),
         })
@@ -102,6 +108,32 @@ impl Storage {
                 None => self.back_end.load_missing(),
             },
         })
+    }
+
+    /// The saves that the store could not look for at its start. A slot of them that `slots` does
+    /// not give can have data.
+    pub fn unseen(&self) -> Vec<UnseenSaves> {
+        let mut unseen = self.folders.unseen();
+        if let LoadedSave::Failed { reason } = self.back_end.load_missing() {
+            unseen.push(UnseenSaves {
+                file: None,
+                reason: page_reason::blocked(reason),
+                takes_saves: true,
+            });
+        }
+        unseen
+    }
+
+    /// Why the slot takes no save, because it has data that this version of Phi cannot use now.
+    pub fn refusal(&self, id: &SlotId) -> Option<StorageError> {
+        let slot = self.slots.get(id)?;
+        match slot.load() {
+            LoadedSave::Newer => Some(StorageError::NewerEnvelope(id.clone())),
+            LoadedSave::Failed { reason } => {
+                Some(self.back_end.unreadable(id.clone(), slot, reason))
+            }
+            LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => None,
+        }
     }
 
     /// Replaces the data of a slot in memory at once and starts the write of its file. The
@@ -228,21 +260,18 @@ impl Storage {
 
     /// A save must not replace data that nobody can use now.
     fn check_replace(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
-        let Some(slot) = self.slots.get(id) else {
-            return Ok(());
-        };
-        let id = id.clone();
-        match slot.load() {
-            LoadedSave::Good(stored) if data.version < stored.version => {
+        if let Some(refusal) = self.refusal(id) {
+            return Err(refusal);
+        }
+        match self.slots.get(id).map(SaveSlot::load) {
+            Some(LoadedSave::Good(stored)) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
-                    id,
+                    id: id.clone(),
                     version: data.version,
                     stored: stored.version,
                 })
             }
-            LoadedSave::Newer => Err(StorageError::NewerEnvelope(id)),
-            LoadedSave::Failed { reason } => Err(self.back_end.unreadable(id, slot, reason)),
-            LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered => Ok(()),
+            _ => Ok(()),
         }
     }
 }

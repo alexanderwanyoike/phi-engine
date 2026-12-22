@@ -49,11 +49,7 @@ pub enum StorageError {
     UnreadableValue { id: SlotId, reason: ErrorKind },
     #[error("cannot change {id}: {}", page_reason::blocked(*reason))]
     Blocked { id: SlotId, reason: ErrorKind },
-    #[error(
-        "cannot change {id}: Phi cannot list the folder {folder} ({reason}). {}, then start the \
-         game again",
-        folder_advice(*reason)
-    )]
+    #[error("cannot change {id}: {}", unlisted(folder, *reason))]
     Unlisted {
         id: SlotId,
         folder: String,
@@ -82,6 +78,14 @@ fn file_advice(reason: ErrorKind) -> &'static str {
              game again"
         }
     }
+}
+
+/// Why the store does not know the saves in a folder.
+pub(crate) fn unlisted(folder: &str, reason: ErrorKind) -> String {
+    format!(
+        "Phi cannot list the folder {folder} ({reason}). {}, then start the game again",
+        folder_advice(reason)
+    )
 }
 
 fn folder_advice(reason: ErrorKind) -> &'static str {
