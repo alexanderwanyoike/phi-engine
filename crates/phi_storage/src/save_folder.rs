@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::envelope::{is_newer_form, read_envelope};
 use crate::game_folder::game_folder;
+use crate::locked_file_retry::LockedFileRetry;
 use crate::safe_write::write_save;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
@@ -88,7 +89,7 @@ impl SaveFolder {
     /// old backup if the process ended between the two.
     pub(crate) fn delete(&self, id: &SlotId) -> Result<(), io::ErrorKind> {
         for path in [self.backup_file(id), self.main_file(id)] {
-            match std::fs::remove_file(&path) {
+            match LockedFileRetry::run(|| std::fs::remove_file(&path)) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => {
                     tracing::error!(path = %path.display(), %error, "Cannot delete the save file");
                     return Err(error.kind());

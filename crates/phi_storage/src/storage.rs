@@ -92,6 +92,11 @@ impl Storage {
     /// Removes the data of a slot, also data that this game cannot use. The damaged copies
     /// stay. It waits for a write of this slot that is in progress. After an error the slot has
     /// its data, but the backup file can be gone. A save that waited is then saved.
+    ///
+    /// The game stops during this call. That is short, unless a different program has the files
+    /// open on Windows. The attempts then take at most about 4 seconds, which is 2 seconds for
+    /// the write in progress and 1 second for each of the two files. A write of a different slot
+    /// that started before can add its own time.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         self.folders.check(id)?;
         self.check_name_case(id)?;
