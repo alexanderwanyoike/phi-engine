@@ -4,15 +4,13 @@ use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
+use phi_test_log::log_text;
+
 use super::Writer;
 use crate::save_folder::SaveFolder;
+use crate::settings_folder::SettingsFolder;
 use crate::slot_id::SlotId;
 use crate::write_job::WriteJob;
-
-/// The text that this thread logs in `run`.
-fn logged(run: impl FnOnce()) -> String {
-    phi_test_log::log_text(run)
-}
 
 /// Waits for a write that the disk holds for `write_time`, and gives the log.
 fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
@@ -31,7 +29,8 @@ fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
         .unwrap()
         .success());
     let folder = SaveFolder::new(game_folder.path());
-    let mut writer = Writer::new(folder, BTreeSet::new());
+    let settings = SettingsFolder::new(game_folder.path().to_owned());
+    let mut writer = Writer::new(folder, settings, BTreeSet::new());
     writer.write(WriteJob {
         id,
         version: 1.try_into().unwrap(),
@@ -44,7 +43,7 @@ fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
         drop(held);
     });
 
-    let log = logged(|| {
+    let log = log_text(|| {
         let ends = writer.finish_and_warn_after(warn_after);
         assert_eq!(ends.len(), 1, "it waited for the write");
     });

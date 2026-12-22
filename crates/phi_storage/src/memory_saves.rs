@@ -1,4 +1,5 @@
 use crate::back_end::BackEnd;
+use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::write_job::WriteJob;
@@ -10,6 +11,10 @@ pub(crate) struct MemorySaves;
 
 impl BackEnd for MemorySaves {
     fn write(&mut self, _job: WriteJob) -> WriteState {
+        WriteState::Saved
+    }
+
+    fn write_settings(&mut self, _job: SettingsJob) -> WriteState {
         WriteState::Saved
     }
 

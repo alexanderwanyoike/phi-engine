@@ -79,6 +79,7 @@ fn a_save_that_the_store_protects_is_no_script_error() {
     std::fs::write(&file, newer).unwrap();
     let mut world = World::new();
     let target = StorageTarget::Folders {
+        config: folder.path().to_owned(),
         data: folder.path().to_owned(),
     };
     world.insert_resource(Storage::open(target, "Game"));

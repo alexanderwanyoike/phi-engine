@@ -56,6 +56,7 @@ impl Run {
         command
             .env("HOME", &self.user_folder)
             .env("XDG_CONFIG_HOME", config_folder(&self.user_folder))
+            .env("XDG_DATA_HOME", self.user_folder.join("data"))
             .env("APPDATA", config_folder(&self.user_folder))
             // The tests look for warnings, so the level of the shell must not hide them.
             .env("RUST_LOG", "warn")
@@ -75,6 +76,26 @@ impl Run {
             .output()
             .expect("the phi binary runs");
         (output, picture)
+    }
+
+    /// The log of a run that cannot open its window, because it has no display. On macOS and
+    /// Windows the run opens a real window and waits for a person.
+    #[cfg(target_os = "linux")]
+    fn window_error(&self, options: &[&str]) -> String {
+        let output = self
+            .command()
+            .args(options)
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
+            .output()
+            .expect("the phi binary runs");
+        let stderr = stderr(&output);
+        assert!(!output.status.success(), "{options:?}: {stderr}");
+        stderr
+    }
+
+    fn settings_text(&self) -> String {
+        fs::read_to_string(&self.settings_file).expect("the settings file")
     }
 
     /// The render level that an MCP run asks for.
@@ -129,25 +150,53 @@ fn a_screenshot_run_ignores_a_bad_settings_file_of_the_player() {
     assert!(picture.is_file(), "no picture at {}", picture.display());
 }
 
+#[cfg(target_os = "linux")]
 #[test]
-fn a_window_run_stops_at_a_bad_settings_file_of_the_player() {
-    let run = Run::new("player_settings_window", "[display\n");
+fn a_window_run_goes_on_with_a_bad_settings_file_and_logs_the_field_and_the_line() {
+    let run = Run::new("player_settings_window", "[display]\nvsnyc = false\n");
     for options in [&[][..], &["--rpc"]] {
-        let output = run
-            .command()
-            .args(options)
-            // With no display, a run that does not read the file cannot open a window.
-            .env_remove("DISPLAY")
-            .env_remove("WAYLAND_DISPLAY")
-            .output()
-            .expect("the phi binary runs");
-        let stderr = stderr(&output);
-        assert!(!output.status.success(), "{options:?}: {stderr}");
-        assert!(
-            stderr.contains(&run.settings_file.display().to_string()),
-            "{options:?}: {stderr}"
-        );
+        let stderr = run.window_error(options);
+        for text in [
+            &run.settings_file.display().to_string(),
+            "line 2",
+            "unknown field `vsnyc`",
+            // The run stops only because it has no display.
+            "event loop",
+        ] {
+            assert!(stderr.contains(text), "{options:?}, no {text}: {stderr}");
+        }
     }
+    assert_eq!(run.settings_text(), "[display]\nvsnyc = false\n");
+}
+
+#[test]
+fn a_run_with_a_saves_folder_uses_the_settings_file_there() {
+    let run = Run::new("player_settings_saves_folder", "[display\n");
+    run.add_to_manifest("[render]\nlevel = \"standard\"");
+    let folder = run.user_folder.join("saves of the agent");
+    fs::create_dir_all(&folder).expect("the folder of the agent");
+    let file = folder.join("settings.toml");
+    fs::write(&file, "[render]\nlevel = \"basic\"\n").expect("the settings file");
+    let options = ["--saves", folder.to_str().expect("a path in Unicode")];
+
+    assert_eq!(run.mcp_level(&options), "basic");
+    assert_eq!(run.settings_text(), "[display\n");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_window_run_with_a_saves_folder_does_not_read_the_settings_of_the_player() {
+    let run = Run::new("player_settings_window_folder", "[display\n");
+    let folder = run.user_folder.join("saves of the agent");
+    fs::create_dir_all(&folder).expect("the folder of the agent");
+    let file = folder.join("settings.toml");
+    fs::write(&file, "[render\n").expect("the bad settings file");
+
+    let stderr = run.window_error(&["--saves", folder.to_str().expect("a path in Unicode")]);
+
+    assert!(stderr.contains(&file.display().to_string()), "{stderr}");
+    let player_file = run.settings_file.display().to_string();
+    assert!(!stderr.contains(&player_file), "{stderr}");
 }
 
 #[test]

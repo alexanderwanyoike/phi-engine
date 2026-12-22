@@ -10,8 +10,6 @@ use phi_core::App;
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
-#[cfg(not(target_arch = "wasm32"))]
-use phi_render::RenderSettings;
 use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
@@ -26,6 +24,8 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::names_file::report_names_file_update;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::player_settings::use_player_settings;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
@@ -566,7 +566,8 @@ impl LoadedProject {
             .insert_resource(self.manifest.render.settings())
             .insert_resource(self.manifest.render.view_layers.clone())
             .insert_resource(self.manifest.render_textures.clone())
-            .insert_resource(self.manifest.graphics);
+            .insert_resource(self.manifest.graphics)
+            .insert_resource(crate::player_settings::SETTINGS_ACTIONS);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.project_dir {
             match ProjectWatch::new(
@@ -668,24 +669,25 @@ fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl LoadedProject {
-    /// Builds the app of a game window, with the settings file and the saves of the player.
+    /// Builds the app of a game window, with the settings and the saves of the player.
     pub(crate) fn build_window_app(
         &self,
         options: &crate::RunOptions,
     ) -> Result<App, ProjectError> {
         let mut app = self.build_app(false)?;
         let name = &self.manifest.project.name;
-        crate::player_settings::apply_player_settings(&mut app.world, name)?;
         match &options.saves {
-            Some(folder) => crate::player_saves::open_saves_in(&mut app.world, folder, name),
-            None => crate::player_saves::open_player_saves(&mut app.world, name),
+            Some(folder) => crate::player_files::open_files_in(&mut app.world, folder, name),
+            None => crate::player_files::open_player_files(&mut app.world, name),
         }
+        use_player_settings(&mut app.world);
         override_render_level(&mut app, options.level);
         Ok(app)
     }
 
     /// Builds the app of a run with no window. It does not look for the settings and the
-    /// saves of the player, so a test or an agent gets the same game on each computer.
+    /// saves of the player, so a test or an agent gets the same game on each computer. It uses
+    /// only the folder of the options.
     pub(crate) fn build_headless_app(
         &self,
         options: &crate::RunOptions,
@@ -693,8 +695,9 @@ impl LoadedProject {
         let mut app = self.build_app(true)?;
         if let Some(folder) = &options.saves {
             let name = &self.manifest.project.name;
-            crate::player_saves::open_saves_in(&mut app.world, folder, name);
+            crate::player_files::open_files_in(&mut app.world, folder, name);
         }
+        use_player_settings(&mut app.world);
         override_render_level(&mut app, options.level);
         Ok(app)
     }
@@ -704,7 +707,7 @@ impl LoadedProject {
 #[cfg(not(target_arch = "wasm32"))]
 fn override_render_level(app: &mut App, level: Option<phi_render::RenderPreference>) {
     if let Some(level) = level {
-        app.world.resource_or_default::<RenderSettings>().level = level;
+        crate::render_level_option::use_level_option(&mut app.world, level);
     }
 }
 
@@ -740,7 +743,7 @@ fn check_font_path(font: &str) -> Result<(), ProjectError> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use phi_render::RenderPreference;
+    use phi_render::{RenderPreference, RenderSettings};
 
     #[test]
     fn a_slow_load_in_frame_steps_says_that_frames_wait_for_preloads() {

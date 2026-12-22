@@ -37,7 +37,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let data = folder.path().to_path_buf();
         let saves = data.join("phi/games/Neon Survivors/saves");
-        let target = StorageTarget::Folders { data };
+        let target = StorageTarget::Folders {
+            config: data.clone(),
+            data,
+        };
         let mut world = World::new();
         world.insert_resource(Storage::open(target, "Neon Survivors"));
         // A named pipe in the place of the first file stops the writer until the pipe closes.

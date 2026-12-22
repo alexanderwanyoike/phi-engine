@@ -11,7 +11,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | Crate | Engine crates that it uses |
 | :--- | :--- |
 | `phi_core`, `phi_json`, `phi_names` | None |
-| `phi_storage` | `phi_json` |
+| `phi_storage` | `phi_core`, `phi_json` |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
 | `phi_audio` | `phi_core`, `phi_asset`, `phi_names` |
 | `phi_scene` | `phi_core`, `phi_asset`, `phi_json`, `phi_names` |
@@ -360,7 +360,7 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * On the desktop, `ProjectSources::read` reads the `.pfb` files under `prefabs/` and its subfolders. It skips symbolic links. If the folder is absent, the project has no prefabs. Each file is a JSON object with a `version` and one `root`. Prefab versions start at 4 and use the scene entity format. Prefab nodes cannot refer to another prefab. The physics fields need prefab version 7 or later. Each prefab node gets the same physics checks as a scene entity. The project checks the layer names of all prefabs, also prefabs that no scene places. A prefab parse error gives its project path. `build_app` puts the parsed files in `PrefabLibrary`. The library uses normalized paths and keeps the same files until the next start. Tools that need only the manifest, scenes and fonts use `ProjectSources::read_without_prefabs`.
 * The post-process table of `phi.toml` changes only the values it gives in each scene. The other scene values stay.
-* `build_app` puts a `DisplayControl` with the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player. A run with no window does not read it (see [RENDERING.md](RENDERING.md#display-settings)).
+* `build_app` puts a `DisplayControl` with the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player. A run with no window does not read it, unless `--saves` gives a folder (see [RENDERING.md](RENDERING.md#display-settings)).
 * On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`. `check_names_file(folder)` compares the file with that text. Both functions give a `NamesFileState` (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * `LoadedProject::load` writes the names file before the scripts load. On desktop, `build_app` adds one `ProjectWatch` system in `PreUpdate` that reads native file events from the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/). It watches the project and scene folders, so an editor can replace `phi.toml` when it saves. It also watches `assets/` and `prefabs/` and their subfolders. It also watches the folder of the script entry and its subfolders, and records each script change in `ScriptChanges`, a resource of `phi_script`. The script runtime loads the scripts again when the count of changes is new, so the scripts need no watcher of their own. The first watch reads the project again to catch changes made during startup. Each update reads the manifest and scene paths, including the prefab paths, collision layers and asset paths. For TypeScript projects, Phi replaces the declaration after it writes the full new text. The game keeps its input map and scenes until the next start. A desktop asset reload replaces data at the existing handle and a failed reload keeps old data.
 * `phi new` generates the names file from the copied project. The binary excludes the generated files from the templates.
@@ -382,15 +382,15 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 `phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. The scripts use it through `SaveFile` (see [SCRIPTING.md](SCRIPTING.md#save-the-data-of-the-player)).
 
-`Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
+`Storage` keeps the save slots and the settings of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
 
 * `Memory` is the default. It writes no file, and the data goes away with the store.
-* `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
-* `GameFolder` uses one folder for one game, with the saves in `saves`. It is for `phi run --saves <dir>`. A web build does not have it.
+* `Folders` uses the two folders of the user that the caller gives, `config` for the settings and `data` for the saves. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
+* `GameFolder` uses one folder for one game, with `settings.toml` and the saves in `saves`. It is for `phi run --saves <dir>`. A web build does not have it.
 * `NoUserFolder` is for a user with no home folder. The data is in memory, and each save gives the state `Failed` with this reason.
 * `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
 
-`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only three callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the data folder of the user, `phi_web` opens `Browser`, and `phi run --saves <dir>` opens `GameFolder` in each mode. So `phi run --screenshot` and `phi run --mcp` with no `--saves`, and a test, cannot change the saves of a player. At their end, these two runs also wait for all writes.
+`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only three callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the folders of the user, `phi_web` opens `Browser`, and `phi run --saves <dir>` opens `GameFolder` in each mode. So `phi run --screenshot` and `phi run --mcp` with no `--saves`, and a test, cannot change the files of a player. At their end, these two runs also wait for all writes.
 
 `Storage::revision` goes up with each change of a slot, and `changed_since` gives the slots that changed after a revision. The script session keeps the revision of the last step that did not fail and sends only later changes. Thus a step that fails gets the same changes again. `Storage::unseen` gives the saves that the store could not look for, so a script does not see a new player there.
 
@@ -438,7 +438,7 @@ The folder of one save has these files:
 | `main.bak.json` | The last good save before it |
 | `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
 
-A sync to the disk can take longer than a frame, so a thread writes the files (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. `crates/phi_cli/tests/window_exit.rs` closes a game in each of these ways in a virtual X11 screen. CI runs it in the `check-and-test` job.
+A sync to the disk can take longer than a frame, so one thread writes the saves and the settings (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. `crates/phi_cli/tests/window_exit.rs` closes a game in each of these ways in a virtual X11 screen. CI runs it in the `check-and-test` job.
 
 The thread does these steps in this order (`safe_write.rs`):
 
@@ -474,6 +474,21 @@ If Phi could not list the folder of the save, the result is `Failed` with the re
 A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The files stay in their place until the first save, so a corrected game can load them again. That save copies each marked file to a `.bad` name, because the save after it replaces the backup.
 
 A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write. If a write fails before it changes a file, `main.json` still has the save from before it. After a mark on the new save, `load` uses the backup and not that file, although the file is newer. No file is lost, because the next save makes that file the backup.
+
+### The settings file
+
+The settings are one text, `settings.toml`. It is next to `saves` in a `GameFolder`, and in the configuration folder of the user in `Folders`. Two crates share the work:
+
+* `phi_storage` owns the file. `load_settings` gives the text that the file had at the start, and `write_settings` starts a write. `settings_write` has the state of the last save, or the reason of an error.
+* `phi_engine` owns the form (`player_settings.rs`), because only this crate knows the display, the graphics and the interface together. One typed struct, `PlayerSettings`, has all tables. The store gets the parse of this struct as a function, so it can see a damaged or a newer file with no TOML code of its own.
+
+The resource `SettingsActions` has the functions `read` and `save` for the crates that cannot use `phi_engine`, such as `phi_script` and `phi_rpc`.
+
+The write has the steps of a safe write with two differences. There is no backup, because the rename replaces the file in one step, so a crash leaves the old settings or the new ones. The thread reads the file again before the rename. If the game cannot use the file, the thread copies it to the first free name (`settings.bad.toml` or `settings.newer.toml`), also if the file came while the game ran. If the game could not use the file at the start, the first save of the run copies the file also when it is good now, because a person can correct it while the game runs. If a copy fails, the file stays and the state is `Failed`. A good file from a second copy of the game is replaced, so the last save wins.
+
+If Phi cannot read the file at the start, each save in this run is an error, also if Phi can read the file later. The player did not see the settings of the file, so a save could replace them with the values of `phi.toml`. A link to a drive that is not connected is also such a file. Before a write, the store checks the new text with the same parse, so the next start can use it.
+
+[RENDERING.md](RENDERING.md#the-settings-file) gives the names of the file and what the player sees.
 
 ### The saves of a page
 

@@ -1,4 +1,4 @@
-//! The files of the player: the save slots of one game, in memory, in files or in
+//! The files of the player: the save slots and the settings of one game, in memory, in files or in
 //! the storage of a page.
 
 mod back_end;
@@ -12,8 +12,16 @@ mod device_name;
 mod envelope;
 #[cfg(test)]
 mod fake_page;
+mod file_advice;
+mod file_end;
+#[cfg(not(target_arch = "wasm32"))]
+mod file_job;
+#[cfg(not(target_arch = "wasm32"))]
+mod file_key;
 #[cfg(not(target_arch = "wasm32"))]
 mod file_saves;
+#[cfg(not(target_arch = "wasm32"))]
+mod file_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod folder_sync;
 mod game_folder;
@@ -23,6 +31,8 @@ mod loaded_save;
 #[cfg(not(target_arch = "wasm32"))]
 mod locked_file_retry;
 mod memory_saves;
+#[cfg(not(target_arch = "wasm32"))]
+mod new_file;
 #[cfg(not(target_arch = "wasm32"))]
 mod no_folder_saves;
 #[cfg(not(target_arch = "wasm32"))]
@@ -42,12 +52,21 @@ mod save_keys;
 mod save_name;
 mod save_name_error;
 mod save_slot;
+mod settings_actions;
+mod settings_error;
+mod settings_fault;
+#[cfg(not(target_arch = "wasm32"))]
+mod settings_folder;
+mod settings_job;
+#[cfg(not(target_arch = "wasm32"))]
+mod settings_write;
 mod slot_id;
 mod slot_state;
 mod storage;
 mod storage_error;
 mod storage_target;
 mod stored_copy;
+mod stored_settings;
 mod unseen_saves;
 mod write_end;
 mod write_error;
@@ -63,6 +82,10 @@ pub use save_data::SaveData;
 pub use save_name::SaveName;
 pub use save_name_error::SaveNameError;
 pub use save_slot::SaveSlot;
+pub use settings_actions::SettingsActions;
+pub use settings_error::SettingsError;
+pub use settings_fault::SettingsFault;
+pub use settings_job::SettingsCheck;
 pub use slot_id::SlotId;
 pub use slot_state::SlotState;
 pub use storage::Storage;

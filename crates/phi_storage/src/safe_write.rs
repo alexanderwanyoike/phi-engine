@@ -1,14 +1,13 @@
 //! The steps of a safe write. docs/ARCHITECTURE.md (A safe write) gives their order. Each step
 //! is a function, so that a test can end the process between two steps.
 
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 
-use tempfile::{NamedTempFile, TempPath};
-
 use crate::bad_copy::BadCopy;
-use crate::folder_sync::{make_folder, sync_folder};
+use crate::folder_sync::sync_folder;
 use crate::locked_file_retry::LockedFileRetry;
+use crate::new_file::NewFile;
 use crate::old_save::OldSave;
 use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
@@ -40,18 +39,9 @@ pub(crate) fn write_save(folder: &SaveFolder, job: WriteJob, is_known: bool) -> 
     }
 }
 
-/// Writes the save to a temporary file in the folder of the slot, so that the rename stays on
-/// one disk.
-fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, WriteError> {
-    let slot_folder = folder.of_slot(&job.id);
-    let write = || {
-        make_folder(&slot_folder)?;
-        let mut file = NamedTempFile::new_in(&slot_folder)?;
-        file.write_all(job.text.as_bytes())?;
-        file.as_file().sync_all()?;
-        Ok(file.into_temp_path())
-    };
-    write().map_err(|error| write_error(folder, &job.id, &error))
+fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<NewFile, WriteError> {
+    NewFile::write(&folder.of_slot(&job.id), &job.text)
+        .map_err(|error| write_error(folder, &job.id, &error))
 }
 
 /// Makes the old save the backup, and copies each save that the game could not use to a new name.
@@ -94,17 +84,10 @@ fn keep_old_save(
     })
 }
 
-fn put_in_place(folder: &SaveFolder, id: &SlotId, new_file: TempPath) -> Result<(), WriteError> {
-    let main_file = folder.main_file(id);
-    let mut retry = LockedFileRetry::new();
-    let mut new_file = new_file;
-    while let Err(error) = new_file.persist(&main_file) {
-        if !retry.waits_for(&error.error) {
-            return Err(write_error(folder, id, &error.error));
-        }
-        new_file = error.path;
-    }
-    Ok(())
+fn put_in_place(folder: &SaveFolder, id: &SlotId, new_file: NewFile) -> Result<(), WriteError> {
+    new_file
+        .put_in_place(&folder.main_file(id))
+        .map_err(|error| write_error(folder, id, &error))
 }
 
 fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteError {

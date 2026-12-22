@@ -1,7 +1,9 @@
-/// The state of the last save of a slot.
+use crate::settings_error::SettingsError;
+
+/// The state of the last save of a slot or of the settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum WriteState {
-    /// This run saved nothing in the slot.
+    /// This run saved nothing there.
     #[default]
     Idle,
     /// The new data is in memory, and the writer has it.
@@ -13,6 +15,15 @@ pub enum WriteState {
     Failed {
         reason: String,
     },
+}
+
+impl From<SettingsError> for WriteState {
+    fn from(error: SettingsError) -> Self {
+        tracing::warn!(%error, "The settings were not saved");
+        Self::Failed {
+            reason: error.to_string(),
+        }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
