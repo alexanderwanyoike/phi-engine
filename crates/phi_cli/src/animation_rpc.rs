@@ -64,7 +64,8 @@ pub(crate) fn request(
             "set-markers",
             [Word::Value(id), Word::Value(clip), Word::Value(markers), options @ ..],
         ) if !clip.is_empty() => {
-            let markers: Value = serde_json::from_str(markers).map_err(|_| InvalidArguments)?;
+            let markers: Value =
+                phi_json::parse(markers.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
             if !markers.is_object() {
                 return Err(InvalidArguments);
             }

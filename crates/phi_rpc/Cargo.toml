@@ -11,6 +11,7 @@ phi_asset.workspace = true
 phi_scene.workspace = true
 phi_animation.workspace = true
 phi_input.workspace = true
+phi_json.workspace = true
 phi_render.workspace = true
 phi_render_cpu.workspace = true
 phi_ui.workspace = true

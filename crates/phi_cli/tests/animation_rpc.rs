@@ -88,3 +88,18 @@ fn invalid_animation_arguments_are_refused_before_connecting() {
         );
     }
 }
+
+#[test]
+fn set_markers_refuses_a_marker_two_times_with_its_path() {
+    let output = Command::new(env!("CARGO_BIN_EXE_phi"))
+        .args(["rpc", "set-markers", "7", "Right_Hook"])
+        .arg(r#"{"contact":0.4,"contact":0.5}"#)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains(r#"contact: the object has the key "contact" two times"#),
+        "{stderr}"
+    );
+}
