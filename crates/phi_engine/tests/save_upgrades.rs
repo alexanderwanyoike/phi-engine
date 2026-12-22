@@ -109,3 +109,13 @@ fn the_files_change_only_with_the_next_save() {
         journey("loaded", "saved", 1)
     );
 }
+
+#[test]
+fn a_missing_field_gets_its_default_value_in_each_version() {
+    for (version, state, route) in [(1, "upgraded", "1 2 3"), (3, "loaded", "1")] {
+        let file = json!({ "phi_save": 1, "version": version, "data": { "route": "1" } });
+        let player = Player::with_files(&[("main.json", &file.to_string())]);
+
+        assert_eq!(player.read_journey(&json!({})), journey(state, route, 5));
+    }
+}
