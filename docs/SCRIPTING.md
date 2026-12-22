@@ -1400,7 +1400,7 @@ export const ProgressFile = SaveFile.define<Progress>("progress", {
 });
 ```
 
-A save of version 1 goes through step 2 and then through step 3. A save of version 2 goes only through step 3. After the steps, a missing top-level field gets its default value, so `hints` needs no step. A game that only adds a field with a default can keep its version.
+A save of version 1 goes through step 2 and then through step 3. A save of version 2 goes only through step 3. After the steps, a top-level field that is missing or `undefined` gets its default value. So `hints` needs no step, and step 2 can also get a save with no `level`. A game that only adds a field with a default can keep its version.
 
 - Keep each old step, because a player can start the new game with a very old save. `SaveFile.define()` gives an error for a missing step, such as `` SaveFile 'progress' has no upgrade step 2. Add `2: (old) => ({ ...old })`. ``
 - The fields of `old` have the type `unknown`, because TypeScript cannot know the data of an older game. Check a field before you use it, as step 3 does.
