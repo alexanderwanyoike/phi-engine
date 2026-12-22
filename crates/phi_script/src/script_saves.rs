@@ -3,7 +3,9 @@ use phi_storage::{SaveData, SaveName, SaveNameError, SlotId, Storage, StorageErr
 use serde_json::value::RawValue;
 use thiserror::Error;
 
-use crate::wire_saves::{DeleteSaveCommand, WireSaveSlot, WireSaves, WriteSaveCommand};
+use crate::wire_saves::{
+    DeleteSaveCommand, MarkSaveDamagedCommand, WireSaveSlot, WireSaves, WriteSaveCommand,
+};
 
 #[derive(Debug, Error)]
 pub enum SaveCommandError {
@@ -26,12 +28,15 @@ impl ScriptSaves {
     /// Gives `None` if the scripts have the last change.
     pub(crate) fn changes<'a>(&self, world: &'a World) -> Option<WireSaves<'a>> {
         let storage = world.get_resource::<Storage>()?;
+        // The scripts look at the data of an older game one time, so only their first data has
+        // the backups.
+        let with_backup = self.accepted == 0;
         (storage.revision() != self.accepted).then(|| WireSaves {
             files: storage.files().map(SaveName::as_str).collect(),
             slots: storage.slots().map(|(id, _)| id.into()).collect(),
             changed: storage
                 .changed_since(self.accepted)
-                .map(|(id, slot)| WireSaveSlot::new(storage, id, slot))
+                .map(|(id, slot)| WireSaveSlot::new(storage, id, slot, with_backup))
                 .collect(),
             unseen: storage.unseen().into_iter().map(Into::into).collect(),
         })
@@ -59,6 +64,16 @@ pub(crate) fn delete(
 ) -> Result<(), SaveCommandError> {
     let id = slot_id(&command.file, &command.slot)?;
     warn_or_fail(world.resource_or_default::<Storage>().delete(&id))
+}
+
+pub(crate) fn mark_damaged(
+    world: &mut World,
+    command: &MarkSaveDamagedCommand,
+) -> Result<(), SaveCommandError> {
+    let id = slot_id(&command.file, &command.slot)?;
+    tracing::warn!(save = %id, reason = %command.reason, "The game cannot upgrade this save");
+    world.resource_or_default::<Storage>().mark_damaged(&id);
+    Ok(())
 }
 
 fn slot_id(file: &str, slot: &str) -> Result<SlotId, SaveNameError> {
