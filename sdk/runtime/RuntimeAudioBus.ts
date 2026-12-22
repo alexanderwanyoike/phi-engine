@@ -4,7 +4,7 @@ import type { FadeOptions } from '../audio/FadeOptions';
 import type { StopOptions } from '../audio/StopOptions';
 import type { AudioBusWire } from './AudioWire';
 import type { AudioCommands } from './AudioCommands';
-import { checkSeconds, checkVolume } from './checkAudioValues';
+import { checkFade, checkSeconds, checkVolume } from './checkAudioValues';
 
 export class RuntimeAudioBus implements AudioBus {
   #volume: number;
@@ -49,10 +49,7 @@ export class RuntimeAudioBus implements AudioBus {
 
   /** The getter gives the start of the fade until the next step. */
   fadeTo(volume: number, options: FadeOptions): void {
-    const seconds = (options as FadeOptions | undefined)?.seconds;
-    checkVolume('AudioBus.fadeTo', volume, 0.5);
-    checkSeconds('AudioBus.fadeTo', 'a time', seconds, 0.5);
-    this.setVolume(volume, seconds);
+    this.setVolume(volume, checkFade('AudioBus.fadeTo', volume, options));
   }
 
   stopAll(options: StopOptions = {}): void {

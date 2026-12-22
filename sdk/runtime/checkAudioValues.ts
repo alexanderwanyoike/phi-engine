@@ -39,3 +39,14 @@ export function checkSeconds(
 ): asserts value is number {
   checkAudioNumber(call, kind, ' seconds', value, example);
 }
+
+/** Checks the arguments of a `fadeTo` call, and gives the fade time. */
+export function checkFade(call: string, volume: unknown, options: unknown): number {
+  checkVolume(call, volume, 0.5);
+  const seconds =
+    typeof options === 'object' && options !== null && 'seconds' in options
+      ? options.seconds
+      : undefined;
+  checkSeconds(call, 'a time', seconds, 0.5);
+  return seconds;
+}

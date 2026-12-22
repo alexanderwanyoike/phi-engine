@@ -3,7 +3,7 @@ import type { PlayingSound } from '../audio/PlayingSound';
 import type { StopOptions } from '../audio/StopOptions';
 import type { AudioCommands } from './AudioCommands';
 import type { PlayingSoundWire } from './AudioWire';
-import { checkSeconds, checkVolume } from './checkAudioValues';
+import { checkFade, checkSeconds, checkVolume } from './checkAudioValues';
 
 export class RuntimePlayingSound implements PlayingSound {
   #volume: number;
@@ -43,10 +43,7 @@ export class RuntimePlayingSound implements PlayingSound {
 
   /** The getter gives the start of the fade until the next step. A sound that ended keeps it. */
   fadeTo(volume: number, options: FadeOptions): void {
-    const seconds = (options as FadeOptions | undefined)?.seconds;
-    checkVolume('PlayingSound.fadeTo', volume, 0.5);
-    checkSeconds('PlayingSound.fadeTo', 'a time', seconds, 0.5);
-    this.setVolume(volume, seconds);
+    this.setVolume(volume, checkFade('PlayingSound.fadeTo', volume, options));
   }
 
   stop(options: StopOptions = {}): void {
