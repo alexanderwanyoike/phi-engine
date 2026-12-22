@@ -193,6 +193,10 @@ An agent can play a sound, change a bus and read the mix with no audio device. T
 
 Sounds and fades advance only with the steps of the game. A sound starts at the next step, and a fade moves by the time of each step. A headless game of `phi run --mcp` steps only when a tool steps it, so call `playtest_step_frames` to start a sound or to move a fade. A stop with a fade before that step ends the sound at once, because the sound did not start yet.
 
+After an agent writes or changes a sound file, it steps the game one time before the next `audio_play` of that file. A tool call uses the last load result of a file, as `particles_set` does for an effect file, and the game loads the changed file again only at a step.
+
+`audio_state` gives the state of the mixer. If the sound device refuses a sound, the mixer keeps the sound, and only the log of the game tells about the error.
+
 From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
 
 ```sh
