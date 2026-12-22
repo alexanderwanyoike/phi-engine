@@ -69,6 +69,7 @@ for (const { fault, text, copy } of [
 }
 
 test('a page saves no render level and no display values', async ({ page }) => {
+  // The engine of this page cannot start with this level.
   await store(page, KEY, '[display]\nvsync = false\n[render]\nlevel = "basic"\n');
 
   await saveTextScale(page, 1.5);
