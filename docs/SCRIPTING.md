@@ -1360,13 +1360,19 @@ export class TextSizeMenu extends Component {
 
 ```ts
 import { Component } from "phi-engine/scene";
-import { Display, Settings } from "phi-engine/settings";
+import { Display, Settings, type DisplayMode } from "phi-engine/settings";
 import { Button, Choice, Column, Layer, Text } from "phi-engine/ui";
+
+const label = (m: DisplayMode) => `${m.width} x ${m.height} at ${m.refreshRate} Hz`;
 
 export class DisplayMenu extends Component {
   static runsWhenPaused = true;
 
   private window!: Choice;
+
+  private resolution: Choice | null = null;
+
+  private menu!: Layer;
 
   private prompt!: Layer;
 
@@ -1379,12 +1385,13 @@ export class DisplayMenu extends Component {
     );
     const column = new Column({ gap: 12 }, [this.window]);
     if (supports.modes) {
-      const labels = modes.map((m) => `${m.width} x ${m.height} at ${m.refreshRate} Hz`);
-      column.add(
-        new Choice("Fullscreen resolution", labels, (i) => Display.apply({ mode: modes[i] })),
+      this.resolution = column.add(
+        new Choice("Fullscreen resolution", modes.map(label), (i) =>
+          Display.apply({ mode: modes[i] }),
+        ),
       );
     }
-    this.ui.add(new Layer({ anchor: "center" }, [column]));
+    this.menu = this.ui.add(new Layer({ anchor: "center" }, [column]));
 
     this.countdown = new Text("");
     this.prompt = this.ui.add(
@@ -1401,8 +1408,14 @@ export class DisplayMenu extends Component {
 
   override onUpdate(): void {
     const { change, current, supports } = Display;
-    // The window can also change after a revert, or from the system.
+    // The display can also change after a revert, or from the system.
     this.window.selected = Math.max(0, supports.windowModes.indexOf(current.windowMode));
+    if (this.resolution) {
+      const { options } = this.resolution;
+      const selected = current.mode ? options.indexOf(label(current.mode)) : 0;
+      this.resolution.selected = Math.max(0, selected);
+    }
+    this.menu.visible = change.state !== "waiting";
     this.prompt.visible = change.state === "waiting";
     if (change.state === "waiting") {
       this.countdown.text = `Keep these settings? Revert in ${Math.ceil(change.secondsLeft)} s`;
@@ -1440,7 +1453,7 @@ export class DisplayMenu extends Component {
 
 - **The time** is 15 seconds. `Display.apply(patch, { confirmSeconds: 20 })` sets a time from 5 to 60 seconds. It is real time, so it also runs while the game is paused. A second change starts the time again, but the old window stays the one from before the first change.
 - **A wrong change** gives an error at the call and changes nothing, such as `Display.apply cannot use the window mode 'fullscreen' here. Display.supports.windowModes has windowed, borderless.` A patch cannot have a `mode` and a `size`, because one is for fullscreen and the other is for a window.
-- **What works now**: a desktop window can change `windowMode`, `vsync` and `frameLimit`. `supports` is false for the other values, and the lists `monitors` and `modes` are empty. In a browser, `windowModes` has only `windowed`, and `apply()` can change no other value. A game with no window, such as a test, has two monitors and three modes.
+- **What works now**: a desktop window can change `windowMode`, `vsync` and `frameLimit`. `supports` is false for the other values, and the lists `monitors` and `modes` are empty. In a browser, `windowModes` has only `windowed`, the game starts in it, and `apply()` can change no other value. There, `current.vsync` and `current.frameLimit` have the values of `phi.toml`, which the browser ignores. A game with no window, such as a test, has two monitors and three modes.
 - `apply()`, `confirm()` and `revert()` work only in a game step, as `Settings.save()` does. A read of `Display` before the first step, such as at the top of a module, gives an error.
 - `Display` has the result of a call at once. The window changes at the end of the step. After a `Settings.reset()`, `Display` has the new values in the next step.
 - If a step fails, Phi keeps the display changes that the scripts made in it before the error, so that the window and a save in the same step have the same values.

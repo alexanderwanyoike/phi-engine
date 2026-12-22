@@ -1,8 +1,18 @@
 import { registerComponents } from 'phi-engine/scene';
 import { CallDisplay } from './CallDisplay';
 import { CallDisplayBetweenSteps } from './CallDisplayBetweenSteps';
+import { ChangePatchAfterCall } from './ChangePatchAfterCall';
 import { DisplayMenu } from './DisplayMenu';
+import { DocsDisplayMenu } from './DocsDisplayMenu';
 import { ReadDisplay } from './ReadDisplay';
 import { WindowScale } from './WindowScale';
 
-registerComponents({ CallDisplay, CallDisplayBetweenSteps, DisplayMenu, ReadDisplay, WindowScale });
+registerComponents({
+  CallDisplay,
+  CallDisplayBetweenSteps,
+  ChangePatchAfterCall,
+  DisplayMenu,
+  DocsDisplayMenu,
+  ReadDisplay,
+  WindowScale,
+});

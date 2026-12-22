@@ -1,10 +1,10 @@
-import { Component } from 'phi-engine/scene';
+import { Component, Scene } from 'phi-engine/scene';
 import { Display, Settings, type DisplayPatch } from 'phi-engine/settings';
 import { errorOf } from './errorOf';
 import { report } from './report';
 
 interface Call {
-  readonly call: 'apply' | 'confirm' | 'revert' | 'save' | 'reset' | 'fail';
+  readonly call: 'apply' | 'confirm' | 'revert' | 'save' | 'reset' | 'next' | 'fail';
   readonly patch?: DisplayPatch;
   readonly options?: { readonly confirmSeconds?: number };
 }
@@ -15,6 +15,7 @@ const CALLS = {
   revert: () => Display.revert(),
   save: () => Settings.save(),
   reset: () => Settings.reset(),
+  next: () => Scene.change('scenes/next.scn'),
 };
 
 /** Makes the calls of each frame, and reports their errors and the display after them. */

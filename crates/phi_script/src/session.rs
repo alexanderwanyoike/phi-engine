@@ -454,8 +454,8 @@ impl ScriptSession {
         Ok(errors)
     }
 
-    /// A save has no part in the retry of the other changes, because a page has no next step
-    /// after a script error.
+    /// The commands that Rust also applies have no part in the retry of the other changes, because
+    /// a page has no next step after a script error.
     fn keep_saves_of_failed_step(&mut self, world: &mut World) {
         match self.host.take_saves() {
             Ok(saves) => {
