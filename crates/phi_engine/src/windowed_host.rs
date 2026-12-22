@@ -24,6 +24,7 @@ use phi_render_wgpu::RenderError;
 use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
+use phi_storage::Storage;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -261,6 +262,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.start_selected_renderer(event_loop, forced);
         #[cfg(all(target_arch = "wasm32", feature = "basic"))]
         self.start_canvas_renderer(event_loop);
+    }
+
+    /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
+    /// error. The process can end after it, so the saves of the last frame must be complete.
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.app.world.resource_or_default::<Storage>().finish();
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
