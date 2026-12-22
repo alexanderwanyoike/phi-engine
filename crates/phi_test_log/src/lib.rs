@@ -1,4 +1,8 @@
 //! Captures the log of a test.
+//!
+//! The first capture of a test program sets an empty global subscriber for the whole program.
+//! After that, `tracing_subscriber::fmt().try_init()` in the same program fails, so a game that a
+//! test starts after a capture writes no log.
 
 use std::io::Write;
 use std::sync::{Arc, Mutex, Once};
