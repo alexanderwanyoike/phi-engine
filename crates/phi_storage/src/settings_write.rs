@@ -27,14 +27,16 @@ fn replace(folder: &SettingsFolder, job: &SettingsJob) -> Result<(), SettingsErr
     let old_file = keep_old_file(folder, job)?;
     new_file.put_in_place(&folder.file()).map_err(write_error)?;
     if let Some(copy) = old_file {
+        let path = copy.path().display();
+        tracing::warn!(%path, "The old settings file has a new name, because the game did not use it");
         copy.keep();
     }
     sync_folder(folder.path());
     Ok(())
 }
 
-/// Copies a file that the game cannot use to a new name. It reads the file again, because a
-/// person or a newer version of the game can write it while this game runs.
+/// Copies a file whose values the game does not have to a new name. It reads the file again,
+/// because a person or a newer version of the game can write it while this game runs.
 fn keep_old_file(
     folder: &SettingsFolder,
     job: &SettingsJob,
@@ -44,14 +46,18 @@ fn keep_old_file(
         StoredSettings::Text { text, .. } => text,
         StoredSettings::Unreadable { reason } => return Err(SettingsError::Unreadable { reason }),
     };
-    let Err(fault) = (job.check)(&text) else {
+    let fault_now = (job.check)(&text).err();
+    let Some(fault) = fault_now.as_ref().or(job.start_fault.as_ref()) else {
         return Ok(None);
     };
     let path = folder.file();
-    BadCopy::new(&path, |number| folder.kept_file(&fault, number))
+    BadCopy::new(&path, |number| folder.kept_file(fault, number))
         .map(Some)
         .map_err(|error| {
             tracing::error!(path = %path.display(), %error, "Cannot copy the old settings file");
             SettingsError::KeepOld(error.kind())
         })
 }
+
+#[cfg(test)]
+mod tests;

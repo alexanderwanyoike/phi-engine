@@ -35,6 +35,9 @@ pub(crate) struct Writer {
     /// The slots whose files the store read or wrote. A file of a different slot is not known, so
     /// nothing must replace it.
     known: BTreeSet<SlotId>,
+    /// True after the first save of the settings in this run. The file has the values of the
+    /// game from then on.
+    has_saved_settings: bool,
     in_progress: BTreeSet<FileKey>,
     waiting: BTreeMap<FileKey, FileJob>,
 }
@@ -57,6 +60,7 @@ impl Writer {
             settings,
             thread: None,
             known,
+            has_saved_settings: false,
             in_progress: BTreeSet::new(),
             waiting: BTreeMap::new(),
         }
@@ -156,6 +160,7 @@ impl Writer {
             FileEnd::Save(end) => FileEnd::Save(self.after_save(end)),
             FileEnd::Settings(state) => {
                 self.in_progress.remove(&FileKey::Settings);
+                self.has_saved_settings |= state == WriteState::Saved;
                 let next = self.waiting.remove(&FileKey::Settings);
                 FileEnd::Settings(next.map_or(state, |job| self.send(job)))
             }
@@ -175,9 +180,14 @@ impl Writer {
         end
     }
 
-    fn send(&mut self, job: FileJob) -> WriteState {
+    fn send(&mut self, mut job: FileJob) -> WriteState {
         let key = job.key();
         let is_known = matches!(&job, FileJob::Save(job) if self.knows(&job.id));
+        if let FileJob::Settings(job) = &mut job {
+            if self.has_saved_settings {
+                job.start_fault = None;
+            }
+        }
         let sent = self
             .running_thread()
             .and_then(|thread| thread.jobs.send((job, is_known)).map_err(io::Error::other));

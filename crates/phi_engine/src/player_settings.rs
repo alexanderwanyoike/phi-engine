@@ -35,7 +35,7 @@ pub(crate) struct PlayerSettings {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct FileVersion {
-    version: u32,
+    version: u64,
 }
 
 impl PlayerSettings {
@@ -45,9 +45,10 @@ impl PlayerSettings {
 
     fn parse(text: &[u8]) -> Result<Self, SettingsFault> {
         let damaged = |reason: String| SettingsFault::Damaged { reason };
-        let text = std::str::from_utf8(text).map_err(|error| damaged(error.to_string()))?;
+        let text = std::str::from_utf8(text)
+            .map_err(|_| damaged("the file is not UTF-8 text".to_owned()))?;
         match toml::from_str::<FileVersion>(text) {
-            Ok(file) if file.version > Self::VERSION => Err(SettingsFault::Newer),
+            Ok(file) if file.version > u64::from(Self::VERSION) => Err(SettingsFault::Newer),
             _ => toml::from_str(text).map_err(|error| damaged(error.to_string())),
         }
     }

@@ -1258,8 +1258,8 @@ text_scale = 1.5
 
 - **Names**: `[display]`, `[graphics]` and `[render]` have the names of `phi.toml`. `text_scale` is the size of the interface text, from 1 to 2. `version` and `text_scale` are only for this file, and they do nothing in `phi.toml`. An unknown name in `[display]`, `[graphics]` or `[render]` of `phi.toml` stops the game.
 - **Order at start**: the values of `phi.toml`, then the settings file, then the options of the command line. All of them are in the world before the window opens and before the first step of a script.
-- **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost.
-- **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level.
+- **A save writes each value**, not only the values that differ from `phi.toml`. Thus an update of the game does not change a choice of the player. The save replaces the file, so the comments of a person are lost. If `settings.toml` is a link, the save replaces the link with a normal file.
+- **Not saved**: a display change that still waits for a confirm, and the level of `--render-level`. A save writes the level of the player instead. If a tool selects a different level with `render.level` while the game runs, a save writes that level. If the tool selects the level of `--render-level` again, a save does not write it.
 - **Version**: a file with no `version` is from release 0.13.0 or before. It has the same names, and the next save adds the version. Each release that adds a name to the file adds 1 to the version.
 
 A bad file does not stop the game:
@@ -1269,6 +1269,8 @@ A bad file does not stop the game:
 | Bad TOML, an unknown name or a wrong value | The game uses nothing of the file. The log has the path, the field and the line. | Keeps the file as `settings.bad.toml` |
 | A newer version | The game uses nothing of the file, and logs this. | Keeps the file as `settings.newer.toml` |
 | Phi cannot read it | The game uses the values of `phi.toml`, and logs an error with the path. | Gives an error. The file stays, and no save works until the next start |
+
+A person can correct a bad file while the game runs. The game does not have the new values, so the first save also keeps the corrected file, with the same name as in the table. The log has the path of each kept file.
 
 If a kept file has the name, the next one gets a number, such as `settings.bad-2.toml`. No kept file is replaced. [ARCHITECTURE.md](ARCHITECTURE.md#the-settings-file) describes the write. No script and no tool can start a save yet, and a page does not save settings.
 

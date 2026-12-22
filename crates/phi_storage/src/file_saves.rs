@@ -9,6 +9,7 @@ use crate::settings_folder::SettingsFolder;
 use crate::settings_job::SettingsJob;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
+use crate::stored_settings::StoredSettings;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 use crate::writer::Writer;
@@ -24,6 +25,10 @@ impl FileSaves {
     pub(crate) fn open(game_folder: &Path, settings: SettingsFolder) -> OpenedSaves {
         let folder = SaveFolder::new(game_folder);
         let settings_at_start = settings.read();
+        if matches!(settings_at_start, StoredSettings::Absent) {
+            let path = settings.file();
+            tracing::info!(path = %path.display(), "The player has no settings file");
+        }
         let (slots, folders) = folder.read_slots();
         let writer = Writer::new(folder.clone(), settings, slots.keys().cloned().collect());
         OpenedSaves {
@@ -69,5 +74,25 @@ impl BackEnd for FileSaves {
 
     fn stop_slot(&mut self, id: &SlotId) -> (Vec<FileEnd>, Option<WriteJob>) {
         self.writer.stop_slot(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FileSaves;
+    use crate::logged::logged;
+    use crate::settings_folder::SettingsFolder;
+
+    #[test]
+    fn the_log_has_the_path_of_the_settings_file_that_is_not_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let settings = SettingsFolder::new(folder.path().to_owned());
+        let file = settings.file().display().to_string();
+
+        let log = logged(|| {
+            FileSaves::open(folder.path(), settings);
+        });
+
+        assert!(log.contains(&file), "{log}");
     }
 }

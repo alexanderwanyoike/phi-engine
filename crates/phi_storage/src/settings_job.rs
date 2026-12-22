@@ -13,4 +13,7 @@ pub type SettingsCheck = fn(&[u8]) -> Result<(), SettingsFault>;
 pub(crate) struct SettingsJob {
     pub(crate) text: String,
     pub(crate) check: SettingsCheck,
+    /// Why the game did not use the file at its start. A person can correct that file while the
+    /// game runs, and the game does not know the new values.
+    pub(crate) start_fault: Option<SettingsFault>,
 }
