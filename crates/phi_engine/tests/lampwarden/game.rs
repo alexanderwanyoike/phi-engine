@@ -194,6 +194,7 @@ impl Game {
         self.control(label, |props| matches!(props, ElementProps::Slider(_)))
     }
 
+    /// The value of the slider, from its min to its max.
     pub fn slider_value(&self, slider: ElementId) -> f32 {
         let tree = self.app.world.get_resource::<UiTree>().unwrap();
         match &tree.get(slider).unwrap().props {

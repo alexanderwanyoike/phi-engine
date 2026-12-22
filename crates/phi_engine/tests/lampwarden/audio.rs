@@ -18,7 +18,7 @@ const MUSIC: &str = "assets/music/cool-adventure.ogg";
 const PAUSED_MUSIC: f32 = 0.3;
 /// The time of the fades of the pause menu.
 const PAUSE_FADE: f32 = 0.4;
-/// The fade-in of the music is 2 s.
+/// The fade-in of the music is 2 s, with a margin of 0.1 s so that the fade is complete.
 const FADE_IN: f32 = 2.1;
 
 /// The path, the bus and the loop flag of each sound in the mixer, with its ID.
@@ -152,7 +152,7 @@ fn bus(game: &Game, name: &str) -> f32 {
     mixer.bus_volume(&BusName::new(name).unwrap()).unwrap()
 }
 
-/// Sets the music bus as the player settings of a player do.
+/// Sets the music bus as the settings sliders do.
 fn set_music_bus(game: &mut Game, volume: f32) {
     let command = AudioCommand::SetBus(SetBusArgs {
         bus: BusName::new("music").unwrap(),
