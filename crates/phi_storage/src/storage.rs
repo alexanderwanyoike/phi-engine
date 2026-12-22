@@ -40,7 +40,7 @@ impl Storage {
     /// Replaces the data of a slot. An error changes nothing.
     pub fn write(&mut self, id: SlotId, data: SaveData) -> Result<(), StorageError> {
         self.check_name_case(&id)?;
-        self.check_stored_copy(&id, &data)?;
+        self.check_version(&id, &data)?;
         let size = data.data.get().len();
         if size > SaveData::MAX_BYTES {
             return Err(StorageError::TooLarge { id, size });
@@ -89,24 +89,26 @@ impl Storage {
         }
     }
 
-    /// A save must not replace data that this game cannot use.
-    fn check_stored_copy(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
+    /// A save must not replace data that nobody can use now.
+    fn check_version(&self, id: &SlotId, data: &SaveData) -> Result<(), StorageError> {
         let id = id.clone();
-        match self.slots.get(&id).map(|slot| &slot.main) {
-            Some(StoredCopy::Good(stored)) if data.version < stored.version => {
+        if let Some(StoredCopy::Damaged) = self.slots.get(&id).map(|slot| &slot.main) {
+            return Err(StorageError::Damaged(id));
+        }
+        match self.slots.get(&id).map(SaveSlot::load) {
+            Some(LoadedSave::Good(stored)) if data.version < stored.version => {
                 Err(StorageError::OlderVersion {
                     id,
                     version: data.version,
                     stored: stored.version,
                 })
             }
-            None | Some(StoredCopy::Good(_) | StoredCopy::Absent) => Ok(()),
-            Some(StoredCopy::Damaged) => Err(StorageError::Damaged(id)),
-            Some(StoredCopy::NewerEnvelope) => Err(StorageError::NewerEnvelope(id)),
-            Some(StoredCopy::Unreadable { reason }) => Err(StorageError::Unreadable {
+            Some(LoadedSave::Newer) => Err(StorageError::NewerEnvelope(id)),
+            Some(LoadedSave::Failed { reason }) => Err(StorageError::Unreadable {
                 id,
-                reason: reason.clone(),
+                reason: reason.to_owned(),
             }),
+            None | Some(LoadedSave::Good(_) | LoadedSave::New | LoadedSave::Recovered) => Ok(()),
         }
     }
 }
