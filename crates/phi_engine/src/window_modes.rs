@@ -290,6 +290,8 @@ impl<W: DisplayWindow> WindowModes<W> {
                 }
             },
         };
+        // winit can panic here, and `drop` must not ask it again then.
+        self.exclusive = false;
         self.window.show(shown, target_id.as_deref());
         self.leave(clock());
         if wanted.window_mode == WindowMode::Windowed {

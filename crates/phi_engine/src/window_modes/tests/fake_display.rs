@@ -51,6 +51,8 @@ pub(super) struct System {
     pub(super) now: Instant,
     /// The time that the system needs to show a window.
     pub(super) show_time: Duration,
+    /// The next change of the window panics, as winit does when the system refuses it.
+    pub(super) panics_once: bool,
 }
 
 impl FakeDisplay {
@@ -72,6 +74,7 @@ impl FakeDisplay {
             leaves_fullscreen_to: None,
             now: Instant::now(),
             show_time: Duration::ZERO,
+            panics_once: false,
         })))
     }
 
@@ -168,6 +171,7 @@ impl DisplayWindow for FakeDisplay {
         }
         let was_exclusive = matches!(system.shown.last(), Some(ShownWindow::Exclusive(_)));
         system.shown.push(window);
+        assert!(!std::mem::take(&mut system.panics_once), "refused");
         let show_time = system.show_time;
         system.now += show_time;
         let monitor = system.window_monitor;
