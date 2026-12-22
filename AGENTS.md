@@ -47,7 +47,7 @@ phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render
 phi_render_cpu   phi_core, phi_asset, phi_scene, phi_ui, phi_render (no GPU backend)
 phi_script       phi_core, phi_asset, phi_scene, phi_input, phi_audio, phi_physics, phi_storage, phi_ui
 phi_rpc          phi_core, phi_asset, phi_json, phi_scene, phi_animation, phi_audio, phi_input,
-                 phi_ui, phi_render, phi_render_wgpu, phi_render_cpu
+                 phi_ui, phi_render, phi_render_wgpu, phi_render_cpu, phi_storage
 phi_mcp          phi_core, phi_json, phi_rpc
 phi_engine       the crates above: project loader, window host, runner and browser start.
                  phi_net, phi_rpc and phi_mcp only with live_tools (default).

@@ -23,7 +23,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics`, `phi_storage` |
-| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
+| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu`, `phi_storage` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
@@ -383,12 +383,15 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 * `Memory` is the default. It writes no file, and the data goes away with the store.
 * `Folders` uses the folder of the user that the caller gives. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
+* `GameFolder` uses one folder for one game, with the saves in `saves`. It is for `phi run --saves <dir>`. A web build does not have it.
 * `NoUserFolder` is for a user with no home folder. The data is in memory, and each save gives the state `Failed` with this reason.
 * `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
 
-`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only two callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the data folder of the user, and `phi_web` opens `Browser`. So `phi run --screenshot`, `phi run --mcp` and a test cannot change the saves of a player.
+`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only three callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the data folder of the user, `phi_web` opens `Browser`, and `phi run --saves <dir>` opens `GameFolder` in each mode. So `phi run --screenshot`, `phi run --mcp` and a test cannot change the saves of a player. At their end, these two runs also wait for all writes.
 
 `Storage::revision` goes up with each change of a slot, and `changed_since` gives the slots that changed after a revision. The script session keeps the revision of the last step that did not fail and sends only later changes. Thus a step that fails gets the same changes again. `Storage::unseen` gives the saves that the store could not look for, so a script does not see a new player there.
+
+The save tools of `phi_rpc` use the same store and thus the same checks as `SaveFile`. `Storage::state` gives the state of a slot, such as `loaded` or `failed`, to the scripts and to the tools.
 
 Each target has a type of its own (`memory_saves.rs`, `file_saves.rs` and `browser_saves.rs`) behind the trait `BackEnd`. `Storage` has the rules that are the same for all of them.
 
