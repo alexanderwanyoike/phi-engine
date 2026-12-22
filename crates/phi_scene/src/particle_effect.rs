@@ -8,7 +8,6 @@ mod emitter_patch;
 mod field_checks;
 mod key_sampler;
 mod life_value;
-pub(crate) mod nearest_name;
 mod particle_blend;
 mod particle_burst;
 mod particle_curve;

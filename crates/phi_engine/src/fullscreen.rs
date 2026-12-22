@@ -20,14 +20,17 @@ pub(crate) fn fullscreen(window: &Window, mode: WindowMode) -> Option<Fullscreen
     }
 }
 
-/// The video mode for exclusive fullscreen on the display of the window. winit ignores
-/// exclusive fullscreen on Wayland, so a Wayland window gets no video mode.
-fn exclusive_video_mode(window: &Window) -> Option<VideoModeHandle> {
-    let on_wayland = matches!(
+/// winit ignores exclusive fullscreen on Wayland.
+pub(crate) fn has_exclusive_fullscreen(window: &Window) -> bool {
+    !matches!(
         window.window_handle().map(|handle| handle.as_raw()),
         Ok(RawWindowHandle::Wayland(_))
-    );
-    if on_wayland {
+    )
+}
+
+/// The video mode for exclusive fullscreen on the display of the window.
+fn exclusive_video_mode(window: &Window) -> Option<VideoModeHandle> {
+    if !has_exclusive_fullscreen(window) {
         return None;
     }
     let monitor = window.current_monitor()?;
