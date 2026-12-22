@@ -1,0 +1,61 @@
+import type { SaveFile } from '../save/SaveFile';
+import type { SaveState } from '../save/SaveState';
+import type { SaveDefinition } from './SaveDefinition';
+import type { SaveSlotWire } from './SavesWire';
+import type { RuntimeSaves } from './RuntimeSaves';
+
+/** One slot. It keeps no data, so each object of the slot gives the same data. */
+export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
+  constructor(
+    private readonly saves: RuntimeSaves,
+    private readonly definition: SaveDefinition,
+    readonly slotName: string,
+  ) {}
+
+  get name(): string {
+    return this.definition.name;
+  }
+
+  get slots(): readonly string[] {
+    return this.saves.slotNames(this.name);
+  }
+
+  get state(): SaveState {
+    const slot = this.find();
+    if (!slot) return { state: 'new' };
+    return this.isNewer(slot) ? { state: 'newer' } : slot.state;
+  }
+
+  load(): T {
+    const slot = this.find();
+    const text = slot?.save && !this.isNewer(slot) ? slot.save.data : this.definition.defaults;
+    return JSON.parse(text) as T;
+  }
+
+  save(value: T): void {
+    const { name, slotName } = this;
+    const { version } = this.definition;
+    const data = JSON.stringify(value);
+    this.saves.commands.writeSave({ file: name, slot: slotName, version, data });
+    const save = { version, data };
+    this.saves.slots.save({ file: name, slot: slotName, state: { state: 'saving' }, save });
+  }
+
+  delete(): void {
+    this.saves.commands.deleteSave(this.name, this.slotName);
+    this.saves.slots.delete(this.name, this.slotName);
+  }
+
+  slot(name: string): SaveFile<T> {
+    return new RuntimeSaveFile(this.saves, this.definition, name);
+  }
+
+  private find(): SaveSlotWire | null {
+    return this.saves.slots.find(this.name, this.slotName);
+  }
+
+  /** A newer version of the game wrote the data, so this version does not know its form. */
+  private isNewer(slot: SaveSlotWire): boolean {
+    return slot.save !== undefined && slot.save.version > this.definition.version;
+  }
+}

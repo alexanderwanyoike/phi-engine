@@ -3056,6 +3056,7 @@ dependencies = [
  "phi_input",
  "phi_physics",
  "phi_scene",
+ "phi_storage",
  "phi_ui",
  "rquickjs",
  "semver",

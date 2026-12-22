@@ -10,6 +10,7 @@ use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::WirePrefabs;
 use crate::wire_render_data::WireRenderData;
+use crate::wire_saves::WireSaves;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_viewport::WireViewport;
 use phi_core::{Entity, EntityHashMap, Name, PauseReason, Tag, Transform2D, Transform3D, World};
@@ -76,6 +77,10 @@ pub struct StepPayload<'a> {
     /// step.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) audio: Option<&'a WireAudio>,
+    /// The save slots that changed since the last step that the scripts accepted. The first step
+    /// has all slots.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) saves: Option<WireSaves<'a>>,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub image_sizes: Cow<'a, BTreeMap<String, [u32; 2]>>,

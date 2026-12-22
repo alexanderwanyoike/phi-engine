@@ -8,6 +8,7 @@ use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
     SceneDocument,
 };
+use phi_storage::Storage;
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::animation_catalog::AnimationCatalog;
@@ -22,6 +23,7 @@ use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
 use crate::script_copies::ScriptCopies;
 use crate::script_phase::ScriptPhase;
+use crate::script_saves::ScriptSaves;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
@@ -45,6 +47,7 @@ pub struct ScriptSession {
     transforms: TransformSync,
     copies: ScriptCopies,
     sounds: ScriptSounds,
+    saves: ScriptSaves,
     sound_paths_revision: Option<u64>,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
@@ -82,6 +85,7 @@ impl ScriptSession {
             transforms: TransformSync::default(),
             copies: ScriptCopies::default(),
             sounds: ScriptSounds::default(),
+            saves: ScriptSaves::default(),
             sound_paths_revision: None,
             next_world_js_id: 1,
             last_accepted_id: 0,
@@ -197,6 +201,7 @@ impl ScriptSession {
         }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
         let audio = self.sounds.refresh(world, self.last_step_failed);
+        let saves_revision = world.get_resource::<Storage>().map(Storage::revision);
         let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world
             .get_resource::<UiViewport>()
@@ -322,6 +327,7 @@ impl ScriptSession {
                     .filter(|_| sound_paths_revision.is_some())
                     .map(SoundPaths::paths),
                 audio: audio.as_ref(),
+                saves: self.saves.changes(world),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
@@ -389,6 +395,7 @@ impl ScriptSession {
         );
         self.accepted_particles = particles_snapshot.current;
         self.sounds.accept(audio);
+        self.saves.accept(saves_revision);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;

@@ -29,6 +29,7 @@ import { runtimeScene } from './RuntimeScene';
 import { runtimeEnvironment } from '../render/Environment';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
+import { runtimeSaves } from './RuntimeSaves';
 import { runtimeSettings } from './RuntimeSettings';
 import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
@@ -83,6 +84,7 @@ export class PhiRuntime {
     runtimeEnvironment.attach(this.output);
     runtimeScene.attach(this.output);
     runtimeSettings.attach(this.output);
+    runtimeSaves.attach(this.output);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -343,6 +345,7 @@ export class PhiRuntime {
     assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
     if (payload.audio) runtimeAudio.sync(payload.audio);
+    runtimeSaves.sync(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
     this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
