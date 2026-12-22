@@ -601,6 +601,21 @@ mod tests {
     }
 
     #[test]
+    fn the_mixer_gives_the_name_volume_and_mute_of_each_bus_in_name_order() {
+        let mut mixer = AudioMixer::new(&settings());
+        let music = music().unwrap();
+        let effects = BusName::new("effects").unwrap();
+        mixer.set_bus_muted(&music, true);
+        assert_eq!(
+            mixer.buses().collect::<Vec<_>>(),
+            [
+                (&effects, 1.0, false),
+                (&music, mixer.bus_volume(&music).unwrap(), true)
+            ]
+        );
+    }
+
+    #[test]
     fn a_stop_with_no_fade_ends_the_sound_at_once() {
         let mut mixer = AudioMixer::new(&AudioSettings::default());
         let id = SoundId::new(1);
