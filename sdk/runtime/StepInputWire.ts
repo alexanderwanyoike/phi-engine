@@ -1,3 +1,5 @@
+import type { AudioWire } from './AudioWire';
+import type { SavesWire } from './SavesWire';
 import type { MainViewsWire } from './MainViewsWire';
 import type {
   AnimationModelWire,
@@ -10,6 +12,7 @@ import { type WirePhysicsData } from './PhysicsWire';
 import { type WireInterpolatedPose3D } from './InterpolationHistory';
 import type { AssetStateWire } from './AssetStateWire';
 import type { InputSnapshotWire } from './InputSnapshotWire';
+import type { SettingsSaveState } from '../settings/SettingsSaveState';
 import type { PauseReason } from '../game/PauseReason';
 import type { ViewportWire } from './ViewportWire';
 import type { UiEventWire } from './UiEventWire';
@@ -63,6 +66,10 @@ export interface StepInputWire {
   collision_layers: readonly string[];
   views: MainViewsWire;
   sound_paths?: string[];
+  audio?: AudioWire;
+  saves?: SavesWire;
+  /** The state of the last save of the settings. */
+  settings_save: SettingsSaveState;
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   image_sizes: ImageSizesWire;

@@ -1,7 +1,11 @@
 use serde_json::{json, Value};
 
 use crate::animation_tool_schemas::animation_tool_definitions;
+use crate::audio_tool_schemas::audio_tool_definitions;
+use crate::display_tool_schemas::display_tool_definitions;
 use crate::particle_tool_schemas::particle_tool_definitions;
+use crate::save_tool_schemas::save_tool_definitions;
+use crate::settings_tool_schemas::settings_tool_definitions;
 
 pub(crate) fn raw_tool_definitions() -> Value {
     let mut tools = json!([
@@ -241,20 +245,6 @@ pub(crate) fn raw_tool_definitions() -> Value {
             }
         },
         {
-            "name": "render_set_display",
-            "rpcMethod": "render.set_display",
-            "description": "Change the display settings of the game window while the game runs: vsync, the frame limit and the window mode. A missing value keeps its setting. The result gives all the display settings. A game of phi run --mcp has no window, so the settings have no effect there.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "vsync": { "type": "boolean", "description": "True waits for each refresh of the display." },
-                    "frame_limit": { "type": "integer", "minimum": 0, "description": "The largest number of frames in each second, 20 or more. 0 removes the limit." },
-                    "window_mode": { "type": "string", "enum": ["windowed", "borderless", "fullscreen"], "description": "A window, a window with no frame that covers the display, or the display for the game only." }
-                },
-                "additionalProperties": false
-            }
-        },
-        {
             "name": "render_graphics",
             "rpcMethod": "render.graphics",
             "description": "Read the requested graphics settings and the effective MSAA and FXAA settings of the game.",
@@ -376,7 +366,11 @@ pub(crate) fn raw_tool_definitions() -> Value {
         after_tree..after_tree,
         animation_tool_definitions()
             .into_iter()
-            .chain(particle_tool_definitions()),
+            .chain(particle_tool_definitions())
+            .chain(audio_tool_definitions())
+            .chain(save_tool_definitions())
+            .chain(settings_tool_definitions())
+            .chain(display_tool_definitions()),
     );
     tools
 }

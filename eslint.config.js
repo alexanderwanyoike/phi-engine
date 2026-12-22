@@ -34,23 +34,13 @@ export default [
       'crates/phi_cli/*',
       '!crates/phi_cli/web/',
       'target/',
-      'tests/web/page/build/',
-      'tests/web/page/jump-buffer/',
-      'tests/web/page/mouse-look/',
-      'tests/web/page/template-2d/',
-      'tests/web/page/meshy-build/',
-      'tests/web/page/animation-build/',
-      'tests/web/page/portal-build/',
-      'tests/web/page/shader-build/',
+      'tests/web/page/*/',
       'tests/web/fixtures/animation/phi-names.d.ts',
       'tests/web/fixtures/portal/phi-names.d.ts',
       'tests/web/fixtures/shaders/phi-names.d.ts',
-      'tests/web/page/layers-build/',
       'tests/web/fixtures/layers/phi-names.d.ts',
-      'tests/web/page/markers-build/',
       'tests/web/fixtures/markers/phi-names.d.ts',
       'tests/web/fixtures/meshy/phi-names.d.ts',
-      'tests/web/page/hooks/',
     ],
   },
   plugins.stylistic,
@@ -95,7 +85,10 @@ export default [
       // The Rust host reads these global names of the runtime.
       'no-underscore-dangle': [
         underscoreLevel,
-        { ...underscoreOptions, allow: ['__phiProtocolVersion', '__phiStep', '__phiPhysics'] },
+        {
+          ...underscoreOptions,
+          allow: ['__phiProtocolVersion', '__phiStep', '__phiTakeSaves', '__phiPhysics'],
+        },
       ],
       // Named exports keep one name for each class in each import. The scenes and
       // registerComponents() find a component by that class name.

@@ -10,23 +10,25 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 
 | Crate | Engine crates that it uses |
 | :--- | :--- |
-| `phi_core`, `phi_json` | None |
+| `phi_core`, `phi_json`, `phi_names` | None |
+| `phi_storage` | `phi_core`, `phi_json` |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
-| `phi_audio` | `phi_core`, `phi_asset` |
-| `phi_scene` | `phi_core`, `phi_asset`, `phi_json` |
+| `phi_audio` | `phi_core`, `phi_asset`, `phi_names` |
+| `phi_scene` | `phi_core`, `phi_asset`, `phi_json`, `phi_names` |
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
-| `phi_ui` | `phi_core`, `phi_input`, `phi_scene` |
+| `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
-| `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
-| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
+| `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics`, `phi_storage` |
+| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_audio`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu`, `phi_storage` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
+| `phi_test_log` | None. Only the tests of the other crates use it |
 
 The frame interface, extraction, primitive geometry, per-mesh light selection and the glyph outline masks live in `phi_render`, which has no GPU dependency. `phi_render` strokes the glyph curves with `swash` (MIT or Apache 2.0), the version that cosmic-text uses ([ADR 0006](adr/0006-one-cosmic-text-version.md)). The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. Cargo composes the built-in material from shared WESL templates and a default hook module. The forward template has the surface and light hooks. The depth template has the shadow and AO variants. The renderer loads the composed WGSL. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The Basic web engine links `phi_render_cpu` instead of `phi_render_wgpu`. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
 
@@ -178,7 +180,7 @@ The `ParticleDraws` resource holds a `ParticleDraw` for each emitter with live p
 
 ## Scene Commands (`phi_scene`)
 
-The RPC crate owns the schemas that validate the native methods and describe the MCP tools. The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. A rejected command in the scene command queue sends a `SceneError` event. The `animation.play` method applies `SceneCommand::PlayAnimation` and returns the `AnimatorState`. With an explicit clip time, it calls `phi_animation::write_pose_for` and propagates transforms before it returns, with no simulation step. `animation.set_layer` and `animation.stop` apply `SetAnimationLayer` and `StopAnimation`. A stop with no crossfade also writes the pose at once. `animation.set_markers` applies `SetAnimationMarkers`, which makes the checks of a scene load and replaces the markers of one clip. `animation.markers` gives the markers with the file and the JSON path of their placement. A scene placement reads its file from `SceneSourcePath`. `animation.state` also gives `passed_markers` from `MarkerEvents`. An external clip file uses the same asset wait as a scene load and also waits for a reload. After a failed reload the last good data stays usable. The entity listing and tree give the animator state of each model root. The `particles.set`, `particles.clear`, `particles.set_emitter` and `particles.burst` methods apply `SetParticles`, `ClearParticles`, `SetParticleEmitter` and `BurstParticles`. `particles.set` with an effect file waits for the file as a scene load does. A command checks an emitter name and its new values only when the effect is loaded. `phi_particles` keeps the effect, the seed and the emitter values of each live effect. New emitter values change the live emitters and keep their particles. A new effect or a new seed starts the effect again. `phi_particles` also keeps the asset version of the effect file. On the desktop, `ProjectWatch` reloads a saved `.vfx`. A new version with the same emitter names changes the live emitters in the same way, and a new version with other emitter names or another order starts the effect again. The effect links its images, so a saved image reloads only the image, and the draw takes the new version. The entity listing and tree also give the `particles` field.
+The RPC crate owns the schemas that validate the native methods and describe the MCP tools. The RPC server (`phi_rpc`) changes the scene through **`phi_scene::SceneCommand`**, so `phi rpc`, MCP (`phi_mcp`) and agents have the same operations. A later visual editor must use the same commands. The `audio.*` methods change the mixer through `phi_audio::apply_audio_command`, as scripts do (see the audio section below). A rejected command in the scene command queue sends a `SceneError` event. The `animation.play` method applies `SceneCommand::PlayAnimation` and returns the `AnimatorState`. With an explicit clip time, it calls `phi_animation::write_pose_for` and propagates transforms before it returns, with no simulation step. `animation.set_layer` and `animation.stop` apply `SetAnimationLayer` and `StopAnimation`. A stop with no crossfade also writes the pose at once. `animation.set_markers` applies `SetAnimationMarkers`, which makes the checks of a scene load and replaces the markers of one clip. `animation.markers` gives the markers with the file and the JSON path of their placement. A scene placement reads its file from `SceneSourcePath`. `animation.state` also gives `passed_markers` from `MarkerEvents`. An external clip file uses the same asset wait as a scene load and also waits for a reload. After a failed reload the last good data stays usable. The entity listing and tree give the animator state of each model root. The `particles.set`, `particles.clear`, `particles.set_emitter` and `particles.burst` methods apply `SetParticles`, `ClearParticles`, `SetParticleEmitter` and `BurstParticles`. `particles.set` with an effect file waits for the file as a scene load does. A command checks an emitter name and its new values only when the effect is loaded. `phi_particles` keeps the effect, the seed and the emitter values of each live effect. New emitter values change the live emitters and keep their particles. A new effect or a new seed starts the effect again. `phi_particles` also keeps the asset version of the effect file. On the desktop, `ProjectWatch` reloads a saved `.vfx`. A new version with the same emitter names changes the live emitters in the same way, and a new version with other emitter names or another order starts the effect again. The effect links its images, so a saved image reloads only the image, and the draw takes the new version. The entity listing and tree also give the `particles` field.
 
 The scene loader does not use `SceneCommand` for each change, and the scripts spawn and remove their entities directly:
 
@@ -196,10 +198,14 @@ The scene loader does not use `SceneCommand` for each change, and the scripts sp
 * Script protocol 38 gives `clear` in place of `clear_color` in the main 2D camera data and in the 2D texture camera data. The value is `"sky"` or `{"color": ...}`, as for 3D cameras. Protocol 38 also adds `unlit` to the mesh data of spawn commands, sync commands and entity data.
 * Script protocol 39 adds the `markers` phase. A `FixedLast` system of `ScriptPlugin` runs it when `MarkerEvents` has events. `marker_events` in the step data gives the events of the step, and the animator data gives the sorted marker names of each animator when they change.
 * Script protocol 40 adds `font` to the interface data of texts and choices, a path of `[ui] fonts` or `null` for the engine font. The `size` of a text is a token or a letter height from 18 to 160. Layers have `bloom`, and texts have `emissive` and `outline` (`{ width, color }` or `null`).
+* Script protocol 41 adds audio buses, the master volume and fades. `play_sound` has `bus` (a name of `[audio.buses]` or `null`) and `fade_in_seconds`, and `stop_sound` has `fade_seconds`. The scripts also send `set_sound_volume`, `set_audio_volume`, `set_bus` and `stop_bus`, and these go through `phi_audio::apply_audio_command`. The first step, each step after a change or after an audio command, and the step after a failed step have `audio` with the master volume, the buses and the sounds of the scripts. Each sound has `volume`, `playing` and `stopping` (true during a stop fade). A sound that ended is in the list one time with `playing: false`.
+* Script protocol 42 adds the saves. `saves` in the step data has the names of the saves in `files` (also a save with no slot), all slots of the game in `slots`, the slots that changed in `changed`, and `unseen`, the saves that the store could not look for. The first step and each step after a change of the store have it, until a step succeeds. A changed slot has its state and, if the game can use its data, the version and the data as JSON text. The scripts send `write_save` and `delete_save`, and these go to the `Storage` resource (see [Files of the Player](#files-of-the-player-phi_storage)). After a step that failed, Rust calls `__phiTakeSaves()`, which gives these two commands of that step.
+* Script protocol 43 adds the upgrades of saves. A slot in the first `saves` of a script session can have `backup`, with the state and the data that the slot gives without its main copy. The SDK runs the upgrade steps of the game. If a step fails, the SDK uses the backup and sends `mark_save_damaged` with the file, the slot and the reason. Rust logs the reason and calls `Storage::mark_damaged`. `__phiTakeSaves()` also gives this command.
+* Script protocol 44 adds the save and the reset of the settings. `settings_save` in each step has the state of the last save (`none`, `saving`, `saved` or `failed` with a reason). The scripts send `save_settings` and `reset_settings`, and these call `SettingsActions`. `__phiTakeSaves()` also gives these two commands and `set_text_scale`, because a save writes the values that Rust has.
 * The interface commands of the scripts change `UiTree` (see "Game Interface" below).
 * `Scene.change()` loads a scene from `SceneLibrary` at the start of the next frame (see "Projects in Memory" below).
 
-`render.set_display` of RPC changes the `DisplaySettings` resource of `phi_render` and uses no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.graphics` reads the game's `GraphicsSettings` resource. `render.set_graphics` changes the same resource, and the extract step copies it into `FrameDesc`. These settings are not scene data. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. The graphics query uses its adapter capabilities to report the effective sample count and FXAA setting. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
+`render.set_display`, `render.confirm_display` and `render.revert_display` of RPC change the `DisplayControl` resource of `phi_render` and use no `SceneCommand`. The display settings belong to the window of the player, not to the scene, and `phi_scene` cannot use the types of `phi_render`. `render.graphics` reads the game's `GraphicsSettings` resource. `render.set_graphics` changes the same resource, and the extract step copies it into `FrameDesc`. These settings are not scene data. `render.level` reads `RenderInfo` and can change `RenderSettings`. The window host makes the GPU device for the new level and puts its active information in the world. The host also writes the `FrameStats` resource after it submits a frame for presentation. The graphics query uses its adapter capabilities to report the effective sample count and FXAA setting. `render.stats` reads it, and the extract step gives the renderer a separate debug layer in `FrameDesc` when the player enables the stats overlay.
 
 ## Physics Data (`phi_scene`)
 
@@ -333,11 +339,11 @@ The desktop and the browser must give the same bits for each transform, so the w
 
 `GamepadBackend` in `phi_input` is the resource that reads the gamepads with `gilrs` in `PreUpdate`. Tests remove it to give their own gamepad state.
 
-The audio loader decodes a WAV (hound) into kira frames before it makes a typed handle ready. An Ogg Vorbis file ends at the granule position of its last page. The file must end with a complete page whose granule position is 0 or more. Else the file is a load error on the desktop and in the browser. A file whose audio ends before that length is also a load error, except for a long file on the desktop, which stops at play. On the desktop, an Ogg of 10 s or less plays from decoded frames, as a WAV does. kira starts one decode thread for each streamed sound, and a stream is silent until that thread has frames, so short effects do not stream. A longer Ogg keeps its file bytes, and the loader reads only the headers and the last page. As in Godot and Unity, the long file streams from its bytes. kira decodes it with lewton on its own thread, so a long music loop does not keep its frames in memory. A decode error in the middle of a streamed file stops the sound, and Phi logs a warning with the path. A seek starts again at the first frame, because Phi seeks only to the start of a file. kira cannot stream in the browser, so the browser loader decodes the whole Ogg on the main thread. The frames use about 21 MB of memory for each minute at 44.1 kHz. The decode also stops the frame for a time at load. In CI (Chrome on ubuntu-latest), a 108 s loop took 569 ms to decode, or 315 ms for each minute of music. The wasm memory grew by 83.9 MB during the load and the decode, or 46.4 MB for each minute of music. That number is the growth of the wasm buffer `byteLength`, and it includes the copy of the frames from a `Vec` into an `Arc`. So a three-minute track costs about 1 s of decode and about 140 MB of wasm memory in the browser. Browser games should use music of less than about 2 minutes, or accept this load. Put a long Ogg in `Assets.preload()`, so that this time is in the loading screen. A mono file gives the same sample on the left and the right, and a file with more channels plays its front left and front right channels. Each file playback is one kira sound on desktop and in the browser. A loop repeats the whole file. A stop fades the sound out over 10 ms. The main kira track has room for 1024 sounds at the same time (kira gives 128 by default). Past that, a play logs one warning and the sound does not play. See [ADR 0023](adr/0023-a-frame-clock-mixer-drives-kira.md). The PostUpdate system applies play and stop events. Each playback has a new ID. A stop for an ID in the same frame as a play cancels that playback. Headless runs keep the sounds in the mixer and count the plays without an audio device. The last sound in the stats is a file path. A sound request that arrives before its data is ready waits without pausing the game. Phi logs one warning per late path. A stop request also removes a waiting sound. Script-local playback IDs map to engine sound IDs. A project gives the scripts its sound inventory with the first step. It sends the `sound_paths` field again only after the inventory changes. The names watch updates the inventory on the desktop. The browser uses the asset paths from the packaged game. A script reload stops the sounds of the old session. Scene changes do not stop them.
+The audio loader decodes a WAV (hound) into kira frames before it makes a typed handle ready. An Ogg Vorbis file ends at the granule position of its last page. The file must end with a complete page whose granule position is 0 or more. Else the file is a load error on the desktop and in the browser. A file whose audio ends before that length is also a load error, except for a long file on the desktop, which stops at play. On the desktop, an Ogg of 10 s or less plays from decoded frames, as a WAV does. kira starts one decode thread for each streamed sound, and a stream is silent until that thread has frames, so short effects do not stream. A longer Ogg keeps its file bytes, and the loader reads only the headers and the last page. As in Godot and Unity, the long file streams from its bytes. kira decodes it with lewton on its own thread, so a long music loop does not keep its frames in memory. A decode error in the middle of a streamed file stops the sound, and Phi logs a warning with the path. A seek starts again at the first frame, because Phi seeks only to the start of a file. kira cannot stream in the browser, so the browser loader decodes the whole Ogg on the main thread. The frames use about 21 MB of memory for each minute at 44.1 kHz. The decode also stops the frame for a time at load. In CI (Chrome on ubuntu-latest), a 108 s loop took 569 ms to decode, or 315 ms for each minute of music. The wasm memory grew by 83.9 MB during the load and the decode, or 46.4 MB for each minute of music. That number is the growth of the wasm buffer `byteLength`, and it includes the copy of the frames from a `Vec` into an `Arc`. So a three-minute track costs about 1 s of decode and about 140 MB of wasm memory in the browser. Browser games should use music of less than about 2 minutes, or accept this load. Put a long Ogg in `Assets.preload()`, so that this time is in the loading screen. A mono file gives the same sample on the left and the right, and a file with more channels plays its front left and front right channels. Each file playback is one kira sound on desktop and in the browser. A loop repeats the whole file. A stop fades the sound out over 10 ms. The master track and each bus track have room for 1024 sounds at the same time (kira gives 128 by default). Past that, a play logs one warning for each path, and the sound is silent. The mixer keeps the sound, so the state of the game does not depend on the device. See [ADR 0023](adr/0023-a-frame-clock-mixer-drives-kira.md). Each playback has a new ID from `SoundIds`. Headless runs keep the sounds in the mixer and count the plays without an audio device. The last sound in the stats is a file path. A sound request that arrives before its data is ready waits without pausing the game. Phi logs one warning for each path of a late one-shot, because a late effect, such as a hit, is a fault that the author must see. A loop that waits gives no warning, because it loses nothing when it starts late. A stop request also removes a waiting sound. Script-local playback IDs map to engine sound IDs. A project gives the scripts its sound inventory with the first step. It sends the `sound_paths` field again only after the inventory changes. The names watch updates the inventory on the desktop. The browser uses the asset paths from the packaged game. A script reload stops the sounds of the old session. Scene changes do not stop them.
 
-The browser opens the kira manager, which starts the cpal stream, during the first real key or mouse press in the game canvas. This gives WebAudio the user gesture it needs. Before that, the audio system drops one-shot requests and keeps loop requests until the device starts. A stop can cancel a waiting loop.
+The browser opens the kira manager, which starts the cpal stream, during the first real key or mouse press in the game canvas. This gives WebAudio the user gesture it needs. Before that, the audio system drops one-shot requests and keeps loop requests until the device starts. A stop can cancel a waiting loop. The output makes the master and bus tracks at their current volumes when the device starts, so a loop that waited starts at the volume of the mixer, also after a fade before the press.
 
-The `AudioMixer` resource is the one truth for the master volume, the buses and the sounds. `AudioPlugin` makes it from the `AudioSettings` resource, which the project gives from `[audio.buses]` of `phi.toml`. The output volume of a sound is its level times the level of its bus (0 when the bus is muted) times the master volume. A sound waits for its file and for the output, then plays, and a stop with a fade ends it at the end of the fade. A one-shot ends at the duration of its file on the frame clock, also with no device, and `is_sound_active` reads the mixer. `update_mixer` runs in `PostUpdate` on `Time.delta`, the frame time, so fades also run while the game is paused. A fade from `a` to `b` over `T` seconds follows the equal power curve `sqrt(a² (1 - s) + b² s)` with `s = sin²(π t / 2)` and `t = elapsed / T`. A fade out from a volume and a fade in to the same volume over the same time keep the sum of their powers constant, so a crossfade has no dip. The curve is the Firewheel `EqualPower3dB` curve in its power form. Unreal `EAudioFaderCurve`, the Unity Audio Mixer and Bevy `GlobalVolume` were sources for the design, and Phi copies no code from them. A set of a volume ends its fade, and a new fade starts from the current value. Until the audio commands come, the play and stop events change the mixer, and the kira output does not follow the mixer volumes yet.
+The `AudioMixer` resource is the one truth for the master volume, the buses and the sounds. `AudioPlugin` makes it from the `AudioSettings` resource, which the project gives from `[audio.buses]` of `phi.toml`. The output volume of a sound is its level times the level of its bus (0 when the bus is muted) times the master volume. A sound waits for its file and for the output, then plays, and a stop with a fade ends it at the end of the fade. A one-shot ends at the duration of its file on the frame clock, also with no device, and `is_sound_active` reads the mixer. `update_mixer` runs in `PostUpdate` on `Time.delta`, the frame time, so fades also run while the game is paused. A fade from `a` to `b` over `T` seconds follows the equal power curve `sqrt(a² (1 - s) + b² s)` with `s = sin²(π t / 2)` and `t = elapsed / T`. A fade out from a volume and a fade in to the same volume over the same time keep the sum of their powers constant, so a crossfade has no dip. The curve is the Firewheel `EqualPower3dB` curve in its power form. Unreal `EAudioFaderCurve`, the Unity Audio Mixer and Bevy `GlobalVolume` were sources for the design, and Phi copies no code from them. A set of a volume ends its fade, and a new fade starts from the current value. `apply_audio_command` is the one command path that changes the mixer, as `SceneCommand` is for the scene. Scripts and the `audio.*` methods of `phi_rpc` use it, so that all callers get the same checks. For this, `phi_rpc` depends on `phi_audio`, as it depends on `phi_animation`. Audio is not scene data, so it has its own path. An `AudioCommand` plays or stops a sound, sets the volume of a sound, sets the master volume, sets the volume or the mute of a bus, or stops all sounds of a bus. It changes the mixer at once, so a getter after the command gives the new value. A bus that `phi.toml` does not name gives `AudioError::UnknownBus`, whose message names the buses of `phi.toml` and the nearest name. A stop or a volume change of a sound that ended does nothing, and a volume change of a stopping sound does nothing, because the stop fade has priority. An app with no `AudioPlugin` has no mixer, so a command does nothing there. `sync_output` runs after `update_mixer` and makes the kira output follow the mixer. The master volume is on a master track under the kira main track, each bus has a track under the master track, and a sound plays on the track of its bus (or on the master track) at its own level. kira makes each track at the volume of its builder with no ramp, and a later `set_volume` moves the volume across a render block. The kira main track is made when the manager opens, before the output has a mixer volume, so Phi keeps it at 0 dB and makes the master and bus tracks from the mixer when the output starts. Each frame, kira gets only the volumes that changed, in decibels, with a tween of one frame. A volume of 0.001 or less is -60 dB, the silence of kira. An explicit stop or the end of a stop fade stops the kira sound with the 10 ms kira tween. When a one-shot ends at the duration of its file, the output only drops the kira handle, because kira starts a sound at the next audio callback, and a stop there would cut its tail.
 
 ## `phi_engine` Features
 
@@ -355,17 +361,174 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * On the desktop, `ProjectSources::read` reads the `.pfb` files under `prefabs/` and its subfolders. It skips symbolic links. If the folder is absent, the project has no prefabs. Each file is a JSON object with a `version` and one `root`. Prefab versions start at 4 and use the scene entity format. Prefab nodes cannot refer to another prefab. The physics fields need prefab version 7 or later. Each prefab node gets the same physics checks as a scene entity. The project checks the layer names of all prefabs, also prefabs that no scene places. A prefab parse error gives its project path. `build_app` puts the parsed files in `PrefabLibrary`. The library uses normalized paths and keeps the same files until the next start. Tools that need only the manifest, scenes and fonts use `ProjectSources::read_without_prefabs`.
 * The post-process table of `phi.toml` changes only the values it gives in each scene. The other scene values stay.
-* `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
+* `build_app` puts a `DisplayControl` with the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player, and a page applies its saved settings, which have no display values. A run with no window does not read it, unless `--saves` gives a folder (see [RENDERING.md](RENDERING.md#display-settings)).
 * On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`. `check_names_file(folder)` compares the file with that text. Both functions give a `NamesFileState` (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * `LoadedProject::load` writes the names file before the scripts load. On desktop, `build_app` adds one `ProjectWatch` system in `PreUpdate` that reads native file events from the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/). It watches the project and scene folders, so an editor can replace `phi.toml` when it saves. It also watches `assets/` and `prefabs/` and their subfolders. It also watches the folder of the script entry and its subfolders, and records each script change in `ScriptChanges`, a resource of `phi_script`. The script runtime loads the scripts again when the count of changes is new, so the scripts need no watcher of their own. The first watch reads the project again to catch changes made during startup. Each update reads the manifest and scene paths, including the prefab paths, collision layers and asset paths. For TypeScript projects, Phi replaces the declaration after it writes the full new text. The game keeps its input map and scenes until the next start. A desktop asset reload replaces data at the existing handle and a failed reload keeps old data.
 * `phi new` generates the names file from the copied project. The binary excludes the generated files from the templates.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
+
+### Name hints of error messages
+
+`phi_names` has `nearest_name` and `known_names_hint`. They give the name a user most likely meant and the text that lists the known names, with `strsim`. `phi_names` is a small crate with no engine dependencies and no plugin, as `phi_json` is, so the errors of `phi_scene`, `phi_audio` and `phi_ui` give the same hint. They are not in `phi_core`, because the kernel keeps only the ECS, resources, events, schedules, math and the `Plugin` trait. `phi_scene` re-exports `nearest_name`.
+
+`phi_test_log` captures the log of a test: `log_text` gives the text that a closure logs on its thread, and `with_default` runs a closure with a test subscriber, for example a layer that counts events. tracing keeps one interest for each log line, for all threads. With only one subscriber, a thread with no subscriber that reaches a line first can turn the line off for the capture of another thread ([tracing issue 2874](https://github.com/tokio-rs/tracing/issues/2874)). So `phi_test_log` sets a global subscriber one time, before the first capture, and the tests do not call `tracing::subscriber::with_default` directly.
 
 ### JSON files of the project
 
 Each JSON file of a project goes through `phi_scene::parse_json_file`, which is `phi_json::parse`. `phi_json` is a small crate with no engine dependencies and no plugin, so each crate that reads JSON can use it. The files are scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
 
 The check is for JSON that a person or an outside tool writes. The requests of the RPC port and of the stdio MCP server use it (see the error codes in [MCP_SPEC.md](MCP_SPEC.md#error-codes-of-the-tcp-port)), and so do the JSON arguments of `phi rpc`, such as the markers of `set-markers`. JSON that Phi writes does not use it. For example, the script runtime writes its commands with `JSON.stringify`, which cannot give a key two times, and the engine reads them in each step.
+
+## Files of the Player (`phi_storage`)
+
+`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. The scripts use it through `SaveFile` (see [SCRIPTING.md](SCRIPTING.md#save-the-data-of-the-player)).
+
+`Storage` keeps the save slots and the settings of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `load` gives the data that the game can use, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
+
+* `Memory` is the default. It writes no file, and the data goes away with the store.
+* `Folders` uses the two folders of the user that the caller gives, `config` for the settings and `data` for the saves. The store does not look for the real folders itself, so a test uses a temporary folder. A web build does not have it.
+* `GameFolder` uses one folder for one game, with `settings.toml` and the saves in `saves`. It is for `phi run --saves <dir>`. A web build does not have it.
+* `NoUserFolder` is for a user with no home folder. The data is in memory, and each save gives the state `Failed` with this reason.
+* `Browser` uses `localStorage` of the page. Only a web build has it. See [The saves of a page](#the-saves-of-a-page).
+
+`Storage` is a resource of the world. `ScriptPlugin` adds a store in memory and calls `poll` at the start of each frame. Only three callers replace this store before the first frame. `build_window_app` of `phi_engine` opens the folders of the user, `LoadedProject::use_page_storage` opens `Browser`, and `phi run --saves <dir>` opens `GameFolder` in each mode. So `phi run --screenshot` and `phi run --mcp` with no `--saves`, and a test, cannot change the files of a player. At their end, these two runs also wait for all writes.
+
+`Storage::revision` goes up with each change of a slot, and `changed_since` gives the slots that changed after a revision. The script session keeps the revision of the last step that did not fail and sends only later changes. Thus a step that fails gets the same changes again. `Storage::unseen` gives the saves that the store could not look for, so a script does not see a new player there.
+
+The save tools of `phi_rpc` use the same store and thus the same checks as `SaveFile`. `Storage::state` gives the state of a slot, such as `loaded` or `failed`, to the scripts and to the tools.
+
+Each target has a type of its own (`memory_saves.rs`, `file_saves.rs` and `browser_saves.rs`) behind the trait `BackEnd`. `Storage` has the rules that are the same for all of them.
+
+### The folder of a game
+
+A slot is the file `phi/games/<game>/saves/<save>/<slot>.json` in the folder of the user. `<game>` is the name in `phi.toml` as one correct folder name (`game_folder`):
+
+* Each character other than a letter, a digit, a space, `-` and `_` becomes `_`.
+* The name of a Windows device gets a `_` at its end, so `CON` becomes `CON_`.
+
+Thus the games `a/b` and `a_b` share one folder, and also their saves and settings. The games `CON` and `CON_` also share one. On Windows and macOS, names that differ only in upper and lower case, such as `Pip` and `pip`, share one too. Each game needs a name of its own.
+
+A save name and a slot name have 1 to 64 letters, digits, `-` and `_`, and cannot be the name of a Windows device. A name that differs from an existing name only in upper and lower case is an error for `write` and for `delete`, because Windows and macOS would use one file for the two names. The store also knows the folders with no slot, because a delete does not remove the folder. A person can copy two such files to a disk on Linux. Then each of them is a slot, and the store can save and delete it. These rules are the same on each system.
+
+### The file of a slot
+
+```json
+{
+  "phi_save": 1,
+  "version": 2,
+  "data": { "highestLevel": 4, "bestSeconds": [81.2, 95.0] }
+}
+```
+
+`phi_save` is the version of this form and `version` is the version of the game data. The store does not change the text of `data`, so a number such as `9007199254740993` stays exact. A person can edit the file, so `phi_json::parse` reads it.
+
+* **Phi writes only what it can read.** Before a write, the same parse checks the complete file. It refuses a key that an object has two times, half of an emoji, a number that is too large and data with too many levels (the parse stops at a depth of 128).
+* **The size limit** is 1 MiB of JSON for each slot (`SaveData::MAX_BYTES`).
+* **A save with a lower `version`** than the slot is an error. `delete` makes the slot free.
+* **A file that the store did not read at its start** stays. A different copy of the game can make it, or its drive can connect later. A save gives the state `Failed`, a `delete` gives an error, and the next start of the game loads the file.
+* **A folder that Phi cannot list at the start** can have good saves that the store does not know. If it is `saves`, each write and each delete is an error. If it is the folder of one save, this is so only for that save. A link to a drive that is not connected is also such a folder. If `saves` does not exist, the game has no saves yet.
+* **The texts of the errors** give the file inside the folder of the game. The log gives the full path, which can have the name of the user.
+
+### A safe write
+
+The folder of one save has these files:
+
+| File | Meaning |
+| :--- | :--- |
+| `main.json` | The last save |
+| `main.bak.json` | The last good save before it |
+| `main.bad.json`, `main.bad-2.json` and so on | A save that the game could not use |
+
+A sync to the disk can take longer than a frame, so one thread writes the saves and the settings (`writer.rs`). Each slot has at most one write in progress and one save that waits, and a newer save replaces the one that waits. The new data is in memory at once. `SaveSlot::write` has the state of the write, `Storage::poll` gives the results of the thread to the slots, and `Storage::finish` waits for all writes. The window host calls `finish` in `exiting`, which winit calls for each way out of the event loop. So a game that saves and quits in the same frame keeps the save. `crates/phi_cli/tests/window_exit.rs` closes a game in each of these ways in a virtual X11 screen. CI runs it in the `check-and-test` job.
+
+The thread does these steps in this order (`safe_write.rs`):
+
+1. It writes a temporary file in the folder of the slot, and syncs it. If the folder is new, it also syncs the parent of each folder that it makes.
+2. It reads the files of the slot again, because a different copy of the game can write them. If they are newer, if it cannot read them, or if the store never read them, it writes nothing. The state is then `Newer` or `Failed`.
+3. It copies each save that the game could not use to the first free `.bad` name. These are a damaged `main.json`, and each file with a mark of `Storage::mark_damaged`, also the backup. A backup that is only damaged, with no mark, gets no copy. If a copy fails, the files stay and the state is `Failed`. Each later save tries the copy again first. Then it renames a good `main.json` to `main.bak.json`.
+4. It renames the temporary file to `main.json`. If this fails, it removes each `.bad` copy of step 3 whose file is still in its place. A copy from an earlier write stays.
+5. On Unix, it syncs the folder.
+
+Thus a crash at any point leaves the last good save in `main.json` or in `main.bak.json`. A very short time between step 2 and step 4 stays open. Two copies of the game must save in that time to lose a save. On Windows, a virus scanner can lock a new file, so each rename and each remove tries again for about 1 second.
+
+A crash can leave a temporary file (`.tmp` and random letters). The store ignores it.
+
+`delete` waits for the write of the slot that is in progress. Then it removes the backup first and `main.json` last, so a crash between the two does not bring the old backup back. On Unix, it also syncs the folder. The `.bad` files stay. If the delete fails, the store writes the save that waited. `delete` runs in the thread of the game, and its description in `storage.rs` gives the longest time.
+
+### The copy that a game gets
+
+`Storage::load` looks at `main.json` first. It uses the backup only if `main.json` is damaged or absent.
+
+| `main.json` | Backup | Result | Next save |
+| :--- | :--- | :--- | :--- |
+| Good | Any | `Good` with the last save | Yes |
+| Newer `phi_save` | Any | `Newer` | No, until a delete |
+| Phi cannot read it | Any | `Failed` with the reason | No, in this run |
+| Damaged or absent | Good | `Good` with the backup, and a warning in the log | Yes |
+| Damaged or absent | Newer `phi_save` | `Newer` | No, until a delete |
+| Damaged or absent | Phi cannot read it | `Failed` with the reason | No, in this run |
+| Damaged | Damaged or absent | `Recovered` | Yes |
+| Absent | Damaged | `Recovered` | Yes |
+
+If Phi could not list the folder of the save, the result is `Failed` with the reason. A name that differs from an existing name only in case is an error. So a game does not take such a save as new. `Storage::slots` does not show the saves in a folder that Phi could not list. A link to a place that is not there counts as a folder that Phi could not list, also for the folder `saves` and its parents.
+
+A file over the size limit counts as a file that Phi cannot read, because a later Phi can have a higher limit. `Storage::mark_damaged` is for a game that cannot use its data, such as after an upgrade that failed. The next `load` then uses the backup, and after a second call no copy. The files stay in their place until the first save, so a corrected game can load them again. That save copies each marked file to a `.bad` name, because the save after it replaces the backup.
+
+A mark is for one save. If it comes during a write, it is for the new save and stays after that write. The thread tells the store which save is the backup after each write, so `load` then uses the save before the marked one. Before the write ends, `load` uses the backup from before the write. If a write fails before it changes a file, `main.json` still has the save from before it. After a mark on the new save, `load` uses the backup and not that file, although the file is newer. No file is lost, because the next save makes that file the backup.
+
+### The settings file
+
+The settings are one text, `settings.toml`. It is next to `saves` in a `GameFolder`, and in the configuration folder of the user in `Folders`. Two crates share the work:
+
+* `phi_storage` owns the file. `load_settings` gives the text that the file had at the start, and `write_settings` starts a write. `settings_state` gives the state of the last save, with the reason of an error.
+* `phi_engine` owns the form (`player_settings.rs`), because only this crate knows the display, the graphics and the interface together. One typed struct, `PlayerSettings`, has all tables. The store gets the parse of this struct as a function, so it can see a damaged or a newer file with no TOML code of its own.
+
+The resource `SettingsActions` has the functions `read`, `save` and `reset` for the crates that cannot use `phi_engine`, such as `phi_script` and `phi_rpc`.
+
+The write has the steps of a safe write with two differences. There is no backup, because the rename replaces the file in one step, so a crash leaves the old settings or the new ones. The thread reads the file again before the rename. If the game cannot use the file, the thread copies it to the first free name (`settings.bad.toml` or `settings.newer.toml`), also if the file came while the game ran. If the game could not use the file at the start, the first save of the run copies the file also when it is good now, because a person can correct it while the game runs. If a copy fails, the file stays and the state is `Failed`. A good file from a second copy of the game is replaced, so the last save wins.
+
+If Phi cannot read the file at the start, each save in this run is an error, also if Phi can read the file later. The player did not see the settings of the file, so a save could replace them with the values of `phi.toml`. A link to a drive that is not connected is also such a file. Before a write, the store checks the new text with the same parse, so the next start can use it.
+
+[RENDERING.md](RENDERING.md#the-settings-file) gives the names of the file and what the player sees.
+
+### The settings of a page
+
+A web build keeps the settings as one value of `localStorage`, with the same TOML text as the file. `<game>` is the folder name of the game, as for the saves.
+
+| Key | Meaning |
+| :--- | :--- |
+| `phi/<game>/settings` | The settings of the player |
+| `phi/<game>/settings.bad`, `settings.bad-2` and so on | Damaged settings that a save replaced |
+| `phi/<game>/settings.newer`, `settings.newer-2` and so on | Settings of a newer version that a save replaced |
+
+`LoadedProject::use_page_storage` opens the storage of the page and applies the settings. The page calls it before it starts the window host, so the first script step and the first frame have them.
+
+`browser_settings.rs` has the rules of the settings file, and `value_replace.rs` writes the settings and the saves of a page. A save ends at once, so the state is never `Saving`. A full or a blocked storage gives `Failed` with the reason, and the old value stays. Two tabs of one game each read the settings at their start, and the last save wins, as for two copies of a game on the desktop.
+
+`PlayerSettings::for_page` removes the tables `[render]` and `[display]` before a page applies or saves the settings. A page does not use the display settings, and its loader selects the render level. The graphics stay, because a save writes each value that the page uses.
+
+`tests/web/scriptSettings.spec.ts` checks these rules in Chrome. The rules with a storage in memory are in `browser_settings/tests.rs`.
+
+### The saves of a page
+
+A web build keeps each slot as one value of `localStorage`, with the same text as the file of a slot. `<game>` in the key is the folder name of the game, because all games on one web origin share the storage.
+
+| Key | Meaning |
+| :--- | :--- |
+| `phi/<game>/saves/<save>/<slot>` | The last save |
+| `phi/<game>/saves/<save>/<slot>.bad`, `<slot>.bad-2` and so on | A save that the game could not use |
+
+`localStorage` replaces a value at once, and completely or not at all. So there is no backup and no writer thread, `write` gives the state `Saved` or `Failed` at once, and `poll` and `finish` do nothing. A `write` in the `pagehide` event of a page is still there at the next start. But a script has no step in that event, so `SaveFile.save()` gives an error there.
+
+The rules are those of the files. Before each write, the store reads the value again. It writes nothing over a value that is newer, that it cannot read, or that it did not read at the start of the game. It copies a damaged value to the first free `.bad` key and then replaces it. After a failed write, the key still has the save from before it. If the game then marks the new data as damaged, the next save also copies that old save to a `.bad` key, because a page has no backup. A `.bad` copy of a value from a different program is not always exact, because the bridge to Rust changes half of an emoji to U+FFFD.
+
+* **Two tabs of one game** each read the saves at their start, and the last save wins. If one tab makes a new slot, the other tab does not know it. A save there then gives `Failed`, and the save of the first tab stays.
+* **A full storage** gives `Failed`, and the old value stays. If a damaged value has no space for its copy, it stays in its key. Each later save tries the copy again first. A browser gives one origin about 5 MiB for all of its games.
+* **A storage that the browser blocks**, such as in an iframe with no access to it, does not stop the game. `load` gives `Failed` with the reason and not `New`, because the player can have a save there. A save gives `Failed` and stays in memory, so the game can load it until the page closes. A `delete` is an error. If the browser starts to block the storage while the game runs, a save and a delete give the same reason.
+* **A private window** keeps the saves until the player closes it. A page cannot find this out.
+* **A loss of power** just after a save can lose it, because the browser writes to the disk later. The page cannot start a sync.
+
+`tests/web/saves.spec.ts` checks these rules in Chrome. The rules with a storage in memory are in `browser_saves/tests.rs`.
 
 ## Window Host
 
@@ -380,7 +543,7 @@ The renderer starts as a future (see [RENDERING.md](RENDERING.md#graphics-start)
 
 Each frame asks for the next frame (`frame_requests.rs`). While winit says that the window is hidden (`Occluded(true)`), or while the window has no size, the host asks for no frames, and the desktop event loop waits for the next event (`ControlFlow::Wait`). On macOS, `wgpu` 30 gives no frame at once for a hidden window and does not wait, so a host that still asked for frames would use a full CPU core. winit 0.30 sends `Occluded` on X11, macOS and the web. It does not send it on Windows and Wayland. Windows gives a minimized window the size 0 x 0, so the size rule covers it. On Wayland the host cannot find a hidden window, so it still asks for frames there. When the window is visible again, the host asks for one frame, and the frames continue. A hidden window takes no steps of its own, so its game time, its systems and its netcode stop until the window is visible again. A hidden game of `phi run --rpc` still answers each request. The RPC server sends an `EventLoopProxy` event for each request, and the host then answers the requests. Thus `playtest.step` still steps it.
 
-Before each frame on the desktop, the host applies each value of the `DisplaySettings` resource that changed: the present mode for `vsync`, the frame limit (`frame_pacer.rs`) and the window mode (`fullscreen.rs`). Then it waits for the frame limit. It applies the window mode also when the window opens. When the display scale changes, the host gives the interface the new scale at once (`window_metrics.rs`). [RENDERING.md](RENDERING.md#display-settings) gives the settings.
+Before each frame on the desktop, the host applies each value of the `DisplayControl` resource that changed: the present mode for `vsync`, the frame limit (`frame_pacer.rs`) and the window mode (`fullscreen.rs`). Then it waits for the frame limit. It applies the window mode also when the window opens. When the display scale changes, the host gives the interface the new scale at once (`window_metrics.rs`). [RENDERING.md](RENDERING.md#display-settings) gives the settings.
 
 An `AxisConfig` can map a gamepad axis to a named input axis. `invert_gamepad_axis` reverses only the analog contribution after its deadzone. Digital bindings, raw stick directions and synthetic axis values do not change.
 
@@ -418,8 +581,10 @@ start(canvas: HTMLCanvasElement, files: GameFiles, callbacks: GameCallbacks): Pr
 The `test_hooks` feature of `phi_web` (and of `phi_engine`) adds functions for the browser tests. The test page loads Standard with hooks at `?hooks`, Basic with hooks at `?backend=basic&hooks` and Full with hooks at `?backend=full&hooks`. A browser test checks that the shipped `phi_web.js` and `phi_web_bg.wasm` omit the hook names.
 
 * `startStepped(canvas, files, callbacks)` starts a game as `start` does, but the game takes no steps of its own. The host still draws each frame. A stepped game never takes a focus pause.
+* `new TestStorage(game)` opens the saves of a game in the page, with no start of a game. `load` and `save` use one slot of them.
 * `stepFixed(input)` gives the game only this synthetic input (`ReplayInput`) and steps one fixed update. An uncaught script error rejects the promise. A recoverable destroy hook error does not. `ReplayInput` can carry `mouse_delta`, two pixel values that count once in both phases. A zero movement is absent from the recording.
-* `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers.
+* `state()` gives `GameState`: the world position of each named entity (Z zero for a 2D-only entity), the 2D world position of each named entity with a 2D transform, the 3D world affine matrix of each named child with a 3D transform, the intensity of each named point light, and the texts and bar values of the visible interface layers. It also gives `audio`, the `AudioStats` of the game.
+* `audioState()` gives the `phi_audio::AudioState` that the `audio.state` tool gives on the desktop. Thus a browser test reads the volumes of the buses and sounds with the same values as a desktop test. `state()` does not give it, because a replay test compares the full `state()` of each step.
 * `capture()` draws a frame and gives it as a PNG file. Standard reads the frame back from a GPU texture. Basic encodes the pixels from the CPU renderer.
 
 Each hook runs in the event loop of the page (`GameControl::run_test_hook`), so each hook gives a promise.

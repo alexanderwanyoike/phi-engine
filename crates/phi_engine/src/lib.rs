@@ -10,9 +10,13 @@ mod browser_audio;
 #[cfg(not(target_arch = "wasm32"))]
 mod cursor_grab;
 #[cfg(not(target_arch = "wasm32"))]
+mod desktop_display;
+#[cfg(not(target_arch = "wasm32"))]
 mod desktop_listener;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_start;
+#[cfg(not(target_arch = "wasm32"))]
+mod display_clock;
 #[cfg(target_arch = "wasm32")]
 mod fetch_reader;
 mod focus_pause;
@@ -33,6 +37,7 @@ mod host_event;
 mod host_listener;
 mod key_input;
 mod key_map;
+mod last_saves;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
@@ -47,6 +52,7 @@ mod names_file_report;
 #[cfg(not(target_arch = "wasm32"))]
 mod names_file_state;
 #[cfg(not(target_arch = "wasm32"))]
+mod player_files;
 mod player_settings;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pointer_lock_change;
@@ -60,10 +66,15 @@ mod project_sources;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_watch;
 mod quit_requested;
+mod render_level_option;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 mod renderer_start;
 mod replay_input;
 mod request_frame;
+#[cfg(feature = "live_tools")]
+mod rpc_requests;
+#[cfg(not(target_arch = "wasm32"))]
+mod run_options;
 #[cfg(not(target_arch = "wasm32"))]
 mod runner;
 #[cfg(not(target_arch = "wasm32"))]
@@ -106,14 +117,16 @@ pub use phi_render_wgpu as render_wgpu;
 pub mod render {
     pub use phi_render::{
         choose_level, with_current_frame, with_frame, AmbientOcclusion, Camera2DDesc, Camera3DDesc,
-        CaptureCallback, DisplayPatch, DisplaySettings, FrameDesc, FrameLimit, FrameLimitError,
-        FramePresentation, FrameRenderer, FrameStats, FrameStatsOverlay, GraphicsPatch,
-        GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize, InvalidShadowedLightLimit,
-        MaterialState, MaterialStates, MeshInstanceDesc, Msaa, ParseRenderPreferenceError,
-        Platform, PointLightDesc, Probe, RenderAssets, RenderInfo, RenderLevel, RenderPlugin,
-        RenderPreference, RenderSettings, RgbaImage, ShaderError, ShadowAtlasSize, ShadowQuality,
-        ShadowedLightLimit, SpotCone, SpotLightDesc, SpriteDesc, SunDesc, UiFrameDesc,
-        UiOverlayDesc, WindowMode, PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
+        CaptureCallback, Confirm, DisplayChange, DisplayControl, DisplayError, DisplayMode,
+        DisplayMonitor, DisplayPatch, DisplaySettings, DisplaySupport, DisplayValues, FrameDesc,
+        FrameLimit, FrameLimitError, FramePresentation, FrameRenderer, FrameStats,
+        FrameStatsOverlay, GraphicsPatch, GraphicsSettings, InvalidMsaa, InvalidShadowAtlasSize,
+        InvalidShadowedLightLimit, MaterialState, MaterialStates, MeshInstanceDesc, Msaa,
+        ParseRenderPreferenceError, Platform, PointLightDesc, Probe, RenderAssets, RenderInfo,
+        RenderLevel, RenderPlugin, RenderPreference, RenderSettings, RevertReason, RgbaImage,
+        ShaderError, ShadowAtlasSize, ShadowQuality, ShadowedLightLimit, SpotCone, SpotLightDesc,
+        SpriteDesc, SunDesc, UiFrameDesc, UiOverlayDesc, WindowMode, WindowSize,
+        PBR_NEUTRAL_LICENSE, TONY_LUT_LICENSE,
     };
     #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
     pub use phi_render_wgpu::{
@@ -125,6 +138,7 @@ pub mod render {
 pub use phi_rpc as rpc;
 pub use phi_scene as scene;
 pub use phi_script as script;
+pub use phi_storage as storage;
 pub use phi_ui as ui;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -152,7 +166,9 @@ pub use project_render_settings::ProjectRenderSettings;
 pub use project_sources::ProjectSources;
 pub use replay_input::{ReplayInput, ReplayStep};
 #[cfg(not(target_arch = "wasm32"))]
-pub use runner::{init_logging, run_project, run_project_with_level, RunMode};
+pub use run_options::RunOptions;
+#[cfg(not(target_arch = "wasm32"))]
+pub use runner::{init_logging, run_project, run_project_with_options, RunMode};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
 pub use test_hook::{GameStopped, TestHook};
 #[cfg(all(target_arch = "wasm32", feature = "test_hooks"))]
@@ -171,8 +187,8 @@ pub mod prelude {
     pub use crate::runner::{run_project, RunMode};
     pub use crate::window::WindowConfig;
     pub use phi_audio::{
-        AudioOutput, AudioPlugin, AudioStats, PlaySound, Sound, SoundFormat, SoundId, SoundIds,
-        StopSound,
+        apply_audio_command, AudioCommand, AudioOutput, AudioPlugin, AudioStats, FadeSeconds,
+        PlaySoundArgs, Sound, SoundFormat, SoundId, SoundIds, Volume,
     };
     pub use phi_core::{
         App, Color, Entity, Mat4, Name, Plugin, Quat, Stage, Tag, Time, Transform2D, Transform3D,
@@ -215,6 +231,21 @@ mod tests {
     use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
 
+    #[test]
+    fn the_prelude_sends_an_audio_command_to_the_mixer() {
+        use crate::prelude::*;
+
+        let mut app = App::new();
+        app.add_plugin(AudioPlugin { headless: true });
+        let bus = phi_audio::BusName::new("music").unwrap();
+        let command = AudioCommand::StopBus {
+            bus,
+            fade: FadeSeconds::ZERO,
+        };
+        let error = apply_audio_command(&mut app.world, command).unwrap_err();
+        assert!(matches!(error, phi_audio::AudioError::UnknownBus { .. }));
+    }
+
     fn ready_sound(app: &mut phi_core::App, path: &str) {
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
         server.load::<Sound>(path).unwrap();
@@ -248,7 +279,8 @@ mod tests {
             .unwrap()
             .set_synthetic_action("shoot", true);
 
-        app.step_frames(45, 1.0 / 60.0);
+        // The player preloads an effect, and the game time stands still until the file is ready.
+        phi_asset::step_frames_after_held_loads(&mut app, 45, 1.0 / 60.0).unwrap();
 
         let rt = app
             .world
@@ -263,9 +295,15 @@ mod tests {
             app.world.entity_count() > 10,
             "spawner and projectiles should populate scene"
         );
+        // The music loop also counts as a play, so the last sound must be an effect.
+        let stats = app.world.get_resource::<AudioStats>().unwrap();
         assert!(
-            app.world.get_resource::<AudioStats>().unwrap().total_played > 0,
-            "shooting and combat should trigger audio events"
+            stats
+                .last_sound
+                .as_deref()
+                .is_some_and(|path| path.starts_with("assets/sounds/")),
+            "shooting and combat should trigger audio events: {:?}",
+            stats.last_sound
         );
         let player_moved = app
             .world

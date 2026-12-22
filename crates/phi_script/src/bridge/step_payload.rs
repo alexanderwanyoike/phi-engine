@@ -1,5 +1,6 @@
 use crate::script_phase::ScriptPhase;
 use crate::wire_animation::{WireAnimatorData, WireAnimatorUpdate};
+use crate::wire_audio::WireAudio;
 use crate::wire_body_pose::WireBodyPose3D;
 use crate::wire_interpolated_pose::WireInterpolatedPose3D;
 use crate::wire_main_views::WireMainViews;
@@ -9,11 +10,13 @@ use crate::wire_physics_data::WirePhysicsData;
 use crate::wire_physics_event::WirePhysicsEvent;
 use crate::wire_prefab::WirePrefabs;
 use crate::wire_render_data::WireRenderData;
+use crate::wire_saves::WireSaves;
 use crate::wire_transforms::{TransformUpdate, WireTransform2D, WireTransform3D};
 use crate::wire_viewport::WireViewport;
 use phi_core::{Entity, EntityHashMap, Name, PauseReason, Tag, Transform2D, Transform3D, World};
 use phi_input::InputSnapshot;
 use phi_scene::{ancestors, descendants, SceneError, ScriptComponents};
+use phi_storage::SettingsState;
 use phi_ui::UiEvent;
 use serde::Serialize;
 use std::borrow::Cow;
@@ -70,6 +73,17 @@ pub struct StepPayload<'a> {
     /// The current project sound paths until the scripts accept the change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound_paths: Option<&'a BTreeSet<String>>,
+    /// The master volume, the buses and the sounds of the scripts. Rust sends them in the first
+    /// step, after a change, after a step that applied an audio command, and again after a failed
+    /// step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) audio: Option<&'a WireAudio>,
+    /// The save slots that changed since the last step that the scripts accepted. The first step
+    /// has all slots.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) saves: Option<WireSaves<'a>>,
+    /// The state of the last save of the settings.
+    pub(crate) settings_save: SettingsState,
     /// The current data of the entities that the scripts have not accepted, in tree order.
     pub new_entities: Vec<WireEntity<'a>>,
     pub image_sizes: Cow<'a, BTreeMap<String, [u32; 2]>>,

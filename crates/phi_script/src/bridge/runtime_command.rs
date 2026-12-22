@@ -1,5 +1,7 @@
+use crate::wire_audio::{PlaySoundCommand, SetBusCommand, StopBusCommand};
 use crate::wire_prefab::SpawnPrefabCommand;
 use crate::wire_render_data::WireRenderData;
+use crate::wire_saves::{DeleteSaveCommand, MarkSaveDamagedCommand, WriteSaveCommand};
 use crate::wire_transforms::{WireTransform2D, WireTransform3D};
 use crate::wire_ui_create::WireUiCreate;
 use phi_core::{Vec2, Vec3};
@@ -106,16 +108,21 @@ pub enum RuntimeCommand {
     SetEnvironment {
         patch: EnvironmentPatch,
     },
-    PlaySound {
-        id: u64,
-        path: String,
-        volume: f32,
-        #[serde(rename = "loop")]
-        looped: bool,
-    },
+    PlaySound(PlaySoundCommand),
     StopSound {
         id: u64,
+        fade_seconds: f32,
     },
+    SetSoundVolume {
+        id: u64,
+        volume: f32,
+        seconds: f32,
+    },
+    SetAudioVolume {
+        volume: f32,
+    },
+    SetBus(SetBusCommand),
+    StopBus(StopBusCommand),
     Preload {
         paths: Vec<String>,
     },
@@ -129,6 +136,11 @@ pub enum RuntimeCommand {
     SetTextScale {
         scale: f32,
     },
+    WriteSave(WriteSaveCommand),
+    DeleteSave(DeleteSaveCommand),
+    MarkSaveDamaged(MarkSaveDamagedCommand),
+    SaveSettings,
+    ResetSettings,
     Quit,
     ChangeScene {
         path: String,
@@ -150,6 +162,18 @@ pub enum RuntimeCommand {
 }
 
 impl RuntimeCommand {
+    pub(crate) fn is_audio(&self) -> bool {
+        matches!(
+            self,
+            Self::PlaySound(_)
+                | Self::StopSound { .. }
+                | Self::SetSoundVolume { .. }
+                | Self::SetAudioVolume { .. }
+                | Self::SetBus(_)
+                | Self::StopBus(_)
+        )
+    }
+
     /// The script ids of the entities that this command spawns.
     pub(crate) fn spawn_ids(&self) -> &[i64] {
         match self {

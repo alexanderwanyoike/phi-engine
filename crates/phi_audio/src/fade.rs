@@ -37,6 +37,10 @@ impl Fade {
         self.elapsed += f64::from(delta);
     }
 
+    pub(crate) fn seconds_left(&self) -> f32 {
+        (self.seconds - self.elapsed).max(0.0) as f32
+    }
+
     pub(crate) fn is_done(&self) -> bool {
         self.elapsed + CLOCK_TOLERANCE >= self.seconds
     }

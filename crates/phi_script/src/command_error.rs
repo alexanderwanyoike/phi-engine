@@ -4,6 +4,7 @@ use phi_scene::{
 use thiserror::Error;
 
 use crate::script_rotation::RotationError;
+use crate::script_saves::SaveCommandError;
 use crate::script_sounds::SoundCommandError;
 use crate::ui_command_error::UiCommandError;
 
@@ -47,6 +48,12 @@ pub enum CommandError {
     Sprite(#[from] SpriteAssetError),
     #[error(transparent)]
     Sound(#[from] SoundCommandError),
+    #[error("the scripts cannot change a save: {0}")]
+    Save(#[from] SaveCommandError),
+    #[error(
+        "the scripts cannot save or reset the settings, because this app has no SettingsActions"
+    )]
+    NoSettingsActions,
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]

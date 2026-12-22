@@ -22,7 +22,8 @@ import { InterpolationHistory } from './InterpolationHistory';
 import type { EngineOutputBus } from './EngineOutputBus';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import { engineData } from './internal';
-import type { SoundPath } from '../assets/SoundPath';
+import type { PlaySoundWire, SetBusWire } from './AudioWire';
+import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { CursorMode } from '../input/CursorMode';
 import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import { runtimeTime } from './RuntimeTime';
@@ -122,15 +123,31 @@ export class RuntimeOutput implements EngineOutputBus {
     this.pendingCommands.push({ op: 'preload', paths: [...paths] });
   }
 
-  playSound(path: SoundPath, volume: number, looped: boolean): number {
+  playSound(sound: PlaySoundWire): number {
     const id = this.nextSoundId;
     this.nextSoundId += 1;
-    this.pendingCommands.push({ op: 'play_sound', id, path, volume, loop: looped });
+    this.pendingCommands.push({ op: 'play_sound', id, ...sound });
     return id;
   }
 
-  stopSound(id: number): void {
-    this.pendingCommands.push({ op: 'stop_sound', id });
+  stopSound(id: number, fadeSeconds: number): void {
+    this.pendingCommands.push({ op: 'stop_sound', id, fade_seconds: fadeSeconds });
+  }
+
+  setSoundVolume(id: number, volume: number, seconds: number): void {
+    this.pendingCommands.push({ op: 'set_sound_volume', id, volume, seconds });
+  }
+
+  setAudioVolume(volume: number): void {
+    this.pendingCommands.push({ op: 'set_audio_volume', volume });
+  }
+
+  setBus(change: SetBusWire): void {
+    this.pendingCommands.push({ op: 'set_bus', ...change });
+  }
+
+  stopBus(bus: string, fadeSeconds: number): void {
+    this.pendingCommands.push({ op: 'stop_bus', bus, fade_seconds: fadeSeconds });
   }
 
   setCamera2D(x: number, y: number, halfHeight?: number, layers?: ViewLayerSelection): void {
@@ -199,6 +216,26 @@ export class RuntimeOutput implements EngineOutputBus {
 
   setTextScale(scale: number): void {
     this.pendingCommands.push({ op: 'set_text_scale', scale });
+  }
+
+  saveSettings(): void {
+    this.pendingCommands.push({ op: 'save_settings' });
+  }
+
+  resetSettings(): void {
+    this.pendingCommands.push({ op: 'reset_settings' });
+  }
+
+  writeSave(save: WriteSaveWire): void {
+    this.pendingCommands.push({ op: 'write_save', ...save });
+  }
+
+  deleteSave(file: string, slot: string): void {
+    this.pendingCommands.push({ op: 'delete_save', file, slot });
+  }
+
+  markSaveDamaged(mark: MarkSaveDamagedWire): void {
+    this.pendingCommands.push({ op: 'mark_save_damaged', ...mark });
   }
 
   quit(): void {

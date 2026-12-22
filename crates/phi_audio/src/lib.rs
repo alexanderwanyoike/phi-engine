@@ -1,13 +1,16 @@
 //! Sound file playback plugin with headless fallback.
 
+mod audio_command;
+mod audio_error;
 mod audio_settings;
+mod audio_state;
 mod backend;
+mod bus_fade;
 mod bus_name;
 mod bus_settings;
 #[cfg(test)]
 mod capture_backend;
 mod decode;
-mod events;
 mod fade;
 mod fade_seconds;
 mod level;
@@ -17,25 +20,38 @@ mod mixer_sound;
 mod mixer_system;
 mod ogg_decoder;
 mod ogg_length;
+mod output_system;
 mod playback_system;
 mod player;
 mod sound;
+mod sound_entry;
+mod sound_event;
 mod sound_file;
 mod sound_handle;
+mod sound_id;
+mod sound_path;
 mod sound_state;
+mod sound_warnings;
 #[cfg(test)]
 mod test_files;
 mod volume;
+mod volume_change;
 
+pub use audio_command::{AudioCommand, PlaySoundArgs, SetBusArgs};
+pub use audio_error::AudioError;
 pub use audio_settings::AudioSettings;
+pub use audio_state::AudioState;
 pub use backend::AudioOutput;
+pub use bus_fade::BusFade;
 pub use bus_name::{BusName, BusNameError};
 pub use bus_settings::BusSettings;
-pub use events::{PlaySound, SoundId, SoundIds, StopSound};
 pub use fade_seconds::{FadeSeconds, FadeSecondsError};
 pub use mixer::AudioMixer;
-pub use playback_system::is_sound_active;
+pub use playback_system::{apply_audio_command, is_sound_active};
 pub use sound::{Sound, SoundFormat};
+pub use sound_entry::SoundEntry;
+pub use sound_id::{SoundId, SoundIds};
+pub use sound_path::{SoundPath, SoundPathError};
 pub use sound_state::SoundState;
 pub use volume::{Volume, VolumeError};
 
@@ -76,7 +92,7 @@ impl Plugin for AudioPlugin {
             last_sound_seconds: None,
         });
         app.insert_resource(output);
-        app.add_system(Stage::PostUpdate, playback_system::update_audio);
         app.add_system(Stage::PostUpdate, mixer_system::update_mixer);
+        app.add_system(Stage::PostUpdate, output_system::sync_output);
     }
 }

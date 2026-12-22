@@ -1,8 +1,7 @@
 use phi_core::{App, Time, Vec2};
 use phi_input::{InputPhase, InputSnapshot, InputState};
 use phi_render::{
-    DisplayPatch, DisplaySettings, FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo,
-    RenderPreference, RenderSettings,
+    FrameStats, GraphicsPatch, GraphicsSettings, RenderInfo, RenderPreference, RenderSettings,
 };
 use phi_render_wgpu::RenderError;
 use phi_scene::{
@@ -20,6 +19,7 @@ use crate::project_folder::ProjectFolder;
 use crate::{validate_rpc_params, RpcErrorObject};
 
 mod capture;
+mod display;
 mod render_textures;
 
 #[derive(Deserialize)]
@@ -210,6 +210,21 @@ impl RpcDispatcher {
             "particles.burst" => crate::particles::burst(&mut app.world, params),
             "particles.state" => crate::particles::state(&app.world, params),
             "particles.effects" => crate::particle_effects::effects(&app.world),
+            "audio.state" => crate::audio::state(&app.world),
+            "audio.play" => crate::audio::play(&mut app.world, params),
+            "audio.stop" => crate::audio::stop(&mut app.world, params),
+            "audio.set_sound_volume" => crate::audio::set_sound_volume(&mut app.world, params),
+            "audio.set_volume" => crate::audio::set_volume(&mut app.world, params),
+            "audio.set_bus" => crate::audio::set_bus(&mut app.world, params),
+            "audio.stop_bus" => crate::audio::stop_bus(&mut app.world, params),
+            "saves.list" => crate::saves::list(&mut app.world),
+            "saves.read" => crate::saves::read(&mut app.world, params),
+            "saves.write" => crate::saves::write(&mut app.world, params),
+            "saves.delete" => crate::saves::delete(&mut app.world, params),
+            "settings.state" => crate::settings::state(&mut app.world),
+            "settings.set" => crate::settings::set(&mut app.world, params),
+            "settings.save" => crate::settings::save(&mut app.world),
+            "settings.reset" => crate::settings::reset(&mut app.world),
             "ui.fonts" => crate::ui::fonts(&app.world),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self
@@ -425,12 +440,10 @@ impl RpcDispatcher {
                     .map_err(|e| e.to_string())?;
                 serde_json::to_value(res).map_err(|e| e.to_string())
             }
-            "render.set_display" => {
-                let patch: DisplayPatch = parse_settings_patch(params, "display")?;
-                let settings = app.world.resource_or_default::<DisplaySettings>();
-                patch.apply(settings);
-                serde_json::to_value(*settings).map_err(|e| e.to_string())
-            }
+            "render.display" => display::display(&mut app.world),
+            "render.set_display" => display::set_display(&mut app.world, params),
+            "render.confirm_display" => display::confirm_display(&mut app.world),
+            "render.revert_display" => display::revert_display(&mut app.world),
             "render.set_graphics" => {
                 let patch: GraphicsPatch = parse_settings_patch(params, "graphics")?;
                 let settings = app.world.resource_or_default::<GraphicsSettings>();
@@ -540,7 +553,6 @@ impl RpcDispatcher {
 #[cfg(test)]
 mod tests {
     use phi_core::App;
-    use phi_render::{DisplaySettings, FrameLimit, WindowMode};
     use serde_json::json;
 
     use super::RpcDispatcher;
@@ -932,63 +944,5 @@ mod tests {
             rpc.dispatch(&mut app, "engine.state", json!({})).unwrap()["post_process"],
             before
         );
-    }
-
-    #[test]
-    fn set_display_changes_the_display_settings_of_the_running_game() {
-        let mut app = App::new();
-        app.world.insert_resource(DisplaySettings::default());
-
-        let result = dispatcher()
-            .dispatch(
-                &mut app,
-                "render.set_display",
-                json!({ "vsync": false, "frame_limit": 120 }),
-            )
-            .unwrap();
-
-        let settings = DisplaySettings {
-            vsync: false,
-            frame_limit: FrameLimit::try_from(120).unwrap(),
-            ..DisplaySettings::default()
-        };
-        assert_eq!(app.world.get_resource::<DisplaySettings>(), Some(&settings));
-        assert_eq!(result, serde_json::to_value(settings).unwrap());
-    }
-
-    #[test]
-    fn set_display_changes_the_window_mode() {
-        let mut app = App::new();
-
-        dispatcher()
-            .dispatch(
-                &mut app,
-                "render.set_display",
-                json!({ "window_mode": "borderless" }),
-            )
-            .unwrap();
-
-        let settings = app.world.get_resource::<DisplaySettings>().unwrap();
-        assert_eq!(settings.window_mode, WindowMode::Borderless);
-    }
-
-    #[test]
-    fn display_patch_rejects_null_fields_and_positional_parameters() {
-        let mut app = App::new();
-        let mut rpc = dispatcher();
-        for patch in [json!({"vsync": null}), json!([true, 0, "windowed"])] {
-            assert!(rpc.dispatch(&mut app, "render.set_display", patch).is_err());
-        }
-    }
-
-    #[test]
-    fn set_display_refuses_an_unknown_setting() {
-        let mut app = App::new();
-
-        let error = dispatcher()
-            .dispatch(&mut app, "render.set_display", json!({ "vsnyc": false }))
-            .unwrap_err();
-
-        assert!(error.contains("vsnyc"), "{error}");
     }
 }

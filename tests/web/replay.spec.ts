@@ -162,7 +162,7 @@ test('a held load does not consume the next recorded replay input', async ({ pag
       const observed = await inputs.reduce(
         async (pending, input, index) => {
           const values = await pending;
-          if (index === 2) await game.holdTestAsset();
+          if (index === 2) await game.holdAsset('assets/sounds/hit.wav');
           await game.stepFixed(input);
           const state = await game.state();
           return [

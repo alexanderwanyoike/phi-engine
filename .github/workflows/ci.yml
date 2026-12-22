@@ -124,6 +124,12 @@ jobs:
         run: cargo clippy -p phi_engine --no-default-features --all-targets --locked -- -D warnings
       - name: Run workspace tests
         run: cargo test --workspace --locked
+      # The tests start their own virtual screens. With --workspace, the features are the same as in
+      # the step above, so the step uses the programs that it built.
+      - name: Run the window exit tests in a virtual screen
+        run: |
+          sudo apt-get install -y xvfb metacity wmctrl libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+          cargo test --workspace --locked --test window_exit -- --ignored --test-threads=1
       - name: Run each template headless
         if: needs.changes.outputs.full == 'true'
         run: |
@@ -249,7 +255,7 @@ jobs:
         # The engine crates that build for the browser, without the live tools of phi_engine.
         run: >-
           cargo check --locked --target wasm32-unknown-unknown --no-default-features
-          -p phi_core -p phi_asset -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_engine -p phi_web --features phi_web/webgl
+          -p phi_core -p phi_names -p phi_asset -p phi_scene -p phi_input -p phi_audio -p phi_render -p phi_render_wgpu -p phi_script -p phi_storage -p phi_engine -p phi_web --features phi_web/webgl
       - name: Clippy for WebAssembly (strict, with the web rules)
         run: scripts/clippy-web.sh
       - uses: actions/setup-node@v4

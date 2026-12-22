@@ -10,9 +10,7 @@ use phi_core::App;
 use phi_core::Stage;
 use phi_input::{InputMap, InputPlugin};
 use phi_physics::{Physics3DPlugin, PhysicsSettings};
-#[cfg(not(target_arch = "wasm32"))]
-use phi_render::RenderSettings;
-use phi_render::{DisplaySettings, GraphicsSettings, RenderPlugin};
+use phi_render::{DisplayControl, DisplaySettings, GraphicsSettings, RenderPlugin};
 use phi_scene::{
     check_scene_file, load_scene_into_world, parse_scene_json, PrefabDocument, PrefabLibrary,
     PrefabLibraryError, PrefabPlacementError, RenderTextures, SceneDocument, SceneError,
@@ -26,6 +24,7 @@ use thiserror::Error;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::names_file::report_names_file_update;
+use crate::player_settings::{use_player_settings, StartSettings, SETTINGS_ACTIONS};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::project_sources::ProjectSources;
 #[cfg(not(target_arch = "wasm32"))]
@@ -562,11 +561,13 @@ impl LoadedProject {
             .add_plugin(RenderPlugin)
             .insert_resource(SceneLibrary::new(self.scenes.clone()))
             .insert_resource(self.prefabs.clone())
-            .insert_resource(self.manifest.display)
+            .insert_resource(DisplayControl::new(self.manifest.display))
             .insert_resource(self.manifest.render.settings())
             .insert_resource(self.manifest.render.view_layers.clone())
             .insert_resource(self.manifest.render_textures.clone())
-            .insert_resource(self.manifest.graphics);
+            .insert_resource(self.manifest.graphics)
+            .insert_resource(StartSettings::from(&self.manifest))
+            .insert_resource(SETTINGS_ACTIONS);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = &self.project_dir {
             match ProjectWatch::new(
@@ -668,19 +669,57 @@ fn prefab_error(scene: &str, error: PrefabPlacementError) -> ProjectError {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl LoadedProject {
-    /// Builds the app of a game window, with the settings file of the player.
-    pub(crate) fn build_desktop_app(
+    /// Builds the app of a game window, with the settings and the saves of the player.
+    pub(crate) fn build_window_app(
         &self,
-        headless_audio: bool,
-        level: Option<phi_render::RenderPreference>,
+        options: &crate::RunOptions,
     ) -> Result<App, ProjectError> {
-        let mut app = self.build_app(headless_audio)?;
-        crate::player_settings::apply_player_settings(&mut app.world, &self.manifest.project.name)?;
-        let settings = app.world.resource_or_default::<RenderSettings>();
-        if let Some(level) = level {
-            settings.level = level;
+        let mut app = self.build_app(false)?;
+        let name = &self.manifest.project.name;
+        match &options.saves {
+            Some(folder) => crate::player_files::open_files_in(&mut app.world, folder, name),
+            None => crate::player_files::open_player_files(&mut app.world, name),
         }
+        use_player_settings(&mut app.world);
+        override_render_level(&mut app, options.level);
         Ok(app)
+    }
+
+    /// Builds the app of a run with no window. It does not look for the settings and the
+    /// saves of the player, so a test or an agent gets the same game on each computer. It uses
+    /// only the folder of the options.
+    pub(crate) fn build_headless_app(
+        &self,
+        options: &crate::RunOptions,
+    ) -> Result<App, ProjectError> {
+        let mut app = self.build_app(true)?;
+        if let Some(folder) = &options.saves {
+            let name = &self.manifest.project.name;
+            crate::player_files::open_files_in(&mut app.world, folder, name);
+        }
+        use_player_settings(&mut app.world);
+        override_render_level(&mut app, options.level);
+        Ok(app)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl LoadedProject {
+    /// Gives the app the saves and the settings that the player has in this page. Call it before
+    /// the window host starts, so that the first script step and the first frame have them.
+    pub fn use_page_storage(&self, app: &mut App) {
+        let target = phi_storage::StorageTarget::Browser;
+        let storage = phi_storage::Storage::open(target, &self.manifest.project.name);
+        app.insert_resource(storage);
+        use_player_settings(&mut app.world);
+    }
+}
+
+/// Applies the render level of the command line, which is for one run.
+#[cfg(not(target_arch = "wasm32"))]
+fn override_render_level(app: &mut App, level: Option<phi_render::RenderPreference>) {
+    if let Some(level) = level {
+        crate::render_level_option::use_level_option(&mut app.world, level);
     }
 }
 
@@ -716,7 +755,7 @@ fn check_font_path(font: &str) -> Result<(), ProjectError> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use phi_render::RenderPreference;
+    use phi_render::{RenderPreference, RenderSettings};
 
     #[test]
     fn a_slow_load_in_frame_steps_says_that_frames_wait_for_preloads() {
@@ -810,7 +849,10 @@ mod tests {
         )
         .unwrap();
         let app = project
-            .build_desktop_app(true, Some(RenderPreference::Basic))
+            .build_headless_app(&crate::RunOptions {
+                level: Some(RenderPreference::Basic),
+                saves: None,
+            })
             .expect("Basic is a desktop rendering level");
         assert_eq!(
             app.world

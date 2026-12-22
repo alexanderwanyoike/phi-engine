@@ -1,8 +1,31 @@
 use std::time::Duration;
 
-use phi_asset::{AssetError, AssetPath, AssetServer, LoadState, MemoryReader};
-use phi_audio::AudioPlugin;
+use phi_asset::{AssetError, AssetPath, AssetServer, Handle, LoadState, MemoryReader};
+use phi_audio::{
+    apply_audio_command, AudioCommand, AudioPlugin, FadeSeconds, PlaySoundArgs, Sound, SoundId,
+    Volume,
+};
 use phi_core::App;
+
+fn play(app: &mut App, id: SoundId, sound: Handle<Sound>, volume: f32, looped: bool) {
+    let command = AudioCommand::Play(PlaySoundArgs {
+        id,
+        sound,
+        bus: None,
+        volume: Volume::new(volume).unwrap(),
+        looped,
+        fade_in: FadeSeconds::ZERO,
+    });
+    apply_audio_command(&mut app.world, command).unwrap();
+}
+
+fn stop(app: &mut App, id: SoundId) {
+    let command = AudioCommand::Stop {
+        id,
+        fade: FadeSeconds::ZERO,
+    };
+    apply_audio_command(&mut app.world, command).unwrap();
+}
 
 const BAD_WAV: &str = "assets/sounds/broken.wav";
 
@@ -90,7 +113,7 @@ fn sound_headers_select_the_format_and_the_loader_decodes_the_frames() {
 
 #[test]
 fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
-    use phi_audio::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+    use phi_audio::{AudioOutput, AudioStats};
 
     let reader = MemoryReader::default();
     let path = "assets/sounds/tone.wav";
@@ -105,18 +128,8 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         .unwrap();
     let once = SoundId::new(1);
     let repeating = SoundId::new(2);
-    app.world.send_event(PlaySound {
-        id: once,
-        sound,
-        volume: 0.5,
-        looped: false,
-    });
-    app.world.send_event(PlaySound {
-        id: repeating,
-        sound,
-        volume: 0.7,
-        looped: true,
-    });
+    play(&mut app, once, sound, 0.5, false);
+    play(&mut app, repeating, sound, 0.7, true);
     app.tick(0.016);
     let stats = app.world.get_resource::<AudioStats>().unwrap();
     assert!(!stats.hardware_available);
@@ -134,7 +147,7 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         .get_resource::<AudioOutput>()
         .unwrap()
         .is_playing(repeating));
-    app.world.send_event(StopSound { id: repeating });
+    stop(&mut app, repeating);
     app.tick(0.016);
     assert!(!app
         .world
@@ -146,13 +159,8 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
         2
     );
     let cancelled = SoundId::new(3);
-    app.world.send_event(StopSound { id: cancelled });
-    app.world.send_event(PlaySound {
-        id: cancelled,
-        sound,
-        volume: 1.0,
-        looped: true,
-    });
+    play(&mut app, cancelled, sound, 1.0, true);
+    stop(&mut app, cancelled);
     app.tick(0.016);
     assert!(!app
         .world
@@ -162,36 +170,6 @@ fn headless_playback_keeps_loop_ids_and_path_stats_until_stop() {
     assert_eq!(
         app.world.get_resource::<AudioStats>().unwrap().total_played,
         2
-    );
-}
-
-#[test]
-fn invalid_volume_does_not_count_as_a_play() {
-    use phi_audio::{AudioStats, PlaySound, Sound, SoundId};
-
-    let reader = MemoryReader::default();
-    let path = "assets/sounds/tone.wav";
-    reader.insert(path, wav()).unwrap();
-    let mut app = App::new();
-    app.insert_resource(AssetServer::new(reader))
-        .add_plugin(AudioPlugin { headless: true });
-    let server = app.world.get_resource_mut::<AssetServer>().unwrap();
-    let sound = server.load::<Sound>(path).unwrap();
-    server
-        .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
-        .unwrap();
-    for volume in [-1.0, f32::NAN, f32::INFINITY] {
-        app.world.send_event(PlaySound {
-            id: SoundId::new(1),
-            sound,
-            volume,
-            looped: true,
-        });
-    }
-    app.tick(0.016);
-    assert_eq!(
-        app.world.get_resource::<AudioStats>().unwrap().total_played,
-        0
     );
 }
 
@@ -233,7 +211,7 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
 
-    use phi_audio::{AudioOutput, AudioStats, PlaySound, Sound, SoundId, StopSound};
+    use phi_audio::{AudioOutput, AudioStats};
     use tracing::{Event, Level, Subscriber};
     use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 
@@ -241,7 +219,7 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     impl<S: Subscriber> Layer<S> for SoundWarnings {
         fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
             let meta = event.metadata();
-            if meta.level() == &Level::WARN && meta.target() == "phi_audio::playback_system" {
+            if meta.level() == &Level::WARN && meta.target() == "phi_audio::output_system" {
                 self.0.fetch_add(1, Ordering::Relaxed);
             }
         }
@@ -262,34 +240,28 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     let playing = SoundId::new(1);
     let cancelled = SoundId::new(2);
     let cancelled_early = SoundId::new(3);
-    for id in [playing, cancelled, cancelled_early] {
-        app.world.send_event(PlaySound {
-            id,
-            sound,
-            volume: 0.5,
-            looped: true,
-        });
-    }
     let warnings = Arc::new(AtomicUsize::new(0));
     let subscriber = tracing_subscriber::registry().with(SoundWarnings(warnings.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
+        for id in [playing, cancelled, cancelled_early] {
+            play(&mut app, id, sound, 0.5, true);
+        }
         app.tick(0.016);
         assert_eq!(
             app.world.get_resource::<AudioStats>().unwrap().total_played,
             0
         );
-        app.world.send_event(StopSound {
-            id: cancelled_early,
-        });
+        stop(&mut app, cancelled_early);
         app.tick(0.016);
     });
-    assert_eq!(warnings.load(Ordering::Relaxed), 1);
+    // The three plays are loops, and a loop that waits for its file gives no warning.
+    assert_eq!(warnings.load(Ordering::Relaxed), 0);
     app.world
         .get_resource_mut::<AssetServer>()
         .unwrap()
         .wait_ready(&[AssetPath::new(path).unwrap()], Duration::from_secs(2))
         .unwrap();
-    app.world.send_event(StopSound { id: cancelled });
+    stop(&mut app, cancelled);
     app.tick(0.016);
 
     let stats = app.world.get_resource::<AudioStats>().unwrap();

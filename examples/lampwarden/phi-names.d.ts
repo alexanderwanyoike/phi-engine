@@ -29,6 +29,7 @@ declare module "phi-engine/game" {
     models: never;
     images: never;
     sounds:
+      | "assets/music/cool-adventure.ogg"
       | "assets/sounds/dash.wav"
       | "assets/sounds/explosion.wav"
       | "assets/sounds/hit.wav"
@@ -46,6 +47,8 @@ declare module "phi-engine/game" {
     cubeMaps: never;
     fonts:
       | "fonts/Bangers-Regular.ttf";
-    audioBuses: never;
+    audioBuses:
+      | "effects"
+      | "music";
   }
 }

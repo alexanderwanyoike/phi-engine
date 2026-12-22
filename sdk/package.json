@@ -1,6 +1,6 @@
 {
   "name": "phi-engine",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "TypeScript SDK for games made with Phi Engine",
   "license": "MIT OR Apache-2.0",
   "repository": {
@@ -23,7 +23,9 @@
     "./particles": "./particles/index.ts",
     "./physics": "./physics/index.ts",
     "./render": "./render/index.ts",
+    "./save": "./save/index.ts",
     "./scene": "./scene/index.ts",
+    "./settings": "./settings/index.ts",
     "./ui": "./ui/index.ts"
   }
 }

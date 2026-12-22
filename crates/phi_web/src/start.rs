@@ -102,6 +102,7 @@ async fn start_game(
     let server = AssetServer::new(FetchReader::new(files.assets));
     let mut app = project.build_app_with_assets(false, server).await?;
     app.insert_resource(sound_paths);
+    project.use_page_storage(&mut app);
     let listener = PageListener::new(Rc::clone(report));
     let control = start_in(app, project.window_config(), canvas, listener)?;
     Ok(GameHandle::new(

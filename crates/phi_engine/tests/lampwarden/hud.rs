@@ -86,6 +86,8 @@ fn the_control_help_names_the_controls_of_the_device_that_the_player_used_last()
         parts.iter().all(|part| help.shows(part))
     };
     let mut game = Game::start_without_glooms();
+    // The help hides in the first frame, because the game waits for its preloads.
+    game.run(FRAME);
     assert!(shows_all(&game, &keyboard), "{}", game.control_help());
 
     game.tap_gamepad(GamepadButton::DPadUp);

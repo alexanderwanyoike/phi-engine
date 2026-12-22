@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 phi_core.workspace = true
 phi_input.workspace = true
+phi_names.workspace = true
 phi_scene.workspace = true
 taffy.workspace = true
 cosmic-text.workspace = true
@@ -17,5 +18,5 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+phi_test_log.workspace = true
 serde_json.workspace = true
-tracing-subscriber.workspace = true

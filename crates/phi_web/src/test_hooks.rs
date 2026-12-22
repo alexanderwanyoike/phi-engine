@@ -4,8 +4,8 @@
 use std::io::Cursor;
 
 use js_sys::{Promise, Reflect, Uint8Array, JSON};
-use phi_engine::asset::{AssetPath, ReadError};
-use phi_engine::audio::AudioStats;
+use phi_engine::asset::{AssetPath, AssetServer, ReadError};
+use phi_engine::audio::{AudioState, AudioStats};
 use phi_engine::core::App;
 use phi_engine::render::{with_current_frame, FrameRenderer};
 use phi_engine::script::ScriptRuntime;
@@ -78,11 +78,29 @@ impl GameHandle {
         })
     }
 
-    #[wasm_bindgen(js_name = holdTestAsset, unchecked_return_type = "Promise<void>")]
-    pub fn hold_test_asset(&self) -> Promise {
-        self.run_hook(|app, _, settle| {
-            app.insert_resource(crate::test_asset::held_test_asset());
-            settle.resolve(&JsValue::UNDEFINED);
+    /// Holds the next load of this file of the game, as a slow file does. A file that is loaded
+    /// already gives no load to hold, so the promise rejects.
+    #[wasm_bindgen(js_name = holdAsset, unchecked_return_type = "Promise<void>")]
+    pub fn hold_asset(&self, path: String) -> Promise {
+        self.run_hook(move |app, _, settle| {
+            let path = match AssetPath::new(&path) {
+                Ok(path) => path,
+                Err(error) => {
+                    return settle.reject(GameError::new(ErrorKind::Engine, error.to_string()))
+                }
+            };
+            match app.world.get_resource_mut::<AssetServer>() {
+                Some(server) => {
+                    server.hold([path.clone()]);
+                    if server.is_holding() {
+                        settle.resolve(&JsValue::UNDEFINED);
+                    } else {
+                        let message = format!("{path} does not load, so the hook cannot hold it");
+                        settle.reject(GameError::new(ErrorKind::Engine, message));
+                    }
+                }
+                None => settle.reject(GameError::new(ErrorKind::Engine, "the game has no assets")),
+            }
         })
     }
 
@@ -99,12 +117,18 @@ impl GameHandle {
                 .cloned()
                 .unwrap_or_default();
             let audio = serde_json::to_string(&audio).expect("audio stats are serializable");
-            let audio = JSON::parse(&audio).expect("serde_json writes valid JSON");
-            // Keep the original f32 serialization that the desktop replay compares.
-            let added = Reflect::set(&state, &JsValue::from_str("audio"), &audio)
-                .expect("the replay state is a plain object");
-            assert!(added, "the replay state accepts the audio field");
+            set_json_field(&state, "audio", &audio);
             settle.resolve(&state);
+        })
+    }
+
+    /// The result of the `audio.state` tool.
+    #[wasm_bindgen(js_name = audioState, unchecked_return_type = "Promise<object>")]
+    pub fn audio_state(&self) -> Promise {
+        self.run_hook(|app, _, settle| {
+            let text = serde_json::to_string(&AudioState::read(&app.world))
+                .expect("the audio state is serializable");
+            settle.resolve(&JSON::parse(&text).expect("serde_json writes valid JSON"));
         })
     }
 
@@ -153,6 +177,15 @@ impl GameHandle {
         }
         promise
     }
+}
+
+/// Adds a field to the replay state from its JSON text. The replay state keeps the original f32
+/// serialization that the desktop replay compares.
+fn set_json_field(state: &JsValue, key: &str, json: &str) {
+    let value = JSON::parse(json).expect("serde_json writes valid JSON");
+    let added = Reflect::set(state, &JsValue::from_str(key), &value)
+        .expect("the replay state is a plain object");
+    assert!(added, "the replay state accepts the {key} field");
 }
 
 fn replay_attempt(control: &GameControl, input: ReplayInput) -> Result<Promise, GameError> {

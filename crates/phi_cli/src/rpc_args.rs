@@ -1,11 +1,14 @@
 use std::path::Path;
 use std::slice;
 
-use phi_engine::render::{RenderPreference, WindowMode};
+use phi_engine::render::RenderPreference;
 use serde_json::json;
 
 use crate::flags::{Flags, Word};
-use crate::{animation_rpc, capture_rpc, particle_rpc, rpc_request_error::RpcRequestError};
+use crate::{
+    animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc,
+    rpc_request_error::RpcRequestError, saves_rpc, settings_rpc,
+};
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
 pub(crate) fn split_project<'a>(args: &[Word<'a>]) -> Result<(&'a Path, Vec<Word<'a>>), String> {
@@ -60,6 +63,10 @@ fn rpc_flags(cmd: &str) -> Flags {
             values: &["--render-texture"],
             switches: &[],
         },
+        "window-mode" | "display-mode" | "window-size" | "monitor" => Flags {
+            values: &[],
+            switches: &[display_rpc::KEEP],
+        },
         "play-clip" => Flags {
             values: &["--from", "--time", "--speed", "--crossfade", "--layer"],
             switches: &["--loop"],
@@ -83,6 +90,34 @@ fn rpc_flags(cmd: &str) -> Flags {
         "particles-emitter" => Flags {
             values: &["--set"],
             switches: &["--reset"],
+        },
+        "audio-play" => Flags {
+            values: &["--bus", "--volume", "--fade-in"],
+            switches: &["--loop"],
+        },
+        "audio-stop" | "audio-stop-bus" => Flags {
+            values: &["--fade"],
+            switches: &[],
+        },
+        "audio-sound-volume" => Flags {
+            values: &["--seconds"],
+            switches: &[],
+        },
+        "audio-bus" => Flags {
+            values: &["--volume", "--seconds"],
+            switches: &["--mute", "--unmute"],
+        },
+        "saves-read" | "saves-delete" => Flags {
+            values: &["--slot"],
+            switches: &[],
+        },
+        "saves-write" => Flags {
+            values: &["--version", "--data", "--slot"],
+            switches: &[],
+        },
+        "settings-set" => Flags {
+            values: &["--text-scale"],
+            switches: &[],
         },
         _ => Flags::NONE,
     }
@@ -118,11 +153,6 @@ fn rpc_request(
                 _ => return Err(InvalidArguments),
             };
             ("render.set_display", json!({ "vsync": vsync }))
-        }
-        "window-mode" => {
-            let mode: WindowMode = serde_json::from_value(json!(arg.ok_or(InvalidArguments)?))
-                .map_err(|_| InvalidArguments)?;
-            ("render.set_display", json!({ "window_mode": mode }))
         }
         "render-stats" if arg.is_none() => ("render.stats", json!({})),
         "render-textures" if arg.is_none() => ("render.textures", json!({})),
@@ -175,7 +205,13 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "sky-light",
     "mesh-material",
     "vsync",
+    "display",
     "window-mode",
+    "display-mode",
+    "window-size",
+    "monitor",
+    "confirm-display",
+    "revert-display",
     "render-stats",
     "render-textures",
     "graphics",
@@ -195,6 +231,21 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "particles-burst",
     "particles-state",
     "effects",
+    "audio-state",
+    "audio-play",
+    "audio-stop",
+    "audio-sound-volume",
+    "audio-volume",
+    "audio-bus",
+    "audio-stop-bus",
+    "saves-list",
+    "saves-read",
+    "saves-write",
+    "saves-delete",
+    "settings-state",
+    "settings-set",
+    "settings-save",
+    "settings-reset",
     "fonts",
     "capture",
     "mcp-bridge",
@@ -210,6 +261,16 @@ pub(crate) fn rpc_command(
         }
         "particles-set" | "particles-clear" | "particles-emitter" | "particles-burst"
         | "particles-state" | "effects" => particle_rpc::request(command, args),
+        "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
+        | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
+        "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
+            saves_rpc::request(command, args)
+        }
+        "settings-state" | "settings-set" | "settings-save" | "settings-reset" => {
+            settings_rpc::request(command, args)
+        }
+        "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
+        | "confirm-display" | "revert-display" => display_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
         "sky" => sky_request(args),
         "sky-light" => sky_light_request(args),
@@ -277,5 +338,7 @@ fn export_prefab_request(
     Ok(("prefab.export", json!({ "path": path, "id": id })))
 }
 
+#[cfg(test)]
+mod display_tests;
 #[cfg(test)]
 mod tests;

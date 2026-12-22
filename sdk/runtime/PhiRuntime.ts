@@ -29,12 +29,26 @@ import { runtimeScene } from './RuntimeScene';
 import { runtimeEnvironment } from '../render/Environment';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
+import { runtimeSaves } from './RuntimeSaves';
 import { runtimeSettings } from './RuntimeSettings';
 import { setLocalTransforms } from './WireTransforms';
 import { syncImageSizes } from './ImageSizes';
 import type { WireEntity, StepInputWire, WireBodyPose3D, WirePhysicsEvent } from './StepInputWire';
 import { spawnIds } from './StepInputWire';
 import { RuntimeWorld } from './RuntimeWorld';
+
+/**
+ * The commands that Rust also applies after a step that failed. A save of the settings writes the
+ * values that Rust has, so the changes of the settings are also here.
+ */
+const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
+  'write_save',
+  'delete_save',
+  'mark_save_damaged',
+  'set_text_scale',
+  'reset_settings',
+  'save_settings',
+];
 
 function dispatchTrigger(
   world: RuntimeWorld,
@@ -83,6 +97,7 @@ export class PhiRuntime {
     runtimeEnvironment.attach(this.output);
     runtimeScene.attach(this.output);
     runtimeSettings.attach(this.output);
+    runtimeSaves.attach(this.output);
   }
 
   register(components: Record<string, ComponentConstructor>): void {
@@ -317,7 +332,19 @@ export class PhiRuntime {
       );
       if (!reports.length) throw error;
       throw withCleanupErrors(error, reports);
+    } finally {
+      runtimeSaves.endStep();
+      runtimeSettings.endStep();
     }
+  }
+
+  /** Called by phi_script after a step that failed. Gives the commands that Rust applies, one time. */
+  takeSaves(): string {
+    const commands = this.output.pendingCommands.filter(({ op }) =>
+      COMMANDS_OF_A_FAILED_STEP.includes(op),
+    );
+    this.output.pendingCommands = [];
+    return JSON.stringify(commands);
   }
 
   private applyAnimatorUpdates(updates: readonly AnimatorUpdateWire[]): void {
@@ -342,6 +369,8 @@ export class PhiRuntime {
     assetBridge.sync(payload.asset_states);
     assetBridge.syncAnimationModels(payload.animation_models);
     if (payload.sound_paths) runtimeAudio.syncPaths(payload.sound_paths);
+    if (payload.audio) runtimeAudio.sync(payload.audio);
+    runtimeSaves.beginStep(payload.saves);
     this.output.pendingImpulses = [];
     this.output.pendingInterpolationResets.clear();
     this.output.interpolation.sync(payload.interpolated_poses, payload.interpolation_enabled);
@@ -360,7 +389,7 @@ export class PhiRuntime {
     runtimeGame.sync(payload.pause_reason, payload.can_quit);
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
-    runtimeSettings.sync(payload.viewport.text_scale);
+    runtimeSettings.beginStep(payload.viewport.text_scale, payload.settings_save);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {

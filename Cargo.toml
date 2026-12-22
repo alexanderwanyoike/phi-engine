@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "crates/phi_core",
     "crates/phi_json",
+    "crates/phi_names",
+    "crates/phi_storage",
     "crates/phi_asset",
     "crates/phi_scene",
     "crates/phi_animation",
@@ -21,10 +23,11 @@ members = [
     "crates/phi_engine",
     "crates/phi_cli",
     "crates/phi_web",
+    "crates/phi_test_log",
 ]
 
 [workspace.package]
-version = "0.13.0"
+version = "0.14.0"
 edition = "2021"
 rust-version = "1.97.1"
 license = "MIT OR Apache-2.0"
@@ -85,6 +88,8 @@ wgsl-parse = "0.6"
 
 phi_core = { path = "crates/phi_core" }
 phi_json = { path = "crates/phi_json" }
+phi_names = { path = "crates/phi_names" }
+phi_storage = { path = "crates/phi_storage" }
 phi_asset = { path = "crates/phi_asset" }
 phi_scene = { path = "crates/phi_scene" }
 phi_animation = { path = "crates/phi_animation" }
@@ -101,6 +106,7 @@ phi_net = { path = "crates/phi_net" }
 phi_rpc = { path = "crates/phi_rpc" }
 phi_mcp = { path = "crates/phi_mcp" }
 phi_engine = { path = "crates/phi_engine" }
+phi_test_log = { path = "crates/phi_test_log" }
 
 # QuickJS runs all the game scripts. Without optimisation, scripts use about three times as much time.
 [profile.dev.package.rquickjs-sys]

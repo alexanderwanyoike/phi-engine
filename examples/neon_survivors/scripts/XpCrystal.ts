@@ -1,6 +1,7 @@
 import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Component } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { PlayerController } from './PlayerController';
 
 export class XpCrystal extends Component {
@@ -26,7 +27,7 @@ export class XpCrystal extends Component {
     if (dist < this.pickupRadius) {
       const player = playerEntity.getComponent(PlayerController);
       player?.grantXp(1);
-      Audio.play('assets/sounds/pickup.wav');
+      Audio.play(EFFECT_SOUNDS.pickup, { bus: 'effects' });
       this.entity.destroy();
     }
   }

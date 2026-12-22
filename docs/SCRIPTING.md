@@ -729,11 +729,13 @@ Import each name from its module of the `phi-engine` package. In this repository
 | `phi-engine/input` | `Input`, `Key`, `Press`, `Cursor` and the types `ActionName`, `AxisName`, `InputDevice`, `KeyName`, `PressQuestion`, `CursorMode` and `CursorState` |
 | `phi-engine/animation` | `Animator` and the types `AnimatorKey`, `AnimatorLayer`, `BoneName`, `ClipName`, `LayerOptions`, `MarkerClip`, `MarkerEvent`, `MarkerName` and `PlayOptions` |
 | `phi-engine/assets` | `Assets`, `AssetsService`, `AssetPath`, `CubeMapPath`, `EffectPath`, `ImagePath`, `MaterialPath`, `MeshPath`, `ModelPath`, `SkyMaterialPath`, `SoundPath`, `TexturePath` |
-| `phi-engine/audio` | `Audio`, `AudioBusName`, `AudioService`, `PlayingSound`, `SoundOptions` |
+| `phi-engine/audio` | `Audio`, `AudioBus`, `AudioBusName`, `AudioService`, `FadeOptions`, `PlayingSound`, `SoundOptions`, `StopOptions` |
 | `phi-engine/particles` | `Particles` and the types `EmissionShape`, `EmitterName`, `EmitterPatch`, `LifeValue`, `ParticleBlend`, `ParticleBurst`, `ParticleCurve`, `ParticleDraw`, `ParticleEmitter`, `ParticleFlipbook`, `ParticleGradient`, `ParticleRange`, `ParticlesKey`, `ParticleShape` and `ParticleSpace` |
 | `phi-engine/physics` | `Body`, `Collider2D`, `Collider3D`, `CharacterBody2D`, `CharacterBody3D`, `Physics` and the collision shape and layer types, including `LayerName` and `ColliderLayerOptions` |
 | `phi-engine/render` | `Camera`, `Environment`, `EnvironmentPatch`, `SkyMaterial`, `SkyLightFile`, `MaterialParams`, `MaterialParamValue`, `PostProcess`, `PostProcessPatch`, `Tonemap`, `TextureCamera2D`, `TextureCamera3D`, `ViewLayer`, `ClipPlane`, `RenderTextureName`, `ViewLayerName`, `TextureLink`, `MaterialTexture`, `CameraClear`, `Camera2DOptions`, `Camera3DOptions`, `MainCamera2D`, `MainCamera3D`, `ViewLayerSelection`, `TextureCameraOptions`, `TextureCamera2DOptions`, `TextureCamera3DOptions` |
-| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme`, `Settings` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
+| `phi-engine/save` | `SaveFile` and the types `SavedFields`, `SaveFileOptions`, `SaveFileService`, `SaveState` and `SaveUpgrades` |
+| `phi-engine/settings` | `Settings` and the types `SettingsSaveState` and `SettingsService` |
+| `phi-engine/ui` | `Layer`, `Row`, `Column`, `Text`, `Button`, `Toggle`, `Slider`, `Choice`, `Bar`, `Icon`, `Image`, `Spacer`, `Theme` and their types, such as `LayerOptions`, `Anchor`, `FontPath`, `TextSize` and `Viewport` |
 
 Many constructors take an options object, such as `new Sprite2D({ ... })` or `new Bar({ ... })`. An unknown option name or `null` in place of the options throws a TypeError. The parts of a blueprint, such as `pointLight` or `body`, do the same. For an incorrect option name, the error gives the nearest correct name.
 
@@ -1151,7 +1153,7 @@ Both colliders must accept a layer of the other collider. Without a layer list, 
 
 Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. `Audio.play()` plays a sound file by its `SoundPath` on the desktop and in the browser.
 
-The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each path of a late one-shot. A late loop, such as music, gives no warning.
 
 In a browser, the first key or mouse press in the game starts audio output. Phi drops one-shot requests before that press. It keeps loop requests and starts them when the output and the file are ready.
 
@@ -1173,6 +1175,16 @@ export class LevelMusic extends Component {
 ```
 
 `stop()` does nothing when a sound has ended. Sound playback continues across a scene change unless a script stops it. A script reload stops the sounds of the previous script session.
+
+`Audio.play()` also takes a `bus` (see "Audio buses in phi.toml" below) and `fadeInSeconds`. A sound with no bus goes to the master volume only. A fade-in starts from silence. `PlayingSound` gives:
+
+| Member | Use |
+| --- | --- |
+| `volume` | The linear volume of the sound. A new value takes effect at once. |
+| `playing` | Read-only. True while the sound waits for its file, plays, or fades out after `stop()`. |
+| `bus` | Read-only. The bus of the sound, or `null`. |
+| `fadeTo(volume, { seconds })` | Fades the volume from its current value. |
+| `stop({ fadeSeconds })` | Stops the sound, after a fade out when `fadeSeconds` is more than 0. |
 
 ### Audio buses in phi.toml
 
@@ -1208,6 +1220,292 @@ The other causes are below. An unknown field and a bus that is not a table give 
 unknown field `muted`, expected `volume`
 invalid type: floating point `0.8`, expected a bus table such as { volume = 0.8 }
 ```
+
+### Buses, the master volume and fades in scripts
+
+`Audio.bus(name)` gives the `AudioBus` of a bus of `[audio.buses]`. Each call with the same name gives the same object. `Audio.volume` is the master volume of all output, and the default is 1. The output volume of a sound is the product of its volume, the volume of its bus and the master volume. A bus at 0.5 and a loop at 0.8 on it give 0.4.
+
+| `AudioBus` member | Use |
+| --- | --- |
+| `name` | Read-only. The bus name. |
+| `volume` | The linear volume of the bus. A new value takes effect at once. |
+| `muted` | A mute keeps the volume, so an unmute goes back to the same level. |
+| `fadeTo(volume, { seconds })` | Fades the volume of the bus from its current value. |
+| `stopAll({ fadeSeconds })` | Stops each sound on this bus, also the sounds of agents. |
+
+The volume of a bus belongs to the player. A game reads and sets bus volumes for the settings of the player, such as a volume slider, and does not change them for its own effects. For an effect, such as quiet music in a pause menu, change the volume of the sound. Then a player who set the music bus to 0.2 still hears it at 0.2 after the menu.
+
+```ts
+import { Audio, type AudioBusName } from "phi-engine/audio";
+import { Slider } from "phi-engine/ui";
+
+export function busSlider(label: string, name: AudioBusName): Slider {
+  const bus = Audio.bus(name);
+  return new Slider(label, (value) => { bus.volume = value / 100; }, {
+    min: 0, max: 100, step: 10, value: Math.round(Math.min(bus.volume, 1) * 100),
+  });
+}
+```
+
+A module can keep one music track over many scenes, because sounds continue across a scene change. A return to a scene with the same track starts no second loop:
+
+```ts
+// music.ts
+import type { SoundPath } from "phi-engine/assets";
+import { Audio, type PlayingSound } from "phi-engine/audio";
+
+let current: { path: SoundPath; sound: PlayingSound } | null = null;
+
+/** Plays one music loop. The same track plays on, and a new track crossfades in. */
+export function playMusic(path: SoundPath, seconds = 2): void {
+  if (current?.path === path && current.sound.playing) return;
+  current?.sound.stop({ fadeSeconds: seconds });
+  current = { path, sound: Audio.play(path, { bus: "music", loop: true, fadeInSeconds: seconds }) };
+}
+
+/** Fades the music track. The volume of the music bus stays the choice of the player. */
+export function fadeMusic(volume: number, seconds = 0.4): void {
+  current?.sound.fadeTo(volume, { seconds });
+}
+```
+
+The pause menu lowers the music track through this module, and gives it its full volume again when it closes:
+
+```ts
+import { Game } from "phi-engine/game";
+import { fadeMusic } from "./music";
+
+export function openPauseMenu(): void {
+  Game.pause();
+  fadeMusic(0.3);
+}
+
+export function closePauseMenu(): void {
+  fadeMusic(1);
+  Game.resume();
+}
+```
+
+- A fade uses an equal power curve on the frame clock. A fade of 0 seconds is a set. A set or a new fade ends the fade before it, and a new fade starts from the current value.
+- Audio needs the step data. Before the first step, such as in code at the top of a module, `Audio.bus()`, `Audio.play()` and a get or a set of `Audio.volume` give the error `Use Audio during a game step, such as in onStart().` So a set at the top of a module does not get lost with no error.
+- The getters give the state from the start of the script phase. A set or a `fadeTo()` with 0 seconds changes the getter at once. During a fade, the getter gives the value of the last step.
+- `playing` becomes false in the step after a sound ends. A `stop()` or a `stopAll()` of its bus with no fade makes it false at once. Stops from agents or tools reach the getters through the step data.
+- A volume change or a `fadeTo()` of a sound during its stop fade does nothing, because the stop fade has priority. A second stop with a fade also does nothing. A stop with no fade ends the sound at once, also during a stop fade.
+- Volumes and times are linear values and seconds, finite, 0 or more, and in the 32-bit float range. Other values give a `RangeError` at the call, for example `AudioBus.volume needs a volume of 0 or more, such as 0.5. It got -0.5.` or `PlayingSound.stop needs a fade time of 0 seconds or more, such as 1. It got Infinity.`
+- In a JavaScript game, options that are not an object, or a mute that is not true or false, give a `TypeError` at the call, for example `AudioBus.fadeTo needs the time in { seconds }, such as { seconds: 0.5 }. It got 0.4.`
+- A bus name that is not in `[audio.buses]` is a TypeScript error. In a JavaScript game it gives an `Error` at the call, for example `Audio.bus needs a bus of [audio.buses] in phi.toml, such as music. It got musik. The buses are effects, music.`
+- Rust checks each command again, because the wire is a public format. A bad command does not stop the other commands of the step.
+
+## Save the settings of the player
+
+`Settings` from `phi-engine/settings` keeps the choices of the player for the next start of the game. They are for all scenes and all save slots:
+
+```ts
+import { Component } from "phi-engine/scene";
+import { Settings } from "phi-engine/settings";
+import { Button, Choice, Column, Layer } from "phi-engine/ui";
+
+const TEXT_SCALES = [1, 1.5, 2];
+
+export class TextSizeMenu extends Component {
+  static runsWhenPaused = true;
+
+  override onStart(): void {
+    const size = new Choice(
+      "Text size",
+      ["100%", "150%", "200%"],
+      (selected) => {
+        Settings.textScale = TEXT_SCALES[selected] ?? 1;
+        Settings.save();
+      },
+      { selected: Math.max(0, TEXT_SCALES.indexOf(Settings.textScale)) },
+    );
+    const reset = new Button("Reset", () => {
+      Settings.reset();
+      Settings.save();
+      size.selected = 0;
+    });
+    this.ui.add(new Layer({ anchor: "center" }, [new Column({}, [size, reset])]));
+  }
+}
+```
+
+| `Settings` member | Use |
+| :--- | :--- |
+| `textScale` | The text size that the player selects, from 1 to 2. See [Text Size](#text-size). |
+| `save()` | Saves all settings of the player, which are the text size, the display, the graphics and the render level. A change with no save is only for this run. |
+| `reset()` | Gives each setting the value that the game has with no saved settings. These are the values of `phi.toml` and the text size 1. A `reset()` alone does not change the settings file, so call `save()` after it. |
+| `saveState` | Tells what happened to the last save in this run. |
+
+| `saveState.state` | The last save |
+| :--- | :--- |
+| `none` | The game saved no settings in this run. |
+| `saving` | The game saved, and the write did not end yet. |
+| `saved` | The settings are in the settings file, or in the storage of the page. |
+| `failed` | Phi could not write the settings. `saveState.reason` tells why, for the log or a notice. The settings stay in this run. |
+
+- **Window changes**: a `reset()` that changes the window mode, the window size or the monitor waits for a confirm, as in [Confirm or revert](RENDERING.md#confirm-or-revert). With no confirm, the old window comes back after 15 seconds. A `save()` before the confirm writes the old window values, so save after it. No script can confirm yet, but the tools can.
+- **Render level**: a level of `--render-level` stays in this run, also after a `reset()`. The file gets the level of the player.
+- `save()`, `reset()` and a set of `textScale` work only in a game step, which is a hook or a callback that Phi calls. At a different time, such as at the top of a module or after an `await`, they give an error, such as `Use Settings.save() during a game step, such as in onStart().`
+- If a step fails, Phi keeps the changes of the text size, the resets and the saves that the scripts made in it before the error.
+- **In a browser**: a page saves the text size and the graphics in its storage, and uses them again after a reload. It does not save the display and the render level. With a full or a blocked storage, the state is `failed` with the reason. If two tabs of one game save, the last save wins.
+- A run with no window keeps the settings only in memory, unless `--saves` gives a folder.
+- `phi-engine/ui` also exports `Settings` for older games. It is the same object. This export is deprecated. The next minor release after the one that adds `phi-engine/settings` removes it, so change the import.
+
+[RENDERING.md](RENDERING.md#the-settings-file) describes the file.
+
+## Save the data of the player
+
+`SaveFile` from `phi-engine/save` keeps data between two starts of a game, such as the progress of a level game or the best score. Define each save one time, in a module of its own:
+
+```ts
+// scripts/save/progressFile.ts
+import { SaveFile } from "phi-engine/save";
+
+export interface Progress {
+  highestLevel: number;
+  bestSeconds: number[];
+}
+
+export const ProgressFile = SaveFile.define<Progress>("progress", {
+  version: 1,
+  defaults: { highestLevel: 1, bestSeconds: [] },
+});
+```
+
+Then load and save the data in a component:
+
+```ts
+import { Component, type Entity } from "phi-engine/scene";
+import { ProgressFile } from "@/save/progressFile";
+
+export class LevelGoal extends Component {
+  level = 1;
+
+  override onTriggerEnter(other: Entity): void {
+    if (other.name !== "Player") return;
+    const progress = ProgressFile.load();
+    progress.highestLevel = Math.max(progress.highestLevel, this.level + 1);
+    ProgressFile.save(progress);
+  }
+}
+```
+
+A small game can let TypeScript find the type of the data from the defaults:
+
+```ts
+const ScoreFile = SaveFile.define("score", { version: 1, defaults: { best: 0 } });
+
+/** Saves only a new record, so the game does not write in each frame. */
+export function reportScore(score: number): void {
+  if (score > ScoreFile.load().best) ScoreFile.save({ best: score });
+}
+```
+
+| `SaveFile` member | Use |
+| :--- | :--- |
+| `load()` | Gives a new copy of the data, or of the defaults when the slot has no data. A change of the copy does not change the save. |
+| `save(value)` | Replaces the data of the slot. `load()` gives the new data at once, also in the same step. The game does not wait for the disk. |
+| `delete()` | Removes the data of the slot. |
+| `state` | Tells what happened to the data. See the table below. |
+| `slot(name)` | A different slot of the same save, such as the profile of a second player. The first slot is `main`. |
+| `slots` | The names of the slots that have data, in alphabetical order. |
+| `name`, `slotName` | The name of the save and of the slot. |
+
+Slots keep the data of more than one player:
+
+```ts
+const pip = ProgressFile.slot("pip");
+if (pip.state.state === "recovered") this.showNotice("Your save was damaged. A new one starts.");
+pip.save({ ...pip.load(), highestLevel: 2 });
+const names = ProgressFile.slots; // ["main", "pip"]
+```
+
+| `state.state` | The data of the slot |
+| :--- | :--- |
+| `new` | The slot has no data, so `load()` gives the defaults. |
+| `loaded` | The data comes from an earlier start of the game. |
+| `upgraded` | The data comes from an older version of the game and went through the upgrade steps. |
+| `saving` | The game saved, and the write did not end yet. |
+| `saved` | The last save is on the disk, or in the storage of the page. |
+| `recovered` | The file is damaged or an upgrade step failed, and there is no good backup. So `load()` gives the defaults. The next save keeps the old file with a `.bad` name. |
+| `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. The log has one line about it. |
+| `failed` | Phi could not read or write the save. `state.reason` tells why, for the log or a notice. |
+
+After a failed write, the new data stays in memory until the game closes, so the player can play on and the game can save again. If Phi could not read a save, then `load()` gives the defaults, and a save changes nothing. In both cases the log has the reason. A page with a blocked storage is different. It has no old data to protect, so a save stays in memory until the page closes. There, `delete()` changes nothing, and the log has the reason.
+
+### Change the form of the data
+
+A new version of a game can need its data in a new form. Add 1 to `version`, and add one upgrade step for the new version. The step gets the data of the version before it, and gives the data of its own version:
+
+```ts
+import { SaveFile } from "phi-engine/save";
+
+export interface Progress {
+  highestLevel: number;
+  bestSeconds: number[];
+  hints: boolean;
+}
+
+export const ProgressFile = SaveFile.define<Progress>("progress", {
+  version: 3,
+  defaults: { highestLevel: 1, bestSeconds: [], hints: true },
+  upgrades: {
+    // Version 1 had the name `level`.
+    2: ({ level, ...old }) => ({ ...old, highestLevel: level }),
+    // Version 2 had only the best time of all levels.
+    3: ({ best, ...old }) => ({ ...old, bestSeconds: typeof best === "number" ? [best] : [] }),
+  },
+});
+```
+
+A save of version 1 goes through step 2 and then through step 3. A save of version 2 goes only through step 3. After the steps, a top-level field that is missing or `undefined` gets its default value. So `hints` needs no step, and step 2 can also get a save with no `level`. A game that only adds a field with a default can keep its version.
+
+- Keep each old step, because a player can start the new game with a very old save. `SaveFile.define()` gives an error for a missing step, such as `` SaveFile 'progress' has no upgrade step 2. Add `2: (old) => ({ ...old })`. ``
+- The fields of `old` have the type `unknown`, because TypeScript cannot know the data of an older game. Check a field before you use it, as step 3 does.
+- The last step can have the type of the data as its return type. TypeScript then finds an error in the name of a field. Such a step gives each field, so it checks each old field and does not use `...old`:
+
+  ```ts
+  import type { SavedFields } from "phi-engine/save";
+
+  const toVersion3 = ({ highestLevel, best }: SavedFields): Progress => ({
+    highestLevel: typeof highestLevel === "number" ? highestLevel : 1,
+    bestSeconds: typeof best === "number" ? [best] : [],
+    hints: true,
+  });
+  ```
+
+- The steps run at the first `load()`, `save()` or `state` of the slot. The state is then `upgraded`. The file on the disk changes only with the next save.
+- A step can run again, for example after a script error. So a step uses only `old`, and has no other effect. A step cannot use a `SaveFile`.
+
+If a step throws an error, or gives a value that JSON cannot keep, the game does not stop. Phi uses the backup of the save, which is the save before the last one. The backup also goes through its steps. If there is no good backup, `load()` gives the defaults and the state is `recovered`. The log has the name of the save and the reason.
+
+A save that a step refused is not lost. Its file stays as it is until the next save of the slot, so a corrected game loads it at its next start. A reload of the scripts is not a new start, so stop the game and start it again after you correct a step. The next save keeps a copy of each refused save, also of the backup, with a name with `.bad`, such as `main.bad.json`. A page keeps no backup, so there the state is `recovered` at once.
+
+### Rules for the data
+
+- The data is a plain object that JSON can keep, with numbers, texts, booleans, `null`, arrays and plain objects. A value such as `NaN`, `undefined`, a function, a `Date`, a `Map` or a `Vector2` is an error at the call of `save()`, for example `SaveFile 'progress' slot 'main' cannot save level. NaN is not JSON.`
+- Half of an emoji in a text is also an error, because JSON cannot keep it. Cut a name with `Array.from(name).slice(0, 8).join("")`, not with `name.slice(0, 8)`.
+- The data of one slot has at most 100 levels and 1 MiB (1048576 bytes) of JSON.
+- The names of a save and of a slot have 1 to 64 letters, digits, `-` and `_`. Two names cannot differ only in upper and lower case, because Windows and macOS would use one file for them.
+- `version` is the version of the form of the data, from 1. Data of a higher version gives the state `newer`. Data of a lower version goes through the upgrade steps (see [Change the form of the data](#change-the-form-of-the-data)).
+- A top-level field that the data does not have gets its value from `defaults`, for each version of the data. Phi does not look inside the fields, and does not check their types.
+- `load()`, `save()`, `delete()`, `state` and `slots` work only in a game step, which is a hook or a callback that Phi calls. At the top of a module, after an `await`, in a timer and in an event of the page such as `pagehide`, they give the error `Use SaveFile during a game step, such as in onStart().` `SaveFile.define()` and `slot()` work at each time.
+- Save when the data changes. `Game.quit()` and the close button do not call `onDestroy()`, so do not save there.
+- If a step fails, Phi keeps the saves and the deletes that the scripts made in it before the error. This is also true for the script error that stops a game in a page.
+
+### Where the data is
+
+| Run | Data |
+| :--- | :--- |
+| `phi run` with a window, also with `--rpc` | The folder of the user, as `phi/games/<name of the game>/saves/<save>/<slot>.json`. This folder is in `~/.local/share` or `$XDG_DATA_HOME` on Linux, `%APPDATA%` on Windows and `~/Library/Application Support` on macOS. |
+| A web build | `localStorage` of the page. |
+| `phi run --screenshot`, `phi run --mcp` and tests | Memory. The run reads and changes no file of the player. |
+| Each `phi run` with `--saves <dir>` | The folder `<dir>`, as `<dir>/saves/<save>/<slot>.json`. The run uses `<dir>/settings.toml` for the settings, and no file of the player. |
+
+A save stays after a script reload, a scene change and a close of the game, also when the game saves and calls `Game.quit()` in the same frame. [ARCHITECTURE.md](ARCHITECTURE.md#files-of-the-player-phi_storage) describes the form of the files and the safe write.
+
+An agent can read and change the saves of a running game, for example to test an upgrade step. See [Test a save](MCP_SPEC.md#test-a-save).
 
 ## Interface Elements
 
@@ -1294,7 +1592,8 @@ The width and height must be finite and above 0. The tint is a `Color` and defau
 
 ```ts
 import { Component } from "phi-engine/scene";
-import { Button, Choice, Column, Layer, Settings, Slider, Toggle } from "phi-engine/ui";
+import { Settings } from "phi-engine/settings";
+import { Button, Choice, Column, Layer, Slider, Toggle } from "phi-engine/ui";
 
 const TEXT_SCALES = [1, 1.5, 2];
 
@@ -1333,7 +1632,7 @@ export class SettingsMenu extends Component {
 
 ### Text Size
 
-`Settings.textScale` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A setter with a value outside 1 to 2 gives an error. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
+`Settings.textScale` from `phi-engine/settings` is the text size that the player selects, from 1 to 2. All text in the interface grows by this scale, and the layout makes the elements larger for it. A set to a value outside 1 to 2 gives an error, and also a set outside a game step, such as at the top of a module. Rust keeps the scale in `UiViewport`, so it stays when the scripts reload or the scene changes. After a script sets it, `Settings.textScale` gives the new value at once, and `this.ui.viewport.textScale` gives it from the next step.
 
 ### Fonts
 
@@ -1440,7 +1739,7 @@ Each target compiles one script host, so `phi_script` has no host trait. `Script
 3. Rust sends `dead_ids`: the IDs of the entities that left the world without a script despawn, such as those that another tool removed, and of the spawns that it refused for a reason other than physics. It sends them, sorted, until a step succeeds. The scripts keep the set of IDs that Rust has, and destroy only the entities in `removed_ids`, in their despawn order, and then in `dead_ids`, in creation order. If Rust cannot guarantee that the script tree is current, it confirms the destruction order in the next phase.
 4. A 3D rotation moves as the four numbers `[x, y, z, w]` of a quaternion, with no conversion. The scripts send only normalized rotations, because `transform3d.rotation` refuses a wrong value at the set (see "3D Rotations"). Rust also normalizes each rotation that it gets, as a guard. If a rotation has no length, or if a number is too large for a 32-bit number, Rust gives a command error. The entity then keeps its old rotation, and its other values still change.
 5. The scripts send an entity back only when one of its values changed. `sdk/runtime/EntityValues.ts` finds these changes. If only transforms changed, the command includes only the changed 2D or 3D transforms. Other changes and incomplete comparisons require a full entity update. It compares only some entities. A change of a transform marks its entity. When `get()` gives a script the engine data of an entity, the runtime compares that entity in each phase from then on. A new entity is compared once. The other entities cost nothing, so a level with many static entities stays fast. There is one exception. When a script adds an entity, the scripts send its full data in the spawn command, and then again in the next update.
-6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
+6. If a step fails, the scripts retry each queued update with the current values. They combine its fields with new changes. They also resend the interface commands from that step. The runtime also repeats pending spawns, parent changes, destruction and world position commands. The saves and deletes of `SaveFile` do not wait for the next step, because a page has none after a script error. Rust gets them with `__phiTakeSaves` directly after the step that failed. The changes of `Settings`, which are the text size, the resets and the saves, do the same. All other commands from that step do not repeat, such as camera, post-process, scene change, pause, sound, animation, impulse and preload commands.
 7. In protocol 35, `world_links` changes which entities use a world pose. On the first read in a phase, `__phiWorldTransform(id)` gives both transforms. A second read uses the same values. Roots still show their current local edits. A removed child keeps its last phase pose for `onDestroy`. This includes a pose from an update that threw an error. The pose also survives a deferred despawn or a failed scene change step. A surviving child shows the pose at the start of the phase until the runtime clears the old link.
 8. The runtime sends each `spawn` in parent-first order. It sends `set_parent`, `set_world_position` and `despawn` in call order after all local changes. `parent_updates` corrects a refused parent change. The `set_world_position` command has either `position2d` or `position3d`. After a world move or keep-world parent change succeeds, Rust sends the new local transform in `local_transforms`. The runtime applies each acknowledgment once before it checks for changes from scripts. It then applies `entity_updates` (see "Changes from Other Tools").
 

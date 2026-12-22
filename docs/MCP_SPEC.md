@@ -4,7 +4,7 @@ Phi Engine is built to be **first-class controllable by AI agents** via the **Mo
 
 ## Core Principle
 
-Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` exposes those exact commands as MCP tools, plus visual inspection (`render_capture_viewport`) and deterministic playtesting (`playtest_inject_input`, `playtest_step_frames`).
+Every visual editor action maps to a `phi_scene::SceneCommand`. Every audio action maps to a `phi_audio::AudioCommand`. The save tools use the `phi_storage::Storage` of the game. The settings tools use the `phi_storage::SettingsActions` of the game, as the scripts do. `phi_mcp` exposes those exact commands as MCP tools, plus visual inspection (`render_capture_viewport`) and deterministic playtesting (`playtest_inject_input`, `playtest_step_frames`).
 
 ## Available MCP Tools (v0.1)
 
@@ -25,6 +25,21 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `particles_burst` | Spawns `count` particles of one emitter at the next step, also when the emitter does not emit (RPC method `particles.burst`, `SceneCommand::BurstParticles`). Give `id`, `emitter` and `count` (1 or more). |
 | `particles_get_state` | Reads the effect path and the state of the last step (RPC method `particles.state`). Give `id`. Gives `effect`, `playing`, `finished`, `emitters` (the `name`, `emitting` and live particle `count` of each) and `error`. The error is the load error of the effect file, with the file and the JSON path, or else the first emitter value that the effect could not take. After a failed reload the effect plays with the last good file, and the error stays until a save fixes the file. An effect that never loaded has no `emitters`, draws nothing and keeps its error. Before the first step, `emitters` is empty. |
 | `particles_list_effects` | Lists each effect file that the game loaded (RPC method `particles.effects`). Each item gives `path`, `state` (`loading`, `ready` or `failed`), its `emitters` names, the entity IDs in `users`, and the load `error`. Takes no parameters. |
+| `audio_state` | Reads the audio mix (RPC method `audio.state`). Takes no parameters. Gives `output` (`device`, `waiting_for_press` in a browser before the first press, or `none` with no device), `volume` (the master volume), `buses` and `sounds`. Each bus of `[audio.buses]` of `phi.toml` gives `name`, `volume`, `muted` and `fade` (`{ "to", "seconds_left" }`, or `null`). Each sound that waits, plays or stops with a fade gives `id`, `path`, `bus` (`null` for no bus), `volume`, `output_volume`, `state` (`waiting`, `playing` or `stopping`), `loop` and `seconds` of play on the frame clock. `output_volume` is the volume after the bus, the mute and the master volume, so a sound at 0.8 on a bus at 0.5 gives 0.4. |
+| `audio_play` | Plays a WAV or Ogg file of `assets/` (RPC method `audio.play`, `phi_audio::AudioCommand::Play`). Give `path`. Optional: `bus` (a bus of `phi.toml`), `volume` (1 if not given), `loop` and `fade_in_seconds`. A sound with no bus uses only its volume and the master volume. The call waits until the file loads, and a file that does not load gives its load error. Gives `{ "id": ... }`. |
+| `audio_stop` | Stops a sound (RPC method `audio.stop`, `AudioCommand::Stop`). Give `id`. Optional: `fade_seconds`. With a fade, a sound that plays is `stopping` until the fade ends. A sound that did not start yet (`waiting`) ends at once, also with a fade. A second stop with a fade does nothing, and a stop with no fade ends the sound at once. Gives the new audio state. |
+| `audio_set_sound_volume` | Sets the volume of a sound (RPC method `audio.set_sound_volume`, `AudioCommand::SetSoundVolume`). Give `id` and `volume`. Optional: `seconds`, the fade time (0 sets the volume at once). A stopping sound keeps its stop fade. Gives the new audio state. |
+| `audio_set_volume` | Sets the master volume (RPC method `audio.set_volume`, `AudioCommand::SetVolume`). Give `volume`. Gives the new audio state. |
+| `audio_set_bus` | Changes a bus (RPC method `audio.set_bus`, `AudioCommand::SetBus`). Give `bus`. Optional: `volume`, `muted` and `seconds`, the fade time of `volume` (0 sets it at once). A mute keeps the volume of the bus. A value that is not given keeps its value. Give `volume`, `muted` or both, and give `seconds` only with `volume`. Else the call changes nothing and gives `-32602`, such as `audio.set_bus (in MCP audio_set_bus) needs volume or muted, such as {"bus": "music", "volume": 0.5}.` Gives the new audio state. |
+| `audio_stop_bus` | Stops all sounds of a bus, also the sounds of scripts (RPC method `audio.stop_bus`, `AudioCommand::StopBus`). Give `bus`. Optional: `fade_seconds`. Each sound stops as with `audio_stop`, so a sound that did not start yet ends at once. Gives the new audio state. |
+| `saves_list` | Lists the saves of the player (RPC method `saves.list`, `phi_storage::Storage`). Takes no parameters. Gives `saves` and `unlisted`. Each save gives `file`, `slot`, `version`, `size` (the bytes of the JSON text of its data) and `state`. The state is `new`, `loaded`, `recovered`, `newer`, `saving`, `saved` or `failed`, as in [SCRIPTING.md](SCRIPTING.md#save-the-data-of-the-player), and `failed` also gives a `reason`. `version` and `size` are `null` if the game cannot use the data. `unlisted` has each save folder that Phi could not list, as `file` and `reason`. There, a `file` of `null` means all saves of the game. CLI: `phi rpc saves-list`. |
+| `saves_read` | Reads one slot (RPC method `saves.read`). Give `file`. Optional: `slot` (`main` if not given). Gives the fields of `saves_list` and `data`. A slot that the game cannot use, or that has no data, gives `null` as its `data`. The data is as in the save, before the upgrade steps and the defaults of the game. CLI: `phi rpc saves-read <file> [--slot <slot>]`. |
+| `saves_write` | Replaces the data of one slot (RPC method `saves.write`). Give `file`, `version` and `data` (an object or an array). Optional: `slot`. A script loads the data in the next step of the game. The write has the checks of `SaveFile.save()`. Gives the fields of `saves_list`. CLI: `phi rpc saves-write <file> --version <n> --data '<json>' [--slot <slot>]`. |
+| `saves_delete` | Deletes the data of one slot with its backup (RPC method `saves.delete`). Give `file`. Optional: `slot`. A script sees an empty slot in the next step of the game. Gives the fields of `saves_list`. CLI: `phi rpc saves-delete <file> [--slot <slot>]`. |
+| `settings_state` | Reads the settings of the player (RPC method `settings.state`). Takes no parameters. Gives `settings` and `save_state`. `settings` has the values that a save writes, with the names of [the settings file](RENDERING.md#the-settings-file). A display change that waits for a confirm is not in them. `save_state` gives the `state` of the last save in this run, which is `none`, `saving`, `saved` or `failed`, and `failed` also gives a `reason`. CLI: `phi rpc settings-state`. |
+| `settings_set` | Sets the text scale of the player (RPC method `settings.set`). Give `text_scale`, from 1 to 2. The scripts and the picture get it in the next step of the game. A value out of range changes nothing and gives `-32602`, such as `invalid settings.set params: /text_scale must be between 1.0 and 2.0.` It changes no file, so call `settings_save` to keep the value. `render_set_display`, `render_set_graphics` and `render_level` change the other settings. Gives the fields of `settings_state`. CLI: `phi rpc settings-set --text-scale <n>`. |
+| `settings_save` | Saves all settings of the player (RPC method `settings.save`), as `Settings.save()` of a script does. Takes no parameters. The next start of the game uses them. A save that the store refuses gives `-32000` with the reason. Gives the fields of `settings_state`. With a file, `save_state` is first `saving`. Call `settings_state` until it is `saved`, or `failed` with the reason. The answer of `settings_save` can also have `failed`. See [Test the settings of the player](#test-the-settings-of-the-player). CLI: `phi rpc settings-save`. |
+| `settings_reset` | Gives each setting the value that the game has with no saved settings (RPC method `settings.reset`), as `Settings.reset()` of a script does. Takes no parameters. It changes no file. A change of the window mode, the window size or the monitor waits for a confirm. The answer then also has `display`, with `change`, `seconds_left`, `next` and `current`, as in [Change the display](#change-the-display). Until the confirm, `settings` has the old window values. To keep all values, call `render_confirm_display` first and then `settings_save`. With no change that waits, call only `settings_save`. Gives the fields of `settings_state`. CLI: `phi rpc settings-reset`. |
 | `scene_spawn_entity` | Spawns a new entity with name, tag, position, scale, rotation, shape (`quad`, `circle`, `ring`, `diamond`, `triangle`), RGBA color, and HDR `emissive` glow intensity. |
 | `scene_spawn_spot_light` | Creates a spot light entity (RPC method `scene.spawn_spot_light`). Give an optional `name`, `tag`, `position` and `rotation` (three XYZ Euler angles in radians) and the required `light` object. The light points along local negative Z. |
 | `scene_set_spot_light` | Sets a spot light on an existing entity (RPC method `scene.set_spot_light`). Give `id`, the full `light` object, and optional `position` and `rotation`. The light object has `color` (linear RGBA object), `intensity`, `range`, `inner_angle` and `outer_angle` (half-angles in radians, limited to 0 <= inner <= outer <= pi/2), and optional `shadows` (false by default), `shadow_depth_bias` (0.02) and `shadow_normal_bias` (1.8). |
@@ -39,7 +54,10 @@ Every visual editor action maps to a `phi_scene::SceneCommand`. `phi_mcp` expose
 | `render_set_environment` | Changes the sky, the ambient light and the fog of the 3D scene while the game runs (RPC method `render.environment`, `SceneCommand::SetEnvironment`). The values are `sky_light_intensity`, `sky_light_rotation` (radians about world X), `sky_zenith`, `sky_horizon`, `sky_horizon_glow`, `sky_ambient`, `ground_ambient` and `fog_color` (linear RGBA objects such as `{"r": 0.1, "g": 0.1, "b": 0.2, "a": 1.0}`), and `fog_density`. `sky` is `"gradient"` or `{ "material": "<path.mat>", "params": { ... } }`. A new sky material makes the call wait until the material file and the images of its params load. `sky_light_file` is `{ "diffuse": "<path.ktx2>", "specular": "<path.ktx2>" }` or `null`. The two prefiltered cubes light the meshes in place of the cubes of the sky, and `null` removes the file. A new file makes the call wait until both cubes load. A load error, a material that is not a sky material or a cube that is not valid gives the error, and the environment does not change. A missing value keeps its setting, and an unknown name is an error. The result gives the flat environment, `sky` and `sky_light_file`, as `engine.state` gives them. `sky_light_file` is `null` when the scene has no file. The gradient is `"gradient"`. CLI: `phi rpc sky gradient`, `phi rpc sky <path.mat> [--params '<json>']`, `phi rpc sky-light <diffuse.ktx2> <specular.ktx2>` or `phi rpc sky-light none`. See "Scene Environment" in [RENDERING.md](RENDERING.md#scene-environment). |
 | `render_level` | Gives the active rendering level, adapter name and requested maximum (RPC method `render.level`). An optional `level` of `auto`, `full`, `standard` or `basic` requests a maximum. Another query gives the active level after the device starts. Basic uses the CPU renderer on the desktop and in headless MCP. |
 | `render_stats` | Gives the active `FrameStats`: `fps`, `cpu_frame_ms`, `level`, `adapter`, `msaa4_available`, `ambient_occlusion_available` and `pipelines_made_during_play` (RPC method `render.stats`). It takes no parameters. F3 in the game window or browser canvas shows or hides the same stats. The headless MCP mode has no window frame loop, so it returns zero for fps and CPU time. |
-| `render_set_display` | Changes the display settings of the game window while the game runs (RPC method `render.set_display`). `vsync` is `true` or `false`. `frame_limit` is the largest number of frames in each second, 20 or more, and `0` removes the limit. `window_mode` is `windowed`, `borderless` or `fullscreen`. A missing value keeps its setting, and an unknown name is an error. The result gives all the display settings. The settings are not part of the scene, so this tool uses no `SceneCommand`. A game of `phi run --mcp` has no window, so the settings have no effect there. |
+| `render_display` | Reads the display of the game (RPC method `render.display`). `supports` gives what the target can change, `monitors` and `modes` give the lists, `current` gives the values of now, and `change` gives the state of the last change. Takes no parameters. CLI: `phi rpc display`. See [Change the display](#change-the-display). |
+| `render_set_display` | Changes the display while the game runs (RPC method `render.set_display`). `vsync` is `true` or `false`. `frame_limit` is the largest number of frames in each second, 20 or more, and `0` removes the limit. These two apply at once. `window_mode` is `windowed`, `borderless` or `fullscreen`. `mode` is an item of the `modes` of `render_display`, `size` is `{"width", "height"}` in pixels, and `monitor` is the `id` of a monitor. These four wait for a confirm, and the old values come back if nobody confirms in time. `confirm_seconds` (5 to 60, default 15) sets the time of the wait, and `keep: true` skips the wait. A missing value keeps its setting, and an unknown name is an error. A value that the target does not have, such as `fullscreen` on Wayland, is an error. The result gives the change and the current values. The display is not part of the scene, so this tool uses no `SceneCommand`. CLI: `phi rpc vsync`, `frame-limit`, `window-mode`, `display-mode`, `window-size` and `monitor`. |
+| `render_confirm_display` | Keeps the display change that waits (RPC method `render.confirm_display`). The result gives the change and the current values. Takes no parameters. CLI: `phi rpc confirm-display`. |
+| `render_revert_display` | Puts the old display values back now, if a change waits (RPC method `render.revert_display`). The result gives the change and the current values. Takes no parameters. CLI: `phi rpc revert-display`. |
 | `render_graphics` | Reads the requested graphics settings (RPC method `render.graphics`). Gives `msaa4_available`, `effective_msaa`, `effective_fxaa`, `ambient_occlusion_available` and `effective_ambient_occlusion` for the active renderer. These values are null before a renderer starts. Takes no parameters. CLI: `phi rpc graphics`. |
 | `render_set_graphics` | Changes the graphics settings (RPC method `render.set_graphics`). Accepts the fields of the [graphics table](RENDERING.md#graphics-settings). A missing field keeps its value. Invalid values leave all settings unchanged. Returns the requested and effective settings, as `render.graphics` does. Use `phi rpc set-graphics '{"shadow_quality":"low"}'` to change the shadow quality. MSAA, FXAA, shadow quality and atlas size take effect on Full and Standard. Screen-space ambient occlusion takes effect on Full with at least five storage textures per shader stage. |
 | `render_textures` | Lists project render textures (RPC method `render.textures`). It gives their pixel sizes, all cameras in draw order with each camera state and whether they draw at the current level. Takes no parameters. |
@@ -173,6 +191,143 @@ phi rpc capture hit-burst-frame-6.png
 
 A particles call on an entity with no `Particles` gives `The entity 12 has no Particles. Give an effect with particles.set.` When the effect is loaded, an unknown emitter name gives the nearest name, such as `Particles of assets/effects/wraith-ink.vfx has no emitter 'trial'. Did you mean 'trail'?` The emitter values and the names of an effect that is not loaded get their checks when it loads, and `particles_get_state` gives the first error.
 
+## Check a mix
+
+An agent can play a sound, change a bus and read the mix with no audio device. The audio tools change the mixer through `phi_audio::apply_audio_command`, as scripts do, so they get the same checks.
+
+1. Call `audio_play` with `{"path":"assets/sounds/theme.ogg","bus":"music","volume":0.8,"loop":true}`. It gives `{"id":1}`.
+2. Call `audio_set_bus` with `{"bus":"music","volume":0.5}`.
+3. Read `output_volume` of the sound in the result, or call `audio_state`. It is 0.4, with the rounding of an `f32` value (`0.4000000059604645`), as for the other numbers of the tools.
+
+Sounds and fades advance only with the steps of the game. A sound starts at the next step, and a fade moves by the time of each step. A headless game of `phi run --mcp` steps only when a tool steps it, so call `playtest_step_frames` to start a sound or to move a fade. A stop with a fade before that step ends the sound at once, because the sound did not start yet.
+
+After an agent writes or changes a sound file, it steps the game one time before the next `audio_play` of that file. A tool call uses the last load result of a file, as `particles_set` does for an effect file, and the game loads the changed file again only at a step.
+
+`audio_state` gives the state of the mixer. If the sound device refuses a sound, the mixer keeps the sound, and only the log of the game tells about the error.
+
+From the CLI, start the game with `phi run <project> --rpc`. In another terminal:
+
+```sh
+phi rpc audio-play assets/sounds/theme.ogg --bus music --volume 0.8 --loop
+phi rpc audio-bus music --volume 0.5
+phi rpc audio-state
+```
+
+`audio-play` also takes `--fade-in <s>`. `phi rpc audio-bus music --mute` or `--unmute` changes the mute, and `--seconds <s>` fades the volume, so it needs `--volume`. `phi rpc audio-sound-volume <id> <v> [--seconds <s>]` sets the volume of a sound, `phi rpc audio-volume <v>` sets the master volume, `phi rpc audio-stop <id> [--fade <s>]` stops a sound and `phi rpc audio-stop-bus <name> [--fade <s>]` stops the sounds of a bus.
+
+A bus that `phi.toml` does not name gives `-32602` with the buses of `phi.toml` and the nearest name, such as `phi.toml has no audio bus musik. It has effects, music. Did you mean music? Phi reads phi.toml at start, so restart the game after you add a bus.` A volume or a time below 0 gives `-32602`, such as `volume needs a finite value of 0 or more, such as 0.8. It got -1.` A stop or a volume change of a sound that ended gives `-32000` with `no sound with ID 42 plays. audio.state (in MCP audio_state) lists the sounds.`
+
+## Test a save
+
+An agent can prepare a save and look at what the game does with it, for example with the data of an older version. Use a folder of its own for the saves, so that the test does not change the saves of the player:
+
+```sh
+phi run <project> --mcp --saves /tmp/test-saves
+```
+
+1. Call `saves_write` with `{"file":"progress","version":1,"data":{"level":7}}`.
+2. Call `playtest_step_frames`. The scripts get the new data in this step, and an old version goes through the upgrade steps of the game.
+3. Call `saves_read` with `{"file":"progress"}`. After the game saves, it gives the new form of the data.
+
+If an upgrade step throws, the game first gets the defaults and the state `recovered`. With files, it gets the backup of the save one or more steps later, if there is a good backup. With the saves in memory there is no backup, so the state stays `recovered`. At the start of a game, the scripts get the backup at once. To test that, make a save and its backup, because one write gives only a save:
+
+1. Call `saves_write` with old data that the step accepts.
+2. Call `saves_write` with old data that makes the step throw. Do not step the game between the two writes, because the game can also save in a step.
+3. Stop the game and start it again with the same folder. The scripts get the data of the first write, after its upgrade steps.
+
+The tool does not know the version of the game. If you write data of a higher version than the game has, the answer of the tool is `saving` or `saved`, but the game gets the state `newer`.
+
+`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. The settings of the player are in `<dir>/settings.toml`. Use one folder for each game, because the path does not have the name of the game. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
+
+With files, the answer of `saves_write` has the state `saving`. A later `saves_read` gives `saved`, or `failed` with the reason.
+
+From the CLI, start the game with `phi run <project> --rpc --saves /tmp/test-saves`. In another terminal:
+
+```sh
+phi rpc saves-write progress --version 1 --data '{"level":7}'
+phi rpc saves-read progress
+phi rpc saves-list
+```
+
+A name that a save cannot have gives `-32602`, such as `'nul' is the name of a device on Windows, so a save cannot have this name`. A write that the store refuses gives `-32000` and changes nothing. The store refuses:
+
+- a version lower than the version in the slot
+- data of more than 1 MiB
+- a slot that a newer version of Phi wrote, or whose data Phi cannot read
+- a slot in a folder that Phi could not list, which `saves_list` gives in `unlisted`
+- a name that differs from an existing name only in upper and lower case
+
+A key that an object has two times and half of an emoji make the JSON incorrect, so the call gives an error before the write.
+
+## Test the settings of the player
+
+Use a folder of its own, so that the test does not change the settings of the player:
+
+```sh
+phi run <project> --mcp --saves /tmp/test-settings
+```
+
+1. Call `settings_set` with `{"text_scale":1.5}`, and then `playtest_step_frames`. The scripts get the new text scale in this step.
+2. Call `settings_save`, and then `settings_state` until `save_state` is `saved`, or `failed` with the reason. The file is `/tmp/test-settings/settings.toml`.
+3. Stop the game and start it again with the same folder. `settings_state` gives the saved values.
+
+With no `--saves`, `phi run --mcp` keeps the settings in memory and writes no file. A game window uses the settings file of the player, so there `settings_save` changes the real settings.
+
+From the CLI, start the game with `phi run <project> --rpc --saves /tmp/test-settings`. In another terminal:
+
+```sh
+phi rpc settings-set --text-scale 1.5
+phi rpc settings-save
+phi rpc settings-state
+```
+
+## Change the display
+
+A bad display mode can give a black screen. Thus a change of `window_mode`, `mode`, `size` or `monitor` waits for a confirm, also when an agent makes it. The old values come back after 15 seconds if nobody confirms. Call `render_set_display`:
+
+```json
+{ "window_mode": "borderless" }
+```
+
+The answer tells the agent what to do next:
+
+```json
+{
+  "change": "waiting",
+  "seconds_left": 15.0,
+  "next": "Call render.confirm_display (in MCP render_confirm_display) to keep this change, or it goes back. To skip the wait, send the change again with keep: true.",
+  "current": { "window_mode": "borderless", "vsync": true, "frame_limit": 0 }
+}
+```
+
+`change` is one of these values:
+
+- `none`: the window has the values from the start of the game, or the last change asked for the values of now.
+- `waiting`: the change waits, and `seconds_left` gives the time.
+- `kept`: the new values are the kept values.
+- `reverted`: the old values came back. `reason` is `player` after a revert, `timeout`, `refused` if the system refused the mode, or `window_lost` if the window closed.
+
+`change` is about the last change of the window. So a call with only `vsync` or `frame_limit` gives the state from before it.
+
+`current` has `window_size`, `fullscreen_mode` and `monitor` only after a change gave them a value.
+
+- **No wait**: `{ "window_mode": "borderless", "keep": true }` gives `kept` at once. If a different change waits, its values go away, because nobody confirmed them. `keep: true` or `confirm_seconds` with no `window_mode`, `mode`, `size` or `monitor` is an error and changes nothing. To keep a change that waits, call `render_confirm_display`.
+- **Two values that cannot go together** give an error and change nothing. These are `keep: true` with `confirm_seconds`, and `mode` with `size`.
+- **A late confirm** changes nothing. The answer then has `reverted` with the reason `timeout`.
+- **A game with no window**, such as `phi run --mcp`, has a test display with two monitors and three modes. The steps of `playtest_step_frames` advance its wait. In a game with a window, the wait uses the real time.
+- **A game with a window** can change only the window mode, vsync and the frame limit now. `supports` tells this, and the lists are empty.
+
+From the CLI, `--keep` skips the wait. `display-mode`, `window-size` and `monitor` are for a target that supports them:
+
+```sh
+phi rpc display
+phi rpc window-mode borderless
+phi rpc confirm-display
+phi rpc window-mode windowed --keep
+phi rpc display-mode 1920x1080@60 --keep
+phi rpc window-size 1280x720 --keep
+```
+
 ## Capture a render texture
 
 Call `render_textures` with no arguments. The response gives the active `level` and a `textures` list in name order. Each item has its `name`, `width` and `height` in pixels. Its `cameras` list gives each camera's entity `id`, `name` (entity path), `order` and `kind` (`2d` or `3d`). An empty list means that no camera targets the texture.
@@ -216,7 +371,7 @@ These codes come from the port of `phi run --rpc`. The stdio MCP server gives th
 | `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request, or an object outside `params` has a key two times. The message gives the JSON path, such as `method: the object has the key "method" two times`. The server closes the connection. |
 | `-32001` | The first line is not `session.authenticate` with the token of the session, or it has a key two times. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
-| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, or a layer, bone or layer clip is wrong. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
+| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, a layer, bone or layer clip is wrong, an audio bus, volume or time is wrong, or a save cannot have the name. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport

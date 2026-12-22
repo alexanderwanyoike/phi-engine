@@ -10,6 +10,10 @@ height = 720
 [ui]
 fonts = ["fonts/Exo2-Regular.ttf", "fonts/Exo2-Bold.ttf"]
 
+[audio.buses]
+music = {}
+effects = {}
+
 [render]
 view_layers = ["minimap"]
 

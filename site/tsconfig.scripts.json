@@ -17,7 +17,9 @@
     "../sdk/math/index.ts",
     "../sdk/physics/index.ts",
     "../sdk/render/index.ts",
+    "../sdk/save/index.ts",
     "../sdk/scene/index.ts",
+    "../sdk/settings/index.ts",
     "../sdk/ui/index.ts"
   ],
   "include": ["../examples/lampwarden/scripts/**/*.ts", "../examples/lampwarden/phi-names.d.ts"]

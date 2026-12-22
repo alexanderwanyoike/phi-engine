@@ -10,7 +10,8 @@ import type { EnvironmentPatch } from '../render/EnvironmentPatch';
 import type { ColliderShape3D } from '../physics/ColliderShape3D';
 import type { ShapeHit } from '../physics/ShapeHit';
 import type { CharacterBodyOptions } from '../physics/CharacterBodyOptions';
-import type { SoundPath } from '../assets/SoundPath';
+import type { PlaySoundWire, SetBusWire } from './AudioWire';
+import type { MarkSaveDamagedWire, WriteSaveWire } from './SavesWire';
 import type { PostProcessPatch } from '../render/PostProcessPatch';
 import type { ShadowMarkerPatch } from '../scene/ShadowMarkerPatch';
 import type { CursorMode } from '../input/CursorMode';
@@ -28,8 +29,12 @@ export interface EngineOutputBus {
   clearParticles(args: ClearParticlesWire): void;
   setParticleEmitter(args: SetParticleEmitterWire): void;
   burstParticles(args: BurstParticlesWire): void;
-  playSound(path: SoundPath, volume: number, looped: boolean): number;
-  stopSound(id: number): void;
+  playSound(sound: PlaySoundWire): number;
+  stopSound(id: number, fadeSeconds: number): void;
+  setSoundVolume(id: number, volume: number, seconds: number): void;
+  setAudioVolume(volume: number): void;
+  setBus(change: SetBusWire): void;
+  stopBus(bus: string, fadeSeconds: number): void;
   preloadAssets(paths: readonly string[]): void;
   intersectRay(
     from: Vector3,
@@ -65,6 +70,11 @@ export interface EngineOutputBus {
   setPaused(paused: boolean): void;
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
   setTextScale(scale: number): void;
+  saveSettings(): void;
+  resetSettings(): void;
+  writeSave(save: WriteSaveWire): void;
+  deleteSave(file: string, slot: string): void;
+  markSaveDamaged(mark: MarkSaveDamagedWire): void;
   quit(): void;
   changeScene(path: string): void;
   setShadowMarkers(id: number, patch: ShadowMarkerPatch): void;

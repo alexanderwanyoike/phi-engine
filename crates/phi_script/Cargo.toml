@@ -12,10 +12,11 @@ phi_scene.workspace = true
 phi_physics.workspace = true
 phi_input.workspace = true
 phi_audio.workspace = true
+phi_storage.workspace = true
 phi_ui.workspace = true
 glam.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 tracing.workspace = true
 
@@ -30,7 +31,7 @@ web-sys = { workspace = true, features = ["console"] }
 
 [dev-dependencies]
 phi_animation.workspace = true
-tracing-subscriber.workspace = true
+phi_test_log.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }
 image = { workspace = true, features = ["png"] }
 

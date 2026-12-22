@@ -59,6 +59,7 @@ scripts/check-new-projects.sh target/debug/phi "$(mktemp -d)"
 - Follow the [script API style guide](docs/API_STYLE.md) for each new or changed public name in `sdk/` and each new script example.
 - Do not merge `TODO` comments, code that is not used, or code that only looks complete. Put later work on a card.
 - Do not hide errors or turn off a check to make CI pass.
+- A test that checks a log line captures the log with `phi_test_log`, not with `tracing::subscriber::with_default`. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) gives the reason.
 - Say that something works only if a test or recorded manual check proves it. Keep the docs and website in agreement with the code.
 - Use a well-maintained library with a permissive license when it meets the need. If you do not use one, give the reason in the PR.
 
@@ -100,7 +101,7 @@ yarn playwright install chromium
 yarn test:web
 ```
 
-If the change affects `phi build --web`, also check `phi` with the `prebuilt-web-engine` feature, as CI does. The tests use small fixture engine files. Remove them after the tests, so that a later build with the feature does not put them in `phi`:
+If the change affects `phi build --web`, also check `phi` with the `prebuilt-web-engine` feature, as CI does. The tests use small fixture engine files. Remove them after the tests, so that a later build with the feature does not put them in `phi`. Some tests of the web build, in `crates/phi_cli/tests/build_web/project_side.rs`, read only the files that `phi` makes from the project, so they run only with this feature. These commands also run them without `wasm-opt` and `wasm-bindgen`, because the feature needs only Bun:
 
 ```bash
 mkdir -p crates/phi_cli/web-engine
@@ -108,6 +109,12 @@ cp -r crates/phi_cli/tests/fixtures/web_engine/. crates/phi_cli/web-engine/
 cargo clippy -p phi_cli --all-targets --locked --features prebuilt-web-engine -- -D warnings
 cargo test -p phi_cli --locked --features prebuilt-web-engine
 rm -r crates/phi_cli/web-engine
+```
+
+If the change affects the window host or the save store, also run the window exit tests, as CI does. On Linux, they need Xvfb, metacity, wmctrl and the Mesa OpenGL driver. Each test starts its own virtual screen:
+
+```bash
+cargo test --workspace --locked --test window_exit -- --ignored --test-threads=1
 ```
 
 If the change affects the game interface or the scripts, also check the frame time of the Lampwarden HUD, as CI does. It builds the engine with optimisations, and fails if the median frame is above the limit:

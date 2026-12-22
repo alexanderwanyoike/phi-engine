@@ -1,7 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, openTestPage, test } from './fixtures';
-import type { GameFiles, HookedGame } from './testPage';
+import { type GameFiles, type HookedGame, MOST_STEPS_FOR_A_SOUND } from './testPage';
 
 declare global {
   interface Window {
@@ -42,34 +42,37 @@ test('the browser starts a 108 s Ogg loop and gives its decode time and memory',
   // WebAudio starts at the first press, and the engine keeps the loop until then.
   await page.locator('canvas').click({ position: { x: 1, y: 1 } });
 
-  const run = await page.evaluate(async (path) => {
-    const game = window.musicGame;
-    const memoryBefore = window.phi.memory.buffer.byteLength;
-    const steps: number[] = [];
-    const step = async (): Promise<void> => {
-      const start = performance.now();
-      await game.stepFixed({});
-      steps.push(performance.now() - start);
-    };
-    // The file arrives between two steps, and the step after it decodes the file. The wait for
-    // an animation frame lets the browser deliver the file, as the frame loop of a game does.
-    const stepUntilPlayed = async (): Promise<void> => {
-      if (steps.length >= 600 || (await game.state()).audio.last_sound === path) return;
-      await new Promise(requestAnimationFrame);
-      await step();
+  const run = await page.evaluate(
+    async ({ path, mostSteps }) => {
+      const game = window.musicGame;
+      const memoryBefore = window.phi.memory.buffer.byteLength;
+      const steps: number[] = [];
+      const step = async (): Promise<void> => {
+        const start = performance.now();
+        await game.stepFixed({});
+        steps.push(performance.now() - start);
+      };
+      // The file arrives between two steps, and the step after it decodes the file. The wait for
+      // an animation frame lets the browser deliver the file, as the frame loop of a game does.
+      const stepUntilPlayed = async (): Promise<void> => {
+        if (steps.length >= mostSteps || (await game.state()).audio.last_sound === path) return;
+        await new Promise(requestAnimationFrame);
+        await step();
+        await stepUntilPlayed();
+      };
       await stepUntilPlayed();
-    };
-    await stepUntilPlayed();
-    const played = steps.length;
-    const memoryGrowth = window.phi.memory.buffer.byteLength - memoryBefore;
-    await Array.from({ length: 30 }).reduce<Promise<void>>(async (previous) => {
-      await previous;
-      await step();
-    }, Promise.resolve());
-    return { steps, played, memoryGrowth, audio: (await game.state()).audio };
-  }, music);
+      const played = steps.length;
+      const memoryGrowth = window.phi.memory.buffer.byteLength - memoryBefore;
+      await Array.from({ length: 30 }).reduce<Promise<void>>(async (previous) => {
+        await previous;
+        await step();
+      }, Promise.resolve());
+      return { steps, played, memoryGrowth, audio: (await game.state()).audio };
+    },
+    { path: music, mostSteps: MOST_STEPS_FOR_A_SOUND },
+  );
 
-  expect(run.played).toBeLessThan(600);
+  expect(run.played).toBeLessThan(MOST_STEPS_FOR_A_SOUND);
   expect(run.audio.hardware_available).toBe(true);
   expect(run.audio.total_played).toBe(1);
   expect(run.audio.last_sound).toBe(music);

@@ -1,5 +1,3 @@
-use std::sync::{Arc, Mutex};
-
 use image::RgbaImage;
 use phi_render::{Msaa, RenderLevel};
 
@@ -142,36 +140,15 @@ fn standard_with_msaa_warns_once_for_each_soft_effect() {
     }
     let mut frame = particle_scene::soft_floor_puffs();
     frame.graphics.msaa = Msaa::X4;
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let writer = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(move || Log(writer.clone()))
-        .without_time()
-        .with_ansi(false)
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
+    let output = phi_test_log::log_text(|| {
         for _ in 0..2 {
             renderer.render_to_rgba8(&frame, None).expect("draw frame");
         }
     });
-    let output = String::from_utf8(log.lock().unwrap().clone()).unwrap();
     let message = "assets/effects/soft.vfx has soft edges, but Standard has no frame depth with \
                    MSAA. Use FXAA on Standard.";
     assert_eq!(output.matches(message).count(), 1, "{output}");
     assert!(!output.contains("hard.vfx"), "{output}");
-}
-
-/// A log writer that keeps the output for the test.
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().write(bytes)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
 }
 
 /// Basic has no depth texture, so both puffs keep hard edges.

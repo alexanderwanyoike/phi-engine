@@ -6,10 +6,16 @@
 
 mod animation;
 mod animation_tool_schemas;
+mod audio;
+mod audio_tool_schemas;
 mod capture_renderer;
 mod client;
+mod current_storage;
 mod data_folder;
 mod dispatch;
+mod display_answer;
+mod display_state;
+mod display_tool_schemas;
 mod environment_state;
 mod game_lock;
 mod graphics_status;
@@ -21,10 +27,17 @@ mod prefab_export;
 mod project_folder;
 mod protocol;
 mod request_line;
+mod save_entry;
+mod save_tool_schemas;
+mod saves;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene_assets;
 mod server;
 mod session;
+mod set_display_params;
+mod settings;
+mod settings_answer;
+mod settings_tool_schemas;
 mod token;
 mod tool_registry;
 mod tool_schemas;

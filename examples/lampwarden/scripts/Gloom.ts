@@ -2,6 +2,7 @@ import { Audio } from 'phi-engine/audio';
 import { Time } from 'phi-engine/game';
 import { Euler, Vector2 } from 'phi-engine/math';
 import { Component } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { Courtyard } from './Courtyard';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
@@ -104,6 +105,6 @@ export class Gloom extends Component {
     this.warden.push(push.scale(this.knockback));
     this.lantern.use(this.oilTaken);
     this.restSeconds = this.secondsToRest;
-    Audio.play('assets/sounds/hit.wav');
+    Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
   }
 }

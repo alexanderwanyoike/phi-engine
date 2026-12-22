@@ -4,7 +4,9 @@ use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::commonjs_shim::COMMONJS_SHIM;
 use crate::phase_calls::PhaseCalls;
 use crate::physics_calls::PHYSICS_GLOBAL;
-use crate::protocol::{check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL};
+use crate::protocol::{
+    check_version, decode_commands, encode_step, PROTOCOL_GLOBAL, STEP_GLOBAL, TAKE_SAVES_GLOBAL,
+};
 use crate::ScriptError;
 
 pub struct QuickJsHost {
@@ -83,6 +85,21 @@ impl QuickJsHost {
         })?;
 
         decode_commands(&out_json)
+    }
+
+    /// The saves, the deletes and the settings changes of a step that failed, in the order of
+    /// their calls.
+    pub(crate) fn take_saves(&self) -> Result<Vec<RuntimeCommand>, ScriptError> {
+        let json = self.context.with(|ctx| -> Result<String, ScriptError> {
+            let take: rquickjs::Function = ctx
+                .globals()
+                .get(TAKE_SAVES_GLOBAL)
+                .map_err(|error| ScriptError::Runtime(error.to_string()))?;
+            take.call(())
+                .catch(&ctx)
+                .map_err(|error| ScriptError::Runtime(exception_text(error)))
+        })?;
+        decode_commands(&json)
     }
 }
 

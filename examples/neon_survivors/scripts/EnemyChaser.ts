@@ -1,6 +1,7 @@
 import { Audio } from 'phi-engine/audio';
 import { Color } from 'phi-engine/math';
 import { Sprite2D } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { Hittable } from './Hittable';
 import { spawnHitBurst } from './hitBurst';
 import { PlayerController } from './PlayerController';
@@ -26,10 +27,10 @@ export class EnemyChaser extends Hittable {
       const player = this.scene.findByName('Player')?.getComponent(PlayerController);
       player?.addScore(this.scoreValue);
       player?.addCameraShake(this.kind === 'tank' ? 0.35 : 0.18);
-      Audio.play('assets/sounds/explosion.wav');
+      Audio.play(EFFECT_SOUNDS.explosion, { bus: 'effects' });
       this.entity.destroy();
     } else {
-      Audio.play('assets/sounds/hit.wav');
+      Audio.play(EFFECT_SOUNDS.hit, { bus: 'effects' });
     }
   }
 

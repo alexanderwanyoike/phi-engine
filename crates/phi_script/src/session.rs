@@ -8,11 +8,14 @@ use phi_scene::{
     despawn_tree, propagate_transforms, set_parent, Children, CollisionLayerNames, KeepTransform,
     SceneDocument,
 };
+use phi_storage::Storage;
 use phi_ui::{UiEvents, UiTree, UiViewport};
 
 use crate::animation_catalog::AnimationCatalog;
 use crate::asset_states::AssetStates;
-use crate::bridge::{apply_runtime_commands, serialize_world_entities, StepPayload};
+use crate::bridge::{
+    apply_runtime_commands, serialize_world_entities, CommandEffects, RuntimeCommand, StepPayload,
+};
 use crate::command_error::CommandError;
 use crate::image_sizes::ImageSizes;
 use crate::phase_calls::PhaseContext;
@@ -22,6 +25,8 @@ use crate::removed_entities::forget_removed_entities;
 use crate::scene_change::SceneChange;
 use crate::script_copies::ScriptCopies;
 use crate::script_phase::ScriptPhase;
+use crate::script_saves::ScriptSaves;
+use crate::script_settings;
 use crate::script_sounds::ScriptSounds;
 use crate::script_ui::ScriptUi;
 use crate::transform_sync::TransformSync;
@@ -45,6 +50,7 @@ pub struct ScriptSession {
     transforms: TransformSync,
     copies: ScriptCopies,
     sounds: ScriptSounds,
+    saves: ScriptSaves,
     sound_paths_revision: Option<u64>,
     next_world_js_id: i64,
     /// The scripts have accepted the world entities with IDs up to this one.
@@ -82,6 +88,7 @@ impl ScriptSession {
             transforms: TransformSync::default(),
             copies: ScriptCopies::default(),
             sounds: ScriptSounds::default(),
+            saves: ScriptSaves::default(),
             sound_paths_revision: None,
             next_world_js_id: 1,
             last_accepted_id: 0,
@@ -196,7 +203,8 @@ impl ScriptSession {
             propagate_transforms(world);
         }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
-        self.sounds.begin_frame(world, time.frame);
+        let audio = self.sounds.refresh(world, self.last_step_failed);
+        let saves_revision = world.get_resource::<Storage>().map(Storage::revision);
         let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world
             .get_resource::<UiViewport>()
@@ -321,6 +329,9 @@ impl ScriptSession {
                     .get_resource::<SoundPaths>()
                     .filter(|_| sound_paths_revision.is_some())
                     .map(SoundPaths::paths),
+                audio: audio.as_ref(),
+                saves: self.saves.changes(world),
+                settings_save: script_settings::save_state(world),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
@@ -374,6 +385,7 @@ impl ScriptSession {
             Ok(cmds) => cmds,
             Err(error) => {
                 self.transforms.retry(transforms);
+                self.keep_saves_of_failed_step(world);
                 return Err(error);
             }
         };
@@ -387,6 +399,8 @@ impl ScriptSession {
             animator_snapshot.markers,
         );
         self.accepted_particles = particles_snapshot.current;
+        self.sounds.accept(audio);
+        self.saves.accept(saves_revision);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;
@@ -406,18 +420,7 @@ impl ScriptSession {
             .flat_map(|cmd| cmd.spawn_ids())
             .copied()
             .collect();
-        let mut errors = apply_runtime_commands(
-            world,
-            &mut self.js_to_world,
-            &mut self.world_to_js,
-            &mut self.script_spawned,
-            crate::bridge::CommandEffects {
-                ui: &mut self.ui,
-                transforms: &mut self.transforms,
-                sounds: &mut self.sounds,
-            },
-            cmds,
-        );
+        let mut errors = self.apply(world, cmds);
         self.rejected_spawns
             .extend(errors.iter().filter_map(|error| match error {
                 CommandError::SpawnPhysics { local_id, .. } => Some(*local_id),
@@ -441,5 +444,33 @@ impl ScriptSession {
             }
         }
         Ok(errors)
+    }
+
+    /// A save has no part in the retry of the other changes, because a page has no next step
+    /// after a script error.
+    fn keep_saves_of_failed_step(&mut self, world: &mut World) {
+        match self.host.take_saves() {
+            Ok(saves) => {
+                for error in self.apply(world, saves) {
+                    tracing::error!(%error, "Script command failed");
+                }
+            }
+            Err(error) => tracing::error!(%error, "Cannot keep the saves of the failed step"),
+        }
+    }
+
+    fn apply(&mut self, world: &mut World, commands: Vec<RuntimeCommand>) -> Vec<CommandError> {
+        apply_runtime_commands(
+            world,
+            &mut self.js_to_world,
+            &mut self.world_to_js,
+            &mut self.script_spawned,
+            CommandEffects {
+                ui: &mut self.ui,
+                transforms: &mut self.transforms,
+                sounds: &mut self.sounds,
+            },
+            commands,
+        )
     }
 }

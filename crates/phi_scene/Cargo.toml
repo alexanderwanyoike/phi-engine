@@ -9,6 +9,7 @@ license.workspace = true
 phi_core.workspace = true
 phi_asset.workspace = true
 phi_json.workspace = true
+phi_names.workspace = true
 gltf = { version = "1.4.1", default-features = false, features = ["names", "utils", "KHR_materials_emissive_strength", "KHR_materials_unlit"] }
 base64 = "0.22"
 percent-encoding = "2.3"
@@ -19,7 +20,6 @@ serde.workspace = true
 # file in every build, also in one without phi_cli.
 serde_json = { workspace = true, features = ["raw_value", "preserve_order"] }
 serde_path_to_error.workspace = true
-strsim.workspace = true
 thiserror.workspace = true
 
 image = { workspace = true, features = ["png", "jpeg"] }
@@ -31,5 +31,5 @@ tracing.workspace = true
 
 [dev-dependencies]
 half = "2.7.1"
-tracing-subscriber.workspace = true
+phi_test_log.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }

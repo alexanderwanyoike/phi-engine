@@ -211,19 +211,6 @@ fn nontriangle_primitive_reports_its_label() {
 #[test]
 fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
     use serde_json::json;
-    use std::io::{self, Write};
-    use std::sync::{Arc, Mutex};
-
-    struct Log(Arc<Mutex<Vec<u8>>>);
-    impl Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().write(bytes)
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
     let (mut root, mut bin) = gltf_fixture::indexed_mesh(3, &[0, 1, 2]);
     let offset = bin.len();
     bin.extend([0.0_f32, 1.0, 2.0].into_iter().flat_map(f32::to_le_bytes));
@@ -242,22 +229,14 @@ fn unsupported_parts_warn_once_and_the_mesh_still_loads() {
     root["meshes"][0]["primitives"][0]["targets"] = json!([{"POSITION": 0}]);
     root["extensionsUsed"] = json!(["KHR_lights_punctual"]);
     let mut server = load_fixture(root, bin);
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let output = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || Log(output.clone()))
-        .finish();
     let handle = server.load::<Mesh>(MESH).unwrap();
-    tracing::subscriber::with_default(subscriber, || {
+    let logs = phi_test_log::log_text(|| {
         server.poll();
         assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
         server.reload(phi_asset::AssetPath::new(FILE).unwrap().file());
         server.poll();
         assert_eq!(server.handle_state(handle), Some(LoadState::Ready));
     });
-    let logs = String::from_utf8(log.lock().unwrap().clone()).unwrap();
     for warning in ["cameras", "morph targets", "KHR_lights_punctual"] {
         assert_eq!(logs.matches(warning).count(), 1, "{logs}");
     }

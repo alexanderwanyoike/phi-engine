@@ -10,6 +10,7 @@ mod animation_layer_commands;
 mod asset_preload;
 mod asset_revisions;
 mod asset_states;
+mod audio_commands;
 mod bridge;
 #[cfg(target_arch = "wasm32")]
 mod browser_host;
@@ -41,6 +42,8 @@ mod script_changes;
 mod script_copies;
 mod script_phase;
 mod script_rotation;
+mod script_saves;
+mod script_settings;
 mod script_sounds;
 mod script_source;
 mod script_ui;
@@ -55,6 +58,7 @@ mod ui_command_error;
 #[cfg(not(target_arch = "wasm32"))]
 mod watched_scripts;
 mod wire_animation;
+mod wire_audio;
 mod wire_body_pose;
 mod wire_interpolated_pose;
 mod wire_main_views;
@@ -64,6 +68,7 @@ mod wire_physics_data;
 mod wire_physics_event;
 mod wire_prefab;
 mod wire_render_data;
+mod wire_saves;
 mod wire_sprite2d;
 mod wire_texture_link;
 mod wire_transforms;
@@ -73,6 +78,7 @@ mod wire_viewport;
 mod world_reads;
 
 use phi_core::{App, Plugin, Stage, World};
+use phi_storage::Storage;
 use thiserror::Error;
 
 #[cfg(target_arch = "wasm32")]
@@ -333,6 +339,11 @@ impl Plugin for ScriptPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ScriptRuntime::new(self.source.clone()));
         app.world.resource_or_default::<QuitControl>();
+        app.world.resource_or_default::<Storage>();
+
+        app.add_system(Stage::PreUpdate, |world| {
+            world.resource_or_default::<Storage>().poll();
+        });
 
         app.add_system(Stage::PreUpdate, |world| {
             let Some(mut rt) = world.remove_resource::<ScriptRuntime>() else {

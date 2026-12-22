@@ -1,104 +1,29 @@
-use serde::{Deserialize, Serialize};
-
-use crate::display_settings::DisplaySettings;
+use crate::display_mode::DisplayMode;
 use crate::frame_limit::FrameLimit;
 use crate::window_mode::WindowMode;
+use crate::window_size::WindowSize;
 
-/// A change to some of the `DisplaySettings`. The settings file of the player and
-/// `render.set_display` of RPC give one. A missing value keeps its setting.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// A change to some of the display values. A missing value keeps its value.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DisplayPatch {
+    pub window_mode: Option<WindowMode>,
+    /// An item of `DisplayControl::modes`. It goes to exclusive fullscreen.
+    pub mode: Option<DisplayMode>,
+    /// It goes to a window of this size.
+    pub size: Option<WindowSize>,
+    /// The id of an item of `DisplayControl::monitors`.
+    pub monitor: Option<String>,
     pub vsync: Option<bool>,
     /// `0` removes the frame limit.
     pub frame_limit: Option<FrameLimit>,
-    pub window_mode: Option<WindowMode>,
 }
 
 impl DisplayPatch {
-    pub fn apply(&self, settings: &mut DisplaySettings) {
-        if let Some(vsync) = self.vsync {
-            settings.vsync = vsync;
-        }
-        if let Some(limit) = self.frame_limit {
-            settings.frame_limit = limit;
-        }
-        if let Some(mode) = self.window_mode {
-            settings.window_mode = mode;
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::DisplayPatch;
-    use crate::display_settings::DisplaySettings;
-    use crate::frame_limit::FrameLimit;
-    use crate::window_mode::WindowMode;
-
-    fn limited(vsync: bool, limit: u32) -> DisplaySettings {
-        DisplaySettings {
-            vsync,
-            frame_limit: FrameLimit::try_from(limit).unwrap(),
-            ..DisplaySettings::default()
-        }
-    }
-
-    #[test]
-    fn a_patch_changes_only_its_values() {
-        let mut settings = limited(true, 60);
-
-        DisplayPatch {
-            vsync: Some(false),
-            ..DisplayPatch::default()
-        }
-        .apply(&mut settings);
-
-        assert_eq!(settings, limited(false, 60));
-    }
-
-    #[test]
-    fn a_frame_limit_of_zero_removes_the_limit() {
-        let mut settings = limited(true, 60);
-
-        DisplayPatch {
-            frame_limit: Some(FrameLimit::NONE),
-            ..DisplayPatch::default()
-        }
-        .apply(&mut settings);
-
-        assert_eq!(settings.frame_limit, FrameLimit::NONE);
-        assert!(settings.vsync);
-    }
-
-    #[test]
-    fn a_patch_sets_a_new_frame_limit() {
-        let mut settings = DisplaySettings {
-            vsync: false,
-            frame_limit: FrameLimit::NONE,
-            ..DisplaySettings::default()
-        };
-
-        DisplayPatch {
-            frame_limit: Some(FrameLimit::try_from(120).unwrap()),
-            ..DisplayPatch::default()
-        }
-        .apply(&mut settings);
-
-        assert_eq!(settings, limited(false, 120));
-    }
-
-    #[test]
-    fn a_patch_changes_the_window_mode() {
-        let mut settings = limited(true, 60);
-
-        DisplayPatch {
-            window_mode: Some(WindowMode::Borderless),
-            ..DisplayPatch::default()
-        }
-        .apply(&mut settings);
-
-        assert_eq!(settings.window_mode, WindowMode::Borderless);
-        assert_eq!(settings.frame_limit, FrameLimit::try_from(60).unwrap());
+    /// True if the patch has a value that can give a black screen, so that it needs a confirm.
+    pub(crate) fn has_window_values(&self) -> bool {
+        self.window_mode.is_some()
+            || self.mode.is_some()
+            || self.size.is_some()
+            || self.monitor.is_some()
     }
 }

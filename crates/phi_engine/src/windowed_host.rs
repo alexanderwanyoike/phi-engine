@@ -11,7 +11,7 @@ use phi_render::FramePresentation;
 use phi_render::RenderPreference;
 use phi_render::{with_frame, FrameLimit, FrameRenderer, RenderInfo};
 #[cfg(not(target_arch = "wasm32"))]
-use phi_render::{DisplaySettings, WindowMode};
+use phi_render::{DisplayControl, DisplaySettings, WindowMode};
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use phi_render::{RenderLevel, RenderSettings};
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,16 +44,21 @@ use crate::active_renderer::ActiveRenderer;
 use crate::browser_audio::resume_audio;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cursor_grab::CursorGrab;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::desktop_display::desktop_display;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::display_clock::DisplayClock;
 use crate::focus_pause::FocusPause;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::frame_pacer::FramePacer;
 use crate::frame_requests::FrameRequests;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::fullscreen::fullscreen;
+use crate::fullscreen::{fullscreen, has_exclusive_fullscreen};
 use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::last_saves::finish_last_saves;
 use crate::mouse_motion::{mouse_motion, mouse_position};
 #[cfg(target_arch = "wasm32")]
 use crate::pointer_lock_change::BrowserEscape;
@@ -63,6 +68,8 @@ use crate::quit_requested::quit_requested;
 use crate::renderer_start::start_opengl_renderer;
 #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
 use crate::renderer_start::start_renderer;
+#[cfg(feature = "live_tools")]
+use crate::rpc_requests::answer_requests;
 #[cfg(target_arch = "wasm32")]
 use crate::web_pointer_lock::WebPointerLock;
 use crate::window::WindowConfig;
@@ -96,6 +103,8 @@ pub(crate) struct WindowedHost<L: HostListener> {
     cursor_grab: CursorGrab,
     #[cfg(not(target_arch = "wasm32"))]
     applied_window_mode: WindowMode,
+    #[cfg(not(target_arch = "wasm32"))]
+    display_clock: DisplayClock,
     #[cfg(feature = "live_tools")]
     rpc_server: Option<RpcTcpServer>,
     #[cfg(feature = "live_tools")]
@@ -150,6 +159,8 @@ impl<L: HostListener> WindowedHost<L> {
             cursor_grab: CursorGrab::default(),
             #[cfg(not(target_arch = "wasm32"))]
             applied_window_mode: WindowMode::Windowed,
+            #[cfg(not(target_arch = "wasm32"))]
+            display_clock: DisplayClock::new(Instant::now()),
             #[cfg(feature = "live_tools")]
             rpc_server: None,
             #[cfg(feature = "live_tools")]
@@ -225,6 +236,11 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 .create_window(attributes)
                 .expect("failed to create OS window"),
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        self.app
+            .world
+            .resource_or_default::<DisplayControl>()
+            .use_window_host(desktop_display(has_exclusive_fullscreen(&window)));
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
         #[cfg(not(all(target_arch = "wasm32", feature = "basic")))]
@@ -248,6 +264,12 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         self.start_selected_renderer(event_loop, forced);
         #[cfg(all(target_arch = "wasm32", feature = "basic"))]
         self.start_canvas_renderer(event_loop);
+    }
+
+    /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
+    /// error.
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        finish_last_saves(&mut self.app.world);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {
@@ -433,9 +455,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                     .clamp(0.001, FrameLimit::LONGEST_FRAME_SECONDS);
                 self.last_frame = now;
                 #[cfg(feature = "live_tools")]
-                if let Some(rpc) = self.rpc_server.as_mut() {
-                    rpc.poll(&mut self.app);
-                }
+                self.answer_requests();
                 #[cfg(feature = "live_tools")]
                 if self.apply_render_level(event_loop) {
                     return;
@@ -671,13 +691,17 @@ impl<L: HostListener> WindowedHost<L> {
         if self.renderer.is_none() {
             return;
         }
-        if let Some(rpc) = self.rpc_server.as_mut() {
-            rpc.poll(&mut self.app);
-        }
+        self.answer_requests();
         if quit_requested(&self.app.world) {
             event_loop.exit();
         } else {
             self.apply_render_level(event_loop);
+        }
+    }
+
+    fn answer_requests(&mut self) {
+        if let Some(rpc) = self.rpc_server.as_mut() {
+            answer_requests(rpc, &mut self.app, &mut self.display_clock, Instant::now);
         }
     }
 
@@ -714,15 +738,23 @@ impl<L: HostListener> WindowedHost<L> {
     fn display_settings(&self) -> DisplaySettings {
         self.app
             .world
-            .get_resource::<DisplaySettings>()
-            .copied()
+            .get_resource::<DisplayControl>()
+            .map(|display| display.current().settings)
             .unwrap_or_default()
     }
 
     fn pace_frame(&mut self) -> Result<(), HostError> {
+        self.advance_display_clock();
         self.apply_display_settings()?;
         self.pacer.wait();
         Ok(())
+    }
+
+    fn advance_display_clock(&mut self) {
+        self.display_clock.advance(
+            Instant::now(),
+            self.app.world.resource_or_default::<DisplayControl>(),
+        );
     }
 
     /// Applies the display settings. The renderer and the pacer change only for a new value,
@@ -758,7 +790,7 @@ impl<L: HostListener> WindowedHost<L> {
         Ok(())
     }
 
-    /// Puts a fullscreen change of the system or the player in the display settings, so that
+    /// Puts a fullscreen change of the system or the player in the display control, so that
     /// RPC gives the real mode and a later change back works.
     fn follow_window_mode(&mut self) {
         let Some(window) = self.window.as_ref() else {
@@ -769,8 +801,8 @@ impl<L: HostListener> WindowedHost<L> {
             self.applied_window_mode = mode;
             self.app
                 .world
-                .resource_or_default::<DisplaySettings>()
-                .window_mode = mode;
+                .resource_or_default::<DisplayControl>()
+                .follow_window_mode(mode);
         }
     }
 }
