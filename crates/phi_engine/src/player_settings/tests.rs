@@ -316,3 +316,23 @@ fn the_actions_give_all_values_of_the_settings() {
     assert_eq!(values["display"]["window_mode"], "windowed");
     assert_eq!(values["graphics"]["msaa"], 4);
 }
+
+#[test]
+fn a_text_that_the_game_cannot_use_gives_the_field_and_the_line() {
+    for (text, field, line) in [
+        ("[display]\nvsnyc = false\n", "vsnyc", "line 2"),
+        ("[display]\nframe_limit = 5\n", "frame_limit", "line 2"),
+        ("\n[ui]\ntext_scale = 3\n", "text_scale", "line 3"),
+        ("[render]\nlevel = 'high'\n", "level", "line 2"),
+        ("[graphics]\nmsaa = 3\n", "msaa", "line 2"),
+        ("[audio]\nvolume = 1\n", "audio", "line 1"),
+    ] {
+        let Err(phi_storage::SettingsFault::Damaged { reason }) =
+            super::PlayerSettings::parse(text.as_bytes())
+        else {
+            panic!("{text} is not damaged");
+        };
+        assert!(reason.contains(field), "{reason}");
+        assert!(reason.contains(line), "{reason}");
+    }
+}
