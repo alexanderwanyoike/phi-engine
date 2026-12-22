@@ -46,6 +46,8 @@ pub(super) struct System {
     /// The last position that the host gave the window.
     pub(super) position: Option<PhysicalPosition<i32>>,
     pub(super) is_minimized: bool,
+    /// The monitor where the system puts a window that leaves fullscreen.
+    pub(super) leaves_fullscreen_to: Option<usize>,
     pub(super) now: Instant,
     /// The time that the system needs to show a window.
     pub(super) show_time: Duration,
@@ -67,6 +69,7 @@ impl FakeDisplay {
             window_size: DEFAULT_SIZE,
             position: None,
             is_minimized: false,
+            leaves_fullscreen_to: None,
             now: Instant::now(),
             show_time: Duration::ZERO,
         })))
@@ -156,6 +159,9 @@ impl DisplayWindow for FakeDisplay {
 
     fn show(&self, window: ShownWindow<Mode>, monitor_id: Option<&str>) {
         let mut system = self.system();
+        if window == ShownWindow::Windowed {
+            system.window_monitor = system.leaves_fullscreen_to.unwrap_or(system.window_monitor);
+        }
         if let Some(id) = monitor_id.filter(|_| window != ShownWindow::Windowed) {
             let position = system.monitors.iter().position(|monitor| monitor.id == id);
             system.window_monitor = position.expect("the monitor is there");
@@ -207,8 +213,8 @@ impl DisplayWindow for FakeDisplay {
 
     fn set_position(&self, position: PhysicalPosition<i32>) {
         let mut system = self.system();
-        let is_right = position.x >= system.monitors[1].position.x;
-        system.window_monitor = usize::from(is_right);
+        let is_on = |monitor: &MonitorNow| position.x >= monitor.position.x;
+        system.window_monitor = system.monitors.iter().rposition(is_on).unwrap_or(0);
         system.position = Some(position);
     }
 

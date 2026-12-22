@@ -114,8 +114,9 @@ impl<W: DisplayWindow> WindowModes<W> {
         });
     }
 
-    /// Reads the monitors again if the window is on another monitor.
-    pub(crate) fn window_moved(&mut self, display: &mut DisplayControl) {
+    /// The window has a new size or a new position. Reads the monitors again if it is on another
+    /// monitor.
+    pub(crate) fn window_changed(&mut self, display: &mut DisplayControl) {
         if self.window.monitor_id().as_deref() != display.window_monitor() {
             self.read_monitors(display);
         }

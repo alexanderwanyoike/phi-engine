@@ -1,11 +1,12 @@
 mod fake_display;
+mod window_place;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Duration;
 
 use phi_render::{
     Confirm, DisplayChange, DisplayControl, DisplayMode, DisplayPatch, DisplaySettings,
-    RevertReason, WindowMode,
+    DisplayValues, RevertReason, WindowMode,
 };
 use web_time::Instant;
 
@@ -46,11 +47,14 @@ impl Game {
     }
 
     fn start_on(system: FakeDisplay, window_mode: WindowMode) -> Self {
-        let mut display = DisplayControl::new(DisplaySettings {
-            window_mode,
-            ..DisplaySettings::default()
-        });
-        let window = WindowModes::new(system.clone(), WindowMode::Windowed, &mut display);
+        Self::start_with(system, with_window_mode(window_mode), WindowMode::Windowed)
+    }
+
+    /// Starts with the values that the player saved. The window opened in the window mode
+    /// `opened`.
+    fn start_with(system: FakeDisplay, saved: DisplayValues, opened: WindowMode) -> Self {
+        let mut display = DisplayControl::new(saved);
+        let window = WindowModes::new(system.clone(), opened, &mut display);
         let mut game = Self {
             system,
             display,
@@ -91,6 +95,13 @@ impl Game {
     fn is_at(&self, mode: Mode) -> bool {
         self.system.size() == mode.size()
     }
+}
+
+fn with_window_mode(window_mode: WindowMode) -> DisplayValues {
+    DisplayValues::from(DisplaySettings {
+        window_mode,
+        ..DisplaySettings::default()
+    })
 }
 
 fn to_mode(mode: DisplayMode) -> DisplayPatch {
@@ -328,7 +339,7 @@ fn a_window_on_another_monitor_gives_the_modes_of_that_monitor() {
     let mut game = Game::start(WindowMode::Windowed);
     game.system.system().window_monitor = 1;
 
-    game.window.window_moved(&mut game.display);
+    game.window.window_changed(&mut game.display);
 
     assert_eq!(game.display.window_monitor(), Some("DP-2"));
     assert_eq!(game.display.modes(), [HD_ITEM]);
@@ -341,7 +352,7 @@ fn each_monitor_gets_its_mode_back_when_the_game_goes_to_another_one() {
     game.system.system().modes.push(VGA);
     game.keep(to_mode(HD_ITEM));
     game.system.system().window_monitor = 1;
-    game.window.window_moved(&mut game.display);
+    game.window.window_changed(&mut game.display);
 
     game.keep(to_mode(VGA_ITEM));
     assert_eq!(game.system.sizes(), [QHD.size(), VGA.size()]);

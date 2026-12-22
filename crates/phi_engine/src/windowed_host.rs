@@ -375,7 +375,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
                 self.with_window_modes(WindowModes::read_monitors);
             }
             #[cfg(not(target_arch = "wasm32"))]
-            WindowEvent::Moved(_) => self.with_window_modes(WindowModes::window_moved),
+            WindowEvent::Moved(_) => self.with_window_modes(WindowModes::window_changed),
             WindowEvent::Focused(focused) => {
                 self.focus.set_focused(&mut self.app.world, focused);
                 #[cfg(not(target_arch = "wasm32"))]
