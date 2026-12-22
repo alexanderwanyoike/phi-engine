@@ -1,7 +1,7 @@
 //! Captures the log of a test.
 
 use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 
 use tracing::{Level, Subscriber};
 
@@ -10,7 +10,22 @@ pub fn with_default<S, T>(subscriber: S, run: impl FnOnce() -> T) -> T
 where
     S: Subscriber + Send + Sync + 'static,
 {
+    set_global_default();
     tracing::subscriber::with_default(subscriber, run)
+}
+
+/// tracing keeps one interest for each log line, for all threads. With only one subscriber, it
+/// asks the default subscriber of the thread that reaches the line first. A thread with no
+/// subscriber gives "never", and then the capture of another thread misses the line
+/// (https://github.com/tokio-rs/tracing/issues/2874). A global subscriber that wants all lines
+/// gives each thread a subscriber.
+fn set_global_default() {
+    static GLOBAL: Once = Once::new();
+    GLOBAL.call_once(|| {
+        // A test that starts a game can set a global subscriber first. Then tracing asks that
+        // subscriber and the capture together, and the capture still gets its lines.
+        let _ = tracing::subscriber::set_global_default(tracing_subscriber::registry());
+    });
 }
 
 /// The text that `run` logs on this thread at INFO and above, with no time and no colours.
