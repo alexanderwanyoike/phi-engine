@@ -71,6 +71,7 @@ export interface EngineOutputBus {
   setCursor(mode: CursorMode, freeInMenus: boolean): void;
   setTextScale(scale: number): void;
   saveSettings(): void;
+  resetSettings(): void;
   writeSave(save: WriteSaveWire): void;
   deleteSave(file: string, slot: string): void;
   markSaveDamaged(mark: MarkSaveDamagedWire): void;

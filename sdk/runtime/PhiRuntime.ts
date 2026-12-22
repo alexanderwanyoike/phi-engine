@@ -46,6 +46,7 @@ const SAVE_COMMANDS: readonly unknown[] = [
   'delete_save',
   'mark_save_damaged',
   'set_text_scale',
+  'reset_settings',
   'save_settings',
 ];
 

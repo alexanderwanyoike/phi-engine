@@ -20,6 +20,13 @@ pub(crate) fn save(world: &mut World) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Puts the start values of the game back.
+pub(crate) fn reset(world: &mut World) -> Result<(), CommandError> {
+    let actions = actions(world)?;
+    (actions.reset)(world);
+    Ok(())
+}
+
 fn actions(world: &World) -> Result<SettingsActions, CommandError> {
     world
         .get_resource::<SettingsActions>()

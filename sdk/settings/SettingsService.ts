@@ -14,4 +14,9 @@ export interface SettingsService {
    * game uses them. A change with no save is only for this run.
    */
   save(): void;
+  /**
+   * Gives each setting the value that the game has with no saved settings. It does not save them.
+   * A new window mode, window size or monitor goes back after 15 seconds with no confirm.
+   */
+  reset(): void;
 }
