@@ -6,7 +6,9 @@ mod tests;
 mod text_scale;
 
 use phi_core::World;
-use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings, RenderSettings};
+#[cfg(not(target_arch = "wasm32"))]
+use phi_render::RenderSettings;
+use phi_render::{DisplayControl, GraphicsPatch, GraphicsSettings};
 use phi_storage::{SettingsActions, SettingsError, SettingsFault, Storage};
 use phi_ui::UiViewport;
 use serde::{Deserialize, Serialize};
