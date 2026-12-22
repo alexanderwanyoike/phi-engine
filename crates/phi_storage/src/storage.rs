@@ -65,8 +65,8 @@ impl Storage {
         Ok(())
     }
 
-    /// Removes the data of a slot, also data that this game cannot use. An error changes
-    /// nothing.
+    /// Removes the data of a slot, also data that this game cannot use. The damaged copies stay.
+    /// After an error the slot has its data, but the backup file can be gone.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         self.unlisted.check(id)?;
         self.check_name_case(id)?;

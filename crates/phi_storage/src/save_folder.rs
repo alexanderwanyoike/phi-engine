@@ -69,15 +69,19 @@ impl SaveFolder {
         })
     }
 
+    /// Removes the backup and then the save. In the other order, the next start would load the
+    /// old backup if the process ended between the two.
     pub(crate) fn delete(&self, id: &SlotId) -> Result<(), io::ErrorKind> {
-        let path = self.main_file(id);
-        match std::fs::remove_file(&path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                tracing::error!(path = %path.display(), %error, "Cannot delete the save file");
-                Err(error.kind())
+        for path in [self.backup_file(id), self.main_file(id)] {
+            match std::fs::remove_file(&path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    tracing::error!(path = %path.display(), %error, "Cannot delete the save file");
+                    return Err(error.kind());
+                }
+                _ => {}
             }
-            _ => Ok(()),
         }
+        Ok(())
     }
 
     /// The folder of all slots of one save.
