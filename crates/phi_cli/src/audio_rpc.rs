@@ -29,18 +29,17 @@ pub(crate) fn request(
             Ok(("audio.play", params))
         }
         ("audio-stop", [Word::Value(id), options @ ..]) => {
-            let params = with_fade(json!({ "id": sound_id(id)? }), options)?;
+            let params = with_time(
+                json!({ "id": sound_id(id)? }),
+                options,
+                "--fade",
+                "fade_seconds",
+            )?;
             Ok(("audio.stop", params))
         }
         ("audio-sound-volume", [Word::Value(id), Word::Value(value), options @ ..]) => {
-            let mut params = json!({ "id": sound_id(id)?, "volume": volume(Some(value))? });
-            let mut options = Words::new(options);
-            while let Some(option) = options.next() {
-                let Word::Flag("--seconds") = option else {
-                    return Err(InvalidArguments);
-                };
-                set_once(&mut params, "seconds", seconds(options.value())?)?;
-            }
+            let params = json!({ "id": sound_id(id)?, "volume": volume(Some(value))? });
+            let params = with_time(params, options, "--seconds", "seconds")?;
             Ok(("audio.set_sound_volume", params))
         }
         ("audio-volume", [Word::Value(value)]) => Ok((
@@ -63,21 +62,30 @@ pub(crate) fn request(
             Ok(("audio.set_bus", params))
         }
         ("audio-stop-bus", [Word::Value(name), options @ ..]) => {
-            let params = with_fade(json!({ "bus": bus(Some(name))? }), options)?;
+            let params = with_time(
+                json!({ "bus": bus(Some(name))? }),
+                options,
+                "--fade",
+                "fade_seconds",
+            )?;
             Ok(("audio.stop_bus", params))
         }
         _ => Err(InvalidArguments),
     }
 }
 
-/// Reads the one option `--fade <s>` of a stop.
-fn with_fade(mut params: Value, options: &[Word]) -> Result<Value, RpcRequestError> {
+fn with_time(
+    mut params: Value,
+    options: &[Word],
+    flag: &str,
+    field: &str,
+) -> Result<Value, RpcRequestError> {
     let mut options = Words::new(options);
     while let Some(option) = options.next() {
-        let Word::Flag("--fade") = option else {
+        if option != Word::Flag(flag) {
             return Err(RpcRequestError::InvalidArguments);
-        };
-        set_once(&mut params, "fade_seconds", seconds(options.value())?)?;
+        }
+        set_once(&mut params, field, seconds(options.value())?)?;
     }
     Ok(params)
 }
