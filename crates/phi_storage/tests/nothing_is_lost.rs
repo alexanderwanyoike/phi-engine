@@ -509,3 +509,48 @@ fn a_backup_that_the_game_cannot_use_stays_until_a_later_save() {
     assert_eq!(files["main.bad.json"], main);
     assert_eq!(files["main.bak.json"], backup);
 }
+
+#[test]
+fn a_mark_during_a_write_is_for_the_new_save() {
+    let [main, backup] = ["[2]", "[1]"].map(|json| save_text(1, json));
+    let folder = folder_with(&[("main.json", &main), ("main.bak.json", &backup)]);
+    let mut storage = open(folder.path(), GAME);
+
+    storage.write(main_slot(), data(2, "[3]")).unwrap();
+    storage.mark_damaged(&main_slot());
+    storage.finish();
+
+    // The write made the save before it the backup.
+    assert_eq!(loaded(&storage), "1 [2]");
+
+    save(&mut storage, "[4]");
+    let left = files(folder.path());
+    assert_eq!(left["main.bak.json"], main);
+    assert!(left["main.bad.json"].contains("[3]"), "{left:?}");
+    assert_eq!(left.len(), 3);
+    storage.mark_damaged(&main_slot());
+    assert_eq!(loaded(&storage), "1 [2]");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_mark_stays_when_the_next_save_fails() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let [main, backup] = ["[2]", "[1]"].map(|json| save_text(1, json));
+    let folder = folder_with(&[("main.json", &main), ("main.bak.json", &backup)]);
+    let saves = beside(folder.path(), "");
+    let set_mode = |mode| fs::set_permissions(&saves, fs::Permissions::from_mode(mode)).unwrap();
+    let mut storage = open(folder.path(), GAME);
+
+    storage.mark_damaged(&main_slot());
+    set_mode(0o555);
+    save(&mut storage, "[3]");
+    set_mode(0o755);
+    storage.mark_damaged(&main_slot());
+    save(&mut storage, "[4]");
+
+    let files = files(folder.path());
+    assert_eq!(files["main.bad.json"], main);
+    assert_eq!(files["main.bak.json"], backup);
+}
