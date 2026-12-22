@@ -278,3 +278,23 @@ fn two_games_with_the_same_slot_names_do_not_share_data() {
         assert_eq!(saved(&storage, &main), Some((1, json.to_owned())));
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn the_error_of_a_write_gives_no_folder_of_the_user() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = tempfile::tempdir().unwrap();
+    let saves = main_file(folder.path()).parent().unwrap().to_owned();
+    fs::create_dir_all(&saves).unwrap();
+    fs::set_permissions(&saves, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let error = open(folder.path(), GAME)
+        .write(slot("progress", "main"), data(1, "{}"))
+        .expect_err("the store wrote the file");
+
+    assert_eq!(
+        error.to_string(),
+        "cannot write saves/progress/main.json: permission denied"
+    );
+}
