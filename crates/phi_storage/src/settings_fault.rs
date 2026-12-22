@@ -6,3 +6,17 @@ pub enum SettingsFault {
     /// The reason names the field and the line.
     Damaged { reason: String },
 }
+
+impl SettingsFault {
+    /// The name part for a text that the store keeps: `bad`, `bad-2` and so on, or `newer`.
+    pub(crate) fn kept_name(&self, number: u32) -> String {
+        let kind = match self {
+            Self::Newer => "newer",
+            Self::Damaged { .. } => "bad",
+        };
+        match number {
+            1 => kind.to_owned(),
+            _ => format!("{kind}-{number}"),
+        }
+    }
+}

@@ -28,14 +28,8 @@ impl SettingsFolder {
     /// The names for a file that the game cannot use are `settings.bad.toml`,
     /// `settings.bad-2.toml` and so on.
     pub(crate) fn kept_file(&self, fault: &SettingsFault, number: u32) -> PathBuf {
-        let kind = match fault {
-            SettingsFault::Newer => "newer",
-            SettingsFault::Damaged { .. } => "bad",
-        };
-        self.path.join(match number {
-            1 => format!("settings.{kind}.toml"),
-            _ => format!("settings.{kind}-{number}.toml"),
-        })
+        self.path
+            .join(format!("settings.{}.toml", fault.kept_name(number)))
     }
 
     pub(crate) fn read(&self) -> StoredSettings {
