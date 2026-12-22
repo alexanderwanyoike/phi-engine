@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[path = "support/fixture_copy.rs"]
 mod fixture_copy;
@@ -82,10 +82,8 @@ fn a_screenshot_run_changes_no_save_of_the_player() {
     run.assert_the_player_has_only_the_old_save();
 }
 
-#[test]
-fn an_mcp_run_changes_no_save_of_the_player() {
-    let run = Run::new("headless_saves_mcp");
-    let mut command = run.command();
+/// Sends one tool call to an MCP run and gives its reply after the end of the run.
+fn call_tool(command: &mut Command, tool: &str, arguments: &Value) -> String {
     let mut child = command
         .arg("--mcp")
         .stdin(Stdio::piped())
@@ -97,7 +95,7 @@ fn an_mcp_run_changes_no_save_of_the_player() {
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
-        "params": { "name": "playtest_step_frames", "arguments": { "count": 3 } }
+        "params": { "name": tool, "arguments": arguments }
     });
     let mut input = child.stdin.take().expect("the MCP input");
     writeln!(input, "{request}").expect("the MCP request");
@@ -105,9 +103,19 @@ fn an_mcp_run_changes_no_save_of_the_player() {
 
     let output = child.wait_with_output().expect("the end of the MCP run");
 
-    let reply = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "stderr: {stderr}");
+    String::from_utf8(output.stdout).expect("the reply is text")
+}
+
+#[test]
+fn an_mcp_run_changes_no_save_of_the_player() {
+    let run = Run::new("headless_saves_mcp");
+    let reply = call_tool(
+        &mut run.command(),
+        "playtest_step_frames",
+        &json!({ "count": 3 }),
+    );
     assert!(reply.contains("stepped"), "{reply}");
     run.assert_the_player_has_only_the_old_save();
 }
