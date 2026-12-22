@@ -2,6 +2,7 @@ import { Audio } from 'phi-engine/audio';
 import { Input, Press } from 'phi-engine/input';
 import { Particles } from 'phi-engine/particles';
 import { Component, Mesh3D, PointLight } from 'phi-engine/scene';
+import { EFFECT_SOUNDS } from './effectSounds';
 import { groundDistance } from './distance';
 import { findComponent } from './findComponent';
 import { Lantern } from './Lantern';
@@ -96,7 +97,7 @@ export class Lamp extends Component {
   private burn(dt: number): void {
     if (!this.isBurning) return;
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
-    if (!this.isBurning) Audio.play('assets/sounds/dash.wav', { bus: 'effects' });
+    if (!this.isBurning) Audio.play(EFFECT_SOUNDS.dash, { bus: 'effects' });
   }
 
   private addOil(dt: number): void {
@@ -105,7 +106,7 @@ export class Lamp extends Component {
     if (this.lightingSeconds >= this.secondsToLight) {
       this.lightingSeconds = 0;
       this.secondsLeft = this.burnSeconds;
-      Audio.play('assets/sounds/pickup.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.pickup, { bus: 'effects' });
       this.get(LampSparks)?.emitter('embers').burst(16);
     }
   }
