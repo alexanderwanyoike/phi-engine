@@ -163,9 +163,12 @@ fn set_music_bus(game: &mut Game, volume: f32) {
     apply_audio_command(&mut game.app.world, command).unwrap();
 }
 
+/// A way to close the pause menu, with its name.
+type Close = (&'static str, fn(&mut Game));
+
 #[test]
 fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_its_volume() {
-    let closes: [(&str, fn(&mut Game)); 3] = [
+    let closes: [Close; 3] = [
         ("resume", |game| game.press("Resume", Device::Mouse)),
         ("escape", |game| game.tap_key(KeyCode::Escape)),
         ("title", |game| {
