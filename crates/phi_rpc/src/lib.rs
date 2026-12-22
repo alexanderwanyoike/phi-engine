@@ -7,7 +7,6 @@
 mod animation;
 mod animation_tool_schemas;
 mod audio;
-mod audio_state;
 mod audio_tool_schemas;
 mod capture_renderer;
 mod client;
