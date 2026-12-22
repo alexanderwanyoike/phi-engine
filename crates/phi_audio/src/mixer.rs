@@ -5,7 +5,9 @@ use phi_asset::Handle;
 use crate::level::Level;
 use crate::mixer_bus::MixerBus;
 use crate::mixer_sound::MixerSound;
+use crate::sound_event::{EndReason, SoundEvent};
 use crate::sound_file::SoundFile;
+use crate::volume_change::Target;
 use crate::{AudioSettings, BusName, FadeSeconds, Sound, SoundId, SoundState, Volume};
 
 /// The master volume, the buses and the sounds. It is the one truth that the output, the script
@@ -17,6 +19,8 @@ pub struct AudioMixer {
     volume: f32,
     buses: BTreeMap<BusName, MixerBus>,
     sounds: BTreeMap<SoundId, MixerSound>,
+    /// The starts and ends since the last `take_events`, in order.
+    events: Vec<SoundEvent>,
 }
 
 impl AudioMixer {
@@ -37,6 +41,7 @@ impl AudioMixer {
             volume: 1.0,
             buses,
             sounds: BTreeMap::new(),
+            events: Vec::new(),
         }
     }
 
@@ -47,6 +52,10 @@ impl AudioMixer {
             self.buses.get(name).map_or(0.0, MixerBus::output)
         });
         Some(sound.level.value() * bus * self.volume)
+    }
+
+    pub(crate) fn volume(&self) -> f32 {
+        self.volume
     }
 
     /// The current volume of a bus, with no mute.
@@ -90,7 +99,9 @@ impl AudioMixer {
             elapsed: 0.0,
             duration: 0.0,
         };
-        self.sounds.insert(id, sound);
+        if let Some(old) = self.sounds.insert(id, sound) {
+            self.end(id, &old, EndReason::Stopped);
+        }
         true
     }
 
@@ -101,7 +112,9 @@ impl AudioMixer {
             return;
         };
         if fade.get() == 0.0 || sound.state == SoundState::Waiting {
-            self.sounds.remove(&id);
+            if let Some(sound) = self.sounds.remove(&id) {
+                self.end(id, &sound, EndReason::Stopped);
+            }
         } else if sound.state == SoundState::Playing {
             sound.level.fade_to(0.0, fade);
             sound.state = SoundState::Stopping;
@@ -159,6 +172,23 @@ impl AudioMixer {
         true
     }
 
+    /// The volume of each kira target: the master volume on the master track, the volume of each
+    /// bus on its track (0 when muted), and the level of each sound that plays.
+    pub(crate) fn output_targets(&self) -> impl Iterator<Item = (Target, f32)> + '_ {
+        let buses = self
+            .buses
+            .iter()
+            .map(|(name, bus)| (Target::Bus(name.clone()), bus.output()));
+        let sounds = self
+            .sounds
+            .iter()
+            .filter(|(_, sound)| sound.state != SoundState::Waiting)
+            .map(|(&id, sound)| (Target::Sound(id), sound.level.value()));
+        std::iter::once((Target::Master, self.volume))
+            .chain(buses)
+            .chain(sounds)
+    }
+
     /// Advances one frame: the fades (also of the sounds that wait), the starts, the end of
     /// each one-shot at the duration of its file and the end of each stop fade.
     pub(crate) fn update(
@@ -170,8 +200,39 @@ impl AudioMixer {
         for bus in self.buses.values_mut() {
             bus.level.advance(delta);
         }
-        self.sounds
-            .retain(|_, sound| sound.update(delta, started, &file));
+        let events = &mut self.events;
+        self.sounds.retain(|&id, sound| {
+            let step = sound.update(delta, started, &file);
+            if step.started {
+                events.push(SoundEvent::Started {
+                    id,
+                    sound: sound.sound,
+                    bus: sound.bus.clone(),
+                    volume: sound.level.value(),
+                    looped: sound.looped,
+                });
+            }
+            step.ended.is_none_or(|reason| {
+                events.push(SoundEvent::Ended {
+                    id,
+                    sound: sound.sound,
+                    reason,
+                });
+                false
+            })
+        });
+    }
+
+    pub(crate) fn take_events(&mut self) -> Vec<SoundEvent> {
+        std::mem::take(&mut self.events)
+    }
+
+    fn end(&mut self, id: SoundId, sound: &MixerSound, reason: EndReason) {
+        self.events.push(SoundEvent::Ended {
+            id,
+            sound: sound.sound,
+            reason,
+        });
     }
 }
 
@@ -272,6 +333,98 @@ mod tests {
         }
         assert_eq!(mixer.sound_state(old), None);
         assert_near(mixer.output_volume(new), 1.0);
+    }
+
+    fn started(id: SoundId, volume: f32, looped: bool) -> SoundEvent {
+        SoundEvent::Started {
+            id,
+            sound: sound(),
+            bus: None,
+            volume,
+            looped,
+        }
+    }
+
+    fn ended(id: SoundId, reason: EndReason) -> SoundEvent {
+        SoundEvent::Ended {
+            id,
+            sound: sound(),
+            reason,
+        }
+    }
+
+    #[test]
+    fn the_mixer_gives_the_start_and_the_end_of_a_one_shot() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
+        assert_eq!(mixer.take_events(), []);
+        step(&mut mixer, 1);
+        assert_eq!(mixer.take_events(), [started(id, 1.0, false)]);
+        step(&mut mixer, 118);
+        assert_eq!(mixer.take_events(), []);
+        step(&mut mixer, 1);
+        assert_eq!(mixer.take_events(), [ended(id, EndReason::Finished)]);
+    }
+
+    #[test]
+    fn a_one_shot_shorter_than_a_frame_starts_and_ends_in_one_update() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), false, FadeSeconds::ZERO);
+        mixer.update(FRAME, true, |_| SoundFile::Ready { seconds: 0.002 });
+        assert_eq!(
+            mixer.take_events(),
+            [started(id, 1.0, false), ended(id, EndReason::Finished)]
+        );
+    }
+
+    #[test]
+    fn a_stop_ends_a_sound_for_the_stopped_reason() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let (at_once, faded, waiting) = (SoundId::new(1), SoundId::new(2), SoundId::new(3));
+        for id in [at_once, faded] {
+            mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        }
+        step(&mut mixer, 1);
+        mixer.take_events();
+        mixer.play(waiting, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        mixer.stop(at_once, FadeSeconds::ZERO);
+        mixer.stop(faded, seconds(1.0));
+        mixer.stop(waiting, FadeSeconds::ZERO);
+        assert_eq!(
+            mixer.take_events(),
+            [
+                ended(at_once, EndReason::Stopped),
+                ended(waiting, EndReason::Stopped)
+            ]
+        );
+        step(&mut mixer, 60);
+        assert_eq!(mixer.take_events(), [ended(faded, EndReason::Stopped)]);
+    }
+
+    #[test]
+    fn a_new_play_with_the_same_id_stops_the_old_sound() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        step(&mut mixer, 1);
+        mixer.take_events();
+        mixer.play(id, sound(), None, volume(0.5), true, FadeSeconds::ZERO);
+        step(&mut mixer, 1);
+        assert_eq!(
+            mixer.take_events(),
+            [ended(id, EndReason::Stopped), started(id, 0.5, true)]
+        );
+    }
+
+    #[test]
+    fn a_load_error_ends_a_sound_for_the_failed_reason() {
+        let mut mixer = AudioMixer::new(&AudioSettings::default());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(1.0), true, FadeSeconds::ZERO);
+        mixer.update(FRAME, true, |_| SoundFile::Failed);
+        assert_eq!(mixer.take_events(), [ended(id, EndReason::Failed)]);
     }
 
     #[test]
