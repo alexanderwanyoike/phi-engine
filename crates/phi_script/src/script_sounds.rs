@@ -50,9 +50,10 @@ struct ScriptSound {
 }
 
 impl ScriptSounds {
-    /// The audio data for the next step: in the first step, after a change, and again after a
-    /// failed step, because the scripts can hold values that Rust did not get.
-    pub(crate) fn snapshot(&mut self, world: &World, last_step_failed: bool) -> Option<WireAudio> {
+    /// Keeps the last mixer volume of each sound, so that an ended sound reports it. Gives the
+    /// audio data for the next step: in the first step, after a change, and again after a failed
+    /// step, because the scripts can hold values that Rust did not get.
+    pub(crate) fn refresh(&mut self, world: &World, last_step_failed: bool) -> Option<WireAudio> {
         let mixer = world.get_resource::<AudioMixer>();
         let sounds = self
             .sounds
