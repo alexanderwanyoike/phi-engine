@@ -214,6 +214,21 @@ mod tests {
     use phi_core::{Tag, Transform2D, Transform3D};
     use phi_input::InputState;
 
+    #[test]
+    fn the_prelude_sends_an_audio_command_to_the_mixer() {
+        use crate::prelude::*;
+
+        let mut app = App::new();
+        app.add_plugin(AudioPlugin { headless: true });
+        let bus = phi_audio::BusName::new("music").unwrap();
+        let command = AudioCommand::StopBus {
+            bus,
+            fade: FadeSeconds::ZERO,
+        };
+        let error = apply_audio_command(&mut app.world, command).unwrap_err();
+        assert!(matches!(error, phi_audio::AudioError::UnknownBus { .. }));
+    }
+
     fn ready_sound(app: &mut phi_core::App, path: &str) {
         let server = app.world.get_resource_mut::<AssetServer>().unwrap();
         server.load::<Sound>(path).unwrap();
