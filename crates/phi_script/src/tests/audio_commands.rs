@@ -61,10 +61,13 @@ fn rust_refuses_an_unknown_bus_a_bad_bus_name_and_a_bad_volume_from_the_wire() {
         ]
     );
     let mixer = world.get_resource::<AudioMixer>().unwrap();
+    let effects = BusName::new("effects").unwrap();
     let music = BusName::new("music").unwrap();
     assert_eq!(mixer.volume(), 1.0);
-    assert_eq!(mixer.bus_volume(&music), Some(0.5));
-    assert_eq!(mixer.bus_muted(&music), Some(true));
+    assert_eq!(
+        mixer.buses().collect::<Vec<_>>(),
+        [(&effects, 1.0, false), (&music, 0.5, true)]
+    );
 }
 
 #[test]
