@@ -157,3 +157,6 @@ fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteErro
         reason: error.kind(),
     }
 }
+
+#[cfg(test)]
+mod tests;
