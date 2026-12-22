@@ -100,11 +100,11 @@ export class Night extends Component {
   private checkResult(): void {
     if (this.lantern.level === 0) {
       this.enter('lost');
-      Audio.play('assets/sounds/explosion.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.explosion, { bus: 'effects' });
     } else if (this.lamps.every((lamp) => lamp.isBurning)) {
       this.enter(this.currentNight === this.nights ? 'won' : 'dawn');
       this.gates.removeAll();
-      Audio.play('assets/sounds/level_up.wav', { bus: 'effects' });
+      Audio.play(EFFECT_SOUNDS.levelUp, { bus: 'effects' });
     }
   }
 
