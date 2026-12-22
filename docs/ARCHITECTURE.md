@@ -25,7 +25,7 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
 | `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
 | `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
-| `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
+| `phi_engine` | All of the crates above. `phi_storage` only on the desktop. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
 | `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
@@ -370,7 +370,7 @@ The check is for JSON that a person or an outside tool writes. The requests of t
 
 ## Files of the Player (`phi_storage`)
 
-`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` uses the store yet.
+`phi_storage` owns the files that a game writes for its player. It has no plugin. [ADR 0024](adr/0024-one-crate-owns-the-files-of-the-player.md) gives the reasons. No run of `phi` uses the store yet, and a web build does not have the crate.
 
 `Storage` keeps the save slots of one game. A slot has a save name and a slot name, such as `progress` and `main`. `Storage::open` reads all slots of the game, `write` replaces the data of a slot and `delete` removes it. `StorageTarget` selects where the data is:
 

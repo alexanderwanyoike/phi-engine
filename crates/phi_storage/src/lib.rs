@@ -3,10 +3,8 @@
 mod back_end;
 mod device_name;
 mod envelope;
-#[cfg(not(target_arch = "wasm32"))]
 mod game_folder;
 mod save_data;
-#[cfg(not(target_arch = "wasm32"))]
 mod save_folder;
 mod save_name;
 mod save_name_error;
@@ -17,7 +15,6 @@ mod storage_error;
 mod storage_target;
 mod stored_copy;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub use game_folder::game_folder;
 pub use save_data::SaveData;
 pub use save_name::SaveName;

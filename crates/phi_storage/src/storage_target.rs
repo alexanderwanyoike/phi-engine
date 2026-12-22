@@ -1,4 +1,3 @@
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 /// Where a store keeps its data. The default is memory, so a test must ask for real files.
@@ -8,6 +7,5 @@ pub enum StorageTarget {
     #[default]
     Memory,
     /// The folders of the user. Each game has a folder of its own in them.
-    #[cfg(not(target_arch = "wasm32"))]
     Folders { data: PathBuf },
 }
