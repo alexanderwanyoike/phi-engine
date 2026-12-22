@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use phi_core::{App, Name};
-use phi_engine::storage::{Storage, StorageTarget};
+use phi_engine::storage::{LoadedSave, Storage, StorageTarget};
 use phi_engine::LoadedProject;
 use phi_script::{ScriptRuntime, ScriptSource};
 use serde_json::{json, Value};
@@ -246,18 +246,40 @@ fn a_game_cannot_save_over_a_save_from_a_newer_version() {
     );
 }
 
+/// The entities of a failed step reach Rust in a later step. Without its saves, a coin could be
+/// gone with no progress. A page has no later step, so the saves must not wait for one.
 #[test]
-fn a_save_that_rust_drops_with_a_failed_step_is_not_in_the_next_load() {
-    let mut app = start("FailedStep");
-    app.tick(DT);
-    app.tick(DT);
+fn a_step_that_fails_keeps_its_saves_and_deletes() {
+    for (in_rust, text) in [
+        (false, "This step fails."),
+        (true, "invalid runtime command payload"),
+    ] {
+        let mut app = build("FailedStep", &json!({ "inRust": in_rust }));
+        app.tick(DT);
+        assert_eq!(script_error(&app), None);
+        app.tick(DT);
 
-    let error = script_error(&app).expect("the step of the save fails");
-    assert!(error.contains("This step fails"), "{error}");
-    assert_eq!(
-        report(&app, "after a dropped save"),
-        json!({ "level": 2, "times": [] })
-    );
+        let error = script_error(&app).expect("the second step fails");
+        assert!(error.contains(text), "{error}");
+        assert_eq!(stored_data(&app), [r#"{"level":3,"times":[]}"#]);
+        app.tick(DT);
+        assert_eq!(
+            report(&app, "after a failed step"),
+            json!({ "data": { "level": 3, "times": [] }, "slots": ["main"] })
+        );
+    }
+}
+
+/// The JSON text of each slot in the store.
+fn stored_data(app: &App) -> Vec<String> {
+    let storage = app.world.get_resource::<Storage>().unwrap();
+    let slots = storage.slots().map(|(id, _)| storage.load(id).unwrap());
+    slots
+        .map(|save| match save {
+            LoadedSave::Good(save) => save.data.get().to_owned(),
+            other => panic!("{other:?}"),
+        })
+        .collect()
 }
 
 #[test]
