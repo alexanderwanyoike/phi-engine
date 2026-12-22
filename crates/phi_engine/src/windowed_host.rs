@@ -24,7 +24,6 @@ use phi_render_wgpu::RenderError;
 use phi_render_wgpu::SurfaceFrameError;
 #[cfg(feature = "live_tools")]
 use phi_rpc::RpcTcpServer;
-use phi_storage::Storage;
 use phi_ui::UiViewport;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
@@ -59,6 +58,7 @@ use crate::host_error::HostError;
 use crate::host_event::HostEvent;
 use crate::host_listener::HostListener;
 use crate::key_input::key_input;
+use crate::last_saves::finish_last_saves;
 use crate::mouse_motion::{mouse_motion, mouse_position};
 #[cfg(target_arch = "wasm32")]
 use crate::pointer_lock_change::BrowserEscape;
@@ -267,9 +267,9 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
     }
 
     /// Each way out of the event loop comes here: the close button, a quit of the scripts and an
-    /// error. The process can end after it, so the saves of the last frame must be complete.
+    /// error.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        self.app.world.resource_or_default::<Storage>().finish();
+        finish_last_saves(&mut self.app.world);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: HostEvent) {

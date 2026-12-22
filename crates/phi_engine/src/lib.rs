@@ -37,6 +37,7 @@ mod host_event;
 mod host_listener;
 mod key_input;
 mod key_map;
+mod last_saves;
 #[cfg(feature = "live_tools")]
 mod live_tools;
 #[cfg(not(target_arch = "wasm32"))]
