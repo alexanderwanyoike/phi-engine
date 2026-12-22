@@ -5,12 +5,14 @@ use crate::unknown_command::unknown_name_line;
 pub enum RpcRequestError {
     #[error("invalid RPC command or argument")]
     InvalidArguments,
+    #[error("invalid RPC command or argument: {0}")]
+    ArgumentJson(phi_json::JsonError),
     #[error("{}", unknown_name_line("rpc command", .0, RPC_COMMANDS))]
     UnknownCommand(String),
     #[error("give a graphics JSON object")]
     MissingGraphics,
     #[error("Invalid graphics JSON: {0}")]
-    GraphicsJson(#[from] serde_json::Error),
+    GraphicsJson(#[from] phi_json::JsonError),
     #[error("expected a graphics JSON object")]
     GraphicsObject,
 }

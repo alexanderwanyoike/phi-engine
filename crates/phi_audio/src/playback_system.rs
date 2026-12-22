@@ -1,7 +1,6 @@
-use phi_asset::{AssetServer, Handle, LoadState};
+use phi_asset::{AssetServer, Handle};
 use phi_core::World;
 
-use crate::sound_warnings::SoundWarnings;
 use crate::{AudioCommand, AudioError, AudioMixer, PlaySoundArgs, Sound, SoundId};
 
 /// True while the sound waits, plays or stops with a fade in the mixer.
@@ -61,10 +60,9 @@ fn play(world: &mut World, mixer: &mut AudioMixer, args: PlaySoundArgs) -> Resul
     if let Some(bus) = &args.bus {
         mixer.check_bus(bus)?;
     }
-    let Some((path, state)) = known_sound(world.get_resource::<AssetServer>(), args.sound) else {
+    if !known_sound(world.get_resource::<AssetServer>(), args.sound) {
         return Ok(());
-    };
-    warn_late(&path, &state, world.resource_or_default::<SoundWarnings>());
+    }
     mixer.play(
         args.id,
         args.sound,
@@ -76,19 +74,12 @@ fn play(world: &mut World, mixer: &mut AudioMixer, args: PlaySoundArgs) -> Resul
     Ok(())
 }
 
-/// The path and the load state of a sound, or a warning for an unknown handle.
-fn known_sound(server: Option<&AssetServer>, sound: Handle<Sound>) -> Option<(String, LoadState)> {
-    let found = server
-        .and_then(|server| Some((server.path(sound)?.to_string(), server.handle_state(sound)?)));
-    if found.is_none() {
+/// False, with a warning, for a handle that the asset server does not know.
+fn known_sound(server: Option<&AssetServer>, sound: Handle<Sound>) -> bool {
+    let known = server
+        .is_some_and(|server| server.path(sound).is_some() && server.handle_state(sound).is_some());
+    if !known {
         tracing::warn!(sound = sound.id(), "Unknown sound handle");
     }
-    found
-}
-
-/// Warns once for each path when the file is not ready.
-fn warn_late(path: &str, state: &LoadState, warnings: &mut SoundWarnings) {
-    if *state == LoadState::Loading && warnings.first_late(path) {
-        tracing::warn!(%path, "Sound is not ready. Call Assets.preload() before play.");
-    }
+    known
 }

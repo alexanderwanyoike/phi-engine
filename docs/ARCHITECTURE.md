@@ -10,22 +10,22 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 
 | Crate | Engine crates that it uses |
 | :--- | :--- |
-| `phi_core` | None |
+| `phi_core`, `phi_json`, `phi_names` | None |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
-| `phi_audio` | `phi_core`, `phi_asset` |
-| `phi_scene` | `phi_core`, `phi_asset` |
+| `phi_audio` | `phi_core`, `phi_asset`, `phi_names` |
+| `phi_scene` | `phi_core`, `phi_asset`, `phi_json`, `phi_names` |
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
-| `phi_ui` | `phi_core`, `phi_input`, `phi_scene` |
+| `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_script` | `phi_core`, `phi_asset`, `phi_scene`, `phi_input`, `phi_ui`, `phi_audio`, `phi_physics` |
-| `phi_rpc` | `phi_core`, `phi_asset`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
-| `phi_mcp` | `phi_core`, `phi_rpc` |
+| `phi_rpc` | `phi_core`, `phi_asset`, `phi_json`, `phi_scene`, `phi_animation`, `phi_input`, `phi_ui`, `phi_render`, `phi_render_wgpu`, `phi_render_cpu` |
+| `phi_mcp` | `phi_core`, `phi_json`, `phi_rpc` |
 | `phi_engine` | All of the crates above. `phi_net`, `phi_rpc` and `phi_mcp` only with the `live_tools` feature |
-| `phi_cli` | `phi_engine`, `phi_rpc`, `phi_mcp` |
+| `phi_cli` | `phi_engine`, `phi_json`, `phi_rpc`, `phi_mcp` |
 | `phi_web` | `phi_engine` without its default features |
 
 The frame interface, extraction, primitive geometry, per-mesh light selection and the glyph outline masks live in `phi_render`, which has no GPU dependency. `phi_render` strokes the glyph curves with `swash` (MIT or Apache 2.0), the version that cosmic-text uses ([ADR 0006](adr/0006-one-cosmic-text-version.md)). The Full and Standard implementations, shader compiler, pipeline catalog and headless capture live in `phi_render_wgpu`. Cargo composes the built-in material from shared WESL templates and a default hook module. The forward template has the surface and light hooks. The depth template has the shadow and AO variants. The renderer loads the composed WGSL. The Basic renderer in `phi_render_cpu` draws 2D and 3D scenes through the same `FrameRenderer` interface without linking the GPU backend. The desktop window host selects it when the GPU is unavailable. The Basic web engine links `phi_render_cpu` instead of `phi_render_wgpu`. [ADR 0009](adr/0009-renderer-crate-boundary.md) records the boundary.
@@ -79,7 +79,6 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 * **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**. Its maps use the fast hashers of `EntityHashMap` and `TypeIdMap`, from Bevy.
 * **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.
-* **`nearest_name`** and **`known_names_hint`**: The name a user most likely meant, and the text that lists the known names. They use `strsim`. They are in the kernel because the errors of all crates use them, and crates such as `phi_audio` do not depend on `phi_scene`.
 
 ## Game Assets (`phi_asset`)
 
@@ -351,21 +350,27 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 
 ## Projects in Memory
 
-### JSON files of the project
-
-Each JSON file of a project goes through `phi_scene::parse_json_file`: scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
-
 `LoadedProject::from_sources(manifest, scenes, prefabs, fonts, scripts)` reads the manifest, scenes and prefabs as text. It takes fonts as bytes and scripts as a `ScriptSource`. The source maps use project paths as keys. A missing entry scene gives `ProjectError::MissingScene` with its path. A missing prefab gives `ProjectError::MissingPrefab` with the scene and prefab paths. A missing font from the `[ui]` table gives `ProjectError::MissingFont` with its path. The web build lists each prefab by project path in `files.json`. The browser fetches these files before the game starts and supplies them to the same project loader. `ProjectSources.assets` lists project asset paths without reading their bytes.
 
 * On the desktop, `LoadedProject::load(folder)` reads `phi.toml`, each `.scn` file in the folder of the entry scene, and each font file in the `[ui]` table. Each of these scenes must be valid JSON, and the entry scene must be there. Phi does not read the old `.scene.json` extension. `phi_scene::check_scene_file` is the one check of the extension. A `.scene.json` file in that folder gives `ProjectError::SceneFile`, and an `entry_scene` in `phi.toml` that does not end in `.scn` gives `ProjectError::EntryScene`. For a `.scene.json` path, the message tells the developer to rename the file to `.scn`. `phi build --web` reads the files with `ProjectSources`, and the web start reads `phi.toml` with the same function, so they give the same errors. A font file that cannot be read gives `ProjectError::Io` with the full path and the cause. `ScriptSource::require_tools` checks Bun first, so a game without Bun 1.1.30 or later stops with `ProjectError::ScriptTools` before its window opens. Then it calls `from_sources` with `ScriptSource::Watched`, so the desktop and the web use one code path.
 * `build_app` puts all the scenes in the `SceneLibrary` resource of `phi_scene`. `SceneLibrary::get` finds a scene by its path in the project. It checks the path with `ProjectPath` and `check_scene_file`, which are also the path rules of `scene.load` in RPC. Thus `Scene.change()` and `scene.load` accept only a `.scn` file. A `.scene.json` path gives the rename error, and a path with another extension gives an error. `Scene.change()` of the scripts uses the library, so a scene change is the same on the desktop and on the web.
 * On the desktop, `ProjectSources::read` reads the `.pfb` files under `prefabs/` and its subfolders. It skips symbolic links. If the folder is absent, the project has no prefabs. Each file is a JSON object with a `version` and one `root`. Prefab versions start at 4 and use the scene entity format. Prefab nodes cannot refer to another prefab. The physics fields need prefab version 7 or later. Each prefab node gets the same physics checks as a scene entity. The project checks the layer names of all prefabs, also prefabs that no scene places. A prefab parse error gives its project path. `build_app` puts the parsed files in `PrefabLibrary`. The library uses normalized paths and keeps the same files until the next start. Tools that need only the manifest, scenes and fonts use `ProjectSources::read_without_prefabs`.
 * The post-process table of `phi.toml` changes only the values it gives in each scene. The other scene values stay.
-* `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player (see [RENDERING.md](RENDERING.md#display-settings)).
+* `build_app` puts the `DisplaySettings` of the `[display]` table in the world. A desktop window then applies the settings file of the player. A run with no window does not read it (see [RENDERING.md](RENDERING.md#display-settings)).
 * On the desktop, `write_names_file(folder)` writes `phi-names.d.ts` from `ProjectSources`. `check_names_file(folder)` compares the file with that text. Both functions give a `NamesFileState` (see [SCRIPTING.md](SCRIPTING.md#the-names-of-the-game)).
 * `LoadedProject::load` writes the names file before the scripts load. On desktop, `build_app` adds one `ProjectWatch` system in `PreUpdate` that reads native file events from the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/). It watches the project and scene folders, so an editor can replace `phi.toml` when it saves. It also watches `assets/` and `prefabs/` and their subfolders. It also watches the folder of the script entry and its subfolders, and records each script change in `ScriptChanges`, a resource of `phi_script`. The script runtime loads the scripts again when the count of changes is new, so the scripts need no watcher of their own. The first watch reads the project again to catch changes made during startup. Each update reads the manifest and scene paths, including the prefab paths, collision layers and asset paths. For TypeScript projects, Phi replaces the declaration after it writes the full new text. The game keeps its input map and scenes until the next start. A desktop asset reload replaces data at the existing handle and a failed reload keeps old data.
 * `phi new` generates the names file from the copied project. The binary excludes the generated files from the templates.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
+
+### Name hints of error messages
+
+`phi_names` has `nearest_name` and `known_names_hint`. They give the name a user most likely meant and the text that lists the known names, with `strsim`. `phi_names` is a small crate with no engine dependencies and no plugin, as `phi_json` is, so the errors of `phi_scene`, `phi_audio` and `phi_ui` give the same hint. They are not in `phi_core`, because the kernel keeps only the ECS, resources, events, schedules, math and the `Plugin` trait. `phi_scene` re-exports `nearest_name`.
+
+### JSON files of the project
+
+Each JSON file of a project goes through `phi_scene::parse_json_file`, which is `phi_json::parse`. `phi_json` is a small crate with no engine dependencies and no plugin, so each crate that reads JSON can use it. The files are scenes, prefabs, `.vfx` effects, `.mat` materials, the shader variants of the web build and the `package.json` of a template. serde_json keeps the last value of a key that an object has two times and gives no error, so a typo or a bad merge would lose a value. `parse_json_file` first refuses such a key, then parses the typed value. The error gives the JSON path, the key and the line, such as `entities[0].name: the object has the key "name" two times at line 4 column 12`. A typed error gives its path in the same form. A key with a dot, a bracket or a quote, or an empty key, has quotes in brackets, such as `clip_files["assets/models/moves.glb"].Crush`.
+
+The check is for JSON that a person or an outside tool writes. The requests of the RPC port and of the stdio MCP server use it (see the error codes in [MCP_SPEC.md](MCP_SPEC.md#error-codes-of-the-tcp-port)), and so do the JSON arguments of `phi rpc`, such as the markers of `set-markers`. JSON that Phi writes does not use it. For example, the script runtime writes its commands with `JSON.stringify`, which cannot give a key two times, and the engine reads them in each step.
 
 ## Window Host
 

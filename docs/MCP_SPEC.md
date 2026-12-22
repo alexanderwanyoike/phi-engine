@@ -208,15 +208,15 @@ Warnings show a local or inherited skeleton root scale other than 1, multiple sk
 
 ## Error Codes of the TCP Port
 
-These codes come from the port of `phi run --rpc`. The stdio MCP server keeps the connection open after an error.
+These codes come from the port of `phi run --rpc`. The stdio MCP server gives the same codes for a line that is not JSON or that has a key two times, and it keeps the connection open after an error.
 
 | Code | Meaning |
 | :--- | :--- |
 | `-32700` | A line is not JSON. The server closes the connection. |
-| `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request. The server closes the connection. |
-| `-32001` | The first line is not `session.authenticate` with the token of the session. The server closes the connection. A first line that is too long or too slow gets no reply. |
+| `-32600` | A line is JSON, but it is not a JSON-RPC 2.0 request, or an object outside `params` has a key two times. The message gives the JSON path, such as `method: the object has the key "method" two times`. The server closes the connection. |
+| `-32001` | The first line is not `session.authenticate` with the token of the session, or it has a key two times. The server closes the connection. A first line that is too long or too slow gets no reply. |
 | `-32002` | Too many clients wait for their first line. The server closes the connection. |
-| `-32602` | An argument does not satisfy the method schema, an animation parameter is outside its valid range, or a layer, bone or layer clip is wrong. The request does not change the scene. |
+| `-32602` | An argument does not satisfy the method schema, an object in `params` has a key two times, an animation parameter is outside its valid range, or a layer, bone or layer clip is wrong. The message of a repeated key gives its JSON path, such as `params.name: the object has the key "name" two times`. The request does not change the scene, and the connection stays open. |
 | `-32000` | A method failed. The message gives the reason. |
 
 ## Transport

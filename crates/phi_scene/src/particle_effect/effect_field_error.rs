@@ -3,7 +3,8 @@ use std::fmt;
 use serde::de;
 use serde_path_to_error::Path;
 
-use crate::json_path::segments_text;
+use phi_json::segments_text;
+
 use crate::nearest_name;
 
 /// A bad value in an effect file, with the JSON path of the value.

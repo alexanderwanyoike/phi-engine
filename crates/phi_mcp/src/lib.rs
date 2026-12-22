@@ -76,6 +76,19 @@ where
     })
 }
 
+/// The message of one line of stdin, or the error reply to the line, if the line gets one. The
+/// stdio server keeps reading after an error.
+fn read_message(line: &str) -> Result<Value, Option<Value>> {
+    phi_json::parse(line.as_bytes()).map_err(|error| {
+        match phi_rpc::refusal(line.as_bytes(), &error) {
+            phi_rpc::Refusal::Params {
+                notification: true, ..
+            } => None,
+            refusal => Some(json!(refusal.into_reply())),
+        }
+    })
+}
+
 fn run_stdio_loop<F>(mut on_message: F) -> io::Result<()>
 where
     F: FnMut(Value) -> Option<Value>,
@@ -88,20 +101,11 @@ where
         if trimmed.is_empty() {
             continue;
         }
-        let msg: Value = match serde_json::from_str(trimmed) {
-            Ok(v) => v,
-            Err(err) => {
-                let resp = json!({
-                    "jsonrpc": "2.0",
-                    "id": null,
-                    "error": { "code": -32700, "message": format!("Parse error: {err}") }
-                });
-                writeln!(stdout, "{resp}")?;
-                stdout.flush()?;
-                continue;
-            }
+        let reply = match read_message(trimmed) {
+            Ok(msg) => on_message(msg),
+            Err(reply) => reply,
         };
-        if let Some(resp) = on_message(msg) {
+        if let Some(resp) = reply {
             writeln!(stdout, "{resp}")?;
             stdout.flush()?;
         }
@@ -184,6 +188,53 @@ mod tests {
             }),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_line_with_a_key_two_times_gets_the_codes_of_the_rpc_port_and_the_path() {
+        let params = read_message(
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"a","name":"b"}}"#,
+        )
+        .expect_err("a key two times in params is an error")
+        .expect("a request gets a reply");
+        assert_eq!(params["id"], 4);
+        assert_eq!(params["error"]["code"], -32602);
+        let message = params["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(r#"params.name: the object has the key "name" two times"#),
+            "{message}"
+        );
+        let request = read_message(r#"{"jsonrpc":"2.0","id":4,"id":5,"method":"tools/list"}"#)
+            .expect_err("a key two times in the request is an error")
+            .expect("a request gets a reply");
+        assert_eq!(request["error"]["code"], -32600);
+        let message = request["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains(r#"id: the object has the key "id" two times"#),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_notification_with_a_key_two_times_in_params_gets_no_reply() {
+        let reply = read_message(
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized","params":{"a":1,"a":2}}"#,
+        )
+        .expect_err("a key two times in params is an error");
+        assert_eq!(reply, None);
+    }
+
+    #[test]
+    fn a_line_that_is_not_json_gets_the_parse_error_code() {
+        for line in [
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"x":tru}}"#,
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"x":1"#,
+        ] {
+            let reply = read_message(line)
+                .expect_err("the line is not JSON")
+                .expect("a line that is not JSON gets a reply");
+            assert_eq!(reply["error"]["code"], -32700, "{line}: {reply}");
+        }
     }
 
     #[test]

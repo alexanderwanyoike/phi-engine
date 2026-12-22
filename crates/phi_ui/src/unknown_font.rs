@@ -17,5 +17,5 @@ pub struct UnknownFont {
 
 fn hint(path: &FontPath, known: &[FontPath]) -> String {
     let known: Vec<&str> = known.iter().map(FontPath::as_str).collect();
-    phi_core::known_names_hint(path.as_str(), &known, "Its [ui] fonts list is empty.")
+    phi_names::known_names_hint(path.as_str(), &known, "Its [ui] fonts list is empty.")
 }

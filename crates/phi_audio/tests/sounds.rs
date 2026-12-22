@@ -219,7 +219,7 @@ fn a_sound_that_is_not_ready_plays_after_the_load_unless_stopped() {
     impl<S: Subscriber> Layer<S> for SoundWarnings {
         fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
             let meta = event.metadata();
-            if meta.level() == &Level::WARN && meta.target() == "phi_audio::playback_system" {
+            if meta.level() == &Level::WARN && meta.target() == "phi_audio::output_system" {
                 self.0.fetch_add(1, Ordering::Relaxed);
             }
         }

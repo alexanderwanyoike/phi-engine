@@ -130,7 +130,7 @@ fn rpc_request(
         "fonts" if arg.is_none() => ("ui.fonts", json!({})),
         "set-graphics" => {
             let patch: serde_json::Value =
-                serde_json::from_str(arg.ok_or(RpcRequestError::MissingGraphics)?)?;
+                phi_json::parse(arg.ok_or(RpcRequestError::MissingGraphics)?.as_bytes())?;
             if !patch.is_object() {
                 return Err(RpcRequestError::GraphicsObject);
             }
@@ -229,7 +229,7 @@ fn sky_request(args: &[Word]) -> Result<(&'static str, serde_json::Value), RpcRe
             if *material != "gradient" =>
         {
             let params: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(params).map_err(|_| InvalidArguments)?;
+                phi_json::parse(params.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
             json!({ "material": material, "params": params })
         }
         _ => return Err(InvalidArguments),
@@ -261,7 +261,7 @@ fn mesh_material_request(
     };
     let id: u64 = id.parse().map_err(|_| InvalidArguments)?;
     let patch: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_str(patch).map_err(|_| InvalidArguments)?;
+        phi_json::parse(patch.as_bytes()).map_err(RpcRequestError::ArgumentJson)?;
     Ok(("scene.update", json!({ "id": id, "material": patch })))
 }
 

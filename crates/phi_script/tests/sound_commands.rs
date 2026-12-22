@@ -68,6 +68,11 @@ fn a_script_plays_the_handle_of_a_sound_file() {
     assert_eq!(stats.last_sound.as_deref(), Some(JUMP));
     let mixer = app.world.get_resource::<AudioMixer>().unwrap();
     assert_eq!(mixer.output_volume(FIRST), Some(1.0));
+    // jump.wav lasts 0.14 s, so a sound that is not a loop ends in 20 frames.
+    for _ in 0..20 {
+        app.tick(1.0 / 60.0);
+    }
+    assert!(!is_sound_active(&app.world, FIRST));
 }
 
 #[test]
