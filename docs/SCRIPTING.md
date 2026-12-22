@@ -1442,7 +1442,7 @@ A save that a step refused is not lost. Its file stays as it is until the next s
 | `phi run` with a window, also with `--rpc` | The folder of the user, as `phi/games/<name of the game>/saves/<save>/<slot>.json`. This folder is in `~/.local/share` or `$XDG_DATA_HOME` on Linux, `%APPDATA%` on Windows and `~/Library/Application Support` on macOS. |
 | A web build | `localStorage` of the page. |
 | `phi run --screenshot`, `phi run --mcp` and tests | Memory. The run reads and changes no file of the player. |
-| Each `phi run` with `--saves <dir>` | The folder `<dir>`, as `<dir>/saves/<save>/<slot>.json`. The run reads and changes no save of the player. |
+| Each `phi run` with `--saves <dir>` | The folder `<dir>`, as `<dir>/saves/<save>/<slot>.json`. The run uses `<dir>/settings.toml` for the settings, and no file of the player. |
 
 A save stays after a script reload, a scene change and a close of the game, also when the game saves and calls `Game.quit()` in the same frame. [ARCHITECTURE.md](ARCHITECTURE.md#files-of-the-player-phi_storage) describes the form of the files and the safe write.
 

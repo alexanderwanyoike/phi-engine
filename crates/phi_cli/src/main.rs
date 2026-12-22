@@ -65,8 +65,9 @@ const USAGE: &str = "Phi Engine CLI\n\
      \t                                    Each frame waits for the loads that Assets.preload holds\n\
      \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
      \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
-     \t--saves <dir>                       Keep the saves of the game in <dir>/saves. With no --saves, a window\n\
-     \t                                    uses the saves of the player, and a run with no window uses memory\n\
+     \t--saves <dir>                       Keep the saves and the settings of the game in <dir>. With no --saves,\n\
+     \t                                    a window uses the files of the player, and a run with no window uses\n\
+     \t                                    memory\n\
      \t--mcp                               Run as embedded headless MCP server over stdio\n\
      \t--rpc                               Let `phi rpc` control the game (off by default)\n\
      \n\

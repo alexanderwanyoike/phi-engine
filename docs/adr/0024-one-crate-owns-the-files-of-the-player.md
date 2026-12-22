@@ -5,13 +5,13 @@
 
 ## Context
 
-A game needs to keep data between two launches: save files, and later the settings of the player. Scripts, agents and the engine all read and write this data, on the desktop and in a browser. Today `phi_engine` reads one settings file and writes nothing.
+A game needs to keep data between two launches: save files, and later the settings of the player. Scripts, agents and the engine all read and write this data, on the desktop and in a browser. Before this decision, `phi_engine` read one settings file and wrote nothing.
 
 A player must not lose progress. A test or an agent must not read or change the real files of the player.
 
 ## Decision
 
-A new crate, `phi_storage`, owns all files of the player. `Storage` keeps the save slots of one game, and the settings file comes in a later card of the feature. The crate also keeps the saves of a web build. It depends on no crate that draws, plays sound or runs scripts, so `phi_script`, `phi_rpc` and `phi_engine` can all use it.
+A new crate, `phi_storage`, owns all files of the player. `Storage` keeps the save slots and the settings file of one game. `phi_engine` knows the form of the settings, and the store gets a function that checks it. The crate also keeps the saves of a web build. It depends on no crate that draws, plays sound or runs scripts, so `phi_script`, `phi_rpc` and `phi_engine` can all use it.
 
 - **Memory is the default.** `StorageTarget::Memory` writes no file. A caller must ask for real folders, and gives them.
 - **Rust owns the bytes and the script owns the meaning.** A save file is JSON with the version of its form (`phi_save`), the version of the game data (`version`) and the data. Rust checks this envelope and does not change the text of the data. The steps that upgrade old data run in TypeScript, because only the game knows its data.

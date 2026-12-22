@@ -225,7 +225,7 @@ phi run <project> --mcp --saves /tmp/test-saves
 2. Call `playtest_step_frames`. The scripts get the new data in this step, and an old version goes through the upgrade steps of the game.
 3. Call `saves_read` with `{"file":"progress"}`. After the game saves, it gives the new form of the data.
 
-`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
+`--saves <dir>` works with each kind of `phi run`. The files are `<dir>/saves/<file>/<slot>.json`, and the next run with the same folder loads them. The settings of the player are in `<dir>/settings.toml`. With no `--saves`, `phi run --mcp` keeps its saves in memory. A game window uses the saves of the player, so there `saves_write` and `saves_delete` change the real saves.
 
 With files, the answer of `saves_write` has the state `saving`. A later `saves_read` gives `saved`, or `failed` with the reason.
 
