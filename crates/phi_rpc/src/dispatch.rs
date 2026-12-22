@@ -221,6 +221,10 @@ impl RpcDispatcher {
             "saves.read" => crate::saves::read(&mut app.world, params),
             "saves.write" => crate::saves::write(&mut app.world, params),
             "saves.delete" => crate::saves::delete(&mut app.world, params),
+            "settings.state" => crate::settings::state(&mut app.world),
+            "settings.set" => crate::settings::set(&mut app.world, params),
+            "settings.save" => crate::settings::save(&mut app.world),
+            "settings.reset" => crate::settings::reset(&mut app.world),
             "ui.fonts" => crate::ui::fonts(&app.world),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self
