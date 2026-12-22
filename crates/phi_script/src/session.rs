@@ -196,7 +196,7 @@ impl ScriptSession {
             propagate_transforms(world);
         }
         let time = world.get_resource::<Time>().copied().unwrap_or_default();
-        self.sounds.begin_frame(world, time.frame);
+        let audio = self.sounds.refresh(world, self.last_step_failed);
         let input = InputSnapshot::of(world, phase.input_phase());
         let viewport = world
             .get_resource::<UiViewport>()
@@ -321,6 +321,7 @@ impl ScriptSession {
                     .get_resource::<SoundPaths>()
                     .filter(|_| sound_paths_revision.is_some())
                     .map(SoundPaths::paths),
+                audio: audio.as_ref(),
                 new_entities,
                 image_sizes: Cow::Borrowed(self.image_sizes.snapshot(world)),
                 prefabs: prefab_snapshot.as_ref().map(|snapshot| snapshot.wire()),
@@ -387,6 +388,7 @@ impl ScriptSession {
             animator_snapshot.markers,
         );
         self.accepted_particles = particles_snapshot.current;
+        self.sounds.accept(audio);
         if phase != ScriptPhase::EndScene {
             self.transforms.accept(world, &self.js_to_world, transforms);
             self.last_accepted_id = self.next_world_js_id - 1;

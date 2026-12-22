@@ -1,3 +1,4 @@
+import type { AudioWire } from './AudioWire';
 import type { MainViewsWire } from './MainViewsWire';
 import type {
   AnimationModelWire,
@@ -63,6 +64,7 @@ export interface StepInputWire {
   collision_layers: readonly string[];
   views: MainViewsWire;
   sound_paths?: string[];
+  audio?: AudioWire;
   /** The current data of the entities that the scripts have not accepted, in tree order. */
   new_entities: WireEntity[];
   image_sizes: ImageSizesWire;

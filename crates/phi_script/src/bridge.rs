@@ -1,3 +1,4 @@
+use crate::audio_commands;
 use crate::command_error::CommandError;
 use crate::entity_write::EntityWrite;
 use crate::quit_control::QuitControl;
@@ -65,6 +66,9 @@ pub fn apply_runtime_commands(
     let mut errors = Vec::new();
     let mut despawned_ids = HashSet::new();
     for cmd in cmds {
+        if cmd.is_audio() {
+            sounds.resend();
+        }
         match cmd {
             RuntimeCommand::PlayAnimation(raw) => {
                 errors.extend(crate::play_animation::apply(world, js_to_world, raw).err());
@@ -383,17 +387,50 @@ pub fn apply_runtime_commands(
                         .map(CommandError::from),
                 );
             }
-            RuntimeCommand::PlaySound {
-                id,
-                path,
-                volume,
-                looped,
-            } => {
-                if let Err(error) = sounds.play(world, id, &path, volume, looped) {
-                    errors.push(error.into());
-                }
+            RuntimeCommand::PlaySound(command) => {
+                errors.extend(sounds.play(world, &command).err().map(CommandError::from));
             }
-            RuntimeCommand::StopSound { id } => sounds.stop(world, id),
+            RuntimeCommand::StopSound { id, fade_seconds } => {
+                errors.extend(
+                    sounds
+                        .stop(world, id, fade_seconds)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::SetSoundVolume {
+                id,
+                volume,
+                seconds,
+            } => {
+                errors.extend(
+                    sounds
+                        .set_volume(world, id, volume, seconds)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::SetAudioVolume { volume } => {
+                errors.extend(
+                    audio_commands::set_volume(world, volume)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::StopBus(command) => {
+                errors.extend(
+                    audio_commands::stop_bus(world, &command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
+            RuntimeCommand::SetBus(command) => {
+                errors.extend(
+                    audio_commands::set_bus(world, &command)
+                        .err()
+                        .map(CommandError::from),
+                );
+            }
             RuntimeCommand::SetPaused { paused } => {
                 let time = world.resource_or_default::<Time>();
                 if paused {

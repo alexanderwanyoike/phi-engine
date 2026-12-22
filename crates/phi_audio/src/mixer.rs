@@ -52,13 +52,26 @@ impl AudioMixer {
         Some(sound.level.value() * bus * self.volume)
     }
 
-    pub(crate) fn volume(&self) -> f32 {
+    /// The master volume.
+    pub fn volume(&self) -> f32 {
         self.volume
+    }
+
+    /// The name, the current volume and the mute of each bus of `phi.toml`, in name order.
+    pub fn buses(&self) -> impl Iterator<Item = (&BusName, f32, bool)> {
+        self.buses
+            .iter()
+            .map(|(name, bus)| (name, bus.level.value(), bus.muted))
     }
 
     /// The current volume of a bus, with no mute.
     pub fn bus_volume(&self, bus: &BusName) -> Option<f32> {
         self.buses.get(bus).map(|bus| bus.level.value())
+    }
+
+    /// The current volume of a sound, with no bus and no master volume.
+    pub fn sound_volume(&self, id: SoundId) -> Option<f32> {
+        self.sounds.get(&id).map(|sound| sound.level.value())
     }
 
     pub fn sound_state(&self, id: SoundId) -> Option<SoundState> {
@@ -570,6 +583,29 @@ mod tests {
             mixer.check_bus(&unknown),
             Err(AudioError::UnknownBus { .. })
         ));
+    }
+
+    #[test]
+    fn the_mixer_gives_the_master_volume_and_the_volume_of_a_sound() {
+        let mut mixer = AudioMixer::new(&settings());
+        let id = SoundId::new(1);
+        mixer.play(id, sound(), None, volume(0.8), true, FadeSeconds::ZERO);
+        mixer.set_volume(volume(0.9));
+        assert_eq!(mixer.volume(), 0.9);
+        assert_eq!(mixer.sound_volume(id), Some(0.8));
+        assert_eq!(mixer.sound_volume(SoundId::new(2)), None);
+    }
+
+    #[test]
+    fn the_mixer_gives_the_name_volume_and_mute_of_each_bus_in_name_order() {
+        let mut mixer = AudioMixer::new(&settings());
+        let music = music().unwrap();
+        let effects = BusName::new("effects").unwrap();
+        mixer.set_bus_muted(&music, true);
+        assert_eq!(
+            mixer.buses().collect::<Vec<_>>(),
+            [(&effects, 1.0, false), (&music, 0.5, true)]
+        );
     }
 
     #[test]

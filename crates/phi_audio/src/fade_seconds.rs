@@ -25,5 +25,5 @@ impl FadeSeconds {
 }
 
 #[derive(Debug, Error, PartialEq)]
-#[error("fadeSeconds needs a finite value of 0 or more, such as 0.5. It got {0}.")]
+#[error("seconds needs a finite value of 0 or more, such as 0.5. It got {0}.")]
 pub struct FadeSecondsError(f32);
