@@ -31,15 +31,16 @@ Always keep these docs in sync when changing architecture or APIs:
 ```text
 phi_core         (no internal deps: ECS, math, Plugin trait)
 phi_json         (no internal deps: the checked JSON parse, no plugin)
+phi_names        (no internal deps: the name hints of error messages, no plugin)
 phi_asset        phi_core
 phi_input        phi_core
 phi_net          phi_core
-phi_scene        phi_core, phi_asset, phi_json
-phi_audio        phi_core, phi_asset
+phi_scene        phi_core, phi_asset, phi_json, phi_names
+phi_audio        phi_core, phi_asset, phi_names
 phi_animation    phi_core, phi_asset, phi_scene
 phi_physics      phi_core, phi_scene
 phi_particles    phi_core, phi_asset, phi_scene (only phi_engine depends on it; phi_render_wgpu uses it in tests)
-phi_ui           phi_core, phi_input, phi_scene
+phi_ui           phi_core, phi_input, phi_names, phi_scene
 phi_render       phi_core, phi_asset, phi_scene, phi_ui (no GPU backend)
 phi_render_wgpu  phi_core, phi_asset, phi_scene, phi_ui, phi_render
 phi_render_cpu   phi_core, phi_asset, phi_scene, phi_ui, phi_render (no GPU backend)

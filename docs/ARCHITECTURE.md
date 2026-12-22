@@ -10,14 +10,14 @@ Each crate depends only on the crates in its row, so the graph has no cycles:
 
 | Crate | Engine crates that it uses |
 | :--- | :--- |
-| `phi_core`, `phi_json` | None |
+| `phi_core`, `phi_json`, `phi_names` | None |
 | `phi_asset`, `phi_input`, `phi_net` | `phi_core` |
-| `phi_audio` | `phi_core`, `phi_asset` |
-| `phi_scene` | `phi_core`, `phi_asset`, `phi_json` |
+| `phi_audio` | `phi_core`, `phi_asset`, `phi_names` |
+| `phi_scene` | `phi_core`, `phi_asset`, `phi_json`, `phi_names` |
 | `phi_animation` | `phi_core`, `phi_asset`, `phi_scene` |
 | `phi_physics` | `phi_core`, `phi_scene` |
 | `phi_particles` | `phi_core`, `phi_asset`, `phi_scene` |
-| `phi_ui` | `phi_core`, `phi_input`, `phi_scene` |
+| `phi_ui` | `phi_core`, `phi_input`, `phi_names`, `phi_scene` |
 | `phi_render` | `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_wgpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
 | `phi_render_cpu` | `phi_render`, `phi_core`, `phi_asset`, `phi_scene`, `phi_ui` |
@@ -79,7 +79,6 @@ Because `App::tick(dt)` is completely decoupled from OS windowing, the exact sam
 * **`World`**: Stores typed component maps (`TypeId -> Storage`), singleton **`Resources`** (e.g., `Time`, `InputState`, `PostProcessSettings`), and typed frame **`Events`**. Its maps use the fast hashers of `EntityHashMap` and `TypeIdMap`, from Bevy.
 * **`System`**: Any `FnMut(&mut World) + 'static` function registered into a `Stage`.
 * **`Plugin`**: Trait with `fn name(&self) -> &'static str` and `fn build(&self, app: &mut App)`.
-* **`nearest_name`** and **`known_names_hint`**: The name a user most likely meant, and the text that lists the known names. They use `strsim`. They are in the kernel because the errors of all crates use them, and crates such as `phi_audio` do not depend on `phi_scene`.
 
 ## Game Assets (`phi_asset`)
 
@@ -361,6 +360,10 @@ The `AudioMixer` resource is the one truth for the master volume, the buses and 
 * `LoadedProject::load` writes the names file before the scripts load. On desktop, `build_app` adds one `ProjectWatch` system in `PreUpdate` that reads native file events from the [Notify debouncer](https://docs.rs/notify-debouncer-mini/0.8.0/notify_debouncer_mini/). It watches the project and scene folders, so an editor can replace `phi.toml` when it saves. It also watches `assets/` and `prefabs/` and their subfolders. It also watches the folder of the script entry and its subfolders, and records each script change in `ScriptChanges`, a resource of `phi_script`. The script runtime loads the scripts again when the count of changes is new, so the scripts need no watcher of their own. The first watch reads the project again to catch changes made during startup. Each update reads the manifest and scene paths, including the prefab paths, collision layers and asset paths. For TypeScript projects, Phi replaces the declaration after it writes the full new text. The game keeps its input map and scenes until the next start. A desktop asset reload replaces data at the existing handle and a failed reload keeps old data.
 * `phi new` generates the names file from the copied project. The binary excludes the generated files from the templates.
 * In a browser, `phi_web` gets the text from the page and uses `ScriptSource::Page`. A page gives no font files yet, so a font in `phi.toml` stops a web game with the `missing-file` error.
+
+### Name hints of error messages
+
+`phi_names` has `nearest_name` and `known_names_hint`. They give the name a user most likely meant and the text that lists the known names, with `strsim`. `phi_names` is a small crate with no engine dependencies and no plugin, as `phi_json` is, so the errors of `phi_scene`, `phi_audio` and `phi_ui` give the same hint. They are not in `phi_core`, because the kernel keeps only the ECS, resources, events, schedules, math and the `Plugin` trait. `phi_scene` re-exports `nearest_name`.
 
 ### JSON files of the project
 
