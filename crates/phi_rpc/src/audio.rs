@@ -1,7 +1,7 @@
-use phi_asset::{AssetKind, AssetPath, AssetServer};
+use phi_asset::AssetServer;
 use phi_audio::{
     apply_audio_command, is_sound_active, AudioCommand, AudioError, BusName, FadeSeconds,
-    PlaySoundArgs, SetBusArgs, Sound, SoundId, SoundIds, Volume,
+    PlaySoundArgs, SetBusArgs, Sound, SoundId, SoundIds, SoundPath, Volume,
 };
 use phi_core::World;
 use serde::Deserialize;
@@ -70,7 +70,7 @@ pub(crate) fn state(world: &World) -> Result<Value, RpcErrorObject> {
 /// plays it.
 pub(crate) fn play(world: &mut World, params: Value) -> Result<Value, RpcErrorObject> {
     let params: PlayParams = parse(params)?;
-    let path = sound_path(&params.path)?;
+    let path = SoundPath::new(&params.path).map_err(RpcErrorObject::invalid_params)?;
     let bus = params.bus.as_deref().map(bus_name).transpose()?;
     let volume = volume(params.volume)?;
     let fade_in = seconds(params.fade_in_seconds)?;
@@ -151,17 +151,6 @@ fn parse<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T, RpcErrorObjec
     serde_json::from_value(params).map_err(RpcErrorObject::invalid_params)
 }
 
-/// The same rule as a script sound: a WAV or Ogg file in `assets/`, with no label.
-fn sound_path(path: &str) -> Result<AssetPath, RpcErrorObject> {
-    let asset = AssetPath::new(path).map_err(RpcErrorObject::invalid_params)?;
-    if asset.kind().ok() != Some(AssetKind::Sound) || asset.label().is_some() {
-        return Err(RpcErrorObject::invalid_params(format!(
-            "{path}: use a WAV or Ogg file path in assets/"
-        )));
-    }
-    Ok(asset)
-}
-
 /// A script ignores a sound that ended, but an agent gets told, so a wrong ID does not look like
 /// a change.
 fn active_sound(world: &World, id: u64) -> Result<SoundId, RpcErrorObject> {
@@ -190,9 +179,9 @@ fn bus_name(bus: &str) -> Result<BusName, RpcErrorObject> {
 
 /// A file that never loaded gives its load error.
 #[cfg(not(target_arch = "wasm32"))]
-fn wait_for_sound(world: &mut World, path: &AssetPath) -> Result<(), String> {
+fn wait_for_sound(world: &mut World, path: &SoundPath) -> Result<(), String> {
     use phi_asset::LoadState;
-    match crate::scene_assets::wait_for_asset(world, path)? {
+    match crate::scene_assets::wait_for_asset(world, path.asset_path())? {
         Some(LoadState::Failed(error)) => Err(error.to_string()),
         _ => Ok(()),
     }
