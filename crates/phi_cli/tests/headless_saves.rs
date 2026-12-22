@@ -175,7 +175,7 @@ fn an_mcp_run_with_a_saves_folder_keeps_its_saves_for_the_next_run() {
 fn the_saves_option_needs_one_folder() {
     let run = Run::new("headless_saves_no_folder");
     let file = run.project.join("phi.toml").display().to_string();
-    let file_error = format!("--saves needs a folder, and {file} is a file");
+    let file_error = format!("--saves needs a folder, and {file} is not a folder");
     for (options, text) in [
         (vec!["--saves"], "--saves needs a folder"),
         (vec!["--saves="], "flag \"--saves\" needs a value"),
@@ -184,6 +184,11 @@ fn the_saves_option_needs_one_folder() {
             "give --saves only one time",
         ),
         (vec!["--saves", &file], &file_error),
+        #[cfg(unix)]
+        (
+            vec!["--saves", "/dev/null"],
+            "--saves needs a folder, and /dev/null is not a folder",
+        ),
     ] {
         let output = run
             .command()
