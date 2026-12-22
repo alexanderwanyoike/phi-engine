@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::back_end::BackEnd;
 use crate::envelope::{read_envelope, write_envelope};
@@ -10,6 +11,7 @@ use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::stored_copy::StoredCopy;
+use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
@@ -22,8 +24,9 @@ pub struct Storage {
     back_end: BackEnd,
     slots: BTreeMap<SlotId, SaveSlot>,
     folders: SaveFolders,
-    /// The main copies that the game could not use. The files still have them.
-    refused: BTreeMap<SlotId, SaveData>,
+    /// The saves that the game could not use and that a main file can have. A slot can have more
+    /// than one, because a mark can come during a write, and that write can fail.
+    refused: BTreeMap<SlotId, Vec<Arc<SaveData>>>,
 }
 
 impl Storage {
@@ -81,8 +84,12 @@ impl Storage {
             id: id.clone(),
             version: data.version,
             text,
-            refused: self.refused.get(&id).cloned(),
+            refused: self.refused.get(&id).cloned().unwrap_or_default(),
         });
+        if write == WriteState::Saved {
+            // A store in memory has no main file that can still have a refused save.
+            self.refused.remove(&id);
+        }
         let slot = self.slots.entry(id).or_default();
         slot.main = StoredCopy::Good(data);
         slot.write = write;
@@ -105,7 +112,9 @@ impl Storage {
         if let Err(error) = self.back_end.delete(id) {
             if let Some(job) = waiting {
                 let state = self.back_end.write(job);
-                self.show(vec![(id.clone(), state)]);
+                if let Some(slot) = self.slots.get_mut(id) {
+                    slot.write = state;
+                }
             }
             return Err(error);
         }
@@ -121,7 +130,8 @@ impl Storage {
             return;
         };
         if let StoredCopy::Good(main) = &slot.main {
-            self.refused.insert(id.clone(), main.clone());
+            let refused = self.refused.entry(id.clone()).or_default();
+            refused.push(Arc::new(main.clone()));
             slot.main = StoredCopy::Damaged;
         } else if let StoredCopy::Good(_) = slot.backup {
             slot.backup = StoredCopy::Damaged;
@@ -140,13 +150,17 @@ impl Storage {
         self.show(progress);
     }
 
-    fn show(&mut self, progress: Vec<(SlotId, WriteState)>) {
-        for (id, state) in progress {
-            if state == WriteState::Saved {
-                self.refused.remove(&id);
+    fn show(&mut self, progress: Vec<WriteEnd>) {
+        for end in progress {
+            if let Some(refused) = self.refused.get_mut(&end.id) {
+                // Only the marks of this job go away. The same data can have a newer mark.
+                refused.retain(|mark| !end.replaced.iter().any(|old| Arc::ptr_eq(mark, old)));
             }
-            if let Some(slot) = self.slots.get_mut(&id) {
-                slot.write = state;
+            if let Some(slot) = self.slots.get_mut(&end.id) {
+                slot.write = end.state;
+                if let Some(backup) = end.backup {
+                    slot.backup = backup;
+                }
             }
         }
     }

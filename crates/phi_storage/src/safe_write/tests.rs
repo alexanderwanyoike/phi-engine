@@ -57,7 +57,7 @@ fn child_that_ends_during_a_write() {
         id: main_slot(),
         version: std::num::NonZeroU32::MIN,
         text: save_text("[3]"),
-        refused: None,
+        refused: Vec::new(),
     };
     let new_file = write_new_file(&folder, &job).unwrap();
     end_after(NEW_FILE);

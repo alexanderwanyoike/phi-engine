@@ -7,6 +7,7 @@ use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
+use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 use crate::writer::Writer;
@@ -60,24 +61,21 @@ impl BackEnd {
         }
     }
 
-    pub(crate) fn poll(&mut self) -> Vec<(SlotId, WriteState)> {
+    pub(crate) fn poll(&mut self) -> Vec<WriteEnd> {
         match self {
             Self::Memory => Vec::new(),
             Self::Files { writer, .. } => writer.poll(),
         }
     }
 
-    pub(crate) fn finish(&mut self) -> Vec<(SlotId, WriteState)> {
+    pub(crate) fn finish(&mut self) -> Vec<WriteEnd> {
         match self {
             Self::Memory => Vec::new(),
             Self::Files { writer, .. } => writer.finish(),
         }
     }
 
-    pub(crate) fn stop_slot(
-        &mut self,
-        id: &SlotId,
-    ) -> (Vec<(SlotId, WriteState)>, Option<WriteJob>) {
+    pub(crate) fn stop_slot(&mut self, id: &SlotId) -> (Vec<WriteEnd>, Option<WriteJob>) {
         match self {
             Self::Memory => (Vec::new(), None),
             Self::Files { writer, .. } => writer.stop_slot(id),

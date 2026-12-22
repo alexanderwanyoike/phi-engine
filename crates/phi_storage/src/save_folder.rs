@@ -6,14 +6,12 @@ use std::path::{Path, PathBuf};
 use crate::envelope::{is_newer_form, read_envelope};
 use crate::game_folder::game_folder;
 use crate::locked_file_retry::LockedFileRetry;
-use crate::safe_write::write_save;
 use crate::save_data::SaveData;
 use crate::save_folders::SaveFolders;
 use crate::save_name::SaveName;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
-use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
 
 /// The save files of one game, as `<save>/<slot>.json` in its `saves` folder.
@@ -71,17 +69,6 @@ impl SaveFolder {
             main: read_copy(&self.main_file(id)),
             backup: read_copy(&self.backup_file(id)),
             write: WriteState::Idle,
-        }
-    }
-
-    /// Writes nothing if a slot that is not known has a file.
-    pub(crate) fn write(&self, job: &WriteJob, is_known: bool) -> WriteState {
-        match write_save(self, job, is_known) {
-            Ok(()) => WriteState::Saved,
-            Err(error) => {
-                tracing::warn!(%error, "The game was not saved");
-                error.into()
-            }
         }
     }
 

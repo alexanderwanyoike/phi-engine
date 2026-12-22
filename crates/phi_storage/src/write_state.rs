@@ -14,3 +14,11 @@ pub enum WriteState {
         reason: String,
     },
 }
+
+impl WriteState {
+    pub(crate) fn writer_stopped() -> Self {
+        Self::Failed {
+            reason: "the writer of the save files stopped".to_owned(),
+        }
+    }
+}

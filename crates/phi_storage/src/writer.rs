@@ -3,13 +3,12 @@ use std::io;
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::thread;
 
+use crate::safe_write::write_save;
 use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
+use crate::write_end::WriteEnd;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
-
-/// A slot and the new state of its write.
-type Progress = (SlotId, WriteState);
 
 /// Writes the saves in a thread, because a sync to the disk can take longer than a frame.
 ///
@@ -31,7 +30,7 @@ pub(crate) struct Writer {
 struct WriterThread {
     /// Each save, and whether its slot is known.
     jobs: Sender<(WriteJob, bool)>,
-    progress: Receiver<Progress>,
+    progress: Receiver<WriteEnd>,
 }
 
 impl Writer {
@@ -62,7 +61,7 @@ impl Writer {
     }
 
     /// The writes that ended since the last call.
-    pub(crate) fn poll(&mut self) -> Vec<Progress> {
+    pub(crate) fn poll(&mut self) -> Vec<WriteEnd> {
         let mut progress = Vec::new();
         while let Some(thread) = &self.thread {
             match thread.progress.try_recv() {
@@ -75,18 +74,18 @@ impl Writer {
     }
 
     /// Waits until each write has ended.
-    pub(crate) fn finish(&mut self) -> Vec<Progress> {
+    pub(crate) fn finish(&mut self) -> Vec<WriteEnd> {
         self.wait_while(|writer| !writer.in_progress.is_empty())
     }
 
     /// Waits until the slot has no write. It does not start the save that waits, but returns it.
-    pub(crate) fn stop_slot(&mut self, id: &SlotId) -> (Vec<Progress>, Option<WriteJob>) {
+    pub(crate) fn stop_slot(&mut self, id: &SlotId) -> (Vec<WriteEnd>, Option<WriteJob>) {
         let waiting = self.waiting.remove(id);
         let progress = self.wait_while(|writer| writer.in_progress.contains(id));
         (progress, waiting)
     }
 
-    fn wait_while(&mut self, is_busy: impl Fn(&Self) -> bool) -> Vec<Progress> {
+    fn wait_while(&mut self, is_busy: impl Fn(&Self) -> bool) -> Vec<WriteEnd> {
         let mut progress = Vec::new();
         while is_busy(self) {
             match self.thread.as_ref().map(|thread| thread.progress.recv()) {
@@ -98,16 +97,15 @@ impl Writer {
     }
 
     /// Starts the save that waits for the end of this write.
-    fn after(&mut self, (id, state): Progress) -> Progress {
-        self.in_progress.remove(&id);
-        if state == WriteState::Saved {
-            self.known.insert(id.clone());
+    fn after(&mut self, mut end: WriteEnd) -> WriteEnd {
+        self.in_progress.remove(&end.id);
+        if end.state == WriteState::Saved {
+            self.known.insert(end.id.clone());
         }
-        let state = match self.waiting.remove(&id) {
-            Some(job) => self.send(job),
-            None => state,
-        };
-        (id, state)
+        if let Some(job) = self.waiting.remove(&end.id) {
+            end.state = self.send(job);
+        }
+        end
     }
 
     fn send(&mut self, job: WriteJob) -> WriteState {
@@ -123,7 +121,7 @@ impl Writer {
             }
             Err(error) => {
                 tracing::error!(%error, "Cannot start the writer of the save files");
-                stopped()
+                WriteState::writer_stopped()
             }
         }
     }
@@ -137,12 +135,12 @@ impl Writer {
     }
 
     /// The writes that a thread with a fault did not end.
-    fn thread_stopped(&mut self) -> Vec<Progress> {
+    fn thread_stopped(&mut self) -> Vec<WriteEnd> {
         self.thread = None;
         self.waiting.clear();
         std::mem::take(&mut self.in_progress)
             .into_iter()
-            .map(|id| (id, stopped()))
+            .map(WriteEnd::stopped)
             .collect()
     }
 }
@@ -155,17 +153,11 @@ impl WriterThread {
             .name("phi-saves".to_owned())
             .spawn(move || {
                 for (job, is_known) in queue {
-                    let state = folder.write(&job, is_known);
+                    let end = write_save(&folder, job, is_known);
                     // A store that is gone reads no result, but its saves must reach the disk.
-                    let _ = ends.send((job.id, state));
+                    let _ = ends.send(end);
                 }
             })?;
         Ok(Self { jobs, progress })
-    }
-}
-
-fn stopped() -> WriteState {
-    WriteState::Failed {
-        reason: "the writer of the save files stopped".to_owned(),
     }
 }
