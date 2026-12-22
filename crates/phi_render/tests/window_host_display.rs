@@ -133,6 +133,24 @@ fn a_patch_with_the_monitor_of_the_window_changes_nothing() {
     assert_eq!(control.current().monitor.as_deref(), Some("DP-1"));
 }
 
+/// For example, the player moved the window to a monitor that does not have the mode.
+#[test]
+fn fullscreen_uses_the_mode_of_the_desktop_if_the_kept_mode_is_gone() {
+    let mut control = window(WindowMode::Windowed);
+    control.apply(&to_mode(HD), Confirm::NotNeeded).unwrap();
+    let to_window = to_window_mode(WindowMode::Windowed);
+    control.apply(&to_window, Confirm::NotNeeded).unwrap();
+    assert_eq!(control.current().fullscreen_mode, Some(HD));
+    control.show_monitors(lists(&[QHD]));
+
+    let to_fullscreen = to_window_mode(WindowMode::Fullscreen);
+    control.apply(&to_fullscreen, Confirm::default()).unwrap();
+
+    assert_eq!(control.current().fullscreen_mode, None);
+    control.revert();
+    assert_eq!(control.kept().fullscreen_mode, Some(HD));
+}
+
 #[test]
 fn a_mode_that_the_system_refuses_gives_the_old_window_back() {
     let mut control = window(WindowMode::Windowed);
