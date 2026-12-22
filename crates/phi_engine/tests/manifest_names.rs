@@ -138,6 +138,12 @@ fn an_unknown_name_in_graphics_physics_or_a_render_texture_stops_the_game() {
 }
 
 #[test]
+fn a_syntax_error_gives_its_line() {
+    let error = error_of("[window\nwidth = 800\n");
+    assert!(error.starts_with("phi.toml line 3: "), "{error}");
+}
+
+#[test]
 fn the_tables_of_names_from_the_game_accept_each_name() {
     let project = load(
         "[input.actions]\nlight_the_lamp = [{ device = 'key', code = 'Space' }]\n\
