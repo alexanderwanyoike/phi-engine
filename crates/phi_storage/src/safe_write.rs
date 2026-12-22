@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use tempfile::{NamedTempFile, TempPath};
 
 use crate::loaded_save::LoadedSave;
-use crate::rename_retry::RenameRetry;
+use crate::locked_file_retry::LockedFileRetry;
 use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
@@ -67,7 +67,7 @@ fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<
     }
     let main_file = folder.main_file(&job.id);
     match slot.main {
-        StoredCopy::Good(_) => rename(&main_file, &folder.backup_file(&job.id))
+        StoredCopy::Good(_) => LockedFileRetry::run(|| std::fs::rename(&main_file, folder.backup_file(&job.id)))
             .map_err(|error| write_error(folder, &job.id, &error)),
         StoredCopy::Damaged => {
             copy_to_free_name(&main_file, |number| folder.bad_file(&job.id, number))
@@ -117,23 +117,13 @@ fn create_new(path: &Path) -> io::Result<File> {
 
 fn put_in_place(folder: &SaveFolder, id: &SlotId, new_file: TempPath) -> Result<(), WriteError> {
     let main_file = folder.main_file(id);
-    let mut retry = RenameRetry::new();
+    let mut retry = LockedFileRetry::new();
     let mut new_file = new_file;
     while let Err(error) = new_file.persist(&main_file) {
         if !retry.waits_for(&error.error) {
             return Err(write_error(folder, id, &error.error));
         }
         new_file = error.path;
-    }
-    Ok(())
-}
-
-fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    let mut retry = RenameRetry::new();
-    while let Err(error) = std::fs::rename(from, to) {
-        if !retry.waits_for(&error) {
-            return Err(error);
-        }
     }
     Ok(())
 }

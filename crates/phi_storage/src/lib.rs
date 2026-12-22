@@ -5,7 +5,7 @@ mod device_name;
 mod envelope;
 mod game_folder;
 mod loaded_save;
-mod rename_retry;
+mod locked_file_retry;
 mod safe_write;
 mod save_data;
 mod save_folder;
