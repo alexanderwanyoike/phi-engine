@@ -31,5 +31,5 @@ tracing.workspace = true
 
 [dev-dependencies]
 half = "2.7.1"
-tracing-subscriber.workspace = true
+phi_test_log.workspace = true
 gltf-json = { version = "1.4.1", features = ["names"] }
