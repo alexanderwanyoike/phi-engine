@@ -1286,7 +1286,7 @@ A bad display mode can give a black screen. Thus a change of the window waits fo
 | :--- | :--- | :---: |
 | `mode` | Goes to exclusive fullscreen at this mode, and keeps it as the fullscreen mode | Yes |
 | `size` | Goes to a window of this size, and keeps it as the window size | Yes |
-| `window_mode` | Changes only the window mode. Fullscreen uses the last fullscreen mode, or else the current mode of the monitor. A window uses its last size, or else the size of `[window]` in `phi.toml` | Yes |
+| `window_mode` | Changes only the window mode. Fullscreen uses the last fullscreen mode if the monitor has it, or else the current mode of the monitor. A window uses its last size, or else the size of `[window]` in `phi.toml` | Yes |
 | `monitor` | Moves the window. In exclusive fullscreen, it uses the current mode of the new monitor | Yes |
 | `vsync`, `frame_limit` | Apply at once and are kept values at once | No |
 

@@ -118,7 +118,12 @@ impl DisplayControl {
             &self.kept
         };
         let monitor = start.monitor.as_deref().or(self.window_monitor());
-        let next = start.with_window_values(patch, monitor);
+        let mut next = start.with_window_values(patch, monitor);
+        if next.settings.window_mode == WindowMode::Fullscreen {
+            next.fullscreen_mode = next
+                .fullscreen_mode
+                .filter(|mode| self.modes().contains(mode));
+        }
         self.change_window(next, wait);
         Ok(())
     }
