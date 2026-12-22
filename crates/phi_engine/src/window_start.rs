@@ -18,7 +18,9 @@ pub(crate) struct WindowStart {
 
 impl WindowStart {
     pub(crate) fn of(display: &DisplayControl) -> Self {
-        let values = display.current();
+        // Before the window opens, the current values have no monitor that the headless display
+        // does not have.
+        let values = display.kept();
         Self {
             window_mode: match values.settings.window_mode {
                 WindowMode::Windowed => WindowMode::Windowed,
