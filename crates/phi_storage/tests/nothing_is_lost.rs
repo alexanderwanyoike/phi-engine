@@ -438,3 +438,25 @@ fn a_damaged_file_that_has_no_space_for_its_copy_blocks_the_slot() {
     assert_eq!(files(folder.path())["main.bad.json"], damaged);
     assert_eq!(loaded(&open(folder.path(), GAME)), "2 [3]");
 }
+
+#[test]
+fn a_delete_ends_the_save_that_waits_and_keeps_the_damaged_copies() {
+    let folder = folder_with(&[("main.json", DAMAGED)]);
+    let mut storage = open(folder.path(), GAME);
+    save(&mut storage, "[1]");
+    for json in ["[2]", "[3]", "[4]"] {
+        storage.write(main_slot(), data(2, json)).unwrap();
+    }
+
+    storage.delete(&main_slot()).unwrap();
+    storage.finish();
+
+    assert_eq!(loaded(&storage), "new");
+    let names: Vec<String> = files(folder.path()).into_keys().collect();
+    assert_eq!(names, ["main.bad.json"]);
+
+    // The slot is free also for a lower version.
+    storage.write(main_slot(), data(1, "[5]")).unwrap();
+    storage.finish();
+    assert_eq!(loaded(&open(folder.path(), GAME)), "1 [5]");
+}
