@@ -40,13 +40,35 @@ export function checkSeconds(
   checkAudioNumber(call, kind, ' seconds', value, example);
 }
 
+/** A JavaScript game can give a number where the options object goes. */
+function checkOptions(
+  call: string,
+  options: unknown,
+  kind: string,
+  field: string,
+  example: number,
+): asserts options is object {
+  if (typeof options !== 'object' || options === null) {
+    throw new TypeError(
+      `${call} needs ${kind} in { ${field} }, such as { ${field}: ${example} }. It got ${String(options)}.`,
+    );
+  }
+}
+
 /** Checks the arguments of a `fadeTo` call, and gives the fade time. */
 export function checkFade(call: string, volume: unknown, options: unknown): number {
   checkVolume(call, volume, 0.5);
-  const seconds =
-    typeof options === 'object' && options !== null && 'seconds' in options
-      ? options.seconds
-      : undefined;
+  checkOptions(call, options, 'the time', 'seconds', 0.5);
+  const seconds = 'seconds' in options ? options.seconds : undefined;
   checkSeconds(call, 'a time', seconds, 0.5);
   return seconds;
+}
+
+/** Checks the options of a stop, and gives the fade time. No options mean no fade. */
+export function checkStop(call: string, options: unknown): number {
+  if (options === undefined) return 0;
+  checkOptions(call, options, 'the fade time', 'fadeSeconds', 1);
+  const fadeSeconds = 'fadeSeconds' in options ? (options.fadeSeconds ?? 0) : 0;
+  checkSeconds(call, 'a fade time', fadeSeconds, 1);
+  return fadeSeconds;
 }
