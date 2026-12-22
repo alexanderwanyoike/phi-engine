@@ -1,8 +1,6 @@
 use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
 use std::process::Command;
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -11,41 +9,20 @@ use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
 use crate::write_job::WriteJob;
 
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.lock().unwrap().write(bytes)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 /// The text that this thread logs in `run`.
 fn logged(run: impl FnOnce()) -> String {
-    let log = Log::default();
-    let output = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(move || output.clone())
-        .finish();
-    tracing::subscriber::with_default(subscriber, run);
-    let bytes = log.0.lock().unwrap().clone();
-    String::from_utf8(bytes).unwrap()
+    phi_test_log::log_text(run)
 }
 
 /// Waits for a write that the disk holds for `write_time`, and gives the log.
 fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
-    let user_folder = tempfile::tempdir().unwrap();
+    let game_folder = tempfile::tempdir().unwrap();
     let id = SlotId {
         file: "progress".parse().unwrap(),
         slot: "main".parse().unwrap(),
     };
     // A named pipe in the place of the file stops the writer until the pipe closes.
-    let saves = user_folder.path().join("phi/games/Game/saves");
+    let saves = game_folder.path().join("saves");
     let pipe = saves.join("progress/main.json");
     fs::create_dir_all(pipe.parent().unwrap()).unwrap();
     assert!(Command::new("mkfifo")
@@ -53,7 +30,7 @@ fn log_of_finish(write_time: Duration, warn_after: Duration) -> String {
         .status()
         .unwrap()
         .success());
-    let folder = SaveFolder::new(user_folder.path(), "Game");
+    let folder = SaveFolder::new(game_folder.path());
     let mut writer = Writer::new(folder, BTreeSet::new());
     writer.write(WriteJob {
         id,

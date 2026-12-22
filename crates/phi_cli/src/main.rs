@@ -1,7 +1,7 @@
 //! Unified `phi` CLI & game runner:
-//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--mcp] [--rpc]
+//!   phi run <project_dir> [--screenshot out.png] [--frames N] [--size WxH] [--saves <dir>] [--mcp] [--rpc]
 //!   phi new <dir> [--template <name>] | phi new --list
-//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|audio-state|audio-play|audio-stop|audio-sound-volume|audio-volume|audio-bus|audio-stop-bus|mcp-bridge>
+//!   phi rpc [--project <project_dir>] <state|list|export|export-prefab|bloom|saturation|fog|sky|mesh-material|vsync|frame-limit|display|window-mode|display-mode|window-size|monitor|confirm-display|revert-display|graphics|set-graphics|capture|step|play-clip|clip-state|set-layer|stop-layer|markers|set-markers|particles-set|particles-clear|particles-emitter|particles-burst|particles-state|effects|audio-state|audio-play|audio-stop|audio-sound-volume|audio-volume|audio-bus|audio-stop-bus|saves-list|saves-read|saves-write|saves-delete|mcp-bridge>
 //!   phi build --web <project_dir> --out <dir>
 //!   phi types [<project_dir>] [--check]
 //!   phi asset inspect <file> [--json]
@@ -21,6 +21,7 @@ mod particle_rpc;
 mod rpc_args;
 mod rpc_params;
 mod rpc_request_error;
+mod saves_rpc;
 mod screenshot_size;
 mod templates;
 mod types_args;
@@ -32,7 +33,8 @@ use std::path::{Path, PathBuf};
 use flags::{split_words, value_of, Flags, Word, Words};
 use phi_engine::render::RenderPreference;
 use phi_engine::{
-    check_names_file, run_project_with_level, write_names_file, NamesFileState, RunMode, NAMES_FILE,
+    check_names_file, run_project_with_options, write_names_file, NamesFileState, RunMode,
+    RunOptions, NAMES_FILE,
 };
 use phi_mcp::McpProxy;
 use phi_rpc::{GameLock, RpcClient, RpcSession};
@@ -63,6 +65,8 @@ const USAGE: &str = "Phi Engine CLI\n\
      \t                                    Each frame waits for the loads that Assets.preload holds\n\
      \t--size <WIDTHxHEIGHT>               Screenshot size (default: the window size in phi.toml)\n\
      \t--render-level <auto|full|standard|basic>  Set the maximum rendering level\n\
+     \t--saves <dir>                       Keep the saves of the game in <dir>/saves. With no --saves, a window\n\
+     \t                                    uses the saves of the player, and a run with no window uses memory\n\
      \t--mcp                               Run as embedded headless MCP server over stdio\n\
      \t--rpc                               Let `phi rpc` control the game (off by default)\n\
      \n\
@@ -89,10 +93,18 @@ const USAGE: &str = "Phi Engine CLI\n\
      \tparticles-clear <id> | particles-burst <id> <emitter> <count> | particles-state <id> | effects\n\
      \taudio-state | audio-play <path> [--bus <name>] [--volume <v>] [--loop] [--fade-in <s>]\n\
      \taudio-stop <id> [--fade <s>] | audio-sound-volume <id> <v> [--seconds <s>] | audio-volume <v>\n\
-     \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]";
+     \taudio-bus <name> [--volume <v>] [--mute | --unmute] [--seconds <s>] | audio-stop-bus <name> [--fade <s>]\n\
+     \tsaves-list | saves-read <file> [--slot <slot>] | saves-delete <file> [--slot <slot>]\n\
+     \tsaves-write <file> --version <n> --data '<json>' [--slot <slot>]";
 
 const RUN_FLAGS: Flags = Flags {
-    values: &["--screenshot", "--frames", "--size", "--render-level"],
+    values: &[
+        "--screenshot",
+        "--frames",
+        "--size",
+        "--render-level",
+        "--saves",
+    ],
     switches: &["--mcp", "--rpc"],
 };
 
@@ -128,25 +140,48 @@ fn handle_run(args: &[Word]) {
         eprintln!("{err}");
         std::process::exit(1);
     });
-    if let Err(err) = run_project_with_level(project_dir, mode, level) {
+    let saves = saves_folder(&args[1..]).unwrap_or_else(|err| {
+        eprintln!("{err}");
+        std::process::exit(1);
+    });
+    let options = RunOptions { level, saves };
+    if let Err(err) = run_project_with_options(project_dir, mode, &options) {
         eprintln!("Error running project '{project_dir}': {err}");
         std::process::exit(1);
     }
 }
 
 fn run_level(args: &[Word]) -> Result<Option<RenderPreference>, String> {
-    let flag = Word::Flag("--render-level");
-    if args.iter().filter(|&&word| word == flag).count() > 1 {
-        return Err("give --render-level only one time".to_string());
-    }
-    let Some(value) = value_of(args, "--render-level") else {
-        return Ok(None);
-    };
-    value
-        .ok_or_else(|| "--render-level needs a value".to_string())?
-        .parse::<RenderPreference>()
-        .map(Some)
+    single_value(args, "--render-level", "a value")?
+        .map(str::parse::<RenderPreference>)
+        .transpose()
         .map_err(|error| error.to_string())
+}
+
+fn saves_folder(args: &[Word]) -> Result<Option<PathBuf>, String> {
+    let folder = single_value(args, "--saves", "a folder")?.map(PathBuf::from);
+    match folder {
+        Some(path) if path.exists() && !path.is_dir() => Err(format!(
+            "--saves needs a folder, and {} is not a folder",
+            path.display()
+        )),
+        folder => Ok(folder),
+    }
+}
+
+/// The value of a flag that the user can give one time. `value` names it in the error.
+fn single_value<'a>(args: &[Word<'a>], flag: &str, value: &str) -> Result<Option<&'a str>, String> {
+    if args
+        .iter()
+        .filter(|&&word| word == Word::Flag(flag))
+        .count()
+        > 1
+    {
+        return Err(format!("give {flag} only one time"));
+    }
+    value_of(args, flag)
+        .map(|given| given.ok_or_else(|| format!("{flag} needs {value}")))
+        .transpose()
 }
 
 fn run_mode(args: &[Word]) -> Result<RunMode, String> {

@@ -217,6 +217,10 @@ impl RpcDispatcher {
             "audio.set_volume" => crate::audio::set_volume(&mut app.world, params),
             "audio.set_bus" => crate::audio::set_bus(&mut app.world, params),
             "audio.stop_bus" => crate::audio::stop_bus(&mut app.world, params),
+            "saves.list" => crate::saves::list(&mut app.world),
+            "saves.read" => crate::saves::read(&mut app.world, params),
+            "saves.write" => crate::saves::write(&mut app.world, params),
+            "saves.delete" => crate::saves::delete(&mut app.world, params),
             "ui.fonts" => crate::ui::fonts(&app.world),
             "prefab.export" => crate::prefab_export::export(&app.world, &self.project, params),
             _ => self

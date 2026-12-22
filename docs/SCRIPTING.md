@@ -1152,7 +1152,7 @@ Both colliders must accept a layer of the other collider. Without a layer list, 
 
 Put WAV and Ogg sound files in `assets/`. Run `phi types` to add their paths to the names file. `Audio.play()` plays a sound file by its `SoundPath` on the desktop and in the browser.
 
-The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each late sound path.
+The default volume is 1 and the default loop value is false. A negative or non-finite volume gives a `RangeError`, as does a volume outside the float range of the engine. A malformed path or a path not in the sound inventory gives an error at the call. A listed file that cannot be read gives an asset load error. A sound that is not ready starts after it loads, and the game does not wait. Phi logs one warning for each path of a late one-shot. A late loop, such as music, gives no warning.
 
 In a browser, the first key or mouse press in the game starts audio output. Phi drops one-shot requests before that press. It keeps loop requests and starts them when the output and the file are ready.
 
@@ -1442,8 +1442,11 @@ A save that a step refused is not lost. Its file stays as it is until the next s
 | `phi run` with a window, also with `--rpc` | The folder of the user, as `phi/games/<name of the game>/saves/<save>/<slot>.json`. This folder is in `~/.local/share` or `$XDG_DATA_HOME` on Linux, `%APPDATA%` on Windows and `~/Library/Application Support` on macOS. |
 | A web build | `localStorage` of the page. |
 | `phi run --screenshot`, `phi run --mcp` and tests | Memory. The run reads and changes no file of the player. |
+| Each `phi run` with `--saves <dir>` | The folder `<dir>`, as `<dir>/saves/<save>/<slot>.json`. The run reads and changes no save of the player. |
 
 A save stays after a script reload, a scene change and a close of the game, also when the game saves and calls `Game.quit()` in the same frame. [ARCHITECTURE.md](ARCHITECTURE.md#files-of-the-player-phi_storage) describes the form of the files and the safe write.
+
+An agent can read and change the saves of a running game, for example to test an upgrade step. See [Test a save](MCP_SPEC.md#test-a-save).
 
 ## Interface Elements
 

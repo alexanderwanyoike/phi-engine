@@ -1,8 +1,6 @@
 use std::num::NonZeroU32;
 
-use phi_storage::{
-    LoadedSave, SaveSlot, SlotId, Storage, StorageError, StoredCopy, UnseenSaves, WriteState,
-};
+use phi_storage::{LoadedSave, SaveSlot, SlotId, SlotState, Storage, StoredCopy, UnseenSaves};
 use serde::{Deserialize, Serialize};
 
 /// The `write_save` command. `data` is JSON text.
@@ -85,7 +83,8 @@ pub(crate) struct WireSaveSlot<'a> {
 
 #[derive(Debug, Serialize)]
 struct WireLoadedSave<'a> {
-    state: WireSaveState,
+    /// The SDK adds the state `upgraded`, which only the game can know.
+    state: SlotState,
     /// The data that the game can use.
     #[serde(skip_serializing_if = "Option::is_none")]
     save: Option<WireSaveData<'a>>,
@@ -97,19 +96,6 @@ struct WireSaveData<'a> {
     data: &'a str,
 }
 
-/// The `SaveState` of the SDK. Only the SDK knows the state `upgraded`.
-#[derive(Debug, Serialize)]
-#[serde(tag = "state", rename_all = "lowercase")]
-enum WireSaveState {
-    New,
-    Loaded,
-    Recovered,
-    Newer,
-    Saving,
-    Saved,
-    Failed { reason: String },
-}
-
 impl<'a> WireSaveSlot<'a> {
     pub(crate) fn new(
         storage: &'a Storage,
@@ -117,38 +103,20 @@ impl<'a> WireSaveSlot<'a> {
         slot: &'a SaveSlot,
         with_backup: bool,
     ) -> Self {
-        let mut save = WireLoadedSave::new(slot.load(), || storage.refusal(id));
-        if !matches!(slot.main, StoredCopy::Good(_)) {
-            return Self {
-                id: id.into(),
-                save,
-                backup: None,
-            };
-        }
-        if let Some(state) = WireSaveState::of_write(&slot.write) {
-            save.state = state;
-        }
         let backup = slot.load_backup();
-        let has_backup = with_backup && !matches!(backup, LoadedSave::Recovered);
+        let has_backup = with_backup
+            && matches!(slot.main, StoredCopy::Good(_))
+            && !matches!(backup, LoadedSave::Recovered);
         Self {
             id: id.into(),
-            save,
-            backup: has_backup.then(|| WireLoadedSave::new(backup, || storage.backup_refusal(id))),
+            save: WireLoadedSave::new(slot.load(), storage.state(id)),
+            backup: has_backup.then(|| WireLoadedSave::new(backup, storage.backup_state(id))),
         }
     }
 }
 
 impl<'a> WireLoadedSave<'a> {
-    fn new(load: LoadedSave<'a>, refusal: impl FnOnce() -> Option<StorageError>) -> Self {
-        let state = match load {
-            LoadedSave::New => WireSaveState::New,
-            LoadedSave::Good(_) => WireSaveState::Loaded,
-            LoadedSave::Recovered => WireSaveState::Recovered,
-            LoadedSave::Newer => WireSaveState::Newer,
-            LoadedSave::Failed { reason } => WireSaveState::Failed {
-                reason: refusal().map_or_else(|| reason.to_string(), |error| error.to_string()),
-            },
-        };
+    fn new(load: LoadedSave<'a>, state: SlotState) -> Self {
         let save = match load {
             LoadedSave::Good(save) => Some(WireSaveData {
                 version: save.version,
@@ -157,20 +125,5 @@ impl<'a> WireLoadedSave<'a> {
             _ => None,
         };
         Self { state, save }
-    }
-}
-
-impl WireSaveState {
-    /// The state of the last save of this run, or `None` if this run saved nothing in the slot.
-    fn of_write(write: &WriteState) -> Option<Self> {
-        match write {
-            WriteState::Idle => None,
-            WriteState::Saving => Some(Self::Saving),
-            WriteState::Saved => Some(Self::Saved),
-            WriteState::Newer => Some(Self::Newer),
-            WriteState::Failed { reason } => Some(Self::Failed {
-                reason: reason.clone(),
-            }),
-        }
     }
 }

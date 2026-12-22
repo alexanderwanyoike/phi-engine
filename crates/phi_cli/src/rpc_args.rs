@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::flags::{Flags, Word};
 use crate::{
     animation_rpc, audio_rpc, capture_rpc, display_rpc, particle_rpc,
-    rpc_request_error::RpcRequestError,
+    rpc_request_error::RpcRequestError, saves_rpc,
 };
 
 /// Separates `--project <dir>` from the other words of `phi rpc`.
@@ -106,6 +106,14 @@ fn rpc_flags(cmd: &str) -> Flags {
         "audio-bus" => Flags {
             values: &["--volume", "--seconds"],
             switches: &["--mute", "--unmute"],
+        },
+        "saves-read" | "saves-delete" => Flags {
+            values: &["--slot"],
+            switches: &[],
+        },
+        "saves-write" => Flags {
+            values: &["--version", "--data", "--slot"],
+            switches: &[],
         },
         _ => Flags::NONE,
     }
@@ -226,6 +234,10 @@ pub(crate) const RPC_COMMANDS: &[&str] = &[
     "audio-volume",
     "audio-bus",
     "audio-stop-bus",
+    "saves-list",
+    "saves-read",
+    "saves-write",
+    "saves-delete",
     "fonts",
     "capture",
     "mcp-bridge",
@@ -243,6 +255,9 @@ pub(crate) fn rpc_command(
         | "particles-state" | "effects" => particle_rpc::request(command, args),
         "audio-state" | "audio-play" | "audio-stop" | "audio-sound-volume" | "audio-volume"
         | "audio-bus" | "audio-stop-bus" => audio_rpc::request(command, args),
+        "saves-list" | "saves-read" | "saves-write" | "saves-delete" => {
+            saves_rpc::request(command, args)
+        }
         "display" | "window-mode" | "display-mode" | "window-size" | "monitor"
         | "confirm-display" | "revert-display" => display_rpc::request(command, args),
         "capture" => capture_rpc::request(args),
