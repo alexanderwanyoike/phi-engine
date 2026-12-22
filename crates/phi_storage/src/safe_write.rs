@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use tempfile::{NamedTempFile, TempPath};
 
 use crate::loaded_save::LoadedSave;
+use crate::rename_retry::RenameRetry;
 use crate::save_folder::SaveFolder;
 use crate::slot_id::SlotId;
 use crate::stored_copy::StoredCopy;
@@ -22,9 +23,7 @@ pub(crate) fn write_save(
 ) -> Result<(), WriteError> {
     let new_file = write_new_file(folder, job)?;
     keep_old_save(folder, job, is_known)?;
-    new_file
-        .persist(folder.main_file(&job.id))
-        .map_err(|error| write_error(folder, &job.id, &error.error))?;
+    put_in_place(folder, &job.id, new_file)?;
     sync_folder(&folder.of_slot(&job.id));
     Ok(())
 }
@@ -68,7 +67,7 @@ fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<
     }
     let main_file = folder.main_file(&job.id);
     match slot.main {
-        StoredCopy::Good(_) => std::fs::rename(&main_file, folder.backup_file(&job.id))
+        StoredCopy::Good(_) => rename(&main_file, &folder.backup_file(&job.id))
             .map_err(|error| write_error(folder, &job.id, &error)),
         StoredCopy::Damaged => {
             copy_to_free_name(&main_file, |number| folder.bad_file(&job.id, number))
@@ -114,6 +113,29 @@ fn create_new(path: &Path) -> io::Result<File> {
         options.mode(0o600);
     }
     options.open(path)
+}
+
+fn put_in_place(folder: &SaveFolder, id: &SlotId, new_file: TempPath) -> Result<(), WriteError> {
+    let main_file = folder.main_file(id);
+    let mut retry = RenameRetry::new();
+    let mut new_file = new_file;
+    while let Err(error) = new_file.persist(&main_file) {
+        if !retry.waits_for(&error.error) {
+            return Err(write_error(folder, id, &error.error));
+        }
+        new_file = error.path;
+    }
+    Ok(())
+}
+
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    let mut retry = RenameRetry::new();
+    while let Err(error) = std::fs::rename(from, to) {
+        if !retry.waits_for(&error) {
+            return Err(error);
+        }
+    }
+    Ok(())
 }
 
 /// Makes the renames safe against a loss of power. The save is in its place before this, so a

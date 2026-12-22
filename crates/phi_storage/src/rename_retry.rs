@@ -1,3 +1,35 @@
+use std::io;
+use std::time::Duration;
+
+/// Decides if a rename that failed gets one more attempt. On Windows, a virus scanner can lock
+/// a new file for a short time. Godot also tries for about 1 second:
+/// https://github.com/godotengine/godot/blob/4.4-stable/drivers/windows/file_access_windows.cpp
+pub(crate) struct RenameRetry {
+    attempts_left: u32,
+    pause: Duration,
+}
+
+impl RenameRetry {
+    pub(crate) fn new() -> Self {
+        Self {
+            attempts_left: if cfg!(windows) { 20 } else { 0 },
+            pause: Duration::from_millis(50),
+        }
+    }
+
+    /// True after a pause, if a program can have the file open and an attempt is left.
+    pub(crate) fn waits_for(&mut self, error: &io::Error) -> bool {
+        // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION
+        let is_locked = matches!(error.raw_os_error(), Some(5 | 32 | 33));
+        if !is_locked || self.attempts_left == 0 {
+            return false;
+        }
+        self.attempts_left -= 1;
+        std::thread::sleep(self.pause);
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io;
