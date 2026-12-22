@@ -78,6 +78,15 @@ The pause menu fades the music track to 0.3 over 0.4 seconds when it opens. It f
 
 For more about this menu, see [Add a pause menu](./pause-menu).
 
+## Do the same in a 2D game
+
+Buses, volumes and fades are the same in 2D and 3D games. Neon Survivors in `examples/neon_survivors` is a 2D game. Its effects play on `effects`, and its music loop plays on `music`. Its pause menu has a slider for each bus, and fades the music track as the menu of Lampwarden does:
+
+<<< ../../examples/neon_survivors/scripts/PauseMenu.ts
+
+- `show()` reads the volume of each bus each time that the menu opens, because a tool or a script can change a bus while the menu is closed.
+- The music loop plays in `Soundtrack.ts`, on the same entity, and `fadeTo()` of that component fades the track.
+
 ## Mistakes that Phi refuses
 
 TypeScript finds these mistakes before the game runs:
