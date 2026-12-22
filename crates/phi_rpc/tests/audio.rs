@@ -320,3 +320,28 @@ fn audio_set_volume_takes_a_volume_above_1() {
     assert_near(&state["volume"], 1.5);
     assert_near(&state["sounds"][0]["output_volume"], 0.75);
 }
+
+#[test]
+fn audio_set_bus_refuses_a_call_that_changes_nothing() {
+    let mut audio = AudioRpc::new();
+    let needs_a_change =
+        "audio.set_bus needs volume or muted, such as {\"bus\": \"music\", \"volume\": 0.5}.";
+    let needs_volume = "audio.set_bus: seconds is the fade time of volume, so it needs volume.";
+    for (params, expected) in [
+        (json!({ "bus": "music" }), needs_a_change),
+        (json!({ "bus": "music", "seconds": 2.0 }), needs_volume),
+        (
+            json!({ "bus": "music", "muted": true, "seconds": 2.0 }),
+            needs_volume,
+        ),
+    ] {
+        assert_eq!(
+            audio.refuse("audio.set_bus", params.clone()),
+            (expected.to_owned(), INVALID_PARAMS),
+            "{params}"
+        );
+    }
+    let music = &audio.call("audio.state", json!({}))["buses"][1];
+    assert_eq!(music["muted"], false);
+    assert_eq!(music["fade"], Value::Null);
+}
