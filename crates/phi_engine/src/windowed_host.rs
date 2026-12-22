@@ -77,7 +77,7 @@ use crate::window_metrics::WindowMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::window_modes::{StartGuard, WindowModes, WinitDisplay};
 #[cfg(not(target_arch = "wasm32"))]
-use crate::window_start::{start_attributes, start_window_mode};
+use crate::window_start::WindowStart;
 
 /// Runs a game in a window. The start function of each target makes the window attributes.
 pub(crate) struct WindowedHost<L: HostListener> {
@@ -229,16 +229,10 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let values = self
-            .app
-            .world
-            .resource_or_default::<DisplayControl>()
-            .current()
-            .clone();
+        let start = WindowStart::of(self.app.world.resource_or_default::<DisplayControl>());
         #[cfg(not(target_arch = "wasm32"))]
-        let attributes = start_attributes(
+        let attributes = start.attributes(
             self.attributes.clone(),
-            &values,
             self.default_size,
             event_loop.available_monitors(),
         );
@@ -267,12 +261,7 @@ impl<L: HostListener> ApplicationHandler<HostEvent> for WindowedHost<L> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let window = WinitDisplay::new(Arc::clone(&window), self.default_size);
-            self.window_modes = Some(WindowModes::new(
-                window,
-                start_window_mode(&values),
-                guard,
-                display,
-            ));
+            self.window_modes = Some(WindowModes::new(window, start.window_mode, guard, display));
         }
         self.metrics.scale = window.scale_factor();
         let size = window.inner_size();
