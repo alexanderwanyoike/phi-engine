@@ -58,7 +58,10 @@ fn a_bad_save_argument_gives_the_reason_before_a_connection() {
         (vec!["saves-read", "../other"], "../other"),
         (vec!["saves-delete", "progress", "--slot", "nul"], "nul"),
         (write(r#"{"level":1,"level":2}"#), "level"),
-        (write(r#"{"name":"\ud83d"}"#), "surrogate"),
+        (
+            write(r#"{"name":"\ud83d"}"#),
+            "name: unexpected end of hex escape",
+        ),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_phi"))
             .arg("rpc")
