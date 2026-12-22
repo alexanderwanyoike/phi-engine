@@ -22,7 +22,10 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
 
   get state(): SaveState {
     const slot = this.find();
-    if (!slot) return { state: 'new' };
+    if (!slot) {
+      const unseen = this.saves.slots.findUnseen(this.name);
+      return unseen ? { state: 'failed', reason: unseen.reason } : { state: 'new' };
+    }
     return this.isNewer(slot) ? { state: 'newer' } : slot.state;
   }
 
@@ -37,8 +40,11 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
     const { version } = this.definition;
     const data = JSON.stringify(value);
     this.saves.commands.writeSave({ file: name, slot: slotName, version, data });
-    const save = { version, data };
-    this.saves.slots.save({ file: name, slot: slotName, state: { state: 'saving' }, save });
+    // Rust refuses a save over data that this game cannot read, and logs a warning.
+    if (this.takesSaves()) {
+      const save = { version, data };
+      this.saves.slots.save({ file: name, slot: slotName, state: { state: 'saving' }, save });
+    }
   }
 
   delete(): void {
@@ -57,5 +63,12 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
   /** A newer version of the game wrote the data, so this version does not know its form. */
   private isNewer(slot: SaveSlotWire): boolean {
     return slot.save !== undefined && slot.save.version > this.definition.version;
+  }
+
+  private takesSaves(): boolean {
+    const slot = this.find();
+    if (!slot) return this.saves.slots.findUnseen(this.name)?.takes_saves ?? true;
+    if (slot.save) return !this.isNewer(slot);
+    return slot.state.state === 'recovered';
   }
 }

@@ -13,16 +13,21 @@ export class RuntimeSaves implements SaveFileService {
 
   private readonly stepSlots = new SaveSlots();
 
+  /** False until the first step data, so that a call when a module loads does not see no saves. */
+  private synced = false;
+
   attach(output: EngineOutputBus): void {
     this.output = output;
   }
 
   sync(saves: SavesWire | undefined): void {
+    this.synced = true;
     this.stepSlots.sync(saves);
   }
 
+  /** A save needs the step data and a runtime that runs the game steps. */
   private checkStep(): EngineOutputBus {
-    if (!this.output) {
+    if (!this.output || !this.synced) {
       throw new Error('Use SaveFile during a game step, such as in onStart().');
     }
     return this.output;
