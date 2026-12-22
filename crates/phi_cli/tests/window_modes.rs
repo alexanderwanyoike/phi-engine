@@ -87,6 +87,15 @@ impl Window {
         assert!(answer.status.success(), "{request:?} failed: {error}");
     }
 
+    /// Waits until the game handled each event that the screen sent before this call. A key that
+    /// is down when the game handles the focus is not a new press.
+    fn wait_for_sent_events(&self) {
+        // The frame of the first answer can be older than the last event.
+        for _ in 0..2 {
+            self.display().expect("the state of the display");
+        }
+    }
+
     /// Runs a program on the virtual screen and tells if it succeeded.
     fn run(&self, program: &str, arguments: &[&str]) -> bool {
         let status = self.screen.command(program).args(arguments).status();
@@ -250,6 +259,7 @@ fn one_long_key_press_applies_a_mode_but_does_not_keep_it() {
     });
     let focus = ["search", "--name", GAME, "windowfocus", "--sync"];
     assert!(window.run("xdotool", &focus));
+    window.wait_for_sent_events();
     assert!(window.run("xdotool", &["key", "Down"]));
 
     assert!(window.run("xdotool", &["keydown", "Return"]));
