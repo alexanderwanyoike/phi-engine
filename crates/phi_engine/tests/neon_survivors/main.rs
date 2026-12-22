@@ -2,6 +2,7 @@
 
 mod audio;
 mod hits;
+mod menu;
 
 use std::path::Path;
 
