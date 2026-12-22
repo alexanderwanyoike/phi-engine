@@ -15,17 +15,29 @@ use super::windows_mode_test::windows_accepts;
 use super::x11_monitor_events::receive_monitor_events;
 
 /// The window and the monitors of the real system.
-pub(crate) struct WinitDisplay(Arc<Window>);
+pub(crate) struct WinitDisplay {
+    window: Arc<Window>,
+    /// winit stops the game for a mode that is gone, so the host must know the modes of now.
+    sees_monitor_changes: bool,
+}
 
 impl WinitDisplay {
     pub(crate) fn new(window: Arc<Window>) -> Self {
         #[cfg(target_os = "linux")]
-        receive_monitor_events(&window);
-        Self(window)
+        let sees_monitor_changes = receive_monitor_events(&window);
+        #[cfg(not(target_os = "linux"))]
+        let sees_monitor_changes = true;
+        Self {
+            window,
+            sees_monitor_changes,
+        }
     }
 
     fn raw_handle(&self) -> Option<RawWindowHandle> {
-        self.0.window_handle().ok().map(|handle| handle.as_raw())
+        self.window
+            .window_handle()
+            .ok()
+            .map(|handle| handle.as_raw())
     }
 }
 
@@ -34,7 +46,8 @@ impl DisplayWindow for WinitDisplay {
 
     fn has_exclusive_fullscreen(&self) -> bool {
         // winit ignores exclusive fullscreen on Wayland.
-        !matches!(self.raw_handle(), Some(RawWindowHandle::Wayland(_)))
+        let is_wayland = matches!(self.raw_handle(), Some(RawWindowHandle::Wayland(_)));
+        self.sees_monitor_changes && !is_wayland
     }
 
     fn has_screen_limit(&self) -> bool {
@@ -45,8 +58,8 @@ impl DisplayWindow for WinitDisplay {
     }
 
     fn monitors(&self) -> Vec<MonitorNow> {
-        let primary = self.0.primary_monitor();
-        self.0
+        let primary = self.window.primary_monitor();
+        self.window
             .available_monitors()
             .filter_map(|monitor| {
                 Some(MonitorNow {
@@ -62,11 +75,11 @@ impl DisplayWindow for WinitDisplay {
 
     fn monitor_id(&self) -> Option<String> {
         // On X11 this can be an old copy, so only its id is safe to use.
-        self.0.current_monitor().as_ref().and_then(id)
+        self.window.current_monitor().as_ref().and_then(id)
     }
 
     fn video_modes(&self, monitor_id: &str) -> Vec<VideoModeHandle> {
-        self.0
+        self.window
             .available_monitors()
             .find(|monitor| id(monitor).as_deref() == Some(monitor_id))
             .map(|monitor| monitor.video_modes().collect())
@@ -84,7 +97,7 @@ impl DisplayWindow for WinitDisplay {
     }
 
     fn show(&self, window: ShownWindow<VideoModeHandle>) {
-        self.0.set_fullscreen(match window {
+        self.window.set_fullscreen(match window {
             ShownWindow::Windowed => None,
             ShownWindow::Borderless => Some(Fullscreen::Borderless(None)),
             ShownWindow::Exclusive(mode) => Some(Fullscreen::Exclusive(mode)),
@@ -92,7 +105,7 @@ impl DisplayWindow for WinitDisplay {
     }
 
     fn is_fullscreen(&self) -> bool {
-        self.0.fullscreen().is_some()
+        self.window.fullscreen().is_some()
     }
 }
 
