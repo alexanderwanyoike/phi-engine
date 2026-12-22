@@ -1,7 +1,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use phi_json::segments_text;
+use phi_json::error_path;
 use phi_names::known_names_hint;
 use serde::de;
 use serde_path_to_error::Path;
@@ -28,12 +28,8 @@ impl ManifestFieldError {
 
     /// Gives the path of the serde error, which serde does not know when it makes the error.
     pub(crate) fn at(self, path: &Path) -> Self {
-        let keep = path
-            .iter()
-            .len()
-            .saturating_sub(usize::from(self.key_in_path));
         Self {
-            path: segments_text(path.iter().take(keep)),
+            path: error_path(path, self.key_in_path),
             ..self
         }
     }
