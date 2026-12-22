@@ -332,7 +332,7 @@ fn a_large_build_succeeds_and_shows_the_sizes() {
 }
 
 #[test]
-fn a_manifest_with_the_removed_size_limit_says_to_remove_it() {
+fn a_manifest_with_the_old_web_table_names_the_unknown_name() {
     let work = work_folder("legacy_size_limit");
     let project = work.join("game");
     copy_project_with_sdk("web_two_scenes", &project);
@@ -345,7 +345,7 @@ fn a_manifest_with_the_removed_size_limit_says_to_remove_it() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
     assert!(
-        stderr.contains("max_gzip_kb") && stderr.contains("remove") && stderr.contains("phi.toml"),
+        stderr.contains("phi.toml line ") && stderr.contains("unknown name \"web\""),
         "no clear error: {stderr}"
     );
     assert!(!out.exists(), "the failed build made the output folder");

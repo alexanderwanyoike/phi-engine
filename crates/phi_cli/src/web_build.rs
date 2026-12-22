@@ -22,7 +22,7 @@ mod web_build_error;
 use std::path::Path;
 
 use phi_engine::script::{bundle_script, check_bundle, require_bun, BundleStyle, COMMONJS_SHIM};
-use phi_engine::{ProjectError, ProjectSources, MANIFEST_FILE};
+use phi_engine::ProjectSources;
 
 use crate::names_file_error::NamesFileError;
 
@@ -48,7 +48,6 @@ pub fn build(args: &WebBuildArgs) -> Result<(), WebBuildError> {
     require_bun()?;
     engine.check_tools()?;
     let project = ProjectSources::read(&args.project)?;
-    check_removed_size_limit(&project.manifest_text)?;
     require_sdk_package(&args.project)?;
     NamesFileError::check(project.check_names_file(&args.project)?.state)?;
     let scripts_entry = args.project.join(&project.manifest.project.scripts_entry);
@@ -82,21 +81,6 @@ pub fn build_engine_files(out: &Path) -> Result<(), WebBuildError> {
     source.check_tools()?;
     source.build(out)?;
     engine_files::write_tonemap_licenses(out)
-}
-
-fn check_removed_size_limit(manifest: &str) -> Result<(), WebBuildError> {
-    let table: toml::Table = toml::from_str(manifest).map_err(|source| ProjectError::Toml {
-        path: Path::new(MANIFEST_FILE).to_path_buf(),
-        source,
-    })?;
-    if table
-        .get("web")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|web| web.contains_key("max_gzip_kb"))
-    {
-        return Err(WebBuildError::RemovedSizeLimit);
-    }
-    Ok(())
 }
 
 fn read_screenshot(project: &Path) -> Result<Vec<u8>, WebBuildError> {

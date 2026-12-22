@@ -6,4 +6,4 @@ mod path;
 mod unique_keys;
 
 pub use parse::{parse, JsonError};
-pub use path::{child_path, error_at, path_text, segments_text};
+pub use path::{child_path, error_at, error_path, path_text};

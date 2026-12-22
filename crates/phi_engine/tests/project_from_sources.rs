@@ -222,7 +222,7 @@ fn phi_toml_refuses_the_display_values_that_only_a_player_can_know() {
         let name = value.split(' ').next().unwrap();
         let text = error.to_string();
         assert!(
-            text.contains(&format!("unknown field `{name}`")),
+            text.contains(&format!("unknown name \"{name}\"")),
             "{value}: {text}"
         );
     }
@@ -307,7 +307,7 @@ fn a_misspelt_post_process_key_stops_the_project_load() {
     let error =
         LoadedProject::from_sources(&manifest, scenes(), BTreeMap::new(), fonts(), scripts())
             .expect_err("a misspelt post-process key must fail");
-    assert!(matches!(&error, ProjectError::Toml { .. }), "{error}");
+    assert!(matches!(&error, ProjectError::Manifest(_)), "{error}");
     assert!(error.to_string().contains("toneamp"), "{error}");
 
     let corrected = manifest.replace("toneamp", "tonemap");

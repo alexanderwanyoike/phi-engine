@@ -1205,20 +1205,16 @@ effects = {}
 A bad table stops the project at start. The error gives the `[audio.buses]` line of `phi.toml` and the cause:
 
 ```text
-failed to parse phi.toml: TOML parse error at line 7, column 2
-  |
-7 | [audio.buses]
-  |  ^^^^^
-[audio.buses]: "Music Bus" needs 1 to 32 letters, digits, _ or -, starting with a letter, such as music.
+phi.toml line 7: audio: [audio.buses]: "Music Bus" needs 1 to 32 letters, digits, _ or -, starting with a letter, such as music.
 ```
 
-The other causes are below. An unknown field and a bus that is not a table give the line of the bus.
+The other causes are below. An unknown name and a bus that is not a table give the line of the bus.
 
 ```text
-[audio.buses] has 40 buses. Phi allows 32.
-[audio.buses] music: volume needs a finite value of 0 or more, such as 0.8. It got -1.
-unknown field `muted`, expected `volume`
-invalid type: floating point `0.8`, expected a bus table such as { volume = 0.8 }
+phi.toml line 7: audio: [audio.buses] has 40 buses. Phi allows 32.
+phi.toml line 7: audio: [audio.buses] music: volume needs a finite value of 0 or more, such as 0.8. It got -1.
+phi.toml line 8: audio.buses.music: unknown name "muted". It has volume.
+phi.toml line 8: audio.buses.music: invalid type: floating point `0.8`, expected a bus table such as { volume = 0.8 }
 ```
 
 ### Buses, the master volume and fades in scripts
