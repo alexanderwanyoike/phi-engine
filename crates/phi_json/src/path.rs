@@ -31,7 +31,7 @@ pub fn path_text(path: &Path) -> String {
 
 /// The path of these segments of a typed serde error, in the same form as the duplicate key
 /// check.
-pub fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String {
+fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String {
     let mut text = String::new();
     for segment in segments {
         let first = text.is_empty();
@@ -45,6 +45,13 @@ pub fn segments_text<'a>(segments: impl Iterator<Item = &'a Segment>) -> String 
         written.expect("a String takes each write, and a key is valid JSON text");
     }
     text
+}
+
+/// The path of a typed serde error. When a map key makes the error, `key_in_path` leaves that
+/// key out of the path, because the message of the error names the key.
+pub fn error_path(path: &Path, key_in_path: bool) -> String {
+    let keep = path.iter().len().saturating_sub(usize::from(key_in_path));
+    segments_text(path.iter().take(keep))
 }
 
 /// The message of a typed serde error with its path first, as serde_path_to_error gives it, but
