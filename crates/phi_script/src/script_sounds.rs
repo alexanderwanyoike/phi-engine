@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
-use phi_asset::{AssetKind, AssetPath, AssetPathError, AssetServer};
+use phi_asset::{AssetPathError, AssetServer};
 use phi_audio::{
     apply_audio_command, AudioCommand, AudioError, AudioMixer, BusName, BusNameError, FadeSeconds,
-    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, SoundState, Volume, VolumeError,
+    FadeSecondsError, PlaySoundArgs, Sound, SoundId, SoundIds, SoundPath, SoundPathError,
+    SoundState, Volume, VolumeError,
 };
 use phi_core::World;
 use thiserror::Error;
@@ -15,8 +16,8 @@ use crate::SoundPaths;
 pub enum SoundCommandError {
     #[error(transparent)]
     Asset(#[from] AssetPathError),
-    #[error("{0}: use a WAV or Ogg file path in assets/")]
-    Path(String),
+    #[error(transparent)]
+    Path(#[from] SoundPathError),
     #[error("{0}: this sound is not in the project")]
     MissingPath(String),
     #[error("the script already has a sound with ID {0}")]
@@ -159,10 +160,7 @@ impl ScriptSounds {
 fn start(world: &mut World, command: &PlaySoundCommand) -> Result<SoundId, SoundCommandError> {
     let path = command.path.as_str();
     let volume = Volume::new(command.volume)?;
-    let asset = AssetPath::new(path)?;
-    if asset.kind()? != AssetKind::Sound || asset.label().is_some() {
-        return Err(SoundCommandError::Path(path.to_owned()));
-    }
+    SoundPath::new(path)?;
     if world
         .get_resource::<SoundPaths>()
         .is_some_and(|paths| !paths.contains(path))
