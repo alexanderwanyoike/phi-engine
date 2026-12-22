@@ -39,6 +39,14 @@ export interface HookedGame extends GameHandle {
   capture(): Promise<Uint8Array>;
 }
 
+/** The saves of one game in this page, from the engine with the test hooks. */
+export interface TestStorage {
+  /** The JSON text of the data, or the state if there is no data for the game. */
+  load(slot: string): string;
+  /** Saves the JSON text, and gives the state of the save. */
+  save(slot: string, data: string): string;
+}
+
 /** What `page/index.html` gives the tests on `window.phi`. */
 export interface TestPage {
   start(
@@ -58,6 +66,8 @@ export interface TestPage {
   steppedLampwarden(): Promise<HookedGame>;
   steppedJumpBuffer(): Promise<HookedGame>;
   steppedGame(files: GameFiles): Promise<HookedGame>;
+  /** Opens the saves of the game with this name. */
+  TestStorage: new (game: string) => TestStorage;
   canvas: HTMLCanvasElement;
   lampwarden(): Promise<GameFiles>;
   /** The memory of the engine. It grows and never shrinks. */
