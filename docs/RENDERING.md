@@ -1247,7 +1247,8 @@ The window size and the fullscreen mode are two values. Thus a player who leaves
 - **Confirm**: `confirm` makes the new values the kept values, and `change` is `Kept`.
 - **The old values come back**: `change` is `Reverted` with a reason. The reason is `Player` after `revert`, `Timeout` at the end of the wait, `Refused` if the system refuses the mode, or `WindowLost` if the window closes.
 - **A second change during the wait** starts the timer again. The old values stay the values from before the first change.
-- **No wait**: `Confirm::NotNeeded` makes the change a kept value at once. `render.set_display` of RPC uses it.
+- **No wait**: `Confirm::NotNeeded` makes the change a kept value at once. `render.set_display` of RPC uses it. If a different change waits, a window change with no confirm ends that wait. It applies to the kept values, so the values that waited go away. A patch with only `vsync` or `frame_limit` does not change the wait.
+- **The values of now**: a patch with the values that the display has now starts no wait, and `change` is `None`. The monitor that the window is on is also a value of now, so the fullscreen mode stays.
 - **Errors**: a value that the target does not support, or that is not in the lists, gives a `DisplayError` and changes nothing. A `mode` with a `size` is also an error, because one is for fullscreen and the other is for a window. A target with no exclusive fullscreen refuses `fullscreen` and gives the list of its window modes. Wayland is such a target.
 - **The timer** is in the engine, so a pause of the game or a script error cannot stop it. In a game with a window, the host gives it the real time (`display_clock.rs`). In a game with no window, it advances by the time of each step, so a test needs no real wait.
 - **The display of a game with no window** has two monitors and a fixed list of modes. A test can make it refuse a mode (`refuse_mode`) or remove exclusive fullscreen (`remove_fullscreen`).
