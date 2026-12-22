@@ -1,18 +1,16 @@
-//! Plays Neon Survivors without a window and checks its hit effects.
+//! The hit effects of Neon Survivors.
 
 use std::collections::HashSet;
-use std::path::Path;
 
 use phi_core::{App, Color, Entity};
 use phi_engine::asset::AssetServer;
 use phi_engine::scene::{Particles, ParticlesState};
-use phi_engine::LoadedProject;
 use phi_input::InputState;
 use phi_script::ScriptRuntime;
 
-const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
+use crate::{frames, run_for, start, FRAME};
 
-const FRAME: f32 = 1.0 / 60.0;
+const HIT_BURST: &str = "assets/effects/hit-burst.vfx";
 
 /// The colour of each hit and its shard count, as the scripts spawn them.
 const HITS: [(Color, u32); 5] = [
@@ -22,16 +20,6 @@ const HITS: [(Color, u32); 5] = [
     (Color::rgba(1.0, 0.38, 0.06, 1.0), 8),
     (Color::rgba(1.0, 0.1, 0.66, 1.0), 5),
 ];
-
-fn start() -> App {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/neon_survivors");
-    let mut app = LoadedProject::load(dir)
-        .expect("the project loads")
-        .build_app(true)
-        .expect("the scene loads");
-    app.startup();
-    app
-}
 
 /// The entities that play the hit burst effect.
 fn hit_bursts(app: &App) -> HashSet<Entity> {
@@ -55,7 +43,7 @@ fn neon_hit_spawns_hit_burst_effect() {
     input.set_synthetic_action("shoot", true);
 
     let mut seen = HashSet::new();
-    for _ in 0..(12.0 / FRAME) as u32 {
+    for _ in 0..frames(12.0) {
         app.step_frames(1, FRAME);
         seen.extend(hit_bursts(&app));
         if !seen.is_empty() {
@@ -72,7 +60,7 @@ fn neon_hit_spawns_hit_burst_effect() {
         assert_burst_matches_its_hit(&app, entity);
     }
 
-    app.step_frames((1.0 / FRAME) as u32, FRAME);
+    run_for(&mut app, 1.0);
     let left: Vec<_> = seen
         .iter()
         .filter(|&&entity| app.world.is_alive(entity))

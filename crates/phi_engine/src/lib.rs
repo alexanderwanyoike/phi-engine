@@ -291,9 +291,15 @@ mod tests {
             app.world.entity_count() > 10,
             "spawner and projectiles should populate scene"
         );
+        // The music loop also counts as a play, so the last sound must be an effect.
+        let stats = app.world.get_resource::<AudioStats>().unwrap();
         assert!(
-            app.world.get_resource::<AudioStats>().unwrap().total_played > 0,
-            "shooting and combat should trigger audio events"
+            stats
+                .last_sound
+                .as_deref()
+                .is_some_and(|path| path.starts_with("assets/sounds/")),
+            "shooting and combat should trigger audio events: {:?}",
+            stats.last_sound
         );
         let player_moved = app
             .world
