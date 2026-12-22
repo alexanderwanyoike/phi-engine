@@ -66,7 +66,7 @@ mod tests {
     use phi_core::App;
 
     use super::*;
-    use crate::test_files::{play, warning_paths, wav};
+    use crate::test_files::{play, stop, warning_paths, wav};
     use crate::{AudioPlugin, SoundId};
 
     #[test]
@@ -115,5 +115,17 @@ mod tests {
             }
         });
         assert_eq!(warnings, [path]);
+    }
+
+    #[test]
+    fn a_play_that_is_stopped_in_its_step_gives_no_warning() {
+        let path = "assets/sounds/jump.wav";
+        let (mut app, sound) = loading_sound(path);
+        let warnings = warning_paths(|| {
+            play(&mut app.world, SoundId::new(1), sound, false);
+            stop(&mut app.world, SoundId::new(1));
+            app.tick(1.0 / 60.0);
+        });
+        assert_eq!(warnings, Vec::<String>::new());
     }
 }
