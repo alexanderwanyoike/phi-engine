@@ -2,6 +2,7 @@ use rquickjs::{function::Func, CatchResultExt, CaughtError, Coerced, FromJs, Obj
 
 use crate::bridge::{RuntimeCommand, StepPayload};
 use crate::commonjs_shim::COMMONJS_SHIM;
+use crate::display_calls::DISPLAY_GLOBAL;
 use crate::phase_calls::PhaseCalls;
 use crate::physics_calls::PHYSICS_GLOBAL;
 use crate::protocol::{
@@ -36,6 +37,13 @@ impl QuickJsHost {
                 .set(
                     crate::world_reads::WORLD_GLOBAL,
                     Func::from(move |id: f64| reads.world_transform(id)),
+                )
+                .map_err(|e| ScriptError::Runtime(e.to_string()))?;
+            let display = slot.clone();
+            ctx.globals()
+                .set(
+                    DISPLAY_GLOBAL,
+                    Func::from(move |call: String| display.call_display(&call)),
                 )
                 .map_err(|e| ScriptError::Runtime(e.to_string()))?;
             ctx.eval::<(), _>(COMMONJS_SHIM)

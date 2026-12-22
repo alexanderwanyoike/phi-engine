@@ -1,3 +1,4 @@
+use phi_render::DisplayError;
 use phi_scene::{
     PrefabLibraryError, PrefabPlacementError, SceneError, SceneLibraryError, SpriteAssetError,
 };
@@ -54,6 +55,8 @@ pub enum CommandError {
         "the scripts cannot save or reset the settings, because this app has no SettingsActions"
     )]
     NoSettingsActions,
+    #[error("the scripts cannot change the display: {0}")]
+    Display(#[from] DisplayError),
     #[error("the scripts cannot change the scene: {0}")]
     Scene(#[from] SceneLibraryError),
     #[error("the scripts cannot set post-process settings: {0}")]

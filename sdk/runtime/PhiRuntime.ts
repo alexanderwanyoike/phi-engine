@@ -26,6 +26,7 @@ import { runtimeInput } from './RuntimeInput';
 import { runtimePostProcess } from './RuntimePostProcess';
 import { runtimeGame } from './RuntimeGame';
 import { runtimeScene } from './RuntimeScene';
+import { runtimeDisplay } from './RuntimeDisplay';
 import { runtimeEnvironment } from '../render/Environment';
 import { runtimeTime } from './RuntimeTime';
 import { interfaceBridge } from './interfaceBridge';
@@ -40,7 +41,7 @@ import { RuntimeWorld } from './RuntimeWorld';
 
 /**
  * The commands that Rust also applies after a step that failed. A save of the settings writes the
- * values that Rust has, so the changes of the settings are also here.
+ * values that Rust has, so the changes of the settings and of the display are also here.
  */
 const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'write_save',
@@ -49,6 +50,9 @@ const COMMANDS_OF_A_FAILED_STEP: readonly unknown[] = [
   'set_text_scale',
   'reset_settings',
   'save_settings',
+  'apply_display',
+  'confirm_display',
+  'revert_display',
 ];
 
 function dispatchTrigger(
@@ -390,6 +394,7 @@ export class PhiRuntime {
     runtimeInput.sync(payload.input, payload.phase === 'fixed_update');
     interfaceBridge.sync(payload.viewport);
     runtimeSettings.sync(payload.viewport.text_scale, payload.settings_save);
+    runtimeDisplay.sync(payload.display);
     interfaceBridge.begin(payload.last_step_failed);
     this.sync.finishStep(payload.last_step_failed);
     if (!payload.last_step_failed) {

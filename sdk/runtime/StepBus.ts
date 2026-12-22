@@ -1,4 +1,5 @@
 import type { EngineOutputBus } from './EngineOutputBus';
+import { stepError } from './stepError';
 
 /**
  * Gives the engine output only during a game step. Rust gets the commands of a step at its end,
@@ -24,7 +25,7 @@ export class StepBus {
   /** The error names the `call`, such as `Settings.save()`. */
   outputFor(call: string): EngineOutputBus {
     if (!this.output || !this.inStep) {
-      throw new Error(`Use ${call} during a game step, such as in onStart().`);
+      throw stepError(call);
     }
     return this.output;
   }
