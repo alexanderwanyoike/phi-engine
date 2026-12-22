@@ -3,6 +3,7 @@ use std::str::FromStr;
 
 use crate::device_name::is_device_name;
 use crate::save_name_error::SaveNameError;
+use crate::storage_error::StorageError;
 
 /// The name of a save or of a slot. It is also the name of a folder or a file, so the rules
 /// keep it inside the folder of the game on each system.
@@ -16,8 +17,25 @@ impl SaveName {
         &self.0
     }
 
-    pub(crate) fn differs_only_in_case(&self, other: &Self) -> bool {
-        self != other && self.0.eq_ignore_ascii_case(&other.0)
+    /// An error if one of the existing names differs from this name only in case. A person can
+    /// copy two such names to a disk on Linux, so a name that exists is always correct.
+    pub(crate) fn check_case<'a>(
+        &self,
+        existing: impl Iterator<Item = &'a Self>,
+    ) -> Result<(), StorageError> {
+        let mut result = Ok(());
+        for existing in existing {
+            if existing == self {
+                return Ok(());
+            }
+            if existing.0.eq_ignore_ascii_case(&self.0) {
+                result = Err(StorageError::NameCase {
+                    name: self.clone(),
+                    existing: existing.clone(),
+                });
+            }
+        }
+        result
     }
 }
 

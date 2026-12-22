@@ -62,6 +62,7 @@ impl Storage {
     /// nothing.
     pub fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         self.unlisted.check(id)?;
+        self.check_name_case(id)?;
         if let Err(reason) = self.back_end.delete(id) {
             let id = id.clone();
             return Err(StorageError::Delete { id, reason });
@@ -70,24 +71,16 @@ impl Storage {
         Ok(())
     }
 
+    /// Refuses a slot whose files can be the files of a different slot on Windows and macOS.
     fn check_name_case(&self, id: &SlotId) -> Result<(), StorageError> {
-        let conflict = self.slots.keys().find_map(|other| {
-            // Two saves have two folders, so only the slots of one save can have a conflict.
-            let (name, existing) = if id.file == other.file {
-                (&id.slot, &other.slot)
-            } else {
-                (&id.file, &other.file)
-            };
-            name.differs_only_in_case(existing)
-                .then_some((name, existing))
-        });
-        match conflict {
-            Some((name, existing)) => Err(StorageError::NameCase {
-                name: name.clone(),
-                existing: existing.clone(),
-            }),
-            None => Ok(()),
-        }
+        let saves = self.slots.keys().map(|other| &other.file);
+        let saves = saves.chain(self.unlisted.saves.keys());
+        // Two saves have two folders, so only the slots of one save can have a conflict.
+        let slots = self.slots.keys().filter(|other| other.file == id.file);
+        let slots = slots.map(|other| &other.slot);
+
+        id.file.check_case(saves)?;
+        id.slot.check_case(slots)
     }
 
     /// A save must not replace data that this game cannot use.
