@@ -1370,7 +1370,7 @@ const names = ProgressFile.slots; // ["main", "pip"]
 | `saving` | The game saved, and the write did not end yet. |
 | `saved` | The last save is on the disk, or in the storage of the page. |
 | `recovered` | The file is damaged or an upgrade step failed, and there is no good backup. So `load()` gives the defaults. The next save keeps the old file with a `.bad` name. |
-| `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. |
+| `newer` | A newer version of the game or of Phi made the save. `load()` gives the defaults, and a save changes nothing. `delete()` makes the slot free. The log has one line about it. |
 | `failed` | Phi could not read or write the save. `state.reason` tells why, for the log or a notice. |
 
 After a failed write, the new data stays in memory until the game closes, so the player can play on and the game can save again. If Phi could not read a save, then `load()` gives the defaults, and a save changes nothing. In both cases the log has the reason. A page with a blocked storage is different. It has no old data to protect, so a save stays in memory until the page closes. There, `delete()` changes nothing, and the log has the reason.

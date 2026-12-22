@@ -49,6 +49,8 @@ export class RuntimeSaves implements SaveFileService {
 
   private inUpgrade = false;
 
+  private readonly logged = new Set<string>();
+
   attach(output: EngineOutputBus): void {
     this.output = output;
   }
@@ -89,6 +91,13 @@ export class RuntimeSaves implements SaveFileService {
   get slots(): SaveSlots {
     this.checkStep();
     return this.stepSlots;
+  }
+
+  /** A game can read the state of a slot in each frame. */
+  logOnce(message: string): void {
+    if (this.logged.has(message)) return;
+    this.logged.add(message);
+    this.commands.log(message);
   }
 
   slotNames(file: string): string[] {

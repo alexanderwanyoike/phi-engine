@@ -75,6 +75,12 @@ export class RuntimeSaveFile<T extends object> implements SaveFile<T> {
     if (!slot) return null;
     const current = this.upgrade(slot);
     if (current !== slot) this.saves.slots.replace(current);
+    if (current.save && this.isNewer(current)) {
+      const { version } = this.definition;
+      this.saves.logOnce(
+        `SaveFile '${this.name}' slot '${this.slotName}' has data of version ${current.save.version}, and this game has version ${version}. The game gets the defaults, and a save changes nothing.`,
+      );
+    }
     return current;
   }
 
