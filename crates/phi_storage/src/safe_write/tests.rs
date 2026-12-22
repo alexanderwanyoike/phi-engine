@@ -62,7 +62,8 @@ fn child_that_ends_during_a_write() {
     };
     let new_file = write_new_file(&folder, &job).unwrap();
     end_after(NEW_FILE);
-    keep_old_save(&folder, &job, true).unwrap();
+    // The variable keeps the copies until the process ends.
+    let _old_save = keep_old_save(&folder, &job, true).unwrap();
     end_after(OLD_SAVE);
     put_in_place(&folder, &job.id, new_file).unwrap();
     end_after(IN_PLACE);

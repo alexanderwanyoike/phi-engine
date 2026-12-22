@@ -2,6 +2,8 @@
 //! the storage of a page.
 
 mod back_end;
+#[cfg(not(target_arch = "wasm32"))]
+mod bad_copy;
 #[cfg(any(target_arch = "wasm32", test))]
 mod blocked_saves;
 #[cfg(any(target_arch = "wasm32", test))]

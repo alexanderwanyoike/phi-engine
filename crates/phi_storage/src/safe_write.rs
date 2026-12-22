@@ -1,12 +1,12 @@
 //! The steps of a safe write. docs/ARCHITECTURE.md (A safe write) gives their order. Each step
 //! is a function, so that a test can end the process between two steps.
 
-use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tempfile::{NamedTempFile, TempPath};
 
+use crate::bad_copy::BadCopy;
 use crate::folder_sync::{make_folder, sync_folder};
 use crate::locked_file_retry::LockedFileRetry;
 use crate::old_save::OldSave;
@@ -28,13 +28,9 @@ pub(crate) fn write_save(folder: &SaveFolder, job: WriteJob, is_known: bool) -> 
         Err(error) => return WriteEnd::failed(job.id, error, None),
     };
     if let Err(error) = put_in_place(folder, &job.id, new_file) {
-        // The damaged file is still in its place. Without this, each later attempt leaves one
-        // more copy.
-        if let Some(copy) = old_save.damaged_copy {
-            remove_copy(&copy);
-        }
         return WriteEnd::failed(job.id, error, Some(old_save.backup));
     }
+    old_save.copies.into_iter().for_each(BadCopy::keep);
     sync_folder(&folder.of_slot(&job.id));
     WriteEnd {
         id: job.id,
@@ -58,74 +54,44 @@ fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, Write
     write().map_err(|error| write_error(folder, &job.id, &error))
 }
 
-/// Makes the old save the backup, or copies it to a new name if it is damaged. It reads the
-/// files again, because a different copy of the game can write them while this one runs.
+/// Makes the old save the backup, and copies each save that the game could not use to a new name.
+/// It reads the files again, because a different copy of the game can write them while this one
+/// runs.
 fn keep_old_save(
     folder: &SaveFolder,
     job: &WriteJob,
     is_known: bool,
 ) -> Result<OldSave, WriteError> {
-    let slot = job.check_old_save(folder.read_slot(&job.id), is_known)?;
+    let slot = folder.read_slot(&job.id);
+    let has_refused_backup = job.refuses(&slot.backup);
+    let slot = job.check_old_save(slot, is_known)?;
     let main_file = folder.main_file(&job.id);
-    let mut old_save = OldSave {
-        backup: slot.backup,
-        damaged_copy: None,
+    let backup_file = folder.backup_file(&job.id);
+    let copy = |file: &Path| {
+        BadCopy::new(file, |number| folder.bad_file(&job.id, number))
+            .map_err(|error| copy_error(folder, &job.id, &error))
     };
-    match slot.main {
-        StoredCopy::Good(_) => {
-            let backup_file = folder.backup_file(&job.id);
-            LockedFileRetry::run(|| std::fs::rename(&main_file, &backup_file))
-                .map_err(|error| write_error(folder, &job.id, &error))?;
-            old_save.backup = slot.main;
-        }
-        StoredCopy::Damaged => {
-            let copy = copy_to_free_name(&main_file, |number| folder.bad_file(&job.id, number))
-                .map_err(|error| copy_error(folder, &job.id, &error))?;
-            old_save.damaged_copy = Some(copy);
-        }
-        StoredCopy::Absent | StoredCopy::NewerEnvelope | StoredCopy::Unreadable { .. } => {}
+    let mut copies = Vec::new();
+    if matches!(slot.main, StoredCopy::Damaged) {
+        copies.push(copy(&main_file)?);
     }
-    Ok(old_save)
-}
-
-/// Copies a damaged file to the first free name. A rename is not safe here, because it
-/// replaces a file that has the new name. It gives the path of the copy.
-fn copy_to_free_name(file: &Path, name: impl Fn(u32) -> PathBuf) -> io::Result<PathBuf> {
-    let mut damaged = File::open(file)?;
-    let mut number = 1;
-    let (path, mut copy) = loop {
-        let path = name(number);
-        match create_new(&path) {
-            Ok(copy) => break (path, copy),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
-            Err(error) => return Err(error),
-        }
-    };
-    let copied = io::copy(&mut damaged, &mut copy).and_then(|_| copy.sync_all());
-    if let Err(error) = copied {
-        // Without this, each later attempt on a full disk leaves one more part of the file.
-        remove_copy(&path);
-        return Err(error);
+    if has_refused_backup {
+        copies.push(copy(&backup_file)?);
     }
-    Ok(path)
-}
-
-fn remove_copy(path: &Path) {
-    if let Err(error) = LockedFileRetry::run(|| std::fs::remove_file(path)) {
-        tracing::warn!(path = %path.display(), %error, "Cannot delete the copy of the damaged file");
+    if !matches!(slot.main, StoredCopy::Good(_)) {
+        return Ok(OldSave {
+            backup: slot.backup,
+            copies,
+        });
     }
-}
-
-fn create_new(path: &Path) -> io::Result<File> {
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        // The mode of the save files, which `tempfile` makes.
-        options.mode(0o600);
-    }
-    options.open(path)
+    LockedFileRetry::run(|| std::fs::rename(&main_file, &backup_file))
+        .map_err(|error| write_error(folder, &job.id, &error))?;
+    // The refused backup is not in its place now, so its copy must also stay after a failed write.
+    copies.into_iter().for_each(BadCopy::keep);
+    Ok(OldSave {
+        backup: slot.main,
+        copies: Vec::new(),
+    })
 }
 
 fn put_in_place(folder: &SaveFolder, id: &SlotId, new_file: TempPath) -> Result<(), WriteError> {
@@ -152,7 +118,7 @@ fn write_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteErro
 
 fn copy_error(folder: &SaveFolder, id: &SlotId, error: &io::Error) -> WriteError {
     let path = folder.main_file(id);
-    tracing::error!(path = %path.display(), %error, "Cannot copy the damaged save file");
+    tracing::error!(path = %path.display(), %error, "Cannot copy the old save file");
     WriteError::KeepOld {
         id: id.clone(),
         reason: error.kind(),
