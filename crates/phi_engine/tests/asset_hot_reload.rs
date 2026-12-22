@@ -176,7 +176,7 @@ fn a_failed_reload_preserves_the_data_and_reports_the_path_until_a_good_save() {
     let events = Events::default();
     let subscriber = tracing_subscriber::registry().with(events.clone());
 
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         save(&file, b"not an image");
         wait_for(&mut app, "a bad PNG reload did not report failure", |app| {
             matches!(server(app).handle_state(handle), Some(LoadState::Failed(_)))
@@ -307,7 +307,7 @@ fn a_saved_model_has_new_node_data_and_reports_the_next_scene_load_once() {
     let events = Events::default();
     let subscriber = tracing_subscriber::registry().with(events.clone());
 
-    tracing::subscriber::with_default(subscriber, || {
+    phi_test_log::with_default(subscriber, || {
         save(&file, &model_file(2.0));
         wait_for(&mut app, "the model file did not reload", |app| {
             version(app, handle) > initial
