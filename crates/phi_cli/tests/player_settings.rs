@@ -20,6 +20,7 @@ const GAME: &str = "screenshot_ok";
 
 struct Run {
     user_folder: PathBuf,
+    settings_file: PathBuf,
     project: PathBuf,
 }
 
@@ -29,11 +30,16 @@ impl Run {
     fn new(name: &str, settings: &str) -> Self {
         let user_folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         remove_old(&user_folder);
-        let game_folder = config_folder(&user_folder).join("phi/games").join(GAME);
+        let game_folder = config_folder(&user_folder)
+            .join("phi")
+            .join("games")
+            .join(GAME);
         fs::create_dir_all(&game_folder).expect("the settings folder");
-        fs::write(game_folder.join("settings.toml"), settings).expect("the settings file");
+        let settings_file = game_folder.join("settings.toml");
+        fs::write(&settings_file, settings).expect("the settings file");
         Self {
             user_folder,
+            settings_file,
             project: fresh_copy(GAME, name),
         }
     }
@@ -121,6 +127,27 @@ fn a_screenshot_run_ignores_a_bad_settings_file_of_the_player() {
     let (output, picture) = run.screenshot(&[]);
     assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
     assert!(picture.is_file(), "no picture at {}", picture.display());
+}
+
+#[test]
+fn a_window_run_stops_at_a_bad_settings_file_of_the_player() {
+    let run = Run::new("player_settings_window", "[display\n");
+    for options in [&[][..], &["--rpc"]] {
+        let output = run
+            .command()
+            .args(options)
+            // With no display, a run that does not read the file cannot open a window.
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
+            .output()
+            .expect("the phi binary runs");
+        let stderr = stderr(&output);
+        assert!(!output.status.success(), "{options:?}: {stderr}");
+        assert!(
+            stderr.contains(&run.settings_file.display().to_string()),
+            "{options:?}: {stderr}"
+        );
+    }
 }
 
 #[test]
