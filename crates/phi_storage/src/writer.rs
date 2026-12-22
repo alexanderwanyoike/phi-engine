@@ -20,24 +20,37 @@ pub(crate) struct Writer {
     folder: SaveFolder,
     /// The thread starts with the first save.
     thread: Option<WriterThread>,
+    /// The slots whose files the store read or wrote. A file of a different slot is not known, so
+    /// nothing must replace it.
+    known: BTreeSet<SlotId>,
     in_progress: BTreeSet<SlotId>,
     waiting: BTreeMap<SlotId, WriteJob>,
 }
 
 #[derive(Debug)]
 struct WriterThread {
-    jobs: Sender<WriteJob>,
+    /// Each save, and whether its slot is known.
+    jobs: Sender<(WriteJob, bool)>,
     progress: Receiver<Progress>,
 }
 
 impl Writer {
-    pub(crate) fn new(folder: SaveFolder) -> Self {
+    pub(crate) fn new(folder: SaveFolder, known: BTreeSet<SlotId>) -> Self {
         Self {
             folder,
             thread: None,
+            known,
             in_progress: BTreeSet::new(),
             waiting: BTreeMap::new(),
         }
+    }
+
+    pub(crate) fn knows(&self, id: &SlotId) -> bool {
+        self.known.contains(id)
+    }
+
+    pub(crate) fn forget(&mut self, id: &SlotId) {
+        self.known.remove(id);
     }
 
     pub(crate) fn write(&mut self, job: WriteJob) -> WriteState {
@@ -86,6 +99,9 @@ impl Writer {
     /// Starts the save that waits for the end of this write.
     fn after(&mut self, (id, state): Progress) -> Progress {
         self.in_progress.remove(&id);
+        if state == WriteState::Saved {
+            self.known.insert(id.clone());
+        }
         let state = match self.waiting.remove(&id) {
             Some(job) => self.send(job),
             None => state,
@@ -95,9 +111,10 @@ impl Writer {
 
     fn send(&mut self, job: WriteJob) -> WriteState {
         let id = job.id.clone();
+        let is_known = self.knows(&id);
         let sent = self
             .running_thread()
-            .and_then(|thread| thread.jobs.send(job).map_err(io::Error::other));
+            .and_then(|thread| thread.jobs.send((job, is_known)).map_err(io::Error::other));
         match sent {
             Ok(()) => {
                 self.in_progress.insert(id);
@@ -131,13 +148,13 @@ impl Writer {
 
 impl WriterThread {
     fn start(folder: SaveFolder) -> io::Result<Self> {
-        let (jobs, queue) = channel::<WriteJob>();
+        let (jobs, queue) = channel::<(WriteJob, bool)>();
         let (ends, progress) = channel();
         thread::Builder::new()
             .name("phi-saves".to_owned())
             .spawn(move || {
-                for job in queue {
-                    let state = folder.write(&job);
+                for (job, is_known) in queue {
+                    let state = folder.write(&job, is_known);
                     // A store that is gone reads no result, but its saves must reach the disk.
                     let _ = ends.send((job.id, state));
                 }

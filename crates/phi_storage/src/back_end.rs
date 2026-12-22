@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
-use std::io;
 
+use crate::loaded_save::LoadedSave;
 use crate::save_folder::SaveFolder;
 use crate::save_folders::SaveFolders;
 use crate::save_slot::SaveSlot;
 use crate::slot_id::SlotId;
+use crate::storage_error::StorageError;
 use crate::storage_target::StorageTarget;
 use crate::write_job::WriteJob;
 use crate::write_state::WriteState;
@@ -18,24 +19,19 @@ pub(crate) enum BackEnd {
 }
 
 impl BackEnd {
-    pub(crate) fn new(target: StorageTarget, game: &str) -> Self {
+    /// The back end with the slots and the save folders that it has at the start of the game.
+    pub(crate) fn open(
+        target: StorageTarget,
+        game: &str,
+    ) -> (Self, BTreeMap<SlotId, SaveSlot>, SaveFolders) {
         match target {
-            StorageTarget::Memory => Self::Memory,
+            StorageTarget::Memory => (Self::Memory, BTreeMap::new(), SaveFolders::default()),
             StorageTarget::Folders { data } => {
                 let folder = SaveFolder::new(&data, game);
-                Self::Files {
-                    writer: Writer::new(folder.clone()),
-                    folder,
-                }
+                let (slots, folders) = folder.read_slots();
+                let writer = Writer::new(folder.clone(), slots.keys().cloned().collect());
+                (Self::Files { folder, writer }, slots, folders)
             }
-        }
-    }
-
-    /// The slots that have data at the start of the game.
-    pub(crate) fn read_slots(&self) -> (BTreeMap<SlotId, SaveSlot>, SaveFolders) {
-        match self {
-            Self::Memory => Default::default(),
-            Self::Files { folder, .. } => folder.read_slots(),
         }
     }
 
@@ -46,10 +42,21 @@ impl BackEnd {
         }
     }
 
-    pub(crate) fn delete(&self, id: &SlotId) -> Result<(), io::ErrorKind> {
+    pub(crate) fn delete(&mut self, id: &SlotId) -> Result<(), StorageError> {
         match self {
             Self::Memory => Ok(()),
-            Self::Files { folder, .. } => folder.delete(id),
+            Self::Files { folder, writer } => {
+                let is_empty = || matches!(folder.read_slot(id).load(), LoadedSave::New);
+                if !writer.knows(id) && !is_empty() {
+                    return Err(StorageError::Unknown(id.clone()));
+                }
+                folder.delete(id).map_err(|reason| StorageError::Delete {
+                    id: id.clone(),
+                    reason,
+                })?;
+                writer.forget(id);
+                Ok(())
+            }
         }
     }
 

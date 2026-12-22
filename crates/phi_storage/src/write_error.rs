@@ -13,6 +13,11 @@ pub(crate) enum WriteError {
     Newer(SlotId),
     #[error("cannot save {id}: Phi cannot read the files there ({reason})")]
     Read { id: SlotId, reason: ErrorKind },
+    #[error(
+        "cannot save {0}: a file is there that this game did not read at its start. Start the \
+         game again to use it"
+    )]
+    Unknown(SlotId),
     #[error("cannot write {id}: {reason}")]
     Write { id: SlotId, reason: ErrorKind },
 }

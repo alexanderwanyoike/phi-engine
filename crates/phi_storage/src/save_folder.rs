@@ -73,8 +73,9 @@ impl SaveFolder {
         }
     }
 
-    pub(crate) fn write(&self, job: &WriteJob) -> WriteState {
-        match write_save(self, job) {
+    /// Writes nothing if a slot that is not known has a file.
+    pub(crate) fn write(&self, job: &WriteJob, is_known: bool) -> WriteState {
+        match write_save(self, job, is_known) {
             Ok(()) => WriteState::Saved,
             Err(error) => {
                 tracing::warn!(%error, "The game was not saved");

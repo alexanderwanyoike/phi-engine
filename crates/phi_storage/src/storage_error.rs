@@ -48,6 +48,11 @@ pub enum StorageError {
         folder: String,
         reason: ErrorKind,
     },
+    #[error(
+        "cannot delete {0}: a file is there that this game did not read at its start. Start the \
+         game again to use it"
+    )]
+    Unknown(SlotId),
     /// The log has the full error with the path, which can have the name of the user.
     #[error("cannot delete {id}: {reason}")]
     Delete { id: SlotId, reason: ErrorKind },

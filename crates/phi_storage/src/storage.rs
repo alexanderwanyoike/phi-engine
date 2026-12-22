@@ -27,8 +27,7 @@ pub struct Storage {
 impl Storage {
     /// Reads all slots of the game, so that a script gets its data with no wait.
     pub fn open(target: StorageTarget, game: &str) -> Self {
-        let back_end = BackEnd::new(target, game);
-        let (slots, folders) = back_end.read_slots();
+        let (back_end, slots, folders) = BackEnd::open(target, game);
         for (id, slot) in &slots {
             let uses_backup = !matches!(slot.main, StoredCopy::Good(_))
                 && matches!(slot.load(), LoadedSave::Good(_));
@@ -94,10 +93,7 @@ impl Storage {
         self.check_name_case(id)?;
         let progress = self.back_end.stop_slot(id);
         self.show(progress);
-        if let Err(reason) = self.back_end.delete(id) {
-            let id = id.clone();
-            return Err(StorageError::Delete { id, reason });
-        }
+        self.back_end.delete(id)?;
         self.slots.remove(id);
         Ok(())
     }

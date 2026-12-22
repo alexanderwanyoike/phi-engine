@@ -15,9 +15,13 @@ use crate::write_error::WriteError;
 use crate::write_job::WriteJob;
 
 /// Replaces the save of a slot. A stop at any point leaves the last good save.
-pub(crate) fn write_save(folder: &SaveFolder, job: &WriteJob) -> Result<(), WriteError> {
+pub(crate) fn write_save(
+    folder: &SaveFolder,
+    job: &WriteJob,
+    is_known: bool,
+) -> Result<(), WriteError> {
     let new_file = write_new_file(folder, job)?;
-    keep_old_save(folder, job)?;
+    keep_old_save(folder, job, is_known)?;
     new_file
         .persist(folder.main_file(&job.id))
         .map_err(|error| write_error(folder, &job.id, &error.error))?;
@@ -41,7 +45,7 @@ fn write_new_file(folder: &SaveFolder, job: &WriteJob) -> Result<TempPath, Write
 
 /// Makes the old save the backup, or copies it to a new name if it is damaged. It reads the
 /// files again, because a different copy of the game can write them while this one runs.
-fn keep_old_save(folder: &SaveFolder, job: &WriteJob) -> Result<(), WriteError> {
+fn keep_old_save(folder: &SaveFolder, job: &WriteJob, is_known: bool) -> Result<(), WriteError> {
     let id = || job.id.clone();
     let slot = folder.read_slot(&job.id);
     match slot.load() {
@@ -51,6 +55,9 @@ fn keep_old_save(folder: &SaveFolder, job: &WriteJob) -> Result<(), WriteError> 
         }
         LoadedSave::Failed { reason } => {
             return Err(WriteError::Read { id: id(), reason });
+        }
+        LoadedSave::Good(_) | LoadedSave::Recovered if !is_known => {
+            return Err(WriteError::Unknown(id()));
         }
         LoadedSave::New | LoadedSave::Good(_) | LoadedSave::Recovered => {}
     }
