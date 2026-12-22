@@ -38,8 +38,8 @@ pub enum StorageError {
     Damaged(SlotId),
     #[error("cannot save {0}: a newer version of Phi wrote the file there. Delete the slot first")]
     NewerEnvelope(SlotId),
-    #[error("cannot save {id}: Phi cannot read the file there ({reason}). Delete the slot first")]
-    Unreadable { id: SlotId, reason: String },
+    #[error("cannot save {id}: Phi cannot read the file there ({reason}). {}", advice(*reason))]
+    Unreadable { id: SlotId, reason: ErrorKind },
     #[error(
         "cannot change {id}: Phi cannot list the folder {folder} ({reason}). Close other programs \
          that use the folder or correct its permissions, then start the game again"
@@ -54,4 +54,18 @@ pub enum StorageError {
     Write { id: SlotId, reason: ErrorKind },
     #[error("cannot delete {id}: {reason}")]
     Delete { id: SlotId, reason: ErrorKind },
+}
+
+/// What the user can do about a file that Phi cannot read. The file can be good, so a delete is
+/// the last option.
+fn advice(reason: ErrorKind) -> &'static str {
+    match reason {
+        ErrorKind::FileTooLarge => {
+            "Start a newer version of the game. If it also cannot read the file, delete the slot"
+        }
+        _ => {
+            "Close other programs that use the file or correct its permissions, then start the \
+             game again"
+        }
+    }
 }

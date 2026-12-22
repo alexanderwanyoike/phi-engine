@@ -99,7 +99,7 @@ impl Storage {
             Some(StoredCopy::NewerEnvelope) => Err(StorageError::NewerEnvelope(id)),
             Some(StoredCopy::Unreadable { reason }) => Err(StorageError::Unreadable {
                 id,
-                reason: reason.clone(),
+                reason: *reason,
             }),
         }
     }

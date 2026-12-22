@@ -105,7 +105,7 @@ fn read_copy(path: &Path) -> StoredCopy {
         Ok(text) => text,
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "Cannot read the save file");
-            let reason = error.kind().to_string();
+            let reason = error.kind();
             return StoredCopy::Unreadable { reason };
         }
     };
