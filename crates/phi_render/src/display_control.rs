@@ -18,7 +18,7 @@ use crate::window_mode::WindowMode;
 /// one. docs/RENDERING.md (Confirm or revert) gives the rules.
 ///
 /// The control is headless until a window host takes it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DisplayControl {
     /// `None` when a window host has the display.
     headless: Option<HeadlessDisplay>,

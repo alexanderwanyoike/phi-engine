@@ -5,7 +5,7 @@ use crate::window_mode::WindowMode;
 
 /// The display of a game with no window. It has fixed lists, so a test gets the same display
 /// on each computer.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct HeadlessDisplay {
     refused_modes: Vec<DisplayMode>,
 }
