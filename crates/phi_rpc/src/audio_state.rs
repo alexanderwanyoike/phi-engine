@@ -41,7 +41,7 @@ struct Sound {
     bus: Option<String>,
     volume: f32,
     output_volume: f32,
-    state: &'static str,
+    state: SoundState,
     #[serde(rename = "loop")]
     looped: bool,
     seconds: f64,
@@ -110,11 +110,7 @@ impl Sound {
             bus: entry.bus.map(|bus| bus.as_str().to_owned()),
             volume: entry.volume,
             output_volume: entry.output_volume,
-            state: match entry.state {
-                SoundState::Waiting => "waiting",
-                SoundState::Playing => "playing",
-                SoundState::Stopping => "stopping",
-            },
+            state: entry.state,
             looped: entry.looped,
             seconds: entry.seconds,
         }
