@@ -54,21 +54,23 @@ impl Storage {
     }
 
     fn check_name_case(&self, id: &SlotId) -> Result<(), StorageError> {
-        for other in self.slots.keys() {
-            for (name, existing) in [(&id.file, &other.file), (&id.slot, &other.slot)] {
-                if name.differs_only_in_case(existing) {
-                    return Err(StorageError::NameCase {
-                        name: name.clone(),
-                        existing: existing.clone(),
-                    });
-                }
-                // Slots of two saves are in two folders.
-                if name != existing {
-                    break;
-                }
-            }
+        let conflict = self.slots.keys().find_map(|other| {
+            // Two saves have two folders, so only the slots of one save can have a conflict.
+            let (name, existing) = if id.file == other.file {
+                (&id.slot, &other.slot)
+            } else {
+                (&id.file, &other.file)
+            };
+            name.differs_only_in_case(existing)
+                .then_some((name, existing))
+        });
+        match conflict {
+            Some((name, existing)) => Err(StorageError::NameCase {
+                name: name.clone(),
+                existing: existing.clone(),
+            }),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// A save must not replace data that this game cannot use.
