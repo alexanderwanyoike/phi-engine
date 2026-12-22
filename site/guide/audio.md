@@ -6,7 +6,7 @@ title: Add music and sound effects
 
 A game plays sound files with `Audio.play()`. Buses put the sounds into groups, such as the music and the effects, so that the player can set the volume of each group. This page uses the music, the effects and the settings of Lampwarden.
 
-The code on this page is the code of the game in `examples/lampwarden`. CI runs this game, its music, its pause menu and its sliders on the desktop and in Chrome, so the code is always correct for this version of Phi.
+The code on this page is the code of the game in `examples/lampwarden`. CI runs this game, its music, its pause menu and its sliders on the desktop and in Chrome, so CI checks this code on each change.
 
 ## Add the sound files
 
