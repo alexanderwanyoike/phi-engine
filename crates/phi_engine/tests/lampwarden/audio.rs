@@ -2,8 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use phi_audio::{AudioMixer, SoundId};
-use phi_core::{Stage, World};
+use phi_audio::{
+    apply_audio_command, AudioCommand, AudioMixer, BusName, FadeSeconds, SetBusArgs, SoundId,
+    Volume,
+};
+use phi_core::{PauseReason, Stage, World};
 use phi_engine::asset::AssetServer;
 use phi_input::KeyCode;
 
@@ -11,6 +14,12 @@ use crate::game::{Device, Game, FRAME, SCENE_CHANGE};
 use crate::project::set_property;
 
 const MUSIC: &str = "assets/music/cool-adventure.ogg";
+/// The volume of the music track while the pause menu is open.
+const PAUSED_MUSIC: f32 = 0.3;
+/// The time of the fades of the pause menu.
+const PAUSE_FADE: f32 = 0.4;
+/// The fade-in of the music is 2 s.
+const FADE_IN: f32 = 2.1;
 
 /// The path, the bus and the loop flag of each sound in the mixer, with its ID.
 fn sounds(world: &World) -> Vec<(SoundId, String, Option<String>, bool)> {
@@ -123,4 +132,71 @@ fn each_effect_of_a_night_plays_on_the_effects_bus() {
             on_effects("assets/sounds/pickup.wav"),
         ]
     );
+}
+
+fn assert_near(actual: f32, expected: f32, at: &str) {
+    assert!(
+        (actual - expected).abs() < 1e-4,
+        "{at}: {actual} is not {expected}"
+    );
+}
+
+/// The volume of the music track, with no bus and no master volume.
+fn track(game: &Game, music: SoundId) -> f32 {
+    let mixer = game.app.world.get_resource::<AudioMixer>().unwrap();
+    mixer.sound_volume(music).expect("the music plays")
+}
+
+fn bus(game: &Game, name: &str) -> f32 {
+    let mixer = game.app.world.get_resource::<AudioMixer>().unwrap();
+    mixer.bus_volume(&BusName::new(name).unwrap()).unwrap()
+}
+
+/// Sets the music bus as the player settings of a player do.
+fn set_music_bus(game: &mut Game, volume: f32) {
+    let command = AudioCommand::SetBus(SetBusArgs {
+        bus: BusName::new("music").unwrap(),
+        volume: Some(Volume::new(volume).unwrap()),
+        muted: None,
+        seconds: FadeSeconds::ZERO,
+    });
+    apply_audio_command(&mut game.app.world, command).unwrap();
+}
+
+#[test]
+fn a_pause_fades_the_music_track_to_0_3_a_close_fades_it_back_and_the_bus_keeps_its_volume() {
+    let closes: [(&str, fn(&mut Game)); 3] = [
+        ("resume", |game| game.press("Resume", Device::Mouse)),
+        ("escape", |game| game.tap_key(KeyCode::Escape)),
+        ("title", |game| {
+            game.press("Title", Device::Keyboard);
+            game.run(SCENE_CHANGE);
+        }),
+    ];
+    for (close, close_menu) in closes {
+        let mut game = Game::start_without_glooms();
+        set_music_bus(&mut game, 0.2);
+        game.run(FADE_IN);
+        let music = music_loop(&game, close);
+        assert_near(track(&game, music), 1.0, close);
+
+        game.tap_key(KeyCode::Escape);
+        game.run(PAUSE_FADE / 2.0);
+        let middle = track(&game, music);
+        assert!(
+            middle > PAUSED_MUSIC && middle < 1.0,
+            "{close}: {middle} is not in the fade"
+        );
+        game.run(PAUSE_FADE / 2.0);
+        assert_eq!(game.pause_reason(), Some(PauseReason::Game), "{close}");
+        assert_near(track(&game, music), PAUSED_MUSIC, close);
+        assert_near(bus(&game, "music"), 0.2, close);
+
+        close_menu(&mut game);
+        game.run(PAUSE_FADE);
+        assert_eq!(game.pause_reason(), None, "{close}");
+        assert_eq!(music_loop(&game, close), music);
+        assert_near(track(&game, music), 1.0, close);
+        assert_near(bus(&game, "music"), 0.2, close);
+    }
 }
