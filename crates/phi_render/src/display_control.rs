@@ -128,7 +128,7 @@ impl DisplayControl {
         };
         self.current.apply_frame_values(&frame_values);
         self.kept.apply_frame_values(&frame_values);
-        if start == self.kept {
+        if start == self.kept && self.time_left.is_some() {
             self.revert();
         } else {
             let wait = Duration::from_secs_f32(Confirm::DEFAULT_SECONDS);
